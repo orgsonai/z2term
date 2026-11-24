@@ -59,8 +59,8 @@ android {
         applicationId = "com.zerotoship.z2term"
         minSdk = 29  // Android 10
         targetSdk = 35
-        versionCode = 914
-        versionName = "1.0.216"
+        versionCode = 915
+        versionName = "1.0.217"
 
         // ランチャー表示名 (build type で上書き可)。debug は別 applicationId で
         // release と共存できるので、名前を分けて見分けられるようにする。
@@ -272,12 +272,30 @@ val buildZ2rootNative = tasks.register<Exec>("buildZ2rootNative") {
     commandLine("bash", script.absolutePath)
 }
 
+// 新エンジンの試作 z2k (engine/proto/z2k.c)。C ライブラリを使わないので、z2root とは別の
+// スクリプト (scripts/build-z2k.sh) で、CPU に合った NDK clang を使って作る。
+// ⚠ z2root のタスクとは分けてある: あちらの入力を変えるとスマホの上では rootfs の clang が要る。
+val buildZ2kNative = tasks.register<Exec>("buildZ2kNative") {
+    group = "build"
+    description = "新エンジンの試作 z2k を NDK clang で jniLibs/arm64-v8a/libz2k.so へビルド"
+    val script = rootProject.file("scripts/build-z2k.sh")
+    inputs.file(rootProject.file("engine/proto/z2k.c"))
+    inputs.file(rootProject.file("engine/proto/z2path.h"))
+    inputs.file(rootProject.file("engine/probe/z2trap.h"))
+    inputs.file(script)
+    outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2k.so"))
+    val ndkDir = androidComponents.sdkComponents.ndkDirectory
+    inputs.property("ndkVersion", android.ndkVersion)
+    doFirst { environment("ANDROID_NDK_HOME", ndkDir.get().asFile.absolutePath) }
+    commandLine("bash", script.absolutePath)
+}
+
 // jniLibs マージ前に必ず z2root を再ビルドさせる(stale .so 同梱を構造的に防ぐ)。
 // z2root/z2accept は src/main/jniLibs に出力する(ソースビルドのため F-Droid 適合)。
 // 実行エンジンはこの z2root だけで、proot prebuilt は 0.8.328 で削除済み。
 tasks.matching {
     it.name.startsWith("merge") && it.name.endsWith("JniLibFolders")
-}.configureEach { dependsOn(buildZ2rootNative) }
+}.configureEach { dependsOn(buildZ2rootNative, buildZ2kNative) }
 
 // ---------------------------------------------------------------------------
 // 「同梱必須物」の欠落検出。

@@ -262,6 +262,7 @@
     <string name="settings_section_engine">Motor de ejecución</string>
     <string name="settings_engine_z2root">z2root (predeterminado, sin root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (experimental)</string>
     <string name="settings_engine_desc">z2root es nuestro propio motor basado en ptrace que no necesita root. chroot se ejecuta de forma nativa como root real y requiere un dispositivo rooteado. Las pestañas nuevas usan el motor seleccionado.</string>
     <string name="settings_engine_current">Esta pestaña se ejecuta sobre</string>
     <string name="settings_engine_current_starting">iniciando…</string>

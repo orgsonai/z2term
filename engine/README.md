@@ -3,8 +3,9 @@
 z2term の次の実行エンジン（z2root の後継）を作るための場所。
 目標は「Android の Linux カーネルを利用しながら、ユーザー空間で Linux カーネルの互換機能を実装する、高速な Linux 実行エンジン」。
 
-- **アプリのビルドには含まれない。** Gradle はこのフォルダを読まないので、APK・CI・リリースには何も入らない。
-- 段階 1 の合格条件を満たした時点で、別の `.so` としてアプリに同梱し、裏設定でだけ選べるようにする予定。それまで既定は z2root のまま。
+- `bench/` と `probe/` はアプリのビルドに含まれない（測定・確認用）。
+- `proto/z2k.c` だけは 1.0.217 からアプリに同梱する（`scripts/build-z2k.sh` → `libz2k.so`、Gradle の `buildZ2kNative`）。
+  裏設定の実行エンジンで「z2k（試作）」を選んだときだけ使われ、既定は z2root のまま。z2root と同じ起動引数を受け付ける。
 
 ## 構成
 
@@ -75,3 +76,7 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - `--bind=<ホスト>:<ゲスト>`: フォルダを差し込む（中のリンクもゲスト側で解決する）。`/proc`・`/dev`・`/sys` は既定で差し込み、中はカーネルに任せる
 - `--fakeroot`: uid・gid を 0 に見せる（`get*id`・`getgroups`・`stat` の持ち主）。Android のフィルタが止める `set*id`・chown・chmod 系は成功に、
   `accept` は同じ意味の `accept4` に読み替える（z2root と同じ表。z2root の外で Android の SIGSYS が処理役に直接届くため）
+- 起動引数は z2root と同じ形も受け付ける: `-0`（=`--fakeroot`）/ `-r <rootfs>` / `-b <ホスト>[:<ゲスト>]` / `-w <最初の作業フォルダ>` /
+  `--link2symlink`（ハードリンクが拒否されたら同じ場所へのシンボリックリンクで代用）。`--kill-on-exit` と `--wait-tracees` は受け取って無視
+- glibc 2.42 以降の termios2 の ioctl（Android が pty へのそれを拒否する）を、昔の番号に替えて呼ぶ（その 4 つの要求だけを引数で見て捕まえる）
+- プロセスの名前（comm）とコマンドラインを、動いているプログラムのものに書き直す（exec し直すので、何もしないと全部 z2k になる）

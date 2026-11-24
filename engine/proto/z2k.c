@@ -101,8 +101,10 @@ static long to_host(const char *guest, int follow, char *host) {
 
 static char g_self[4096];          // z2k 自身のパス (起動し直しに使う)
 static char g_prog[4096];          // いま動いているプログラムの絶対パス (/proc/self/exe の答え)
-static int g_fakeroot;             // --fakeroot: root に見せる (uid・gid を 0 に)
+static int g_fakeroot;             // --fakeroot / -0: root に見せる (uid・gid を 0 に)
+static int g_l2s;                  // --link2symlink: ハードリンクが拒否されたらシンボリックリンクで代用
 static long g_real_uid = -1, g_real_gid = -1;  // 本物の uid・gid (stat の持ち主を 0 に見せるため)
+static const char *g_initial_cwd;  // -w: 最初の作業フォルダ (ゲストのパス)
 static int g_debug;                // --debug: 捕まえた syscall と答えを標準エラーへ出す
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
 static char g_flags[8];            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
@@ -242,10 +244,20 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         *ret = (long)n;
         return 1;
     }
-    case SYS_linkat:  // (olddirfd, oldpath, newdirfd, newpath, flags)
-        if ((e = xlat_arg(a, 0, 1, (a[4] & AT_SYMLINK_FOLLOW) != 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
+    case SYS_linkat: {  // (olddirfd, oldpath, newdirfd, newpath, flags)
+        char gold[Z2P_MAX];
+        gold[0] = 0;
+        const char *op = (const char *)a[1];
+        if (op && op[0] && (e = z2p_resolve_at2((long)(int)a[0], op, (a[4] & AT_SYMLINK_FOLLOW) != 0, h1, gold)) < 0) { *ret = e; return 1; }
+        if (op && op[0]) { a[1] = (unsigned long long)(uintptr_t)h1; a[0] = (unsigned long long)AT_FDCWD; }
+        if ((e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
         *ret = z2trap_fwd6(nr, a);
+        // Android はアプリの領域でハードリンクを拒否する (EACCES)。z2root の --link2symlink と同じく
+        // 同じ場所を指すシンボリックリンクで代用する (dpkg のバックリンクなどが通るように)
+        if (g_l2s && gold[0] && (*ret == -EACCES || *ret == -EPERM))
+            *ret = z2_raw_svc(SYS_symlinkat, (long)gold, AT_FDCWD, (long)a[3], 0, 0, 0);
         return 1;
+    }
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
         if ((e = xlat_arg(a, 0, 1, 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
         *ret = z2trap_fwd6(nr, a);
@@ -444,6 +456,15 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     case SYS_getppid:
         ret = g_emu_ppid ? 4242 : z2trap_fwd6(nr, r);
         break;
+    case SYS_ioctl: {  // termios2 → 昔の termios (先頭は同じ並び。普通の速さなら c_ispeed/c_ospeed は使わない)
+        unsigned long req = (unsigned long)(unsigned int)r[1], legacy = req;
+        if (req == 0x802c542aUL) legacy = 0x5401;       // TCGETS2  → TCGETS
+        else if (req == 0x402c542bUL) legacy = 0x5402;  // TCSETS2  → TCSETS
+        else if (req == 0x402c542cUL) legacy = 0x5403;  // TCSETSW2 → TCSETSW
+        else if (req == 0x402c542dUL) legacy = 0x5404;  // TCSETSF2 → TCSETSF
+        ret = z2_raw_svc(SYS_ioctl, (long)r[0], (long)legacy, (long)r[2], 0, 0, 0);
+        break;
+    }
     default:
         ret = z2trap_fwd6(nr, r);
     }
@@ -538,6 +559,11 @@ static void install_filter(const char *trap_spec) {
     if (m < 0 || z2trap_install_filter2(all, m, Z2K_TAG, xlo, xhi) != 0) die("フィルタを入れられない", 0, 0);
     int deny[] = { 435 /* clone3 */ };
     if (z2trap_install_deny(deny, 1) != 0) die("clone3 を止められない", 0, 0);
+    // glibc 2.42 以降の tcgetattr / tcsetattr は termios2 の ioctl (TCGETS2 など) を使うが、Android は
+    // pty へのそれを拒否する (EACCES)。isatty が失敗して bash や zsh が対話にならない (プロンプトが出ない)。
+    // z2root と同じく古い番号 (TCGETS など) に替えて呼ぶ。この 4 つの要求だけ捕まえる
+    static const uint32_t tc2[] = { 0x802c542a, 0x402c542b, 0x402c542c, 0x402c542d };
+    if (z2trap_install_argtrap(SYS_ioctl, 1, tc2, 4, Z2K_TAG) != 0) die("ioctl のフィルタを入れられない", 0, 0);
 }
 
 // ---- ELF の読み込み ----------------------------------------------------------------------
@@ -665,7 +691,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 5 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; }
+        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; }
         size_t n = strlen(fl);
         if (n >= sizeof(g_flags)) n = sizeof(g_flags) - 1;
         memcpy(g_flags, fl, n); g_flags[n] = 0;
@@ -684,10 +710,28 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         ai = (int)(5 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
     } else {
         const char *trap = 0;
-        while (ai < argc && argv[ai][0] == '-' && argv[ai][1] == '-') {
+        static char bindspec[Z2P_MAX + 16];
+        while (ai < argc && argv[ai][0] == '-') {
+            // z2root と同じ起動引数 (-0 / -r / -b / -w / --link2symlink / --kill-on-exit / --wait-tracees)
+            // も受け付ける。アプリは起動するファイルを替えるだけで z2k を使える
+            if (streq(argv[ai], "-0")) { g_fakeroot = 1; ai++; continue; }
+            if (streq(argv[ai], "--link2symlink")) { g_l2s = 1; ai++; continue; }
+            if (streq(argv[ai], "--kill-on-exit") || streq(argv[ai], "--wait-tracees")) { ai++; continue; }
+            if ((streq(argv[ai], "-r") || streq(argv[ai], "-b") || streq(argv[ai], "-w")) && ai + 1 < argc) {
+                char opt = argv[ai][1];
+                const char *v = argv[ai + 1];
+                size_t vl = strlen(v);
+                if (vl >= Z2P_MAX) die("引数が長すぎる", v, 0);
+                if (opt == 'r') { memcpy(bindspec, "--root=", 7); memcpy(bindspec + 7, v, vl + 1); argv[ai + 1] = bindspec; }
+                else if (opt == 'b') { memcpy(bindspec, "--bind=", 7); memcpy(bindspec + 7, v, vl + 1); argv[ai + 1] = bindspec; }
+                else { static char wd[Z2P_MAX]; memcpy(wd, v, vl + 1); g_initial_cwd = wd; ai += 2; continue; }
+                ai++;  // 下で --root= / --bind= として読む
+            }
+            if (argv[ai][1] != '-') die("知らない指定", argv[ai], 0);
             if (streq(argv[ai], "--emu-ppid")) g_emu_ppid = 1;
             else if (streq(argv[ai], "--debug")) g_debug = 1;
             else if (streq(argv[ai], "--fakeroot")) g_fakeroot = 1;
+            else if (streq(argv[ai], "--link2symlink")) g_l2s = 1;
             else if (startswith(argv[ai], "--bind=")) {
                 // --bind=<ホスト>:<ゲスト> (ゲストを省くとホストと同じ場所)
                 static char hb[Z2P_MAX];
@@ -719,7 +763,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             if (cl < 0 || !(strlen(cw) >= rl && !memcmp(cw, g_z2p.root, rl) && (cw[rl] == 0 || cw[rl] == '/')))
                 if (sc(SYS_chdir, (long)g_z2p.root, 0, 0, 0, 0, 0) < 0) die("rootfs に入れない", g_z2p.root, 0);
         }
-        { int k = 0; if (g_emu_ppid) g_flags[k++] = 'e'; if (g_debug) g_flags[k++] = 'd'; if (g_fakeroot) g_flags[k++] = 'f'; g_flags[k] = 0; }
+        if (g_initial_cwd) {
+            char wh[Z2P_MAX];
+            if (to_host(g_initial_cwd, 1, wh) == 0) sc(SYS_chdir, (long)wh, 0, 0, 0, 0, 0);  // 無ければ今の場所のまま (z2root と同じ)
+        }
+        { int k = 0; if (g_emu_ppid) g_flags[k++] = 'e'; if (g_debug) g_flags[k++] = 'd'; if (g_fakeroot) g_flags[k++] = 'f'; if (g_l2s) g_flags[k++] = 'l'; g_flags[k] = 0; }
         if (g_z2p.root_len) {
             // 既定のバインドは、利用者の --bind より後に足す (同じゲストのパスなら利用者の指定が勝つ)
             struct z2p_bind user[Z2P_MAX_BINDS];
@@ -826,6 +874,41 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         if (e < 0) die("ld.so を読み込めない", prog_img.interp, e);
         entry = interp_img.entry;
         interp_base = interp_img.base;
+    }
+
+    // ps・pkill・/proc に、z2k ではなく動いているプログラムを見せる。
+    //  - 名前 (comm): プログラムのファイル名に (exec し直すので、何もしないと全部 libz2k.so になる)
+    //  - コマンドライン: 引数の文字列が置かれている場所を、プログラムの引数で書き直す
+    //    (--reexec=… やバインドの一覧が /proc/<pid>/cmdline に見えないように)
+    {
+        static char execfn[Z2P_MAX];
+        size_t el = strlen(load_path);
+        if (el >= sizeof(execfn)) el = sizeof(execfn) - 1;
+        memcpy(execfn, load_path, el); execfn[el] = 0;
+        load_path = execfn;  // AT_EXECFN が書き直す場所を指さないように
+        const char *base = g_prog;
+        for (const char *q = g_prog; *q; q++) if (*q == '/') base = q + 1;
+        char comm[16];
+        size_t cl = strlen(base);
+        if (cl > 15) cl = 15;
+        memcpy(comm, base, cl); comm[cl] = 0;
+        sc(SYS_prctl, 15 /* PR_SET_NAME */, (long)comm, 0, 0, 0, 0);
+
+        char *area = argv[0], *area_end = argv[argc - 1] + strlen(argv[argc - 1]) + 1;
+        size_t need = 0;
+        for (long i = 0; i < cargc; i++) need += strlen(cargv[i]) + 1;
+        static char tmp[65536];
+        static char *moved[4096];
+        if (need <= (size_t)(area_end - area) && need <= sizeof(tmp) && cargc < 4096) {
+            size_t off = 0;
+            for (long i = 0; i < cargc; i++) { size_t n = strlen(cargv[i]) + 1; memcpy(tmp + off, cargv[i], n); off += n; }
+            memcpy(area, tmp, need);
+            memset(area + need, 0, (size_t)(area_end - area) - need);
+            off = 0;
+            for (long i = 0; i < cargc; i++) { moved[i] = area + off; off += strlen(area + off) + 1; }
+            moved[cargc] = 0;
+            cargv = moved;
+        }
     }
 
     // 初期スタックを今のスタックの下に組む: argc, argv..., 0, envp..., 0, auxv..., AT_NULL

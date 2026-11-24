@@ -262,6 +262,7 @@
     <string name="settings_section_engine">Moteur d’exécution</string>
     <string name="settings_engine_z2root">z2root (par défaut, sans root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (expérimental)</string>
     <string name="settings_engine_desc">z2root est notre propre moteur ptrace sans root. chroot tourne nativement en vrai root et nécessite un appareil rooté. Les nouveaux onglets utilisent le moteur choisi.</string>
     <string name="settings_engine_current">Cet onglet tourne sur</string>
     <string name="settings_engine_current_starting">démarrage…</string>

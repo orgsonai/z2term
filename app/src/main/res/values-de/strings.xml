@@ -262,6 +262,7 @@
     <string name="settings_section_engine">Ausführungsumgebung</string>
     <string name="settings_engine_z2root">z2root (Standard, ohne Root)</string>
     <string name="settings_engine_chroot">chroot (Root)</string>
+    <string name="settings_engine_z2k">z2k (experimentell)</string>
     <string name="settings_engine_desc">z2root ist unsere eigene ptrace-Umgebung ohne Root. chroot läuft nativ als echtes Root und braucht ein gerootetes Gerät. Neue Tabs nutzen die gewählte Umgebung.</string>
     <string name="settings_engine_current">Dieser Tab läuft auf</string>
     <string name="settings_engine_current_starting">startet…</string>

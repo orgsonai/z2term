@@ -262,6 +262,7 @@
     <string name="settings_section_engine">Mesin eksekusi</string>
     <string name="settings_engine_z2root">z2root (bawaan, tanpa root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (eksperimental)</string>
     <string name="settings_engine_desc">z2root adalah mesin ptrace tanpa root buatan kami sendiri. chroot berjalan native sebagai root sungguhan dan memerlukan perangkat yang di-root. Tab baru memakai mesin yang dipilih.</string>
     <string name="settings_engine_current">Tab ini berjalan di</string>
     <string name="settings_engine_current_starting">memulai…</string>

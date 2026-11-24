@@ -261,6 +261,7 @@
     <string name="settings_section_engine">Công cụ thực thi</string>
     <string name="settings_engine_z2root">z2root (mặc định, không cần root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (thử nghiệm)</string>
     <string name="settings_engine_desc">z2root là công cụ ptrace không cần root của chúng tôi. chroot chạy trực tiếp với root thật và cần thiết bị đã root. Thẻ mới dùng công cụ đã chọn.</string>
     <string name="settings_engine_current">Thẻ này đang chạy trên</string>
     <string name="settings_engine_current_starting">đang khởi động…</string>

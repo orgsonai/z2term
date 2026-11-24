@@ -101,6 +101,23 @@ class ProotLauncher(private val context: Context) {
         get() = File(context.applicationInfo.nativeLibraryDir, "libz2root.so")
 
     /**
+     * 新エンジンの試作 z2k (engine/proto/z2k.c → scripts/build-z2k.sh)。z2root と同じ起動引数を
+     * 受け付けるので、[launch] は起動するファイルだけを替える。
+     */
+    private val z2kBinary: File
+        get() = File(context.applicationInfo.nativeLibraryDir, "libz2k.so")
+
+    /**
+     * 裏設定で z2k が選ばれていて、同梱されているか。選ばれていても未同梱なら z2root で起動する。
+     * 設定は [AppSettings.lastKnown] (最後に読んだ値) で見る。[launch] はタブ・常駐処理・GUI の
+     * 全部から呼ばれるので、どの入口でも同じエンジンになる。
+     */
+    private fun useZ2k(): Boolean {
+        val s = AppSettings.lastKnown
+        return s.engineSelectorUnlocked && s.executionEngine == AppSettings.ENGINE_Z2K && z2kBinary.exists()
+    }
+
+    /**
      * accept→accept4 橋渡しシム (LD_PRELOAD 用)。Android の untrusted_app seccomp は
      * accept(202) を禁止する (bionic は accept4 を使う) ため、musl 製サーバ (Alpine の Xvnc /
      * dropbear 等) の accept が SIGSYS で弾かれて GUI(VNC)/SSH が接続を受けられない。
@@ -379,7 +396,8 @@ class ProotLauncher(private val context: Context) {
         if (!rootfs.exists()) {
             throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         }
-        val engineBinary = z2rootBinary
+        val z2k = useZ2k()
+        val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
             throw IllegalStateException("Engine binary not found: ${engineBinary.absolutePath}")
         }
@@ -420,7 +438,7 @@ class ProotLauncher(private val context: Context) {
         ensureZ2RunScript(rootfs)
         ensureZ2MenuScript(rootfs)
         // `z2version` で端末からアプリ本体の版数を確認できるようにする (版数不一致の切り分け用)。
-        ensureVersionScript(rootfs, "z2root")
+        ensureVersionScript(rootfs, if (z2k) "z2k" else "z2root")
         // 旧「GUI 自動連動」(preexec フック) の後始末。廃止したので既存 rootfs から取り除く。
         removeAutoGuiHook(rootfs)
         // Android API ブリッジのヘルパー (`z2-notify` 等) を配置 (Termux:API 相当)。
@@ -491,7 +509,7 @@ class ProotLauncher(private val context: Context) {
 
         // z2root 引数の組み立て
         val args = mutableListOf<String>().apply {
-            add("z2root")                                 // argv[0]
+            add(if (z2k) "z2k" else "z2root")             // argv[0] (z2k も同じ引数を受け付ける)
             add("--kill-on-exit")
             if (waitTracees) add("--wait-tracees")
             add("-0")                                     // fake root
@@ -1843,7 +1861,7 @@ class ProotLauncher(private val context: Context) {
      * chroot は別経路 ([launchChroot]) なのでここでは扱わない (呼び出し側が判定する)。
      * 設定画面で「いま本当に動いているエンジン」を信頼できる形で出すために使う。
      */
-    fun resolveLaunchEngine(): String = AppSettings.ENGINE_Z2ROOT
+    fun resolveLaunchEngine(): String = if (useZ2k()) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
 
     companion object {
         private const val TAG = "ProotLauncher"

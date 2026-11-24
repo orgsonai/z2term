@@ -261,6 +261,7 @@
     <string name="settings_section_engine">Çalıştırma motoru</string>
     <string name="settings_engine_z2root">z2root (varsayılan, root’suz)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (deneysel)</string>
     <string name="settings_engine_desc">z2root, root gerektirmeyen kendi ptrace motorumuzdur. chroot gerçek root olarak doğrudan çalışır ve root’lu bir cihaz gerektirir. Yeni sekmeler seçili motoru kullanır.</string>
     <string name="settings_engine_current">Bu sekmenin çalıştığı motor</string>
     <string name="settings_engine_current_starting">başlatılıyor…</string>

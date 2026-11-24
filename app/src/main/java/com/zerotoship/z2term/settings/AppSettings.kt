@@ -922,6 +922,7 @@ class AppSettings(private val context: Context) {
         val normalized = when (value) {
             ENGINE_CHROOT -> ENGINE_CHROOT
             ENGINE_Z2ROOT -> ENGINE_Z2ROOT
+            ENGINE_Z2K -> ENGINE_Z2K
             else -> ENGINE_Z2ROOT
         }
         context.dataStore.edit { it[KEY_ENGINE] = normalized }
@@ -1190,6 +1191,12 @@ class AppSettings(private val context: Context) {
         const val ENGINE_Z2ROOT = "z2root"
         /** 実行エンジン: root で実 chroot (裏機能・要解放) */
         const val ENGINE_CHROOT = "chroot"
+        /**
+         * 実行エンジン: 新エンジンの試作 z2k (裏機能・要解放)。syscall を ptrace ではなく
+         * プロセスの中の SIGSYS で処理する。起動引数は z2root と同じで、[ProotLauncher.launch] が
+         * 起動するファイルを libz2k.so に替える。未同梱なら z2root で起動する。
+         */
+        const val ENGINE_Z2K = "z2k"
         /** 実行エンジン: OS未導入時・z2root起動失敗時の Android /system/bin/sh (選択不可・表示専用)。 */
         const val ENGINE_ANDROID_SH = "android-sh"
         /** ダウンロード前確認は既定 ON (勝手に通信しない方針)。 */

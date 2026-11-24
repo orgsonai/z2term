@@ -1881,6 +1881,7 @@ fun SettingsSheet(
                     Section(title = stringResource(R.string.settings_section_engine)) {
                         val engineOptions = buildList {
                             add(AppSettings.ENGINE_Z2ROOT)
+                            add(AppSettings.ENGINE_Z2K)
                             if (settings.rootChrootUnlocked) add(AppSettings.ENGINE_CHROOT)
                         }
                         ChipRow(
@@ -1888,6 +1889,7 @@ fun SettingsSheet(
                             selected = settings.executionEngine,
                             labels = mapOf(
                                 AppSettings.ENGINE_Z2ROOT to stringResource(R.string.settings_engine_z2root),
+                                AppSettings.ENGINE_Z2K to stringResource(R.string.settings_engine_z2k),
                                 AppSettings.ENGINE_CHROOT to stringResource(R.string.settings_engine_chroot),
                             ),
                             onSelect = { session.setExecutionEngine(it) }
@@ -1902,6 +1904,7 @@ fun SettingsSheet(
                         // このタブが本当に起動したエンジン。未同梱で proot に倒れた等もここに出る)。
                         val actualEngineLabel = when (actualEngine) {
                             AppSettings.ENGINE_Z2ROOT -> stringResource(R.string.settings_engine_z2root)
+                            AppSettings.ENGINE_Z2K -> stringResource(R.string.settings_engine_z2k)
                             AppSettings.ENGINE_CHROOT -> stringResource(R.string.settings_engine_chroot)
                             AppSettings.ENGINE_ANDROID_SH -> stringResource(R.string.settings_engine_android_sh)
                             else -> stringResource(R.string.settings_engine_current_starting)

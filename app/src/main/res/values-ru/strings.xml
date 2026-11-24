@@ -261,6 +261,7 @@
     <string name="settings_section_engine">Движок выполнения</string>
     <string name="settings_engine_z2root">z2root (по умолчанию, без root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (экспериментальный)</string>
     <string name="settings_engine_desc">z2root — наш собственный движок на ptrace без root. chroot работает напрямую как настоящий root и требует устройства с root. Новые вкладки используют выбранный движок.</string>
     <string name="settings_engine_current">Эта вкладка работает на</string>
     <string name="settings_engine_current_starting">запуск…</string>

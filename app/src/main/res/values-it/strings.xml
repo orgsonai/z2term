@@ -262,6 +262,7 @@
     <string name="settings_section_engine">Motore di esecuzione</string>
     <string name="settings_engine_z2root">z2root (predefinito, senza root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (sperimentale)</string>
     <string name="settings_engine_desc">z2root è il nostro motore ptrace senza root. chroot gira in modo nativo come vero root e richiede un dispositivo con root. Le nuove schede usano il motore selezionato.</string>
     <string name="settings_engine_current">Questa scheda gira su</string>
     <string name="settings_engine_current_starting">avvio…</string>

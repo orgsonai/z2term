@@ -3592,6 +3592,7 @@ private fun TabChip(
         val actual by session.actualEngine.collectAsState()
         when (actual) {
             AppSettings.ENGINE_Z2ROOT -> stringResource(R.string.settings_engine_z2root)
+            AppSettings.ENGINE_Z2K -> stringResource(R.string.settings_engine_z2k)
             AppSettings.ENGINE_CHROOT -> stringResource(R.string.settings_engine_chroot)
             AppSettings.ENGINE_ANDROID_SH -> stringResource(R.string.settings_engine_android_sh)
             else -> stringResource(R.string.settings_engine_current_starting)

@@ -263,6 +263,7 @@
     <string name="settings_section_engine">執行引擎</string>
     <string name="settings_engine_z2root">z2root (預設，免 root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
+    <string name="settings_engine_z2k">z2k (實驗性)</string>
     <string name="settings_engine_desc">z2root 是我們自訂的免 root ptrace 引擎。chroot 以真正的 root 原生執行，需要已 root 的裝置。新分頁會用當前選中的引擎啟動。</string>
     <string name="settings_engine_current">這個分頁實際使用的引擎</string>
     <string name="settings_engine_current_starting">啟動中…</string>

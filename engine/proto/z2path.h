@@ -42,6 +42,11 @@ static int z2p_add_bind(const char *host, const char *guest, int raw) {
     struct z2p_bind *b = &g_z2p.binds[i];
     memcpy(b->host, host, hl); b->host[hl] = 0; b->hlen = hl;
     memcpy(b->guest, guest, gl); b->guest[gl] = 0; b->glen = gl;
+    // /proc・/dev・/sys をそのまま差し込むときは、指定のされ方によらず中をカーネルに任せる
+    // (中のリンクがホストのパスを指すため。z2root の起動引数は -b /proc のように明示してくる)
+    if (hl == gl && !memcmp(host, guest, gl) &&
+        ((gl == 5 && !memcmp(guest, "/proc", 5)) || (gl == 4 && !memcmp(guest, "/dev", 4)) || (gl == 4 && !memcmp(guest, "/sys", 4))))
+        raw = 1;
     b->raw = raw;
     return 0;
 }
@@ -181,8 +186,15 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
         if (gl > 1) g[gl++] = '/';
         memcpy(g + gl, c, cl); gl += cl; g[gl] = 0;
         if (z2p_in_bind(g)) {
-            // 素通しの場所に入った: 残りはそのまま付けてカーネルに任せる
+            // 素通しの場所に入った: 残りはそのまま付けてカーネルに任せる。
+            // ただし、その下にさらに別のバインドがあり (/dev の下の /dev/shm など)、
+            // 残りまで含めたパスがそちらに当たるなら、任せずにそのままたどり続ける
             size_t rl = strlen(rest);
+            if (rl && gl + 1 + rl + 1 <= Z2P_MAX) {
+                memcpy(tmp, g, gl); tmp[gl] = '/'; memcpy(tmp + gl + 1, rest, rl + 1);
+                const struct z2p_bind *deeper = z2p_find_bind(tmp);
+                if (deeper && !deeper->raw) continue;
+            }
             if (rl) {
                 if (gl + 1 + rl + 1 > Z2P_MAX) return -ENAMETOOLONG;
                 g[gl++] = '/'; memcpy(g + gl, rest, rl + 1); gl += rl;
@@ -218,12 +230,16 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
 
 // dirfd とパスからホストのパスを作る (相対パスは dirfd か作業フォルダを基準に)。
 // path が空で AT_EMPTY_PATH のときなど、読み替えない場合は呼ばない。
-static long z2p_resolve_at(long dirfd, const char *path, int follow_last, char *host) {
+// guest_out (NULL 可) には正規化したゲストのパスを返す。
+static long z2p_resolve_at2(long dirfd, const char *path, int follow_last, char *host, char *guest_out) {
     char base[Z2P_MAX];
     if (path[0] == '/') { base[0] = '/'; base[1] = 0; }
     else if ((int)dirfd == AT_FDCWD) { long e = z2p_guest_cwd(base); if (e < 0) return e; }
     else { long e = z2p_guest_fd_path(dirfd, base); if (e < 0) return e; }
-    return z2p_resolve(base, path, follow_last, host, 0);
+    return z2p_resolve(base, path, follow_last, host, guest_out);
+}
+static long z2p_resolve_at(long dirfd, const char *path, int follow_last, char *host) {
+    return z2p_resolve_at2(dirfd, path, follow_last, host, 0);
 }
 
 #endif
