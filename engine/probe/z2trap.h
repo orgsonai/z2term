@@ -47,7 +47,7 @@ __asm__(
     ".size z2_raw_svc, . - z2_raw_svc\n");
 #endif
 
-#define Z2TRAP_MAX_NRS 32
+#define Z2TRAP_MAX_NRS 64
 
 // nrs[0..count) を RET_TRAP | tag、ほかは ALLOW。z2_raw_svc からの syscall は常に ALLOW。
 // extra_lo..extra_hi (0 なら無し) から出た syscall も ALLOW (同じ上位 32 ビットに収まる範囲)。

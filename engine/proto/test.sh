@@ -57,6 +57,38 @@ echo "確認中です (結果は終わってからまとめて表示します)�
     check pacman       '^bash ' "$K" $T pacman -Q bash
     check cc           'free software' "$K" $T cc --version
     echo
+    echo "## rootfs の読み替え (z2c で取得した Alpine / nginx を作業用に写して使う)"
+    AL=${Z2K_ALPINE:-/root/.z2c/images/alpine_latest}
+    NG=${Z2K_NGINX:-/root/.z2c/images/nginx_alpine}
+    if [ -d "$AL" ]; then
+        W=$(mktemp -d /tmp/z2k-test-root.XXXXXX)
+        cp -a "$AL/." "$W/"
+        check os-release   '^NAME="Alpine Linux"' "$K" --root="$W" /bin/cat /etc/os-release
+        check 抜け出し      '^/$' "$K" --root="$W" /bin/sh -c 'cd /../../.. && pwd'
+        check '..を辿る'    '^NAME="Alpine' "$K" --root="$W" /bin/sh -c 'head -1 /../../../../etc/os-release'
+        check 絶対リンク    '^NAME="Alpine' "$K" --root="$W" /bin/sh -c 'ln -sf /etc/os-release /tmp/osl && head -1 /tmp/osl'
+        check 作成と移動    '^hi$' "$K" --root="$W" /bin/sh -c 'mkdir -p /tmp/t1/b && echo hi > /tmp/t1/b/f && mv /tmp/t1/b/f /tmp/t1/g && cat /tmp/t1/g'
+        check 削除          '^ok$' "$K" --root="$W" /bin/sh -c 'unlink /tmp/t1/g && rmdir /tmp/t1/b /tmp/t1 && [ ! -e /tmp/t1 ] && echo ok'
+        check 外に作らない  '^ok$' bash -c "[ -L '$W/tmp/osl' ] && [ ! -e /tmp/osl ] && echo ok"
+        check getcwd       '^/usr/bin$' "$K" --root="$W" /bin/sh -c 'cd /usr/bin && pwd'
+        check '/proc/self/exe' '^/bin/busybox$' "$K" --root="$W" /bin/sh -c 'readlink /proc/self/exe'
+        check apk          '^musl$' "$K" --root="$W" /sbin/apk info
+        rm -rf -- "$W"
+    else
+        echo "  (省略: $AL が無い。z2c pull alpine で取得できる)"
+    fi
+    if [ -d "$NG" ]; then
+        W=$(mktemp -d /tmp/z2k-test-root.XXXXXX)
+        cp -a "$NG/." "$W/"
+        check nginx-t      'test is successful' "$K" --root="$W" /usr/sbin/nginx -t
+        ( timeout 15 "$K" --root="$W" /usr/sbin/nginx -g 'daemon off;' >/dev/null 2>&1 & )
+        check nginx-接続    'Welcome to nginx' bash -c 'for i in 1 2 3 4 5 6 7 8; do curl -s -m 2 http://127.0.0.1:80/ && exit 0; sleep 1; done; exit 1'
+        sleep 1
+        rm -rf -- "$W"
+    else
+        echo "  (省略: $NG が無い。z2c pull nginx:alpine で取得できる)"
+    fi
+    echo
     echo "## exec の重さ (100 回起動、ミリ秒。z2root の上なので z2root の重さが大半)"
     a=$(ms bash -c 'for i in $(seq 100); do /usr/bin/true; done')
     b=$(ms "$K" bash -c 'for i in $(seq 100); do /usr/bin/true; done')

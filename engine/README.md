@@ -55,7 +55,7 @@ bash engine/probe/run.sh            # 結果は /tmp/z2bench/results/probe-<日�
 ```sh
 bash engine/proto/build.sh          # /tmp/z2bench/z2k ができる
 bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2k-<日時>.txt
-/tmp/z2bench/z2k [--emu-ppid] [--trap=getcwd,...] <プログラム> [引数...]
+/tmp/z2bench/z2k [--root=<rootfs>] [--emu-ppid] [--trap=getcwd,...] [--debug] <プログラム> [引数...]
 ```
 
 - 対象が execve すると、処理役が本物の execve で z2k 自身を起動し直す。フィルタは exec を越えて残り、
@@ -66,3 +66,9 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - `/proc/self/exe` は z2k ではなく、動いているプログラムの実体のパスを返す
 - `clone3` には ENOSYS を返す（`CLONE_CLEAR_SIGHAND` が子の処理役を既定に戻すため。C ライブラリは clone へ切り替える）
 - z2root の上で試すときだけ、exec のたびに z2root が挟むローダー（libz2root.so）からの syscall も通す
+- `--root=<rootfs>`: その rootfs を `/` に見せる（`proto/z2path.h`）。パスを 1 段ずつたどり、`..` で外へ出さず、
+  rootfs の中のシンボリックリンク（絶対パスも）を rootfs の中で解決する。`/proc`・`/dev`・`/sys` は素通し。
+  `getcwd` と `/proc/self/fd` などのリンクは rootfs の中のパスに戻す
+- 処理役は入口で**スレッドごとの専用スタック（128KB）に乗り換える**。読み替えは 40KB ほど使うので、プログラムが用意した
+  小さなシグナル専用スタック（bionic・Rust・Go）の上で動かすと溢れる
+- 最初のスタックは最初から確保した 8MB の匿名メモリに置く（`[stack]` の自動伸長に頼らない）

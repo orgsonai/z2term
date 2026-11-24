@@ -84,13 +84,28 @@ __attribute__((noreturn)) static void die(const char *what, const char *arg, lon
     __builtin_unreachable();
 }
 
+#include "z2path.h"
+
+// ゲストのパス → ホストのパス (rootfs を使わないときはそのまま写す)
+static long to_host(const char *guest, int follow, char *host) {
+    if (!g_z2p.root_len) {
+        size_t n = strlen(guest);
+        if (n + 1 > Z2P_MAX) return -ENAMETOOLONG;
+        memcpy(host, guest, n + 1);
+        return 0;
+    }
+    return z2p_resolve_at(AT_FDCWD, guest, follow, host);
+}
+
 // ---- 状態 ------------------------------------------------------------------------------
 
 static char g_self[4096];          // z2k 自身のパス (起動し直しに使う)
 static char g_prog[4096];          // いま動いているプログラムの絶対パス (/proc/self/exe の答え)
+static int g_debug;                // --debug: 捕まえた syscall と答えを標準エラーへ出す
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
 static char g_flags[8];            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
+static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 
 // ---- 処理役 ------------------------------------------------------------------------------
 
@@ -122,9 +137,12 @@ static long precheck_exec(const char *path) {
 
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
-    long pre = precheck_exec(path);
+    char host[Z2P_MAX];
+    long e = to_host(path, 1, host);
+    if (e < 0) return e;
+    long pre = precheck_exec(host);
     if (pre < 0) return pre;
-    // [z2k, --reexec=<flags>, path, argv[0], argv[1], ...]
+    // [z2k, --reexec=<flags>, <rootfs か ->, path (ゲスト), argv[0], argv[1], ...]
     static char reexec[24];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
@@ -132,6 +150,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
     g_args_buf[n++] = (long)reexec;
+    g_args_buf[n++] = (long)g_root_arg;
     g_args_buf[n++] = (long)path;
     for (long i = 0; argv && argv[i]; i++) {
         if (n >= cap - 1) return -E2BIG;
@@ -142,7 +161,185 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     return sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
 }
 
+// パスを受け取る syscall の表。dirfd / path は引数の位置 (-1 = 無し、dirfd 無しは AT_FDCWD 扱い)
+enum { F_NO, F_YES, F_ATFLAG, F_ATFOLLOW, F_OPEN, F_INOTIFY, F_OPEN2 };
+struct pspec { short nr; signed char dirfd, path, flags, follow; };
+static const struct pspec kPath[] = {
+    { SYS_openat, 0, 1, 2, F_OPEN },        { 437 /* openat2 */, 0, 1, 2, F_OPEN2 },
+    { SYS_newfstatat, 0, 1, 3, F_ATFLAG },  { SYS_statx, 0, 1, 2, F_ATFLAG },
+    { SYS_faccessat, 0, 1, -1, F_YES },     { 439 /* faccessat2 */, 0, 1, 3, F_ATFLAG },
+    { SYS_unlinkat, 0, 1, -1, F_NO },       { SYS_mkdirat, 0, 1, -1, F_NO },
+    { SYS_mknodat, 0, 1, -1, F_NO },        { SYS_fchmodat, 0, 1, -1, F_YES },
+    { 452 /* fchmodat2 */, 0, 1, 3, F_ATFLAG }, { SYS_fchownat, 0, 1, 4, F_ATFLAG },
+    { SYS_utimensat, 0, 1, 3, F_ATFLAG },   { SYS_truncate, -1, 0, -1, F_YES },
+    { SYS_chdir, -1, 0, -1, F_YES },        { SYS_statfs, -1, 0, -1, F_YES },
+    { SYS_inotify_add_watch, -1, 1, 2, F_INOTIFY },
+    { SYS_setxattr, -1, 0, -1, F_YES },     { SYS_lsetxattr, -1, 0, -1, F_NO },
+    { SYS_getxattr, -1, 0, -1, F_YES },     { SYS_lgetxattr, -1, 0, -1, F_NO },
+    { SYS_listxattr, -1, 0, -1, F_YES },    { SYS_llistxattr, -1, 0, -1, F_NO },
+    { SYS_removexattr, -1, 0, -1, F_YES },  { SYS_lremovexattr, -1, 0, -1, F_NO },
+    { SYS_symlinkat, 1, 2, -1, F_NO },      // (target, newdirfd, linkpath): target は書いたまま残す
+    { SYS_readlinkat, 0, 1, -1, F_NO },
+};
+#define NPATH ((int)(sizeof(kPath) / sizeof(kPath[0])))
+
+static int path_follow(const struct pspec *ps, const unsigned long long *r) {
+    long fl = ps->flags >= 0 ? (long)r[ps->flags] : 0;
+    switch (ps->follow) {
+    case F_NO: return 0;
+    case F_YES: return 1;
+    case F_ATFLAG: return !(fl & AT_SYMLINK_NOFOLLOW);
+    case F_ATFOLLOW: return (fl & AT_SYMLINK_FOLLOW) != 0;
+    case F_OPEN: return !(fl & O_NOFOLLOW);
+    case F_INOTIFY: return !(fl & 0x02000000 /* IN_DONT_FOLLOW */);
+    case F_OPEN2: return !(fl && (*(const unsigned long long *)fl & O_NOFOLLOW));
+    }
+    return 1;
+}
+
+// 1 引数分を読み替える。読み替えない場合 (パスが空・NULL) は 0 を返して a はそのまま
+static long xlat_arg(unsigned long long *a, int dirfd_i, int path_i, int follow, char *host) {
+    const char *gp = (const char *)a[path_i];
+    if (!gp || !gp[0]) return 0;  // AT_EMPTY_PATH や utimensat(fd, NULL) は fd の操作
+    long dfd = dirfd_i >= 0 ? (long)(int)a[dirfd_i] : AT_FDCWD;
+    long e = z2p_resolve_at(dfd, gp, follow, host);
+    if (e < 0) return e;
+    a[path_i] = (unsigned long long)(uintptr_t)host;
+    if (dirfd_i >= 0) a[dirfd_i] = (unsigned long long)AT_FDCWD;  // ホストの絶対パスにしたので dirfd は不要
+    return 0;
+}
+
+// rootfs の読み替え。処理したら 1 を返して *ret に戻り値
+static int handle_path(long nr, unsigned long long *r, long *ret) {
+    unsigned long long a[6];
+    memcpy(a, r, sizeof(a));
+    char h1[Z2P_MAX], h2[Z2P_MAX];
+    long e;
+    switch (nr) {
+    case SYS_getcwd: {  // (buf, size): ホストの作業フォルダをゲストのパスに戻す
+        char g[Z2P_MAX];
+        e = z2p_guest_cwd(g);
+        if (e < 0) { *ret = e; return 1; }
+        size_t n = strlen(g) + 1;
+        if (n > (size_t)a[1]) { *ret = -ERANGE; return 1; }
+        memcpy((void *)a[0], g, n);
+        *ret = (long)n;
+        return 1;
+    }
+    case SYS_linkat:  // (olddirfd, oldpath, newdirfd, newpath, flags)
+        if ((e = xlat_arg(a, 0, 1, (a[4] & AT_SYMLINK_FOLLOW) != 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
+        *ret = z2trap_fwd6(nr, a);
+        return 1;
+    case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
+        if ((e = xlat_arg(a, 0, 1, 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
+        *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
+    for (int i = 0; i < NPATH; i++) {
+        const struct pspec *ps = &kPath[i];
+        if (ps->nr != nr) continue;
+        if ((e = xlat_arg(a, ps->dirfd, ps->path, path_follow(ps, a), h1)) < 0) { *ret = e; return 1; }
+        *ret = z2trap_fwd6(nr, a);
+        // readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す
+        if (nr == SYS_readlinkat && *ret > 0 && r[1] && startswith((const char *)r[1], "/proc/")) {
+            char *buf = (char *)a[2];
+            size_t n = (size_t)*ret, cap = (size_t)a[3];
+            char hb[Z2P_MAX], gb[Z2P_MAX];
+            if (n < sizeof(hb) && buf[0] == '/') {
+                memcpy(hb, buf, n); hb[n] = 0;
+                z2p_unmap(hb, gb);
+                size_t gl = strlen(gb);
+                if (gl > cap) gl = cap;
+                memcpy(buf, gb, gl);
+                *ret = (long)gl;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static void put_num(long v) {
+    char b[24]; int i = 23; b[i] = 0; unsigned long u = (unsigned long)(v < 0 ? -v : v);
+    do { b[--i] = (char)('0' + u % 10); u /= 10; } while (u && i > 1);
+    if (v < 0) b[--i] = '-';
+    put(&b[i]);
+}
+static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
+static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
+
+// ---- 処理役専用のスタック ------------------------------------------------------------------
+// ⚠ 処理役 (パスの読み替え) は 40KB ほどスタックを使う。SA_ONSTACK なので、プログラムが
+//   小さなシグナル専用スタックを用意していると (bionic は全スレッドに、Rust・Go も自分で
+//   用意する) そこで動いて溢れる。入口で、スレッドごとの専用スタックに乗り換える。
+//   すでに専用スタックの上にいる (処理役の途中で入れ子になった) ときは乗り換えない。
+#define HSTACK_SIZE (128ul << 10)
+#define HSTACK_SLOTS 1024
+static struct { int tid; unsigned long base; } g_hstack[HSTACK_SLOTS];
+
+static unsigned long hstack_top(void) {
+    int tid = (int)sc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    unsigned h = (unsigned)tid * 2654435761u;
+    for (int i = 0; i < HSTACK_SLOTS; i++) {
+        unsigned k = (h + (unsigned)i) % HSTACK_SLOTS;
+        int cur = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE);
+        if (cur == tid && g_hstack[k].base) return g_hstack[k].base + HSTACK_SIZE;
+        if (cur == 0) {
+            int z = 0;
+            if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &z, tid, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+                if (z == tid) { while (!__atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE)) {} return g_hstack[k].base + HSTACK_SIZE; }
+                continue;
+            }
+            long m = sc(SYS_mmap, 0, HSTACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000, -1, 0);
+            if (m < 0 && m > -4096) return 0;
+            __atomic_store_n(&g_hstack[k].base, (unsigned long)m, __ATOMIC_RELEASE);
+            return (unsigned long)m + HSTACK_SIZE;
+        }
+    }
+    return 0;  // 表が一杯: 今のスタックのまま
+}
+
+// fn(a0, a1, a2) を、top を頂上とするスタックの上で呼ぶ
+extern void z2k_call_on_stack(unsigned long top, void *fn, long a0, long a1, long a2);
+__asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on_stack:\n"
+        "  stp x29, x30, [sp, #-16]!\n"
+        "  mov x29, sp\n"
+        "  mov x9, sp\n"
+        "  and x0, x0, #~15\n"
+        "  mov sp, x0\n"
+        "  sub sp, sp, #16\n"
+        "  str x9, [sp]\n"
+        "  mov x16, x1\n"
+        "  mov x0, x2\n"
+        "  mov x1, x3\n"
+        "  mov x2, x4\n"
+        "  blr x16\n"
+        "  ldr x9, [sp]\n"
+        "  mov sp, x9\n"
+        "  ldp x29, x30, [sp], #16\n"
+        "  ret\n");
+
 static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
+    unsigned long top = hstack_top();
+    unsigned long sp = (unsigned long)__builtin_frame_address(0);
+    if (!top || (sp < top && sp >= top - HSTACK_SIZE)) { on_sigsys_body(sig, si, ucv); return; }
+    z2k_call_on_stack(top, (void *)on_sigsys_body, sig, (long)si, (long)ucv);
+}
+
+static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
+    if (g_debug) {
+        unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs;
+        put("z2k: nr="); put_num(si->si_syscall);
+        if (si->si_syscall == SYS_openat || si->si_syscall == SYS_newfstatat || si->si_syscall == SYS_readlinkat ||
+            si->si_syscall == SYS_faccessat || si->si_syscall == SYS_statx) { put(" "); put((const char *)r[1]); }
+        if (si->si_syscall == SYS_execve) { put(" "); put((const char *)r[0]); }
+        on_sigsys_inner(sig, si, ucv);
+        put(" -> "); put_num((long)r[0]); put("\n");
+        return;
+    }
+    on_sigsys_inner(sig, si, ucv);
+}
+static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     (void)sig;
     ucontext_t *uc = (ucontext_t *)ucv;
     unsigned long long *r = uc->uc_mcontext.regs;
@@ -153,29 +350,40 @@ static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
     }
     long nr = si->si_syscall, ret;
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (nr == SYS_readlinkat && r[1] && is_self_exe((const char *)r[1])) {
+        size_t n = strlen(g_prog), cap = (size_t)r[3];
+        if (n > cap) n = cap;
+        memcpy((void *)r[2], g_prog, n);
+        r[0] = (unsigned long long)n;
+        return;
+    }
+    if (g_z2p.root_len && handle_path(nr, r, &ret)) { r[0] = (unsigned long long)ret; return; }
     switch (nr) {
     case SYS_execve:
         ret = exec_via_self((const char *)r[0], (char *const *)r[1], (char *const *)r[2]);
         break;
-    case SYS_execveat:
-        // 絶対パス、または AT_FDCWD からの相対パスで flags 0 のときだけ肩代わりする
-        if (((int)r[0] == AT_FDCWD || ((const char *)r[1])[0] == '/') && r[4] == 0)
-            ret = exec_via_self((const char *)r[1], (char *const *)r[2], (char *const *)r[3]);
-        else
-            ret = z2trap_fwd6(nr, r);
-        break;
-    case SYS_getppid:
-        ret = g_emu_ppid ? 4242 : z2trap_fwd6(nr, r);
-        break;
-    case SYS_readlinkat:  // (dirfd, path, buf, bufsiz)
-        if (r[1] && is_self_exe((const char *)r[1])) {
-            size_t n = strlen(g_prog), cap = (size_t)r[3];
-            if (n > cap) n = cap;
-            memcpy((void *)r[2], g_prog, n);
-            ret = (long)n;
+    case SYS_execveat: {
+        // 絶対パス、または dirfd からの相対パスで flags 0 のときだけ肩代わりする
+        const char *pth = (const char *)r[1];
+        if (r[4] == 0 && pth && pth[0]) {
+            char gpath[Z2P_MAX];
+            if (pth[0] == '/' || (int)r[0] == AT_FDCWD) {
+                ret = exec_via_self(pth, (char *const *)r[2], (char *const *)r[3]);
+            } else if (g_z2p.root_len && z2p_guest_fd_path((long)(int)r[0], gpath) == 0) {
+                size_t gl = strlen(gpath), pl = strlen(pth);
+                if (gl + 1 + pl + 1 > sizeof(gpath)) { ret = -ENAMETOOLONG; break; }
+                gpath[gl] = '/'; memcpy(gpath + gl + 1, pth, pl + 1);
+                ret = exec_via_self(gpath, (char *const *)r[2], (char *const *)r[3]);
+            } else {
+                ret = z2trap_fwd6(nr, r);
+            }
         } else {
             ret = z2trap_fwd6(nr, r);
         }
+        break;
+    }
+    case SYS_getppid:
+        ret = g_emu_ppid ? 4242 : z2trap_fwd6(nr, r);
         break;
     default:
         ret = z2trap_fwd6(nr, r);
@@ -245,6 +453,13 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_execveat;
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     if (g_emu_ppid) base[n++] = SYS_getppid;
+    if (g_z2p.root_len) {
+        for (int i = 0; i < NPATH; i++) if (kPath[i].nr != SYS_readlinkat) base[n++] = kPath[i].nr;
+        base[n++] = SYS_getcwd;
+        base[n++] = SYS_linkat;
+        base[n++] = SYS_renameat;
+        base[n++] = SYS_renameat2;
+    }
     for (const char *p = trap_spec; p && *p;) {
         const char *q = p;
         while (*q && *q != ',') q++;
@@ -352,7 +567,8 @@ static const char *find_in_path(const char *name, char *const *envp, char *buf, 
         size_t dl = (size_t)(q - p);
         if (dl + 1 + nl + 1 < cap) {
             memcpy(buf, p, dl); buf[dl] = '/'; memcpy(buf + dl + 1, name, nl + 1);
-            if (sc(SYS_faccessat, AT_FDCWD, (long)buf, 1 /* X_OK */, 0, 0, 0) == 0) return buf;
+            char host[Z2P_MAX];
+            if (to_host(buf, 1, host) == 0 && sc(SYS_faccessat, AT_FDCWD, (long)host, 1 /* X_OK */, 0, 0, 0) == 0) return buf;
         }
         p = *q ? q + 1 : q;
     }
@@ -380,25 +596,49 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
 
     int ai = 1;
     const char *prog;
-    if (argc >= 3 && startswith(argv[1], "--reexec=")) {
+    g_root_arg[0] = '-'; g_root_arg[1] = 0;
+    if (argc >= 4 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) if (*p == 'e') g_emu_ppid = 1;
+        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; }
         size_t n = strlen(fl);
         if (n >= sizeof(g_flags)) n = sizeof(g_flags) - 1;
         memcpy(g_flags, fl, n); g_flags[n] = 0;
-        prog = argv[2];
-        ai = 3;  // argv[3..] が対象の argv (argv[3] = 対象の argv[0])
+        if (!streq(argv[2], "-")) {
+            size_t rl = strlen(argv[2]);
+            if (rl >= Z2P_MAX) die("rootfs のパスが長すぎる", 0, 0);
+            memcpy(g_z2p.root, argv[2], rl + 1); g_z2p.root_len = rl;
+            memcpy(g_root_arg, argv[2], rl + 1);
+        }
+        prog = argv[3];
+        ai = 4;  // argv[4..] が対象の argv (argv[4] = 対象の argv[0])
     } else {
         const char *trap = 0;
         while (ai < argc && argv[ai][0] == '-' && argv[ai][1] == '-') {
             if (streq(argv[ai], "--emu-ppid")) g_emu_ppid = 1;
+            else if (streq(argv[ai], "--debug")) g_debug = 1;
             else if (startswith(argv[ai], "--trap=")) trap = argv[ai] + 7;
+            else if (startswith(argv[ai], "--root=")) {
+                const char *rt = argv[ai] + 7;
+                size_t rl = strlen(rt);
+                while (rl > 1 && rt[rl - 1] == '/') rl--;
+                if (rt[0] != '/' || rl >= Z2P_MAX) die("--root= には絶対パスを", rt, 0);
+                memcpy(g_z2p.root, rt, rl); g_z2p.root[rl] = 0; g_z2p.root_len = rl;
+                memcpy(g_root_arg, g_z2p.root, rl + 1);
+            }
             else die("知らない指定", argv[ai], 0);
             ai++;
         }
-        if (ai >= argc) die("使い方: z2k [--emu-ppid] [--trap=名前,...] <プログラム> [引数...]", 0, 0);
-        if (g_emu_ppid) { g_flags[0] = 'e'; g_flags[1] = 0; }
+        if (ai >= argc) die("使い方: z2k [--root=<rootfs>] [--emu-ppid] [--trap=名前,...] <プログラム> [引数...]", 0, 0);
+        if (g_z2p.root_len) {
+            // 作業フォルダが rootfs の外なら、rootfs の / へ移る (chroot と同じ)
+            char cw[Z2P_MAX];
+            long cl = sc(SYS_getcwd, (long)cw, sizeof(cw), 0, 0, 0, 0);
+            size_t rl = g_z2p.root_len;
+            if (cl < 0 || !(strlen(cw) >= rl && !memcmp(cw, g_z2p.root, rl) && (cw[rl] == 0 || cw[rl] == '/')))
+                if (sc(SYS_chdir, (long)g_z2p.root, 0, 0, 0, 0, 0) < 0) die("rootfs に入れない", g_z2p.root, 0);
+        }
+        { int k = 0; if (g_emu_ppid) g_flags[k++] = 'e'; if (g_debug) g_flags[k++] = 'd'; g_flags[k] = 0; }
         static char found[4096];
         prog = find_in_path(argv[ai], envp, found, sizeof(found));
         install_filter(trap);
@@ -412,8 +652,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     static char line[256];
     static char *sargv[4096];
     const char *load_path = prog;
+    static char prog_host[Z2P_MAX];
     {
-        long fd = sc(SYS_openat, AT_FDCWD, (long)prog, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+        long te = to_host(prog, 1, prog_host);
+        if (te < 0) die("パスを読み替えられない", prog, te);
+        long fd = sc(SYS_openat, AT_FDCWD, (long)prog_host, O_RDONLY | O_CLOEXEC, 0, 0, 0);
         if (fd < 0) die("開けない", prog, fd);
         long n = xpread((int)fd, line, sizeof(line) - 1, 0);
         sc(SYS_close, fd, 0, 0, 0, 0, 0);
@@ -442,8 +685,19 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         }
     }
 
+    static char load_host[Z2P_MAX];
+    {
+        long te = to_host(load_path, 1, load_host);
+        if (te < 0) die("パスを読み替えられない", load_path, te);
+    }
+
     // /proc/self/exe の答え: 実際に読み込むファイル (スクリプトならインタプリタ) の絶対パス
-    if (load_path[0] == '/') {
+    if (g_z2p.root_len) {
+        // rootfs のときは、リンクをたどって正規化したゲストのパス
+        char hb[Z2P_MAX], base[Z2P_MAX];
+        if (load_path[0] == '/' || z2p_guest_cwd(base) < 0) { base[0] = '/'; base[1] = 0; }
+        if (z2p_resolve(base, load_path, 1, hb, g_prog) < 0) { size_t n = strlen(load_path); memcpy(g_prog, load_path, n + 1); }
+    } else if (load_path[0] == '/') {
         size_t n = strlen(load_path);
         if (n >= sizeof(g_prog)) n = sizeof(g_prog) - 1;
         memcpy(g_prog, load_path, n); g_prog[n] = 0;
@@ -455,7 +709,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
 
     // カーネルの /proc/self/exe はシンボリックリンクをたどった実体を指す。同じにする
     // (Java などは自分の場所から同梱のライブラリを探す。リンクの場所のままだと見つからない)
-    {
+    if (!g_z2p.root_len) {
         long pfd = sc(SYS_openat, AT_FDCWD, (long)g_prog, O_PATH | O_CLOEXEC, 0, 0, 0);
         if (pfd >= 0) {
             static char lnk[32], real[4096];
@@ -471,11 +725,14 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
 
     struct img prog_img, interp_img;
-    int e = load_img(load_path, &prog_img, pagesz);
+    int e = load_img(load_host, &prog_img, pagesz);
     if (e < 0) die("読み込めない", load_path, e);
     unsigned long entry = prog_img.entry, interp_base = 0;
     if (prog_img.interp[0]) {
-        e = load_img(prog_img.interp, &interp_img, pagesz);
+        static char interp_host[Z2P_MAX];
+        long te = to_host(prog_img.interp, 1, interp_host);
+        if (te < 0) die("ld.so のパスを読み替えられない", prog_img.interp, te);
+        e = load_img(interp_host, &interp_img, pagesz);
         if (e < 0) die("ld.so を読み込めない", prog_img.interp, e);
         entry = interp_img.entry;
         interp_base = interp_img.base;
@@ -485,7 +742,14 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     long nauxv = 0;
     while (auxv[nauxv].a_type != AT_NULL) nauxv++;
     long words = 1 + (cargc + 1) + (envc + 1) + (nauxv + 1) * 2;
-    unsigned long *nsp = (unsigned long *)(((unsigned long)__builtin_frame_address(0) - 8192 - (unsigned long)words * 8) & ~15ul);
+    // ⚠ スタックは最初から全部確保した匿名メモリに置く ([stack] の自動伸長に頼らない)。
+    //   処理役は 30KB ほど使うので、起動直後の浅いスタックからいきなり遠く下を触る。この端末の
+    //   カーネルは sp から遠い下方の書き込みで [stack] を伸ばさずメモリ違反にする (z2root も同じ対策)。
+    unsigned long stack_size = 8ul << 20;
+    long stk = sc(SYS_mmap, 0, (long)stack_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000 /* MAP_STACK */, -1, 0);
+    if (stk < 0 && stk > -4096) die("スタックを確保できない", 0, stk);
+    unsigned long top = (unsigned long)stk + stack_size - 256;
+    unsigned long *nsp = (unsigned long *)((top - (unsigned long)words * 8) & ~15ul);
     unsigned long *w = nsp;
     *w++ = (unsigned long)cargc;
     for (long i = 0; i < cargc; i++) *w++ = (unsigned long)cargv[i];
