@@ -1,4 +1,6 @@
 // z2k — 新エンジンの試作: exec した先でも処理役 (SIGSYS) を続けさせるローダー (aarch64 / Linux)
+//   名前は「z2 (z2term の z2root・z2c・z2-* と同じ並び) + k (kernel)」。ユーザー空間で Linux カーネルの
+//   互換機能を受け持つエンジンを目指しているため
 //
 //   z2k [--emu-ppid] [--trap=getcwd,getppid,...] <プログラム> [引数...]
 //
@@ -1097,7 +1099,123 @@ static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
     sc(SYS_sigaltstack, (long)&prog, 0, 0, 0, 0, 0);  // 専用スタックから降りたので元へ戻せる
 }
 
+// ---- z2k 自身の記録 (Z2K_TRACE=<ファイル>) -----------------------------------------------------
+// z2k が処理した syscall は、中で済ませたものはカーネルに届かないので本物の strace には見えない。
+// 環境変数 Z2K_TRACE にゲストのパスを書いて起こすと、そのプロセスと子孫 (環境変数を引き継ぐもの) が、
+// z2k の扱った syscall を strace に近い書式で追記する: "<pid> <名前>(<引数>) = <戻り値>"。
+// パスの引数はプログラムが渡したまま (rootfs の中のパス) で書く。z2root の Z2ROOT_TRACE に当たる
+static int g_trace_fd = -1;
+static const struct { short nr; const char *name; } kScName[] = {
+    { SYS_openat, "openat" }, { 437, "openat2" }, { SYS_newfstatat, "newfstatat" }, { SYS_statx, "statx" },
+    { SYS_faccessat, "faccessat" }, { 439, "faccessat2" }, { SYS_unlinkat, "unlinkat" }, { SYS_mkdirat, "mkdirat" },
+    { SYS_mknodat, "mknodat" }, { SYS_fchmodat, "fchmodat" }, { 452, "fchmodat2" }, { SYS_fchownat, "fchownat" },
+    { SYS_utimensat, "utimensat" }, { SYS_truncate, "truncate" }, { SYS_chdir, "chdir" }, { SYS_statfs, "statfs" },
+    { SYS_inotify_add_watch, "inotify_add_watch" }, { SYS_setxattr, "setxattr" }, { SYS_lsetxattr, "lsetxattr" },
+    { SYS_getxattr, "getxattr" }, { SYS_lgetxattr, "lgetxattr" }, { SYS_listxattr, "listxattr" },
+    { SYS_llistxattr, "llistxattr" }, { SYS_removexattr, "removexattr" }, { SYS_lremovexattr, "lremovexattr" },
+    { SYS_symlinkat, "symlinkat" }, { SYS_readlinkat, "readlinkat" }, { SYS_linkat, "linkat" },
+    { SYS_renameat, "renameat" }, { SYS_renameat2, "renameat2" }, { SYS_getcwd, "getcwd" }, { SYS_bind, "bind" },
+    { SYS_connect, "connect" }, { SYS_execve, "execve" }, { SYS_execveat, "execveat" }, { SYS_getuid, "getuid" },
+    { SYS_geteuid, "geteuid" }, { SYS_getgid, "getgid" }, { SYS_getegid, "getegid" }, { SYS_getresuid, "getresuid" },
+    { SYS_getresgid, "getresgid" }, { SYS_getgroups, "getgroups" }, { SYS_setuid, "setuid" }, { SYS_setgid, "setgid" },
+    { SYS_setreuid, "setreuid" }, { SYS_setregid, "setregid" }, { SYS_setresuid, "setresuid" },
+    { SYS_setresgid, "setresgid" }, { SYS_setfsuid, "setfsuid" }, { SYS_setfsgid, "setfsgid" },
+    { SYS_setgroups, "setgroups" }, { SYS_fstat, "fstat" }, { SYS_kill, "kill" }, { SYS_fchown, "fchown" },
+    { SYS_fchmod, "fchmod" }, { SYS_getsockopt, "getsockopt" }, { SYS_ioctl, "ioctl" }, { SYS_socket, "socket" },
+    { SYS_prctl, "prctl" }, { SYS_seccomp, "seccomp" }, { SYS_wait4, "wait4" }, { SYS_ptrace, "ptrace" },
+    { SYS_rt_sigprocmask, "rt_sigprocmask" }, { SYS_rt_sigaction, "rt_sigaction" }, { SYS_rt_sigsuspend, "rt_sigsuspend" },
+    { SYS_ppoll, "ppoll" }, { SYS_pselect6, "pselect6" }, { SYS_epoll_pwait, "epoll_pwait" }, { 441, "epoll_pwait2" },
+    { SYS_accept, "accept" }, { SYS_chroot, "chroot" }, { SYS_getppid, "getppid" },
+};
+static const struct { short e; const char *name; } kErrName[] = {
+    { EPERM, "EPERM" }, { ENOENT, "ENOENT" }, { ESRCH, "ESRCH" }, { EINTR, "EINTR" }, { EBADF, "EBADF" },
+    { ECHILD, "ECHILD" }, { EAGAIN, "EAGAIN" }, { ENOMEM, "ENOMEM" }, { EACCES, "EACCES" }, { EFAULT, "EFAULT" },
+    { EEXIST, "EEXIST" }, { EXDEV, "EXDEV" }, { ENOTDIR, "ENOTDIR" }, { EISDIR, "EISDIR" }, { EINVAL, "EINVAL" },
+    { ENOTTY, "ENOTTY" }, { ENOSPC, "ENOSPC" }, { ERANGE, "ERANGE" }, { ENAMETOOLONG, "ENAMETOOLONG" },
+    { ENOSYS, "ENOSYS" }, { ENOTEMPTY, "ENOTEMPTY" }, { ELOOP, "ELOOP" }, { ENODATA, "ENODATA" },
+    { EOPNOTSUPP, "EOPNOTSUPP" }, { EPROTONOSUPPORT, "EPROTONOSUPPORT" }, { ECONNREFUSED, "ECONNREFUSED" },
+    { ENOEXEC, "ENOEXEC" }, { E2BIG, "E2BIG" }, { EROFS, "EROFS" }, { ETXTBSY, "ETXTBSY" },
+};
+// 何番目の引数がパスか (無ければ -1)。kPath の表と execve
+static int trace_path_arg(long nr) {
+    if (nr == SYS_execve) return 0;
+    if (nr == SYS_execveat || nr == SYS_linkat || nr == SYS_renameat || nr == SYS_renameat2) return 1;
+    for (int i = 0; i < NPATH; i++) if (kPath[i].nr == nr) return kPath[i].path;
+    return -1;
+}
+static size_t trace_hex(char *o, unsigned long v) {
+    const char *d = "0123456789abcdef";
+    char t[16]; int k = 0;
+    do { t[k++] = d[v & 15]; v >>= 4; } while (v);
+    size_t n = 0;
+    o[n++] = '0'; o[n++] = 'x';
+    while (k) o[n++] = t[--k];
+    return n;
+}
+static void trace_line(long nr, const unsigned long long *a, long ret) {
+    char b[1024];
+    size_t o = put_dec(b, (unsigned long)sc(SYS_gettid, 0, 0, 0, 0, 0, 0));
+    b[o++] = ' ';
+    const char *nm = 0;
+    for (unsigned i = 0; i < sizeof(kScName) / sizeof(kScName[0]); i++) if (kScName[i].nr == nr) { nm = kScName[i].name; break; }
+    if (nm) o += put_str(b + o, nm); else { o += put_str(b + o, "syscall_"); o += put_dec(b + o, (unsigned long)nr); }
+    b[o++] = '(';
+    int pi = trace_path_arg(nr), na = pi >= 3 ? pi + 1 : 3;
+    for (int i = 0; i < na; i++) {
+        if (i) { b[o++] = ','; b[o++] = ' '; }
+        if (i == pi && a[i]) {
+            b[o++] = '"';
+            const char *s = (const char *)a[i];
+            for (size_t k = 0; s[k] && k < 600 && o < sizeof(b) - 80; k++) b[o++] = s[k];
+            b[o++] = '"';
+        } else if ((long long)a[i] == AT_FDCWD && (i == 0 || i == 2)) {
+            o += put_str(b + o, "AT_FDCWD");
+        } else {
+            o += trace_hex(b + o, a[i]);
+        }
+    }
+    o += put_str(b + o, ") = ");
+    if (ret < 0 && ret > -4096) {
+        o += put_str(b + o, "-1 ");
+        const char *en = 0;
+        for (unsigned i = 0; i < sizeof(kErrName) / sizeof(kErrName[0]); i++) if (kErrName[i].e == -ret) { en = kErrName[i].name; break; }
+        if (en) o += put_str(b + o, en); else { o += put_str(b + o, "errno="); o += put_dec(b + o, (unsigned long)-ret); }
+    } else if (ret < 0) {
+        o += trace_hex(b + o, (unsigned long)ret);
+    } else {
+        o += put_dec(b + o, (unsigned long)ret);
+    }
+    b[o++] = '\n';
+    z2_raw_svc(SYS_write, g_trace_fd, (long)b, (long)o, 0, 0, 0);  // O_APPEND なので 1 行ずつ混ざらない
+}
+// 起動のたびに環境変数を見て、記録の書き込み先を開く (rootfs とバインドが決まった後に呼ぶ)
+static void trace_open(char **envp) {
+    for (long i = 0; envp[i]; i++) {
+        if (!startswith(envp[i], "Z2K_TRACE=")) continue;
+        const char *v = envp[i] + 10;
+        char h[Z2P_MAX];
+        if (!v[0] || to_host(v, 1, h) < 0) return;
+        long fd = sc(SYS_openat, AT_FDCWD, (long)h, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600, 0, 0);
+        if (fd < 0) return;
+        // プログラムの fd と重ならない高い番号へ移す (シェルは小さい番号を使い回す)
+        long hi = sc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
+        if (hi >= 0) { sc(SYS_close, fd, 0, 0, 0, 0, 0); fd = hi; }
+        g_trace_fd = (int)fd;
+        return;
+    }
+}
+
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
+    if (g_trace_fd >= 0 && si->si_code == 1 /* SYS_SECCOMP */) {
+        unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs, a[6];
+        memcpy(a, r, sizeof(a));
+        long nr = si->si_syscall;
+        // 成功した execve は戻ってこないので、呼ぶ前に成功として書く (失敗して戻ったらもう 1 行書く)
+        if (nr == SYS_execve || nr == SYS_execveat) trace_line(nr, a, 0);
+        on_sigsys_inner(sig, si, ucv);
+        if ((nr != SYS_execve && nr != SYS_execveat) || (long)r[0] != 0) trace_line(nr, a, (long)r[0]);
+        return;
+    }
     if (g_debug) {
         unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs;
         put("z2k: nr="); put_num(si->si_syscall);
@@ -1654,6 +1772,8 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         prog = find_in_path(argv[ai], envp, found, sizeof(found));
         install_filter(trap);
     }
+
+    trace_open(envp);  // Z2K_TRACE= (z2k 自身の記録)
 
     // 対象の argv。最初の起動では argv[ai] がそのまま argv[0]
     char **cargv = argv + ai;
