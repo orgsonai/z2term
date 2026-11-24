@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.224 (versionCode 922)**: With the "z2k (experimental)" execution engine, these now work as they did with z2root: `ps` and `uptime` (the boot time and uptime Android hides are shown from real values obtained another way), `su` and `sudo` (the missing audit facility is reported in the way they understand), programs such as `file` that install their own seccomp sandbox, and reading links such as `/proc/self/cwd` (long ones were cut short). z2root is unchanged
+
 **1.0.223 (versionCode 921)**: With the "z2k (experimental)" execution engine, `git clone` of a repository on the same phone stopped with "hardlink different from source". After making a hard link git checks that it is the same file as the original, but z2k stands in for hard links, which Android does not allow, with a copy, so it looked like a different file. As with z2root, the copy now looks like the original file while this is checked. z2root is unchanged
 
 **1.0.222 (versionCode 920)**: With the "z2k (experimental)" execution engine, git commits broke with "is not a valid object". Hard links, which Android does not allow, were replaced with a symbolic link to the original, so the link pointed at nothing once the original was removed. As with z2root, a separate file with a copy of the contents is now made instead. z2root is unchanged

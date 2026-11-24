@@ -417,6 +417,71 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
     else if (*(unsigned int *)buf & 0x100 /* STATX_INO */) *(unsigned long long *)(buf + 32) = ino;  // stx_ino
 }
 
+// ---- Android が読ませない全体の情報 (/proc/stat・uptime・loadavg・version) ---------------------
+// 別の手段で本当の値が取れるものだけを作って返す (z2root と同じ)。本物を開いて EACCES のときだけ。
+//   /proc/stat    : btime だけ (ps がプロセスの開始時刻を出すのに使う。CPU の統計は取れないので 0)
+//   /proc/uptime  : CLOCK_BOOTTIME (端末が眠っていた時間も含む)。idle は取れないので 0
+//   /proc/loadavg : sysinfo の loads。最後の pid は呼んだプロセスのもの
+//   /proc/version : uname
+static int proc_sys_kind(const char *h) {
+    if (streq(h, "/proc/stat")) return 3;
+    if (streq(h, "/proc/uptime")) return 4;
+    if (streq(h, "/proc/loadavg")) return 5;
+    if (streq(h, "/proc/version")) return 6;
+    return 0;
+}
+static size_t put_str(char *o, const char *s) { size_t n = strlen(s); memcpy(o, s, n); return n; }
+static size_t put_load(char *o, unsigned long v) {  // 1<<16 を 1.0 とする固定小数 → "1.23"
+    v += 65536UL / 200;                              // カーネルと同じく 0.005 を足して切り捨て
+    size_t n = put_dec(o, v >> 16);
+    o[n++] = '.';
+    unsigned long f = ((v & 0xffff) * 100) >> 16;
+    o[n++] = (char)('0' + f / 10); o[n++] = (char)('0' + f % 10);
+    return n;
+}
+static long proc_sys_open(int kind, long flags) {
+    char out[512];
+    size_t o = 0;
+    struct { long sec, nsec; } wall, boot;
+    if (kind == 3 || kind == 4) {
+        if (z2_raw_svc(SYS_clock_gettime, 7 /* CLOCK_BOOTTIME */, (long)&boot, 0, 0, 0, 0) < 0) return -EACCES;
+    }
+    if (kind == 3) {
+        if (z2_raw_svc(SYS_clock_gettime, 0 /* CLOCK_REALTIME */, (long)&wall, 0, 0, 0, 0) < 0) return -EACCES;
+        long epoch = wall.sec - boot.sec - (wall.nsec < boot.nsec);
+        o += put_str(out + o, "cpu  0 0 0 0 0 0 0 0 0 0\nbtime ");
+        o += put_dec(out + o, (unsigned long)epoch);
+        out[o++] = '\n';
+    } else if (kind == 4) {
+        o += put_dec(out + o, (unsigned long)boot.sec);
+        out[o++] = '.';
+        long cs = boot.nsec / 10000000L;
+        out[o++] = (char)('0' + cs / 10); out[o++] = (char)('0' + cs % 10);
+        o += put_str(out + o, " 0.00\n");
+    } else if (kind == 5) {
+        unsigned long si[16];  // struct sysinfo: uptime, loads[3], ram 6 個, procs (unsigned short) は 80 バイト目
+        if (z2_raw_svc(SYS_sysinfo, (long)si, 0, 0, 0, 0, 0) < 0) return -EACCES;
+        for (int i = 0; i < 3; i++) { o += put_load(out + o, si[1 + i]); out[o++] = ' '; }
+        o += put_str(out + o, "1/");
+        o += put_dec(out + o, *(unsigned short *)((char *)si + 80));
+        out[o++] = ' ';
+        o += put_dec(out + o, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+        out[o++] = '\n';
+    } else {
+        char u[65 * 6];  // struct utsname: sysname / nodename / release / version / machine / domainname
+        if (z2_raw_svc(SYS_uname, (long)u, 0, 0, 0, 0, 0) < 0) return -EACCES;
+        u[64] = u[194] = u[259] = 0;
+        o += put_str(out + o, u); o += put_str(out + o, " version ");
+        o += put_str(out + o, u + 130); o += put_str(out + o, " (z2term) ");
+        o += put_str(out + o, u + 195); out[o++] = '\n';
+    }
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
+    if (mfd < 0) return mfd;
+    if (z2_raw_svc(SYS_write, mfd, (long)out, (long)o, 0, 0, 0) != (long)o) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return -EIO; }
+    z2_raw_svc(SYS_lseek, mfd, 0, 0 /* SEEK_SET */, 0, 0, 0);
+    return mfd;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -484,15 +549,23 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
         }
         *ret = z2trap_fwd6(nr, a);
+        if (nr == SYS_openat && *ret == -EACCES && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
+            int sk = proc_sys_kind(h1);
+            if (sk) { long f = proc_sys_open(sk, (long)a[2]); if (f >= 0) *ret = f; }
+        }
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
         // readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す
-        if (nr == SYS_readlinkat && *ret > 0 && r[1] && startswith((const char *)r[1], "/proc/")) {
+        // ⚠ 呼んだ側のバッファで読むと途中で切れる (ホストのパスの方が長い。readlink は lstat の
+        //   st_size か小さな既定の大きさで読み始め、足りたと思って止まる)。自分の大きなバッファで
+        //   読み直してから戻し、相手のバッファの大きさで切る (z2root 0.8.57 と同じ)
+        if (nr == SYS_readlinkat && *ret > 0 && a[1] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/")) {
             char *buf = (char *)a[2];
-            size_t n = (size_t)*ret, cap = (size_t)a[3];
+            size_t cap = (size_t)a[3];
             char hb[Z2P_MAX], gb[Z2P_MAX];
-            if (n < sizeof(hb) && buf[0] == '/') {
-                memcpy(hb, buf, n); hb[n] = 0;
+            long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)h1, (long)hb, sizeof(hb) - 1, 0, 0);
+            if (n > 0 && hb[0] == '/') {
+                hb[n] = 0;
                 z2p_unmap(hb, gb);
                 size_t gl = strlen(gb);
                 if (gl > cap) gl = cap;
@@ -629,6 +702,24 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         memcpy((void *)r[2], g_prog, n);
         r[0] = (unsigned long long)n;
         return;
+    }
+    switch (nr) {
+    case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
+        // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
+        if ((int)r[0] == 16 /* AF_NETLINK */ && (int)r[2] == 9 /* NETLINK_AUDIT */) { r[0] = (unsigned long long)-EPROTONOSUPPORT; return; }
+        r[0] = (unsigned long long)z2trap_fwd6(nr, r);
+        return;
+    case SYS_prctl:     // PR_SET_SECCOMP だけ捕まえている
+    case SYS_seccomp: { // プログラム自身が入れる seccomp の守り (file・ブラウザの子など)
+        // その守りは z2k の処理役が呼ぶ syscall まで止めるので、プロセスが落ちる (file は SIGSYS で終わる)。
+        // 入れたことにして成功を返す。守りから fd を受け取る指定 (NEW_LISTENER) は作れないので EINVAL
+        long op = (long)r[nr == SYS_prctl ? 1 : 0];
+        int set = nr == SYS_prctl ? (op == 1 || op == 2) : (op == 0 || op == 1);  // 厳格モード / フィルタ
+        if (!set) { r[0] = (unsigned long long)z2trap_fwd6(nr, r); return; }
+        if (nr == SYS_seccomp && op == 1 && (r[1] & 8 /* SECCOMP_FILTER_FLAG_NEW_LISTENER */)) { r[0] = (unsigned long long)-EINVAL; return; }
+        r[0] = 0;
+        return;
+    }
     }
     if (g_fakeroot) {
         switch (nr) {
@@ -795,6 +886,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_execve;
     base[n++] = SYS_execveat;
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
+    base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown,
@@ -829,6 +921,10 @@ static void install_filter(const char *trap_spec) {
     //   z2root と同じく ENOSYS を返して、epoll・普通の read/write へ戻らせる
     int deny[] = { 435 /* clone3 */, 425, 426, 427 /* io_uring_setup / enter / register */ };
     if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
+    // 監査のソケット (AF_NETLINK のときだけ) と、プログラム自身が入れる seccomp の守り (PR_SET_SECCOMP)
+    static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, setsec[] = { 22 /* PR_SET_SECCOMP */ };
+    if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
+    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);

@@ -107,4 +107,8 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - `chroot`（Android が止める）は rootfs の付け替えで代用する（root の見せかけのときだけ）。バインドは本物の chroot と同じく、新しい `/` の下のものだけ位置をずらして残す。`/proc`・`/dev`・`/sys` とその下は残す
 - 最初の起動で、rootfs とバインドのホスト側をカーネルが返す形に直す（`/data/user/0/<pkg>` はカーネルの `getcwd` では `/data/data/<pkg>` になる。そろえないと作業フォルダをゲストのパスに戻せず、相対パスが rootfs の `/` 基準になる）
 - root の見せかけのときは `fchownat`・`fchown` の EPERM を成功にする（`cp -a`・tar・pacman）
+- Android が拒否する `/proc/stat`（btime だけ）・`/proc/uptime`・`/proc/loadavg`・`/proc/version` は、本物が EACCES のときだけ本当の値から作って返す（`ps`・`uptime`。z2root と同じ）
+- 監査のソケット（`socket(AF_NETLINK, *, NETLINK_AUDIT)`）には EPROTONOSUPPORT を返す（PAM・sudo は EACCES を致命的とみなす。z2root と同じ）
+- プログラム自身が入れる seccomp の守り（`file` など）は、入れたことにして成功を返す。その守りは z2k の処理役が呼ぶ syscall まで止めて、プロセスが落ちるため（ptrace 方式の z2root には無い問題）
+- `/proc` の中のリンクは、自分の大きなバッファで読み直してからゲストのパスに戻す（呼んだ側のバッファだと、長いホストのパスが途中で切れる）
 - root の見せかけのときは `set*id`・`setgroups` を自分で受けて常に成功にする（Android のフィルタは引数によってはカーネルへ通し EPERM になる。dropbear の認証の `setresuid(-1, 0, -1)`）。uid は 0 のまま見せる
