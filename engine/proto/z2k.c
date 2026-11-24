@@ -876,6 +876,139 @@ static long gdbinit_open(const char *h, long flags) {
     return mfd;
 }
 
+// ---- AF_UNIX のソケットの場所 (§sock) ----------------------------------------------------
+// rootfs を足すと sun_path (108 バイト) に入らない場所は、親フォルダを O_PATH で開いて高い番号 (900 以上) へ移し、
+// "/proc/<pid>/fd/<番号>/<名前>" で同じ場所を指す (z2root の short_socket_path と同じ考え)。self ではなく pid を
+// 書くのは、getpeername で相手の名前を受け取ったときに、相手の fd からゲストのパスへ戻せるようにするため。
+// fd は開いたまま持つ (getsockname で戻すのに要る。CLOEXEC なので exec で閉じ、表も z2k の起動し直しで空になる)。
+// 同じフォルダは使い回す。表が一杯なら古いものから入れ替える
+#define SOCKDIR_MAX 16
+static struct { unsigned long dev, ino; int fd; } g_sockdir[SOCKDIR_MAX];
+static int g_sockdir_n;
+
+static long sock_short(const char *host, char *out) {
+    const char *slash = 0;
+    for (const char *p = host; *p; p++) if (*p == '/') slash = p;
+    if (!slash || !slash[1]) return -ENAMETOOLONG;
+    char par[Z2P_MAX];
+    size_t pl = (size_t)(slash - host);
+    if (pl == 0) pl = 1;
+    memcpy(par, host, pl);
+    par[pl] = 0;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)par, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;
+    unsigned long st[16], cst[16];
+    long e = z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0);
+    if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return e; }
+    long use = -1;
+    int n = __atomic_load_n(&g_sockdir_n, __ATOMIC_ACQUIRE);
+    if (n > SOCKDIR_MAX) n = SOCKDIR_MAX;
+    for (int i = 0; i < n && use < 0; i++) {
+        int cfd = __atomic_load_n(&g_sockdir[i].fd, __ATOMIC_ACQUIRE);
+        // プログラムが fd を閉じて別のものに使っていることもあるので、開いているものを確かめる
+        if (cfd > 0 && g_sockdir[i].dev == st[0] && g_sockdir[i].ino == st[1] &&
+            z2_raw_svc(SYS_fstat, cfd, (long)cst, 0, 0, 0, 0) == 0 && cst[0] == st[0] && cst[1] == st[1])
+            use = cfd;
+    }
+    if (use >= 0) {
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    } else {
+        long hi = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        if (hi < 0) return hi;
+        int i = __atomic_fetch_add(&g_sockdir_n, 1, __ATOMIC_ACQ_REL);
+        if (i >= SOCKDIR_MAX) {
+            i %= SOCKDIR_MAX;
+            int old = __atomic_exchange_n(&g_sockdir[i].fd, 0, __ATOMIC_ACQ_REL);
+            if (old > 0) z2_raw_svc(SYS_close, old, 0, 0, 0, 0, 0);
+        }
+        g_sockdir[i].dev = st[0];
+        g_sockdir[i].ino = st[1];
+        __atomic_store_n(&g_sockdir[i].fd, (int)hi, __ATOMIC_RELEASE);
+        use = hi;
+    }
+    size_t o = put_str_raw(out, "/proc/");
+    o += put_dec(out + o, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    o += put_str_raw(out + o, "/fd/");
+    o += put_dec(out + o, (unsigned long)use);
+    size_t nl = strlen(slash);
+    if (o + nl + 1 > 108) return -ENAMETOOLONG;
+    memcpy(out + o, slash, nl + 1);
+    return 0;
+}
+
+// カーネルが返した sun_path (ホストのパス) をゲストのパスへ戻す。戻せない・戻す必要が無いときは -1
+//   "/proc/<pid>/fd/<番号>/<名前>" (上の sock_short で作ったもの) は、その fd の指すフォルダから戻す
+static int sock_unmap(const char *kp, char *g) {
+    char host[Z2P_MAX];
+    size_t kl = strlen(kp);
+    if (kp[0] != '/') return -1;  // 相対パスで名付けたもの (z2k は絶対パスにして渡すので普通は来ない)
+    memcpy(host, kp, kl + 1);
+    if (startswith(kp, "/proc/")) {
+        const char *p = kp + 6, *q;
+        while (*p >= '0' && *p <= '9') p++;
+        if (p > kp + 6 && startswith(p, "/fd/")) {
+            q = p + 4;
+            while (*q >= '0' && *q <= '9') q++;
+            if (q > p + 4 && *q == '/') {
+                char lnk[64];
+                size_t ll = (size_t)(q - kp);
+                if (ll < sizeof(lnk)) {
+                    memcpy(lnk, kp, ll);
+                    lnk[ll] = 0;
+                    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)host, Z2P_MAX - 1, 0, 0);
+                    size_t rest = strlen(q);
+                    if (n > 0 && host[0] == '/' && (size_t)n + rest + 1 <= Z2P_MAX) {
+                        if (n == 1) n = 0;  // 親が "/"
+                        memcpy(host + n, q, rest + 1);
+                    } else {
+                        memcpy(host, kp, kl + 1);  // 相手がもう居ない: そのまま返す
+                    }
+                }
+            }
+        }
+    }
+    z2p_unmap(host, g);
+    if (g[0] == '/' && g[1] == 0) return -1;  // rootfs とバインドのどれの下でもない
+    if (strlen(g) + 1 > 108) return -1;
+    return 0;
+}
+
+// SCM_CREDENTIALS (SOL_SOCKET 1 / type 2) の ucred {pid, uid, gid} を書き換える (§sock)。
+//   msghdr: msg_control が +32・msg_controllen が +40。cmsghdr: len(8)・level(4)・type(4)、データは +16
+//   send: uid・gid を本物の値へ (見かけの 0 のままだとカーネルが EPERM。PulseAudio の「Connection died」)。
+//         元の値を old に控え、送った後に scm_restore で戻す (プログラムのバッファを変えたままにしない)
+//   recv: 本物の値なら 0 へ (z2k はほかのプロセスの見かけの値を知らないので、SO_PEERCRED と同じ扱い)
+#define SCM_MAX 8
+static int scm_patch(const unsigned char *m, int send, unsigned int **slot, unsigned int (*old)[2]) {
+    if (!m) return 0;
+    unsigned char *c = *(unsigned char *const *)(m + 32);
+    unsigned long cl = *(const unsigned long *)(m + 40);
+    if (!c || cl < 16 || cl > 65536) return 0;
+    int k = 0;
+    for (unsigned long off = 0; off + 16 <= cl && k < SCM_MAX;) {
+        unsigned long clen = *(const unsigned long *)(c + off);
+        int level = *(const int *)(c + off + 8), type = *(const int *)(c + off + 12);
+        if (clen < 16 || clen > cl - off) break;
+        if (level == 1 && type == 2 && clen >= 16 + 12) {
+            unsigned int *u = (unsigned int *)(c + off + 16);
+            if (send) {
+                slot[k] = u; old[k][0] = u[1]; old[k][1] = u[2]; k++;
+                u[1] = (unsigned int)g_real_uid;
+                u[2] = (unsigned int)g_real_gid;
+            } else {
+                if (u[1] == (unsigned int)g_real_uid) u[1] = 0;
+                if (u[2] == (unsigned int)g_real_gid) u[2] = 0;
+            }
+        }
+        off += (clen + 7) & ~7UL;  // CMSG_ALIGN
+    }
+    return k;
+}
+static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
+    for (int i = 0; i < k; i++) { slot[i][1] = old[i][0]; slot[i][2] = old[i][1]; }
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -920,13 +1053,45 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         // bind はそこに作る (最後をたどらない)、connect は既にあるものへつなぐ (たどる)
         if ((e = z2p_resolve_at(AT_FDCWD, gp, nr == SYS_connect, h1)) < 0) { *ret = e; return 1; }
         size_t hl = strlen(h1);
-        if (hl + 1 > 108) { *ret = -ENAMETOOLONG; return 1; }  // sun_path は 108 バイト
+        if (hl + 1 > 108) {  // sun_path は 108 バイト: 親フォルダの fd を通して指す (上の §sock)
+            if ((e = sock_short(h1, h2)) < 0) { *ret = e; return 1; }
+            hl = strlen(h2);
+            memcpy(h1, h2, hl + 1);
+        }
         unsigned char *na = (unsigned char *)h2;  // h2 を sockaddr_un として使う
         *(unsigned short *)na = 1;
         memcpy(na + 2, h1, hl + 1);
         a[1] = (unsigned long long)(uintptr_t)na;
         a[2] = (unsigned long long)(2 + hl + 1);
         *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
+    case SYS_getsockname: case SYS_getpeername: {  // (fd, addr, addrlen): AF_UNIX の場所をゲストのパスへ戻す
+        unsigned char *ua = (unsigned char *)a[1];
+        unsigned int *ulen = (unsigned int *)a[2];
+        if (!ua || !ulen) return 0;  // 間違いの答え (EFAULT など) はカーネルに任せる
+        if ((int)*ulen < 0) { *ret = -EINVAL; return 1; }
+        unsigned char *ka = (unsigned char *)h2;  // 自分のバッファで受けてから、相手の大きさで切る (カーネルと同じ)
+        unsigned int klen = 128;
+        long rr = z2_raw_svc(nr, (long)a[0], (long)ka, (long)&klen, 0, 0, 0);
+        if (rr < 0) { *ret = rr; return 1; }
+        const unsigned char *src = ka;
+        unsigned int outlen = klen;
+        if (klen > 3 && *(const unsigned short *)ka == 1 /* AF_UNIX */ && ka[2] != 0) {  // 抽象名前空間はそのまま
+            char gp[112], *g = h1;
+            size_t n = 0;
+            while (n < klen - 2 && n < 108 && ka[2 + n]) { gp[n] = (char)ka[2 + n]; n++; }
+            gp[n] = 0;
+            if (sock_unmap(gp, g) == 0) {
+                size_t gl = strlen(g);
+                memmove(ka + 2, g, gl + 1);
+                outlen = (unsigned int)(2 + gl + 1);
+            }
+        }
+        unsigned int cap = *ulen;
+        memcpy(ua, src, outlen < cap ? outlen : cap);
+        *ulen = outlen;
+        *ret = 0;
         return 1;
     }
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
@@ -1161,6 +1326,8 @@ static const struct { short nr; const char *name; } kScName[] = {
     { SYS_rt_sigprocmask, "rt_sigprocmask" }, { SYS_rt_sigaction, "rt_sigaction" }, { SYS_rt_sigsuspend, "rt_sigsuspend" },
     { SYS_ppoll, "ppoll" }, { SYS_pselect6, "pselect6" }, { SYS_epoll_pwait, "epoll_pwait" }, { 441, "epoll_pwait2" },
     { SYS_accept, "accept" }, { SYS_chroot, "chroot" }, { SYS_getppid, "getppid" },
+    { SYS_sendmsg, "sendmsg" }, { SYS_recvmsg, "recvmsg" }, { SYS_getsockname, "getsockname" },
+    { SYS_getpeername, "getpeername" },
 };
 static const struct { short e; const char *name; } kErrName[] = {
     { EPERM, "EPERM" }, { ENOENT, "ENOENT" }, { ESRCH, "ESRCH" }, { EINTR, "EINTR" }, { EBADF, "EBADF" },
@@ -1410,6 +1577,20 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)gr;
             return;
         }
+        case SYS_sendmsg: {  // (fd, msg, flags): SCM_CREDENTIALS の uid・gid を本物の値で送る (上の §sock)
+            unsigned int *slot[SCM_MAX], old[SCM_MAX][2];
+            int k = scm_patch((const unsigned char *)r[1], 1, slot, old);
+            long sr = z2trap_fwd6(nr, r);
+            scm_restore(slot, old, k);
+            r[0] = (unsigned long long)sr;
+            return;
+        }
+        case SYS_recvmsg: {  // (fd, msg, flags): 受け取った SCM_CREDENTIALS の本物の uid・gid を 0 に見せる
+            long rr = z2trap_fwd6(nr, r);
+            if (rr >= 0) scm_patch((const unsigned char *)r[1], 0, 0, 0);
+            r[0] = (unsigned long long)rr;
+            return;
+        }
         }
     }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
@@ -1553,7 +1734,7 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
                                   SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
-                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups };
+                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
@@ -1564,6 +1745,8 @@ static void install_filter(const char *trap_spec) {
         base[n++] = SYS_renameat2;
         base[n++] = SYS_bind;
         base[n++] = SYS_connect;
+        base[n++] = SYS_getsockname;
+        base[n++] = SYS_getpeername;
     }
     for (const char *p = trap_spec; p && *p;) {
         const char *q = p;

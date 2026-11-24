@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.234 (versionCode 932)**: The "z2k (experimental)" execution engine now handles Linux sockets in three more ways, matching z2root: sockets whose path inside the OS is too long can still be created and connected to; with fake root, programs that attach their sender credentials (uid) to messages, such as PulseAudio, no longer drop with "Connection died"; and asking a socket for its name answers with the path inside the OS. z2root is unchanged
+
 **1.0.233 (versionCode 931)**: With the "z2k (experimental)" execution engine, a program left with a seccomp sandbox but nothing to handle its traps now ends with "Bad system call", as on ordinary Linux (1.0.232 answered such calls with "not implemented" and went on). z2root is unchanged
 
 **1.0.232 (versionCode 930)**: With the "z2k (experimental)" execution engine, programs that install their own seccomp sandbox and handle syscalls themselves (another execution engine, for example) now keep working that way inside z2k. Before, the sandbox was only reported as installed, so such programs' handling did not run. z2root is unchanged

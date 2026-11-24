@@ -112,6 +112,7 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - Android が拒否する `/proc/stat`（btime だけ）・`/proc/uptime`・`/proc/loadavg`・`/proc/version` は、本物が EACCES のときだけ本当の値から作って返す（`ps`・`uptime`。z2root と同じ）
 - 監査のソケット（`socket(AF_NETLINK, *, NETLINK_AUDIT)`）には EPROTONOSUPPORT を返す（PAM・sudo は EACCES を致命的とみなす。z2root と同じ）
 - プログラム自身が入れる seccomp の守り（`file`・入れ子のエンジン・z2bench）は、先頭に「z2k 自身（`z2_raw_svc`）が呼んだ syscall は通す」を足してから本当に入れる。目印が z2k でない SIGSYS は、プログラムが登録した SIGSYS の処理へ渡す。そのままだと守りが z2k の処理役の syscall まで止めて落ちる（ptrace 方式の z2root には無い問題）
+- AF_UNIX: `bind`・`connect` のパスを読み替え、sun_path（108 バイト）に入らないときは親フォルダの fd（900 以上・開いたまま）を通して `/proc/<pid>/fd/<番号>/<名前>` で指す（z2root の短いパスと同じ考え。self ではなく pid なのは、`getpeername` で相手の名前を戻せるように）。`getsockname`・`getpeername` のパスはゲストのパスへ戻す。root の見せかけのときは `sendmsg` の `SCM_CREDENTIALS` の uid・gid を本物の値で送り（見かけの 0 だと EPERM）、`recvmsg` で受け取った本物の値は 0 に見せる。`accept4`・`recvfrom`・`sendto` の場所は回数が多いので捕まえない
 - `/proc` の中のリンクは、自分の大きなバッファで読み直してからゲストのパスに戻す（呼んだ側のバッファだと、長いホストのパスが途中で切れる）
 - 実効 uid が 0 のとき、持ち主のビットだけが足りずに EACCES になったファイル操作は、ビットを一時的に足して呼び直す（z2root の §dac と同じ。読み取り専用のファイルへの書き込み・0555 のフォルダの中の削除など）。断られたときだけ動くので、普段の呼び出しには何も足さない
 - `Z2K_TRACE=<ファイル>`（ゲストのパス）を付けて起こしたプロセスと子孫は、z2k の扱った syscall を strace に近い書式（`<tid> <名前>(<引数>) = <戻り値>`、パスは rootfs の中のまま）で追記する。中で済ませた syscall は本物の strace には見えないため（z2root の `Z2ROOT_TRACE` に当たる）
