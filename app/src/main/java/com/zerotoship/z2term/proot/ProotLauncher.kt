@@ -400,6 +400,8 @@ class ProotLauncher(private val context: Context) {
         if (!rootfs.exists()) {
             throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         }
+        // chroot (本物の root) が作ったファイルを、アプリの持ち主とラベルへ戻してから起こす (§chroot-owner)
+        repairAfterChroot(distroId, rootfs)
         val z2k = useZ2k(engine)
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
@@ -679,6 +681,9 @@ class ProotLauncher(private val context: Context) {
         val rootfs = File(distrosDir, distroId)
         if (!rootfs.exists()) throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         val su = resolveSu() ?: throw IllegalStateException("su not found (device not rooted)")
+        // この OS を chroot で使った印。z2root / z2k で次に起こすとき、持ち主とラベルを戻す (§chroot-owner)
+        runCatching { chrootMark(distroId).apply { parentFile?.mkdirs() }.createNewFile() }
+            .onFailure { Log.w(TAG, "chroot mark failed: $distroId", it) }
 
         // PRoot 経路と同じ rootfs セットアップ (proot libs / loader は chroot では不要)。
         sharedHomeDir.mkdirs()
@@ -778,6 +783,40 @@ class ProotLauncher(private val context: Context) {
         val test = runSuCapture(su, "chroot ${shq(rootfs.absolutePath)} /bin/sh -c 'echo Z2OK'", 10_000L)
         return if (test != null && test.contains("Z2OK")) RootProbe.Ok
         else RootProbe.ChrootBlocked((test ?: "").trim().take(200))
+    }
+
+    /** この OS を chroot で使った印 (アプリ自身が書く)。 */
+    private fun chrootMark(distroId: String): File = File(context.filesDir, "chroot_used/$distroId")
+
+    /**
+     * §chroot-owner: chroot の中は本物の root なので、そこで作られたファイルは持ち主が root、
+     * SELinux のラベルが `app_data_file:s0` (アプリの区分 `c…` が無い) になる。Android はアプリに
+     * 自分の区分のファイルしか読ませないので、z2root / z2k (アプリの uid) からは見えなくなる
+     * (chroot で pacman が入れた python3 が `command not found`)。
+     * chroot で使った印があるときだけ、root で「アプリの uid でないもの」をアプリの uid と
+     * アプリのラベルへ戻す。`-xdev` で /proc・/sys・/sdcard など別のファイルシステムには入らない。
+     * その OS で chroot のプロセスがまだ動いていれば、また作られるので印は残す。
+     * su が無い・断られたときは何もしない (印を残して次の起動で試す)。
+     */
+    private fun repairAfterChroot(distroId: String, rootfs: File) {
+        val mark = chrootMark(distroId)
+        if (!mark.exists()) return
+        val su = resolveSu() ?: return
+        val uid = android.os.Process.myUid()
+        val script = buildString {
+            append("export PATH=/system/bin:/system/xbin:\$PATH\n")
+            append("RFS=").append(shq(rootfs.absolutePath)).append('\n')
+            append("L=\$(stat -c %C ").append(shq(context.filesDir.absolutePath)).append(") || exit 1\n")
+            append("find \"\$RFS\" -xdev ! -user $uid -exec chown -h $uid:$uid {} + -exec chcon -h \"\$L\" {} +\n")
+            // /proc/<pid>/root は /data/data/… で返るので、/data/user/0/… を実体のパスにそろえて比べる
+            append("C=\$(readlink -f \"\$RFS\")\n")
+            // ⚠ プロセスごとに readlink を起こすと 18 秒かかる (g13)。ls 1 回で全部の root を読む
+            append("ls -l /proc/[0-9]*/root 2>/dev/null | awk -v c=\"\$C\" '\$NF==c{f=1} END{exit !f}' && { echo Z2BUSY; exit 0; }\n")
+            append("echo Z2DONE\n")
+        }
+        val out = runSuCapture(su, script, 120_000L)
+        Log.i(TAG, "chroot owner repair: distro=$distroId result=${out?.trim()?.takeLast(80)}")
+        if (out != null && out.contains("Z2DONE")) mark.delete()
     }
 
     /** PATH 上の su を絶対パスで解決する (Magisk 等は実ファイルが固定パスに無いため `command -v` で探す)。 */

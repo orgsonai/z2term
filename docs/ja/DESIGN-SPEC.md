@@ -1525,7 +1525,8 @@ ptrace 越しに数千 syscall になるうえ、常駐中は WakeLock/WifiLock 
 
 ### 4.2 PTY ラッパー (`pty/PtyProcess.kt`)
 
-- `nativeCreate` の戻り値から `FileDescriptor` を生成し、`reader`(FileInputStream)/`writer`(FileOutputStream) を公開。
+- `nativeCreate` の戻り値の fd を `ParcelFileDescriptor.adoptFd` で持ち、その `FileDescriptor` から `reader`(FileInputStream)/`writer`(FileOutputStream) を公開。
+- ⚠ **master fd は `ParcelFileDescriptor` で閉じる (1.0.236)**。Android の `FileInputStream(FileDescriptor)` は fd の持ち主にならず、ストリームを閉じても fd は開いたまま残る (0.8.595 から、タブを閉じるたびに `/dev/ptmx` が 1 つずつ残っていた)。`ParcelFileDescriptor.close()` は読み待ちのスレッドを起こしてから閉じるので、master が確実に閉じ、カーネルが端末の側へ SIGHUP を送る。アプリから kill できない chroot のシェル (magiskd の子) はこの SIGHUP でしか終わらないため、閉じないと root のまま残り続けていた。`close()` と `detach()` の両方で閉じる。
 - `resize(rows,cols)` / `sendSignal` / `close` / `waitFor`。
 - **JNI シンボル注意**: `@JvmStatic external` を companion に置くと外側クラス名で export される (CMake/JNI 命名規約)。
 
@@ -2006,6 +2007,7 @@ z2diag: id-u=0 id-ur=0 sh-EUID=10576 sh-UID=10576 bash-EUID=10576
 - `probeRootChroot()`: `su -c id`(uid=0) + `su -c "chroot <rootfs> /bin/sh -c echo"` のセルフテスト。結果は `RootProbe`(Ok/NoRoot/ChrootBlocked)。
 - `launchChroot()`: `su -c` で bind mount(/dev,/dev/pts,/proc,/sys,/root,/sdcard) → `chroot` → login shell。`ensure*`(z2-*/OSC7/履歴/sshd/gui/z2run) は proot 経路と共通で流用。
 - **Ctrl+C / ジョブ制御**: su 経由だと制御端末を所有できないため、login shell を **`setsid -c` 経由**で起動して有効化。
+- ⚠ **chroot の後で z2root / z2k から使えるように、持ち主とラベルを戻す (§chroot-owner・1.0.236)**。chroot の中は本物の root なので、作られたファイルは持ち主が root、SELinux のラベルが `app_data_file:s0` (アプリの区分 `c…` が無い) になり、アプリの uid で動く z2root / z2k からは読めない (chroot で pacman が入れた `python3` が `command not found`。logcat に `avc: denied … tcontext=u:object_r:app_data_file:s0`)。chroot の中のまま、アプリのものとして書かせる方法は無い。`launchChroot()` が `filesDir/chroot_used/<distro>` に印を置き、`launch()` (z2root / z2k の共通の入口) は印があるときだけ、su で `find <rootfs> -xdev ! -user <アプリの uid>` を `chown -h` と `chcon -h <filesDir のラベル>` に通してから起こす (`-xdev` で /proc・/sys・/sdcard には入らない)。その OS を root に持つプロセスが残っていれば (`ls -l /proc/[0-9]*/root` を 1 回で読む。プロセスごとに readlink すると g13 で 18 秒) 印は残す。g13 の Arch (約 5 万ファイル) で 1 秒かからない。1.0.235 以前に chroot で使った OS には印が無いので戻らない
 - chroot 起動失敗時は proot へ自動フォールバック（`TerminalSession.startTerminal`）。SELinux Enforcing 下の root 端末(moto g13/Magisk)で end-to-end 検証済み。
 - ⚠ **rootfs を自分自身に bind mount してから chroot する** (0.8.639)。chroot した側から
   `/proc/self/mounts` を読むと、Android のルートは chroot の外なので現れず、rootfs 自体は

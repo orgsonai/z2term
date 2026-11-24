@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.236 (versionCode 934)**: Closing a tab left its connection to the terminal (the pseudo-terminal) open inside the app; one more was left behind each time a tab was closed. This is fixed
+
 **1.0.235 (versionCode 933)**: The "z2k (experimental)" execution engine: the fixes in 1.0.232 and 1.0.233 did not take effect for most programs. When a seccomp filter a program installed itself stopped a syscall, z2k mistook it for one Android had stopped and answered "not supported", so the SIGSYS handler the program registered was not called, and without one the program kept running instead of ending with "Bad system call". z2root is unchanged
 
 **1.0.234 (versionCode 932)**: The "z2k (experimental)" execution engine now handles Linux sockets in three more ways, matching z2root: sockets whose path inside the OS is too long can still be created and connected to; with fake root, programs that attach their sender credentials (uid) to messages, such as PulseAudio, no longer drop with "Connection died"; and asking a socket for its name answers with the path inside the OS. z2root is unchanged

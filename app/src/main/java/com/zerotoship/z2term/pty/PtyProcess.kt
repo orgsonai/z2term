@@ -1,5 +1,6 @@
 package com.zerotoship.z2term.pty
 
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import java.io.FileDescriptor
 import java.io.FileInputStream
@@ -32,7 +33,12 @@ class PtyProcess private constructor(
     @Volatile private var closed = false
     @Volatile private var reaped = false
     @Volatile private var completedExitCode: Int? = null
-    private val fileDescriptor: FileDescriptor = createFileDescriptor(fd)
+    // master fd の持ち主。Android の FileInputStream / FileOutputStream は FileDescriptor から作ると
+    // fd の持ち主にならず、閉じても fd は開いたまま残る (タブを閉じるたびに /dev/ptmx が 1 つ残っていた)。
+    // ParcelFileDescriptor を閉じると、読み待ちのスレッドも起こしてから fd を閉じる。master が閉じれば
+    // カーネルが端末の側へ SIGHUP を送るので、アプリから止められない root の chroot のシェルも終わる
+    private val parcelFd: ParcelFileDescriptor = ParcelFileDescriptor.adoptFd(fd)
+    private val fileDescriptor: FileDescriptor = parcelFd.fileDescriptor
 
     /** PTY からの読み込みストリーム（プロセス出力） */
     val reader: FileInputStream = FileInputStream(fileDescriptor)
@@ -107,7 +113,8 @@ class PtyProcess private constructor(
         } catch (e: IOException) {
             // ignore
         }
-        // Java streams own this fd. Closing its old integer again can close an unrelated new fd.
+        closeMaster()
+        // fd は parcelFd が閉じた。古い番号をもう一度閉じると、使い回された別の fd を閉じてしまう
         if (!reaped) nativeClose(-1, pid)
         reaped = true
     }
@@ -135,6 +142,15 @@ class PtyProcess private constructor(
         }
         try {
             reader.close()
+        } catch (e: IOException) {
+            // ignore
+        }
+        closeMaster()
+    }
+
+    private fun closeMaster() {
+        try {
+            parcelFd.close()
         } catch (e: IOException) {
             // ignore
         }
@@ -228,8 +244,5 @@ class PtyProcess private constructor(
 
         @JvmStatic
         private external fun nativeEchoOff(fd: Int): Int
-
-        @JvmStatic
-        private external fun createFileDescriptor(fd: Int): FileDescriptor
     }
 }

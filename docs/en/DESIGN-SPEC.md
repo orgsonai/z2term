@@ -1546,7 +1546,8 @@ Bulk output stability (unreleased): Processing a PTY chunk, resizing and renderi
 
 ### 4.2 PTY wrapper (`pty/PtyProcess.kt`)
 
-- Builds a `FileDescriptor` from `nativeCreate`'s return value and exposes `reader` (FileInputStream) / `writer` (FileOutputStream).
+- Holds the fd returned by `nativeCreate` with `ParcelFileDescriptor.adoptFd` and exposes `reader` (FileInputStream) / `writer` (FileOutputStream) built from its `FileDescriptor`.
+- ⚠ **The master fd is closed through the `ParcelFileDescriptor` (1.0.236).** On Android, `FileInputStream(FileDescriptor)` does not own the fd, so closing the streams leaves it open (since 0.8.595, each closed tab left one `/dev/ptmx` behind). `ParcelFileDescriptor.close()` wakes threads blocked reading it before closing, so the master really closes and the kernel sends SIGHUP to the terminal side. A chroot shell (a child of magiskd, which the app cannot kill) only ends on that SIGHUP, so it stayed alive as root. Both `close()` and `detach()` close it.
 - `resize(rows,cols)` / `sendSignal` / `close` / `waitFor`.
 - **JNI symbol note**: placing `@JvmStatic external` in a companion exports it under the outer class name (CMake/JNI naming convention).
 
@@ -2030,6 +2031,7 @@ when `executionEngine = "chroot"`, `launchChroot()` is used.
 - `probeRootChroot()`: a self-test of `su -c id` (uid=0) + `su -c "chroot <rootfs> /bin/sh -c echo"`. The result is `RootProbe` (Ok/NoRoot/ChrootBlocked).
 - `launchChroot()`: via `su -c`, bind mount (/dev, /dev/pts, /proc, /sys, /root, /sdcard) → `chroot` → login shell. The `ensure*` helpers (z2-*/OSC7/history/sshd/gui/z2run) are shared with the proot path.
 - **Ctrl+C / job control**: because the controlling terminal can't be owned via `su`, the login shell is launched **through `setsid -c`** to enable it.
+- ⚠ **Owner and label are restored after chroot so z2root / z2k can use the files (§chroot-owner, 1.0.236).** Inside chroot the process is real root, so files it creates are owned by root and labelled `app_data_file:s0` (without the app's `c…` categories); z2root / z2k, which run as the app's uid, cannot read them (`python3` installed by pacman in chroot gives `command not found`; logcat shows `avc: denied … tcontext=u:object_r:app_data_file:s0`). There is no way to make chroot write them as the app. `launchChroot()` leaves a mark at `filesDir/chroot_used/<distro>`, and `launch()` (the common entry of z2root / z2k) runs, only when the mark exists, `find <rootfs> -xdev ! -user <app uid>` through `chown -h` and `chcon -h <label of filesDir>` with su before starting (`-xdev` keeps it out of /proc, /sys and /sdcard). If a process whose root is that OS is still alive (read in one `ls -l /proc/[0-9]*/root`; a readlink per process took 18 s on the g13), the mark is kept. It takes under a second for the g13's Arch (about 50,000 files). OSes used with chroot in 1.0.235 or earlier have no mark and are not restored
 - On chroot launch failure, it auto-falls back to proot (`TerminalSession.startTerminal`). End-to-end verified on a rooted device under SELinux Enforcing (moto g13 / Magisk).
 - ⚠ **Bind-mount the rootfs onto itself before chrooting** (0.8.639). Read from inside the chroot,
   `/proc/self/mounts` has **no line for `/` at all**: the Android root lies outside the chroot and the
