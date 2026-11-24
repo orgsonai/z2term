@@ -45,6 +45,30 @@ SIGSYS の上乗せだけを見るなら `getppid.forward` と `getppid` の差�
 （印付きの SIGSYS はそのまま渡すが、止まる回数は減らない）。本当の SIGSYS の速さは、
 z2root の外（アプリに同梱した実行ファイル）で測る必要がある。
 
+### z2root と z2k の比較（2026-11-24・1.0.222・moto g66j・充電なし）
+
+アプリに同梱した z2k（z2root の外）と z2root で、同じ `run.sh` を流した中央値。
+
+| 測定名 | z2root | z2k | z2root ÷ z2k |
+|---|---|---|---|
+| `getcwd`（読み替えあり） | 40.6 µs | 3.2 µs | 12.8 |
+| `open_close`（読み替えあり） | 61.6 µs | 9.2 µs | 6.7 |
+| `fork_wait` | 2.01 ms | 1.54 ms | 1.3 |
+| `fork_exec` | 18.8 ms | 5.3 ms | 3.5 |
+| `thread` | 622 µs | 299 µs | 2.1 |
+| `futex` | 14.7 µs | 17.1 µs | 0.9 |
+| `sh_loop` | 125 ms | 100 ms | 1.25 |
+| `spawn300` | 6751 ms | 1981 ms | 3.4 |
+| `python_x10` | 876 ms | 459 ms | 1.9 |
+| `python_walk` | 4224 ms | 1011 ms | 4.2 |
+| `find_usr` | 992 ms | 238 ms | 4.2 |
+| `pacman_Qi` | 497 ms | 233 ms | 2.1 |
+| `git_status` | 399 ms | 97 ms | 4.1 |
+
+- z2k の `getppid.sigsys` / `getppid.forward`（1.9 µs）が、SIGSYS で受けて答えるときの上乗せの実測。z2root の上では 22〜35 µs だった（上限の数字）
+- z2k の上の `getcwd.sigsys` と `open_close.sigsys` は「失敗」になる。z2bench が自分の SIGSYS の処理役を入れようとしても、z2k がそれを預かるため。測定の作りの問題で、z2k の不具合ではない
+- z2k の結果は ssh（z2k の上の dropbear）から流した。ssh のセッションには `TZ` が無いので、記録の日時は `+0000` になる
+
 ## 段階 0 の落とし穴の確認
 
 ```sh
