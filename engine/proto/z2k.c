@@ -914,11 +914,34 @@ __asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on
         "  ldp x29, x30, [sp], #16\n"
         "  ret\n");
 
+// プログラムのシグナル専用スタックの上で届いたときは、乗り換えた先 (z2k の専用スタック) を
+// 処理の間だけシグナル専用スタックとして登録する。
+// ⚠ 処理役の中で 2 回目の SIGSYS が出ると (z2k が代わりに呼んだ syscall を Android のフィルタが
+//   止める: この端末では faccessat2)、カーネルは「今はシグナル専用スタックの上にいない」と見て、
+//   2 回目をプログラムのシグナル専用スタックの**先頭**に積む。そこには 1 回目の記録 (戻り先の
+//   レジスタ) があるので上書きされ、戻ったところで落ちる (gdb の file で再現)。専用スタックを
+//   登録しておけば、2 回目は今の位置の下に積まれる。ptrace の z2root には無い問題
+struct z2k_stack { void *sp; int flags; unsigned long size; };
+static void on_sigsys_alt(int sig, siginfo_t *si, void *ucv) {
+    unsigned long top = hstack_top();
+    struct z2k_stack hs = { (void *)(top - HSTACK_SIZE), 0, HSTACK_SIZE };
+    sc(SYS_sigaltstack, (long)&hs, 0, 0, 0, 0, 0);  // 今は元の専用スタックの上にいないので変えられる
+    on_sigsys_body(sig, si, ucv);
+}
 static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
     unsigned long top = hstack_top();
     unsigned long sp = (unsigned long)__builtin_frame_address(0);
     if (!top || (sp < top && sp >= top - HSTACK_SIZE)) { on_sigsys_body(sig, si, ucv); return; }
-    z2k_call_on_stack(top, (void *)on_sigsys_body, sig, (long)si, (long)ucv);
+    // 届いたときのシグナル専用スタックの設定 (カーネルが ucontext に写す)。登録があり、自動で外す
+    // 指定 (SS_AUTODISARM) でもなく、いまその上にいるときだけ入れ替える
+    const struct z2k_stack *us = (const struct z2k_stack *)&((ucontext_t *)ucv)->uc_stack;
+    unsigned long lo = (unsigned long)us->sp;
+    int on_alt = !(us->flags & 2 /* SS_DISABLE */) && !(us->flags & (int)(1u << 31) /* SS_AUTODISARM */) &&
+                 sp >= lo && sp < lo + us->size;
+    if (!on_alt) { z2k_call_on_stack(top, (void *)on_sigsys_body, sig, (long)si, (long)ucv); return; }
+    struct z2k_stack prog = { us->sp, 0, us->size };
+    z2k_call_on_stack(top, (void *)on_sigsys_alt, sig, (long)si, (long)ucv);
+    sc(SYS_sigaltstack, (long)&prog, 0, 0, 0, 0, 0);  // 専用スタックから降りたので元へ戻せる
 }
 
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {

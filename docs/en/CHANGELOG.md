@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.229 (versionCode 927)**: With the "z2k (experimental)" execution engine, `gdb` crashed right after loading a program. In programs with their own place for handling signals, a second signal arriving while z2k was handling one overwrote z2k's record of it. z2root is unchanged
+
 **1.0.228 (versionCode 926)**: Tabs can now be opened in a chosen OS from the command line, as in `z2-session new --os ubuntu`. It is the same as long-pressing + on screen; for `<OS>` write an id listed by `z2-session os` or the start of a name (`arch`, for example). An OS that is not installed is refused with a list of the installed ones (nothing is downloaded)
 
 **1.0.227 (versionCode 925)**: With the "z2k (experimental)" execution engine, root is no longer bound by permission bits, as with z2root. Writing to read-only files, creating and removing inside folders that cannot be written (trees `rm -rf` could not remove, for example) and reading files with permissions 000 now work as root. z2root is unchanged
