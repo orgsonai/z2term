@@ -1,0 +1,50 @@
+# engine — 新しい実行エンジンの開発場所
+
+z2term の次の実行エンジン（z2root の後継）を作るための場所。
+目標は「Android の Linux カーネルを利用しながら、ユーザー空間で Linux カーネルの互換機能を実装する、高速な Linux 実行エンジン」。
+
+- **アプリのビルドには含まれない。** Gradle はこのフォルダを読まないので、APK・CI・リリースには何も入らない。
+- 段階 1 の合格条件を満たした時点で、別の `.so` としてアプリに同梱し、裏設定でだけ選べるようにする予定。それまで既定は z2root のまま。
+
+## 構成
+
+| 場所 | 中身 |
+|---|---|
+| `bench/` | 段階 0: syscall の処理方式ごとの速さを比べる測定プログラム（`build.sh` は probe もまとめてビルドする） |
+| `probe/` | 段階 0: SIGSYS 方式の落とし穴の確認（exec・シグナル・重ねがけ・実プログラムへの差し込み） |
+
+## 段階 0 の測定
+
+```sh
+bash engine/bench/build.sh          # /tmp/z2bench/z2bench ができる
+bash engine/bench/run.sh z2root     # z2root のタブで
+```
+
+結果は `/tmp/z2bench/results/<名札>-<日時>.txt` に残る。
+
+測る前に条件をそろえる: 充電を外す・画面は点けたまま・他のアプリを閉じる・端末が冷えてから。
+
+| 測定名 | 見ているもの |
+|---|---|
+| `getppid` | 何も挟まない syscall（ネイティブの基準） |
+| `getppid.filter` | 対象外のフィルタを 1 本足したときの上乗せ（新エンジンの「直接通過」） |
+| `getppid.sigsys` / `getcwd.sigsys` | SIGSYS でプロセスの中で答えを作る（新エンジンの本命） |
+| `getppid.forward` | SIGSYS で受けて本物を代わりに呼ぶ。z2root が捕まえない番号なので、SIGSYS の上乗せだけが出る |
+| `getcwd` / `open_close` | そのまま実行。z2root では ptrace を通る（z2root の基準） |
+| `open_close.sigsys` | SIGSYS で受けて本物の syscall を代わりに呼ぶ（パス変換などの形） |
+| `fork_wait` / `fork_exec` / `thread` / `futex` | プロセス・スレッドまわり |
+
+root 端末でなくても測れる。ネイティブの基準は z2root が捕まえない `getppid`、
+z2root の ptrace の重さは `getcwd` と `getcwd.sigsys` の差で見る。
+`open_close.sigsys` は、代わりに呼んだ `openat` も z2root の ptrace を通る（二重になる）ので参考扱い。
+SIGSYS の上乗せだけを見るなら `getppid.forward` と `getppid` の差を使う。
+
+⚠ **z2root の上では SIGSYS の数字は上限になる。** z2root はどのシグナルも一度 ptrace で止めてから届ける
+（印付きの SIGSYS はそのまま渡すが、止まる回数は減らない）。本当の SIGSYS の速さは、
+z2root の外（アプリに同梱した実行ファイル）で測る必要がある。
+
+## 段階 0 の落とし穴の確認
+
+```sh
+bash engine/probe/run.sh            # 結果は /tmp/z2bench/results/probe-<日時>.txt
+```

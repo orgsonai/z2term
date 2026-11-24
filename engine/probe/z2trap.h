@@ -1,0 +1,228 @@
+// z2trap.h — 段階 0 の確認用の共通部品 (aarch64 / Linux)
+//
+// - z2_raw_svc: 処理役 (SIGSYS ハンドラ) 専用の syscall 入口。フィルタはこの場所から出た
+//   syscall だけを通すので、処理役が本物の syscall を呼んでも自分のフィルタに捕まらない。
+// - z2trap_install_filter: 指定した番号を RET_TRAP (印付き)、ほかは ALLOW にするフィルタを入れる。
+//
+// ヘッダだけで完結させる (確認プログラムと注入ライブラリの両方から使う)。
+#ifndef Z2TRAP_H
+#define Z2TRAP_H
+
+#define _GNU_SOURCE
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/prctl.h>
+
+#if !defined(__aarch64__)
+#error "aarch64 専用"
+#endif
+
+// hidden: 注入ライブラリとして読み込まれたとき、ほかのモジュールの同名の記号と混ざらないように
+__attribute__((visibility("hidden"))) long z2_raw_svc(long nr, long a0, long a1, long a2, long a3, long a4, long a5);
+__attribute__((visibility("hidden"))) extern char z2_raw_svc_end[];
+
+// 同じ翻訳単位に 1 回だけ置く。使う側は Z2TRAP_DEFINE_SVC を 1 つの .c で定義してから include する。
+#ifdef Z2TRAP_DEFINE_SVC
+__asm__(
+    ".text\n"
+    ".globl z2_raw_svc\n"
+    ".hidden z2_raw_svc\n"
+    ".type z2_raw_svc, %function\n"
+    "z2_raw_svc:\n"
+    "  mov x8, x0\n"
+    "  mov x0, x1\n"
+    "  mov x1, x2\n"
+    "  mov x2, x3\n"
+    "  mov x3, x4\n"
+    "  mov x4, x5\n"
+    "  mov x5, x6\n"
+    "  svc #0\n"
+    ".globl z2_raw_svc_end\n"
+    ".hidden z2_raw_svc_end\n"
+    "z2_raw_svc_end:\n"
+    "  ret\n"
+    ".size z2_raw_svc, . - z2_raw_svc\n");
+#endif
+
+#define Z2TRAP_MAX_NRS 32
+
+// nrs[0..count) を RET_TRAP | tag、ほかは ALLOW。z2_raw_svc からの syscall は常に ALLOW。
+// 成功 0 / 失敗 -1 (errno はそのまま)。
+static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag) {
+    if (count < 0 || count > Z2TRAP_MAX_NRS) return -1;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
+    uintptr_t end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    if ((start >> 32) != (end >> 32)) return -1;
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
+    const uint32_t ip_hi = ip_lo + 4;
+
+    // ⚠ 番号を先に判定する (捕まえない番号はカーネルのキャッシュで素通りさせるため)。
+    // [0] LD arch / [1] != AARCH64 → ALLOW_A
+    // [2] LD nr / [3 .. 3+K-1] 一致 → IPCHK / [3+K] ALLOW_A
+    // [4+K] LD ip_hi / [5+K] != hi → TRAP / [6+K] LD ip_lo / [7+K] < start → TRAP
+    // [8+K] >= end → TRAP、範囲内 → [9+K] ALLOW / [10+K] TRAP
+    struct sock_filter prog[11 + Z2TRAP_MAX_NRS];
+    int p = 0;
+    const int K = count;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(K + 1));
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    for (int i = 0; i < K; i++)
+        prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(K - i), 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (tag & SECCOMP_RET_DATA));
+
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
+    return 0;
+}
+
+// ---- SIGSYS を決してブロックさせない (守り) -------------------------------------------
+//
+// 2026-11-24 の確認で分かったこと: glibc は新しいスレッドの始まり・fork の子で、全シグナルを
+// ブロックしたまま set_robust_list(99) を呼ぶ。Android のアプリ用フィルタはこれを SIGSYS で止める。
+// カーネルは「ブロック中に seccomp の SIGSYS を出すとき、その SIGSYS の処理を既定 (=落ちる) に
+// 戻す」ので、処理役がプロセスごと外れ、次の捕捉でプロセスが落ちる。
+// 対策: マスクを変える syscall を捕まえ、SIGSYS だけ外してから本物を呼ぶ。
+// 処理役は SA_NODEFER で入れる (処理中に SIGSYS がブロックされないように)。
+
+#include <errno.h>
+#include <signal.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <ucontext.h>
+
+#define Z2TRAP_SIGSYS_BIT (1ull << (SIGSYS - 1))
+#define Z2TRAP_NR_EPOLL_PWAIT2 441
+
+static const int z2trap_guard_nrs[] = {
+    SYS_rt_sigprocmask, SYS_rt_sigaction, SYS_rt_sigsuspend,
+    SYS_ppoll, SYS_pselect6, SYS_epoll_pwait, Z2TRAP_NR_EPOLL_PWAIT2,
+};
+#define Z2TRAP_GUARD_COUNT ((int)(sizeof(z2trap_guard_nrs) / sizeof(z2trap_guard_nrs[0])))
+
+static inline long z2trap_fwd6(long nr, const unsigned long long *r) {
+    return z2_raw_svc(nr, (long)r[0], (long)r[1], (long)r[2], (long)r[3], (long)r[4], (long)r[5]);
+}
+
+// 守りの対象なら 1 を返して *ret に戻り値を入れる。対象外なら 0。
+// uc はシグナルの文脈 (x0〜x5 が引数)。レジスタは書き換えずに写しを使う。
+//
+// ⚠ rt_sigprocmask は本物を代わりに呼んではいけない。処理役から戻るとき (rt_sigreturn)、
+//   カーネルは文脈に保存したマスク (uc_sigmask) を書き戻すので、処理役の中で変えたマスクは
+//   消える。代わりに uc_sigmask を書き換える (2026-11-24、node が端末を触る前に SIGTTOU を
+//   止めたつもりが止まっておらず、端末の前面にいないとき止められて固まった)。
+static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
+    const unsigned long long *r = uc->uc_mcontext.regs;
+    unsigned long long a[6];
+    memcpy(a, r, sizeof(a));
+    uint64_t set;
+    switch (nr) {
+    case SYS_rt_sigprocmask: {  // (how, set, oset, sigsetsize)
+        if (a[3] != 8) { *ret = -EINVAL; return 1; }
+        uint64_t cur;
+        memcpy(&cur, &uc->uc_sigmask, 8);  // カーネルのマスクは先頭 8 バイト (64 シグナル)
+        uint64_t next = cur;
+        if (a[1]) {
+            memcpy(&set, (const void *)a[1], 8);
+            switch ((int)a[0]) {
+            case SIG_BLOCK:   next = cur | set; break;
+            case SIG_UNBLOCK: next = cur & ~set; break;
+            case SIG_SETMASK: next = set; break;
+            default: *ret = -EINVAL; return 1;
+            }
+        }
+        if (a[2]) memcpy((void *)a[2], &cur, 8);  // 元のマスクを返す (SIGSYS は最初から入っていない)
+        next &= ~Z2TRAP_SIGSYS_BIT;
+        next &= ~((1ull << (SIGKILL - 1)) | (1ull << (SIGSTOP - 1)));  // カーネルと同じく止められない
+        memcpy(&uc->uc_sigmask, &next, 8);
+        *ret = 0;
+        return 1;
+    }
+    case SYS_rt_sigaction: {  // (sig, act, oact, sigsetsize)。act は {handler, flags, restorer, mask}
+        if ((int)a[0] == SIGSYS) {
+            // SIGSYS の処理役は渡さない。変えたふりをして、元の値の問い合わせだけ通す。
+            if (a[2]) {
+                *ret = z2_raw_svc(nr, (long)a[0], 0, (long)a[2], (long)a[3], 0, 0);
+            } else {
+                *ret = 0;
+            }
+            return 1;
+        }
+        unsigned long long act[4];
+        if (a[1]) {
+            memcpy(act, (const void *)a[1], sizeof(act));
+            act[3] &= ~Z2TRAP_SIGSYS_BIT;  // ほかのシグナルの処理中も SIGSYS をブロックさせない
+            a[1] = (unsigned long long)(uintptr_t)act;
+        }
+        break;
+    }
+    case SYS_rt_sigsuspend:  // (set, sigsetsize)
+        if (a[0]) {
+            memcpy(&set, (const void *)a[0], 8);
+            set &= ~Z2TRAP_SIGSYS_BIT;
+            a[0] = (unsigned long long)(uintptr_t)&set;
+        }
+        break;
+    case SYS_ppoll:  // (fds, nfds, tsp, sigmask, sigsetsize)
+        if (a[3]) {
+            memcpy(&set, (const void *)a[3], 8);
+            set &= ~Z2TRAP_SIGSYS_BIT;
+            a[3] = (unsigned long long)(uintptr_t)&set;
+        }
+        break;
+    case SYS_pselect6: {  // (n, in, out, ex, tsp, {const sigset_t *ss; size_t len} *)
+        unsigned long long pack[2];
+        if (a[5]) {
+            memcpy(pack, (const void *)a[5], sizeof(pack));
+            if (pack[0]) {
+                memcpy(&set, (const void *)pack[0], 8);
+                set &= ~Z2TRAP_SIGSYS_BIT;
+                pack[0] = (unsigned long long)(uintptr_t)&set;
+            }
+            a[5] = (unsigned long long)(uintptr_t)pack;
+        }
+        *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
+    case SYS_epoll_pwait:
+    case Z2TRAP_NR_EPOLL_PWAIT2:  // (epfd, events, maxevents, timeout, sigmask, sigsetsize)
+        if (a[4]) {
+            memcpy(&set, (const void *)a[4], 8);
+            set &= ~Z2TRAP_SIGSYS_BIT;
+            a[4] = (unsigned long long)(uintptr_t)&set;
+        }
+        break;
+    default:
+        return 0;
+    }
+    *ret = z2trap_fwd6(nr, a);
+    return 1;
+}
+
+// 守りの番号を足した一覧を作る。out は Z2TRAP_MAX_NRS 個以上。戻り値は個数 (溢れたら -1)。
+static inline int z2trap_with_guard(const int *nrs, int count, int *out) {
+    if (count + Z2TRAP_GUARD_COUNT > Z2TRAP_MAX_NRS) return -1;
+    int n = 0;
+    for (int i = 0; i < count; i++) out[n++] = nrs[i];
+    for (int i = 0; i < Z2TRAP_GUARD_COUNT; i++) out[n++] = z2trap_guard_nrs[i];
+    return n;
+}
+
+// いま SIGSYS がブロックされていたら外す (守りを入れる前にブロックされていた場合に備える)。
+static inline void z2trap_unblock_sigsys(void) {
+    uint64_t set = Z2TRAP_SIGSYS_BIT;
+    z2_raw_svc(SYS_rt_sigprocmask, SIG_UNBLOCK, (long)(uintptr_t)&set, 0, 8, 0, 0);
+}
+
+#endif
