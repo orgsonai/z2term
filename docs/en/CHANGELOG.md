@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.223 (versionCode 921)**: With the "z2k (experimental)" execution engine, `git clone` of a repository on the same phone stopped with "hardlink different from source". After making a hard link git checks that it is the same file as the original, but z2k stands in for hard links, which Android does not allow, with a copy, so it looked like a different file. As with z2root, the copy now looks like the original file while this is checked. z2root is unchanged
+
 **1.0.222 (versionCode 920)**: With the "z2k (experimental)" execution engine, git commits broke with "is not a valid object". Hard links, which Android does not allow, were replaced with a symbolic link to the original, so the link pointed at nothing once the original was removed. As with z2root, a separate file with a copy of the contents is now made instead. z2root is unchanged
 
 **1.0.221 (versionCode 919)**: With the "z2k (experimental)" execution engine, you could not log in to the resident `sshd` from a PC or elsewhere. Becoming root during authentication (`setresuid` and the like) was refused depending on how Android judged the call, and the connection was dropped. As with z2root, these now always succeed while root is faked. z2root is unchanged

@@ -370,6 +370,53 @@ static long link_copy(const char *hold, const char *hnew, int follow) {
     return 0;
 }
 
+// ---- コピーで代用したハードリンクの inode の見せかけ ------------------------------------------
+// git 2.46 以降のローカル clone は、link() の後で dest を stat し、src と inode が同じかを確かめる
+// (違うと「hardlink different from source」で止まる)。コピーは別の inode なので、z2root (0.8.64・
+// 0.9.22) と同じく、コピー先のパスを stat されたらリンク元の inode を見せる。
+//   - 照合はホストのパスで行う (inode 番号で照合すると、無関係なファイルと衝突する)
+//   - リンク元がまだその inode で在るときだけ見せる (git のオブジェクトは一時ファイルにリンクを
+//     張ってから元を消す。消えた後に別の inode を見せると、clone 側の確認と食い違う)
+//   - 記録はプロセスごと (link と確かめる stat は同じプロセスで行われる)。古いものから上書きする
+#define LC_SLOTS 32
+#define LC_PATH 1024
+static struct { char dst[LC_PATH], src[LC_PATH]; unsigned long ino; } g_lc[LC_SLOTS];
+static int g_lc_n, g_lc_next, g_lc_lock;
+
+static void lc_record(const char *src, const char *dst) {
+    size_t sl = strlen(src), dl = strlen(dst);
+    if (sl >= LC_PATH || dl >= LC_PATH) return;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
+    while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
+    int i = g_lc_next;
+    g_lc_next = (g_lc_next + 1) % LC_SLOTS;
+    if (g_lc_n < LC_SLOTS) g_lc_n++;
+    memcpy(g_lc[i].src, src, sl + 1);
+    memcpy(g_lc[i].dst, dst, dl + 1);
+    g_lc[i].ino = st[1];
+    __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
+}
+
+// host を stat した結果 (newfstatat の struct stat / statx の struct statx) の inode を、
+// 記録したリンク元のものに替える
+static void lc_fake(long nr, const char *host, unsigned long long buf) {
+    if (!__atomic_load_n(&g_lc_n, __ATOMIC_ACQUIRE) || !buf) return;
+    char src[LC_PATH];
+    unsigned long ino = 0;
+    int hit = 0;
+    while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
+    for (int i = 0; i < g_lc_n; i++) {
+        if (streq(g_lc[i].dst, host)) { memcpy(src, g_lc[i].src, strlen(g_lc[i].src) + 1); ino = g_lc[i].ino; hit = 1; break; }
+    }
+    __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
+    if (!hit) return;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0 || st[1] != ino) return;
+    if (nr == SYS_newfstatat) *(unsigned long *)(buf + 8) = ino;                       // st_ino
+    else if (*(unsigned int *)buf & 0x100 /* STATX_INO */) *(unsigned long long *)(buf + 32) = ino;  // stx_ino
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -397,8 +444,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         *ret = z2trap_fwd6(nr, a);
         // Android はアプリの領域でハードリンクを拒否する (EACCES)。z2root の --link2symlink と同じく
         // 同じ場所を指すシンボリックリンクで代用する (dpkg のバックリンクなどが通るように)
-        if (g_l2s && gold[0] && op && op[0] && (*ret == -EACCES || *ret == -EPERM))
+        if (g_l2s && gold[0] && op && op[0] && (*ret == -EACCES || *ret == -EPERM)) {
             *ret = link_copy(h1, (const char *)a[3], (a[4] & AT_SYMLINK_FOLLOW) != 0);
+            if (*ret == 0) lc_record(h1, (const char *)a[3]);  // 確かめる stat にリンク元の inode を見せる
+        }
         return 1;
     }
     case SYS_bind: case SYS_connect: {  // (fd, addr, len): AF_UNIX のファイルの場所のソケットだけ読み替える
@@ -435,6 +484,8 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
         }
         *ret = z2trap_fwd6(nr, a);
+        if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
+            lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
         // readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す
         if (nr == SYS_readlinkat && *ret > 0 && r[1] && startswith((const char *)r[1], "/proc/")) {
             char *buf = (char *)a[2];
