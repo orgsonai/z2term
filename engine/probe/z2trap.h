@@ -170,7 +170,12 @@ static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
     const unsigned long long *r = uc->uc_mcontext.regs;
     unsigned long long a[6];
     memcpy(a, r, sizeof(a));
+    // ⚠ 本物に渡す写しは、すべてこの関数の範囲に置く。case の { } の中で宣言すると、
+    //   { } を抜けた後 (= 下の z2trap_fwd6) にはもう無いものとしてコンパイラが場所を使い回す
+    //   (clang で rt_sigaction の登録内容が壊れ、シグナルが来たとき壊れた番地へ飛んだ)
     uint64_t set;
+    unsigned long long act[4];
+    unsigned long long pack[2];
     switch (nr) {
     case SYS_rt_sigprocmask: {  // (how, set, oset, sigsetsize)
         if (a[3] != 8) { *ret = -EINVAL; return 1; }
@@ -203,7 +208,6 @@ static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
             }
             return 1;
         }
-        unsigned long long act[4];
         if (a[1]) {
             memcpy(act, (const void *)a[1], sizeof(act));
             act[3] &= ~Z2TRAP_SIGSYS_BIT;  // ほかのシグナルの処理中も SIGSYS をブロックさせない
@@ -226,7 +230,6 @@ static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
         }
         break;
     case SYS_pselect6: {  // (n, in, out, ex, tsp, {const sigset_t *ss; size_t len} *)
-        unsigned long long pack[2];
         if (a[5]) {
             memcpy(pack, (const void *)a[5], sizeof(pack));
             if (pack[0]) {
