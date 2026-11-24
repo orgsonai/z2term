@@ -33,6 +33,9 @@
 #include <ucontext.h>
 
 #define Z2K_TAG 0x5a4bu
+// プログラム自身の守りが目印 0 で TRAP したときの、入れる前に書き換えておく目印 (§nest)。
+// 目印 0 は Android のアプリ用フィルタと同じなので、そのままでは見分けられない
+#define Z2K_GUEST0_TAG 0x5a4cu
 
 // ---- C ライブラリの代わり (コンパイラが呼ぶものも含む) ---------------------------------
 
@@ -1291,6 +1294,14 @@ static long install_guest_filter(long nr, const unsigned long long *r) {
     prog[p++] = (struct sf){ 0x06 /* RET|K */, 0, 0, 0x7fff0000u /* SECCOMP_RET_ALLOW */ };
     prog[p++] = (struct sf){ 0x00 /* LD|IMM */, 0, 0, 0 };                                // A を 0 に戻してから元の守りへ
     memcpy(prog + p, in->filter, len * sizeof(struct sf));
+    // 目印 0 の TRAP (RET|K の SECCOMP_RET_TRAP) は Android のアプリ用フィルタの SIGSYS と区別が付かないので、
+    // 目印を Z2K_GUEST0_TAG にして入れる。プログラムへ渡す前に 0 に戻す (on_sigsys_inner)。
+    // 書き換えた守りはカーネルが持つので exec を越えても見分けられる。
+    // ⚠ RET|A (返す値を計算する守り) は書き換えられない。プログラムが Z2K_GUEST0_TAG を自分で使うと 0 に見える
+    for (unsigned i = 0; i < len; i++) {
+        struct sf *f = &prog[p + i];
+        if (f->code == 0x06 /* RET|K */ && f->k == 0x00030000u /* SECCOMP_RET_TRAP | 0 */) f->k |= Z2K_GUEST0_TAG;
+    }
     struct { unsigned short len; const struct sf *filter; } out = { (unsigned short)(len + p), prog };
     long ret = nr == SYS_prctl
         ? z2_raw_svc(SYS_prctl, 22 /* PR_SET_SECCOMP */, 2 /* SECCOMP_MODE_FILTER */, (long)&out, 0, 0, 0)
@@ -1435,7 +1446,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     ucontext_t *uc = (ucontext_t *)ucv;
     unsigned long long *r = uc->uc_mcontext.regs;
     if (si->si_code != 1 /* SYS_SECCOMP */) return;      // アプリ自身が出した SIGSYS は無視
-    if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
+    if (si->si_errno == (int)Z2K_GUEST0_TAG) si->si_errno = 0;  // プログラムの守りの目印 0 (下の「よそ」へ)
+    else if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
         long anr = si->si_syscall;
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
@@ -1463,7 +1475,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = priv && g_fakeroot ? 0 : (unsigned long long)-ENOSYS;
         return;
     }
-    if (si->si_errno != (int)Z2K_TAG) {                   // 入れ子のエンジンなど、よそのフィルタ由来
+    if (si->si_errno != (int)Z2K_TAG) {                   // 入れ子のエンジンなど、よそのフィルタ由来 (目印 0 も)
         // §nest: プログラムが SIGSYS に登録した処理があれば、そちらへ渡す (入れ子のエンジンの処理役)。
         // 無ければ (既定のまま) 本物と同じくプロセスを SIGSYS で終わらせる
         unsigned long long h = z2trap_prog_sigsys[0], fl = z2trap_prog_sigsys[1];
