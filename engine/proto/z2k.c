@@ -493,17 +493,16 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
         if (anr == 51) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
             if (!g_fakeroot || !g_z2p.root_len) { r[0] = (unsigned long long)-EPERM; return; }
-            char host[Z2P_MAX];
-            long e = r[0] ? z2p_resolve_at(AT_FDCWD, (const char *)r[0], 1, host) : -EFAULT;
+            char host[Z2P_MAX], guest[Z2P_MAX];
+            long e = r[0] ? z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, host, guest) : -EFAULT;
             if (e == 0) {
                 long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
                 if (dfd < 0) e = dfd; else z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
             }
             if (e == 0) {
-                size_t hl = strlen(host);
-                while (hl > 1 && host[hl - 1] == '/') hl--;
-                memcpy(g_z2p.root, host, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
-                memcpy(g_root_arg, g_z2p.root, hl + 1);  // exec し直しにも引き継ぐ
+                z2p_canon(host, sizeof(host));
+                z2p_chroot(guest, host);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ)
+                memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
             }
             r[0] = (unsigned long long)e;
             return;
@@ -554,11 +553,14 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
     }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
+        // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
+        if (g_fakeroot && nr == SYS_fchownat && ret == -EPERM) ret = 0;
         r[0] = (unsigned long long)ret;
         if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
             unsigned int *u = 0, *gid = 0;
             if (nr == SYS_newfstatat) { u = (unsigned int *)(r[2] + 24); gid = (unsigned int *)(r[2] + 28); }
-            else if (nr == SYS_statx) { u = (unsigned int *)(r[4] + 8); gid = (unsigned int *)(r[4] + 12); }
+            // struct statx: mask(4) blksize(4) attributes(8) nlink(4) uid(4) gid(4)
+            else if (nr == SYS_statx) { u = (unsigned int *)(r[4] + 20); gid = (unsigned int *)(r[4] + 24); }
             if (u && *u == (unsigned int)g_real_uid) *u = 0;
             if (gid && *gid == (unsigned int)g_real_gid) *gid = 0;
         }
@@ -572,6 +574,11 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             if (*gid == (unsigned int)g_real_gid) *gid = 0;
         }
         r[0] = (unsigned long long)ret;
+        return;
+    }
+    if (g_fakeroot && nr == SYS_fchown) {  // fchownat と同じ (fd で指すもの)
+        ret = z2trap_fwd6(nr, r);
+        r[0] = (unsigned long long)(ret == -EPERM ? 0 : ret);
         return;
     }
     switch (nr) {
@@ -679,7 +686,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
-        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill };
+        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
@@ -910,6 +917,10 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         }
         if (ai >= argc) die("使い方: z2k [--root=<rootfs>] [--bind=<ホスト>:<ゲスト>]... [--fakeroot] [--emu-ppid] [--trap=名前,...] [--debug] <プログラム> [引数...]", 0, 0);
         if (g_z2p.root_len) {
+            // rootfs をカーネルが返す形に直してから、作業フォルダと比べる (z2p_canon)
+            z2p_canon(g_z2p.root, sizeof(g_z2p.root));
+            g_z2p.root_len = strlen(g_z2p.root);
+            memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
             // 作業フォルダが rootfs の外なら、rootfs の / へ移る (chroot と同じ)
             char cw[Z2P_MAX];
             long cl = sc(SYS_getcwd, (long)cw, sizeof(cw), 0, 0, 0, 0);
@@ -930,6 +941,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             g_z2p.nbinds = 0;
             z2p_default_binds();
             for (int i = 0; i < nu; i++) z2p_add_bind(user[i].host, user[i].guest, user[i].raw);
+            z2p_canon_all();
         }
         static char found[4096];
         prog = find_in_path(argv[ai], envp, found, sizeof(found));

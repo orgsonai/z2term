@@ -80,3 +80,6 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
   `--link2symlink`（ハードリンクが拒否されたら同じ場所へのシンボリックリンクで代用）。`--kill-on-exit` と `--wait-tracees` は受け取って無視
 - glibc 2.42 以降の termios2 の ioctl（Android が pty へのそれを拒否する）を、昔の番号に替えて呼ぶ（その 4 つの要求だけを引数で見て捕まえる）
 - プロセスの名前（comm）とコマンドラインを、動いているプログラムのものに書き直す（exec し直すので、何もしないと全部 z2k になる）
+- `chroot`（Android が止める）は rootfs の付け替えで代用する（root の見せかけのときだけ）。バインドは本物の chroot と同じく、新しい `/` の下のものだけ位置をずらして残す。`/proc`・`/dev`・`/sys` とその下は残す
+- 最初の起動で、rootfs とバインドのホスト側をカーネルが返す形に直す（`/data/user/0/<pkg>` はカーネルの `getcwd` では `/data/data/<pkg>` になる。そろえないと作業フォルダをゲストのパスに戻せず、相対パスが rootfs の `/` 基準になる）
+- root の見せかけのときは `fchownat`・`fchown` の EPERM を成功にする（`cp -a`・tar・pacman）

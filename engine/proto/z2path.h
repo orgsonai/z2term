@@ -51,6 +51,38 @@ static int z2p_add_bind(const char *host, const char *guest, int raw) {
     return 0;
 }
 
+// ホストのパスを、カーネルが getcwd や /proc/self/fd で返す形に直す (cap はバッファの大きさ)。
+// Android の /data/user/0/<pkg> は /data/data/<pkg> と同じ場所だが、カーネルは後者で答える。
+// 書き方が違うままだと、作業フォルダや fd のパスをゲストに戻すとき (z2p_unmap) にどれにも当たらず、
+// 相対パスが rootfs の / 基準に読み替えられてしまう。開けない場所はそのまま残す。
+static void z2p_canon(char *p, size_t cap) {
+    long fd = sc(SYS_openat, AT_FDCWD, (long)p, 010000000 /* O_PATH */ | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return;
+    char lnk[32], out[Z2P_MAX];
+    memcpy(lnk, "/proc/self/fd/", 14);
+    int i = 14; char d[20]; int k = 0; unsigned long v = (unsigned long)fd;
+    do { d[k++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (k) lnk[i++] = d[--k];
+    lnk[i] = 0;
+    long n = sc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)out, sizeof(out) - 1, 0, 0);
+    sc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (n <= 0 || out[0] != '/' || (size_t)n + 1 > cap) return;
+    out[n] = 0;
+    memcpy(p, out, (size_t)n + 1);
+}
+
+// 最初の起動で一度だけ: rootfs とバインドのホスト側を z2p_canon で直す
+// (起動し直しには直した後のものを渡すので、exec のたびには呼ばない)
+static void z2p_canon_all(void) {
+    if (g_z2p.root_len) { z2p_canon(g_z2p.root, sizeof(g_z2p.root)); g_z2p.root_len = strlen(g_z2p.root); }
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        struct z2p_bind *b = &g_z2p.binds[i];
+        if (b->raw) continue;  // /proc・/dev・/sys はホストと同じ場所
+        z2p_canon(b->host, sizeof(b->host));
+        b->hlen = strlen(b->host);
+    }
+}
+
 static void z2p_default_binds(void) {
     z2p_add_bind("/proc", "/proc", 1);
     z2p_add_bind("/dev", "/dev", 1);
@@ -240,6 +272,29 @@ static long z2p_resolve_at2(long dirfd, const char *path, int follow_last, char 
 }
 static long z2p_resolve_at(long dirfd, const char *path, int follow_last, char *host) {
     return z2p_resolve_at2(dirfd, path, follow_last, host, 0);
+}
+
+// chroot の代用: ゲストの g (正規化済み) を新しい / にする。host は g のホストのパス。
+// 本物の chroot と同じく、バインドは新しい / の下にあるものだけ位置をずらして残し、外のものは外す
+// (共有の HOME を差し込んだ /root などが、chroot の中から見えないように)。
+// ただし /proc・/dev・/sys とその下 (/dev/shm) は残す (中で mount できないため)。
+static void z2p_chroot(const char *g, const char *host) {
+    size_t gl = strlen(g), hl = strlen(host);
+    while (hl > 1 && host[hl - 1] == '/') hl--;
+    int out = 0;
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        struct z2p_bind b = g_z2p.binds[i];
+        int sys = prefix_of(b.guest, "/proc", 5) || prefix_of(b.guest, "/dev", 4) || prefix_of(b.guest, "/sys", 4);
+        if (!sys && !(gl == 1 || prefix_of(b.guest, g, gl))) continue;   // 新しい / の外
+        if (!sys && gl > 1) {                                           // 新しい / の下: 先頭の g を外す
+            size_t rest = b.glen - gl;
+            if (rest == 0) { b.guest[0] = '/'; b.guest[1] = 0; b.glen = 1; }
+            else { memmove(b.guest, b.guest + gl, rest + 1); b.glen = rest; }
+        }
+        g_z2p.binds[out++] = b;
+    }
+    g_z2p.nbinds = out;
+    memcpy(g_z2p.root, host, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
 }
 
 #endif
