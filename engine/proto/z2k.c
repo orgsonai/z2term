@@ -1099,6 +1099,41 @@ static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
     sc(SYS_sigaltstack, (long)&prog, 0, 0, 0, 0, 0);  // 専用スタックから降りたので元へ戻せる
 }
 
+// ---- §nest: プログラム自身の seccomp の守りを本当に入れる (入れ子のエンジン・z2bench・file など) -----------
+// そのまま入れると、z2k の処理役が呼ぶ syscall まで止められて落ちる (守りは番地を見ない)。そこで先頭に
+// 「z2_raw_svc の番地から出た syscall は ALLOW」を足してから入れる。z2k の syscall はすべてそこから出る。
+// 入れ子のエンジンが代わりに呼ぶ syscall はその処理役の番地から出るので、外側の z2k がもう一度受けて
+// 読み替える (外側と内側が重なる)。
+// ⚠ 守りが ERRNO を返す syscall でも z2k が受けるもの (openat など) は、seccomp の優先順位で TRAP が勝ち、
+//   z2k が処理する (守りの判定を完全には再現しない。KILL は効く)
+#define NEST_MAX_INSNS 4096
+static int g_nest_lock;
+static long install_guest_filter(long nr, const unsigned long long *r) {
+    struct sf { unsigned short code; unsigned char jt, jf; unsigned int k; };
+    const struct { unsigned short len; const struct sf *filter; } *in = (const void *)r[2];
+    unsigned len = in->len;
+    if (!len || len > NEST_MAX_INSNS - 8) return -EINVAL;
+    static struct sf prog[NEST_MAX_INSNS];
+    while (__atomic_exchange_n(&g_nest_lock, 1, __ATOMIC_ACQUIRE)) {}
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    const unsigned ip_lo = 8 /* offsetof(seccomp_data, instruction_pointer) */, ip_hi = ip_lo + 4;
+    int p = 0;
+    prog[p++] = (struct sf){ 0x20 /* LD|W|ABS */, 0, 0, ip_hi };
+    prog[p++] = (struct sf){ 0x15 /* JMP|JEQ|K */, 0, 4, (unsigned)(start >> 32) };       // 違えば [6] へ
+    prog[p++] = (struct sf){ 0x20, 0, 0, ip_lo };
+    prog[p++] = (struct sf){ 0x35 /* JMP|JGE|K */, 0, 2, (unsigned)start };               // 下なら [6] へ
+    prog[p++] = (struct sf){ 0x35, 1, 0, (unsigned)end };                                 // 上なら [6] へ
+    prog[p++] = (struct sf){ 0x06 /* RET|K */, 0, 0, 0x7fff0000u /* SECCOMP_RET_ALLOW */ };
+    prog[p++] = (struct sf){ 0x00 /* LD|IMM */, 0, 0, 0 };                                // A を 0 に戻してから元の守りへ
+    memcpy(prog + p, in->filter, len * sizeof(struct sf));
+    struct { unsigned short len; const struct sf *filter; } out = { (unsigned short)(len + p), prog };
+    long ret = nr == SYS_prctl
+        ? z2_raw_svc(SYS_prctl, 22 /* PR_SET_SECCOMP */, 2 /* SECCOMP_MODE_FILTER */, (long)&out, 0, 0, 0)
+        : z2_raw_svc(SYS_seccomp, 1 /* SECCOMP_SET_MODE_FILTER */, (long)r[1], (long)&out, 0, 0, 0);
+    __atomic_store_n(&g_nest_lock, 0, __ATOMIC_RELEASE);
+    return ret;
+}
+
 // ---- z2k 自身の記録 (Z2K_TRACE=<ファイル>) -----------------------------------------------------
 // z2k が処理した syscall は、中で済ませたものはカーネルに届かないので本物の strace には見えない。
 // 環境変数 Z2K_TRACE にゲストのパスを書いて起こすと、そのプロセスと子孫 (環境変数を引き継ぐもの) が、
@@ -1262,6 +1297,15 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         return;
     }
     if (si->si_errno != (int)Z2K_TAG) {                   // 入れ子のエンジンなど、よそのフィルタ由来
+        // §nest: プログラムが SIGSYS に登録した処理があれば、そちらへ渡す (入れ子のエンジンの処理役)。
+        // 無ければ (既定のまま) 本物ならプロセスが SIGSYS で終わるところだが、z2k の処理役を外せないので ENOSYS
+        unsigned long long h = z2trap_prog_sigsys[0], fl = z2trap_prog_sigsys[1];
+        if (h > 1 /* SIG_DFL=0・SIG_IGN=1 以外 */) {
+            if (fl & SA_SIGINFO) ((void (*)(int, siginfo_t *, void *))h)(sig, si, ucv);
+            else ((void (*)(int))h)(sig);
+            return;
+        }
+        if (h == 1) return;  // SIG_IGN: 何もせず戻る (x0 はそのまま)
         r[0] = (unsigned long long)-ENOSYS;
         return;
     }
@@ -1315,7 +1359,11 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         int set = nr == SYS_prctl ? (op == 1 || op == 2) : (op == 0 || op == 1);  // 厳格モード / フィルタ
         if (!set) { r[0] = (unsigned long long)z2trap_fwd6(nr, r); return; }
         if (nr == SYS_seccomp && op == 1 && (r[1] & 8 /* SECCOMP_FILTER_FLAG_NEW_LISTENER */)) { r[0] = (unsigned long long)-EINVAL; return; }
-        r[0] = 0;
+        int filter = nr == SYS_prctl ? op == 2 : op == 1;
+        const void *fp = (const void *)r[nr == SYS_prctl ? 2 : 2];
+        if (!filter || !fp) { r[0] = 0; return; }  // 厳格モードは z2k ごと止まるので、入れたことにするだけ
+        // フィルタは本当に入れる。先頭に「z2k 自身 (z2_raw_svc) が呼んだ syscall は通す」を足す (下の §nest)
+        r[0] = (unsigned long long)install_guest_filter(nr, r);
         return;
     }
     }

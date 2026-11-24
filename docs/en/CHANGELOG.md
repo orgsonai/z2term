@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.232 (versionCode 930)**: With the "z2k (experimental)" execution engine, programs that install their own seccomp sandbox and handle syscalls themselves (another execution engine, for example) now keep working that way inside z2k. Before, the sandbox was only reported as installed, so such programs' handling did not run. z2root is unchanged
+
 **1.0.231 (versionCode 929)**: The "z2k (experimental)" execution engine can now write out the syscalls it handled. Start a command as in `Z2K_TRACE=/tmp/z2k.log command`, and that command and its descendants are recorded to the file in a strace-like form. What z2k finishes on its own is invisible to an ordinary strace, so this is for finding out why something does not work. z2root is unchanged
 
 **1.0.230 (versionCode 928)**: With the "z2k (experimental)" execution engine, `gdb` now works normally: it stops at breakpoints, sees shared library function names and threads, and can follow forked children. Before, it could hang, breakpoints did not take effect, and it stopped with "Bad system call" every time z2k handled a syscall. z2root cannot run programs under gdb, so this is a z2k-only improvement. z2root is unchanged
