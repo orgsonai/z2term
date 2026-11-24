@@ -1335,6 +1335,8 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |# z2-session list                     … lista as abas (índice / id / tipo / marca / nome, TSV)
         |#   marcas: * = na tela / ! = rodando / ? = não iniciada / @ = conectada por um shell / - = outra
         |# z2-session new [nome]               … abre uma aba de terminal (devolve o índice e o id)
+        |# z2-session new --os <OS> [nome]      … abre-a nesse SO (id ou início do nome: ubuntu / arch …)
+        |# z2-session os                        … lista os SO instalados (id / nome, TSV)
         |# z2-session send <aba> <texto>...    … digita o texto nessa aba (não executa)
         |# z2-session send <aba> <texto> --enter … digita e depois executa
         |# z2-session key <aba> <tecla>...    … envia **teclas** a essa aba (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |# ex.: n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "uso: z2-session list | new [nome] | send <aba> <texto>... [--enter] | " +
+    override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nome] | send <aba> <texto>... [--enter] | " +
                 "key <aba> <tecla>... | key <aba> --raw <bytes> | capture [aba] [--all] | " +
                 "attach <aba> | close <aba> | group list|new|add|remove|delete|show|send"
 

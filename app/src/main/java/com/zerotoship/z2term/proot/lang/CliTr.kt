@@ -1335,6 +1335,8 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |# z2-session list                     … sekmeleri listeler (dizin / id / tür / işaret / ad, TSV)
         |#   işaretler: * = ekranda / ! = çalışıyor / ? = başlamadı / @ = bir kabuktan bağlı / - = diğer
         |# z2-session new [ad]                 … bir terminal sekmesi açar (dizini ve id’yi yazdırır)
+        |# z2-session new --os <OS> [ad]        … o işletim sisteminde açar (id veya adın başı: ubuntu / arch …)
+        |# z2-session os                        … kurulu işletim sistemlerini listeler (id / ad, TSV)
         |# z2-session send <sekme> <metin>...  … metni o sekmeye yazar (çalıştırmadan)
         |# z2-session send <sekme> <metin> --enter … yazar, sonra çalıştırır
         |# z2-session key <sekme> <tuş>...     … o sekmeye **tuş** gönderir (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |# örn. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "kullanım: z2-session list | new [ad] | send <sekme> <metin>... [--enter] | " +
+    override val sessionUsage: String get() = "kullanım: z2-session list | os | new [--os <OS>] [ad] | send <sekme> <metin>... [--enter] | " +
                 "key <sekme> <tuş>... | key <sekme> --raw <baytlar> | capture [sekme] [--all] | " +
                 "attach <sekme> | close <sekme> | group list|new|add|remove|delete|show|send"
 

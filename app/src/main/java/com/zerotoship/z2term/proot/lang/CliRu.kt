@@ -1335,6 +1335,8 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |# z2-session list                     … список вкладок (индекс / id / тип / метка / имя, TSV)
         |#   метки: * = на экране / ! = выполняется / ? = не запущена / @ = подключена из оболочки / - = другое
         |# z2-session new [имя]                … открывает вкладку терминала (печатает индекс и id)
+        |# z2-session new --os <OS> [имя]       … открывает в этой ОС (id или начало имени: ubuntu / arch …)
+        |# z2-session os                        … список установленных ОС (id / имя, TSV)
         |# z2-session send <вкладка> <текст>... … пишет текст в эту вкладку (не выполняя)
         |# z2-session send <вкладка> <текст> --enter … пишет, затем выполняет
         |# z2-session key <вкладка> <клавиша>... … отправляет **клавиши** в эту вкладку (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |# например, n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "использование: z2-session list | new [имя] | send <вкладка> <текст>... [--enter] | " +
+    override val sessionUsage: String get() = "использование: z2-session list | os | new [--os <OS>] [имя] | send <вкладка> <текст>... [--enter] | " +
                 "key <вкладка> <клавиша>... | key <вкладка> --raw <байты> | capture [вкладка] [--all] | " +
                 "attach <вкладка> | close <вкладка> | group list|new|add|remove|delete|show|send"
 

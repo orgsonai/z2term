@@ -1335,6 +1335,8 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |# z2-session list                     … liệt kê thẻ (chỉ số / id / loại / dấu / tên, TSV)
         |#   dấu: * = trên màn hình / ! = đang chạy / ? = chưa khởi động / @ = được nối từ shell / - = khác
         |# z2-session new [tên]                … mở một thẻ terminal (in chỉ số và id)
+        |# z2-session new --os <OS> [tên]       … mở trong HĐH đó (id hoặc phần đầu tên: ubuntu / arch …)
+        |# z2-session os                        … liệt kê các HĐH đã cài (id / tên, TSV)
         |# z2-session send <thẻ> <văn bản>...  … gõ văn bản vào thẻ đó (không chạy)
         |# z2-session send <thẻ> <văn bản> --enter … gõ rồi chạy
         |# z2-session key <thẻ> <phím>...      … gửi **phím** đến thẻ đó (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |# ví dụ n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "cách dùng: z2-session list | new [tên] | send <thẻ> <văn bản>... [--enter] | " +
+    override val sessionUsage: String get() = "cách dùng: z2-session list | os | new [--os <OS>] [tên] | send <thẻ> <văn bản>... [--enter] | " +
                 "key <thẻ> <phím>... | key <thẻ> --raw <byte> | capture [thẻ] [--all] | " +
                 "attach <thẻ> | close <thẻ> | group list|new|add|remove|delete|show|send"
 

@@ -102,6 +102,13 @@ class TerminalSession(
     private var labelPinned = false
 
     /**
+     * このタブだけの実行エンジン (z2root / z2k / chroot)。null なら設定の値。開発モード
+     * (`engineSelectorUnlocked`) のときだけ、`z2-session new --engine` が付ける。
+     * 再起動しても保つ (タブが続く間)。
+     */
+    var engineOverride: String? = null
+
+    /**
      * タブ名を設定する。[pinned] = true なら以後この名前を固定し、OS 名やシェルのタイトルで
      * 上書きされないようにする。
      */
@@ -797,7 +804,8 @@ class TerminalSession(
                     // exportDisplay=true で `DISPLAY=:N` も付与され、端末内 `z2run <gui-app>` が同じ
                     // :N の Xvnc を起動 → 対応する GUI タブが z2term 側で自動的に開く。
                     val s = settingsFlow.value
-                    val useChroot = s.executionEngine == AppSettings.ENGINE_CHROOT && s.rootChrootUnlocked
+                    val wantEngine = engineOverride ?: s.executionEngine
+                    val useChroot = wantEngine == AppSettings.ENGINE_CHROOT && s.rootChrootUnlocked
                     // 実際に起動したエンジンを確定して記録する (設定値ではなく実起動結果。
                     // 設定画面の信頼できるエンジン表示用)。chroot 失敗時は z2root へ戻す。
                     val engineUsed: String
@@ -821,7 +829,7 @@ class TerminalSession(
                             engineUsed = AppSettings.ENGINE_CHROOT
                             chrootPty
                         } else {
-                            engineUsed = launcher.resolveLaunchEngine()
+                            engineUsed = launcher.resolveLaunchEngine(engineOverride)
                             launcher.launch(
                                 distroId = spec.id,
                                 command = shell,
@@ -831,10 +839,11 @@ class TerminalSession(
                                 display = display,
                                 exportDisplay = true,
                                 sessionId = id,
+                                engine = engineOverride,
                             )
                         }
                     } else {
-                        engineUsed = launcher.resolveLaunchEngine()
+                        engineUsed = launcher.resolveLaunchEngine(engineOverride)
                         launcher.launch(
                             distroId = spec.id,
                             command = shell,
@@ -844,6 +853,7 @@ class TerminalSession(
                             display = display,
                             exportDisplay = true,
                             sessionId = id,
+                            engine = engineOverride,
                         )
                     }
                     _actualEngine.value = engineUsed

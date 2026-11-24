@@ -1335,6 +1335,8 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |# z2-session list                     … liste les onglets (index / id / type / marque / nom, TSV)
         |#   marques : * = à l’écran / ! = en cours / ? = pas démarré / @ = connecté depuis un shell / - = autre
         |# z2-session new [nom]                … ouvre un onglet de terminal (renvoie l’index et l’id)
+        |# z2-session new --os <OS> [nom]       … l’ouvre dans cet OS (id ou début du nom : ubuntu / arch …)
+        |# z2-session os                        … liste les OS installés (id / nom, TSV)
         |# z2-session send <onglet> <texte>... … tape le texte dans cet onglet (sans l’exécuter)
         |# z2-session send <onglet> <texte> --enter … le tape, puis l’exécute
         |# z2-session key <onglet> <touche>... … envoie des **touches** à cet onglet (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |# ex. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "utilisation : z2-session list | new [nom] | send <onglet> <texte>... [--enter] | " +
+    override val sessionUsage: String get() = "utilisation : z2-session list | os | new [--os <OS>] [nom] | send <onglet> <texte>... [--enter] | " +
                 "key <onglet> <touche>... | key <onglet> --raw <octets> | capture [onglet] [--all] | " +
                 "attach <onglet> | close <onglet> | group list|new|add|remove|delete|show|send"
 

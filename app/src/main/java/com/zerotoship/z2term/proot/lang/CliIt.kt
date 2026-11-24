@@ -1335,6 +1335,8 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |# z2-session list                     … elenca le schede (indice / id / tipo / segno / nome, TSV)
         |#   segni: * = sullo schermo / ! = in esecuzione / ? = non avviata / @ = collegata da una shell / - = altro
         |# z2-session new [nome]               … apre una scheda del terminale (stampa indice e id)
+        |# z2-session new --os <OS> [nome]      … la apre in quel SO (id o inizio del nome: ubuntu / arch …)
+        |# z2-session os                        … elenca i SO installati (id / nome, TSV)
         |# z2-session send <scheda> <testo>... … scrive il testo in quella scheda (senza eseguirlo)
         |# z2-session send <scheda> <testo> --enter … lo scrive, poi lo esegue
         |# z2-session key <scheda> <tasto>...  … invia **tasti** a quella scheda (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |# es. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "uso: z2-session list | new [nome] | send <scheda> <testo>... [--enter] | " +
+    override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nome] | send <scheda> <testo>... [--enter] | " +
                 "key <scheda> <tasto>... | key <scheda> --raw <byte> | capture [scheda] [--all] | " +
                 "attach <scheda> | close <scheda> | group list|new|add|remove|delete|show|send"
 

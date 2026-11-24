@@ -1335,6 +1335,8 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |# z2-session list                     … daftar tab (indeks / id / jenis / tanda / nama, TSV)
         |#   tanda: * = di layar / ! = berjalan / ? = belum dimulai / @ = terhubung dari shell / - = lainnya
         |# z2-session new [nama]               … membuka tab terminal (mencetak indeks dan id)
+        |# z2-session new --os <OS> [nama]      … membukanya di OS itu (id atau awal nama: ubuntu / arch …)
+        |# z2-session os                        … daftar OS yang terpasang (id / nama, TSV)
         |# z2-session send <tab> <teks>...     … mengetik teks di tab itu (tanpa menjalankannya)
         |# z2-session send <tab> <teks> --enter … mengetiknya, lalu menjalankannya
         |# z2-session key <tab> <tombol>...    … mengirim **tombol** ke tab itu (C-c / M-x / F5 / Up …)
@@ -1364,7 +1366,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |# mis. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "penggunaan: z2-session list | new [nama] | send <tab> <teks>... [--enter] | " +
+    override val sessionUsage: String get() = "penggunaan: z2-session list | os | new [--os <OS>] [nama] | send <tab> <teks>... [--enter] | " +
                 "key <tab> <tombol>... | key <tab> --raw <byte> | capture [tab] [--all] | " +
                 "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send"
 

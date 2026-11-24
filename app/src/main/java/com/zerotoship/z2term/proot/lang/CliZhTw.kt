@@ -1307,6 +1307,8 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |# z2-session list                     … 分頁一覽 (編號 / id / 類別 / 標記 / 名稱 的 TSV)
         |#   標記: * = 正在顯示 / ! = 有東西在執行 / ? = 還沒啟動 / @ = 已從終端機接入 / - = 其他
         |# z2-session new [名稱]               … 開一個終端機分頁 (返回編號和 id)
+        |# z2-session new --os <OS> [名稱]        … 在該系統中開啟 (id 或名稱開頭: ubuntu / arch …)
+        |# z2-session os                        … 列出已安裝的系統 (id / 名稱, TSV)
         |# z2-session send <目標> <文字>...    … 往那個分頁裡輸入文字 (不執行)
         |# z2-session send <目標> <文字> --enter … 輸入之後再執行
         |# z2-session key <目標> <鍵>...      … 往那個分頁送**按鍵** (C-c / M-x / F5 / Up …)
@@ -1336,7 +1338,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |# 例: n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "usage: z2-session list | new [名稱] | send <目標> <文字>... [--enter] | " +
+    override val sessionUsage: String get() = "usage: z2-session list | os | new [--os <OS>] [名稱] | send <目標> <文字>... [--enter] | " +
                 "key <目標> <鍵>... | key <目標> --raw <位元組序列> | capture [目標] [--all] | " +
                 "attach <目標> | close <目標> | group list|new|add|remove|delete|show|send"
 

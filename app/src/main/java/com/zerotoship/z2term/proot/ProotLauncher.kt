@@ -112,9 +112,11 @@ class ProotLauncher(private val context: Context) {
      * 設定は [AppSettings.lastKnown] (最後に読んだ値) で見る。[launch] はタブ・常駐処理・GUI の
      * 全部から呼ばれるので、どの入口でも同じエンジンになる。
      */
-    private fun useZ2k(): Boolean {
+    private fun useZ2k(engine: String? = null): Boolean {
         val s = AppSettings.lastKnown
-        return s.engineSelectorUnlocked && s.executionEngine == AppSettings.ENGINE_Z2K && z2kBinary.exists()
+        // engine: そのタブだけの指定 (開発モードの `z2-session new --engine`)。無ければ設定の値
+        val want = engine ?: s.executionEngine
+        return s.engineSelectorUnlocked && want == AppSettings.ENGINE_Z2K && z2kBinary.exists()
     }
 
     /**
@@ -391,12 +393,14 @@ class ProotLauncher(private val context: Context) {
          */
         sessionId: String = "",
         guiBackend: String? = null,
+        /** そのタブだけのエンジン (z2root / z2k)。null なら設定の値 ([useZ2k])。 */
+        engine: String? = null,
     ): PtyProcess = DistroOperations.use(distroId).use {
         val rootfs = File(distrosDir, distroId)
         if (!rootfs.exists()) {
             throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         }
-        val z2k = useZ2k()
+        val z2k = useZ2k(engine)
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
             throw IllegalStateException("Engine binary not found: ${engineBinary.absolutePath}")
@@ -1861,7 +1865,8 @@ class ProotLauncher(private val context: Context) {
      * chroot は別経路 ([launchChroot]) なのでここでは扱わない (呼び出し側が判定する)。
      * 設定画面で「いま本当に動いているエンジン」を信頼できる形で出すために使う。
      */
-    fun resolveLaunchEngine(): String = if (useZ2k()) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
+    fun resolveLaunchEngine(engine: String? = null): String =
+        if (useZ2k(engine)) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
 
     companion object {
         private const val TAG = "ProotLauncher"

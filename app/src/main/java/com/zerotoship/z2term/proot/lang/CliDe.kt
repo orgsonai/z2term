@@ -1334,6 +1334,8 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |# z2-session list                     … Tabs auflisten (Index / id / Art / Markierung / Name, TSV)
         |#   Markierungen: * = auf dem Bildschirm / ! = läuft / ? = nicht gestartet / @ = von einer Shell verbunden / - = sonst
         |# z2-session new [Name]               … einen Terminal-Tab öffnen (gibt Index und id zurück)
+        |# z2-session new --os <OS> [Name]      … in diesem OS öffnen (id oder Namensanfang: ubuntu / arch …)
+        |# z2-session os                        … installierte OS auflisten (id / Name, TSV)
         |# z2-session send <Tab> <Text>...     … Text in diesen Tab tippen (führt ihn nicht aus)
         |# z2-session send <Tab> <Text> --enter … tippen, dann ausführen
         |# z2-session key <Tab> <Taste>...    … **Tasten** an diesen Tab senden (C-c / M-x / F5 / Up …)
@@ -1363,7 +1365,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |# z. B. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "Verwendung: z2-session list | new [Name] | send <Tab> <Text>... [--enter] | " +
+    override val sessionUsage: String get() = "Verwendung: z2-session list | os | new [--os <OS>] [Name] | send <Tab> <Text>... [--enter] | " +
                 "key <Tab> <Taste>... | key <Tab> --raw <Bytes> | capture [Tab] [--all] | " +
                 "attach <Tab> | close <Tab> | group list|new|add|remove|delete|show|send"
 

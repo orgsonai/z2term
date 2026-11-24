@@ -1328,6 +1328,8 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |# z2-session list                     … lista las pestañas (índice / id / tipo / marca / nombre, TSV)
         |#   marcas: * = en pantalla / ! = trabajando / ? = sin arrancar / @ = conectada desde un shell / - = otra
         |# z2-session new [nombre]             … abre una pestaña de terminal (devuelve índice e id)
+        |# z2-session new --os <OS> [nombre]    … la abre en ese SO (id o inicio del nombre: ubuntu / arch …)
+        |# z2-session os                        … lista los SO instalados (id / nombre, TSV)
         |# z2-session send <pest> <texto>...   … escribe el texto en esa pestaña (no lo ejecuta)
         |# z2-session send <pest> <texto> --enter … lo escribe y lo ejecuta
         |# z2-session key <pest> <tecla>...   … envía **teclas** a esa pestaña (C-c / M-x / F5 / Up …)
@@ -1357,7 +1359,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |# p. ej. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "uso: z2-session list | new [nombre] | send <pest> <texto>... [--enter] |  | group list|new|add|remove|delete|show|send"
+    override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nombre] | send <pest> <texto>... [--enter] |  | group list|new|add|remove|delete|show|send"
 
     override val keyNothing: String get() = "z2-session key: no se indicó ninguna tecla"
 
