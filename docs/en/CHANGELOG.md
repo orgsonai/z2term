@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.226 (versionCode 924)**: With the "z2k (experimental)" execution engine, after becoming another user, as with `su nobody` or `sudo -u`, programs were still told they were root; now, as with z2root, they are answered as that user. Programs that check that dropped privileges cannot be regained (OpenSSH's `sshd` and others) no longer stop because they seemed regainable. `screen`, which stopped when changing its terminal's permissions, is also fixed. z2root is unchanged
+
 **1.0.225 (versionCode 923)**: With the "z2k (experimental)" execution engine, `z2c run` (entering a container image you fetched) and `screen` now work. `z2c run` switches the place inside the OS with the same convention as z2root, and `screen`, which stopped when changing the owner of its terminal was refused, now succeeds as root does. z2root is unchanged
 
 **1.0.224 (versionCode 922)**: With the "z2k (experimental)" execution engine, these now work as they did with z2root: `ps` and `uptime` (the boot time and uptime Android hides are shown from real values obtained another way), `su` and `sudo` (the missing audit facility is reported in the way they understand), programs such as `file` that install their own seccomp sandbox, and reading links such as `/proc/self/cwd` (long ones were cut short). z2root is unchanged

@@ -112,6 +112,8 @@ static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (e
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
 static char g_nbinds_arg[8];       // 起動し直しへ引き継ぐバインドの数
+static size_t put_dec(char *o, unsigned long v);
+static const char *cred_to_arg(int setid);
 
 // ---- 処理役 ------------------------------------------------------------------------------
 
@@ -177,7 +179,16 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (e < 0) { if (switched) restore_rootfs(old_root); return e; }
     long pre = precheck_exec(host);
     if (pre < 0) { if (switched) restore_rootfs(old_root); return pre; }
-    // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
+    int setid = 0;  // 実行ファイルの setuid(1)・setgid(2) ビット (setgid はグループの実行ビットがあるときだけ。カーネルと同じ)
+    if (g_fakeroot) {
+        unsigned long st[16];
+        if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0) == 0) {
+            unsigned int m = ((unsigned int *)st)[4];
+            if (m & 04000) setid |= 1;
+            if ((m & 02010) == 02010) setid |= 2;
+        }
+    }
+    // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <見かけの uid・gid か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
     static char reexec[24];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
@@ -187,6 +198,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     g_args_buf[n++] = (long)reexec;
     g_args_buf[n++] = (long)g_root_arg;
     g_args_buf[n++] = (long)(g_default_root[0] ? g_default_root : "-");
+    g_args_buf[n++] = (long)(g_fakeroot ? cred_to_arg(setid) : "-");
     {
         int nb = g_z2p.nbinds, k = 0;
         char d[8]; int dl = 0;
@@ -260,6 +272,118 @@ static long xlat_arg(unsigned long long *a, int dirfd_i, int path_i, int follow,
     return 0;
 }
 
+// ---- 見かけの uid・gid (root の見せかけのとき。z2root の §cred と同じ規則) --------------------
+// 実体は Android のアプリ uid のまま変えられないが、「set*id は何でも成功・get*id は常に 0」にすると、
+// 権限を捨てたあと元へ戻せないことを確かめるプログラム (OpenSSH の sshd の認証前の処理) が
+// 「戻せてしまった」と判断して自分から落ちる。そこで「いま誰として動いているか」を覚え、
+// カーネルと同じ規則で set*id の成否と get*id の値を決める。変わるのは見え方だけ。
+// プロセスで 1 つ持つ (libc は全スレッドに同じ set*id を呼ばせるので、2 回目以降は同じ値への変更になる)。
+// fork ではメモリごと写り、exec では起動し直しの引数で引き継ぐ。
+// ⚠ z2root と違い、ほかのプロセスの値は分からない (/proc/<pid>/status の Uid は自分の分だけ正しい)
+#define CRED_NGROUPS 64
+#define CRED_KEEP 0xffffffffu  // set*id の引数 -1 (= その欄は変えない)
+enum { CR_REAL, CR_EFF, CR_SAVED, CR_FS };
+static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; } g_cred = { {0}, {0}, 1, {0} };
+static int g_cred_lock;
+
+static int cred_has(const unsigned int *id, unsigned int v, int n) {
+    for (int i = 0; i < n; i++) if (id[i] == v) return 1;
+    return 0;
+}
+static int cred_is_setter(long nr) {
+    return nr == SYS_setgid || nr == SYS_setuid || nr == SYS_setregid || nr == SYS_setreuid || nr == SYS_setresuid ||
+           nr == SYS_setresgid || nr == SYS_setfsuid || nr == SYS_setfsgid || nr == SYS_setgroups;
+}
+// set*id を見かけの値へ当て、戻り値 (0 か -errno。setfs*id は前の値) を返す
+static long cred_set_locked(long nr, const unsigned long long *r) {
+    unsigned int a = (unsigned int)r[0], b = (unsigned int)r[1], d = (unsigned int)r[2];
+    int priv = g_cred.uid[CR_EFF] == 0;  // gid やグループを変えられるかも、実効 uid が 0 かで決まる
+    int isg = nr == SYS_setgid || nr == SYS_setregid || nr == SYS_setresgid || nr == SYS_setfsgid;
+    unsigned int *id = isg ? g_cred.gid : g_cred.uid;
+    switch (nr) {
+    case SYS_setuid: case SYS_setgid:
+        if (a == CRED_KEEP) return -EINVAL;
+        if (priv) id[CR_REAL] = id[CR_SAVED] = a;
+        else if (a != id[CR_REAL] && a != id[CR_SAVED]) return -EPERM;
+        id[CR_EFF] = id[CR_FS] = a;
+        return 0;
+    case SYS_setreuid: case SYS_setregid: {
+        if (!priv && ((a != CRED_KEEP && !cred_has(id, a, 2)) || (b != CRED_KEEP && !cred_has(id, b, 3)))) return -EPERM;
+        unsigned int old_real = id[CR_REAL];
+        if (a != CRED_KEEP) id[CR_REAL] = a;
+        if (b != CRED_KEEP) id[CR_EFF] = b;
+        if (a != CRED_KEEP || (b != CRED_KEEP && b != old_real)) id[CR_SAVED] = id[CR_EFF];
+        id[CR_FS] = id[CR_EFF];
+        return 0;
+    }
+    case SYS_setresuid: case SYS_setresgid:
+        if (!priv && ((a != CRED_KEEP && !cred_has(id, a, 3)) || (b != CRED_KEEP && !cred_has(id, b, 3)) ||
+                      (d != CRED_KEEP && !cred_has(id, d, 3)))) return -EPERM;
+        if (a != CRED_KEEP) id[CR_REAL] = a;
+        if (b != CRED_KEEP) id[CR_EFF] = b;
+        if (d != CRED_KEEP) id[CR_SAVED] = d;
+        id[CR_FS] = id[CR_EFF];
+        return 0;
+    case SYS_setfsuid: case SYS_setfsgid: {
+        unsigned int old = id[CR_FS];
+        if (a != CRED_KEEP && (priv || cred_has(id, a, 4))) id[CR_FS] = a;
+        return (long)old;
+    }
+    case SYS_setgroups: {
+        if (!priv) return -EPERM;
+        if (a > 65536) return -EINVAL;  // NGROUPS_MAX
+        int n = a > CRED_NGROUPS ? CRED_NGROUPS : (int)a;
+        if (n > 0 && !r[1]) return -EFAULT;
+        for (int i = 0; i < n; i++) g_cred.groups[i] = ((const unsigned int *)r[1])[i];
+        g_cred.ngroups = n;
+        return 0;
+    }
+    }
+    return 0;
+}
+static long cred_set(long nr, const unsigned long long *r) {
+    while (__atomic_exchange_n(&g_cred_lock, 1, __ATOMIC_ACQUIRE)) {}
+    long v = cred_set_locked(nr, r);
+    __atomic_store_n(&g_cred_lock, 0, __ATOMIC_RELEASE);
+    return v;
+}
+
+// 起動し直しの引数: "u0,u1,u2,u3,g0,g1,g2,g3,<グループの数>,<グループ>..." (setid は exec するファイルの
+// setuid(1)・setgid(2) ビット。成功した exec と同じく、saved・fs を実効の値にそろえる)
+static char g_cred_arg[16 * 11 + CRED_NGROUPS * 11];
+static const char *cred_to_arg(int setid) {
+    unsigned int u[4], g[4];
+    memcpy(u, g_cred.uid, sizeof(u)); memcpy(g, g_cred.gid, sizeof(g));
+    if (setid & 1) u[CR_EFF] = 0;  // ファイルの持ち主はすべて root に見せているので 0
+    if (setid & 2) g[CR_EFF] = 0;
+    u[CR_SAVED] = u[CR_FS] = u[CR_EFF];
+    g[CR_SAVED] = g[CR_FS] = g[CR_EFF];
+    size_t o = 0;
+    for (int i = 0; i < 4; i++) { o += put_dec(g_cred_arg + o, u[i]); g_cred_arg[o++] = ','; }
+    for (int i = 0; i < 4; i++) { o += put_dec(g_cred_arg + o, g[i]); g_cred_arg[o++] = ','; }
+    o += put_dec(g_cred_arg + o, (unsigned long)g_cred.ngroups);
+    for (int i = 0; i < g_cred.ngroups; i++) { g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.groups[i]); }
+    g_cred_arg[o] = 0;
+    return g_cred_arg;
+}
+static void cred_from_arg(const char *s) {
+    unsigned long v[8 + 1 + CRED_NGROUPS];
+    int n = 0;
+    while (*s && n < (int)(sizeof(v) / sizeof(v[0]))) {
+        unsigned long x = 0;
+        while (*s >= '0' && *s <= '9') x = x * 10 + (unsigned long)(*s++ - '0');
+        v[n++] = x;
+        if (*s == ',') s++; else break;
+    }
+    if (n < 9) return;
+    for (int i = 0; i < 4; i++) { g_cred.uid[i] = (unsigned int)v[i]; g_cred.gid[i] = (unsigned int)v[4 + i]; }
+    int ng = (int)v[8];
+    if (ng > CRED_NGROUPS) ng = CRED_NGROUPS;
+    if (ng > n - 9) ng = n - 9;
+    for (int i = 0; i < ng; i++) g_cred.groups[i] = (unsigned int)v[9 + i];
+    g_cred.ngroups = ng;
+}
+
 // ---- /proc の見せかけ (root の見せかけのとき) ---------------------------------------------
 // /proc/<pid>/status の Uid・Gid の行 (本物の uid・gid → 0) と Cap{Prm,Eff,Bnd} (全部あり)、
 // /proc/<pid>/loginuid (→ 0) を書き換えた写しを memfd で返す。ps は uid を status から読み、
@@ -305,6 +429,18 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
     z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
     in[n] = 0;
     size_t o = 0;
+    // 自分のプロセスなら見かけの uid・gid (§cred) をそのまま出す。ほかのプロセスの値は分からないので、
+    // 本物の値を 0 に替えるだけ
+    int self = 0;
+    {
+        const char *q = host + 6;
+        if (startswith(q, "self/") || startswith(q, "thread-self/")) self = 1;
+        else {
+            long v = 0;
+            while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+            self = v == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+        }
+    }
     if (kind == 2) {
         out[o++] = '0';
     } else {
@@ -313,7 +449,21 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
             while (*eol && *eol != '\n') eol++;
             size_t ll = (size_t)(eol - line);
             int is_uid = startswith(line, "Uid:"), is_gid = startswith(line, "Gid:");
-            if ((is_uid || is_gid) && o + 64 < sizeof(out)) {
+            if (self && (is_uid || is_gid) && o + 64 < sizeof(out)) {
+                const unsigned int *id = is_uid ? g_cred.uid : g_cred.gid;
+                memcpy(out + o, line, 4); o += 4;
+                for (int i = 0; i < 4; i++) { out[o++] = '\t'; o += put_dec(out + o, id[i]); }
+            } else if (self && startswith(line, "Groups:") && o + 16 + (size_t)g_cred.ngroups * 11 < sizeof(out)) {
+                memcpy(out + o, "Groups:\t", 8); o += 8;
+                for (int i = 0; i < g_cred.ngroups; i++) { o += put_dec(out + o, g_cred.groups[i]); out[o++] = ' '; }
+            } else if (self && (startswith(line, "CapPrm:") || startswith(line, "CapEff:")) && o + 32 < sizeof(out)) {
+                // 実効 uid が 0 なら CapEff は全部、real・effective・saved のどれかが 0 なら CapPrm は全部 (z2root と同じ)
+                int full = startswith(line, "CapEff:") ? g_cred.uid[CR_EFF] == 0 : cred_has(g_cred.uid, 0, 3);
+                memcpy(out + o, line, 7); o += 7;
+                const char *v = full ? "\t000001ffffffffff" : "\t0000000000000000";
+                size_t vl = strlen(v);
+                memcpy(out + o, v, vl); o += vl;
+            } else if ((is_uid || is_gid) && o + 64 < sizeof(out)) {
                 // "Uid:\t1000\t1000\t1000\t1000": 本物の値だけ 0 に
                 unsigned long real = (unsigned long)(is_uid ? g_real_uid : g_real_gid);
                 memcpy(out + o, line, 4); o += 4;
@@ -720,6 +870,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
         int priv = (anr >= 143 && anr <= 152 && anr != 148 && anr != 150) || anr == 159 ||  // set*id・setgroups
                    anr == 54 || anr == 55 || anr == 52 || anr == 53;                        // chown・chmod 系
+        if (priv && g_fakeroot && cred_is_setter(anr)) { r[0] = (unsigned long long)cred_set(anr, r); return; }
         r[0] = priv && g_fakeroot ? 0 : (unsigned long long)-ENOSYS;
         return;
     }
@@ -756,20 +907,26 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (g_fakeroot) {
         switch (nr) {
-        case SYS_getuid: case SYS_geteuid: case SYS_getgid: case SYS_getegid:
+        case SYS_getuid:  r[0] = g_cred.uid[CR_REAL]; return;
+        case SYS_geteuid: r[0] = g_cred.uid[CR_EFF]; return;
+        case SYS_getgid:  r[0] = g_cred.gid[CR_REAL]; return;
+        case SYS_getegid: r[0] = g_cred.gid[CR_EFF]; return;
+        case SYS_getresuid: case SYS_getresgid: {
+            const unsigned int *id = nr == SYS_getresuid ? g_cred.uid : g_cred.gid;
+            for (int i = 0; i < 3; i++) if (r[i]) *(unsigned int *)r[i] = id[i];
             r[0] = 0; return;
-        case SYS_getresuid: case SYS_getresgid:
-            for (int i = 0; i < 3; i++) if (r[i]) *(unsigned int *)r[i] = 0;
-            r[0] = 0; return;
-        case SYS_getgroups:  // (size, list): グループは root (0) だけ
-            if (r[0] == 0) { r[0] = 1; return; }
-            *(unsigned int *)r[1] = 0; r[0] = 1; return;
-        // set*id・setgroups: root なら何にでもなれるので成功に (z2root と同じ。uid は 0 のまま見せる)。
-        // Android のフィルタは引数によって止めずにカーネルへ通し、本物の uid では EPERM になる
-        // (dropbear の認証の setresuid(-1, 0, -1) など)。setfs*id は前の値 (0) を返す
+        }
+        case SYS_getgroups: {  // (size, list)
+            int size = (int)r[0];
+            if (size < 0 || (size > 0 && size < g_cred.ngroups)) { r[0] = (unsigned long long)-EINVAL; return; }
+            if (size > 0) for (int i = 0; i < g_cred.ngroups; i++) ((unsigned int *)r[1])[i] = g_cred.groups[i];
+            r[0] = (unsigned long long)g_cred.ngroups; return;
+        }
+        // set*id・setgroups: 見かけの値に当てる (上の §cred。カーネルと同じ規則)。Android のフィルタは
+        // 引数によって止めずにカーネルへ通し、本物の uid では EPERM になる (dropbear の setresuid(-1, 0, -1))
         case SYS_setuid: case SYS_setgid: case SYS_setreuid: case SYS_setregid:
         case SYS_setresuid: case SYS_setresgid: case SYS_setfsuid: case SYS_setfsgid: case SYS_setgroups:
-            r[0] = 0; return;
+            r[0] = (unsigned long long)cred_set(nr, r); return;
         case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
             long kr = z2trap_fwd6(nr, r);
             r[0] = (unsigned long long)(kr == -EPERM ? -ESRCH : kr);
@@ -790,7 +947,9 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
         // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
         // (/dev/pts の端末は SELinux が EACCES で断る。screen の「chown tty: Permission denied」)
-        if (g_fakeroot && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;
+        if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;
+        // chmod も同じ (root は持ち主でなくても変えられる。screen の「chmod tty: Permission denied」。z2root と同じ)
+        if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && (nr == SYS_fchmodat || nr == 452 /* fchmodat2 */) && (ret == -EPERM || ret == -EACCES)) ret = 0;
         r[0] = (unsigned long long)ret;
         if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
             unsigned int *u = 0, *gid = 0;
@@ -812,9 +971,9 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = (unsigned long long)ret;
         return;
     }
-    if (g_fakeroot && nr == SYS_fchown) {  // fchownat と同じ (fd で指すもの)
+    if (g_fakeroot && (nr == SYS_fchown || nr == SYS_fchmod)) {  // fchownat・fchmodat と同じ (fd で指すもの)
         ret = z2trap_fwd6(nr, r);
-        r[0] = (unsigned long long)(ret == -EPERM || ret == -EACCES ? 0 : ret);
+        r[0] = (unsigned long long)((ret == -EPERM || ret == -EACCES) && g_cred.uid[CR_EFF] == 0 ? 0 : ret);
         return;
     }
     switch (nr) {
@@ -923,7 +1082,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
-        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown,
+        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
                                   SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
                                   SYS_setfsuid, SYS_setfsgid, SYS_setgroups };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
@@ -1092,7 +1251,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     int ai = 1;
     const char *prog;
     g_root_arg[0] = '-'; g_root_arg[1] = 0;
-    if (argc >= 6 && startswith(argv[1], "--reexec=")) {
+    if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
         for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; }
@@ -1110,13 +1269,14 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             if (dl >= Z2P_MAX) die("rootfs のパスが長すぎる", 0, 0);
             memcpy(g_default_root, argv[3], dl + 1);
         }
+        if (!streq(argv[4], "-")) cred_from_arg(argv[4]);  // 見かけの uid・gid
         long nb = 0;
-        for (const char *q = argv[4]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
-        if (argc < 6 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
+        for (const char *q = argv[5]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
+        if (argc < 7 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
         for (long i = 0; i < nb; i++)
-            z2p_add_bind(argv[5 + i * 3], argv[6 + i * 3], argv[7 + i * 3][0] == '1');
-        prog = argv[5 + nb * 3];
-        ai = (int)(6 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
+            z2p_add_bind(argv[6 + i * 3], argv[7 + i * 3], argv[8 + i * 3][0] == '1');
+        prog = argv[6 + nb * 3];
+        ai = (int)(7 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
     } else {
         const char *trap = 0;
         static char bindspec[Z2P_MAX + 16];
