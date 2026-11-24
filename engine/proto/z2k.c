@@ -110,6 +110,7 @@ static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (ex
 static char g_flags[8];            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
+static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
 static char g_nbinds_arg[8];       // 起動し直しへ引き継ぐバインドの数
 
 // ---- 処理役 ------------------------------------------------------------------------------
@@ -140,14 +141,43 @@ static long precheck_exec(const char *path) {
     return -ENOEXEC;  // シェルはこれを見て「スクリプトとして読む」へ進む
 }
 
+// envp の Z2ROOT_ROOTFS=<パス> で、このプロセスとその子孫の rootfs を切り替える (z2root と同じ約束。
+// z2c run が使う)。値は今の環境から見たパス。空なら最初の rootfs へ戻す。バインドはそのまま。
+// 切り替えたら 1 (old に前の rootfs を控える)、何もしなければ 0
+static int apply_rootfs_env(char *const *envp, char *old) {
+    if (!envp || !g_z2p.root_len) return 0;
+    for (long i = 0; envp[i]; i++) {
+        if (!startswith(envp[i], "Z2ROOT_ROOTFS=")) continue;
+        const char *v = envp[i] + 14;
+        char h[Z2P_MAX];
+        if (!v[0]) memcpy(h, g_default_root, strlen(g_default_root) + 1);
+        else if (z2p_resolve_at(AT_FDCWD, v, 1, h) == 0) z2p_canon(h, sizeof(h));
+        else return 0;
+        size_t hl = strlen(h);
+        while (hl > 1 && h[hl - 1] == '/') hl--;
+        if (!hl) return 0;
+        memcpy(old, g_z2p.root, g_z2p.root_len + 1);
+        memcpy(g_z2p.root, h, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
+        memcpy(g_root_arg, g_z2p.root, hl + 1);
+        return 1;
+    }
+    return 0;
+}
+static void restore_rootfs(const char *old) {
+    size_t l = strlen(old);
+    memcpy(g_z2p.root, old, l + 1); g_z2p.root_len = l;
+    memcpy(g_root_arg, old, l + 1);
+}
+
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
-    char host[Z2P_MAX];
+    char host[Z2P_MAX], old_root[Z2P_MAX];
+    int switched = apply_rootfs_env(envp, old_root);  // 起動するプログラムも新しい rootfs から探す
     long e = to_host(path, 1, host);
-    if (e < 0) return e;
+    if (e < 0) { if (switched) restore_rootfs(old_root); return e; }
     long pre = precheck_exec(host);
-    if (pre < 0) return pre;
-    // [z2k, --reexec=<flags>, <rootfs か ->, path (ゲスト), argv[0], argv[1], ...]
+    if (pre < 0) { if (switched) restore_rootfs(old_root); return pre; }
+    // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
     static char reexec[24];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
@@ -156,6 +186,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     g_args_buf[n++] = (long)g_self;
     g_args_buf[n++] = (long)reexec;
     g_args_buf[n++] = (long)g_root_arg;
+    g_args_buf[n++] = (long)(g_default_root[0] ? g_default_root : "-");
     {
         int nb = g_z2p.nbinds, k = 0;
         char d[8]; int dl = 0;
@@ -176,7 +207,9 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     }
     if (!argv || !argv[0]) g_args_buf[n++] = (long)path;  // argv が空なら argv[0] を補う
     g_args_buf[n] = 0;
-    return sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
+    long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
+    if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
+    return er;
 }
 
 // パスを受け取る syscall の表。dirfd / path は引数の位置 (-1 = 無し、dirfd 無しは AT_FDCWD 扱い)
@@ -756,7 +789,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
         // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
-        if (g_fakeroot && nr == SYS_fchownat && ret == -EPERM) ret = 0;
+        // (/dev/pts の端末は SELinux が EACCES で断る。screen の「chown tty: Permission denied」)
+        if (g_fakeroot && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;
         r[0] = (unsigned long long)ret;
         if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
             unsigned int *u = 0, *gid = 0;
@@ -780,7 +814,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (g_fakeroot && nr == SYS_fchown) {  // fchownat と同じ (fd で指すもの)
         ret = z2trap_fwd6(nr, r);
-        r[0] = (unsigned long long)(ret == -EPERM ? 0 : ret);
+        r[0] = (unsigned long long)(ret == -EPERM || ret == -EACCES ? 0 : ret);
         return;
     }
     switch (nr) {
@@ -1058,7 +1092,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     int ai = 1;
     const char *prog;
     g_root_arg[0] = '-'; g_root_arg[1] = 0;
-    if (argc >= 5 && startswith(argv[1], "--reexec=")) {
+    if (argc >= 6 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
         for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; }
@@ -1071,13 +1105,18 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             memcpy(g_z2p.root, argv[2], rl + 1); g_z2p.root_len = rl;
             memcpy(g_root_arg, argv[2], rl + 1);
         }
+        if (!streq(argv[3], "-")) {  // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先)
+            size_t dl = strlen(argv[3]);
+            if (dl >= Z2P_MAX) die("rootfs のパスが長すぎる", 0, 0);
+            memcpy(g_default_root, argv[3], dl + 1);
+        }
         long nb = 0;
-        for (const char *q = argv[3]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
-        if (argc < 5 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
+        for (const char *q = argv[4]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
+        if (argc < 6 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
         for (long i = 0; i < nb; i++)
-            z2p_add_bind(argv[4 + i * 3], argv[5 + i * 3], argv[6 + i * 3][0] == '1');
-        prog = argv[4 + nb * 3];
-        ai = (int)(5 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
+            z2p_add_bind(argv[5 + i * 3], argv[6 + i * 3], argv[7 + i * 3][0] == '1');
+        prog = argv[5 + nb * 3];
+        ai = (int)(6 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
     } else {
         const char *trap = 0;
         static char bindspec[Z2P_MAX + 16];
@@ -1130,6 +1169,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             z2p_canon(g_z2p.root, sizeof(g_z2p.root));
             g_z2p.root_len = strlen(g_z2p.root);
             memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
+            memcpy(g_default_root, g_z2p.root, g_z2p.root_len + 1);
             // 作業フォルダが rootfs の外なら、rootfs の / へ移る (chroot と同じ)
             char cw[Z2P_MAX];
             long cl = sc(SYS_getcwd, (long)cw, sizeof(cw), 0, 0, 0, 0);

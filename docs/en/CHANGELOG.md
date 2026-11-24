@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.225 (versionCode 923)**: With the "z2k (experimental)" execution engine, `z2c run` (entering a container image you fetched) and `screen` now work. `z2c run` switches the place inside the OS with the same convention as z2root, and `screen`, which stopped when changing the owner of its terminal was refused, now succeeds as root does. z2root is unchanged
+
 **1.0.224 (versionCode 922)**: With the "z2k (experimental)" execution engine, these now work as they did with z2root: `ps` and `uptime` (the boot time and uptime Android hides are shown from real values obtained another way), `su` and `sudo` (the missing audit facility is reported in the way they understand), programs such as `file` that install their own seccomp sandbox, and reading links such as `/proc/self/cwd` (long ones were cut short). z2root is unchanged
 
 **1.0.223 (versionCode 921)**: With the "z2k (experimental)" execution engine, `git clone` of a repository on the same phone stopped with "hardlink different from source". After making a hard link git checks that it is the same file as the original, but z2k stands in for hard links, which Android does not allow, with a copy, so it looked like a different file. As with z2root, the copy now looks like the original file while this is checked. z2root is unchanged
