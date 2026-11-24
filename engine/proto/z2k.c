@@ -1298,7 +1298,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (si->si_errno != (int)Z2K_TAG) {                   // 入れ子のエンジンなど、よそのフィルタ由来
         // §nest: プログラムが SIGSYS に登録した処理があれば、そちらへ渡す (入れ子のエンジンの処理役)。
-        // 無ければ (既定のまま) 本物ならプロセスが SIGSYS で終わるところだが、z2k の処理役を外せないので ENOSYS
+        // 無ければ (既定のまま) 本物と同じくプロセスを SIGSYS で終わらせる
         unsigned long long h = z2trap_prog_sigsys[0], fl = z2trap_prog_sigsys[1];
         if (h > 1 /* SIG_DFL=0・SIG_IGN=1 以外 */) {
             if (fl & SA_SIGINFO) ((void (*)(int, siginfo_t *, void *))h)(sig, si, ucv);
@@ -1306,7 +1306,13 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             return;
         }
         if (h == 1) return;  // SIG_IGN: 何もせず戻る (x0 はそのまま)
-        r[0] = (unsigned long long)-ENOSYS;
+        // 既定のまま: 本物と同じく SIGSYS でプロセスを終わらせる (exec を越えて守りだけが残った場合など)。
+        // z2k の処理役を外して既定に戻し、自分に SIGSYS を送る (処理役から戻った瞬間に届く)
+        struct { void *h; unsigned long flags; void *restorer; uint64_t mask; } dfl = { 0, 0, 0, 0 };
+        z2_raw_svc(SYS_rt_sigaction, SIGSYS, (long)&dfl, 0, 8, 0, 0);
+        uint64_t m; memcpy(&m, &((ucontext_t *)ucv)->uc_sigmask, 8);
+        m &= ~(1ull << (SIGSYS - 1)); memcpy(&((ucontext_t *)ucv)->uc_sigmask, &m, 8);
+        z2_raw_svc(SYS_tgkill, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), SIGSYS, 0, 0, 0);
         return;
     }
     long nr = si->si_syscall, ret;
