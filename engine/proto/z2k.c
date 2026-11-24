@@ -535,6 +535,12 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         case SYS_getgroups:  // (size, list): グループは root (0) だけ
             if (r[0] == 0) { r[0] = 1; return; }
             *(unsigned int *)r[1] = 0; r[0] = 1; return;
+        // set*id・setgroups: root なら何にでもなれるので成功に (z2root と同じ。uid は 0 のまま見せる)。
+        // Android のフィルタは引数によって止めずにカーネルへ通し、本物の uid では EPERM になる
+        // (dropbear の認証の setresuid(-1, 0, -1) など)。setfs*id は前の値 (0) を返す
+        case SYS_setuid: case SYS_setgid: case SYS_setreuid: case SYS_setregid:
+        case SYS_setresuid: case SYS_setresgid: case SYS_setfsuid: case SYS_setfsgid: case SYS_setgroups:
+            r[0] = 0; return;
         case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
             long kr = z2trap_fwd6(nr, r);
             r[0] = (unsigned long long)(kr == -EPERM ? -ESRCH : kr);
@@ -686,7 +692,9 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
-        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown };
+        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown,
+                                  SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
+                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
