@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.222 (versionCode 920)**: With the "z2k (experimental)" execution engine, git commits broke with "is not a valid object". Hard links, which Android does not allow, were replaced with a symbolic link to the original, so the link pointed at nothing once the original was removed. As with z2root, a separate file with a copy of the contents is now made instead. z2root is unchanged
+
 **1.0.221 (versionCode 919)**: With the "z2k (experimental)" execution engine, you could not log in to the resident `sshd` from a PC or elsewhere. Becoming root during authentication (`setresuid` and the like) was refused depending on how Android judged the call, and the connection was dropped. As with z2root, these now always succeed while root is faked. z2root is unchanged
 
 **1.0.220 (versionCode 918)**: Fixes for the "z2k (experimental)" execution engine. Paths relative to the working directory were resolved from the OS `/`, so `mkdir -p` and others failed with "Permission denied". The owner shown by the `stat` command did not read as root, and `cp -a` and others complained that they could not keep owners; both are fixed. Inside a `chroot`, places outside it such as the shared HOME were still visible; now they are hidden, as with a real chroot. z2root is unchanged

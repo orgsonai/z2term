@@ -316,6 +316,60 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
     return mfd;
 }
 
+// ---- ハードリンクの代用 (--link2symlink。z2root と同じ形) ------------------------------------
+// Android はアプリの領域でハードリンクを拒否する。z2root (0.8.47 以降) と同じく、old を new へ
+// コピーして成功にする。new は独立した実ファイルになるので、old を後で消しても残る
+// (git はオブジェクトを一時ファイルに書き、リンクで正式な名前を付けてから一時ファイルを消す。
+//  new を old へのシンボリックリンクにすると、そこで指す先が無くなり「is not a valid object」になる)。
+// new が既にあれば EEXIST (本物と同じ)。old がシンボリックリンクで、たどらないときはリンクを写す。
+static long link_copy(const char *hold, const char *hnew, int follow) {
+    unsigned long st[16];  // struct stat (aarch64: 128 バイト。st_mode は 16 バイト目)
+    long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)hold, (long)st, follow ? 0 : AT_SYMLINK_NOFOLLOW, 0, 0);
+    if (e < 0) return e;
+    unsigned int mode = ((unsigned int *)st)[4];
+    if ((mode & 0170000) == 0040000) return -EPERM;  // フォルダにはハードリンクを張れない
+    if ((mode & 0170000) == 0120000) {
+        char lk[Z2P_MAX];
+        long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)hold, (long)lk, sizeof(lk) - 1, 0, 0);
+        if (n < 0) return n;
+        lk[n] = 0;
+        return z2_raw_svc(SYS_symlinkat, (long)lk, AT_FDCWD, (long)hnew, 0, 0, 0);
+    }
+    long in = z2_raw_svc(SYS_openat, AT_FDCWD, (long)hold, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (in < 0) return in;
+    long out = z2_raw_svc(SYS_openat, AT_FDCWD, (long)hnew, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)(mode & 07777), 0, 0);
+    if (out < 0) { z2_raw_svc(SYS_close, in, 0, 0, 0, 0, 0); return out; }
+    long r = 0;
+    for (;;) {
+        long k = z2_raw_svc(SYS_sendfile, out, in, 0, 1L << 30, 0, 0);
+        if (k > 0) continue;
+        if (k == 0) break;
+        if (k == -EINTR) continue;
+        if (k == -EINVAL || k == -ENOSYS) {  // sendfile が使えない相手: read / write で
+            char buf[16384];  // スタックに置く (スレッドごとに別)。処理役のスタックは 128KB
+            for (;;) {
+                long m = z2_raw_svc(SYS_read, in, (long)buf, sizeof(buf), 0, 0, 0);
+                if (m == -EINTR) continue;
+                if (m <= 0) { r = m; break; }
+                for (long w = 0; w < m;) {
+                    long x = z2_raw_svc(SYS_write, out, (long)(buf + w), m - w, 0, 0, 0);
+                    if (x == -EINTR) continue;
+                    if (x <= 0) { r = x ? x : -EIO; break; }
+                    w += x;
+                }
+                if (r < 0) break;
+            }
+            break;
+        }
+        r = k;
+        break;
+    }
+    z2_raw_svc(SYS_close, in, 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, out, 0, 0, 0, 0, 0);
+    if (r < 0) { z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)hnew, 0, 0, 0, 0); return r; }
+    return 0;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -343,8 +397,8 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         *ret = z2trap_fwd6(nr, a);
         // Android はアプリの領域でハードリンクを拒否する (EACCES)。z2root の --link2symlink と同じく
         // 同じ場所を指すシンボリックリンクで代用する (dpkg のバックリンクなどが通るように)
-        if (g_l2s && gold[0] && (*ret == -EACCES || *ret == -EPERM))
-            *ret = z2_raw_svc(SYS_symlinkat, (long)gold, AT_FDCWD, (long)a[3], 0, 0, 0);
+        if (g_l2s && gold[0] && op && op[0] && (*ret == -EACCES || *ret == -EPERM))
+            *ret = link_copy(h1, (const char *)a[3], (a[4] & AT_SYMLINK_FOLLOW) != 0);
         return 1;
     }
     case SYS_bind: case SYS_connect: {  // (fd, addr, len): AF_UNIX のファイルの場所のソケットだけ読み替える
