@@ -600,6 +600,80 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
     else if (*(unsigned int *)buf & 0x100 /* STATX_INO */) *(unsigned long long *)(buf + 32) = ino;  // stx_ino
 }
 
+// ---- §dac: root は権限ビットに縛られない (z2root と同じ) ------------------------------------------
+// 本物の root は、読み取り専用 (0444) のファイルにも書け、書き込み不可 (0555) のフォルダの中でも
+// 作成・削除でき、権限 000 のファイルも読める。ここの root は見かけだけで、実体はアプリ uid なので、
+// 自分が持ち主でも権限ビットが無ければ EACCES で断られる (dpkg が 0440 のファイルを書き込みで開き直す・
+// 0555 のフォルダを含む木を rm -rf する・`echo x >> 読み取り専用のファイル`)。
+// z2root は呼ぶ前に確かめるが、z2k は呼んでから: EACCES で断られたときだけ、持ち主のビットを一時的に
+// 足して呼び直し、すぐ元の権限へ戻す (断られない大多数の呼び出しには何も足さない)。
+// 触るのは自分 (本物の uid) が持ち主の通常ファイルとフォルダだけ。/proc・/sys・/dev は対象外。
+static int dac_grant(const char *h, unsigned int bits, unsigned int *old) {
+    if (startswith(h, "/proc/") || startswith(h, "/sys/") || startswith(h, "/dev/")) return 0;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0) return 0;
+    unsigned int mode = ((unsigned int *)st)[4], uid = ((unsigned int *)st)[6];
+    if (uid != (unsigned int)g_real_uid) return 0;
+    if ((mode & 0170000) != 0100000 && (mode & 0170000) != 0040000) return 0;
+    if ((mode & bits) == bits) return 0;  // ビットは足りている = 断られた理由は別 (SELinux など)
+    *old = mode & 07777;
+    return z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)(*old | bits), 0, 0, 0) == 0;
+}
+static void dac_undo(const char *h, unsigned int old) { z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)old, 0, 0, 0); }
+
+// h の親フォルダのパスを par に。無ければ 0
+static int dac_parent(const char *h, char *par) {
+    size_t l = strlen(h);
+    if (l + 1 > Z2P_MAX) return 0;
+    memcpy(par, h, l + 1);
+    while (l > 1 && par[l - 1] == '/') par[--l] = 0;
+    while (l > 0 && par[l - 1] != '/') l--;
+    if (l <= 1) return 0;
+    par[l - 1] = 0;
+    return 1;
+}
+// h (と h2。NULL 可) の親フォルダ (書き込み + 探索) に足して呼び直す。足せなければ元の戻り値
+static long dac_retry_parent2(long nr, unsigned long long *a, const char *h, const char *h2, long ret) {
+    char p1[Z2P_MAX], p2[Z2P_MAX];
+    unsigned int o1 = 0, o2 = 0;
+    int g1 = dac_parent(h, p1) && dac_grant(p1, 0300, &o1);
+    int g2 = h2 && dac_parent(h2, p2) && !(g1 && streq(p1, p2)) && dac_grant(p2, 0300, &o2);
+    if (!g1 && !g2) return ret;
+    ret = z2trap_fwd6(nr, a);
+    if (g2) dac_undo(p2, o2);
+    if (g1) dac_undo(p1, o1);
+    return ret;
+}
+static long dac_retry_parent(long nr, unsigned long long *a, const char *h, long ret) { return dac_retry_parent2(nr, a, h, 0, ret); }
+
+// パスの syscall が EACCES で断られた後に呼ぶ。h は読み替えた後のホストのパス
+static long dac_retry(long nr, unsigned long long *a, const char *h, long ret) {
+    unsigned int old;
+    switch (nr) {
+    case SYS_openat: {
+        long fl = (long)a[2];
+        if (fl & 010000000 /* O_PATH */) return ret;
+        int acc = (int)(fl & O_ACCMODE);
+        unsigned int bits = (acc == O_RDONLY ? 0400 : acc == O_WRONLY ? 0200 : 0600) | ((fl & O_TRUNC) ? 0200 : 0);
+        unsigned long st[16];
+        if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0)
+            return (fl & O_CREAT) ? dac_retry_parent(nr, a, h, ret) : ret;  // 無いものを作る: 親へ書く
+        if (!dac_grant(h, bits, &old)) return ret;
+        ret = z2trap_fwd6(nr, a);  // 開いた fd は権限を戻した後もそのまま使える
+        dac_undo(h, old);
+        return ret;
+    }
+    case SYS_truncate:
+        if (!dac_grant(h, 0200, &old)) return ret;
+        ret = z2trap_fwd6(nr, a);
+        dac_undo(h, old);
+        return ret;
+    case SYS_unlinkat: case SYS_mkdirat: case SYS_mknodat: case SYS_symlinkat:
+        return dac_retry_parent(nr, a, h, ret);
+    }
+    return ret;
+}
+
 // ---- Android が読ませない全体の情報 (/proc/stat・uptime・loadavg・version) ---------------------
 // 別の手段で本当の値が取れるものだけを作って返す (z2root と同じ)。本物を開いて EACCES のときだけ。
 //   /proc/stat    : btime だけ (ps がプロセスの開始時刻を出すのに使う。CPU の統計は取れないので 0)
@@ -721,6 +795,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
         if ((e = xlat_arg(a, 0, 1, 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
         *ret = z2trap_fwd6(nr, a);
+        if (*ret == -EACCES && g_fakeroot && g_cred.uid[CR_EFF] == 0 && a[1] == (unsigned long long)(uintptr_t)h1 &&
+            a[3] == (unsigned long long)(uintptr_t)h2) {
+            // §dac: 元と先の親フォルダの両方に書く
+            *ret = dac_retry_parent2(nr, a, h1, h2, *ret);
+        }
         return 1;
     }
     for (int i = 0; i < NPATH; i++) {
@@ -732,6 +811,20 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
         }
         *ret = z2trap_fwd6(nr, a);
+        if (*ret == -EACCES && g_fakeroot && g_cred.uid[CR_EFF] == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1) {
+            if (nr == SYS_faccessat || nr == 439 /* faccessat2 */) {
+                // 読み書きの可否だけを聞かれたら、root は常に可 (実行の可否は本当のビットで答える)
+                int m = (int)a[2];
+                unsigned long st[16];
+                if (m && !(m & 1 /* X_OK */) && !startswith(h1, "/proc/") && !startswith(h1, "/sys/") && !startswith(h1, "/dev/") &&
+                    z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h1, (long)st, 0, 0, 0) == 0 &&
+                    ((unsigned int *)st)[6] == (unsigned int)g_real_uid &&
+                    ((((unsigned int *)st)[4] & 0170000) == 0100000 || (((unsigned int *)st)[4] & 0170000) == 0040000))
+                    *ret = 0;
+            } else {
+                *ret = dac_retry(nr, a, h1, *ret);
+            }
+        }
         if (nr == SYS_openat && *ret == -EACCES && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int sk = proc_sys_kind(h1);
             if (sk) { long f = proc_sys_open(sk, (long)a[2]); if (f >= 0) *ret = f; }

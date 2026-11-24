@@ -111,5 +111,6 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - 監査のソケット（`socket(AF_NETLINK, *, NETLINK_AUDIT)`）には EPROTONOSUPPORT を返す（PAM・sudo は EACCES を致命的とみなす。z2root と同じ）
 - プログラム自身が入れる seccomp の守り（`file` など）は、入れたことにして成功を返す。その守りは z2k の処理役が呼ぶ syscall まで止めて、プロセスが落ちるため（ptrace 方式の z2root には無い問題）
 - `/proc` の中のリンクは、自分の大きなバッファで読み直してからゲストのパスに戻す（呼んだ側のバッファだと、長いホストのパスが途中で切れる）
+- 実効 uid が 0 のとき、持ち主のビットだけが足りずに EACCES になったファイル操作は、ビットを一時的に足して呼び直す（z2root の §dac と同じ。読み取り専用のファイルへの書き込み・0555 のフォルダの中の削除など）。断られたときだけ動くので、普段の呼び出しには何も足さない
 - exec の envp の `Z2ROOT_ROOTFS=<パス>` で、そのプロセスと子孫の rootfs を切り替える（z2c run の約束。z2root と同じ。空の値で最初の rootfs へ戻る）
 - root の見せかけのときは `set*id`・`setgroups` を自分で受け、見かけの uid・gid を z2root の §cred と同じ規則で覚える（実効 uid が 0 の間だけ何にでも変えられる。「何でも成功・常に 0」だと、権限を捨てたあと戻れないことを確かめる OpenSSH の sshd が落ちる）。exec では setuid ビットを当てて引き継ぐ。プロセスで 1 つ持つので、ほかのプロセスの値は分からない

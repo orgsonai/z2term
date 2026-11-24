@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.227 (versionCode 925)**: With the "z2k (experimental)" execution engine, root is no longer bound by permission bits, as with z2root. Writing to read-only files, creating and removing inside folders that cannot be written (trees `rm -rf` could not remove, for example) and reading files with permissions 000 now work as root. z2root is unchanged
+
 **1.0.226 (versionCode 924)**: With the "z2k (experimental)" execution engine, after becoming another user, as with `su nobody` or `sudo -u`, programs were still told they were root; now, as with z2root, they are answered as that user. Programs that check that dropped privileges cannot be regained (OpenSSH's `sshd` and others) no longer stop because they seemed regainable. `screen`, which stopped when changing its terminal's permissions, is also fixed. z2root is unchanged
 
 **1.0.225 (versionCode 923)**: With the "z2k (experimental)" execution engine, `z2c run` (entering a container image you fetched) and `screen` now work. `z2c run` switches the place inside the OS with the same convention as z2root, and `screen`, which stopped when changing the owner of its terminal was refused, now succeeds as root does. z2root is unchanged
