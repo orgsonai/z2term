@@ -55,7 +55,7 @@ bash engine/probe/run.sh            # 結果は /tmp/z2bench/results/probe-<日�
 ```sh
 bash engine/proto/build.sh          # /tmp/z2bench/z2k ができる
 bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2k-<日時>.txt
-/tmp/z2bench/z2k [--root=<rootfs>] [--emu-ppid] [--trap=getcwd,...] [--debug] <プログラム> [引数...]
+/tmp/z2bench/z2k [--root=<rootfs>] [--bind=<ホスト>:<ゲスト>]... [--fakeroot] [--emu-ppid] [--trap=getcwd,...] [--debug] <プログラム> [引数...]
 ```
 
 - 対象が execve すると、処理役が本物の execve で z2k 自身を起動し直す。フィルタは exec を越えて残り、
@@ -72,3 +72,6 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - 処理役は入口で**スレッドごとの専用スタック（128KB）に乗り換える**。読み替えは 40KB ほど使うので、プログラムが用意した
   小さなシグナル専用スタック（bionic・Rust・Go）の上で動かすと溢れる
 - 最初のスタックは最初から確保した 8MB の匿名メモリに置く（`[stack]` の自動伸長に頼らない）
+- `--bind=<ホスト>:<ゲスト>`: フォルダを差し込む（中のリンクもゲスト側で解決する）。`/proc`・`/dev`・`/sys` は既定で差し込み、中はカーネルに任せる
+- `--fakeroot`: uid・gid を 0 に見せる（`get*id`・`getgroups`・`stat` の持ち主）。Android のフィルタが止める `set*id`・chown・chmod 系は成功に、
+  `accept` は同じ意味の `accept4` に読み替える（z2root と同じ表。z2root の外で Android の SIGSYS が処理役に直接届くため）

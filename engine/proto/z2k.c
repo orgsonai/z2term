@@ -101,11 +101,14 @@ static long to_host(const char *guest, int follow, char *host) {
 
 static char g_self[4096];          // z2k 自身のパス (起動し直しに使う)
 static char g_prog[4096];          // いま動いているプログラムの絶対パス (/proc/self/exe の答え)
+static int g_fakeroot;             // --fakeroot: root に見せる (uid・gid を 0 に)
+static long g_real_uid = -1, g_real_gid = -1;  // 本物の uid・gid (stat の持ち主を 0 に見せるため)
 static int g_debug;                // --debug: 捕まえた syscall と答えを標準エラーへ出す
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
 static char g_flags[8];            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
+static char g_nbinds_arg[8];       // 起動し直しへ引き継ぐバインドの数
 
 // ---- 処理役 ------------------------------------------------------------------------------
 
@@ -151,6 +154,19 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     g_args_buf[n++] = (long)g_self;
     g_args_buf[n++] = (long)reexec;
     g_args_buf[n++] = (long)g_root_arg;
+    {
+        int nb = g_z2p.nbinds, k = 0;
+        char d[8]; int dl = 0;
+        do { d[dl++] = (char)('0' + nb % 10); nb /= 10; } while (nb);
+        while (dl) g_nbinds_arg[k++] = d[--dl];
+        g_nbinds_arg[k] = 0;
+        g_args_buf[n++] = (long)g_nbinds_arg;
+        for (int i = 0; i < g_z2p.nbinds; i++) {
+            g_args_buf[n++] = (long)g_z2p.binds[i].host;
+            g_args_buf[n++] = (long)g_z2p.binds[i].guest;
+            g_args_buf[n++] = (long)(g_z2p.binds[i].raw ? "1" : "0");
+        }
+    }
     g_args_buf[n++] = (long)path;
     for (long i = 0; argv && argv[i]; i++) {
         if (n >= cap - 1) return -E2BIG;
@@ -344,7 +360,18 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     ucontext_t *uc = (ucontext_t *)ucv;
     unsigned long long *r = uc->uc_mcontext.regs;
     if (si->si_code != 1 /* SYS_SECCOMP */) return;      // アプリ自身が出した SIGSYS は無視
-    if (si->si_errno != (int)Z2K_TAG) {                   // Android のフィルタ由来 (印 0) など
+    if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
+        long anr = si->si_syscall;
+        if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
+            r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
+            return;
+        }
+        int priv = (anr >= 143 && anr <= 152 && anr != 148 && anr != 150) || anr == 159 ||  // set*id・setgroups
+                   anr == 54 || anr == 55 || anr == 52 || anr == 53;                        // chown・chmod 系
+        r[0] = priv && g_fakeroot ? 0 : (unsigned long long)-ENOSYS;
+        return;
+    }
+    if (si->si_errno != (int)Z2K_TAG) {                   // 入れ子のエンジンなど、よそのフィルタ由来
         r[0] = (unsigned long long)-ENOSYS;
         return;
     }
@@ -357,7 +384,39 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = (unsigned long long)n;
         return;
     }
-    if (g_z2p.root_len && handle_path(nr, r, &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (g_fakeroot) {
+        switch (nr) {
+        case SYS_getuid: case SYS_geteuid: case SYS_getgid: case SYS_getegid:
+            r[0] = 0; return;
+        case SYS_getresuid: case SYS_getresgid:
+            for (int i = 0; i < 3; i++) if (r[i]) *(unsigned int *)r[i] = 0;
+            r[0] = 0; return;
+        case SYS_getgroups:  // (size, list): グループは root (0) だけ
+            if (r[0] == 0) { r[0] = 1; return; }
+            *(unsigned int *)r[1] = 0; r[0] = 1; return;
+        }
+    }
+    if (g_z2p.root_len && handle_path(nr, r, &ret)) {
+        r[0] = (unsigned long long)ret;
+        if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
+            unsigned int *u = 0, *gid = 0;
+            if (nr == SYS_newfstatat) { u = (unsigned int *)(r[2] + 24); gid = (unsigned int *)(r[2] + 28); }
+            else if (nr == SYS_statx) { u = (unsigned int *)(r[4] + 8); gid = (unsigned int *)(r[4] + 12); }
+            if (u && *u == (unsigned int)g_real_uid) *u = 0;
+            if (gid && *gid == (unsigned int)g_real_gid) *gid = 0;
+        }
+        return;
+    }
+    if (g_fakeroot && nr == SYS_fstat) {
+        ret = z2trap_fwd6(nr, r);
+        if (ret == 0) {
+            unsigned int *u = (unsigned int *)(r[1] + 24), *gid = (unsigned int *)(r[1] + 28);
+            if (*u == (unsigned int)g_real_uid) *u = 0;
+            if (*gid == (unsigned int)g_real_gid) *gid = 0;
+        }
+        r[0] = (unsigned long long)ret;
+        return;
+    }
     switch (nr) {
     case SYS_execve:
         ret = exec_via_self((const char *)r[0], (char *const *)r[1], (char *const *)r[2]);
@@ -453,6 +512,10 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_execveat;
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     if (g_emu_ppid) base[n++] = SYS_getppid;
+    if (g_fakeroot) {
+        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat };
+        for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
+    }
     if (g_z2p.root_len) {
         for (int i = 0; i < NPATH; i++) if (kPath[i].nr != SYS_readlinkat) base[n++] = kPath[i].nr;
         base[n++] = SYS_getcwd;
@@ -586,6 +649,8 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     Elf64_auxv_t *auxv = (Elf64_auxv_t *)(envp + envc + 1);
 
     install_handler();  // ⚠ これより前に、捕まる syscall を呼ばない
+    g_real_uid = sc(SYS_getuid, 0, 0, 0, 0, 0, 0);
+    g_real_gid = sc(SYS_getgid, 0, 0, 0, 0, 0, 0);
 
     unsigned long pagesz = 4096;
     for (Elf64_auxv_t *a = auxv; a->a_type != AT_NULL; a++) if (a->a_type == AT_PAGESZ) pagesz = a->a_un.a_val;
@@ -597,10 +662,10 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     int ai = 1;
     const char *prog;
     g_root_arg[0] = '-'; g_root_arg[1] = 0;
-    if (argc >= 4 && startswith(argv[1], "--reexec=")) {
+    if (argc >= 5 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; }
+        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; }
         size_t n = strlen(fl);
         if (n >= sizeof(g_flags)) n = sizeof(g_flags) - 1;
         memcpy(g_flags, fl, n); g_flags[n] = 0;
@@ -610,13 +675,29 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             memcpy(g_z2p.root, argv[2], rl + 1); g_z2p.root_len = rl;
             memcpy(g_root_arg, argv[2], rl + 1);
         }
-        prog = argv[3];
-        ai = 4;  // argv[4..] が対象の argv (argv[4] = 対象の argv[0])
+        long nb = 0;
+        for (const char *q = argv[3]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
+        if (argc < 5 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
+        for (long i = 0; i < nb; i++)
+            z2p_add_bind(argv[4 + i * 3], argv[5 + i * 3], argv[6 + i * 3][0] == '1');
+        prog = argv[4 + nb * 3];
+        ai = (int)(5 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
     } else {
         const char *trap = 0;
         while (ai < argc && argv[ai][0] == '-' && argv[ai][1] == '-') {
             if (streq(argv[ai], "--emu-ppid")) g_emu_ppid = 1;
             else if (streq(argv[ai], "--debug")) g_debug = 1;
+            else if (streq(argv[ai], "--fakeroot")) g_fakeroot = 1;
+            else if (startswith(argv[ai], "--bind=")) {
+                // --bind=<ホスト>:<ゲスト> (ゲストを省くとホストと同じ場所)
+                static char hb[Z2P_MAX];
+                const char *v = argv[ai] + 7, *colon = v;
+                while (*colon && *colon != ':') colon++;
+                size_t hl = (size_t)(colon - v);
+                if (hl >= sizeof(hb)) die("--bind が長すぎる", v, 0);
+                memcpy(hb, v, hl); hb[hl] = 0;
+                if (z2p_add_bind(hb, *colon ? colon + 1 : hb, 0) != 0) die("--bind=<ホスト>:<ゲスト> は絶対パスで", v, 0);
+            }
             else if (startswith(argv[ai], "--trap=")) trap = argv[ai] + 7;
             else if (startswith(argv[ai], "--root=")) {
                 const char *rt = argv[ai] + 7;
@@ -629,7 +710,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             else die("知らない指定", argv[ai], 0);
             ai++;
         }
-        if (ai >= argc) die("使い方: z2k [--root=<rootfs>] [--emu-ppid] [--trap=名前,...] <プログラム> [引数...]", 0, 0);
+        if (ai >= argc) die("使い方: z2k [--root=<rootfs>] [--bind=<ホスト>:<ゲスト>]... [--fakeroot] [--emu-ppid] [--trap=名前,...] [--debug] <プログラム> [引数...]", 0, 0);
         if (g_z2p.root_len) {
             // 作業フォルダが rootfs の外なら、rootfs の / へ移る (chroot と同じ)
             char cw[Z2P_MAX];
@@ -638,7 +719,16 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             if (cl < 0 || !(strlen(cw) >= rl && !memcmp(cw, g_z2p.root, rl) && (cw[rl] == 0 || cw[rl] == '/')))
                 if (sc(SYS_chdir, (long)g_z2p.root, 0, 0, 0, 0, 0) < 0) die("rootfs に入れない", g_z2p.root, 0);
         }
-        { int k = 0; if (g_emu_ppid) g_flags[k++] = 'e'; if (g_debug) g_flags[k++] = 'd'; g_flags[k] = 0; }
+        { int k = 0; if (g_emu_ppid) g_flags[k++] = 'e'; if (g_debug) g_flags[k++] = 'd'; if (g_fakeroot) g_flags[k++] = 'f'; g_flags[k] = 0; }
+        if (g_z2p.root_len) {
+            // 既定のバインドは、利用者の --bind より後に足す (同じゲストのパスなら利用者の指定が勝つ)
+            struct z2p_bind user[Z2P_MAX_BINDS];
+            int nu = g_z2p.nbinds;
+            memcpy(user, g_z2p.binds, sizeof(user[0]) * (size_t)nu);
+            g_z2p.nbinds = 0;
+            z2p_default_binds();
+            for (int i = 0; i < nu; i++) z2p_add_bind(user[i].host, user[i].guest, user[i].raw);
+        }
         static char found[4096];
         prog = find_in_path(argv[ai], envp, found, sizeof(found));
         install_filter(trap);

@@ -14,49 +14,104 @@
 
 #define Z2P_MAX 4096
 
+struct z2p_bind {
+    char guest[512];      // ゲストの絶対パス (末尾の / なし)
+    char host[1024];      // ホストの絶対パス (末尾の / なし)
+    size_t glen, hlen;
+    int raw;              // 1 = 中はカーネルに任せる (/proc など。中のリンクがホストのパスを指すため)
+};
+#define Z2P_MAX_BINDS 32
 struct z2p_ctx {
     char root[Z2P_MAX];   // rootfs のホストのパス (末尾の / なし)。空なら読み替えない
     size_t root_len;
+    struct z2p_bind binds[Z2P_MAX_BINDS];
+    int nbinds;
 };
 static struct z2p_ctx g_z2p;
 
-static const char *const kBinds[] = { "/proc", "/dev", "/sys" };
-
-// ゲストの絶対パス g (正規化済み) が素通しの場所の中なら 1
-static int z2p_in_bind(const char *g) {
-    for (size_t i = 0; i < sizeof(kBinds) / sizeof(kBinds[0]); i++) {
-        size_t n = strlen(kBinds[i]);
-        if (!memcmp(g, kBinds[i], n) && (g[n] == 0 || g[n] == '/')) return 1;
-    }
+// バインドを足す (同じゲストのパスがあれば置き換える)。成功 0
+static int z2p_add_bind(const char *host, const char *guest, int raw) {
+    size_t hl = strlen(host), gl = strlen(guest);
+    while (hl > 1 && host[hl - 1] == '/') hl--;
+    while (gl > 1 && guest[gl - 1] == '/') gl--;
+    if (host[0] != '/' || guest[0] != '/' || hl >= sizeof(g_z2p.binds[0].host) || gl >= sizeof(g_z2p.binds[0].guest)) return -1;
+    int i;
+    for (i = 0; i < g_z2p.nbinds; i++)
+        if (g_z2p.binds[i].glen == gl && !memcmp(g_z2p.binds[i].guest, guest, gl)) break;
+    if (i == g_z2p.nbinds) { if (g_z2p.nbinds >= Z2P_MAX_BINDS) return -1; g_z2p.nbinds++; }
+    struct z2p_bind *b = &g_z2p.binds[i];
+    memcpy(b->host, host, hl); b->host[hl] = 0; b->hlen = hl;
+    memcpy(b->guest, guest, gl); b->guest[gl] = 0; b->glen = gl;
+    b->raw = raw;
     return 0;
+}
+
+static void z2p_default_binds(void) {
+    z2p_add_bind("/proc", "/proc", 1);
+    z2p_add_bind("/dev", "/dev", 1);
+    z2p_add_bind("/sys", "/sys", 1);
+}
+
+static int prefix_of(const char *s, const char *pre, size_t n) {
+    return !memcmp(s, pre, n) && (s[n] == 0 || s[n] == '/' || (n == 1 && pre[0] == '/'));
+}
+
+// ゲストの絶対パス g に一番長く一致するバインド (無ければ NULL)
+static const struct z2p_bind *z2p_find_bind(const char *g) {
+    const struct z2p_bind *best = 0;
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        const struct z2p_bind *b = &g_z2p.binds[i];
+        if (prefix_of(g, b->guest, b->glen) && (!best || b->glen > best->glen)) best = b;
+    }
+    return best;
+}
+
+// ゲストの絶対パス g (正規化済み) が「中はカーネルに任せる」場所の中なら 1
+static int z2p_in_bind(const char *g) {
+    const struct z2p_bind *b = z2p_find_bind(g);
+    return b && b->raw;
 }
 
 // ゲストの絶対パス (正規化済み) → ホストのパス。成功 0 / 長すぎる -ENAMETOOLONG
 static long z2p_map(const char *g, char *host) {
     size_t gl = strlen(g);
-    if (z2p_in_bind(g)) {
-        if (gl + 1 > Z2P_MAX) return -ENAMETOOLONG;
-        memcpy(host, g, gl + 1);
-        return 0;
-    }
-    if (g_z2p.root_len + gl + 1 > Z2P_MAX) return -ENAMETOOLONG;
-    memcpy(host, g_z2p.root, g_z2p.root_len);
-    if (gl == 1) { host[g_z2p.root_len] = 0; return 0; }  // "/" は rootfs そのもの
-    memcpy(host + g_z2p.root_len, g, gl + 1);
+    const struct z2p_bind *b = z2p_find_bind(g);
+    const char *pre = g_z2p.root;
+    size_t pl = g_z2p.root_len, skip = 0;
+    if (b) { pre = b->host; pl = b->hlen; skip = b->glen; }
+    const char *tail = g + skip;          // バインドの下の残り ("" か "/..." )
+    size_t tl = gl - skip;
+    if (!b && gl == 1) tl = 0;            // "/" は rootfs そのもの
+    if (pl + tl + 1 > Z2P_MAX) return -ENAMETOOLONG;
+    memcpy(host, pre, pl);
+    memcpy(host + pl, tail, tl);
+    host[pl + tl] = 0;
+    if (pl + tl == 0) { host[0] = '/'; host[1] = 0; }
     return 0;
 }
 
-// ホストのパス → ゲストのパス (rootfs の中なら先頭を外す。素通しの場所ならそのまま)。
-// rootfs の外で素通しでもない場所は "/" とみなす。
+// ホストのパス → ゲストのパス。バインドと rootfs のうち、ホスト側が一番長く一致するもので戻す。
+// どれにも当たらない場所は "/" とみなす。
 static void z2p_unmap(const char *host, char *g) {
-    size_t hl = strlen(host), rl = g_z2p.root_len;
-    if (rl && hl >= rl && !memcmp(host, g_z2p.root, rl) && (host[rl] == 0 || host[rl] == '/')) {
-        if (host[rl] == 0) { g[0] = '/'; g[1] = 0; return; }
-        memcpy(g, host + rl, hl - rl + 1);
-        return;
+    size_t hl = strlen(host), best = 0;
+    const char *gpre = 0;
+    size_t gpl = 0;
+    int found = 0;
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        const struct z2p_bind *b = &g_z2p.binds[i];
+        if (hl >= b->hlen && prefix_of(host, b->host, b->hlen) && (!found || b->hlen > best)) {
+            best = b->hlen; gpre = b->guest; gpl = b->glen; found = 1;
+        }
     }
-    if (z2p_in_bind(host)) { memcpy(g, host, hl + 1); return; }
-    g[0] = '/'; g[1] = 0;
+    size_t rl = g_z2p.root_len;
+    if (rl && hl >= rl && prefix_of(host, g_z2p.root, rl) && (!found || rl > best)) {
+        best = rl; gpre = ""; gpl = 0; found = 1;
+    }
+    if (!found) { g[0] = '/'; g[1] = 0; return; }
+    if (gpl == 1) gpl = 0;  // ゲストの "/" に差し込んだバインド
+    memcpy(g, gpre, gpl);
+    memcpy(g + gpl, host + best, hl - best + 1);
+    if (g[0] == 0) { g[0] = '/'; g[1] = 0; }
 }
 
 // いまのゲストの作業フォルダ
