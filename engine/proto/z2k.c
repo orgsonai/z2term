@@ -227,6 +227,95 @@ static long xlat_arg(unsigned long long *a, int dirfd_i, int path_i, int follow,
     return 0;
 }
 
+// ---- /proc の見せかけ (root の見せかけのとき) ---------------------------------------------
+// /proc/<pid>/status の Uid・Gid の行 (本物の uid・gid → 0) と Cap{Prm,Eff,Bnd} (全部あり)、
+// /proc/<pid>/loginuid (→ 0) を書き換えた写しを memfd で返す。ps は uid を status から読み、
+// PAM (su・sudo) は loginuid を読む。z2root と同じ。
+static int proc_fake_kind(const char *g) {
+    if (!startswith(g, "/proc/")) return 0;
+    const char *q = g + 6;
+    // /proc/<self|thread-self|数字>/[task/<数字>/]status|loginuid
+    if (startswith(q, "self/")) q += 5;
+    else if (startswith(q, "thread-self/")) q += 12;
+    else { if (*q < '0' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return 0; }
+    if (startswith(q, "task/")) { q += 5; if (*q < '0' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return 0; }
+    if (streq(q, "status")) return 1;
+    if (streq(q, "loginuid")) return 2;
+    return 0;
+}
+
+static size_t put_dec(char *o, unsigned long v) {
+    char d[24]; int k = 0;
+    do { d[k++] = (char)('0' + v % 10); v /= 10; } while (v);
+    size_t n = 0;
+    while (k) o[n++] = d[--k];
+    return n;
+}
+
+// 成功ならその fd (>= 0)、作れなければ負の値 (呼んだ側は本物を開く)
+static int g_proc_lock;
+static long proc_fake_open_locked(const char *host, int kind, long flags);
+static long proc_fake_open(const char *host, int kind, long flags) {
+    // 作業領域は 1 つなので、スレッドどうしは鍵で順番に。同じスレッドの入れ子は起きない
+    // (このあいだ捕まる syscall を呼ばないので、処理役に入り直さない)
+    while (__atomic_exchange_n(&g_proc_lock, 1, __ATOMIC_ACQUIRE)) {}
+    long r = proc_fake_open_locked(host, kind, flags);
+    __atomic_store_n(&g_proc_lock, 0, __ATOMIC_RELEASE);
+    return r;
+}
+static long proc_fake_open_locked(const char *host, int kind, long flags) {
+    static char in[16384], out[16384];
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;
+    long n = 0, k;
+    while (n < (long)sizeof(in) - 1 && (k = z2_raw_svc(SYS_read, fd, (long)(in + n), (long)(sizeof(in) - 1 - n), 0, 0, 0)) > 0) n += k;
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    in[n] = 0;
+    size_t o = 0;
+    if (kind == 2) {
+        out[o++] = '0';
+    } else {
+        for (char *line = in; *line;) {
+            char *eol = line;
+            while (*eol && *eol != '\n') eol++;
+            size_t ll = (size_t)(eol - line);
+            int is_uid = startswith(line, "Uid:"), is_gid = startswith(line, "Gid:");
+            if ((is_uid || is_gid) && o + 64 < sizeof(out)) {
+                // "Uid:\t1000\t1000\t1000\t1000": 本物の値だけ 0 に
+                unsigned long real = (unsigned long)(is_uid ? g_real_uid : g_real_gid);
+                memcpy(out + o, line, 4); o += 4;
+                const char *q = line + 4;
+                while (q < eol) {
+                    while (q < eol && (*q == '\t' || *q == ' ')) out[o++] = *q++;
+                    unsigned long v = 0; int digits = 0;
+                    while (q < eol && *q >= '0' && *q <= '9') { v = v * 10 + (unsigned long)(*q++ - '0'); digits = 1; }
+                    if (digits) o += put_dec(out + o, v == real ? 0 : v);
+                    else if (q < eol) out[o++] = *q++;
+                }
+            } else if ((startswith(line, "CapPrm:") || startswith(line, "CapEff:") || startswith(line, "CapBnd:")) && o + 32 < sizeof(out)) {
+                memcpy(out + o, line, 7); o += 7;
+                const char *full = "\t000001ffffffffff";
+                size_t fl = strlen(full);
+                memcpy(out + o, full, fl); o += fl;
+            } else if (o + ll < sizeof(out)) {
+                memcpy(out + o, line, ll); o += ll;
+            }
+            if (*eol && o + 1 < sizeof(out)) out[o++] = '\n';
+            line = *eol ? eol + 1 : eol;
+        }
+    }
+    if (kind == 2 && n > 0 && in[n - 1] == '\n') out[o++] = '\n';
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
+    if (mfd < 0) return mfd;
+    for (size_t w = 0; w < o;) {
+        long r = z2_raw_svc(SYS_write, mfd, (long)(out + w), (long)(o - w), 0, 0, 0);
+        if (r <= 0) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return -EIO; }
+        w += (size_t)r;
+    }
+    z2_raw_svc(SYS_lseek, mfd, 0, 0 /* SEEK_SET */, 0, 0, 0);
+    return mfd;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -287,6 +376,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         const struct pspec *ps = &kPath[i];
         if (ps->nr != nr) continue;
         if ((e = xlat_arg(a, ps->dirfd, ps->path, path_follow(ps, a), h1)) < 0) { *ret = e; return 1; }
+        if (g_fakeroot && nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
+            int kind = proc_fake_kind(h1);
+            if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
+        }
         *ret = z2trap_fwd6(nr, a);
         // readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す
         if (nr == SYS_readlinkat && *ret > 0 && r[1] && startswith((const char *)r[1], "/proc/")) {
@@ -396,6 +489,23 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         long anr = si->si_syscall;
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
+            return;
+        }
+        if (anr == 51) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
+            if (!g_fakeroot || !g_z2p.root_len) { r[0] = (unsigned long long)-EPERM; return; }
+            char host[Z2P_MAX];
+            long e = r[0] ? z2p_resolve_at(AT_FDCWD, (const char *)r[0], 1, host) : -EFAULT;
+            if (e == 0) {
+                long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+                if (dfd < 0) e = dfd; else z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
+            }
+            if (e == 0) {
+                size_t hl = strlen(host);
+                while (hl > 1 && host[hl - 1] == '/') hl--;
+                memcpy(g_z2p.root, host, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
+                memcpy(g_root_arg, g_z2p.root, hl + 1);  // exec し直しにも引き継ぐ
+            }
+            r[0] = (unsigned long long)e;
             return;
         }
         int priv = (anr >= 143 && anr <= 152 && anr != 148 && anr != 150) || anr == 159 ||  // set*id・setgroups

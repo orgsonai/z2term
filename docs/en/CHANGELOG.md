@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.219 (versionCode 917)**: With the "z2k (experimental)" execution engine, more of the OS sees root. The uid and capabilities in `/proc` `status` and `loginuid` now read as root (so `ps` and the identity checks of `su` and `sudo` answer as they do with z2root), and `chroot`, which OpenSSH's `sshd` and others use, is emulated by switching the place inside the OS. z2root is unchanged
+
 **1.0.218 (versionCode 916)**: With the "z2k (experimental)" execution engine, sockets that connect by file path (AF_UNIX), such as the GUI display and dbus, are now created and reached at their place inside the OS. The peer of such a connection is also shown as root, `kill` on another app's process answers "no such process", and io_uring is reported as unavailable, as with z2root. z2root is unchanged
 
 **1.0.217 (versionCode 915)**: A prototype of the new execution engine under development, "z2k", can now be chosen as the execution engine in the hidden settings (Settings → App info, tap the version row seven times). Like z2root it runs the OS without root, but it handles syscalls differently and should start processes faster. It is still a prototype, so nothing changes unless you choose it. Tabs opened after choosing it use it; if something does not work, switch back to z2root
