@@ -258,6 +258,26 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             *ret = z2_raw_svc(SYS_symlinkat, (long)gold, AT_FDCWD, (long)a[3], 0, 0, 0);
         return 1;
     }
+    case SYS_bind: case SYS_connect: {  // (fd, addr, len): AF_UNIX のファイルの場所のソケットだけ読み替える
+        const unsigned char *sa = (const unsigned char *)a[1];
+        size_t len = (size_t)a[2];
+        if (!sa || len < 3 || *(const unsigned short *)sa != 1 /* AF_UNIX */ || sa[2] == 0) return 0;  // 抽象名前空間はそのまま
+        char gp[110];
+        size_t n = 0;
+        while (n < len - 2 && n < sizeof(gp) - 1 && sa[2 + n]) { gp[n] = (char)sa[2 + n]; n++; }
+        gp[n] = 0;
+        // bind はそこに作る (最後をたどらない)、connect は既にあるものへつなぐ (たどる)
+        if ((e = z2p_resolve_at(AT_FDCWD, gp, nr == SYS_connect, h1)) < 0) { *ret = e; return 1; }
+        size_t hl = strlen(h1);
+        if (hl + 1 > 108) { *ret = -ENAMETOOLONG; return 1; }  // sun_path は 108 バイト
+        unsigned char *na = (unsigned char *)h2;  // h2 を sockaddr_un として使う
+        *(unsigned short *)na = 1;
+        memcpy(na + 2, h1, hl + 1);
+        a[1] = (unsigned long long)(uintptr_t)na;
+        a[2] = (unsigned long long)(2 + hl + 1);
+        *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
         if ((e = xlat_arg(a, 0, 1, 0, h1)) < 0 || (e = xlat_arg(a, 2, 3, 0, h2)) < 0) { *ret = e; return 1; }
         *ret = z2trap_fwd6(nr, a);
@@ -406,6 +426,21 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         case SYS_getgroups:  // (size, list): グループは root (0) だけ
             if (r[0] == 0) { r[0] = 1; return; }
             *(unsigned int *)r[1] = 0; r[0] = 1; return;
+        case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
+            long kr = z2trap_fwd6(nr, r);
+            r[0] = (unsigned long long)(kr == -EPERM ? -ESRCH : kr);
+            return;
+        }
+        case SYS_getsockopt: {  // SO_PEERCRED: 相手の uid・gid も root に見せる (dbus などの本人確認)
+            long gr = z2trap_fwd6(nr, r);
+            if (gr == 0 && (int)r[1] == 1 /* SOL_SOCKET */ && (int)r[2] == 17 /* SO_PEERCRED */ && r[3]) {
+                unsigned int *cred = (unsigned int *)r[3];  // {pid, uid, gid}
+                if (cred[1] == (unsigned int)g_real_uid) cred[1] = 0;
+                if (cred[2] == (unsigned int)g_real_gid) cred[2] = 0;
+            }
+            r[0] = (unsigned long long)gr;
+            return;
+        }
         }
     }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
@@ -534,7 +569,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
-        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat };
+        static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
@@ -543,6 +578,8 @@ static void install_filter(const char *trap_spec) {
         base[n++] = SYS_linkat;
         base[n++] = SYS_renameat;
         base[n++] = SYS_renameat2;
+        base[n++] = SYS_bind;
+        base[n++] = SYS_connect;
     }
     for (const char *p = trap_spec; p && *p;) {
         const char *q = p;
@@ -557,8 +594,15 @@ static void install_filter(const char *trap_spec) {
     uintptr_t xlo, xhi;
     find_z2root_loader(&xlo, &xhi);
     if (m < 0 || z2trap_install_filter2(all, m, Z2K_TAG, xlo, xhi) != 0) die("フィルタを入れられない", 0, 0);
-    int deny[] = { 435 /* clone3 */ };
-    if (z2trap_install_deny(deny, 1) != 0) die("clone3 を止められない", 0, 0);
+    // clone3: CLONE_CLEAR_SIGHAND が子の処理役を外すため (C ライブラリは clone に切り替える)
+    // io_uring: 送った操作をカーネルが裏で実行し、処理役を素通りする (パスの読み替えも効かない)。
+    //   z2root と同じく ENOSYS を返して、epoll・普通の read/write へ戻らせる
+    int deny[] = { 435 /* clone3 */, 425, 426, 427 /* io_uring_setup / enter / register */ };
+    if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
+    if (g_fakeroot) {
+        static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
+        if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
+    }
     // glibc 2.42 以降の tcgetattr / tcsetattr は termios2 の ioctl (TCGETS2 など) を使うが、Android は
     // pty へのそれを拒否する (EACCES)。isatty が失敗して bash や zsh が対話にならない (プロンプトが出ない)。
     // z2root と同じく古い番号 (TCGETS など) に替えて呼ぶ。この 4 つの要求だけ捕まえる
