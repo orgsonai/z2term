@@ -205,6 +205,9 @@ static inline long z2trap_fwd6(long nr, const unsigned long long *r) {
 //   カーネルは文脈に保存したマスク (uc_sigmask) を書き戻すので、処理役の中で変えたマスクは
 //   消える。代わりに uc_sigmask を書き換える (2026-11-24、node が端末を触る前に SIGTTOU を
 //   止めたつもりが止まっておらず、端末の前面にいないとき止められて固まった)。
+// プログラムが SIGSYS に登録したつもりの内容 (handler, flags, restorer, mask)。z2trap_guard が使う
+static unsigned long long z2trap_prog_sigsys[4];
+
 static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
     const unsigned long long *r = uc->uc_mcontext.regs;
     unsigned long long a[6];
@@ -239,12 +242,14 @@ static inline int z2trap_guard(long nr, ucontext_t *uc, long *ret) {
     }
     case SYS_rt_sigaction: {  // (sig, act, oact, sigsetsize)。act は {handler, flags, restorer, mask}
         if ((int)a[0] == SIGSYS) {
-            // SIGSYS の処理役は渡さない。変えたふりをして、元の値の問い合わせだけ通す。
-            if (a[2]) {
-                *ret = z2_raw_svc(nr, (long)a[0], 0, (long)a[2], (long)a[3], 0, 0);
-            } else {
-                *ret = 0;
-            }
+            // SIGSYS の処理役は渡さない。変えたふりをして、問い合わせにはプログラムが登録した内容
+            // (最初は既定 = SIG_DFL) を返す。処理役そのものを返すと、gdb が起動のたびに
+            // 「signal 31 に独自の処理が入っている」と警告する。fork ではメモリごと写り、
+            // exec では本物と同じく既定に戻る (起動し直した z2k の 0 の値)
+            if (a[3] != 8) { *ret = -EINVAL; return 1; }
+            if (a[2]) memcpy((void *)a[2], z2trap_prog_sigsys, sizeof(z2trap_prog_sigsys));
+            if (a[1]) memcpy(z2trap_prog_sigsys, (const void *)a[1], sizeof(z2trap_prog_sigsys));
+            *ret = 0;
             return 1;
         }
         if (a[1]) {

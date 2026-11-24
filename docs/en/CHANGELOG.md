@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.230 (versionCode 928)**: With the "z2k (experimental)" execution engine, `gdb` now works normally: it stops at breakpoints, sees shared library function names and threads, and can follow forked children. Before, it could hang, breakpoints did not take effect, and it stopped with "Bad system call" every time z2k handled a syscall. z2root cannot run programs under gdb, so this is a z2k-only improvement. z2root is unchanged
+
 **1.0.229 (versionCode 927)**: With the "z2k (experimental)" execution engine, `gdb` crashed right after loading a program. In programs with their own place for handling signals, a second signal arriving while z2k was handling one overwrote z2k's record of it. z2root is unchanged
 
 **1.0.228 (versionCode 926)**: Tabs can now be opened in a chosen OS from the command line, as in `z2-session new --os ubuntu`. It is the same as long-pressing + on screen; for `<OS>` write an id listed by `z2-session os` or the start of a name (`arch`, for example). An OS that is not installed is refused with a list of the installed ones (nothing is downloaded)

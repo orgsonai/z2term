@@ -114,8 +114,89 @@ static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空�
 static char g_nbinds_arg[8];       // 起動し直しへ引き継ぐバインドの数
 static size_t put_dec(char *o, unsigned long v);
 static const char *cred_to_arg(int setid);
+static size_t put_str_raw(char *o, const char *s) { size_t n = strlen(s); memcpy(o, s, n + 1); return n; }
 
 // ---- 処理役 ------------------------------------------------------------------------------
+
+// ---- デバッガ (gdb・strace) 向け: 動いているプログラムの本当の姿 ---------------------------------
+// gdb は子の exec を知ったとき /proc/<子>/exe と /proc/<子>/auxv で、実行ファイルと読み込み先を調べる。
+// z2k の子ではどちらもカーネルのもの (= z2k 本体) なので、本当のプログラムと共有ライブラリが分からず、
+// ブレークポイントが効かない。そこで子の z2k は、読み込みが済んだら本当のパスと組み立てた auxv を
+// g_info に書いて z2k_loaded_hook を呼ぶ。z2k はどのプロセスでも同じ番地に置かれるので、デバッガ側の
+// z2k は &g_info・&z2k_loaded_hook をそのまま相手の番地として使える (目印 magic で z2k の子か確かめる)。
+#define Z2K_INFO_MAGIC 0x314f464e494b325aull  /* "Z2KINFO1" */
+#define Z2K_INFO_AUXV 128
+struct z2k_info {
+    unsigned long magic;
+    long loaded;                      // 1 = プログラムを読み込み、飛ぶ直前まで来た
+    unsigned long nauxv;              // auxv の語数 (型と値で 2 語ずつ。AT_NULL を含む)
+    unsigned long auxv[Z2K_INFO_AUXV];
+    char prog[Z2P_MAX];               // 動いているプログラムのゲストのパス
+};
+__attribute__((used)) static struct z2k_info g_info = { Z2K_INFO_MAGIC, 0, 0, {0}, {0} };
+// 何もしない。デバッガ側の z2k がここに止める命令 (BRK) を書き込んで、読み込みが済んだ時点を知る
+__attribute__((noinline, used)) void z2k_loaded_hook(void) { __asm__ volatile("" ::: "memory"); }
+
+// pid の z2k の g_info を読む。z2k の子で、読み込みが済んでいれば 1
+static int remote_info(long pid, struct z2k_info *out) {
+    if (pid == sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) { memcpy(out, &g_info, sizeof(*out)); return g_info.loaded == 1; }
+    struct { void *b; unsigned long l; } lo = { out, sizeof(*out) }, re = { &g_info, sizeof(*out) };
+    long n = z2_raw_svc(270 /* process_vm_readv */, pid, (long)&lo, 1, (long)&re, 1, 0);
+    return n == (long)sizeof(*out) && out->magic == Z2K_INFO_MAGIC && out->loaded == 1;
+}
+// "/proc/<数字>/<name>" なら pid を返す (self は自分)。違えば -1
+static long proc_pid_of(const char *p, const char *name) {
+    if (!startswith(p, "/proc/")) return -1;
+    const char *q = p + 6;
+    long v = 0;
+    if (startswith(q, "self/")) { v = sc(SYS_getpid, 0, 0, 0, 0, 0, 0); q += 5; }
+    else { if (*q < '0' || *q > '9') return -1; while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0'); if (*q++ != '/') return -1; }
+    return streq(q, name) ? v : -1;
+}
+
+// デバッガ側: wait4 が z2k の子の exec の知らせ (PTRACE_EVENT_EXEC) を返したら、子が本当のプログラムを
+// 読み込み終えるまで進めてから知らせを渡す (exec の瞬間はまだ z2k 本体しか無い)。
+// 子の z2k_loaded_hook に BRK を書いて PTRACE_CONT し、止まったら元に戻す。途中の別の停止は
+// シグナルを渡して進める。子が終わったらその結果を返す (呼んだ側にはそれを見せる)
+extern void _start(void);
+// 追っている子が、exec した直後の z2k の入口 (_start) で止まっているか。起動途中の gdb は
+// exec の知らせの設定 (PTRACE_O_TRACEEXEC) をまだ入れていないので、exec はただの SIGTRAP で届く
+static int stopped_at_z2k_entry(long pid) {
+    unsigned long regs[34];
+    struct { void *b; unsigned long l; } iov = { regs, sizeof(regs) };
+    if (z2_raw_svc(SYS_ptrace, 0x4204 /* PTRACE_GETREGSET */, pid, 1 /* NT_PRSTATUS */, (long)&iov, 0, 0) != 0) return 0;
+    return regs[32] == (unsigned long)(void *)_start;
+}
+static long exec_hold(long pid, int *status) {
+    struct z2k_info ri;
+    struct { void *b; unsigned long l; } lo = { &ri, 16 }, re = { &g_info, 16 };
+    if (z2_raw_svc(270, pid, (long)&lo, 1, (long)&re, 1, 0) != 16 || ri.magic != Z2K_INFO_MAGIC) return 0;
+    unsigned long addr = (unsigned long)(void *)z2k_loaded_hook, orig = 0;
+    if (z2_raw_svc(SYS_ptrace, 1 /* PTRACE_PEEKTEXT */, pid, (long)addr, (long)&orig, 0, 0) < 0) return 0;
+    unsigned long brk = (orig & ~0xffffffffull) | 0xd4200000ull;  // BRK #0
+    if (z2_raw_svc(SYS_ptrace, 4 /* PTRACE_POKETEXT */, pid, (long)addr, (long)brk, 0, 0) < 0) return 0;
+    long sig = 0;
+    for (;;) {
+        if (z2_raw_svc(SYS_ptrace, 7 /* PTRACE_CONT */, pid, 0, sig, 0, 0) < 0) break;
+        int st = 0;
+        long w = z2_raw_svc(SYS_wait4, pid, (long)&st, 0x40000000 /* __WALL */, 0, 0, 0);
+        if (w < 0) break;
+        if ((st & 0x7f) == 0 || ((st & 0x7f) != 0x7f)) { *status = st; return 1; }  // 終わった・落ちた
+        int ss = (st >> 8) & 0xff;
+        if (ss == 5 /* SIGTRAP */ && (st >> 16) == 0) {
+            unsigned long regs[34];
+            struct { void *b; unsigned long l; } iov = { regs, sizeof(regs) };
+            if (z2_raw_svc(SYS_ptrace, 0x4204 /* PTRACE_GETREGSET */, pid, 1 /* NT_PRSTATUS */, (long)&iov, 0, 0) == 0 &&
+                regs[32] == addr) {  // pc
+                z2_raw_svc(SYS_ptrace, 4, pid, (long)addr, (long)orig, 0, 0);
+                return 0;  // 呼んだ側には元の exec の知らせを見せる
+            }
+        }
+        sig = ((st >> 16) == 0 && ss != 5) ? ss : 0;  // ptrace の知らせ (fork など) ではシグナルを渡さない
+    }
+    z2_raw_svc(SYS_ptrace, 4, pid, (long)addr, (long)orig, 0, 0);
+    return 0;
+}
 
 static int is_self_exe(const char *p) {
     if (streq(p, "/proc/self/exe") || streq(p, "/proc/thread-self/exe")) return 1;
@@ -171,6 +252,34 @@ static void restore_rootfs(const char *old) {
     memcpy(g_root_arg, old, l + 1);
 }
 
+// vfork の子の ptrace(PTRACE_TRACEME) は覚えておくだけにして、本物の execve の直前に呼ぶ。
+// ⚠ gdb は vfork した子で TRACEME してから execve する。その execve は z2k が SIGSYS で受けるので、
+//   追われている子は SIGSYS の時点で gdb の返事を待って止まる。gdb は vfork の中で子の exec を
+//   待っているので返事ができず、両方が止まる。本物の execve の直前に呼べば、その間に SIGSYS は出ない。
+// ⚠ vfork の子でなければすぐに本物を呼ぶ (gdb は起動時に fork した子で TRACEME → 自分に SIGSTOP、を
+//   試す。遅らせると追われないまま止まり、gdb が待ち続ける)
+static int g_traceme;
+// 親が vfork の中で待っているか (= 自分が vfork の子か)。/proc/<親>/syscall が clone (220) で、
+// フラグに CLONE_VFORK (0x4000) が立っていれば 1
+static int parent_in_vfork(void) {
+    long pp = sc(SYS_getppid, 0, 0, 0, 0, 0, 0);
+    char path[40], buf[96];
+    size_t o = put_str_raw(path, "/proc/");
+    o += put_dec(path + o, (unsigned long)pp);
+    put_str_raw(path + o, "/syscall");
+    long fd = sc(SYS_openat, AT_FDCWD, (long)path, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    long n = sc(SYS_read, fd, (long)buf, sizeof(buf) - 1, 0, 0, 0);
+    sc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (n <= 0) return 0;
+    buf[n] = 0;
+    if (!startswith(buf, "220 0x")) return 0;
+    unsigned long fl = 0;
+    for (const char *q = buf + 6; *q && *q != ' '; q++)
+        fl = fl * 16 + (unsigned long)(*q <= '9' ? *q - '0' : (*q | 32) - 'a' + 10);
+    return (fl & 0x4000) != 0;
+}
+
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
     char host[Z2P_MAX], old_root[Z2P_MAX];
@@ -219,6 +328,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     }
     if (!argv || !argv[0]) g_args_buf[n++] = (long)path;  // argv が空なら argv[0] を補う
     g_args_buf[n] = 0;
+    if (g_traceme) { sc(SYS_ptrace, 0 /* PTRACE_TRACEME */, 0, 0, 0, 0, 0); g_traceme = 0; }
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
     return er;
@@ -739,6 +849,31 @@ static long proc_sys_open(int kind, long flags) {
     return mfd;
 }
 
+// ---- gdb の初期設定 -----------------------------------------------------------------------------
+// z2k は捕まえた syscall のたびに SIGSYS をプログラムへ届けるので、gdb は既定ではそのたびに
+// 「Bad system call」で止まる。rootfs の /etc/gdb/gdbinit (gdb が最初に読む全体の初期設定。
+// パッケージの持ち物) を開いたときだけ、元の中身の後ろに 1 行足したものを見せる。ファイルには触らない
+static const char kGdbinitAdd[] =
+    "\n# z2term (z2k): z2k が syscall を処理するときの SIGSYS では止めない\n"
+    "handle SIGSYS nostop noprint pass\n";
+static int endswith_path(const char *s, const char *tail) {
+    size_t a = strlen(s), b = strlen(tail);
+    return a >= b && !memcmp(s + a - b, tail, b);
+}
+static long gdbinit_open(const char *h, long flags) {
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;  // 無ければ本物と同じ答え
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"gdbinit", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    if (mfd < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return mfd; }
+    char buf[4096];
+    long n;
+    while ((n = z2_raw_svc(SYS_read, fd, (long)buf, sizeof(buf), 0, 0, 0)) > 0) z2_raw_svc(SYS_write, mfd, (long)buf, n, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_write, mfd, (long)kGdbinitAdd, (long)(sizeof(kGdbinitAdd) - 1), 0, 0, 0);
+    z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
+    return mfd;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
@@ -809,6 +944,24 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (g_fakeroot && nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int kind = proc_fake_kind(h1);
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
+        }
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 &&
+            g_z2p.root_len && endswith_path(h1, "/etc/gdb/gdbinit")) {
+            long f = gdbinit_open(h1, (long)a[2]);
+            if (f >= 0) { *ret = f; return 1; }
+        }
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
+            long apid = proc_pid_of(h1, "auxv");  // z2k が組んだ auxv を返す (カーネルのものは z2k 本体の)
+            struct z2k_info ri;
+            if (apid > 0 && remote_info(apid, &ri)) {
+                long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-auxv", (a[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+                if (mfd >= 0) {
+                    z2_raw_svc(SYS_write, mfd, (long)ri.auxv, (long)(ri.nauxv * 8), 0, 0, 0);
+                    z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
+                    *ret = mfd;
+                    return 1;
+                }
+            }
         }
         *ret = z2trap_fwd6(nr, a);
         if (*ret == -EACCES && g_fakeroot && g_cred.uid[CR_EFF] == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1) {
@@ -1001,6 +1154,33 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         if (n > cap) n = cap;
         memcpy((void *)r[2], g_prog, n);
         r[0] = (unsigned long long)n;
+        return;
+    }
+    if (nr == SYS_readlinkat && r[1]) {  // ほかの z2k のプロセスの /proc/<pid>/exe も本当のプログラムに (gdb)
+        long pid = proc_pid_of((const char *)r[1], "exe");
+        struct z2k_info ri;
+        if (pid > 0 && remote_info(pid, &ri)) {
+            size_t n = strlen(ri.prog), cap = (size_t)r[3];
+            if (n > cap) n = cap;
+            memcpy((void *)r[2], ri.prog, n);
+            r[0] = (unsigned long long)n;
+            return;
+        }
+    }
+    if (nr == SYS_ptrace && r[0] == 0 /* PTRACE_TRACEME */) {  // 上の g_traceme
+        if (parent_in_vfork()) { g_traceme = 1; r[0] = 0; return; }
+        r[0] = (unsigned long long)z2trap_fwd6(nr, r);
+        return;
+    }
+    if (nr == SYS_wait4) {  // デバッガ側: z2k の子の exec の知らせは、読み込みが済むまで預かる (exec_hold)
+        long w = z2trap_fwd6(nr, r);
+        if (w > 0 && r[1]) {
+            int *st = (int *)r[1];
+            if ((*st & 0xff) == 0x7f && ((*st >> 8) & 0xff) == 5 &&
+                ((*st >> 16) == 4 /* PTRACE_EVENT_EXEC */ || ((*st >> 16) == 0 && stopped_at_z2k_entry(w))))
+                exec_hold(w, st);
+        }
+        r[0] = (unsigned long long)w;
         return;
     }
     switch (nr) {
@@ -1196,6 +1376,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_execveat;
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
+    base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
@@ -1231,7 +1412,8 @@ static void install_filter(const char *trap_spec) {
     int deny[] = { 435 /* clone3 */, 425, 426, 427 /* io_uring_setup / enter / register */ };
     if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
     // 監査のソケット (AF_NETLINK のときだけ) と、プログラム自身が入れる seccomp の守り (PR_SET_SECCOMP)
-    static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, setsec[] = { 22 /* PR_SET_SECCOMP */ };
+    static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, setsec[] = { 22 /* PR_SET_SECCOMP */ }, traceme[] = { 0 };
+    if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_prctl, 0, setsec, 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {
@@ -1637,6 +1819,20 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
     *w++ = AT_NULL;
     *w++ = 0;
+
+    // デバッガ向けに本当の姿を残す (上の g_info)。読み込みが済んだことを z2k_loaded_hook で知らせる
+    {
+        unsigned long *av = nsp + 1 + (cargc + 1) + (envc + 1);
+        unsigned long nw = (unsigned long)(nauxv + 1) * 2;
+        if (nw > Z2K_INFO_AUXV) nw = Z2K_INFO_AUXV;
+        memcpy(g_info.auxv, av, nw * 8);
+        g_info.nauxv = nw;
+        size_t pl = strlen(g_prog);
+        if (pl >= sizeof(g_info.prog)) pl = sizeof(g_info.prog) - 1;
+        memcpy(g_info.prog, g_prog, pl); g_info.prog[pl] = 0;
+        g_info.loaded = 1;
+        z2k_loaded_hook();
+    }
 
     __asm__ volatile("mov sp, %0\n  mov x0, #0\n  br %1\n" : : "r"(nsp), "r"(entry) : "memory", "x0");
     __builtin_unreachable();

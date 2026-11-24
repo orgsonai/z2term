@@ -112,5 +112,6 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - プログラム自身が入れる seccomp の守り（`file` など）は、入れたことにして成功を返す。その守りは z2k の処理役が呼ぶ syscall まで止めて、プロセスが落ちるため（ptrace 方式の z2root には無い問題）
 - `/proc` の中のリンクは、自分の大きなバッファで読み直してからゲストのパスに戻す（呼んだ側のバッファだと、長いホストのパスが途中で切れる）
 - 実効 uid が 0 のとき、持ち主のビットだけが足りずに EACCES になったファイル操作は、ビットを一時的に足して呼び直す（z2root の §dac と同じ。読み取り専用のファイルへの書き込み・0555 のフォルダの中の削除など）。断られたときだけ動くので、普段の呼び出しには何も足さない
+- gdb: 子の z2k は読み込みが済むと本当のプログラムと auxv を固定番地の `g_info` に書いて `z2k_loaded_hook` を呼ぶ。デバッガ側の z2k は `wait4` で子の exec の知らせを預かり、そこに BRK を書いて読み込みが済むまで進めてから知らせを返し、`/proc/<pid>/exe`・`auxv` は `g_info` で答える。vfork の子の TRACEME は execve の直前まで遅らせる。`/etc/gdb/gdbinit` には `handle SIGSYS nostop noprint pass` を足して見せる
 - exec の envp の `Z2ROOT_ROOTFS=<パス>` で、そのプロセスと子孫の rootfs を切り替える（z2c run の約束。z2root と同じ。空の値で最初の rootfs へ戻る）
 - root の見せかけのときは `set*id`・`setgroups` を自分で受け、見かけの uid・gid を z2root の §cred と同じ規則で覚える（実効 uid が 0 の間だけ何にでも変えられる。「何でも成功・常に 0」だと、権限を捨てたあと戻れないことを確かめる OpenSSH の sshd が落ちる）。exec では setuid ビットを当てて引き継ぐ。プロセスで 1 つ持つので、ほかのプロセスの値は分からない
