@@ -12,6 +12,7 @@ z2term の次の実行エンジン（z2root の後継）を作るための場所
 |---|---|
 | `bench/` | 段階 0: syscall の処理方式ごとの速さを比べる測定プログラム（`build.sh` は probe もまとめてビルドする） |
 | `probe/` | 段階 0: SIGSYS 方式の落とし穴の確認（exec・シグナル・重ねがけ・実プログラムへの差し込み） |
+| `proto/` | 段階 1 の試作 `z2k`: exec した先でも処理役を続けさせるローダー（C ライブラリなし・固定番地） |
 
 ## 段階 0 の測定
 
@@ -48,3 +49,20 @@ z2root の外（アプリに同梱した実行ファイル）で測る必要が�
 ```sh
 bash engine/probe/run.sh            # 結果は /tmp/z2bench/results/probe-<日時>.txt
 ```
+
+## 試作ローダー z2k
+
+```sh
+bash engine/proto/build.sh          # /tmp/z2bench/z2k ができる
+bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2k-<日時>.txt
+/tmp/z2bench/z2k [--emu-ppid] [--trap=getcwd,...] <プログラム> [引数...]
+```
+
+- 対象が execve すると、処理役が本物の execve で z2k 自身を起動し直す。フィルタは exec を越えて残り、
+  起動し直した z2k は捕まる syscall を呼ぶ前に処理役を入れ直す
+- C ライブラリを使わない（libc の起動処理は処理役を入れる前に捕まる syscall を呼ぶ）。固定の番地に置く
+  （フィルタは処理役の入口の番地で判定するので、起動し直しても同じ番地にある必要がある）
+- exec の前に実在・実行可能かを確かめて本物と同じ失敗を返す（PATH の候補を順に試すプログラム向け）
+- `/proc/self/exe` は z2k ではなく、動いているプログラムの実体のパスを返す
+- `clone3` には ENOSYS を返す（`CLONE_CLEAR_SIGHAND` が子の処理役を既定に戻すため。C ライブラリは clone へ切り替える）
+- z2root の上で試すときだけ、exec のたびに z2root が挟むローダー（libz2root.so）からの syscall も通す

@@ -50,21 +50,33 @@ __asm__(
 #define Z2TRAP_MAX_NRS 32
 
 // nrs[0..count) を RET_TRAP | tag、ほかは ALLOW。z2_raw_svc からの syscall は常に ALLOW。
+// extra_lo..extra_hi (0 なら無し) から出た syscall も ALLOW (同じ上位 32 ビットに収まる範囲)。
+//   試作を z2root の上で確かめるとき、exec のたびに z2root が挟む自前ローダー (libz2root.so) の
+//   syscall を通すために使う。本番の新エンジンは z2root の上では動かないので使わない。
 // 成功 0 / 失敗 -1 (errno はそのまま)。
-static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag) {
+static inline int z2trap_install_filter2(const int *nrs, int count, unsigned tag,
+                                         uintptr_t extra_lo, uintptr_t extra_hi) {
     if (count < 0 || count > Z2TRAP_MAX_NRS) return -1;
     uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
     uintptr_t end = (uintptr_t)(void *)z2_raw_svc_end + 4;
     if ((start >> 32) != (end >> 32)) return -1;
+    uint32_t xhi = 0xffffffffu, xlo_s = 0, xlo_e = 0;  // 既定: どの番地にも一致しない
+    if (extra_lo && extra_hi > extra_lo && (extra_lo >> 32) == ((extra_hi - 1) >> 32)) {
+        xhi = (uint32_t)(extra_lo >> 32);
+        xlo_s = (uint32_t)extra_lo;
+        xlo_e = (uint32_t)extra_hi;
+    }
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
     const uint32_t ip_hi = ip_lo + 4;
 
     // ⚠ 番号を先に判定する (捕まえない番号はカーネルのキャッシュで素通りさせるため)。
-    // [0] LD arch / [1] != AARCH64 → ALLOW_A
-    // [2] LD nr / [3 .. 3+K-1] 一致 → IPCHK / [3+K] ALLOW_A
-    // [4+K] LD ip_hi / [5+K] != hi → TRAP / [6+K] LD ip_lo / [7+K] < start → TRAP
-    // [8+K] >= end → TRAP、範囲内 → [9+K] ALLOW / [10+K] TRAP
-    struct sock_filter prog[11 + Z2TRAP_MAX_NRS];
+    // [0] LD arch / [1] != AARCH64 → [3+K] ALLOW
+    // [2] LD nr / [3 .. 3+K-1] 一致 → [4+K] / [3+K] ALLOW
+    // [4+K] LD ip_hi / [5+K] == 入口の上位 → [6+K]、違えば [9+K]
+    // [6+K] LD ip_lo / [7+K] < start → [9+K] / [8+K] >= end → [9+K]、範囲内 → [14+K] ALLOW
+    // [9+K] LD ip_hi / [10+K] != 追加の上位 → TRAP / [11+K] LD ip_lo / [12+K] < 追加の下端 → TRAP
+    // [13+K] >= 追加の上端 → TRAP、範囲内 → [14+K] ALLOW / [15+K] TRAP
+    struct sock_filter prog[16 + Z2TRAP_MAX_NRS];
     int p = 0;
     const int K = count;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
@@ -74,10 +86,15 @@ static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag)
         prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(K - i), 0);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 3);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 1);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 0, 5);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, xhi, 0, 4);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, xlo_s, 0, 2);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, xlo_e, 1, 0);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (tag & SECCOMP_RET_DATA));
 
@@ -85,6 +102,33 @@ static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag)
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
     if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
     return 0;
+}
+
+// nrs[0..count) に ENOSYS を返すだけのフィルタ (処理役を通さない)。
+// clone3 に使う: clone3 の CLONE_CLEAR_SIGHAND は子の処理役を既定に戻してしまう。指定は構造体の
+// 中にあってフィルタからは見えず、処理役の中で代わりに呼ぶと子が処理役の途中から動き出して危険。
+// ENOSYS を返すと C ライブラリは clone へ切り替える (clone には CLONE_CLEAR_SIGHAND が無い)。
+static inline int z2trap_install_deny(const int *nrs, int count) {
+    if (count < 0 || count > Z2TRAP_MAX_NRS) return -1;
+    struct sock_filter prog[4 + Z2TRAP_MAX_NRS];
+    int p = 0;
+    const int K = count;
+    // [0] LD arch / [1] != AARCH64 → ALLOW / [2] LD nr / [3..] 一致 → DENY / [3+K] ALLOW / [4+K] DENY
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(K + 1));
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    for (int i = 0; i < K; i++)
+        prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(K - i), 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (38u /* ENOSYS */ & SECCOMP_RET_DATA));
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
+    return 0;
+}
+
+static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag) {
+    return z2trap_install_filter2(nrs, count, tag, 0, 0);
 }
 
 // ---- SIGSYS を決してブロックさせない (守り) -------------------------------------------
