@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.244 (versionCode 942)**: With the "z2k (experimental)" execution engine, SysV shared memory, semaphores and message queues (`shmget`, `semget`, `msgget` and the rest) now work. Android does not allow them for apps, so they used to fail with "not implemented". Programs in the same OS can share them (`ipcs` shows them too). z2root is unchanged
+
 **1.0.243 (versionCode 941)**: With the "z2k (experimental)" execution engine, `ip addr`, `ip link` and `ip route` no longer stop with "Cannot bind netlink socket" and show the device's network state. Programs that list network interfaces (getifaddrs in the C library, Go programs and others) also get the list. This is display only; Android still refuses changes to the settings. z2root is unchanged
 
 **1.0.242 (versionCode 940)**: The app, z2root and the helpers used inside the OS can now be loaded on devices that manage memory in 16 KB pages (some devices with Android 15 or later). They were built for 4 KB pages, so on such devices the core of the app might not load

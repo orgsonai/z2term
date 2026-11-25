@@ -1244,6 +1244,8 @@ static void put_num(long v) {
     if (v < 0) b[--i] = '-';
     put(&b[i]);
 }
+#include "z2ipc.h"  // SysV IPC (§ipc・段階 3)
+
 // ---- netlink の代わり (§nl。段階 2) -------------------------------------------------------
 // Android はアプリに NETLINK_ROUTE の bind を許さず (EACCES)、RTM_GETLINK・RTM_GETNEIGH も断る。
 // RTM_GETADDR・RTM_GETROUTE・RTM_GETRULE は bind しなければ答える。そのため `ip addr` などが
@@ -1838,6 +1840,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (si->si_errno == (int)Z2K_GUEST0_TAG) si->si_errno = 0;  // プログラムの守りの目印 0 (下の「よそ」へ)
     else if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
         long anr = si->si_syscall;
+        if (sysv_handle(anr, r)) return;  // SysV IPC (§ipc): Android はアプリに許さない
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
@@ -1920,6 +1923,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         return;
     }
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
+    if (sysv_handle(nr, r)) return;           // SysV IPC (§ipc)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
         // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
@@ -2139,6 +2143,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
+    for (int k = 186; k <= 197; k++) base[n++] = k;  // SysV IPC (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
@@ -2374,6 +2379,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
 
     unsigned long pagesz = 4096;
     for (Elf64_auxv_t *a = auxv; a->a_type != AT_NULL; a++) if (a->a_type == AT_PAGESZ) pagesz = a->a_un.a_val;
+    g_ipc_pagesz = pagesz;
 
     long sl = sc(SYS_readlinkat, AT_FDCWD, (long)"/proc/self/exe", (long)g_self, sizeof(g_self) - 1, 0, 0);
     if (sl <= 0) die("自分のパスが分からない", 0, sl);
