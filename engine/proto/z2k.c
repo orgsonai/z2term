@@ -557,6 +557,19 @@ static size_t put_dec(char *o, unsigned long v) {
 
 // 成功ならその fd (>= 0)、作れなければ負の値 (呼んだ側は本物を開く)
 static int g_proc_lock;
+// ほかのプロセスの見かけの uid・gid・グループ・capability (§cred)。相手も z2k で root の見せかけなら、
+// z2k はどのプロセスでも同じ番地に置かれるので、相手の g_cred を process_vm_readv で読む (gdb 向けの
+// g_info と同じ)。読めた (同じアプリの uid・相手が z2k で読み込み済み・root の見せかけ) なら 1。
+// ⚠ 相手が鍵を持って書き換えている途中なら、途中の値を読むことがある (表示だけなので鍵は取らない)
+static int remote_cred(long pid, __typeof__(g_cred) *out) {
+    struct { unsigned long magic; long loaded; } hd;
+    int fr = 0;
+    struct { void *b; unsigned long l; } lo[3] = { { &hd, sizeof(hd) }, { out, sizeof(*out) }, { &fr, sizeof(fr) } },
+                                         re[3] = { { &g_info, sizeof(hd) }, { &g_cred, sizeof(*out) }, { &g_fakeroot, sizeof(fr) } };
+    long n = z2_raw_svc(270 /* process_vm_readv */, pid, (long)lo, 3, (long)re, 3, 0);
+    return n == (long)(sizeof(hd) + sizeof(*out) + sizeof(fr)) && hd.magic == Z2K_INFO_MAGIC && hd.loaded == 1 && fr &&
+           out->ngroups >= 0 && out->ngroups <= CRED_NGROUPS;
+}
 static long proc_fake_open_locked(const char *host, int kind, long flags);
 static long proc_fake_open(const char *host, int kind, long flags) {
     // 作業領域は 1 つなので、スレッドどうしは鍵で順番に。同じスレッドの入れ子は起きない
@@ -575,9 +588,11 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
     z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
     in[n] = 0;
     size_t o = 0;
-    // 自分のプロセスなら見かけの uid・gid (§cred) をそのまま出す。ほかのプロセスの値は分からないので、
-    // 本物の値を 0 に替えるだけ
+    // 自分のプロセスなら見かけの uid・gid (§cred) をそのまま出す。ほかのプロセスも z2k なら、その
+    // 見かけの値を読んで出す (remote_cred)。読めなければ本物の値を 0 に替えるだけ
     int self = 0;
+    static __typeof__(g_cred) rcred;  // 鍵 (g_proc_lock) の中でだけ使う
+    const __typeof__(g_cred) *cr = &g_cred;
     {
         const char *q = host + 6;
         if (startswith(q, "self/") || startswith(q, "thread-self/")) self = 1;
@@ -585,6 +600,7 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
             long v = 0;
             while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
             self = v == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+            if (!self && v > 0 && remote_cred(v, &rcred)) { cr = &rcred; self = 1; }
         }
     }
     if (kind == 2) {
@@ -596,15 +612,15 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
             size_t ll = (size_t)(eol - line);
             int is_uid = startswith(line, "Uid:"), is_gid = startswith(line, "Gid:");
             if (self && (is_uid || is_gid) && o + 64 < sizeof(out)) {
-                const unsigned int *id = is_uid ? g_cred.uid : g_cred.gid;
+                const unsigned int *id = is_uid ? cr->uid : cr->gid;
                 memcpy(out + o, line, 4); o += 4;
                 for (int i = 0; i < 4; i++) { out[o++] = '\t'; o += put_dec(out + o, id[i]); }
-            } else if (self && startswith(line, "Groups:") && o + 16 + (size_t)g_cred.ngroups * 11 < sizeof(out)) {
+            } else if (self && startswith(line, "Groups:") && o + 16 + (size_t)cr->ngroups * 11 < sizeof(out)) {
                 memcpy(out + o, "Groups:\t", 8); o += 8;
-                for (int i = 0; i < g_cred.ngroups; i++) { o += put_dec(out + o, g_cred.groups[i]); out[o++] = ' '; }
+                for (int i = 0; i < cr->ngroups; i++) { o += put_dec(out + o, cr->groups[i]); out[o++] = ' '; }
             } else if (self && (startswith(line, "CapPrm:") || startswith(line, "CapEff:")) && o + 32 < sizeof(out)) {
                 // 見かけの capability (§cred の capprm・capeff。全部あるか無いか)
-                int full = startswith(line, "CapEff:") ? g_cred.capeff : g_cred.capprm;
+                int full = startswith(line, "CapEff:") ? cr->capeff : cr->capprm;
                 memcpy(out + o, line, 7); o += 7;
                 const char *v = full ? "\t000001ffffffffff" : "\t0000000000000000";
                 size_t vl = strlen(v);

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.240 (versionCode 938)**: The "z2k (experimental)" execution engine: a process that became another user (with `su nobody`, for example) still looked like root to other processes such as `ps`; it now shows as that user. z2root is unchanged
+
 **1.0.239 (versionCode 937)**: The "z2k (experimental)" execution engine: programs that drop privileges by changing the uid first and then the gid and groups, such as `setpriv --reuid=… --regid=…`, stopped with "setresgid failed: Operation not permitted". This is fixed. z2root is unchanged
 
 **1.0.238 (versionCode 936)**: The "z2k (experimental)" execution engine: programs that may be executed but not read (mode 0111, for example) failed to start with "permission denied"; they now start, as on ordinary Linux. z2root is unchanged
