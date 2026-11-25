@@ -1244,6 +1244,334 @@ static void put_num(long v) {
     if (v < 0) b[--i] = '-';
     put(&b[i]);
 }
+// ---- netlink の代わり (§nl。段階 2) -------------------------------------------------------
+// Android はアプリに NETLINK_ROUTE の bind を許さず (EACCES)、RTM_GETLINK・RTM_GETNEIGH も断る。
+// RTM_GETADDR・RTM_GETROUTE・RTM_GETRULE は bind しなければ答える。そのため `ip addr` などが
+// 「Cannot bind netlink socket」で止まり、getifaddrs も一覧を作れない。
+// z2k は socket(AF_NETLINK, *, NETLINK_ROUTE) に、本物の代わりに AF_UNIX の対 (SOCK_DGRAM) の片方を
+// 決まった番号 (NL_FD_LO..NL_FD_HI) で渡し、その fd の送受信だけを捕まえる (z2trap_install_fdrange)。
+// 送られた要求は z2k が読み、RTM_GETLINK は ioctl で集めた値から答えを作り、RTM_GETNEIGH には空の
+// 一覧を返し、ほかは裏の本物の netlink (bind しない) へ回して、返ってきた答えをそのまま対のもう片方へ
+// 書く。答えは送った時点でそろえて置くので、プログラムは普段どおり recv・poll で読める。
+// 変更の要求 (ip addr add など) も本物へ回すので、今までどおり Android が断る。
+// ⚠ 送り主の欄 (recvmsg の msg_name) は AF_UNIX のものになるので、受け取りも捕まえてカーネル
+//   (nl_pid 0) に書き換える。マルチキャスト (ip monitor) は受けられないので、その bind は断る。
+// ⚠ 表はプロセスで 1 つ (fork では写り、exec では z2k の起動し直しで空になる。裏の fd は CLOEXEC)
+#define NL_FD_LO 960
+#define NL_FD_HI 976
+#define NL_PRIV_FD 980  // 裏の fd (本物の netlink・対のもう片方) を置く番号の下限
+#define NL_MAX 16
+static struct { int fd, peer, real; unsigned int portid; } g_nl[NL_MAX];
+static int g_nl_lock;
+static int g_nl_on;  // fd の範囲のフィルタが入っている (起動し直しの設定の "n")
+static unsigned char g_nl_buf[65536], g_nl_out[65536];
+
+struct z2_nlmsghdr { uint32_t len; uint16_t type, flags; uint32_t seq, pid; };
+struct z2_iovec { void *base; unsigned long len; };
+struct z2_msghdr { void *name; uint32_t namelen; uint32_t pad0; struct z2_iovec *iov; unsigned long iovlen;
+                   void *control; unsigned long controllen; int flags; };
+#define NLM_ALIGN(n) (((n) + 3u) & ~3u)
+
+static int nl_find(long fd) {
+    if (fd < NL_FD_LO || fd >= NL_FD_HI) return -1;
+    for (int i = 0; i < NL_MAX; i++) if (g_nl[i].fd == fd && g_nl[i].peer > 0) return i;
+    return -1;
+}
+static void nl_lock(void) { while (__atomic_exchange_n(&g_nl_lock, 1, __ATOMIC_ACQUIRE)) {} }
+static void nl_unlock(void) { __atomic_store_n(&g_nl_lock, 0, __ATOMIC_RELEASE); }
+
+// socket(AF_NETLINK, type, NETLINK_ROUTE) の代わり。作れなければ 0 を返し、呼んだ側が本物を呼ぶ
+static long nl_socket(long type) {
+    int slot = -1;
+    for (int i = 0; i < NL_MAX; i++) if (g_nl[i].peer <= 0) { slot = i; break; }
+    if (slot < 0) return 0;
+    long real = z2_raw_svc(SYS_socket, 16 /* AF_NETLINK */, 3 /* SOCK_RAW */ | 02000000 /* SOCK_CLOEXEC */, 0, 0, 0, 0);
+    if (real < 0) return real;
+    // 自分の番号 (portid) を決めさせる: bind は断られるので、何もしない NLMSG_NOOP を ACK 付きで送る
+    // (カーネルは送った時点で自動で番号を付ける)。答えの ACK は読み捨てる
+    struct { struct z2_nlmsghdr h; } noop = { { sizeof(noop), 1 /* NLMSG_NOOP */, 1 /* REQUEST */ | 4 /* ACK */, 0, 0 } };
+    z2_raw_svc(SYS_sendto, real, (long)&noop, sizeof(noop), 0, 0, 0);
+    while (z2_raw_svc(SYS_recvfrom, real, (long)g_nl_out, sizeof(g_nl_out), 0x40 /* MSG_DONTWAIT */, 0, 0) > 0) {}
+    struct { uint16_t family, pad; uint32_t pid, groups; } sa = { 0, 0, 0, 0 };
+    uint32_t sl = sizeof(sa);
+    z2_raw_svc(SYS_getsockname, real, (long)&sa, (long)&sl, 0, 0, 0);
+    int sv[2];
+    long e = z2_raw_svc(SYS_socketpair, 1 /* AF_UNIX */, 2 /* SOCK_DGRAM */ | 02000000, 0, (long)sv, 0, 0);
+    if (e < 0) { z2_raw_svc(SYS_close, real, 0, 0, 0, 0, 0); return e; }
+    long fd = z2_raw_svc(SYS_fcntl, sv[0], (type & 02000000) ? 1030 /* F_DUPFD_CLOEXEC */ : 0 /* F_DUPFD */, NL_FD_LO, 0, 0, 0);
+    long peer = z2_raw_svc(SYS_fcntl, sv[1], 1030, NL_PRIV_FD, 0, 0, 0);
+    long rfd = z2_raw_svc(SYS_fcntl, real, 1030, NL_PRIV_FD, 0, 0, 0);
+    z2_raw_svc(SYS_close, sv[0], 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, sv[1], 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, real, 0, 0, 0, 0, 0);
+    if (fd < NL_FD_LO || fd >= NL_FD_HI || peer < 0 || rfd < 0) {  // 番号の範囲が埋まっている: 本物に任せる
+        if (fd >= 0) z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        if (peer >= 0) z2_raw_svc(SYS_close, peer, 0, 0, 0, 0, 0);
+        if (rfd >= 0) z2_raw_svc(SYS_close, rfd, 0, 0, 0, 0, 0);
+        return 0;
+    }
+    if (type & 04000 /* SOCK_NONBLOCK */) z2_raw_svc(SYS_fcntl, fd, 4 /* F_SETFL */, 04000 /* O_NONBLOCK */, 0, 0, 0);
+    int big = 1 << 20;  // 答えを先に全部書くので、送る側の入れ物を大きく (wmem_max で頭打ち)
+    z2_raw_svc(SYS_setsockopt, peer, 1 /* SOL_SOCKET */, 7 /* SO_SNDBUF */, (long)&big, sizeof(big), 0);
+    g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid;
+    return fd;
+}
+
+// 答えを 1 つの datagram としてプログラムの側へ置く
+static void nl_put(int i, const void *p, unsigned long n) {
+    if (n) z2_raw_svc(SYS_sendto, g_nl[i].peer, (long)p, (long)n, 0x40 /* MSG_DONTWAIT */, 0, 0);
+}
+static unsigned long nl_hdr(unsigned char *o, uint16_t type, uint16_t flags, uint32_t seq, uint32_t pid) {
+    struct z2_nlmsghdr *h = (struct z2_nlmsghdr *)o;
+    h->len = 16; h->type = type; h->flags = flags; h->seq = seq; h->pid = pid;
+    return 16;
+}
+static unsigned long nl_attr(unsigned char *o, uint16_t type, const void *v, unsigned long vl) {
+    uint16_t *a = (uint16_t *)o;
+    a[0] = (uint16_t)(4 + vl); a[1] = type;
+    memcpy(o + 4, v, vl);
+    unsigned long n = NLM_ALIGN(4 + vl);
+    for (unsigned long k = 4 + vl; k < n; k++) o[k] = 0;
+    return n;
+}
+static void nl_done(int i, const struct z2_nlmsghdr *q) {
+    unsigned char o[20];
+    nl_hdr(o, 3 /* NLMSG_DONE */, 2 /* NLM_F_MULTI */, q->seq, g_nl[i].portid);
+    ((struct z2_nlmsghdr *)o)->len = 20;
+    *(int *)(o + 16) = 0;
+    nl_put(i, o, 20);
+}
+static void nl_error(int i, const struct z2_nlmsghdr *q, int err) {
+    unsigned char o[36];
+    nl_hdr(o, 2 /* NLMSG_ERROR */, 0x100 /* NLM_F_CAPPED */, q->seq, g_nl[i].portid);
+    ((struct z2_nlmsghdr *)o)->len = 36;
+    *(int *)(o + 16) = err;
+    memcpy(o + 20, q, 16);
+    ((struct z2_nlmsghdr *)(o + 20))->len = 16;
+    nl_put(i, o, 36);
+}
+
+// インターフェース 1 つ分の RTM_NEWLINK を o に作る。無ければ 0
+static unsigned long nl_link(unsigned char *o, int idx, const char *want, uint16_t flags, uint32_t seq, uint32_t pid) {
+    static long ifsock = -1;
+    if (ifsock < 0) {
+        ifsock = z2_raw_svc(SYS_socket, 2 /* AF_INET */, 2 /* SOCK_DGRAM */ | 02000000, 0, 0, 0, 0);
+        if (ifsock >= 0) { long m = z2_raw_svc(SYS_fcntl, ifsock, 1030, NL_PRIV_FD, 0, 0, 0); if (m >= 0) { z2_raw_svc(SYS_close, ifsock, 0, 0, 0, 0, 0); ifsock = m; } }
+        if (ifsock < 0) return 0;
+    }
+    struct { char name[16]; union { int ival; short flags; char pad[24]; } u; } ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    if (want) {
+        size_t wl = strlen(want);
+        if (wl >= 16) return 0;
+        memcpy(ifr.name, want, wl);
+        if (z2_raw_svc(SYS_ioctl, ifsock, 0x8933 /* SIOCGIFINDEX */, (long)&ifr, 0, 0, 0) < 0) return 0;
+        idx = ifr.u.ival;
+    } else {
+        ifr.u.ival = idx;
+        if (z2_raw_svc(SYS_ioctl, ifsock, 0x8910 /* SIOCGIFNAME */, (long)&ifr, 0, 0, 0) < 0) return 0;
+    }
+    char name[16];
+    memcpy(name, ifr.name, 16); name[15] = 0;
+    unsigned int fl = 0, mtu = 0, qlen = 0;
+    if (z2_raw_svc(SYS_ioctl, ifsock, 0x8913 /* SIOCGIFFLAGS */, (long)&ifr, 0, 0, 0) == 0) fl = (unsigned short)ifr.u.flags;
+    if (z2_raw_svc(SYS_ioctl, ifsock, 0x8921 /* SIOCGIFMTU */, (long)&ifr, 0, 0, 0) == 0) mtu = (unsigned int)ifr.u.ival;
+    if (z2_raw_svc(SYS_ioctl, ifsock, 0x8942 /* SIOCGIFTXQLEN */, (long)&ifr, 0, 0, 0) == 0) qlen = (unsigned int)ifr.u.ival;
+    // 種類はフラグから: LOOPBACK → loopback、BROADCAST → ether、ほか (携帯回線など NOARP の点対点) → none。
+    // MAC アドレスは Android が読ませない (SIOCGIFHWADDR が EACCES) ので 0 を見せる
+    uint16_t arphrd = (fl & 0x8) ? 772 : (fl & 0x2) ? 1 : 65534;
+    if (fl & 0x40 /* IFF_RUNNING */) fl |= 0x10000 /* IFF_LOWER_UP */;
+    unsigned long n = nl_hdr(o, 16 /* RTM_NEWLINK */, flags, seq, pid);
+    o[n] = 0; o[n + 1] = 0; *(uint16_t *)(o + n + 2) = arphrd;  // ifinfomsg: family, pad, type
+    *(int32_t *)(o + n + 4) = idx; *(uint32_t *)(o + n + 8) = fl; *(uint32_t *)(o + n + 12) = 0;
+    n += 16;
+    n += nl_attr(o + n, 3 /* IFLA_IFNAME */, name, strlen(name) + 1);
+    if (mtu) n += nl_attr(o + n, 4 /* IFLA_MTU */, &mtu, 4);
+    n += nl_attr(o + n, 13 /* IFLA_TXQLEN */, &qlen, 4);
+    unsigned char op = (fl & 0x8) ? 0 /* UNKNOWN */ : (fl & 0x40) ? 6 /* UP */ : 2 /* DOWN */, lm = 0;
+    n += nl_attr(o + n, 16 /* IFLA_OPERSTATE */, &op, 1);
+    n += nl_attr(o + n, 17 /* IFLA_LINKMODE */, &lm, 1);
+    uint32_t grp = 0;
+    n += nl_attr(o + n, 27 /* IFLA_GROUP */, &grp, 4);
+    if (arphrd != 65534) {
+        unsigned char mac[6] = { 0 }, bc[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+        n += nl_attr(o + n, 1 /* IFLA_ADDRESS */, mac, 6);
+        n += nl_attr(o + n, 2 /* IFLA_BROADCAST */, arphrd == 772 ? mac : bc, 6);
+    }
+    ((struct z2_nlmsghdr *)o)->len = (uint32_t)n;
+    return n;
+}
+
+// RTM_GETLINK に答える (一覧なら全部・1 つなら番号か名前で)
+static void nl_getlink(int i, const struct z2_nlmsghdr *q) {
+    uint32_t pid = g_nl[i].portid;
+    if (q->flags & 0x300 /* NLM_F_DUMP */) {
+        unsigned long o = 0;
+        for (int idx = 1; idx <= 256; idx++) {
+            if (o + 512 > sizeof(g_nl_out)) { nl_put(i, g_nl_out, o); o = 0; }
+            o += nl_link(g_nl_out + o, idx, 0, 2 /* NLM_F_MULTI */, q->seq, pid);
+        }
+        nl_put(i, g_nl_out, o);
+        nl_done(i, q);
+        return;
+    }
+    int idx = q->len >= 32 ? *(const int32_t *)((const unsigned char *)q + 20) : 0;
+    char want[16]; int have = 0;
+    for (unsigned long a = 32; idx == 0 && a + 4 <= q->len;) {  // IFLA_IFNAME で名指し
+        const uint16_t *at = (const uint16_t *)((const unsigned char *)q + a);
+        if (at[0] < 4) break;
+        if (at[1] == 3 && at[0] > 4 && at[0] - 4 < 16) {
+            memcpy(want, (const unsigned char *)q + a + 4, at[0] - 4u); want[at[0] - 4] = 0; have = 1;
+        }
+        a += NLM_ALIGN(at[0]);
+    }
+    unsigned long n = (idx || have) ? nl_link(g_nl_out, idx, have ? want : 0, 0, q->seq, pid) : 0;
+    if (!n) { nl_error(i, q, -19 /* ENODEV */); return; }
+    nl_put(i, g_nl_out, n);
+    if (q->flags & 4 /* NLM_F_ACK */) nl_error(i, q, 0);
+}
+
+// 要求 1 つを裏の本物へ回し、返ってきた答えをすべてプログラムの側へ置く。カーネルは送った時点で答えを
+// 用意し、一覧の続きは読むたびに作るので、読めなくなる (EAGAIN) まで読む
+static void nl_forward(int i, const struct z2_nlmsghdr *q) {
+    struct { uint16_t family, pad; uint32_t pid, groups; } k = { 16, 0, 0, 0 };
+    long s = z2_raw_svc(SYS_sendto, g_nl[i].real, (long)q, q->len, 0, (long)&k, sizeof(k));
+    if (s < 0) { nl_error(i, q, (int)s); return; }
+    for (;;) {
+        long n = z2_raw_svc(SYS_recvfrom, g_nl[i].real, (long)g_nl_out, sizeof(g_nl_out), 0x40 /* MSG_DONTWAIT */, 0, 0);
+        if (n <= 0) break;
+        nl_put(i, g_nl_out, (unsigned long)n);
+    }
+}
+
+// プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
+static void nl_process(int i, unsigned long len) {
+    for (unsigned long off = 0; off + 16 <= len;) {
+        const struct z2_nlmsghdr *q = (const struct z2_nlmsghdr *)(g_nl_buf + off);
+        if (q->len < 16 || off + q->len > len) break;
+        switch (q->type) {
+        case 18: /* RTM_GETLINK */ nl_getlink(i, q); break;
+        case 30: /* RTM_GETNEIGH */ case 66: /* RTM_GETNEIGHTBL */
+            if (q->flags & 0x300) nl_done(i, q); else nl_error(i, q, -19);
+            break;
+        default: nl_forward(i, q); break;
+        }
+        off += NLM_ALIGN(q->len);
+    }
+}
+
+static void nl_close(int i) {
+    z2_raw_svc(SYS_close, g_nl[i].peer, 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, g_nl[i].real, 0, 0, 0, 0, 0);
+    g_nl[i].fd = g_nl[i].peer = g_nl[i].real = -1;
+}
+
+// 送り主の欄をカーネル (nl_pid 0) にする
+static void nl_fill_name(void *name, uint32_t *namelen) {
+    if (!name || !namelen) return;
+    struct { uint16_t family, pad; uint32_t pid, groups; } k = { 16, 0, 0, 0 };
+    uint32_t cap = *namelen;
+    memcpy(name, &k, cap < sizeof(k) ? cap : sizeof(k));
+    *namelen = sizeof(k);
+}
+
+// netlink の代わりの fd への syscall を受け持つ。受け持ったら 1
+static int nl_handle(long nr, unsigned long long *r) {
+    int i = nl_find((long)r[0]);
+    if (i < 0) return 0;
+    long ret = 0;
+    nl_lock();
+    switch (nr) {
+    case SYS_sendto: case SYS_sendmsg: {
+        unsigned long n = 0;
+        if (nr == SYS_sendto) {
+            n = (unsigned long)r[2] < sizeof(g_nl_buf) ? (unsigned long)r[2] : sizeof(g_nl_buf);
+            if (n && !r[1]) { ret = -EFAULT; break; }
+            memcpy(g_nl_buf, (const void *)r[1], n);
+            ret = (long)r[2];
+        } else {
+            const struct z2_msghdr *m = (const struct z2_msghdr *)r[1];
+            if (!m) { ret = -EFAULT; break; }
+            for (unsigned long k = 0; k < m->iovlen; k++) {
+                unsigned long l = m->iov[k].len;
+                if (n + l > sizeof(g_nl_buf)) l = sizeof(g_nl_buf) - n;
+                memcpy(g_nl_buf + n, m->iov[k].base, l);
+                n += l;
+                ret += (long)m->iov[k].len;
+            }
+        }
+        nl_process(i, n);
+        break;
+    }
+    case SYS_recvfrom: {  // (fd, buf, len, flags, src, srclen)
+        unsigned long long a[6] = { r[0], r[1], r[2], r[3], 0, 0 };
+        nl_unlock();
+        ret = z2trap_fwd6(SYS_recvfrom, a);  // 待つことがあるので鍵を外して読む
+        if (ret >= 0) nl_fill_name((void *)r[4], (uint32_t *)r[5]);
+        r[0] = (unsigned long long)ret;
+        return 1;
+    }
+    case SYS_recvmsg: {
+        nl_unlock();
+        struct z2_msghdr *m = (struct z2_msghdr *)r[1];
+        uint32_t cap = m ? m->namelen : 0;  // 本物の受け取りは長さを AF_UNIX の名前 (0) に書き換える
+        ret = z2trap_fwd6(SYS_recvmsg, r);
+        if (ret >= 0 && m) { m->namelen = cap; nl_fill_name(m->name, &m->namelen); }
+        r[0] = (unsigned long long)ret;
+        return 1;
+    }
+    case SYS_getsockname: {
+        struct { uint16_t family, pad; uint32_t pid, groups; } sa = { 16, 0, g_nl[i].portid, 0 };
+        uint32_t *len = (uint32_t *)r[2];
+        if (!r[1] || !len) { ret = -EFAULT; break; }
+        memcpy((void *)r[1], &sa, *len < sizeof(sa) ? *len : sizeof(sa));
+        *len = sizeof(sa);
+        break;
+    }
+    case SYS_getpeername:
+        nl_fill_name((void *)r[1], (uint32_t *)r[2]);
+        break;
+    case SYS_bind: {  // マルチキャストの購読 (nl_groups) は受けられない
+        const uint32_t *sa = (const uint32_t *)r[1];
+        ret = (sa && r[2] >= 12 && sa[2]) ? -EACCES : 0;
+        break;
+    }
+    case SYS_connect:
+        break;
+    case SYS_setsockopt:  // SOL_NETLINK の設定 (拡張の ACK など) は受けたことに。SO_*BUFFORCE の EPERM も
+        if ((int)r[1] == 270 /* SOL_NETLINK */) break;
+        ret = z2trap_fwd6(nr, r);
+        if (ret == -EPERM && (int)r[1] == 1 && ((int)r[2] == 32 || (int)r[2] == 33)) ret = 0;
+        break;
+    case SYS_getsockopt: {  // SO_TYPE・SO_DOMAIN・SO_PROTOCOL は netlink として答える
+        int *v = (int *)r[3];
+        uint32_t *vl = (uint32_t *)r[4];
+        int lvl = (int)r[1], opt = (int)r[2], val = -1;
+        if (lvl == 1 && opt == 3 /* SO_TYPE */) val = 3 /* SOCK_RAW */;
+        else if (lvl == 1 && opt == 39 /* SO_DOMAIN */) val = 16;
+        else if (lvl == 1 && opt == 38 /* SO_PROTOCOL */) val = 0 /* NETLINK_ROUTE */;
+        else if (lvl == 270) val = 0;
+        if (val >= 0) {
+            if (!v || !vl || *vl < 4) { ret = -EINVAL; break; }
+            *v = val; *vl = 4;
+            break;
+        }
+        ret = z2trap_fwd6(nr, r);
+        break;
+    }
+    case SYS_close:
+        nl_close(i);
+        ret = z2trap_fwd6(nr, r);
+        break;
+    default:
+        nl_unlock();
+        return 0;
+    }
+    nl_unlock();
+    r[0] = (unsigned long long)ret;
+    return 1;
+}
+
 static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
 
@@ -1591,10 +1919,18 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = (unsigned long long)w;
         return;
     }
+    if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
         // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
         if ((int)r[0] == 16 /* AF_NETLINK */ && (int)r[2] == 9 /* NETLINK_AUDIT */) { r[0] = (unsigned long long)-EPROTONOSUPPORT; return; }
+        // NETLINK_ROUTE: 本物は bind も RTM_GETLINK も断られるので、z2k が受け持つ代わりを渡す (§nl)
+        if (g_nl_on && (int)r[0] == 16 && (int)r[2] == 0 && ((r[1] & 0xf) == 3 /* SOCK_RAW */ || (r[1] & 0xf) == 2 /* SOCK_DGRAM */)) {
+            nl_lock();
+            long f = nl_socket((long)r[1]);
+            nl_unlock();
+            if (f != 0) { r[0] = (unsigned long long)f; return; }
+        }
         r[0] = (unsigned long long)z2trap_fwd6(nr, r);
         return;
     case SYS_prctl:     // PR_SET_SECCOMP だけ捕まえている
@@ -1844,6 +2180,15 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_prctl, 0, setsec, 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
+    // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
+    // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
+    static const int nlnrs[] = { SYS_sendto, SYS_sendmsg, SYS_recvfrom, SYS_recvmsg, SYS_getsockname, SYS_getpeername,
+                                 SYS_bind, SYS_connect, SYS_setsockopt, SYS_getsockopt, SYS_close };
+    if (z2trap_install_fdrange(nlnrs, (int)(sizeof(nlnrs) / sizeof(nlnrs[0])), NL_FD_LO, NL_FD_HI, Z2K_TAG) == 0) {
+        g_nl_on = 1;
+        size_t k = strlen(g_flags);
+        if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'n'; g_flags[k + 1] = 0; }
+    }
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
@@ -2040,7 +2385,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; }
+        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; }
         size_t n = strlen(fl);
         if (n >= sizeof(g_flags)) n = sizeof(g_flags) - 1;
         memcpy(g_flags, fl, n); g_flags[n] = 0;

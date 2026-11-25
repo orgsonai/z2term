@@ -166,6 +166,48 @@ static inline int z2trap_install_argtrap(int nr, int argi, const uint32_t *vals,
     return 0;
 }
 
+// 番号が nrs のどれかで、最初の引数 (fd) が [lo, hi) のときだけ RET_TRAP | tag にするフィルタ。
+// エンジンが中身を受け持つ fd (netlink の代わりなど) を決まった番号の範囲に置き、その fd への送受信だけを
+// 捕まえる (sendto・recvmsg などを全部捕まえると、普段の通信がすべて遅くなる)。
+// 処理役の入口 (z2_raw_svc) からの呼び出しは捕まえない。
+static inline int z2trap_install_fdrange(const int *nrs, int n, uint32_t lo, uint32_t hi, unsigned tag) {
+    if (n < 1 || n > 32 || lo >= hi) return -1;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
+    uintptr_t end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
+    const uint32_t ip_hi = ip_lo + 4;
+    const uint32_t a0_lo = offsetof(struct seccomp_data, args);
+    const uint32_t a0_hi = a0_lo + 4;
+    // [0] LD arch / [1] != AARCH64 → ALLOW_A / [2] LD nr / [3 .. 3+n-1] 一致 → CHK / [3+n] ALLOW_A
+    // CHK [4+n] LD a0_hi / [5+n] != 0 → ALLOW_B / [6+n] LD a0_lo / [7+n] < lo → ALLOW_B / [8+n] >= hi → ALLOW_B
+    // [9+n] LD ip_hi / [10+n] != 上位 → TRAP / [11+n] LD ip_lo / [12+n] < start → TRAP / [13+n] >= end → TRAP
+    // [14+n] ALLOW_B / [15+n] TRAP
+    struct sock_filter prog[16 + 32];
+    int p = 0;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(n + 1));
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    for (int i = 0; i < n; i++)
+        prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(n - i), 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [3+n] ALLOW_A
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0_hi);               // [4+n] CHK
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 8);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, lo, 0, 6);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, hi, 5, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);               // [9+n]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [14+n] ALLOW_B
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (tag & SECCOMP_RET_DATA));
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
+    return 0;
+}
+
 static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag) {
     return z2trap_install_filter2(nrs, count, tag, 0, 0);
 }
