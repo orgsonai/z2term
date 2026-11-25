@@ -216,10 +216,11 @@ static int is_self_exe(const char *p) {
 // 本物の execve が失敗するはずの場合は、起動し直す前に同じ理由を返す。
 // (PATH の候補を順に試すプログラムは「無い」と返されて次へ進む。起動し直してから
 //  失敗すると、呼んだ側は exec が成功したと思ってそこで終わってしまう)
+static long open_exec(const char *h);
 static long precheck_exec(const char *path) {
     long r = sc(SYS_faccessat, AT_FDCWD, (long)path, 1 /* X_OK */, 0, 0, 0);
     if (r < 0) return r;
-    long fd = sc(SYS_openat, AT_FDCWD, (long)path, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    long fd = open_exec(path);
     if (fd < 0) return fd;
     unsigned char h[4] = { 0 };
     long n = sc(SYS_pread64, fd, (long)h, 4, 0, 0, 0);
@@ -735,6 +736,20 @@ static int dac_grant(const char *h, unsigned int bits, unsigned int *old) {
     return z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)(*old | bits), 0, 0, 0) == 0;
 }
 static void dac_undo(const char *h, unsigned int old) { z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)old, 0, 0, 0); }
+
+// 起こすプログラムを z2k が読むために開く (h はホストのパス)。
+// 本物の execve は読みの権限が無くても (0111) 実行できるが、z2k は自分で読んで並べるので、
+// 断られたら持ち主のビットに読みを一時的に足して開き直し、すぐ戻す (§dac と同じ条件。root の
+// 見せかけかどうかに関わらない: ELF は誰でも 0111 で動く。スクリプトはインタプリタが自分で開くので、
+// そこで本物と同じく root でなければ断られる)
+static long open_exec(const char *h) {
+    long fd = sc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    unsigned int old;
+    if (fd != -EACCES || !dac_grant(h, 0400, &old)) return fd;
+    fd = sc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    dac_undo(h, old);
+    return fd;
+}
 
 // h の親フォルダのパスを par に。無ければ 0
 static int dac_parent(const char *h, char *par) {
@@ -1801,7 +1816,7 @@ struct img { unsigned long base, entry, phdr, phent, phnum; char interp[512]; };
 static long xpread(int fd, void *buf, size_t n, long off) { return sc(SYS_pread64, fd, (long)buf, (long)n, off, 0, 0); }
 
 static int load_img(const char *path, struct img *out, unsigned long pagesz) {
-    long fd = sc(SYS_openat, AT_FDCWD, (long)path, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    long fd = open_exec(path);
     if (fd < 0) return (int)fd;
     Elf64_Ehdr eh;
     if (xpread((int)fd, &eh, sizeof(eh), 0) != (long)sizeof(eh) || memcmp(eh.e_ident, ELFMAG, SELFMAG) != 0 ||
@@ -2036,7 +2051,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     {
         long te = to_host(prog, 1, prog_host);
         if (te < 0) die("パスを読み替えられない", prog, te);
-        long fd = sc(SYS_openat, AT_FDCWD, (long)prog_host, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+        long fd = open_exec(prog_host);
         if (fd < 0) die("開けない", prog, fd);
         long n = xpread((int)fd, line, sizeof(line) - 1, 0);
         sc(SYS_close, fd, 0, 0, 0, 0, 0);

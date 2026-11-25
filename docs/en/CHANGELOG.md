@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.238 (versionCode 936)**: The "z2k (experimental)" execution engine: programs that may be executed but not read (mode 0111, for example) failed to start with "permission denied"; they now start, as on ordinary Linux. z2root is unchanged
+
 **1.0.237 (versionCode 935)**: Tabs opened with root chroot started in `/`; they now start in the home folder (`~`), like z2root and z2k tabs
 
 **1.0.236 (versionCode 934)**: Closing a tab left its connection to the terminal (the pseudo-terminal) open inside the app; one more was left behind each time a tab was closed. This is fixed
