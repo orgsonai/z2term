@@ -2007,6 +2007,7 @@ z2diag: id-u=0 id-ur=0 sh-EUID=10576 sh-UID=10576 bash-EUID=10576
 - `probeRootChroot()`: `su -c id`(uid=0) + `su -c "chroot <rootfs> /bin/sh -c echo"` のセルフテスト。結果は `RootProbe`(Ok/NoRoot/ChrootBlocked)。
 - `launchChroot()`: `su -c` で bind mount(/dev,/dev/pts,/proc,/sys,/root,/sdcard) → `chroot` → login shell。`ensure*`(z2-*/OSC7/履歴/sshd/gui/z2run) は proot 経路と共通で流用。
 - **Ctrl+C / ジョブ制御**: su 経由だと制御端末を所有できないため、login shell を **`setsid -c` 経由**で起動して有効化。
+- **作業フォルダ**: `chroot` は作業フォルダを `/` にするので、シェルを起こす前に `cd "$HOME"` する (z2root / z2k のタブと同じく `~` から始まる。1.0.237)。
 - ⚠ **chroot の後で z2root / z2k から使えるように、持ち主とラベルを戻す (§chroot-owner・1.0.236)**。chroot の中は本物の root なので、作られたファイルは持ち主が root、SELinux のラベルが `app_data_file:s0` (アプリの区分 `c…` が無い) になり、アプリの uid で動く z2root / z2k からは読めない (chroot で pacman が入れた `python3` が `command not found`。logcat に `avc: denied … tcontext=u:object_r:app_data_file:s0`)。chroot の中のまま、アプリのものとして書かせる方法は無い。`launchChroot()` が `filesDir/chroot_used/<distro>` に印を置き、`launch()` (z2root / z2k の共通の入口) は印があるときだけ、su で `find <rootfs> -xdev ! -user <アプリの uid>` を `chown -h` と `chcon -h <filesDir のラベル>` に通してから起こす (`-xdev` で /proc・/sys・/sdcard には入らない)。その OS を root に持つプロセスが残っていれば (`ls -l /proc/[0-9]*/root` を 1 回で読む。プロセスごとに readlink すると g13 で 18 秒) 印は残す。g13 の Arch (約 5 万ファイル) で 1 秒かからない。1.0.235 以前に chroot で使った OS には印が無いので戻らない
 - chroot 起動失敗時は proot へ自動フォールバック（`TerminalSession.startTerminal`）。SELinux Enforcing 下の root 端末(moto g13/Magisk)で end-to-end 検証済み。
 - ⚠ **rootfs を自分自身に bind mount してから chroot する** (0.8.639)。chroot した側から

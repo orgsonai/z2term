@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.237 (versionCode 935)**: Tabs opened with root chroot started in `/`; they now start in the home folder (`~`), like z2root and z2k tabs
+
 **1.0.236 (versionCode 934)**: Closing a tab left its connection to the terminal (the pseudo-terminal) open inside the app; one more was left behind each time a tab was closed. This is fixed
 
 **1.0.235 (versionCode 933)**: The "z2k (experimental)" execution engine: the fixes in 1.0.232 and 1.0.233 did not take effect for most programs. When a seccomp filter a program installed itself stopped a syscall, z2k mistook it for one Android had stopped and answered "not supported", so the SIGSYS handler the program registered was not called, and without one the program kept running instead of ending with "Bad system call". z2root is unchanged

@@ -958,6 +958,8 @@ class ProotLauncher(private val context: Context) {
             // 届かない。login shell を setsid -c で起動して PTY を制御端末に握り直す。
             // setsid -w(util-linux)が無い環境(busybox 等)は従来どおり素のシェル(回帰なし)。
             append(" SHELL=").append(sh).append(' ').append(sh).append(" -c '")
+            // chroot は作業フォルダを / にする。z2root / z2k のタブと同じく HOME から始める。
+            append("cd \"\$HOME\" 2>/dev/null; ")
             append("if command -v setsid >/dev/null 2>&1 && setsid --help 2>&1 | grep -q -- \"-w\"; ")
             append("then exec setsid -w -c \"\$SHELL\" -l; else exec \"\$SHELL\" -l; fi")
             append("'\n")
