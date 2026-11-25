@@ -769,3 +769,232 @@ static int sysv_handle(long nr, unsigned long long *r) {
     r[0] = (unsigned long long)ret;
     return 1;
 }
+
+// ---- POSIX のメッセージキュー (mq_open 180 〜 mq_getsetattr 185) --------------------------------
+// Android はこれも許さない (ENOSYS)。キューは /dev/shm/.z2k-ipc/mq/<名前> のファイルで、mq_open はそのファイルを
+// 開いた本物の fd を返す (本物の Linux でもキューは fd: close・poll の対象・O_NONBLOCK は fcntl)。送受信は
+// fd を /proc/self/fd で引いて、キューのファイルを写して行う。並びは優先度の高い順、同じ優先度なら来た順。
+// ⚠ mq_notify (届いたら知らせる) は登録できない (ENOSYS)。外すだけなら成功
+#define MQ_MAGIC 0x3151514du  // "MQQ1"
+#define MQ_MAXMSG_MAX 1024
+#define MQ_MSGSIZE_MAX 65536
+struct mq_file {
+    unsigned int magic, gen;
+    long maxmsg, msgsize, curmsgs;
+    unsigned int uid, gid, mode, pad;
+    unsigned long used;
+    unsigned char data[];  // [unsigned 優先度][unsigned pad][unsigned long 長さ][中身 (8 揃え)]...
+};
+static struct { unsigned long dev, ino; void *p; unsigned long size; } g_mq_map[16];
+
+static long mq_dir(char *o) {
+    size_t l = strlen(g_ipc_dir);
+    memcpy(o, g_ipc_dir, l); memcpy(o + l, "/mq", 4);
+    z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)o, 0700, 0, 0, 0);
+    return (long)(l + 3);
+}
+static long mq_name_path(const char *name, char *o) {
+    if (!name) return -EFAULT;
+    size_t nl = strlen(name);
+    if (nl == 0) return -ENOENT;
+    if (nl > 255) return -ENAMETOOLONG;
+    for (size_t i = 0; i < nl; i++) if (name[i] == '/') return -EACCES;
+    long l = mq_dir(o);
+    if ((size_t)l + 1 + nl + 1 > Z2P_MAX) return -ENAMETOOLONG;
+    o[l] = '/'; memcpy(o + l + 1, name, nl + 1);
+    return 0;
+}
+static unsigned long mq_size(long maxmsg, long msgsize) {
+    return sizeof(struct mq_file) + (unsigned long)maxmsg * (16 + (((unsigned long)msgsize + 7) & ~7ul));
+}
+// fd のキューを写す。キューでなければ 0
+static struct mq_file *mq_of_fd(long fd) {
+    unsigned long st[16];
+    if (fd < 0 || z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0) return 0;
+    unsigned long dev = st[0], ino = st[1], size = (unsigned long)((long *)st)[6];
+    for (int i = 0; i < 16; i++) if (g_mq_map[i].p && g_mq_map[i].dev == dev && g_mq_map[i].ino == ino) return (struct mq_file *)g_mq_map[i].p;
+    char lnk[40], path[Z2P_MAX];
+    memcpy(lnk, "/proc/self/fd/", 14);
+    size_t o = 14 + put_dec(lnk + 14, (unsigned long)fd);
+    lnk[o] = 0;
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)path, sizeof(path) - 1, 0, 0);
+    if (n <= 0) return 0;
+    path[n] = 0;
+    int is_mq = 0;
+    for (long i = 0; i + 13 <= n; i++) if (!memcmp(path + i, "/.z2k-ipc/mq/", 13)) { is_mq = 1; break; }
+    if (!is_mq || size < sizeof(struct mq_file)) return 0;
+    long rw = z2_raw_svc(SYS_openat, AT_FDCWD, (long)lnk, O_RDWR | O_CLOEXEC, 0, 0, 0);  // 読み専用で開いた fd でも書けるように開き直す
+    if (rw < 0) return 0;
+    long a = z2_raw_svc(SYS_mmap, 0, (long)size, PROT_READ | PROT_WRITE, MAP_SHARED, rw, 0);
+    z2_raw_svc(SYS_close, rw, 0, 0, 0, 0, 0);
+    if (a < 0 && a > -4096) return 0;
+    struct mq_file *q = (struct mq_file *)a;
+    if (q->magic != MQ_MAGIC) { z2_raw_svc(SYS_munmap, a, (long)size, 0, 0, 0, 0); return 0; }
+    int k = 0;
+    for (int i = 0; i < 16; i++) if (!g_mq_map[i].p) { k = i; break; }
+    if (g_mq_map[k].p) z2_raw_svc(SYS_munmap, (long)g_mq_map[k].p, (long)g_mq_map[k].size, 0, 0, 0, 0);
+    g_mq_map[k].dev = dev; g_mq_map[k].ino = ino; g_mq_map[k].p = q; g_mq_map[k].size = size;
+    return q;
+}
+static int mq_perm_ok(const struct mq_file *q, int want) {
+    struct ipc_ent e;
+    memset(&e, 0, sizeof(e));
+    e.uid = e.cuid = q->uid; e.gid = e.cgid = q->gid; e.mode = q->mode;
+    return ipc_perm_ok(&e, want);
+}
+static long mq_open_(const char *name, long oflag, long mode, const long *attr) {
+    char p[Z2P_MAX];
+    long e = mq_name_path(name, p);
+    if (e < 0) return e;
+    int acc = (int)(oflag & O_ACCMODE);
+    if (acc == O_ACCMODE) return -EINVAL;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CLOEXEC, 0, 0, 0);
+    if (fd >= 0 && (oflag & O_CREAT) && (oflag & O_EXCL)) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return -EEXIST; }
+    if (fd < 0) {
+        if (fd != -ENOENT || !(oflag & O_CREAT)) return fd;
+        long maxmsg = 10, msgsize = 8192;
+        if (attr) {
+            maxmsg = attr[1]; msgsize = attr[2];
+            if (maxmsg <= 0 || msgsize <= 0 || maxmsg > MQ_MAXMSG_MAX || msgsize > MQ_MSGSIZE_MAX) return -EINVAL;
+        }
+        fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600, 0, 0);
+        if (fd == -EEXIST) return -EEXIST;
+        if (fd < 0) return fd;
+        unsigned long sz = mq_size(maxmsg, msgsize);
+        if (z2_raw_svc(SYS_ftruncate, fd, (long)sz, 0, 0, 0, 0) < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return -ENOSPC; }
+        struct mq_file h;
+        memset(&h, 0, sizeof(h));
+        h.maxmsg = maxmsg; h.msgsize = msgsize;
+        h.uid = ipc_euid(); h.gid = ipc_egid(); h.mode = (unsigned int)(mode & 0777);
+        h.magic = MQ_MAGIC;
+        z2_raw_svc(SYS_pwrite64, fd, (long)&h, sizeof(h), 0, 0, 0);
+    } else {
+        struct mq_file h;
+        if (z2_raw_svc(SYS_pread64, fd, (long)&h, sizeof(h), 0, 0, 0) != (long)sizeof(h) || h.magic != MQ_MAGIC) {
+            z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+            return -EINVAL;
+        }
+        int want = acc == O_RDONLY ? 4 : acc == O_WRONLY ? 2 : 6;
+        if (!mq_perm_ok(&h, want)) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return -EACCES; }
+    }
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    // プログラムに渡す fd は頼まれた向きで開く (送受信の EBADF を本物と同じにする)。キューの fd は常に CLOEXEC
+    return z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, acc | (oflag & O_NONBLOCK) | O_CLOEXEC, 0, 0, 0);
+}
+static long mq_wait_abs(unsigned int *gen, unsigned int g, const long *abs) {
+    long r = z2_raw_svc(SYS_futex, (long)gen, abs ? (9 /* FUTEX_WAIT_BITSET */ | 256 /* FUTEX_CLOCK_REALTIME */) : 0,
+                        (long)g, (long)abs, 0, abs ? (long)0xffffffff : 0);
+    return (r == -EINTR || r == -ETIMEDOUT) ? r : 0;
+}
+static long mq_send(long fd, const unsigned char *msg, unsigned long len, unsigned long prio, const long *abs) {
+    long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0);
+    if (fl < 0) return -EBADF;
+    if ((fl & O_ACCMODE) == O_RDONLY) return -EBADF;
+    if (prio >= 32768) return -EINVAL;
+    if (abs && (abs[1] < 0 || abs[1] >= 1000000000l)) return -EINVAL;
+    for (;;) {
+        long le = ipc_lock();
+        if (le < 0) return le;
+        struct mq_file *q = mq_of_fd(fd);
+        if (!q) { ipc_unlock(); return -EBADF; }
+        if ((long)len > q->msgsize) { ipc_unlock(); return -EMSGSIZE; }
+        if (q->curmsgs < q->maxmsg) {
+            unsigned long need = 16 + ((len + 7) & ~7ul), off = 0;
+            // 同じか高い優先度のものの後ろへ入れる
+            while (off < q->used) {
+                unsigned int pr = *(unsigned int *)(q->data + off);
+                if (pr < prio) break;
+                off += 16 + ((*(unsigned long *)(q->data + off + 8) + 7) & ~7ul);
+            }
+            memmove(q->data + off + need, q->data + off, q->used - off);
+            *(unsigned int *)(q->data + off) = (unsigned int)prio;
+            *(unsigned int *)(q->data + off + 4) = 0;
+            *(unsigned long *)(q->data + off + 8) = len;
+            memcpy(q->data + off + 16, msg, len);
+            q->used += need; q->curmsgs++;
+            ipc_wake(&q->gen);
+            ipc_unlock();
+            return 0;
+        }
+        if (fl & O_NONBLOCK) { ipc_unlock(); return -EAGAIN; }
+        unsigned int g = __atomic_load_n(&q->gen, __ATOMIC_SEQ_CST);
+        ipc_unlock();
+        long w = mq_wait_abs(&q->gen, g, abs);
+        if (w < 0) return w;
+    }
+}
+static long mq_recv(long fd, unsigned char *msg, unsigned long len, unsigned int *prio, const long *abs) {
+    long fl = z2_raw_svc(SYS_fcntl, fd, 3, 0, 0, 0, 0);
+    if (fl < 0) return -EBADF;
+    if ((fl & O_ACCMODE) == O_WRONLY) return -EBADF;
+    if (abs && (abs[1] < 0 || abs[1] >= 1000000000l)) return -EINVAL;
+    for (;;) {
+        long le = ipc_lock();
+        if (le < 0) return le;
+        struct mq_file *q = mq_of_fd(fd);
+        if (!q) { ipc_unlock(); return -EBADF; }
+        if ((long)len < q->msgsize) { ipc_unlock(); return -EMSGSIZE; }
+        if (q->curmsgs > 0) {
+            unsigned long l = *(unsigned long *)(q->data + 8), need = 16 + ((l + 7) & ~7ul);
+            if (prio) *prio = *(unsigned int *)q->data;
+            memcpy(msg, q->data + 16, l);
+            memmove(q->data, q->data + need, q->used - need);
+            q->used -= need; q->curmsgs--;
+            ipc_wake(&q->gen);
+            ipc_unlock();
+            return (long)l;
+        }
+        if (fl & O_NONBLOCK) { ipc_unlock(); return -EAGAIN; }
+        unsigned int g = __atomic_load_n(&q->gen, __ATOMIC_SEQ_CST);
+        ipc_unlock();
+        long w = mq_wait_abs(&q->gen, g, abs);
+        if (w < 0) return w;
+    }
+}
+static long mq_getsetattr_(long fd, const long *nw, long *old) {
+    long fl = z2_raw_svc(SYS_fcntl, fd, 3, 0, 0, 0, 0);
+    if (fl < 0) return -EBADF;
+    long le = ipc_lock();
+    if (le < 0) return le;
+    struct mq_file *q = mq_of_fd(fd);
+    if (!q) { ipc_unlock(); return -EBADF; }
+    if (old) {
+        memset(old, 0, 8 * sizeof(long));
+        old[0] = fl & O_NONBLOCK; old[1] = q->maxmsg; old[2] = q->msgsize; old[3] = q->curmsgs;
+    }
+    ipc_unlock();
+    if (nw) {
+        if (nw[0] & ~(long)O_NONBLOCK) return -EINVAL;
+        z2_raw_svc(SYS_fcntl, fd, 4 /* F_SETFL */, (fl & ~(long)O_NONBLOCK) | (nw[0] & O_NONBLOCK), 0, 0, 0);
+    }
+    return 0;
+}
+// mq_* (180〜185) を受け持つ。受け持ったら 1
+static int mq_handle(long nr, unsigned long long *r) {
+    if (nr < 180 || nr > 185) return 0;
+    long ret;
+    switch (nr) {
+    case 180: {  // mq_open (name, oflag, mode, attr): 名前は C ライブラリが先頭の / を外して渡す
+        long e = ipc_lock();
+        if (e < 0) { ret = e; break; }
+        ret = mq_open_((const char *)r[0], (long)(int)r[1], (long)r[2], (const long *)r[3]);
+        ipc_unlock();
+        break;
+    }
+    case 181: {  // mq_unlink
+        char p[Z2P_MAX];
+        long e = ipc_lock();
+        if (e < 0) { ret = e; break; }
+        ret = mq_name_path((const char *)r[0], p);
+        if (ret == 0) ret = z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)p, 0, 0, 0, 0);
+        ipc_unlock();
+        break;
+    }
+    case 182: ret = mq_send((long)(int)r[0], (const unsigned char *)r[1], (unsigned long)r[2], (unsigned long)(unsigned int)r[3], (const long *)r[4]); break;
+    case 183: ret = mq_recv((long)(int)r[0], (unsigned char *)r[1], (unsigned long)r[2], (unsigned int *)r[3], (const long *)r[4]); break;
+    case 184: ret = r[1] ? -ENOSYS : 0; break;  // mq_notify
+    default:  ret = mq_getsetattr_((long)(int)r[0], (const long *)r[1], (long *)r[2]); break;
+    }
+    r[0] = (unsigned long long)ret;
+    return 1;
+}

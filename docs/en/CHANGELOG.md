@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.245 (versionCode 943)**: With the "z2k (experimental)" execution engine, POSIX message queues (`mq_open`, `mq_send`, `mq_receive` and the rest) now work. They used to fail with "not implemented". Notification on arrival (`mq_notify`) is not available yet. z2root is unchanged
+
 **1.0.244 (versionCode 942)**: With the "z2k (experimental)" execution engine, SysV shared memory, semaphores and message queues (`shmget`, `semget`, `msgget` and the rest) now work. Android does not allow them for apps, so they used to fail with "not implemented". Programs in the same OS can share them (`ipcs` shows them too). z2root is unchanged
 
 **1.0.243 (versionCode 941)**: With the "z2k (experimental)" execution engine, `ip addr`, `ip link` and `ip route` no longer stop with "Cannot bind netlink socket" and show the device's network state. Programs that list network interfaces (getifaddrs in the C library, Go programs and others) also get the list. This is display only; Android still refuses changes to the settings. z2root is unchanged
