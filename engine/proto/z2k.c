@@ -399,7 +399,11 @@ static long xlat_arg(unsigned long long *a, int dirfd_i, int path_i, int follow,
 #define CRED_NGROUPS 64
 #define CRED_KEEP 0xffffffffu  // set*id の引数 -1 (= その欄は変えない)
 enum { CR_REAL, CR_EFF, CR_SAVED, CR_FS };
-static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; } g_cred = { {0}, {0}, 1, {0} };
+// capprm・capeff: 見かけの capability (全部あるか無いか)。カーネルの規則 (capabilities(7) の
+// 「uid を変えたときの影響」) で減らす。setpriv や権限を落とすプログラムは、PR_SET_KEEPCAPS を立ててから
+// uid を変え、残した控え (permitted) で gid・グループを変える。exec では持ち越さない (起動し直しで
+// uid から決め直す。カーネルも KEEPCAPS を exec で消し、ファイルの capability が無ければ落とす)
+static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; int capprm, capeff; } g_cred = { {0}, {0}, 1, {0}, 1, 1 };
 static int g_cred_lock;
 
 static int cred_has(const unsigned int *id, unsigned int v, int n) {
@@ -410,12 +414,36 @@ static int cred_is_setter(long nr) {
     return nr == SYS_setgid || nr == SYS_setuid || nr == SYS_setregid || nr == SYS_setreuid || nr == SYS_setresuid ||
            nr == SYS_setresgid || nr == SYS_setfsuid || nr == SYS_setfsgid || nr == SYS_setgroups;
 }
+static long cred_apply(long nr, const unsigned long long *r, unsigned int a, unsigned int b, unsigned int d, int priv, unsigned int *id);
+static unsigned int g_cred_old_uid[3];
+// uid を変えた後の capability (capabilities(7)): real・effective・saved のどれかが 0 だったのが全部 0 以外に
+// なれば、KEEPCAPS が無ければ控えも今使える分も失う。実効 uid が 0 から 0 以外になれば今使える分を失い、
+// 0 以外から 0 になれば控えから戻す。KEEPCAPS はカーネルが本物のプロセスについて覚えているので読むだけ
+static void cred_caps_after_uid(void) {
+    const unsigned int *o = g_cred_old_uid, *u = g_cred.uid;
+    if (cred_has(o, 0, 3) && !cred_has(u, 0, 3)) {
+        if (z2_raw_svc(SYS_prctl, 7 /* PR_GET_KEEPCAPS */, 0, 0, 0, 0, 0) != 1) g_cred.capprm = 0;
+        g_cred.capeff = 0;
+    }
+    if (o[CR_EFF] == 0 && u[CR_EFF] != 0) g_cred.capeff = 0;
+    else if (o[CR_EFF] != 0 && u[CR_EFF] == 0) g_cred.capeff = g_cred.capprm;
+}
 // set*id を見かけの値へ当て、戻り値 (0 か -errno。setfs*id は前の値) を返す
 static long cred_set_locked(long nr, const unsigned long long *r) {
+    memcpy(g_cred_old_uid, g_cred.uid, sizeof(g_cred_old_uid));
     unsigned int a = (unsigned int)r[0], b = (unsigned int)r[1], d = (unsigned int)r[2];
-    int priv = g_cred.uid[CR_EFF] == 0;  // gid やグループを変えられるかも、実効 uid が 0 かで決まる
+    // 変えてよいかは capability (CAP_SETUID・CAP_SETGID) で決まる。⚠ capset は捕まえないので、
+    // KEEPCAPS で uid を全部 0 以外にした後に控え (permitted) が残っているときも許す (その後に capset で
+    // 今使える分へ戻してから gid を変える、の capset を見ていないため)。seteuid で一時的に root を
+    // やめているだけ (saved が 0) のときは、本物と同じく今使える分が無いので断る
+    int priv = g_cred.capeff || (g_cred.capprm && !cred_has(g_cred.uid, 0, 3));
     int isg = nr == SYS_setgid || nr == SYS_setregid || nr == SYS_setresgid || nr == SYS_setfsgid;
     unsigned int *id = isg ? g_cred.gid : g_cred.uid;
+    long v = cred_apply(nr, r, a, b, d, priv, id);
+    if (v == 0 && !isg && nr != SYS_setgroups) cred_caps_after_uid();
+    return v;
+}
+static long cred_apply(long nr, const unsigned long long *r, unsigned int a, unsigned int b, unsigned int d, int priv, unsigned int *id) {
     switch (nr) {
     case SYS_setuid: case SYS_setgid:
         if (a == CRED_KEEP) return -EINVAL;
@@ -498,6 +526,8 @@ static void cred_from_arg(const char *s) {
     if (ng > n - 9) ng = n - 9;
     for (int i = 0; i < ng; i++) g_cred.groups[i] = (unsigned int)v[9 + i];
     g_cred.ngroups = ng;
+    g_cred.capprm = cred_has(g_cred.uid, 0, 3);  // exec の後は uid から決め直す (root なら全部・ほかは無し)
+    g_cred.capeff = g_cred.uid[CR_EFF] == 0;
 }
 
 // ---- /proc の見せかけ (root の見せかけのとき) ---------------------------------------------
@@ -573,8 +603,8 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
                 memcpy(out + o, "Groups:\t", 8); o += 8;
                 for (int i = 0; i < g_cred.ngroups; i++) { o += put_dec(out + o, g_cred.groups[i]); out[o++] = ' '; }
             } else if (self && (startswith(line, "CapPrm:") || startswith(line, "CapEff:")) && o + 32 < sizeof(out)) {
-                // 実効 uid が 0 なら CapEff は全部、real・effective・saved のどれかが 0 なら CapPrm は全部 (z2root と同じ)
-                int full = startswith(line, "CapEff:") ? g_cred.uid[CR_EFF] == 0 : cred_has(g_cred.uid, 0, 3);
+                // 見かけの capability (§cred の capprm・capeff。全部あるか無いか)
+                int full = startswith(line, "CapEff:") ? g_cred.capeff : g_cred.capprm;
                 memcpy(out + o, line, 7); o += 7;
                 const char *v = full ? "\t000001ffffffffff" : "\t0000000000000000";
                 size_t vl = strlen(v);

@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.239（versionCode 937）**: 実行エンジン「z2k（試作）」で、`setpriv --reuid=… --regid=…` のように、先に uid を変えてから gid やグループを変えて権限を落とすプログラムが「setresgid failed: Operation not permitted」で止まっていたのを直しました。z2root には変更はありません
+
 **1.0.238（versionCode 936）**: 実行エンジン「z2k（試作）」で、実行の権限だけあって読みの権限が無いプログラム（権限 0111 など）が「permission denied」で起動できなかったのを、普通の Linux と同じく起動できるようにしました。z2root には変更はありません
 
 **1.0.237（versionCode 935）**: root の chroot で開いたタブが `/` から始まっていたのを、z2root・z2k のタブと同じくホーム（`~`）から始まるようにしました
