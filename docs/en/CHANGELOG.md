@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.241 (versionCode 939)**: The "z2k (experimental)" execution engine can now start on devices that manage memory in 16 KB pages (some devices with Android 15 or later), and can start programs built for 4 KB pages there. z2root is unchanged
+
 **1.0.240 (versionCode 938)**: The "z2k (experimental)" execution engine: a process that became another user (with `su nobody`, for example) still looked like root to other processes such as `ps`; it now shows as that user. z2root is unchanged
 
 **1.0.239 (versionCode 937)**: The "z2k (experimental)" execution engine: programs that drop privileges by changing the uid first and then the gid and groups, such as `setpriv --reuid=… --regid=…`, stopped with "setresgid failed: Operation not permitted". This is fixed. z2root is unchanged

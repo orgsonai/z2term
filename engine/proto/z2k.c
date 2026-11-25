@@ -1861,6 +1861,51 @@ struct img { unsigned long base, entry, phdr, phent, phnum; char interp[512]; };
 
 static long xpread(int fd, void *buf, size_t n, long off) { return sc(SYS_pread64, fd, (long)buf, (long)n, off, 0, 0); }
 
+// load_img の予備の道: ファイルを写さず、匿名のメモリに読み込んで並べる。ページの権限は、そのページに
+// かかる区切りの権限を合わせたもの (同じページに 2 つの区切りが入るため)。ファイルと共有しないので
+// その分メモリを使うが、こうなるのは 16KB の機種で 4KB 区切りのプログラムを起こすときだけ
+static int load_img_copy(long fd, const Elf64_Ehdr *eh, const Elf64_Phdr *ph, unsigned long lo, unsigned long hi,
+                         unsigned long pmask, struct img *out) {
+    lo &= ~pmask;
+    unsigned long span = ((hi + pmask) & ~pmask) - lo, base = 0;
+    long m;
+    if (eh->e_type == ET_DYN) m = sc(SYS_mmap, 0, (long)span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    else m = sc(SYS_mmap, (long)lo, (long)span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED | MAP_ANONYMOUS, -1, 0);
+    if (m < 0 && m > -4096) return (int)m;
+    if (eh->e_type == ET_DYN) base = (unsigned long)m - lo;
+    for (int i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type != PT_LOAD || !ph[i].p_filesz) continue;
+        char *dst = (char *)(base + ph[i].p_vaddr);
+        for (unsigned long done = 0; done < ph[i].p_filesz;) {
+            long n = xpread((int)fd, dst + done, ph[i].p_filesz - done, (long)(ph[i].p_offset + done));
+            if (n <= 0) return n < 0 ? (int)n : -ENOEXEC;
+            done += (unsigned long)n;
+        }
+    }
+    // 区切りごとに権限を付け、前の区切りと同じページに入った境目のページは両方の権限にする
+    unsigned long prev_end = 0;
+    int prev_prot = 0;
+    for (int i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type != PT_LOAD) continue;
+        int prot = ((ph[i].p_flags & PF_R) ? PROT_READ : 0) | ((ph[i].p_flags & PF_W) ? PROT_WRITE : 0) |
+                   ((ph[i].p_flags & PF_X) ? PROT_EXEC : 0);
+        unsigned long start = (base + ph[i].p_vaddr) & ~pmask;
+        unsigned long end = (base + ph[i].p_vaddr + ph[i].p_memsz + pmask) & ~pmask;
+        sc(SYS_mprotect, (long)start, (long)(end - start), prot, 0, 0, 0);
+        if (prev_end > start) sc(SYS_mprotect, (long)start, (long)(prev_end - start), prot | prev_prot, 0, 0, 0);
+        prev_end = end;
+        prev_prot = prot;
+    }
+    unsigned long phdr_va = 0;
+    for (int i = 0; i < eh->e_phnum; i++) if (ph[i].p_type == PT_PHDR) phdr_va = ph[i].p_vaddr;
+    out->base = base;
+    out->entry = base + eh->e_entry;
+    out->phdr = phdr_va ? base + phdr_va : base + lo + eh->e_phoff;
+    out->phent = eh->e_phentsize;
+    out->phnum = eh->e_phnum;
+    return 0;
+}
+
 static int load_img(const char *path, struct img *out, unsigned long pagesz) {
     long fd = open_exec(path);
     if (fd < 0) return (int)fd;
@@ -1889,6 +1934,21 @@ static int load_img(const char *path, struct img *out, unsigned long pagesz) {
         }
     }
     if (lo == ~0ul) { sc(SYS_close, fd, 0, 0, 0, 0, 0); return -ENOEXEC; }
+    // 16KB ページの機種で、4KB ずつにしか区切られていないプログラム: ファイルの位置と番地のずれが
+    // ページの大きさの倍数でない、または隣の区切りと同じページに入ると、ファイルをそのまま写せない
+    // (中身がずれる・後から写した方が前のページを上書きする)。そのときは load_img_copy で読み込んで並べる
+    {
+        unsigned long prev_end = 0;
+        for (int i = 0; i < eh.e_phnum; i++) {
+            if (ph[i].p_type != PT_LOAD) continue;
+            if (((ph[i].p_vaddr - ph[i].p_offset) & pmask) || (prev_end && (ph[i].p_vaddr & ~pmask) < prev_end)) {
+                int r = load_img_copy(fd, &eh, ph, lo, hi, pmask, out);
+                sc(SYS_close, fd, 0, 0, 0, 0, 0);
+                return r;
+            }
+            prev_end = (ph[i].p_vaddr + ph[i].p_memsz + pmask) & ~pmask;
+        }
+    }
     lo &= ~pmask;
     unsigned long span = ((hi + pmask) & ~pmask) - lo, base = 0;
     if (eh.e_type == ET_DYN) {

@@ -53,11 +53,13 @@ done
 
 mkdir -p "${OUT_DIR}"
 echo "[info] building z2k with ${CC}"
+# max-page-size=16384: 16KB ページの機種 (Android 15 以降) でもカーネルが z2k を起こせるように
+# 区切りを 16KB にそろえる。4KB の機種でもそのまま動く
 "${CC}" --target=aarch64-linux-android${API} \
     -std=gnu11 -O2 -Wall -Wextra \
     -ffreestanding -fno-stack-protector -fno-builtin -mno-outline-atomics -fno-pie -no-pie \
     -nostdlib -static -fuse-ld=lld \
-    -Wl,--image-base=0x5a00000000 -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack \
+    -Wl,--image-base=0x5a00000000 -Wl,--build-id=none -Wl,-z,max-page-size=16384 -Wl,-z,noexecstack \
     -o "${OUT}" "${SRC}"
 chmod 0755 "${OUT}"
 echo "[ok] wrote ${OUT}"
