@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.242 (versionCode 940)**: The app, z2root and the helpers used inside the OS can now be loaded on devices that manage memory in 16 KB pages (some devices with Android 15 or later). They were built for 4 KB pages, so on such devices the core of the app might not load
+
 **1.0.241 (versionCode 939)**: The "z2k (experimental)" execution engine can now start on devices that manage memory in 16 KB pages (some devices with Android 15 or later), and can start programs built for 4 KB pages there. z2root is unchanged
 
 **1.0.240 (versionCode 938)**: The "z2k (experimental)" execution engine: a process that became another user (with `su nobody`, for example) still looked like root to other processes such as `ps`; it now shows as that user. z2root is unchanged

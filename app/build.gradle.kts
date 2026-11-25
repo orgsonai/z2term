@@ -59,8 +59,8 @@ android {
         applicationId = "com.zerotoship.z2term"
         minSdk = 29  // Android 10
         targetSdk = 35
-        versionCode = 939
-        versionName = "1.0.241"
+        versionCode = 940
+        versionName = "1.0.242"
 
         // ランチャー表示名 (build type で上書き可)。debug は別 applicationId で
         // release と共存できるので、名前を分けて見分けられるようにする。
@@ -80,7 +80,10 @@ android {
                 cppFlags += listOf("-std=c++17", "-fexceptions", "-frtti")
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
-                    "-DANDROID_PLATFORM=android-29"
+                    "-DANDROID_PLATFORM=android-29",
+                    // 16KB ページの機種 (Android 15 以降) でも libz2term.so を読み込めるよう、区切りを
+                    // 16KB にそろえる (NDK r27 からの公式の設定。4KB の機種でもそのまま動く。1.0.241)
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
                 )
             }
         }

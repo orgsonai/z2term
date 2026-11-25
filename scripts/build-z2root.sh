@@ -98,6 +98,9 @@ fi
 OUT_DIR="${JNI_DIR}/arm64-v8a"
 mkdir -p "${OUT_DIR}"
 OUT="${OUT_DIR}/libz2root.so"
+# 16KB ページの機種 (Android 15 以降) でも読み込めるよう、区切りを 16KiB にそろえる (NDK clang の経路。
+# 4KiB の機種でもそのまま動く。1.0.241)
+PAGE16K="-Wl,-z,max-page-size=16384"
 
 echo "[info] building z2root (aarch64, API ${API}) ..."
 # -static (非PIE ET_EXEC) 必須: --loader モード(自前 ELF ローダ)では本バイナリ自体が
@@ -123,7 +126,7 @@ if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -std=c11 -O2 -Wall -Wextra -c "${SRC}" -o "${OUT}.o"
     "${SYS_LD}" -EL -static -no-pie --image-base="${IMAGE_BASE}" -e z2_entry \
-        --hash-style=gnu -z noexecstack -z max-page-size=4096 \
+        --hash-style=gnu -z noexecstack -z max-page-size=16384 \
         -o "${OUT}" \
         "${LIBDIR}/${API}/crtbegin_static.o" \
         "${OUT}.o" \
@@ -136,7 +139,7 @@ if [[ "${FALLBACK}" == "1" ]]; then
 else
     "${CC}" \
         -std=c11 -O2 -Wall -Wextra \
-        -static -Wl,--image-base="${IMAGE_BASE}" -Wl,-e,z2_entry \
+        -static -Wl,--image-base="${IMAGE_BASE}" -Wl,-e,z2_entry "${PAGE16K}" \
         -o "${OUT}" \
         "${SRC}"
 fi
@@ -156,17 +159,18 @@ echo "[info] building z2accept shim (aarch64, API ${API}) ..."
 if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -fPIC -O2 -Wall -c "${SHIM_SRC}" -o "${SHIM_OUT}.o"
-    # -nostdlib 相当 = crt なしの素の共有オブジェクト。max-page-size を 4096 にしないと
-    # GNU ld 既定(64KiB)で実体わずかなシムが 64KiB に膨らむため明示する。
+    # -nostdlib 相当 = crt なしの素の共有オブジェクト。max-page-size を明示しないと
+    # GNU ld 既定(64KiB)で実体わずかなシムが 64KiB に膨らむ。16KB ページの機種でも読み込めるよう
+    # 16KiB にする (4KiB の機種でもそのまま動く。1.0.241)。
     "${SYS_LD}" -EL -shared -soname libz2accept.so --hash-style=gnu -z noexecstack \
-        -z max-page-size=4096 \
+        -z max-page-size=16384 \
         -o "${SHIM_OUT}" "${SHIM_OUT}.o"
     rm -f "${SHIM_OUT}.o"
     [[ -n "${STRIP}" ]] && "${STRIP}" "${SHIM_OUT}" || true
 else
     "${CC}" \
         -shared -nostdlib -fPIC -O2 -Wall \
-        -Wl,-soname,libz2accept.so \
+        -Wl,-soname,libz2accept.so "${PAGE16K}" \
         -o "${SHIM_OUT}" \
         "${SHIM_SRC}"
 fi
@@ -184,14 +188,14 @@ if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -fPIC -O2 -Wall -Wextra -c "${GLYCIN_SRC}" -o "${GLYCIN_OUT}.o"
     "${SYS_LD}" -EL -shared -soname libz2glycin.so --hash-style=gnu -z noexecstack \
-        -z max-page-size=4096 \
+        -z max-page-size=16384 \
         -o "${GLYCIN_OUT}" "${GLYCIN_OUT}.o"
     rm -f "${GLYCIN_OUT}.o"
     [[ -n "${STRIP}" ]] && "${STRIP}" "${GLYCIN_OUT}" || true
 else
     "${CC}" \
         -shared -nostdlib -fPIC -O2 -Wall -Wextra \
-        -Wl,-soname,libz2glycin.so \
+        -Wl,-soname,libz2glycin.so "${PAGE16K}" \
         -o "${GLYCIN_OUT}" \
         "${GLYCIN_SRC}"
 fi
@@ -209,14 +213,14 @@ if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -fPIC -O2 -Wall -Wextra -c "${USB_SRC}" -o "${USB_OUT}.o"
     "${SYS_LD}" -EL -shared -soname libz2usb.so --hash-style=gnu -z noexecstack \
-        -z max-page-size=4096 \
+        -z max-page-size=16384 \
         -o "${USB_OUT}" "${USB_OUT}.o"
     rm -f "${USB_OUT}.o"
     [[ -n "${STRIP}" ]] && "${STRIP}" "${USB_OUT}" || true
 else
     "${CC}" \
         -shared -nostdlib -fPIC -O2 -Wall -Wextra \
-        -Wl,-soname,libz2usb.so \
+        -Wl,-soname,libz2usb.so "${PAGE16K}" \
         -o "${USB_OUT}" \
         "${USB_SRC}"
 fi
@@ -235,7 +239,7 @@ echo "[info] building z2attach (aarch64, API ${API}) ..."
 if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -std=c11 -O2 -Wall -Wextra -c "${ATT_SRC}" -o "${ATT_OUT}.o"
-    "${SYS_LD}" -EL -static -no-pie --hash-style=gnu -z noexecstack -z max-page-size=4096 \
+    "${SYS_LD}" -EL -static -no-pie --hash-style=gnu -z noexecstack -z max-page-size=16384 \
         -o "${ATT_OUT}" \
         "${LIBDIR}/${API}/crtbegin_static.o" \
         "${ATT_OUT}.o" \
@@ -246,7 +250,7 @@ if [[ "${FALLBACK}" == "1" ]]; then
     rm -f "${ATT_OUT}.o"
     [[ -n "${STRIP}" ]] && "${STRIP}" "${ATT_OUT}" || true
 else
-    "${CC}" -std=c11 -O2 -Wall -Wextra -static -o "${ATT_OUT}" "${ATT_SRC}"
+    "${CC}" -std=c11 -O2 -Wall -Wextra -static "${PAGE16K}" -o "${ATT_OUT}" "${ATT_SRC}"
 fi
 chmod 0755 "${ATT_OUT}"
 echo "[ok] wrote ${ATT_OUT}"
@@ -259,7 +263,7 @@ echo "[info] building z2android (aarch64, API ${API}) ..."
 if [[ "${FALLBACK}" == "1" ]]; then
     "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
         -std=c11 -O2 -Wall -Wextra -c "${ANDROID_CMD_SRC}" -o "${ANDROID_CMD_OUT}.o"
-    "${SYS_LD}" -EL -static -no-pie --hash-style=gnu -z noexecstack -z max-page-size=4096 \
+    "${SYS_LD}" -EL -static -no-pie --hash-style=gnu -z noexecstack -z max-page-size=16384 \
         -o "${ANDROID_CMD_OUT}" \
         "${LIBDIR}/${API}/crtbegin_static.o" \
         "${ANDROID_CMD_OUT}.o" \
@@ -270,7 +274,7 @@ if [[ "${FALLBACK}" == "1" ]]; then
     rm -f "${ANDROID_CMD_OUT}.o"
     [[ -n "${STRIP}" ]] && "${STRIP}" "${ANDROID_CMD_OUT}" || true
 else
-    "${CC}" -std=c11 -O2 -Wall -Wextra -static -o "${ANDROID_CMD_OUT}" "${ANDROID_CMD_SRC}"
+    "${CC}" -std=c11 -O2 -Wall -Wextra -static "${PAGE16K}" -o "${ANDROID_CMD_OUT}" "${ANDROID_CMD_SRC}"
 fi
 chmod 0755 "${ANDROID_CMD_OUT}"
 echo "[ok] wrote ${ANDROID_CMD_OUT}"
