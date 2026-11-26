@@ -1698,22 +1698,32 @@ static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
 //   z2k が処理する (守りの判定を完全には再現しない。KILL は効く)
 #define NEST_MAX_INSNS 4096
 static int g_nest_lock;
+extern void z2k_restorer(void);  // 下の install_handler の rt_sigreturn の踏み台
 static long install_guest_filter(long nr, const unsigned long long *r) {
     struct sf { unsigned short code; unsigned char jt, jf; unsigned int k; };
     const struct { unsigned short len; const struct sf *filter; } *in = (const void *)r[2];
     unsigned len = in->len;
-    if (!len || len > NEST_MAX_INSNS - 8) return -EINVAL;
+    if (!len || len > NEST_MAX_INSNS - 16) return -EINVAL;
     static struct sf prog[NEST_MAX_INSNS];
     while (__atomic_exchange_n(&g_nest_lock, 1, __ATOMIC_ACQUIRE)) {}
-    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
     const unsigned ip_lo = 8 /* offsetof(seccomp_data, instruction_pointer) */, ip_hi = ip_lo + 4;
     int p = 0;
-    prog[p++] = (struct sf){ 0x20 /* LD|W|ABS */, 0, 0, ip_hi };
-    prog[p++] = (struct sf){ 0x15 /* JMP|JEQ|K */, 0, 4, (unsigned)(start >> 32) };       // 違えば [6] へ
-    prog[p++] = (struct sf){ 0x20, 0, 0, ip_lo };
-    prog[p++] = (struct sf){ 0x35 /* JMP|JGE|K */, 0, 2, (unsigned)start };               // 下なら [6] へ
-    prog[p++] = (struct sf){ 0x35, 1, 0, (unsigned)end };                                 // 上なら [6] へ
-    prog[p++] = (struct sf){ 0x06 /* RET|K */, 0, 0, 0x7fff0000u /* SECCOMP_RET_ALLOW */ };
+    // 番地が [start, end) の syscall は ALLOW。違えば 6 命令先 (次の組) へ
+#define NEST_ALLOW_RANGE(start, end) do {                                                          \
+        prog[p++] = (struct sf){ 0x20 /* LD|W|ABS */, 0, 0, ip_hi };                                \
+        prog[p++] = (struct sf){ 0x15 /* JMP|JEQ|K */, 0, 4, (unsigned)((start) >> 32) };          \
+        prog[p++] = (struct sf){ 0x20, 0, 0, ip_lo };                                               \
+        prog[p++] = (struct sf){ 0x35 /* JMP|JGE|K */, 0, 2, (unsigned)(start) };  /* 下なら次へ */ \
+        prog[p++] = (struct sf){ 0x35, 1, 0, (unsigned)(end) };                    /* 上なら次へ */ \
+        prog[p++] = (struct sf){ 0x06 /* RET|K */, 0, 0, 0x7fff0000u /* SECCOMP_RET_ALLOW */ };   \
+    } while (0)
+    NEST_ALLOW_RANGE((uintptr_t)(void *)z2_raw_svc, (uintptr_t)(void *)z2_raw_svc_end + 4);
+    // 処理役から戻る rt_sigreturn は z2k_restorer から出る (z2_raw_svc の外)。これも通さないと、
+    // rt_sigreturn を許さない守り (openssh の権限分離の子・sshd-auth など) では、z2k が受け持った
+    // syscall から戻るたびに守りに殺される — 守りを付ける prctl 自身も z2k が受けるので、付けた瞬間に死ぬ。
+    // 踏み台は rt_sigreturn しか呼ばないので、番地だけで見分けてよい
+    NEST_ALLOW_RANGE((uintptr_t)(void *)z2k_restorer, (uintptr_t)(void *)z2k_restorer + 12);
+#undef NEST_ALLOW_RANGE
     prog[p++] = (struct sf){ 0x00 /* LD|IMM */, 0, 0, 0 };                                // A を 0 に戻してから元の守りへ
     memcpy(prog + p, in->filter, len * sizeof(struct sf));
     // 目印 0 の TRAP (RET|K の SECCOMP_RET_TRAP) は Android のアプリ用フィルタの SIGSYS と区別が付かないので、
@@ -2114,8 +2124,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     r[0] = (unsigned long long)ret;
 }
 
-// rt_sigreturn の踏み台 (SA_RESTORER)。libc が無いので自前で持つ。
-extern void z2k_restorer(void);
+// rt_sigreturn の踏み台 (SA_RESTORER)。libc が無いので自前で持つ。§nest の守りの前置きはこの番地を通す
 __asm__(".text\n.globl z2k_restorer\n.hidden z2k_restorer\nz2k_restorer:\n  mov x8, #139\n  svc #0\n");
 
 static void install_handler(void) {
