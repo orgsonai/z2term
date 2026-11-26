@@ -1385,6 +1385,118 @@ static long sock_msg(long nr, unsigned long long *r) {
     return rr;
 }
 
+// ---- cgroup (§cg・1.0.272・段階 4 の L1: 見える) ------------------------------------------------
+// Android のアプリは /sys/fs/cgroup を読めない (EACCES)。rootfs のとき、置き場 <rootfs>/dev/shm/.z2k-cgroup を
+// /sys/fs/cgroup に差し込み (最初の起動で mount の表に足す)、cgroup2 のように見せる。
+//   - 置き場の中で mkdir したフォルダには制御ファイル (cgroup.procs・memory.max・pids.max・cpu.max など) を作る。
+//     rmdir は制御ファイルごと消す (本物も中のファイルは消さずに外せる)
+//   - mount -t cgroup2 は同じ置き場を差し込む (z2ns.h の mnt_mount_do)
+//   - statfs は CGROUP2_SUPER_MAGIC を返す (コンテナのランタイムが cgroup v2 かを見る)
+//   - /proc/<pid>/cgroup は "0::/" (どのプロセスも根にいる)
+// ⚠ 見えるだけ: 書いた値はファイルに残るだけで、メモリ・プロセス数・CPU の上限は効かない。cgroup.procs に
+//   書いてもプロセスは動かない (読むと書いた内容)。cgroup.subtree_control は書いたまま残る ("+memory" の形)
+#define CG_DIRNAME "/.z2k-cgroup"
+static int cg_is_in(const char *h) {  // ホストのパスが置き場 (かその中) か
+    size_t n = strlen(h), dl = sizeof(CG_DIRNAME) - 1;
+    for (size_t i = 0; i + dl <= n; i++)
+        if (!memcmp(h + i, CG_DIRNAME, dl) && (h[i + dl] == 0 || h[i + dl] == '/')) return 1;
+    return 0;
+}
+static int cg_is_root(const char *h) {
+    size_t n = strlen(h), dl = sizeof(CG_DIRNAME) - 1;
+    while (n > 1 && h[n - 1] == '/') n--;
+    return n >= dl && !memcmp(h + n - dl, CG_DIRNAME, dl);
+}
+static void cg_file(long dfd, const char *name, const char *body) {
+    long fd = z2_raw_svc(SYS_openat, dfd, (long)name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644, 0, 0);
+    if (fd < 0) return;
+    size_t n = strlen(body);
+    if (n) z2_raw_svc(SYS_write, fd, (long)body, (long)n, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+}
+#define CG_CONTROLLERS "cpuset cpu io memory hugetlb pids rdma misc\n"
+static const char *const g_cg_common[][2] = {
+    { "cgroup.procs", "" }, { "cgroup.threads", "" }, { "cgroup.subtree_control", "" }, { "cgroup.controllers", CG_CONTROLLERS },
+    { "cgroup.max.depth", "max\n" }, { "cgroup.max.descendants", "max\n" }, { "cgroup.stat", "nr_descendants 0\nnr_dying_descendants 0\n" },
+    { "cpu.stat", "usage_usec 0\nuser_usec 0\nsystem_usec 0\n" }, { "memory.stat", "anon 0\nfile 0\nkernel 0\nshmem 0\n" },
+    { "io.stat", "" }, { "cgroup.pressure", "1\n" },
+};
+static const char *const g_cg_child[][2] = {
+    { "cgroup.type", "domain\n" }, { "cgroup.events", "populated 0\nfrozen 0\n" }, { "cgroup.freeze", "0\n" }, { "cgroup.kill", "" },
+    { "memory.current", "0\n" }, { "memory.max", "max\n" }, { "memory.high", "max\n" }, { "memory.low", "0\n" }, { "memory.min", "0\n" },
+    { "memory.swap.max", "max\n" }, { "memory.swap.current", "0\n" }, { "memory.oom.group", "0\n" }, { "memory.peak", "0\n" },
+    { "memory.events", "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n" }, { "pids.current", "0\n" }, { "pids.max", "max\n" },
+    { "pids.events", "max 0\n" }, { "cpu.max", "max 100000\n" }, { "cpu.weight", "100\n" }, { "cpu.weight.nice", "0\n" },
+    { "cpuset.cpus", "" }, { "cpuset.mems", "" }, { "io.max", "" }, { "io.weight", "default 100\n" },
+};
+static void cg_populate(const char *h, int root) {
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return;
+    for (unsigned i = 0; i < sizeof(g_cg_common) / sizeof(g_cg_common[0]); i++) cg_file(d, g_cg_common[i][0], g_cg_common[i][1]);
+    if (!root) for (unsigned i = 0; i < sizeof(g_cg_child) / sizeof(g_cg_child[0]); i++) cg_file(d, g_cg_child[i][0], g_cg_child[i][1]);
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+}
+// 最初の起動: 置き場を作って /sys/fs/cgroup に差し込む (利用者が自分で差し込んでいれば何もしない)
+static void cg_init(void) {
+    if (!g_z2p.root_len) return;
+    for (int i = 0; i < g_z2p.nbinds; i++) if (streq(g_z2p.binds[i].guest, "/sys/fs/cgroup")) return;
+    char h[Z2P_MAX];
+    if (to_host("/dev/shm", 1, h) < 0) return;
+    size_t l = strlen(h);
+    if (l + sizeof(CG_DIRNAME) > sizeof(h)) return;
+    memcpy(h + l, CG_DIRNAME, sizeof(CG_DIRNAME));
+    long e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)h, 0755, 0, 0, 0);
+    if (e < 0 && e != -EEXIST) return;
+    cg_populate(h, 1);
+    z2p_add_bind(h, "/sys/fs/cgroup", 0);
+}
+static const char *cg_host(void) {  // 置き場のホストのパス (mount -t cgroup2 用。無ければ 0)
+    for (int i = 0; i < g_z2p.nbinds; i++) if (cg_is_root(g_z2p.binds[i].host)) return g_z2p.binds[i].host;
+    return 0;
+}
+// rmdir: 中が制御ファイルだけなら消してから外す
+static long cg_rmdir(const char *h) {
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return d;
+    unsigned char de[2048];
+    long n, busy = 0;
+    while ((n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0)
+        for (long off = 0; off < n;) {
+            unsigned short reclen = *(unsigned short *)(de + off + 16);
+            unsigned char type = de[off + 18];
+            const char *dn = (const char *)(de + off + 19);
+            off += reclen;
+            if (streq(dn, ".") || streq(dn, "..")) continue;
+            if (type == 4 /* DT_DIR */) busy = 1;
+        }
+    if (busy) { z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0); return -EBUSY; }  // 本物も子の cgroup があれば EBUSY
+    z2_raw_svc(SYS_lseek, d, 0, 0, 0, 0, 0);
+    while ((n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0)
+        for (long off = 0; off < n;) {
+            unsigned short reclen = *(unsigned short *)(de + off + 16);
+            const char *dn = (const char *)(de + off + 19);
+            off += reclen;
+            if (!streq(dn, ".") && !streq(dn, "..")) z2_raw_svc(SYS_unlinkat, d, (long)dn, 0, 0, 0, 0);
+        }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)h, 0x200 /* AT_REMOVEDIR */, 0, 0, 0);
+}
+// /proc/<pid>/cgroup (ホストのパス) なら "0::/" の memfd
+static long cg_proc_open(const char *h, long flags) {
+    if (!startswith(h, "/proc/")) return -ENOENT;
+    const char *q = h + 6;
+    if (startswith(q, "self/")) q += 5;
+    else if (startswith(q, "thread-self/")) q += 12;
+    else { if (*q < '0' || *q > '9') return -ENOENT; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return -ENOENT; }
+    if (startswith(q, "task/")) { q += 5; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return -ENOENT; }
+    if (!streq(q, "cgroup")) return -ENOENT;
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cgroup", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    if (mfd < 0) return mfd;
+    z2_raw_svc(SYS_write, mfd, (long)"0::/\n", 5, 0, 0, 0);
+    z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
+    return mfd;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf);
 static long fdev_open(long flags);
@@ -1496,6 +1608,14 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             int kind = proc_fake_kind(h1);
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
         }
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {  // §cg
+            long f = cg_proc_open(h1, (long)a[2]);
+            if (f != -ENOENT) { *ret = f; return 1; }
+        }
+        if (nr == SYS_unlinkat && (a[2] & 0x200) && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) && !cg_is_root(h1)) {
+            *ret = cg_rmdir(h1);  // §cg: cgroup を外す (制御ファイルごと)
+            return 1;
+        }
         if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 &&
             g_z2p.root_len && endswith_path(h1, "/etc/gdb/gdbinit")) {
             long f = gdbinit_open(h1, (long)a[2]);
@@ -1535,6 +1655,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
+        if (*ret == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1)) {  // §cg
+            if (nr == SYS_mkdirat) cg_populate(h1, 0);
+            if (nr == SYS_statfs && a[1]) *(long *)a[1] = 0x63677270;  // CGROUP2_SUPER_MAGIC (f_type)
+        }
         // readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す
         // ⚠ 呼んだ側のバッファで読むと途中で切れる (ホストのパスの方が長い。readlink は lstat の
         //   st_size か小さな既定の大きさで読み始め、足りたと思って止まる)。自分の大きなバッファで
@@ -2870,6 +2994,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             z2p_default_binds();
             for (int i = 0; i < nu; i++) z2p_add_bind(user[i].host, user[i].guest, user[i].raw);
             z2p_canon_all();
+            cg_init();     // /sys/fs/cgroup の見せかけ (§cg)。mount の表に入るよう、最初の名前空間を作る前に
             mntns_init();  // 最初の mount の名前空間 (§ns。シェルからの mount --bind などを仲間で共有する)
         }
         static char found[4096];

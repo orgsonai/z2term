@@ -600,6 +600,11 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     if (streq(type, "sysfs")) return mnt_add("/sys", tg, 1);
     if (streq(type, "devpts")) return mnt_add("/dev/pts", tg, 1);
     if (streq(type, "devtmpfs")) return mnt_add("/dev", tg, 1);
+    if (streq(type, "cgroup2") && cg_host()) {  // §cg の置き場 (z2k.c)。表の中を指すので写してから
+        char ch[sizeof(g_z2p.binds[0].host)];
+        memcpy(ch, cg_host(), strlen(cg_host()) + 1);
+        return mnt_add(ch, tg, 0);
+    }
     if (streq(type, "tmpfs") || streq(type, "ramfs") || streq(type, "mqueue") || streq(type, "cgroup") ||
         streq(type, "cgroup2") || streq(type, "binfmt_misc") || streq(type, "configfs") || streq(type, "debugfs") ||
         streq(type, "securityfs") || streq(type, "pstore") || streq(type, "bpf") || streq(type, "tracefs") ||

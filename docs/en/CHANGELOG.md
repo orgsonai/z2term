@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.272 (versionCode 970)**: With the "z2k (experimental)" execution engine, `/sys/fs/cgroup` now looks like cgroup v2. Creating a cgroup with `mkdir` gives it control files (such as `memory.max`) that can be written and read. This is appearance only: memory and process-count limits are not enforced. No change to z2root
+
 **1.0.271 (versionCode 969)**: With the "z2k (experimental)" execution engine, you can now enter the namespaces (UTS, IPC, mount and pid) of a running process afterwards, as with `nsenter -t <pid> -u -i -m -p`. The contents of `/proc/<pid>/ns/` can be read as well. No change to z2root
 
 **1.0.270 (versionCode 968)**: With the "z2k (experimental)" execution engine, capabilities (the fine-grained parts of root's privileges) now look closer to the real thing when running as root. `capsh --print` shows the full set, and what is dropped or kept with `capsh --drop=…`, `setpriv --ambient-caps …` and the like shows up accordingly in later programs and in `/proc/<pid>/status`. This changes only what is shown; the real privileges as an Android app stay the same. No change to z2root
