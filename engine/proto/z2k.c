@@ -129,6 +129,12 @@ static void mnt_carry_in(void);
 static int g_mnt_carry;
 static int mnt_shared_on(void);           // mount の名前空間の表を共有しているか (z2ns.h)
 static int mnt_is_private(void);          // 共有から外れているか ("P")
+static int g_pid_carry, g_pidc_carry;     // pid の名前空間 (z2ns.h)。起動し直しの "X"・"Y"
+static void pid_carry_flags(char *fl, size_t *n);
+static void pid_carry_in(void);
+static long pid_r_of(long v);
+static long pid_wait_arg(long p);
+static long pid_wait_ret(long w, int st);
 static int mnt_mount(unsigned long long *r);
 static int mnt_umount(unsigned long long *r);
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
@@ -246,7 +252,12 @@ static long proc_pid_of(const char *p, const char *name) {
     const char *q = p + 6;
     long v = 0;
     if (startswith(q, "self/")) { v = sc(SYS_getpid, 0, 0, 0, 0, 0, 0); q += 5; }
-    else { if (*q < '0' || *q > '9') return -1; while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0'); if (*q++ != '/') return -1; }
+    else {
+        if (*q < '0' || *q > '9') return -1;
+        while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        if (*q++ != '/') return -1;
+        if ((v = pid_r_of(v)) < 0) return -1;  // pid の名前空間の中の番号 (§ns)
+    }
     return streq(q, name) ? v : -1;
 }
 
@@ -410,6 +421,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         reexec[9 + fl] = 0;
     }
     if (!switched && mnt_shared_on()) memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // pivot_root した仲間の後
+    pid_carry_flags(reexec + 9, &fl);  // pid の名前空間 (§ns): "X"・"Y"
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
@@ -2113,6 +2125,9 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     long nr = si->si_syscall, ret;
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
+    if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_proc_open((const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && is_self_exe((const char *)r[1])) {
@@ -2139,14 +2154,22 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         return;
     }
     if (nr == SYS_wait4) {  // デバッガ側: z2k の子の exec の知らせは、読み込みが済むまで預かる (exec_hold)
+        long wp = pid_wait_arg((long)(int)r[0]);  // pid の名前空間の中の番号 (§ns)
+        if (wp == -ECHILD) { r[0] = (unsigned long long)-ECHILD; return; }
+        int lst = 0;
+        unsigned long long ust = r[1];
+        r[0] = (unsigned long long)wp;
+        if (!ust) r[1] = (unsigned long long)&lst;  // 終わったかを見るために status を受ける
         long w = z2trap_fwd6(nr, r);
+        int stv = *(int *)r[1];
+        r[1] = ust;
         if (w > 0 && r[1]) {
             int *st = (int *)r[1];
             if ((*st & 0xff) == 0x7f && ((*st >> 8) & 0xff) == 5 &&
                 ((*st >> 16) == 4 /* PTRACE_EVENT_EXEC */ || ((*st >> 16) == 0 && stopped_at_z2k_entry(w))))
-                exec_hold(w, st);
+                { exec_hold(w, st); stv = *st; }
         }
-        r[0] = (unsigned long long)w;
+        r[0] = (unsigned long long)pid_wait_ret(w, stv);
         return;
     }
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
@@ -2429,8 +2452,8 @@ static void install_filter(const char *trap_spec) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
     }
-    // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS を付けた clone・unshare だけ
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x0c020000u, 1 }, { 97 /* unshare */, 0, 0x0c020000u, 1 } };
+    // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID を付けた clone・unshare だけ
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x2c020000u, 1 }, { 97 /* unshare */, 0, 0x2c020000u, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
@@ -2633,13 +2656,14 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; }
+        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; if (*p == 'X') g_pid_carry = 1; if (*p == 'Y') g_pidc_carry = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'I' && *p != 'M' && *p != 'P') g_flags[n++] = *p;  // "u"・"U"・"I"・"M"・"P" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y') g_flags[n++] = *p;  // "u"・"U"・"I"・"M"・"P"・"X"・"Y" はこの起動だけ
         g_flags[n] = 0;
         for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
-        uts_carry_in();  // UTS・IPC の名前空間 (§ns)
+        uts_carry_in();  // UTS・IPC・pid の名前空間 (§ns)
         ipcns_carry_in();
+        pid_carry_in();
         if (g_fuse_carry) fz_carry_in();  // exec をまたいだ FUSE の fd の表
         if (!streq(argv[2], "-")) {
             size_t rl = strlen(argv[2]);

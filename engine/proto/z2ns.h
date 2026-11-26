@@ -13,7 +13,7 @@
 //   その中の alive を仲間全員が開いたまま flock の共有ロックで持ち (exec で閉じない fd NS_IPC_FD・flags の "I")、
 //   誰も持たなくなったフォルダは、次に IPC 名前空間を作るときに片付ける (本物も名前空間が消えると中身が消える)
 //
-// いまあるもの: UTS (ホスト名・ドメイン名)・IPC (SysV IPC と POSIX のキュー)・mount (バインドの表を名前空間で共有。下の節)。
+// いまあるもの: UTS (ホスト名・ドメイン名)・IPC (SysV IPC と POSIX のキュー)・mount (バインドの表を名前空間で共有)・pid (下の節)。
 // CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS を付けた unshare と、fork の形の clone (メモリを共有しない・
 // 新しいスタックを渡さない) だけ受け持つ。ほかの名前空間の指定と、スレッド・vfork の形の clone は、今までどおり
 // カーネルに任せる (EPERM)。uname・sethostname・setdomainname は、新しい UTS 名前空間に入ったプロセスにだけ
@@ -27,7 +27,8 @@
 #define CLONE_NEWNS_ 0x00020000ul
 #define CLONE_NEWUTS_ 0x04000000ul
 #define CLONE_NEWIPC_ 0x08000000ul
-#define NS_SUP_ (CLONE_NEWNS_ | CLONE_NEWUTS_ | CLONE_NEWIPC_)  // 受け持つ名前空間
+#define NS_SUP_ (CLONE_NEWNS_ | CLONE_NEWUTS_ | CLONE_NEWIPC_)  // 受け持つ名前空間 (ns_enter で入る)
+#define NS_SUP2_ (NS_SUP_ | 0x20000000ul /* CLONE_NEWPID */)    // pid も含めた、受け持つ名前空間
 #define NS_ALL_ 0x7e020080ul          // CLONE_NEWNS・NEWCGROUP・NEWUTS・NEWIPC・NEWUSER・NEWPID・NEWNET・NEWTIME (unshare)
 #define NS_CLONE_ 0x7e020000ul        // clone で使える名前空間のビット (0x80 は clone では終わりのシグナルの一部)
 
@@ -682,6 +683,637 @@ static int mnt_pivot(unsigned long long *r) {
     return 1;
 }
 
+// ---- pid の名前空間 (§ns の pid) ----
+// 名前空間ごとに「本物の pid ↔ 見せる pid」の表を 1 枚、置き場 <rootfs>/dev/shm/.z2k-pid/ns-<名前>/alive に置いて
+// MAP_SHARED で共有する (仲間全員が flock の共有ロックを持つのは mount と同じ。誰も持たなくなったら次に作るときに片付ける)。
+//   - 名前空間の中のプロセス (と、unshare -p で子をそこへ入れるプロセス) にだけ、getpid・kill・wait4 などを捕まえる
+//     フィルタを足す (pid_filter。入らないプロセスの負担は増えない。フィルタは fork・exec を越えて残る)
+//   - fork の形の clone は処理役の中で本物を呼び、子を表に足して、見せる pid を返す。vfork の形 (CLONE_VM・CLONE_VFORK)
+//     も fork にして受ける (子はメモリの写しの上で動く。⚠ posix_spawn の exec の失敗が親に伝わらない)。新しいスタックを
+//     渡されたら、子の sp をそこにする。スレッド (CLONE_THREAD) はカーネルに任せる
+//   - スレッドの番号は本物のまま見せる (主スレッドの gettid だけ見せる pid。pthread の中の番号は本物なので、tgkill の
+//     スレッドの番号は、見せる pid に当たらなければ本物として通す)
+//   - 最初に足されたプロセスが 1 (init)。init には PR_SET_CHILD_SUBREAPER を付け、親の居なくなった子を受け取らせる。
+//     init が exit_group で終わると、仲間に SIGKILL を送る (本物と同じ)
+//   - /proc: /proc/<見せる pid>/… を本物の番号へ、/proc の一覧は仲間だけを見せる番号で、/proc/self の readlink、
+//     /proc/<pid>/stat・status の中の pid の欄を読み替える
+//   - 開ける上限: 表は PIDNS_MAX 個 (いっぱいなら、居なくなったものを kill(pid, 0) で探して片付ける)
+// ⚠ まだ無いもの: 入れ子の pid 名前空間 (中からの unshare -p は EPERM)・シグナルの si_pid・SO_PEERCRED と
+//   SCM_CREDENTIALS の pid・init が SIGKILL などで終わったときの仲間の始末・setns
+#define NS_PID_FD 958                 // exec で引き継ぐ、自分の pid 名前空間の alive ("X")
+#define NS_PIDC_FD 959                // exec で引き継ぐ、子が入る pid 名前空間の alive ("Y"。unshare -p の後)
+#define NS_PID_MAGIC 0x5a32706964ul   // "Z2pid"
+#define CLONE_NEWPID_ 0x20000000ul
+#define PIDNS_MAX 4000
+#define PIDNS_MAP 65536ul
+struct pidns_ent { int real, v; };
+struct pidns { unsigned long magic; int lock; int next; int n; int init_gone; int pad[2]; struct pidns_ent e[PIDNS_MAX]; };
+_Static_assert(sizeof(struct pidns) <= PIDNS_MAP, "pid の表が大きすぎる");
+struct pidns_ref { struct pidns *t; unsigned long ino; char dir[Z2P_MAX]; };
+static struct pidns_ref g_pid;        // 自分の名前空間 (t == 0 = 最初の名前空間)
+static struct pidns_ref g_pidc;       // 子が入る名前空間 (t == 0 = 自分と同じ)
+static int g_pid_filter;              // pid_filter を入れた
+// g_pid_carry・g_pidc_carry (z2k.c): 起動し直し: "X"・"Y" で NS_PID_FD・NS_PIDC_FD を受け取った
+
+static void pid_lock(struct pidns *p) { while (__atomic_exchange_n(&p->lock, 1, __ATOMIC_ACQUIRE)) z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0); }
+static void pid_unlock(struct pidns *p) { __atomic_store_n(&p->lock, 0, __ATOMIC_RELEASE); }
+static int pid_find_real(struct pidns *p, int real) {  // ロックを持って呼ぶ。見せる pid (無ければ 0)
+    for (int i = 0; i < p->n; i++) if (p->e[i].real == real) return p->e[i].v;
+    return 0;
+}
+static int pid_find_v(struct pidns *p, int v) {  // ロックを持って呼ぶ。本物の pid (無ければ 0)
+    for (int i = 0; i < p->n; i++) if (p->e[i].v == v) return p->e[i].real;
+    return 0;
+}
+// 表に足す (すでにあればその番号)。見せる pid (いっぱいなら 0)
+static int pid_add(struct pidns *p, int real) {
+    pid_lock(p);
+    int v = pid_find_real(p, real);
+    if (!v && p->n >= PIDNS_MAX) {  // 居なくなったものを片付ける
+        int o = 0;
+        for (int i = 0; i < p->n; i++)
+            if (z2_raw_svc(SYS_kill, p->e[i].real, 0, 0, 0, 0, 0) != -ESRCH) p->e[o++] = p->e[i];
+        p->n = o;
+    }
+    if (!v && p->n < PIDNS_MAX) {
+        for (int tries = 0; tries < 65536; tries++) {  // 番号は 1 から増やす。使っているものは飛ばす
+            int c = p->next++;
+            if (p->next >= 4194304) p->next = 2;
+            if (c > 0 && !pid_find_v(p, c)) { v = c; break; }
+        }
+        if (v) { p->e[p->n].real = real; p->e[p->n].v = v; p->n++; }
+    }
+    pid_unlock(p);
+    return v;
+}
+static void pid_del(struct pidns *p, int real) {
+    pid_lock(p);
+    for (int i = 0; i < p->n; i++)
+        if (p->e[i].real == real) { p->e[i] = p->e[p->n - 1]; p->n--; break; }
+    pid_unlock(p);
+}
+static int pid_v_of(int real) {  // 自分の名前空間での番号 (外のプロセスなら 0)
+    if (!g_pid.t || real <= 0) return real;
+    pid_lock(g_pid.t);
+    int v = pid_find_real(g_pid.t, real);
+    pid_unlock(g_pid.t);
+    return v;
+}
+static int pid_is_own_thread(long tid) {
+    char p[48];
+    size_t o = put_str_raw(p, "/proc/self/task/");
+    o += put_dec(p + o, (unsigned long)tid);
+    p[o] = 0;
+    unsigned long st[16];
+    return z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)p, (long)st, 0, 0, 0) == 0;
+}
+// 引数の pid (> 0) を本物へ。名前空間の中に無ければ -ESRCH。見せる pid に当たらない本物の番号は、
+// 仲間の本物の番号か自分のスレッドならそのまま通す (pthread の中の番号・vfork の子は本物で持たれている)
+static long pid_r_of(long v) {
+    if (!g_pid.t || v <= 0) return v;
+    pid_lock(g_pid.t);
+    long r = pid_find_v(g_pid.t, (int)v);
+    if (!r && pid_find_real(g_pid.t, (int)v)) r = v;
+    pid_unlock(g_pid.t);
+    if (!r && pid_is_own_thread(v)) r = v;
+    return r ? r : -ESRCH;
+}
+static int pid_self_v(void) {  // 自分の見せる pid (表に無ければ足す)
+    int real = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    int v = pid_add(g_pid.t, real);
+    return v ? v : real;
+}
+
+// ---- 置き場 (mount の名前空間と同じ作り) ----
+static int pid_adopt(long fd, struct pidns_ref *ref) {  // fd (alive) を写す
+    char lnk[40], path[Z2P_MAX];
+    memcpy(lnk, "/proc/self/fd/", 14);
+    size_t o = 14 + put_dec(lnk + 14, (unsigned long)fd);
+    lnk[o] = 0;
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)path, sizeof(path) - 1, 0, 0);
+    if (n <= 6) return -1;
+    path[n] = 0;
+    if (!streq(path + n - 6, "/alive")) return -1;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct pidns)) return -1;
+    long a = z2_raw_svc(SYS_mmap, 0, (long)PIDNS_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (a < 0 && a > -4096) return -1;
+    struct pidns *t = (struct pidns *)a;
+    if (t->magic != NS_PID_MAGIC) { z2_raw_svc(SYS_munmap, a, (long)PIDNS_MAP, 0, 0, 0, 0); return -1; }
+    if (ref->t) z2_raw_svc(SYS_munmap, (long)ref->t, (long)PIDNS_MAP, 0, 0, 0, 0);
+    ref->t = t;
+    ref->ino = st[1];
+    memcpy(ref->dir, path, (size_t)n + 1);  // alive のパスごと覚える (開き直し用)
+    return 0;
+}
+static void pid_drop(struct pidns_ref *ref, long fd) {  // 写しと fd を手放す
+    if (ref->t) z2_raw_svc(SYS_munmap, (long)ref->t, (long)PIDNS_MAP, 0, 0, 0, 0);
+    ref->t = 0; ref->ino = 0; ref->dir[0] = 0;
+    if (fd >= 0) z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+}
+// 新しい pid 名前空間の置き場を作り、alive を fd へ置いて ref に写す
+static long pidns_new(struct pidns_ref *ref, long fd_at) {
+    char base[Z2P_MAX], tmp[Z2P_MAX], fin[Z2P_MAX];
+    long e = to_host("/dev/shm", 1, base);
+    if (e < 0) return e;
+    size_t bl = strlen(base);
+    if (bl + 80 > sizeof(base)) return -ENAMETOOLONG;
+    memcpy(base + bl, "/.z2k-pid", 10); bl += 9;
+    z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)base, 0700, 0, 0, 0);
+    ipcns_gc(base);
+    struct { long s, ns; } ts = { 0, 0 };
+    z2_raw_svc(SYS_clock_gettime, 1 /* CLOCK_MONOTONIC */, (long)&ts, 0, 0, 0, 0);
+    char nm[48];
+    size_t k = put_dec(nm, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    nm[k++] = '-';
+    k += put_dec(nm + k, (unsigned long)ts.s * 1000000000ul + (unsigned long)ts.ns);
+    nm[k] = 0;
+    memcpy(tmp, base, bl); memcpy(tmp + bl, "/tmp-", 5); memcpy(tmp + bl + 5, nm, k + 1);
+    memcpy(fin, base, bl); memcpy(fin + bl, "/ns-", 4); memcpy(fin + bl + 4, nm, k + 1);
+    if ((e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)tmp, 0700, 0, 0, 0)) < 0) return e;
+    size_t tl = strlen(tmp);
+    memcpy(tmp + tl, "/alive", 7);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)tmp, O_RDWR | O_CREAT, 0600, 0, 0);  // CLOEXEC なし
+    if (fd >= 0) {
+        struct { unsigned long magic; int lock; int next; int n; int init_gone; } h = { NS_PID_MAGIC, 0, 1, 0, 0 };
+        z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
+        if ((e = z2_raw_svc(SYS_ftruncate, fd, (long)PIDNS_MAP, 0, 0, 0, 0)) == 0 &&
+            z2_raw_svc(SYS_pwrite64, fd, (long)&h, sizeof(h), 0, 0, 0) != (long)sizeof(h)) e = -EIO;
+        if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); fd = e; z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0, 0, 0, 0); }
+    }
+    tmp[tl] = 0;
+    if (fd < 0) { z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0x200, 0, 0, 0); return fd; }
+    if ((e = z2_raw_svc(SYS_renameat, AT_FDCWD, (long)tmp, AT_FDCWD, (long)fin, 0, 0)) < 0) {
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        memcpy(tmp + tl, "/alive", 7); z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0, 0, 0, 0); tmp[tl] = 0;
+        z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0x200, 0, 0, 0);
+        return e;
+    }
+    if (fd != fd_at) {
+        e = z2_raw_svc(SYS_dup3, fd, fd_at, 0, 0, 0, 0);
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        if (e < 0) return e;
+    }
+    return pid_adopt(fd_at, ref) < 0 ? -EIO : 0;
+}
+// exec の前: fd が閉じられていたら alive を開き直す (共有ロックも持ち直す)
+static int pid_carry_ref(struct pidns_ref *ref, long fd_at) {
+    if (!ref->t) return 0;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_fstat, fd_at, (long)st, 0, 0, 0, 0) == 0 && st[1] == ref->ino) return 1;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)ref->dir, O_RDWR, 0, 0, 0);
+    if (fd < 0) return 0;
+    z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
+    if (fd != fd_at) { z2_raw_svc(SYS_dup3, fd, fd_at, 0, 0, 0, 0); z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); }
+    return 1;
+}
+static void pid_carry_flags(char *fl, size_t *n) {  // 起動し直しの flags へ "X"・"Y"
+    if (pid_carry_ref(&g_pid, NS_PID_FD)) fl[(*n)++] = 'X';
+    if (pid_carry_ref(&g_pidc, NS_PIDC_FD)) fl[(*n)++] = 'Y';
+    fl[*n] = 0;
+}
+static void pid_carry_in(void) {
+    if (g_pid_carry && pid_adopt(NS_PID_FD, &g_pid) < 0) g_pid.t = 0;
+    if (g_pidc_carry && pid_adopt(NS_PIDC_FD, &g_pidc) < 0) g_pidc.t = 0;
+    if (g_pid.t || g_pidc.t) g_pid_filter = 1;  // 前のプロセスが入れたフィルタは残っている
+}
+
+// 名前空間の中のプロセスにだけ足すフィルタ。clone はスレッドの形でないときだけ、ioctl は端末のプロセスグループだけ
+static long pid_filter(void) {
+    if (g_pid_filter) return 0;
+    static const int nrs[] = { 172 /* getpid */, 173 /* getppid */, 178 /* gettid */, 129 /* kill */, 130 /* tkill */,
+        131 /* tgkill */, 260 /* wait4 */, 95 /* waitid */, 154 /* setpgid */, 155 /* getpgid */, 156 /* getsid */,
+        157 /* setsid */, 138 /* rt_sigqueueinfo */, 240 /* rt_tgsigqueueinfo */, 434 /* pidfd_open */, 61 /* getdents64 */,
+        118, 119, 120, 121, 122, 123 /* sched_* */, 140 /* setpriority */, 141 /* getpriority */, 94 /* exit_group */ };
+    enum { N = (int)(sizeof(nrs) / sizeof(nrs[0])) };
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    if ((start >> 32) != (end >> 32)) return -EINVAL;
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), ip_hi = ip_lo + 4;
+    const uint32_t a0 = offsetof(struct seccomp_data, args), a1 = a0 + 8;
+    // [0] LD arch [1] != → ALLOW [2] LD nr [3] == clone → CL [4] == ioctl → IO [5..5+N-1] == → TRAPIP [5+N] JA ALLOW
+    // CL=6+N: LD a0 / JSET THREAD → ALLOW : TRAPIP
+    // IO=8+N: LD a1 / == TIOCGPGRP → TRAPIP / == TIOCSPGRP → TRAPIP / == TIOCGSID → TRAPIP / JA ALLOW
+    // ALLOW=13+N / TRAPIP=14+N: ip の確かめ (z2k 自身の呼び出しは通す)
+    struct sock_filter prog[24 + N];
+    const int CL = 6 + N, IO = 8 + N, ALLOW = 13 + N, TRAPIP = 14 + N;
+    int p = 0;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(ALLOW - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 220, (uint8_t)(CL - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 29, (uint8_t)(IO - p - 1), 0); p++;
+    for (int i = 0; i < N; i++) { prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(TRAPIP - p - 1), 0); p++; }
+    prog[p] = (struct sock_filter)BPF_STMT(BPF_JMP | BPF_JA, (uint32_t)(ALLOW - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0);                                       // [CL]
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x10000 /* CLONE_THREAD */, (uint8_t)(ALLOW - p - 1), (uint8_t)(TRAPIP - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1);                                       // [IO]
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x540f, (uint8_t)(TRAPIP - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x5410, (uint8_t)(TRAPIP - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x5429, (uint8_t)(TRAPIP - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_STMT(BPF_JMP | BPF_JA, (uint32_t)(ALLOW - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                                 // [ALLOW]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);                                    // [TRAPIP]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (Z2K_TAG & SECCOMP_RET_DATA));
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    if (z2_raw_svc(SYS_prctl, PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0, 0) != 0) return -EPERM;
+    long e = z2_raw_svc(SYS_prctl, PR_SET_SECCOMP, SECCOMP_MODE_FILTER, (long)&fprog, 0, 0, 0);
+    if (e < 0) return e;
+    g_pid_filter = 1;
+    return 0;
+}
+
+// unshare(CLONE_NEWPID): 自分はそのまま、次に作る子から新しい名前空間に入れる
+static long pidns_unshare(void) {
+    if (g_pid.t) return -EPERM;  // ⚠ 入れ子はまだ
+    if (!g_z2p.root_len) return -EINVAL;
+    struct pidns_ref nr;
+    nr.t = 0;
+    long e = pidns_new(&nr, NS_PIDC_FD);  // NS_PIDC_FD にあった前の分は dup3 で閉じる
+    if (e < 0) return e;
+    if (g_pidc.t) z2_raw_svc(SYS_munmap, (long)g_pidc.t, (long)PIDNS_MAP, 0, 0, 0, 0);
+    g_pidc = nr;
+    return pid_filter();
+}
+
+// fork の形の clone を、pid の名前空間に合わせて受ける (ns_handle の clone から)。r[0] に答え。
+// 子は処理役の写しの上で目を覚まし、名前空間に入ってから子として戻る。fl は受け持つ名前空間のビットを含む
+static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(unsigned long)) {
+    struct pidns_ref nn;  // CLONE_NEWPID: 子が init になる新しい名前空間
+    nn.t = 0;
+    long nfd = -1;
+    if (fl & CLONE_NEWPID_) {
+        if (g_pid.t) { r[0] = (unsigned long long)-EPERM; return; }  // ⚠ 入れ子はまだ
+        long tmpfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/", O_RDONLY | O_CLOEXEC, 0, 0, 0);  // 空いた番号を 1 つ取る
+        if (tmpfd < 0) { r[0] = (unsigned long long)tmpfd; return; }
+        nfd = z2_raw_svc(SYS_fcntl, tmpfd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
+        z2_raw_svc(SYS_close, tmpfd, 0, 0, 0, 0, 0);
+        if (nfd < 0) { r[0] = (unsigned long long)nfd; return; }
+        long e = pidns_new(&nn, nfd);
+        if (e < 0) { z2_raw_svc(SYS_close, nfd, 0, 0, 0, 0, 0); r[0] = (unsigned long long)e; return; }
+        z2_raw_svc(SYS_fcntl, nfd, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */, 0, 0, 0);  // 親では exec で閉じる
+    }
+    struct pidns *tgt = nn.t ? nn.t : g_pidc.t ? g_pidc.t : g_pid.t;  // 子が入る名前空間
+    unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
+    long c = z2_raw_svc(220, (long)kfl, 0, (long)r[2], (long)r[3], (long)r[4], 0);
+    if (c == 0) {  // 子
+        if (r[1]) r[31] = r[1];  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
+        if (nn.t) {
+            z2_raw_svc(SYS_dup3, nfd, NS_PID_FD, 0, 0, 0, 0);
+            z2_raw_svc(SYS_close, nfd, 0, 0, 0, 0, 0);
+            g_pid = nn;
+        } else if (g_pidc.t) {
+            z2_raw_svc(SYS_dup3, NS_PIDC_FD, NS_PID_FD, 0, 0, 0, 0);
+            z2_raw_svc(SYS_close, NS_PIDC_FD, 0, 0, 0, 0, 0);
+            if (g_pid.t) z2_raw_svc(SYS_munmap, (long)g_pid.t, (long)PIDNS_MAP, 0, 0, 0, 0);
+            g_pid = g_pidc;
+            g_pidc.t = 0; g_pidc.ino = 0; g_pidc.dir[0] = 0;
+        }
+        if (g_pid.t) {
+            if (pid_filter() < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);
+            if (pid_self_v() == 1) z2_raw_svc(SYS_prctl, 36 /* PR_SET_CHILD_SUBREAPER */, 1, 0, 0, 0, 0);
+        }
+        if (enter(fl & ~CLONE_NEWPID_) < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);
+        r[0] = 0;
+        return;
+    }
+    long ret = c;
+    if (c > 0 && tgt) {
+        int v = pid_add(tgt, (int)c);
+        if (tgt == g_pid.t && v) ret = v;  // 同じ名前空間の子は見せる pid で (外から見る親には本物)
+    }
+    if (nn.t) pid_drop(&nn, nfd);
+    r[0] = (unsigned long long)ret;
+}
+
+// 終わった子を表から外す (wait4 の status)
+static int pid_status_reaped(int st) { return (st & 0x7f) != 0x7f && st != 0xffff; }  // 止まった・再開した、でなければ
+
+// /proc/<pid>/stat・status の中の pid の欄を読み替えた memfd を作る (h はホストのパス・real はそのプロセスの本物の pid)
+static long pid_proc_rewrite(const char *h, int status, long flags) {
+    // status は root の見せかけの Uid・Gid・Cap (z2k.c の proc_fake_open。ps はこれで自分のプロセスを選ぶ) を重ねてから
+    long fd = status && g_fakeroot ? proc_fake_open(h, 1, O_CLOEXEC) : z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;
+    char in[4096], out[4400];
+    long n = 0, k;
+    while (n < (long)sizeof(in) - 1 && (k = z2_raw_svc(SYS_read, fd, (long)(in + n), (long)sizeof(in) - 1 - n, 0, 0, 0)) > 0) n += k;
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (n < 0) return n;
+    in[n] = 0;
+    size_t o = 0;
+    if (!status) {  // "pid (comm) S ppid pgrp session tty tpgid ..."
+        const char *rp = 0;
+        for (const char *q = in; *q; q++) if (*q == ')') rp = q;
+        if (!rp) return -EIO;
+        long v = 0; const char *q = in;
+        while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        o += put_dec(out, (unsigned long)pid_v_of((int)v));
+        size_t ml = (size_t)(rp + 1 - q);
+        memcpy(out + o, q, ml); o += ml;
+        q = rp + 1;
+        for (int field = 0; *q && o < sizeof(out) - 32; field++) {  // field 0 = state
+            if (*q == ' ') q++;
+            const char *s = q;
+            while (*q && *q != ' ') q++;
+            out[o++] = ' ';
+            if (field == 1 || field == 2 || field == 3 || field == 5) {  // ppid pgrp session tpgid
+                long x = 0; int neg = 0; const char *t = s;
+                if (*t == '-') { neg = 1; t++; }
+                while (t < q && *t >= '0' && *t <= '9') x = x * 10 + (*t++ - '0');
+                if (neg) { memcpy(out + o, s, (size_t)(q - s)); o += (size_t)(q - s); }
+                else o += put_dec(out + o, (unsigned long)pid_v_of((int)x));
+            } else { memcpy(out + o, s, (size_t)(q - s)); o += (size_t)(q - s); }
+        }
+    } else {  // "Tgid:\t…" "Pid:\t…" "PPid:\t…" "NStgid:\t…" "NSpid:\t…" "NSpgid:\t…" "NSsid:\t…"
+        const char *q = in;
+        while (*q && o < sizeof(out) - 64) {
+            const char *e = q;
+            while (*e && *e != '\n') e++;
+            static const char *const keys[] = { "Tgid:", "Pid:", "PPid:", "NStgid:", "NSpid:", "NSpgid:", "NSsid:" };
+            int hit = -1;
+            for (int i = 0; i < 7; i++) if (startswith(q, keys[i])) { hit = i; break; }
+            if (hit >= 0) {
+                size_t kl = strlen(keys[hit]);
+                memcpy(out + o, q, kl); o += kl;
+                out[o++] = '\t';
+                const char *t = q + kl;
+                while (t < e && (*t == '\t' || *t == ' ')) t++;
+                const char *last = t;  // NS* は外から順に並ぶので、最後 (いちばん内側) の値を読む
+                for (const char *u = t; u < e; u++) if (*u == '\t' || *u == ' ') last = u + 1;
+                long x = 0;
+                for (const char *u = hit >= 3 ? last : t; u < e && *u >= '0' && *u <= '9'; u++) x = x * 10 + (*u - '0');
+                o += put_dec(out + o, (unsigned long)pid_v_of((int)x));
+            } else { memcpy(out + o, q, (size_t)(e - q)); o += (size_t)(e - q); }
+            if (*e == '\n') { out[o++] = '\n'; e++; }
+            q = e;
+        }
+    }
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    if (mfd >= 0 && (z2_raw_svc(SYS_write, mfd, (long)out, (long)o, 0, 0, 0) != (long)o ||
+                     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0) < 0)) {
+        z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
+        mfd = -EIO;
+    }
+    return mfd;
+}
+// /proc/<pid>/… の pid の部分を読む (p は "/proc/" の後)。self・thread-self は自分。数でなければ 0
+static long pid_proc_num(const char **p) {
+    const char *q = *p;
+    long v = 0;
+    if (startswith(q, "self") && (q[4] == '/' || !q[4])) { *p = q + 4; return z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0); }
+    if (*q < '0' || *q > '9') return 0;
+    while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+    if (*q && *q != '/') return 0;
+    *p = q;
+    v = pid_r_of(v);
+    return v > 0 ? v : -1;  // -1 = 名前空間の外
+}
+// 開く /proc/<pid>/stat・status (dirfd からの相対パスも。ps は /proc/<pid> を開いてから "stat" を読む)。受け持ったら 1
+static int pid_proc_open(long dirfd, const char *path, long flags, long *ret) {
+    if (!g_pid.t || (flags & O_ACCMODE) != O_RDONLY) return 0;
+    char h[Z2P_MAX], g[Z2P_MAX];
+    if (path[0] == '/' && !startswith(path, "/proc/")) return 0;
+    if (z2p_resolve_at2(dirfd, path, 1, h, g) < 0 || !startswith(g, "/proc/") || !startswith(h, "/proc/")) return 0;
+    const char *q = g + 6;
+    long real = pid_proc_num(&q);
+    if (real == 0) return 0;
+    if (real < 0) { *ret = -ENOENT; return 1; }
+    if (startswith(q, "/task/")) {  // /proc/<pid>/task/<tid>/…
+        const char *t = q + 6;
+        while (*t >= '0' && *t <= '9') t++;
+        q = t;
+    }
+    int status = streq(q, "/status");
+    if (!status && !streq(q, "/stat")) return 0;
+    *ret = pid_proc_rewrite(h, status, flags);
+    return 1;
+}
+// 読み替えた後のホストのパスの /proc/<見せる pid>/… を本物の番号へ (z2path.h の z2p_resolve の最後)
+static void pidns_fix_host(char *host) {
+    if (!g_pid.t || !startswith(host, "/proc/")) return;
+    const char *q = host + 6;
+    if (*q < '0' || *q > '9') return;
+    const char *s = q;
+    long real = pid_proc_num(&q);
+    if (real == 0) return;
+    char tmp[Z2P_MAX];
+    size_t o = put_str_raw(tmp, "/proc/");
+    o += put_dec(tmp + o, (unsigned long)(real > 0 ? real : 0));  // 外のプロセスは無いことに (/proc/0)
+    size_t rl = strlen(q);
+    if (o + rl + 1 > sizeof(tmp)) return;
+    memcpy(tmp + o, q, rl + 1);
+    (void)s;
+    memcpy(host, tmp, o + rl + 1);
+}
+// readlink /proc/self・/proc/thread-self。受け持ったら 1
+static int pid_readlink(const char *p, char *buf, size_t cap, long *ret) {
+    if (!g_pid.t || !p) return 0;
+    int th = streq(p, "/proc/thread-self");
+    if (!th && !streq(p, "/proc/self")) return 0;
+    char out[48];
+    size_t o = put_dec(out, (unsigned long)pid_self_v());
+    if (th) {
+        long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+        o += put_str_raw(out + o, "/task/");
+        o += put_dec(out + o, (unsigned long)(tid == pid ? pid_self_v() : tid));
+    }
+    size_t n = o < cap ? o : cap;
+    memcpy(buf, out, n);
+    *ret = (long)n;
+    return 1;
+}
+// /proc の一覧: 仲間だけを見せる番号で (書き換えた後の長さ)
+static long pid_dents(long fd, unsigned char *buf, long n) {
+    char lnk[40], path[16];
+    memcpy(lnk, "/proc/self/fd/", 14);
+    size_t lo = 14 + put_dec(lnk + 14, (unsigned long)fd);
+    lnk[lo] = 0;
+    long pl = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)path, sizeof(path) - 1, 0, 0);
+    if (pl != 5 || memcmp(path, "/proc", 5)) return n;
+    long out = 0;
+    for (long off = 0; off < n;) {
+        unsigned short reclen = *(unsigned short *)(buf + off + 16);
+        char *dn = (char *)(buf + off + 19);
+        long keep = 1;
+        if (*dn >= '1' && *dn <= '9') {
+            long v = 0; const char *q = dn;
+            while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+            if (!*q) {
+                int pv = pid_v_of((int)v);
+                char d[24];
+                size_t dl = pv ? put_dec(d, (unsigned long)pv) : 0;
+                if (!pv || dl > strlen(dn)) keep = 0;
+                else { memcpy(dn, d, dl); dn[dl] = 0; }
+            }
+        }
+        if (keep) { if (out != off) memmove(buf + out, buf + off, reclen); out += reclen; }
+        off += reclen;
+    }
+    if (out == 0 && n > 0) return -EAGAIN;  // 全部隠れた: 呼んだ側が続きを読み直す
+    return out;
+}
+
+// pid の名前空間に関わる syscall。受け持ったら 1 (r[0] に答え)。引数だけ読み替えて、続きを呼んだ側に任せるときは 0
+static int pid_handle(long nr, unsigned long long *r) {
+    if (!g_pid.t) return 0;  // 最初の名前空間 (unshare -p した親など) は本物のまま
+    switch (nr) {
+    case 172: r[0] = (unsigned long long)pid_self_v(); return 1;  // getpid
+    case 178: {  // gettid: 主スレッドだけ見せる pid
+        long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+        r[0] = (unsigned long long)(tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) ? pid_self_v() : tid);
+        return 1;
+    }
+    case 173: {  // getppid: 外の親なら 0 (本物の init の親と同じ)
+        long pp = z2_raw_svc(SYS_getppid, 0, 0, 0, 0, 0, 0);
+        r[0] = (unsigned long long)pid_v_of((int)pp);
+        return 1;
+    }
+    case 94:  // exit_group: init が終わると仲間も終わる
+        if (pid_v_of((int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) == 1) {
+            struct pidns *t = g_pid.t;
+            int self = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+            pid_lock(t);
+            t->init_gone = 1;
+            for (int i = 0; i < t->n; i++) if (t->e[i].real != self) z2_raw_svc(SYS_kill, t->e[i].real, 9, 0, 0, 0, 0);
+            pid_unlock(t);
+        }
+        return 0;
+    case 129: {  // kill(pid, sig)
+        long p = (long)(int)r[0];
+        if (p == -1) {  // 仲間全員 (init と自分は除く)
+            struct pidns *t = g_pid.t;
+            int self = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), sent = 0;
+            long last = -ESRCH;
+            pid_lock(t);
+            for (int i = 0; i < t->n; i++) {
+                if (t->e[i].v == 1 || t->e[i].real == self) continue;
+                long e = z2_raw_svc(SYS_kill, t->e[i].real, (long)r[1], 0, 0, 0, 0);
+                if (e == 0) sent = 1; else if (e != -ESRCH) last = e;
+            }
+            pid_unlock(t);
+            r[0] = (unsigned long long)(sent ? 0 : last);
+            return 1;
+        }
+        long q = pid_r_of(p < -1 ? -p : p);
+        if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+        r[0] = (unsigned long long)(p < -1 ? -q : q);
+        return 0;  // 本物を呼ぶ (root の見せかけの EPERM → ESRCH も)
+    }
+    case 130: case 138: case 434: case 118: case 119: case 120: case 121: case 122: case 123: {
+        // tkill(tid)・rt_sigqueueinfo(tgid)・pidfd_open(pid)・sched_*(pid): 1 番目の引数 (0 = 自分)
+        long p = (long)(int)r[0];
+        if (p <= 0) return 0;
+        long q = pid_r_of(p);
+        if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+        r[0] = (unsigned long long)q;
+        return 0;
+    }
+    case 131: case 240: {  // tgkill(tgid, tid)・rt_tgsigqueueinfo
+        long tg = (long)(int)r[0], tid = (long)(int)r[1];
+        long q = tg > 0 ? pid_r_of(tg) : tg;
+        if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+        if (tid > 0) {
+            if (tid == tg) tid = q;  // 主スレッド
+            else { long t2 = pid_r_of(tid); if (t2 > 0) tid = t2; }  // 見せる pid でなければ本物のスレッドの番号のまま
+        }
+        r[0] = (unsigned long long)q; r[1] = (unsigned long long)tid;
+        return 0;
+    }
+    case 140: case 141: {  // set/getpriority(which, who): PRIO_PROCESS (0)・PRIO_PGRP (1)
+        long w = (long)(int)r[1];
+        if ((r[0] == 0 || r[0] == 1) && w > 0) {
+            long q = pid_r_of(w);
+            if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+            r[1] = (unsigned long long)q;
+        }
+        return 0;
+    }
+    case 154: {  // setpgid(pid, pgid)
+        long p = (long)(int)r[0], g = (long)(int)r[1];
+        if (p > 0 && (p = pid_r_of(p)) < 0) { r[0] = (unsigned long long)p; return 1; }
+        if (g > 0 && (g = pid_r_of(g)) < 0) { r[0] = (unsigned long long)-EPERM; return 1; }
+        r[0] = (unsigned long long)z2_raw_svc(154, p, g, 0, 0, 0, 0);
+        return 1;
+    }
+    case 155: case 156: {  // getpgid(pid)・getsid(pid): 答えも見せる番号 (外のグループなら 0)
+        long p = (long)(int)r[0];
+        if (p > 0 && (p = pid_r_of(p)) < 0) { r[0] = (unsigned long long)p; return 1; }
+        long e = z2_raw_svc(nr, p, 0, 0, 0, 0, 0);
+        r[0] = (unsigned long long)(e > 0 ? pid_v_of((int)e) : e);
+        return 1;
+    }
+    case 157: {  // setsid: 新しいセッションの番号は自分の pid
+        long e = z2_raw_svc(157, 0, 0, 0, 0, 0, 0);
+        r[0] = (unsigned long long)(e > 0 ? pid_v_of((int)e) : e);
+        return 1;
+    }
+    case 29: {  // ioctl: TIOCGPGRP・TIOCSPGRP・TIOCGSID (フィルタでこれだけ)
+        int x = 0;
+        if (!r[2]) { r[0] = (unsigned long long)-EFAULT; return 1; }
+        if (r[1] == 0x5410) {
+            long q = pid_r_of(*(int *)r[2]);
+            if (q < 0) { r[0] = (unsigned long long)-EPERM; return 1; }
+            x = (int)q;
+            r[0] = (unsigned long long)z2_raw_svc(SYS_ioctl, (long)r[0], 0x5410, (long)&x, 0, 0, 0);
+            return 1;
+        }
+        long e = z2_raw_svc(SYS_ioctl, (long)r[0], (long)r[1], (long)&x, 0, 0, 0);
+        if (e == 0) *(int *)r[2] = pid_v_of(x);
+        r[0] = (unsigned long long)e;
+        return 1;
+    }
+    case 95: {  // waitid(idtype, id, infop, options, rusage)
+        long id = (long)(int)r[1];
+        if ((r[0] == 1 /* P_PID */ || r[0] == 2 /* P_PGID */) && id > 0) {
+            long q = pid_r_of(id);
+            if (q < 0) { r[0] = (unsigned long long)-ECHILD; return 1; }
+            id = q;
+        }
+        unsigned char si[128];
+        unsigned char *ip = r[2] ? (unsigned char *)r[2] : si;
+        long e = z2_raw_svc(95, (long)r[0], id, (long)ip, (long)r[3], (long)r[4], 0);
+        if (e == 0) {
+            int *spid = (int *)(ip + 16), code = *(int *)(ip + 8);
+            int real = *spid;
+            if (real > 0) {
+                int v = pid_v_of(real);
+                if (v) *spid = v;
+                if ((r[3] & 4 /* WEXITED */) && !(r[3] & 0x01000000 /* WNOWAIT */) && code >= 1 && code <= 3) pid_del(g_pid.t, real);
+            }
+        }
+        r[0] = (unsigned long long)e;
+        return 1;
+    }
+    case 61: {  // getdents64(fd, buf, n): /proc の一覧だけ書き換える
+        for (;;) {
+            long e = z2_raw_svc(SYS_getdents64, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
+            if (e <= 0) { r[0] = (unsigned long long)e; return 1; }
+            long m = pid_dents((long)(int)r[0], (unsigned char *)r[1], e);
+            if (m != -EAGAIN) { r[0] = (unsigned long long)m; return 1; }
+        }
+    }
+    }
+    return 0;
+}
+// wait4 の引数の pid (z2k.c の wait4 の処理から)。名前空間の外の子なら -ECHILD
+static long pid_wait_arg(long p) {
+    if (!g_pid.t || p == -1 || p == 0) return p;
+    long q = pid_r_of(p < -1 ? -p : p);
+    if (q < 0) return -ECHILD;
+    return p < -1 ? -q : q;
+}
+// wait4 の答え (本物の pid) を見せる番号に。終わった子は表から外す
+static long pid_wait_ret(long w, int st) {
+    if (!g_pid.t || w <= 0) return w;
+    int v = pid_v_of((int)w);
+    if (pid_status_reaped(st)) pid_del(g_pid.t, (int)w);
+    return v ? v : w;
+}
+
 // 頼まれた名前空間に入る (unshare と clone の子)
 static long mntns_new(void);
 static long ns_enter(unsigned long fl) {
@@ -695,20 +1327,30 @@ static long ns_enter(unsigned long fl) {
 // 名前空間の syscall。受け持ったら 1 (r[0] に答え)
 static int ns_handle(long nr, unsigned long long *r) {
     switch (nr) {
-    case 97: {  // unshare(flags): CLONE_NEWUTS・CLONE_NEWIPC を付けたときだけ捕まえている
+    case 97: {  // unshare(flags): 受け持つ名前空間のビットを付けたときだけ捕まえている
         unsigned long fl = r[0];
-        if (!(fl & NS_SUP_) || (fl & NS_ALL_ & ~NS_SUP_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
+        if (!(fl & NS_SUP2_) || (fl & NS_ALL_ & ~NS_SUP2_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
         if (!ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
-        if (fl & ~NS_SUP_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
-            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP_), 0, 0, 0, 0, 0);
+        if ((fl & CLONE_NEWPID_) && g_pid.t) { r[0] = (unsigned long long)-EPERM; return 1; }  // ⚠ pid の入れ子はまだ
+        if (fl & ~NS_SUP2_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
+            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP2_), 0, 0, 0, 0, 0);
             if (e < 0) { r[0] = (unsigned long long)e; return 1; }
         }
-        r[0] = (unsigned long long)ns_enter(fl);
+        long e = ns_enter(fl);
+        if (e == 0 && (fl & CLONE_NEWPID_)) e = pidns_unshare();  // 自分はそのまま、次の子から
+        r[0] = (unsigned long long)e;
         return 1;
     }
-    case 220: {  // clone(flags, stack, ptid, tls, ctid): CLONE_NEWUTS・CLONE_NEWIPC を付けたときだけ捕まえている
+    case 220: {  // clone(flags, stack, ptid, tls, ctid): 名前空間のビットを付けたとき・pid の名前空間の中のスレッドでない形
         unsigned long fl = r[0];
-        if (!(fl & NS_SUP_) || (fl & NS_CLONE_ & ~NS_SUP_)) return 0;  // まだ無い名前空間もある
+        int pidwork = g_pid.t || g_pidc.t || (fl & CLONE_NEWPID_);
+        if (fl & NS_CLONE_ & ~NS_SUP2_) return 0;  // まだ無い名前空間もある
+        if (pidwork && !(fl & 0x10000ul /* CLONE_THREAD */)) {  // pid の名前空間: vfork の形も fork にして受ける
+            if ((fl & NS_SUP2_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
+            pid_clone(fl, r, ns_enter);
+            return 1;
+        }
+        if (!(fl & NS_SUP_)) return 0;
         // 処理役の中で clone を呼ぶので、子は処理役の写しの上で目を覚ます。メモリを共有する形 (スレッド・vfork)
         // や新しいスタックでは、処理役のフレームを親と取り合うので受けない (カーネルに任せて EPERM)
         if ((fl & (0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */ | 0x10000ul /* CLONE_THREAD */)) || r[1]) return 0;
@@ -770,7 +1412,7 @@ static int ns_proc_open(const char *h, long flags, long *ret) {
 
 // readlink("/proc/self/ns/uts")・ipc の答え (新しい名前空間のとき)。受け持ったら長さ
 static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
-    if ((!g_uts && !g_ipcns_dir[0] && !g_mnt_dir[0]) || !p) return 0;
+    if ((!g_uts && !g_ipcns_dir[0] && !g_mnt_dir[0] && !g_pid.t && !g_pidc.t) || !p) return 0;
     const char *tail = 0;
     if (startswith(p, "/proc/self/ns/")) tail = p + 14;
     else if (startswith(p, "/proc/thread-self/ns/")) tail = p + 21;
@@ -785,6 +1427,8 @@ static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
     if (streq(tail, "uts") && g_uts) ino = g_uts_ino;
     else if (streq(tail, "ipc") && g_ipcns_dir[0]) ino = g_ipcns_ino;
     else if (streq(tail, "mnt") && g_mnt_dir[0]) ino = g_mnt_ino;
+    else if (streq(tail, "pid") && (g_pid.t || g_pidc.t)) ino = g_pid.t ? g_pid.ino : 4026531836ul;  // 最初の名前空間は本物の決まった番号
+    else if (streq(tail, "pid_for_children") && (g_pidc.t || g_pid.t)) ino = g_pidc.t ? g_pidc.ino : g_pid.ino;
     else return 0;
     char out[40];
     size_t o = 0;

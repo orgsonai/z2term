@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.269 (versionCode 967)**: With the "z2k (experimental)" execution engine, pid namespaces can now be used. Inside `unshare -pf --mount-proc`, the first process is number 1, and `ps`, `kill`, `wait` and `/proc` see only the processes inside, under their inside numbers. Job control (`fg` and so on) works with the inside numbers too. When number 1 inside ends, the other processes inside end as well. Running `unshare -p` again from inside a namespace is not possible yet. No change to z2root
+
 **1.0.268 (versionCode 966)**: With the "z2k (experimental)" execution engine, mount namespaces can now be used. Inside `unshare -m`, `mount --bind`, `mount -t tmpfs`, `mount -t proc`, `umount` and `pivot_root` work without affecting the outside. Processes in the same namespace see each other's mounts at once. A root shell can use `mount --bind` from the start (it affects that tab only). overlay is not available yet. No change to z2root
 
 **1.0.267 (versionCode 965)**: With the "z2k (experimental)" execution engine, IPC namespaces can now be used. SysV IPC (shared memory, semaphores and messages) and POSIX message queues inside `unshare -i`, or inside a process created with CLONE_NEWIPC, are separate from those outside. The contents of a namespace are cleaned up once it is no longer used. No change to z2root

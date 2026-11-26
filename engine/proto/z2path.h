@@ -188,6 +188,7 @@ static long z2p_guest_fd_path(long fd, char *g) {
 // FUSE のマウント先 (z2fuse.h)。z2p_fuse_stop の間だけ、たどり終えた部分がマウント先と同じなら止まって 1 を返す
 static int z2p_fuse_stop;
 static int z2p_mount_check(const char *g);
+static void pidns_fix_host(char *host);  // pid の名前空間の /proc/<番号> (z2ns.h)
 
 // ゲストのパス (絶対、または base からの相対) を正規化してホストのパスにする。
 //   base: 相対パスの基準のゲストのパス (絶対)。follow_last: 最後の部分がリンクならたどる
@@ -276,6 +277,7 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
     if (guest_out) memcpy(guest_out, g, gl + 1);
     long e = z2p_map(g, host);
     if (e < 0) return e;
+    pidns_fix_host(host);
     if (trailing_slash) { size_t hl = strlen(host); if (hl + 2 <= Z2P_MAX && host[hl - 1] != '/') { host[hl] = '/'; host[hl + 1] = 0; } }
     return 0;
 }
