@@ -18,8 +18,8 @@
 // mmap: fz_mmap (memfd に読み込んで本物を写す。書き込みのできる MAP_SHARED は ENODEV)
 // 実行: fz_exec_file (中身を memfd に読み込み、/proc/self/fd/N を z2k が読み込む)
 // 読み書きの位置: memfd 自身の位置 (fz_getoff・fz_setoff。fork・dup・exec で本物と同じく共有)
-// ⚠ まだ無いもの: xattr・ファイルのロック (受けたことにする)。開いたプロセス (pid) だけが RELEASE を送る
-//   (開いたプロセスが先に閉じると、まだ書いている子 (裏で動かしたものなど) の fh が無くなる)
+// RELEASE: fork・dup・exec で分けた全部の fd が閉じたときに 1 回 (証人のパイプ。fz_wit_last)
+// ⚠ まだ無いもの: xattr・ファイルのロック (受けたことにする)
 
 #define FUSE_DEV_LO 780
 #define FUSE_DEV_HI 800
@@ -613,7 +613,7 @@ static long fz_umask(void) {
 }
 
 // ---- 使う側: 開いたファイル ----
-struct fz_of { int used, refs, mi, isdir, owner, pad; long flags; uint64_t node, fh, off, ino; char path[512]; };  // off は使わない (1.0.254 から位置は memfd の位置。exec で渡す表の形を変えないため残す)
+struct fz_of { int used, refs, mi, isdir, owner, pad; long flags; uint64_t node, fh, off, ino; char path[512]; };  // off は証人のパイプの番号 (fz_wit_new。1.0.253 までは位置。exec で渡す表の形を変えないため名前はそのまま)
 static struct fz_of g_fof[FUSE_MAXOF];
 static short g_fdmap[FUSE_FD_HI - FUSE_FD_LO];       // 範囲の中の fd → 開いたファイル +1 (0 = 無し)
 static struct { int fd; short of; } g_fdyn[32];       // 範囲の外へ移された fd
@@ -732,17 +732,74 @@ static void fz_unmap_fd(long fd) {
     if (fd >= FUSE_FD_LO && fd < FUSE_FD_HI) { if (g_fdmap[fd - FUSE_FD_LO]) { g_fdmap[fd - FUSE_FD_LO] = 0; g_fz_nfds--; } }
     else for (int i = 0; i < 32; i++) if (g_fdyn[i].of && g_fdyn[i].fd == fd) { g_fdyn[i].of = 0; g_fz_nfds--; }
 }
-// 開いたファイルを手放す (最後の fd を閉じたとき)。開いたプロセスだけが RELEASE を送る
+// ---- 最後まで持つプロセスを見分ける「証人」のパイプ ----
+// 本物のカーネルは、fork・dup・exec で分けた全部の fd が閉じたときに 1 回だけ RELEASE を送る。z2k はプロセスごとに
+// 表を持つので、開いたファイルごとにパイプを 1 本作り、読み口と書き口を見えない番号 (980 以上) に置いて一緒に渡す。
+// 手放すプロセスは書き口を閉じてから読み口を調べ、書き口がどこにも残っていなければ (POLLHUP) 最後。同時に最後に
+// なっても、中に入れた 1 バイトを読めた 1 つだけが送る。番号は fz_of の off に入れる (下 32 bit = 読み口 + 1、
+// 上 = 書き口 + 1。0 なら証人が無く、前と同じく開いたプロセスが送る)。exec をまたぐのは渡す表に載るものだけ
+static void fz_wit_new(struct fz_of *o) {
+    int p[2];
+    o->off = 0;
+    if (z2_raw_svc(SYS_pipe2, (long)p, O_NONBLOCK | O_CLOEXEC, 0, 0, 0, 0) < 0) return;
+    long r = z2_raw_svc(SYS_fcntl, p[0], 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
+    long w = z2_raw_svc(SYS_fcntl, p[1], 1030, 980, 0, 0, 0);
+    z2_raw_svc(SYS_close, p[0], 0, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, p[1], 0, 0, 0, 0, 0);
+    if (r < 0 || w < 0) {
+        if (r >= 0) z2_raw_svc(SYS_close, r, 0, 0, 0, 0, 0);
+        if (w >= 0) z2_raw_svc(SYS_close, w, 0, 0, 0, 0, 0);
+        return;
+    }
+    char t = 1;
+    z2_raw_svc(SYS_write, w, (long)&t, 1, 0, 0, 0);
+    o->off = (uint64_t)(r + 1) | ((uint64_t)(w + 1) << 32);
+}
+// 証人の 2 つの番号がまだ同じパイプか (プログラムが閉じて別のものに使っていないか)
+static int fz_wit_ok(const struct fz_of *o, long *r, long *w) {
+    if (!o->off) return 0;
+    *r = (long)(uint32_t)o->off - 1; *w = (long)(o->off >> 32) - 1;
+    unsigned long a[16], b[16];
+    if (z2_raw_svc(SYS_fstat, *r, (long)a, 0, 0, 0, 0) < 0 || z2_raw_svc(SYS_fstat, *w, (long)b, 0, 0, 0, 0) < 0) return 0;
+    return ((uint32_t)a[2] & 0170000) == 0010000 && a[1] == b[1] && a[0] == b[0];
+}
+// exec の前後で証人を渡す (cloexec = 0) か閉じさせる (1)
+static void fz_wit_cloexec(const struct fz_of *o, int cloexec) {
+    long r, w;
+    if (!fz_wit_ok(o, &r, &w)) return;
+    z2_raw_svc(SYS_fcntl, r, 2 /* F_SETFD */, cloexec, 0, 0, 0);
+    z2_raw_svc(SYS_fcntl, w, 2, cloexec, 0, 0, 0);
+}
+// このプロセスの分を手放す。ほかのプロセスに 1 つも残っていなければ 1
+static int fz_wit_last(struct fz_of *o) {
+    long r, w;
+    if (!o->off) return o->owner == (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);  // 証人が作れなかった
+    if (!fz_wit_ok(o, &r, &w)) { o->off = 0; return 0; }  // プログラムが閉じた (close_range など): 残りの持ち主が最後を見分ける
+    z2_raw_svc(SYS_close, w, 0, 0, 0, 0, 0);
+    struct { int fd; short ev, rev; } pf = { (int)r, 1 /* POLLIN */, 0 };
+    struct { long s, ns; } ts = { 0, 0 };
+    int last = 0;
+    if (z2_raw_svc(SYS_ppoll, (long)&pf, 1, (long)&ts, 0, 0, 0) > 0 && (pf.rev & 16 /* POLLHUP */)) {
+        char c;
+        last = z2_raw_svc(SYS_read, r, (long)&c, 1, 0, 0, 0) == 1;
+    }
+    z2_raw_svc(SYS_close, r, 0, 0, 0, 0, 0);
+    o->off = 0;
+    return last;
+}
+// 開いたファイルを手放す (このプロセスの最後の fd を閉じたとき)。どのプロセスにも残っていなければ RELEASE を送る
 static void fz_release(int of) {
     struct fz_of *o = &g_fof[of];
     if (--o->refs > 0) return;
-    if (o->owner == (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) && !(o->flags & 010000000 /* O_PATH */)) {
-        struct { uint64_t fh; uint32_t a, b; uint64_t lock; } fi = { o->fh, 0, 0, 0 };
-        if (!o->isdir) fz_call(o->mi, FUSE_FLUSH, o->node, &fi, sizeof(fi), 0, 0, 0, 0, 0, 0, 0);
-        struct { uint64_t fh; uint32_t flags, rflags; uint64_t lock; } ri = { o->fh, (uint32_t)o->flags, 0, 0 };
-        fz_call(o->mi, o->isdir ? FUSE_RELEASEDIR : FUSE_RELEASE, o->node, &ri, sizeof(ri), 0, 0, 0, 0, 0, 0, 0);
+    if (fz_wit_last(o)) {
+        if (!(o->flags & 010000000 /* O_PATH */)) {
+            struct { uint64_t fh; uint32_t a, b; uint64_t lock; } fi = { o->fh, 0, 0, 0 };
+            if (!o->isdir) fz_call(o->mi, FUSE_FLUSH, o->node, &fi, sizeof(fi), 0, 0, 0, 0, 0, 0, 0);
+            struct { uint64_t fh; uint32_t flags, rflags; uint64_t lock; } ri = { o->fh, (uint32_t)o->flags, 0, 0 };
+            fz_call(o->mi, o->isdir ? FUSE_RELEASEDIR : FUSE_RELEASE, o->node, &ri, sizeof(ri), 0, 0, 0, 0, 0, 0, 0);
+        }
+        fz_forget(o->mi, o->node);
     }
-    if (o->owner == (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) fz_forget(o->mi, o->node);
     o->used = 0;
 }
 // 見せかけの fd を作る (空の memfd を範囲の中へ)
@@ -762,6 +819,7 @@ static long fz_new_fd(int mi, uint64_t node, uint64_t fh, int isdir, long flags,
     memset(o, 0, sizeof(*o));
     o->used = 1; o->mi = mi; o->node = node; o->fh = fh; o->isdir = isdir; o->flags = flags; o->ino = st[1];
     o->owner = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    fz_wit_new(o);
     size_t gl = strlen(gpath);
     if (gl >= sizeof(o->path)) gl = sizeof(o->path) - 1;
     memcpy(o->path, gpath, gl); o->path[gl] = 0;
@@ -1481,6 +1539,7 @@ static int fz_carry_out(void) {
         if (of < 0 || !g_fof[of].used) continue;
         long fl = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
         if (fl < 0 || (fl & 1 /* FD_CLOEXEC */)) continue;  // exec で閉じる
+        fz_wit_cloexec(&g_fof[of], 0);  // 証人も新しい z2k へ
         int32_t rec[2] = { (int32_t)fd, of };
         z2_raw_svc(SYS_write, mfd, (long)rec, sizeof(rec), 0, 0, 0);
         z2_raw_svc(SYS_write, mfd, (long)&g_fof[of], sizeof(g_fof[of]), 0, 0, 0);
@@ -1493,6 +1552,10 @@ static int fz_carry_out(void) {
     long c = z2_raw_svc(SYS_dup3, mfd, FUSE_CARRY_FD, 0, 0, 0, 0);
     z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
     return c == FUSE_CARRY_FD;
+}
+// exec が失敗して戻ったとき: 渡すために外した証人の CLOEXEC を戻す
+static void fz_carry_undo(void) {
+    for (int i = 0; i < FUSE_MAXOF; i++) if (g_fof[i].used) fz_wit_cloexec(&g_fof[i], 1);
 }
 // 起動し直した z2k が、プログラムを動かす前に呼ぶ
 static void fz_carry_in(void) {
@@ -1519,6 +1582,7 @@ static void fz_carry_in(void) {
         else for (int k = 0; k < 32; k++) if (!g_fdyn[k].of) { g_fdyn[k].fd = (int)fd; g_fdyn[k].of = (short)(of + 1); break; }  // フィルタは exec を越えて残っている
         g_fof[of].refs++;
         g_fz_nfds++;
+        fz_wit_cloexec(&g_fof[of], 1);  // 次の exec では、また表に載るものだけ渡す
     }
     // FUSE の中の作業フォルダ: exec では本物の作業フォルダ (マウント先) はそのまま
     if (hd[3] && hd[3] < Z2P_MAX && z2_raw_svc(SYS_pread64, FUSE_CARRY_FD, (long)z2p_vcwd, (long)hd[3], off, 0, 0) == (long)hd[3]) {

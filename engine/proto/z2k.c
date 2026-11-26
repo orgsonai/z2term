@@ -116,6 +116,7 @@ static char g_flags[16];
 static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
 #define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
 static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
+static void fz_carry_undo(void);          // exec が失敗したとき (z2fuse.h)
 static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
@@ -346,6 +347,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
     if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
+    if (g_fuse_on) fz_carry_undo();
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
     return er;
 }

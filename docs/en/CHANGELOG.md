@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.256 (versionCode 954)**: With the "z2k (experimental)" execution engine, when the process that opened a file on FUSE (`sshfs` and others) closed it before a child, such as one run in the background, the child's reads and writes failed (`Transport endpoint is not connected` and so on). Fixed. As with the real kernel, the file is reported closed once every process using it has closed it. z2root is unchanged
+
 **1.0.255 (versionCode 953)**: With the "z2k (experimental)" execution engine, commands run after `cd` into a folder on a FUSE mount (`sshfs` and others), and scripts written to FUSE and then run, could hang. Fixed. z2root is unchanged
 
 **1.0.254 (versionCode 952)**: With the "z2k (experimental)" execution engine, writing to a FUSE file (`sshfs` and others) from a shell and an external command in turn, as in `{ echo a; /bin/echo b; } > file`, overwrote the earlier lines. The file offset is now shared between parent and child, as with the real kernel. z2root is unchanged
