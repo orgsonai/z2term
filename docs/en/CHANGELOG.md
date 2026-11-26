@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.262 (versionCode 960)**: On rooted devices, opening a tab using the z2root or "z2k (experimental)" execution engine while a chroot tab was running could change the owner of the device's `/dev`, `/proc` and `/sys` (and the SELinux label of `/dev`) to this app, which could make app installs and other operations hang (since 1.0.236). When files created in chroot are given back to the app, the device folders that chroot attached are no longer touched. The `/dev/shm` fix of 1.0.261 is now applied only when the space was actually prepared. A device that was already changed returns to normal after a restart
+
 **1.0.261 (versionCode 959)**: On rooted devices, when a chroot tab and a tab using the "z2k (experimental)" execution engine were used side by side with the same OS, the z2k tab could not write to shared memory (`/dev/shm`), so POSIX shared memory, SysV IPC and FUSE (`sshfs` and others) did not work. The space chroot prepares at `/dev/shm` can now be written by the app as well. No change to z2root
 
 **1.0.260 (versionCode 958)**: With the "z2k (experimental)" execution engine, file locks (`flock`, `fcntl`) on FUSE files (`sshfs` and others) now really take effect. Before, they only reported success and did not stop other processes, so two `sqlite3` processes writing at once could fail with `disk I/O error`. As with the real kernel, the locks apply between processes on this device. No changes to z2root

@@ -807,9 +807,19 @@ class ProotLauncher(private val context: Context) {
             append("export PATH=/system/bin:/system/xbin:\$PATH\n")
             append("RFS=").append(shq(rootfs.absolutePath)).append('\n')
             append("L=\$(stat -c %C ").append(shq(context.filesDir.absolutePath)).append(") || exit 1\n")
-            append("find \"\$RFS\" -xdev ! -user $uid -exec chown -h $uid:$uid {} + -exec chcon -h \"\$L\" {} +\n")
-            // /proc/<pid>/root は /data/data/… で返るので、/data/user/0/… を実体のパスにそろえて比べる
+            // /proc/<pid>/root・/proc/self/mounts は /data/data/… で返るので、/data/user/0/… を実体のパスにそろえる
             append("C=\$(readlink -f \"\$RFS\")\n")
+            // ⚠ chroot のタブが居る間 (と、閉じた後に残ったマウント) は、rootfs の中に本物の /dev・/proc・/sys などが
+            // bind されている (chroot の台本はアプリのマウント空間に張る)。-xdev はその中へ降りないだけで、
+            // **マウント先のフォルダ自身は chown・chcon してしまう** — 端末の /dev がアプリの持ち物とラベルになり、
+            // OS の部品が /dev を開けず入れ替えも logcat も止まった (g13)。rootfs と違うファイルシステムの
+            // マウント先は -prune で外す。同じファイルシステムの bind (共有ホームなど) は今までどおり戻す
+            append("D=\$(stat -c %d \"\$C\") || exit 1\n")
+            append("set --\n")
+            append("for m in \$(awk -v c=\"\$C\" 'index(\$2, c \"/\") == 1 { print \$2 }' /proc/self/mounts); do\n")
+            append("  [ \"\$(stat -c %d \"\$m\" 2>/dev/null)\" = \"\$D\" ] || set -- \"\$@\" -path \"\$m\" -prune -o\n")
+            append("done\n")
+            append("find \"\$C\" -xdev \"\$@\" ! -user $uid -exec chown -h $uid:$uid {} + -exec chcon -h \"\$L\" {} +\n")
             // ⚠ プロセスごとに readlink を起こすと 18 秒かかる (g13)。ls 1 回で全部の root を読む
             append("ls -l /proc/[0-9]*/root 2>/dev/null | awk -v c=\"\$C\" '\$NF==c{f=1} END{exit !f}' && { echo Z2BUSY; exit 0; }\n")
             append("echo Z2DONE\n")
@@ -890,7 +900,8 @@ class ProotLauncher(private val context: Context) {
             // shm_open が ENOENT になり共有メモリ前提の GUI アプリが起動時に自ら中断する。
             // ここは実 root なので tmpfs を直接被せる (mkdir はホスト /dev 側に出るため best-effort)。
             append("mkdir -p \"\$RFS/dev/shm\" 2>/dev/null\n")
-            append("mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs \"\$RFS/dev/shm\" 2>/dev/null\n")
+            // 張れなかったときに本物の /dev/shm (bind した /dev の下) のラベルを替えないよう、chcon は張れたときだけ
+            append("mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs \"\$RFS/dev/shm\" 2>/dev/null &&\n")
             // ⚠ この tmpfs はアプリのマウント空間に張られるので、同じ OS の z2k のタブ (アプリの uid) にも
             // `/dev/shm` として見える。そのままだとラベルが `tmpfs` でアプリは書けず、z2k の POSIX shm・
             // §ipc・FUSE の台帳が全部止まる。入口をアプリのラベル (§chroot-owner と同じ取り方) にすると、
