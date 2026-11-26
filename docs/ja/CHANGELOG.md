@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.259（versionCode 957）**: 実行エンジン「z2k（試作）」で、FUSE のファイルの拡張属性（xattr。`setfattr`・`getfattr`・`cp --preserve=xattr` などが使う、ファイルに付ける名前つきの値）を読み書きできるようにしました。今までは、拡張属性を持つ FUSE のファイルシステムでも `Operation not supported` になっていました。拡張属性を持たないもの（`sshfs` など）は、本物のカーネルと同じく今までどおり `Operation not supported` です。z2root には変更はありません
+
 **1.0.258（versionCode 956）**: 実行エンジン「z2k（試作）」で、FUSE（`sshfs` など）の中にある、外のプログラムやスクリプトを指すシンボリックリンクを実行すると `Invalid cross-device link` で失敗していたのを直しました。リンクの先を実行します。z2root には変更はありません
 
 **1.0.257（versionCode 955）**: 実行エンジン「z2k（試作）」の FUSE（`sshfs` など）で、2 つ直しました。同じファイルの inode 番号が調べるたびに変わっていたため、`tar` で書き出すと「Directory renamed」で止まり、`vim` で保存できませんでした。また、FUSE の中にある、外のファイルやフォルダを指すシンボリックリンクをたどれませんでした。z2root には変更はありません

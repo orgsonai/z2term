@@ -20,7 +20,8 @@
 // 読み書きの位置: memfd 自身の位置 (fz_getoff・fz_setoff。fork・dup・exec で本物と同じく共有)
 // RELEASE: fork・dup・exec で分けた全部の fd が閉じたときに 1 回 (証人のパイプ。fz_wit_last)
 // inode 番号: nodeid そのもの・FUSE_UNKNOWN_INO はパスで決める (fz_pino)。外を指すリンク・上への .. は振り分け直す (fz_out・fz_path)
-// ⚠ まだ無いもの: xattr・ファイルのロック (受けたことにする)
+// xattr: FUSE_SETXATTR などへ (fz_xattr。1.0.259)
+// ⚠ まだ無いもの: ファイルのロック (受けたことにする)
 
 #define FUSE_DEV_LO 780
 #define FUSE_DEV_HI 800
@@ -127,7 +128,8 @@ static int fuse_mount_of(const char *g, const char **rel) {
 enum {
     FUSE_LOOKUP = 1, FUSE_FORGET = 2, FUSE_GETATTR = 3, FUSE_SETATTR = 4, FUSE_READLINK = 5, FUSE_SYMLINK = 6,
     FUSE_MKNOD = 8, FUSE_MKDIR = 9, FUSE_UNLINK = 10, FUSE_RMDIR = 11, FUSE_RENAME = 12, FUSE_LINK = 13, FUSE_OPEN = 14,
-    FUSE_READ = 15, FUSE_WRITE = 16, FUSE_STATFS = 17, FUSE_RELEASE = 18, FUSE_FSYNC = 20, FUSE_FLUSH = 25, FUSE_INIT = 26,
+    FUSE_READ = 15, FUSE_WRITE = 16, FUSE_STATFS = 17, FUSE_RELEASE = 18, FUSE_FSYNC = 20, FUSE_SETXATTR = 21,
+    FUSE_GETXATTR = 22, FUSE_LISTXATTR = 23, FUSE_REMOVEXATTR = 24, FUSE_FLUSH = 25, FUSE_INIT = 26,
     FUSE_OPENDIR = 27, FUSE_READDIR = 28, FUSE_RELEASEDIR = 29, FUSE_FSYNCDIR = 30, FUSE_CREATE = 35, FUSE_DESTROY = 38,
     FUSE_RENAME2 = 45,
 };
@@ -466,6 +468,38 @@ static long fz_readlink(int mi, uint64_t node, char *out, size_t cap) {
     if (ol > cap - 1) ol = cap - 1;
     out[ol] = 0;
     return (long)ol;
+}
+// xattr: kind 0 = set・1 = get・2 = list・3 = remove。get・list は size 0 なら要る大きさを返す (カーネルと同じ)
+// デーモンが持たない (ENOSYS) ときは EOPNOTSUPP
+static long fz_xattr(int mi, uint64_t node, int kind, const char *name, void *val, size_t size, uint32_t flags) {
+    size_t nl = 0;
+    if (kind != 2) {
+        nl = strlen(name);
+        if (nl == 0 || nl > 255) return -ERANGE;
+    }
+    long e;
+    if (kind == 0) {
+        if (size > 65536) return -E2BIG;
+        if (flags & ~3u) return -EINVAL;  // XATTR_CREATE・XATTR_REPLACE だけ
+        uint32_t si[2] = { (uint32_t)size, flags };
+        e = fz_call(mi, FUSE_SETXATTR, node, si, sizeof(si), name, nl + 1, val, size, 0, 0, 0);
+    } else if (kind == 3) {
+        e = fz_call(mi, FUSE_REMOVEXATTR, node, name, nl + 1, 0, 0, 0, 0, 0, 0, 0);
+    } else {
+        if (size > 65536) size = 65536;
+        uint32_t gi[2] = { (uint32_t)size, 0 };
+        uint32_t op = kind == 1 ? FUSE_GETXATTR : FUSE_LISTXATTR;
+        size_t ol = 0;
+        if (size == 0) {  // 大きさだけ: fuse_getxattr_out
+            uint32_t go[2] = { 0, 0 };
+            e = fz_call(mi, op, node, gi, sizeof(gi), name, kind == 1 ? nl + 1 : 0, 0, 0, go, sizeof(go), &ol);
+            if (e == 0) e = ol >= 4 ? (long)go[0] : -EIO;
+        } else {
+            e = fz_call(mi, op, node, gi, sizeof(gi), name, kind == 1 ? nl + 1 : 0, 0, 0, val, size, &ol);
+            if (e == 0) e = ol > size ? -ERANGE : (long)ol;
+        }
+    }
+    return e == -ENOSYS ? -EOPNOTSUPP : e;
 }
 // マウント先からの残り rel をたどる。want_parent なら最後の部分の手前で止めて、親と最後の名前を返す
 // たどる途中でマウント先の外へ出た (外を指す絶対パスのリンク・マウント先の上への ..): fz_walk は -EXDEV を返し、その先の
@@ -1175,8 +1209,11 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     case SYS_fchdir:  // 開いたフォルダへ (find・シェルの cd - など)
         ret = o->isdir ? fz_enter(o->mi, o->path) : -ENOTDIR;
         break;
-    case SYS_fallocate: case SYS_fsetxattr: case SYS_fgetxattr: case SYS_flistxattr: case SYS_fremovexattr:
-        ret = -EOPNOTSUPP; break;
+    case SYS_fsetxattr: ret = fz_xattr(o->mi, o->node, 0, (const char *)r[1], (void *)r[2], (size_t)r[3], (uint32_t)r[4]); break;
+    case SYS_fgetxattr: ret = fz_xattr(o->mi, o->node, 1, (const char *)r[1], (void *)r[2], (size_t)r[3], 0); break;
+    case SYS_flistxattr: ret = fz_xattr(o->mi, o->node, 2, 0, (void *)r[1], (size_t)r[2], 0); break;
+    case SYS_fremovexattr: ret = fz_xattr(o->mi, o->node, 3, (const char *)r[1], 0, 0, 0); break;
+    case SYS_fallocate: ret = -EOPNOTSUPP; break;
     case 285: ret = -EXDEV; break;  // copy_file_range: 呼んだ側は read・write に切り替える
     case 76: ret = -EINVAL; break;  // splice
     default:
@@ -1486,7 +1523,23 @@ static int fz_path1(long nr, unsigned long long *r, long *ret, char *buf) {
         }
         break;
     }
-    default:  // inotify・xattr など
+    case SYS_setxattr: case SYS_lsetxattr:
+        if ((e = WALK(follow)) < 0) break;
+        e = fz_xattr(mi, node, 0, (const char *)r[1], (void *)r[2], (size_t)r[3], (uint32_t)r[4]);
+        break;
+    case SYS_getxattr: case SYS_lgetxattr:
+        if ((e = WALK(follow)) < 0) break;
+        e = fz_xattr(mi, node, 1, (const char *)r[1], (void *)r[2], (size_t)r[3], 0);
+        break;
+    case SYS_listxattr: case SYS_llistxattr:
+        if ((e = WALK(follow)) < 0) break;
+        e = fz_xattr(mi, node, 2, 0, (void *)r[1], (size_t)r[2], 0);
+        break;
+    case SYS_removexattr: case SYS_lremovexattr:
+        if ((e = WALK(follow)) < 0) break;
+        e = fz_xattr(mi, node, 3, (const char *)r[1], 0, 0, 0);
+        break;
+    default:  // inotify など
         e = (nr == SYS_inotify_add_watch) ? -ENOSPC : -EOPNOTSUPP;
         break;
     }

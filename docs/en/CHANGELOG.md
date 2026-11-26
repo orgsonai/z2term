@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.259 (versionCode 957)**: With the "z2k (experimental)" execution engine, extended attributes (xattr: named values attached to a file, used by `setfattr`, `getfattr`, `cp --preserve=xattr` and others) on FUSE files can now be read and written. Before, they failed with `Operation not supported` even on FUSE file systems that have them. File systems without them (`sshfs` and others) still answer `Operation not supported`, as with the real kernel. No changes to z2root
+
 **1.0.258 (versionCode 956)**: With the "z2k (experimental)" execution engine, running a symbolic link inside FUSE (`sshfs` and others) that points to a program or script outside failed with `Invalid cross-device link`. Fixed: it runs the file the link points to. No changes to z2root
 
 **1.0.257 (versionCode 955)**: Two fixes for FUSE (`sshfs` and others) with the "z2k (experimental)" execution engine. The inode number of a file changed every time it was looked up, so extracting with `tar` stopped with "Directory renamed" and `vim` could not save. Also, symbolic links inside FUSE pointing to files or folders outside it could not be followed. z2root is unchanged
