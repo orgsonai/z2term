@@ -21,7 +21,7 @@
 // RELEASE: fork・dup・exec で分けた全部の fd が閉じたときに 1 回 (証人のパイプ。fz_wit_last)
 // inode 番号: nodeid そのもの・FUSE_UNKNOWN_INO はパスで決める (fz_pino)。外を指すリンク・上への .. は振り分け直す (fz_out・fz_path)
 // xattr: FUSE_SETXATTR などへ (fz_xattr。1.0.259)
-// ⚠ まだ無いもの: ファイルのロック (受けたことにする)
+// ロック: この機械の中だけ (fz_lk_fd。デーモンには頼まない。1.0.260)
 
 #define FUSE_DEV_LO 780
 #define FUSE_DEV_HI 800
@@ -698,7 +698,7 @@ static long fz_umask(void) {
 }
 
 // ---- 使う側: 開いたファイル ----
-struct fz_of { int used, refs, mi, isdir, owner, pad; long flags; uint64_t node, fh, off, ino; char path[512]; };  // off は証人のパイプの番号 (fz_wit_new。1.0.253 までは位置。exec で渡す表の形を変えないため名前はそのまま)
+struct fz_of { int used, refs, mi, isdir, owner, lkfd; long flags; uint64_t node, fh, off, ino, lkino; char path[512]; };  // lkfd はロック用ファイルの番号 +1 (fz_lk_fd)  // off は証人のパイプの番号 (fz_wit_new。1.0.253 までは位置。exec で渡す表の形を変えないため名前はそのまま)
 static struct fz_of g_fof[FUSE_MAXOF];
 static short g_fdmap[FUSE_FD_HI - FUSE_FD_LO];       // 範囲の中の fd → 開いたファイル +1 (0 = 無し)
 static struct { int fd; short of; } g_fdyn[32];       // 範囲の外へ移された fd
@@ -849,8 +849,10 @@ static int fz_wit_ok(const struct fz_of *o, long *r, long *w) {
     return ((uint32_t)a[2] & 0170000) == 0010000 && a[1] == b[1] && a[0] == b[0];
 }
 // exec の前後で証人を渡す (cloexec = 0) か閉じさせる (1)
+static int fz_lk_ok(const struct fz_of *o);
 static void fz_wit_cloexec(const struct fz_of *o, int cloexec) {
     long r, w;
+    if (fz_lk_ok(o)) z2_raw_svc(SYS_fcntl, o->lkfd - 1, 2 /* F_SETFD */, cloexec, 0, 0, 0);  // ロック用ファイルも
     if (!fz_wit_ok(o, &r, &w)) return;
     z2_raw_svc(SYS_fcntl, r, 2 /* F_SETFD */, cloexec, 0, 0, 0);
     z2_raw_svc(SYS_fcntl, w, 2, cloexec, 0, 0, 0);
@@ -876,6 +878,8 @@ static int fz_wit_last(struct fz_of *o) {
 static void fz_release(int of) {
     struct fz_of *o = &g_fof[of];
     if (--o->refs > 0) return;
+    if (fz_lk_ok(o)) z2_raw_svc(SYS_close, o->lkfd - 1, 0, 0, 0, 0, 0);  // このプロセスの POSIX ロックと、最後なら flock も外れる
+    o->lkfd = 0;
     if (fz_wit_last(o)) {
         if (!(o->flags & 010000000 /* O_PATH */)) {
             struct { uint64_t fh; uint32_t a, b; uint64_t lock; } fi = { o->fh, 0, 0, 0 };
@@ -910,6 +914,43 @@ static long fz_new_fd(int mi, uint64_t node, uint64_t fh, int isdir, long flags,
     memcpy(o->path, gpath, gl); o->path[gl] = 0;
     fz_map_fd(fd, of);
     return fd;
+}
+
+// ---- ロック ----
+// デーモンにはロックを頼まない (FUSE_INIT で POSIX_LOCKS・FLOCK_LOCKS を頼まない。カーネルもそのときはこの機械の中だけでロックする)。
+// ファイルごとのロック用ファイル /dev/shm/.z2k-fuse/lk-<デーモンの pid>-<inode> を開き、本物の fcntl・flock をそれにかける。
+// POSIX ロックはプロセスと inode ごと、flock は開いたもの (fz_of) ごと: どちらもカーネルがそのまま正しく扱う
+static int fz_lk_ok(const struct fz_of *o) {
+    if (!o->lkfd) return 0;
+    unsigned long st[16];
+    return z2_raw_svc(SYS_fstat, o->lkfd - 1, (long)st, 0, 0, 0, 0) == 0 && st[1] == o->lkino && ((uint32_t)st[2] & 0170000) == 0100000;
+}
+static long fz_lk_fd(struct fz_of *o, uint64_t *size) {
+    unsigned char at[88];
+    long e = fz_getattr(o->mi, o->node, 0, 0, at);
+    if (e) return e;
+    if (size) *size = FA_U64(at, FA_SIZE);
+    if (fz_lk_ok(o)) return o->lkfd - 1;
+    o->lkfd = 0;
+    char d[Z2P_MAX];
+    if ((e = to_host("/dev/shm", 1, d)) < 0) return e;
+    size_t dl = strlen(d);
+    if (dl + 64 > Z2P_MAX) return -ENAMETOOLONG;
+    memcpy(d + dl, "/.z2k-fuse/lk-", 14); dl += 14;
+    dl += put_dec(d + dl, (unsigned long)(unsigned int)g_fuse_reg->m[o->mi].daemon_pid);
+    d[dl++] = '-';
+    uint64_t ino = fz_ino(at, o->node, o->mi, o->path);
+    for (int sh = 60; sh >= 0; sh -= 4) d[dl++] = "0123456789abcdef"[(ino >> sh) & 15];
+    d[dl] = 0;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)d, O_RDWR | O_CREAT | O_CLOEXEC, 0600, 0, 0);
+    if (fd < 0) return fd;
+    long m = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (m < 0) return m;
+    unsigned long st[16];
+    z2_raw_svc(SYS_fstat, m, (long)st, 0, 0, 0, 0);
+    o->lkfd = (int)m + 1; o->lkino = st[1];
+    return m;
 }
 
 // ---- 使う側: 読み書き ----
@@ -1154,6 +1195,10 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     case SYS_close:
         fz_unmap_fd(fd);
         ret = z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        if (fz_lk_ok(o)) {  // カーネルと同じく、どの fd を閉じてもこのプロセスのそのファイルの POSIX ロックは外れる
+            struct { short type, whence; int pad; long start, len; int pid, pad2; } ul = { 2 /* F_UNLCK */, 0, 0, 0, 0, 0, 0 };
+            z2_raw_svc(SYS_fcntl, o->lkfd - 1, 6 /* F_SETLK */, (long)&ul, 0, 0, 0);
+        }
         fz_release(oi);
         break;
     case SYS_fsync: case SYS_fdatasync: {
@@ -1182,9 +1227,27 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
             if (ret >= 0) { long e = fz_map_fd(ret, oi); if (e < 0) { z2_raw_svc(SYS_close, ret, 0, 0, 0, 0, 0); ret = e; } }
         } else if (cmd == 3 /* F_GETFL */) ret = o->flags & ~(long)O_CLOEXEC;
         else if (cmd == 4 /* F_SETFL */) o->flags = (o->flags & ~(long)(O_APPEND | O_NONBLOCK)) | ((long)r[2] & (O_APPEND | O_NONBLOCK));
-        else if (cmd == 5 || cmd == 36) {  // F_GETLK・F_OFD_GETLK: 誰もロックしていない
-            if (r[2]) *(short *)r[2] = 2 /* F_UNLCK */;
-        } else if (cmd == 6 || cmd == 7 || cmd == 37 || cmd == 38) ret = 0;  // ロックは受けたことに
+        else if (cmd == 5 || cmd == 6 || cmd == 7 || cmd == 36 || cmd == 37 || cmd == 38) {  // F_GETLK・F_SETLK(W)・F_OFD_*
+            struct { short type, whence; int pad; long start, len; int pid, pad2; } fl;
+            if (opath) { ret = -EBADF; break; }
+            if (!r[2]) { ret = -EFAULT; break; }
+            memcpy(&fl, (const void *)r[2], sizeof(fl));
+            int set = cmd != 5 && cmd != 36;
+            if (set && ((fl.type == 0 /* F_RDLCK */ && acc == O_WRONLY) || (fl.type == 1 /* F_WRLCK */ && acc == O_RDONLY))) { ret = -EBADF; break; }
+            uint64_t size = 0;
+            long lk = fz_lk_fd(o, &size);
+            if (lk < 0) { ret = lk; break; }
+            // 始まりの位置: ロック用ファイルの位置・大きさではなく、このファイルの位置・大きさで
+            if (fl.whence == 1 /* SEEK_CUR */) { fl.start += (long)fz_getoff(fd); fl.whence = 0; }
+            else if (fl.whence == 2 /* SEEK_END */) { fl.start += (long)size; fl.whence = 0; }
+            if (fl.start < 0) { ret = -EINVAL; break; }
+            if (cmd == 7 || cmd == 38) {  // 待つものは、待つ間ほかのスレッドの FUSE を止めない
+                fz_unlock(&g_fuse_mu);
+                ret = z2_raw_svc(SYS_fcntl, lk, cmd, (long)&fl, 0, 0, 0);
+                fz_lock(&g_fuse_mu);
+            } else ret = z2_raw_svc(SYS_fcntl, lk, cmd, (long)&fl, 0, 0, 0);
+            if (ret == 0 && !set) memcpy((void *)r[2], &fl, sizeof(fl));
+        }
         else ret = z2_raw_svc(SYS_fcntl, fd, cmd, (long)r[2], 0, 0, 0);    // F_GETFD・F_SETFD など
         break;
     }
@@ -1205,7 +1268,17 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
         break;
     }
     case SYS_ioctl: ret = -ENOTTY; break;
-    case SYS_flock: ret = 0; break;
+    case SYS_flock: {  // 開いたもの (fz_of) ごとのロック用ファイルの開いたものへ (fork・dup で分けたものは同じ)
+        if (opath) { ret = -EBADF; break; }
+        long lk = fz_lk_fd(o, 0);
+        if (lk < 0) { ret = lk; break; }
+        if (!((int)r[1] & 4 /* LOCK_NB */) && ((int)r[1] & 3)) {
+            fz_unlock(&g_fuse_mu);
+            ret = z2_raw_svc(SYS_flock, lk, (long)r[1], 0, 0, 0, 0);
+            fz_lock(&g_fuse_mu);
+        } else ret = z2_raw_svc(SYS_flock, lk, (long)r[1], 0, 0, 0, 0);
+        break;
+    }
     case SYS_fchdir:  // 開いたフォルダへ (find・シェルの cd - など)
         ret = o->isdir ? fz_enter(o->mi, o->path) : -ENOTDIR;
         break;

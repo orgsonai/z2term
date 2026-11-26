@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.260 (versionCode 958)**: With the "z2k (experimental)" execution engine, file locks (`flock`, `fcntl`) on FUSE files (`sshfs` and others) now really take effect. Before, they only reported success and did not stop other processes, so two `sqlite3` processes writing at once could fail with `disk I/O error`. As with the real kernel, the locks apply between processes on this device. No changes to z2root
+
 **1.0.259 (versionCode 957)**: With the "z2k (experimental)" execution engine, extended attributes (xattr: named values attached to a file, used by `setfattr`, `getfattr`, `cp --preserve=xattr` and others) on FUSE files can now be read and written. Before, they failed with `Operation not supported` even on FUSE file systems that have them. File systems without them (`sshfs` and others) still answer `Operation not supported`, as with the real kernel. No changes to z2root
 
 **1.0.258 (versionCode 956)**: With the "z2k (experimental)" execution engine, running a symbolic link inside FUSE (`sshfs` and others) that points to a program or script outside failed with `Invalid cross-device link`. Fixed: it runs the file the link points to. No changes to z2root
