@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.254 (versionCode 952)**: With the "z2k (experimental)" execution engine, writing to a FUSE file (`sshfs` and others) from a shell and an external command in turn, as in `{ echo a; /bin/echo b; } > file`, overwrote the earlier lines. The file offset is now shared between parent and child, as with the real kernel. z2root is unchanged
+
 **1.0.253 (versionCode 951)**: With the "z2k (experimental)" execution engine, programs and scripts stored on a FUSE mount (`sshfs` and others) can now be run, and libraries stored there can be loaded. z2root is unchanged
 
 **1.0.252 (versionCode 950)**: With the "z2k (experimental)" execution engine, files on a FUSE mount (`sshfs` and others) can now be read with mmap (mapping a file into memory). Writable shared mappings are refused, as with kernel FUSE in direct_io mode. z2root is unchanged

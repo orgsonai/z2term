@@ -17,9 +17,9 @@
 // 作業フォルダ: マウント先の中のフォルダへの chdir・fchdir は fz_enter (本物はマウント先に置き、ゲストのパスを z2p_vcwd に)
 // mmap: fz_mmap (memfd に読み込んで本物を写す。書き込みのできる MAP_SHARED は ENODEV)
 // 実行: fz_exec_file (中身を memfd に読み込み、/proc/self/fd/N を z2k が読み込む)
-// ⚠ まだ無いもの: xattr・ファイルのロック
-//   (受けたことにする)・FUSE の中の実行・/proc/self/mounts への表示・fork した後の読み書きの位置の共有 (子は写しを持つ)。
-//   開いたプロセス (pid) だけが RELEASE を送る
+// 読み書きの位置: memfd 自身の位置 (fz_getoff・fz_setoff。fork・dup・exec で本物と同じく共有)
+// ⚠ まだ無いもの: xattr・ファイルのロック (受けたことにする)。開いたプロセス (pid) だけが RELEASE を送る
+//   (開いたプロセスが先に閉じると、まだ書いている子 (裏で動かしたものなど) の fh が無くなる)
 
 #define FUSE_DEV_LO 780
 #define FUSE_DEV_HI 800
@@ -601,7 +601,7 @@ static long fz_umask(void) {
 }
 
 // ---- 使う側: 開いたファイル ----
-struct fz_of { int used, refs, mi, isdir, owner, pad; long flags; uint64_t node, fh, off, ino; char path[512]; };
+struct fz_of { int used, refs, mi, isdir, owner, pad; long flags; uint64_t node, fh, off, ino; char path[512]; };  // off は使わない (1.0.254 から位置は memfd の位置。exec で渡す表の形を変えないため残す)
 static struct fz_of g_fof[FUSE_MAXOF];
 static short g_fdmap[FUSE_FD_HI - FUSE_FD_LO];       // 範囲の中の fd → 開いたファイル +1 (0 = 無し)
 static struct { int fd; short of; } g_fdyn[32];       // 範囲の外へ移された fd
@@ -855,6 +855,10 @@ static long fz_mmap(struct fz_of *o, long fd, const unsigned long long *r) {
     }
     return z2_raw_svc(SYS_mmap, (long)r[0], (long)len, prot, fl, fd, (long)off);
 }
+// 読み書きの位置は、見せかけの fd の memfd 自身の位置に置く (fz_of の off は使わない)。本物のカーネルと同じく、fork した子・
+// dup した fd・exec の後とも同じ位置を共有する (シェルの { echo a; /bin/echo b; } > ファイル が上書きにならない)
+static uint64_t fz_getoff(long fd) { long v = z2_raw_svc(SYS_lseek, fd, 0, 1 /* SEEK_CUR */, 0, 0, 0); return v < 0 ? 0 : (uint64_t)v; }
+static void fz_setoff(long fd, uint64_t v) { z2_raw_svc(SYS_lseek, fd, (long)v, 0 /* SEEK_SET */, 0, 0, 0); }
 // 見せかけの fd への syscall を受け持つ。受け持ったら 1 (FUSE の fd でなければ 0 で、呼んだ側が本物を呼ぶ)
 static int fz_fd_handle(long nr, unsigned long long *r) {
     if (!g_fz_nfds) return 0;
@@ -898,7 +902,7 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
         if (opath || acc == O_WRONLY) { ret = -EBADF; break; }
         if (o->isdir) { ret = -EISDIR; break; }
         int vec = nr == SYS_readv || nr == SYS_preadv, pos = nr == SYS_pread64 || nr == SYS_preadv;
-        uint64_t off = pos ? (uint64_t)r[vec ? 3 : 3] : o->off;
+        uint64_t off = pos ? (uint64_t)r[3] : fz_getoff(fd);
         if (!vec) ret = fz_read(o, (unsigned char *)r[1], (unsigned long)r[2], off);
         else {
             const struct z2_iovec *iv = (const struct z2_iovec *)r[1];
@@ -911,13 +915,13 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
                 memcpy(iv[i].base, g_fzio + c, l); c += l;
             }
         }
-        if (ret > 0 && !pos) o->off += (uint64_t)ret;
+        if (ret > 0 && !pos) fz_setoff(fd, off + (uint64_t)ret);
         break;
     }
     case SYS_write: case SYS_pwrite64: case SYS_writev: case SYS_pwritev: {
         if (opath || acc == O_RDONLY) { ret = -EBADF; break; }
         int vec = nr == SYS_writev || nr == SYS_pwritev, pos = nr == SYS_pwrite64 || nr == SYS_pwritev;
-        uint64_t off = pos ? (uint64_t)r[3] : o->off;
+        uint64_t off = pos ? (uint64_t)r[3] : fz_getoff(fd);
         if (!pos && (o->flags & O_APPEND)) {  // 追記: いまの大きさの後ろへ
             if ((ret = fz_getattr(o->mi, o->node, o->fh, 1, at)) < 0) break;
             off = FA_U64(at, FA_SIZE);
@@ -932,13 +936,13 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
             }
             ret = fz_write(o, g_fzio, tot, off);
         }
-        if (ret > 0 && !pos) o->off = off + (uint64_t)ret;
+        if (ret > 0 && !pos) fz_setoff(fd, off + (uint64_t)ret);
         break;
     }
     case SYS_sendfile: {  // (out_fd, in_fd = この fd, offset, count): 読んで本物の out_fd へ書く
         if (opath || acc == O_WRONLY || o->isdir) { ret = -EINVAL; break; }
         long *offp = (long *)r[2];
-        uint64_t off = offp ? (uint64_t)*offp : o->off;
+        uint64_t off = offp ? (uint64_t)*offp : fz_getoff(fd);
         unsigned long n = (unsigned long)r[3] > sizeof(g_fzio) ? sizeof(g_fzio) : (unsigned long)r[3];
         ret = fz_read(o, g_fzio, n, off);
         if (ret > 0) {
@@ -946,13 +950,13 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
             while (w < ret) { long x = z2_raw_svc(SYS_write, (long)(int)r[0], (long)(g_fzio + w), ret - w, 0, 0, 0); if (x <= 0) { if (!w) w = x; break; } w += x; }
             ret = w;
         }
-        if (ret > 0) { if (offp) *offp = (long)(off + (uint64_t)ret); else o->off = off + (uint64_t)ret; }
+        if (ret > 0) { if (offp) *offp = (long)(off + (uint64_t)ret); else fz_setoff(fd, off + (uint64_t)ret); }
         break;
     }
     case SYS_lseek: {
         long whence = (long)r[2], off = (long)r[1], base = 0;
         if (whence == 0 || whence == 3 /* SEEK_DATA */) base = 0;
-        else if (whence == 1) base = (long)o->off;
+        else if (whence == 1) base = (long)fz_getoff(fd);
         else if (whence == 2 || whence == 4 /* SEEK_HOLE */) {
             if ((ret = fz_getattr(o->mi, o->node, o->fh, !opath, at)) < 0) break;
             base = (long)FA_U64(at, FA_SIZE);
@@ -960,8 +964,8 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
         } else { ret = -EINVAL; break; }
         if (whence == 3) base = off, off = 0;
         if (base + off < 0) { ret = -EINVAL; break; }
-        o->off = (uint64_t)(base + off);
-        ret = (long)o->off;
+        fz_setoff(fd, (uint64_t)(base + off));
+        ret = base + off;
         break;
     }
     case SYS_fstat:
@@ -971,7 +975,7 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     case SYS_getdents64: {  // fuse_dirent → linux_dirent64
         if (!o->isdir) { ret = -ENOTDIR; break; }
         unsigned long cap = (unsigned long)r[2] > 65536 ? 65536 : (unsigned long)r[2];
-        struct { uint64_t fh, off; uint32_t size, rflags; uint64_t lock; uint32_t flags, pad; } ri = { o->fh, o->off, (uint32_t)cap, 0, 0, 0, 0 };
+        struct { uint64_t fh, off; uint32_t size, rflags; uint64_t lock; uint32_t flags, pad; } ri = { o->fh, fz_getoff(fd), (uint32_t)cap, 0, 0, 0, 0 };
         size_t ol = 0;
         if ((ret = fz_call(o->mi, FUSE_READDIR, o->node, &ri, sizeof(ri), 0, 0, 0, 0, g_fzio, cap, &ol)) < 0) break;
         unsigned char *dst = (unsigned char *)r[1];
@@ -985,7 +989,7 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
             *(uint16_t *)(dst + w + 16) = (uint16_t)rec; dst[w + 18] = (unsigned char)ty;
             memcpy(dst + w + 19, g_fzio + p + 24, nl); memset(dst + w + 19 + nl, 0, rec - 19 - nl);
             w += rec;
-            o->off = noff;
+            fz_setoff(fd, noff);
             p += (24 + nl + 7) & ~7ul;
         }
         if (ret >= 0) ret = (long)w;
