@@ -126,6 +126,79 @@ static size_t put_dec(char *o, unsigned long v);
 static const char *cred_to_arg(int setid);
 static size_t put_str_raw(char *o, const char *s) { size_t n = strlen(s); memcpy(o, s, n + 1); return n; }
 
+// ---- 開ける fd の数の上限 (§nofile) ---------------------------------------------------------
+// z2k は自分の fd を決まった高い番号に置く (FUSE 780〜899・記録 900〜・netlink の代わり 960〜975・IPC の台帳 980〜。
+// FUSE と netlink は seccomp のフィルタに番号の範囲を焼き込んである)。プログラムが RLIMIT_NOFILE をそれより低く
+// 下げると (PulseAudio は既定で 256)、その中では dup できず、FUSE・ip・SysV IPC が使えなくなる。
+// そこで本物の上限は NOFILE_MIN より下げず、プログラムには頼まれた値を覚えて見せる (exec にも引き継ぐ)。
+// ⚠ 見せかけの上限は強制しない (それを超えて開けてしまう)。/proc/self/limits は本物の値
+#define NOFILE_MIN 1024UL
+static int g_vnof_on;               // 見せかけの上限を持っている
+static unsigned long g_vnof[2];     // {soft, hard}
+static int nofile_handle(long nr, unsigned long long *r) {
+    long pid = 0;
+    const unsigned long *nw;
+    unsigned long *old;
+    if (nr == SYS_prlimit64) {
+        if ((int)r[1] != 7 /* RLIMIT_NOFILE */) return 0;
+        pid = (long)(int)r[0];
+        if (pid != 0 && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return 0;  // ほかのプロセスは本物のまま
+        nw = (const unsigned long *)r[2]; old = (unsigned long *)r[3];
+    } else if (nr == 163 /* getrlimit */ || nr == 164 /* setrlimit */) {
+        if ((int)r[0] != 7) return 0;
+        nw = nr == 164 ? (const unsigned long *)r[1] : 0;
+        old = nr == 163 ? (unsigned long *)r[1] : 0;
+        if (nr == 164 && !nw) { r[0] = (unsigned long long)-EFAULT; return 1; }
+    } else return 0;
+    unsigned long cur[2];
+    long e = z2_raw_svc(SYS_prlimit64, 0, 7, 0, (long)cur, 0, 0);
+    if (e < 0) { r[0] = (unsigned long long)e; return 1; }
+    if (g_vnof_on) { cur[0] = g_vnof[0]; cur[1] = g_vnof[1]; }
+    if (nw) {
+        unsigned long want[2] = { nw[0], nw[1] };
+        if (want[0] > want[1]) { r[0] = (unsigned long long)-EINVAL; return 1; }
+        if (want[0] < NOFILE_MIN || want[1] < NOFILE_MIN) {
+            unsigned long real[2];
+            if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, 0, (long)real, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
+            // 本物は NOFILE_MIN まで (本物の hard がそれより低ければ hard まで)。上げることはしない
+            unsigned long rh = want[1] < NOFILE_MIN ? (real[1] < NOFILE_MIN ? real[1] : NOFILE_MIN) : want[1];
+            unsigned long rs = want[0] < NOFILE_MIN ? NOFILE_MIN : want[0];
+            if (rs > rh) rs = rh;
+            if (want[1] > real[1]) { rh = want[1]; }  // hard を本物より上げるのは本物に断らせる (EPERM)
+            unsigned long set[2] = { rs, rh };
+            if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, (long)set, 0, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
+            g_vnof[0] = want[0]; g_vnof[1] = want[1];
+            __atomic_store_n(&g_vnof_on, 1, __ATOMIC_RELEASE);
+        } else {
+            if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, (long)want, 0, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
+            __atomic_store_n(&g_vnof_on, 0, __ATOMIC_RELEASE);
+        }
+    }
+    if (old) { old[0] = cur[0]; old[1] = cur[1]; }
+    r[0] = 0;
+    return 1;
+}
+// 起動し直しの --reexec= の後ろに ":<soft>,<hard>" を付ける / 読む
+static size_t nofile_to_arg(char *o) {
+    if (!g_vnof_on) return 0;
+    size_t k = 0;
+    o[k++] = ':';
+    k += put_dec(o + k, g_vnof[0]);
+    o[k++] = ',';
+    k += put_dec(o + k, g_vnof[1]);
+    o[k] = 0;
+    return k;
+}
+static void nofile_from_arg(const char *p) {
+    unsigned long v[2] = { 0, 0 };
+    for (int i = 0; i < 2; i++) {
+        if (*p < '0' || *p > '9') return;
+        while (*p >= '0' && *p <= '9') v[i] = v[i] * 10 + (unsigned long)(*p++ - '0');
+        if (i == 0) { if (*p != ',') return; p++; }
+    }
+    g_vnof[0] = v[0]; g_vnof[1] = v[1]; g_vnof_on = 1;
+}
+
 // ---- 処理役 ------------------------------------------------------------------------------
 
 // ---- デバッガ (gdb・strace) 向け: 動いているプログラムの本当の姿 ---------------------------------
@@ -312,10 +385,11 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         }
     }
     // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <見かけの uid・gid か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
-    static char reexec[32];
+    static char reexec[96];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
+    nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
     g_args_buf[n++] = (long)reexec;
@@ -2053,6 +2127,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (g_fuse_on && (fdev_handle(nr, r) || fz_fd_handle(nr, r))) return;  // FUSE の fd (§fuse)
     if ((nr == 40 && fz_mount(r)) || (nr == 39 && fz_umount(r))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
+    if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
         // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
@@ -2326,6 +2401,9 @@ static void install_filter(const char *trap_spec) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
     }
+    // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
+    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7 }, { 163 /* getrlimit */, 0, 7 }, { 164 /* setrlimit */, 0, 7 } };
+    if (z2trap_install_argeq(nofile, 3, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     // AF_UNIX の DGRAM の宛先・送り主 (§sock): sendto の宛先・recvfrom の送り主を渡したときだけ捕まえる
     if (g_z2p.root_len) {
         static const int named[] = { SYS_sendto, SYS_recvfrom };
@@ -2524,10 +2602,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; }
+        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && n + 1 < sizeof(g_flags); p++) if (*p != 'u') g_flags[n++] = *p;  // "u" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u') g_flags[n++] = *p;  // "u" はこの起動だけ
         g_flags[n] = 0;
+        for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
         if (g_fuse_carry) fz_carry_in();  // exec をまたいだ FUSE の fd の表
         if (!streq(argv[2], "-")) {
             size_t rl = strlen(argv[2]);
