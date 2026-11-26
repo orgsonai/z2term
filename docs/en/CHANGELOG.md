@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.249 (versionCode 947)**: Fixes tabs using the "z2k (experimental)" execution engine, which stopped working in 1.0.248. A filter added for FUSE in 1.0.248 intercepted almost every system call. z2root is unchanged
+
 **1.0.248 (versionCode 946)**: Two fixes to FUSE with the "z2k (experimental)" execution engine. `ls -la` could not show the folder above the mount point (`..`), and right after a shell wrote a file with `echo … > file`, `rm -r` sometimes could not remove its folder because sshfs was told late that the file had been closed. z2root is unchanged
 
 **1.0.247 (versionCode 945)**: With the "z2k (experimental)" execution engine, FUSE mounts now appear in `/proc/mounts`, `df`, `findmnt` and `mount`. `fusermount3 -u` refuses mounts missing from that list with "not mounted", so 1.0.246 could not unmount them. z2root is unchanged
