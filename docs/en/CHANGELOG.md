@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.261 (versionCode 959)**: On rooted devices, when a chroot tab and a tab using the "z2k (experimental)" execution engine were used side by side with the same OS, the z2k tab could not write to shared memory (`/dev/shm`), so POSIX shared memory, SysV IPC and FUSE (`sshfs` and others) did not work. The space chroot prepares at `/dev/shm` can now be written by the app as well. No change to z2root
+
 **1.0.260 (versionCode 958)**: With the "z2k (experimental)" execution engine, file locks (`flock`, `fcntl`) on FUSE files (`sshfs` and others) now really take effect. Before, they only reported success and did not stop other processes, so two `sqlite3` processes writing at once could fail with `disk I/O error`. As with the real kernel, the locks apply between processes on this device. No changes to z2root
 
 **1.0.259 (versionCode 957)**: With the "z2k (experimental)" execution engine, extended attributes (xattr: named values attached to a file, used by `setfattr`, `getfattr`, `cp --preserve=xattr` and others) on FUSE files can now be read and written. Before, they failed with `Operation not supported` even on FUSE file systems that have them. File systems without them (`sshfs` and others) still answer `Operation not supported`, as with the real kernel. No changes to z2root

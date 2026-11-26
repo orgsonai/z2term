@@ -891,6 +891,12 @@ class ProotLauncher(private val context: Context) {
             // ここは実 root なので tmpfs を直接被せる (mkdir はホスト /dev 側に出るため best-effort)。
             append("mkdir -p \"\$RFS/dev/shm\" 2>/dev/null\n")
             append("mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs \"\$RFS/dev/shm\" 2>/dev/null\n")
+            // ⚠ この tmpfs はアプリのマウント空間に張られるので、同じ OS の z2k のタブ (アプリの uid) にも
+            // `/dev/shm` として見える。そのままだとラベルが `tmpfs` でアプリは書けず、z2k の POSIX shm・
+            // §ipc・FUSE の台帳が全部止まる。入口をアプリのラベル (§chroot-owner と同じ取り方) にすると、
+            // 中に作るものもそれを継いで両方から使える。(`-o context=` は Magisk の su でも SELinux に断られる)
+            append("chcon \"\$(stat -c %C ").append(shq(context.filesDir.absolutePath))
+                .append(")\" \"\$RFS/dev/shm\" 2>/dev/null\n")
             append("mount -o bind /proc \"\$RFS/proc\"\n")
             append("mount -o bind /sys \"\$RFS/sys\"\n")
             append("mount -o bind \"\$SHOME\" \"\$RFS/root\"\n")
