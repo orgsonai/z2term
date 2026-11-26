@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.266 (versionCode 964)**: With the "z2k (experimental)" execution engine, UTS namespaces (which give a group of processes their own host name) can now be used. Changing `hostname` inside `unshare -u`, or inside a process created with CLONE_NEWUTS, no longer affects anything outside. This is the first building block for containers (stage 4). Other namespaces (mount, pid and so on) are not available yet. No change to z2root
+
 **1.0.265 (versionCode 963)**: With the "z2k (experimental)" execution engine, FUSE (`sshfs` and others), `ip addr` and SysV IPC did not work inside programs that lowered the number of files they can open (`ulimit -n 256`, or PulseAudio, which lowers it by default). Programs still see the lowered limit, but the room z2k needs is kept in the real limit. No change to z2root
 
 **1.0.264 (versionCode 962)**: Three fixes to UNIX domain sockets with the "z2k (experimental)" execution engine. Sending to a datagram (`SOCK_DGRAM`) socket by path failed with "No such file or directory" (as with `logger -u` or `sd_notify`). After creating more than 16 sockets at long paths, the names of older ones turned into the names of others. PulseAudio could not start with a socket at a long path (this happened with programs that lower the number of files they can open). No change to z2root

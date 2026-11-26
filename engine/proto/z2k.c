@@ -118,6 +118,9 @@ static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲�
 static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static void fz_carry_undo(void);          // exec が失敗したとき (z2fuse.h)
 static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
+static int uts_carry_out(void);           // exec の前の UTS の名前空間 (z2ns.h)
+static void uts_carry_in(void);
+static int g_uts_carry;
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
@@ -389,6 +392,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
+    if (uts_carry_out()) { reexec[9 + fl++] = 'U'; reexec[9 + fl] = 0; }  // UTS の名前空間 (§ns)
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
@@ -1251,6 +1255,8 @@ static long sock_msg(long nr, unsigned long long *r) {
     return rr;
 }
 
+#include "z2ns.h"  // 名前空間 (§ns・段階 4)
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf);
 static long fdev_open(long flags);
@@ -2089,6 +2095,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     long nr = si->si_syscall, ret;
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (nr == SYS_openat && r[1] && ns_proc_open((const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && is_self_exe((const char *)r[1])) {
         size_t n = strlen(g_prog), cap = (size_t)r[3];
         if (n > cap) n = cap;
@@ -2128,6 +2136,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if ((nr == 40 && fz_mount(r)) || (nr == 39 && fz_umount(r))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
+    if (ns_handle(nr, r)) return;  // 名前空間 (§ns)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
         // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
@@ -2401,8 +2410,11 @@ static void install_filter(const char *trap_spec) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
     }
+    // 名前空間 (§ns): CLONE_NEWUTS を付けた clone・unshare だけ
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x04000000u, 1 }, { 97 /* unshare */, 0, 0x04000000u, 1 } };
+    if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
-    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7 }, { 163 /* getrlimit */, 0, 7 }, { 164 /* setrlimit */, 0, 7 } };
+    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
     if (z2trap_install_argeq(nofile, 3, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     // AF_UNIX の DGRAM の宛先・送り主 (§sock): sendto の宛先・recvfrom の送り主を渡したときだけ捕まえる
     if (g_z2p.root_len) {
@@ -2602,11 +2614,12 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; }
+        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u') g_flags[n++] = *p;  // "u" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U') g_flags[n++] = *p;  // "u"・"U" はこの起動だけ
         g_flags[n] = 0;
         for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
+        uts_carry_in();  // UTS の名前空間 (§ns)
         if (g_fuse_carry) fz_carry_in();  // exec をまたいだ FUSE の fd の表
         if (!streq(argv[2], "-")) {
             size_t rl = strlen(argv[2]);

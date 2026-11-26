@@ -166,10 +166,11 @@ static inline int z2trap_install_argtrap(int nr, int argi, const uint32_t *vals,
     return 0;
 }
 
-// (番号, 引数の位置, 値) の組のどれかに当たるとき (引数の下位 32 ビットが値と等しいとき) だけ RET_TRAP | tag。
+// (番号, 引数の位置, 値) の組のどれかに当たるとき (引数の下位 32 ビットが値と等しいとき。bits が 0 でなければ
+// 値のビットのどれかが立っているとき) だけ RET_TRAP | tag。
 // 1 つのフィルタにまとめる (フィルタの数だけ、全部の syscall で評価が増えるカーネルがある)。
 // 処理役の入口 (z2_raw_svc) からの呼び出しは捕まえない。
-struct z2trap_argeq { int nr, argi; uint32_t val; };
+struct z2trap_argeq { int nr, argi; uint32_t val; int bits; };
 static inline int z2trap_install_argeq(const struct z2trap_argeq *t, int n, unsigned tag) {
     if (n < 1 || n > 8) return -1;
     uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
@@ -190,7 +191,7 @@ static inline int z2trap_install_argeq(const struct z2trap_argeq *t, int n, unsi
         prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)t[i].nr, 0, 2);   // 違えば次の組
         prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
                                                  offsetof(struct seccomp_data, args) + (uint32_t)t[i].argi * 8);
-        prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, t[i].val, (uint8_t)(TRAPIP - p - 1), 0);
+        prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | (t[i].bits ? BPF_JSET : BPF_JEQ) | BPF_K, t[i].val, (uint8_t)(TRAPIP - p - 1), 0);
         p++;
     }
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [ALLOW]
