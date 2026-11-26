@@ -16,6 +16,7 @@
 //     (番号が使い回されても取り違えない)。exec では、残る fd の表を memfd に書いて新しい z2k へ渡す (FUSE_CARRY_FD)
 // 作業フォルダ: マウント先の中のフォルダへの chdir・fchdir は fz_enter (本物はマウント先に置き、ゲストのパスを z2p_vcwd に)
 // mmap: fz_mmap (memfd に読み込んで本物を写す。書き込みのできる MAP_SHARED は ENODEV)
+// 実行: fz_exec_file (中身を memfd に読み込み、/proc/self/fd/N を z2k が読み込む)
 // ⚠ まだ無いもの: xattr・ファイルのロック
 //   (受けたことにする)・FUSE の中の実行・/proc/self/mounts への表示・fork した後の読み書きの位置の共有 (子は写しを持つ)。
 //   開いたプロセス (pid) だけが RELEASE を送る
@@ -1163,6 +1164,56 @@ out:
 }
 
 // パスの syscall がマウント先の中なら受け持つ。受け持ったら 1 (*ret に答え)
+// exec するファイル guest (ゲストのパス) が FUSE の中なら、中身を memfd に読み込んで host に "/proc/self/fd/N" を書き、
+// *mfd にその番号を入れて 1 を返す (z2k はプログラムを自分で読むので、ホストのパスで開けるものが要る)。
+// FUSE の外なら 0、失敗は負の errno。memfd は CLOEXEC で、番号は 980 以上 (プログラムの fd と重ねない)。読み終えたら閉じる
+static long fz_exec_file(const char *guest, char *host, long *mfd) {
+    if (!g_fuse_on || !fuse_active() || !guest || !guest[0]) return 0;
+    static char g[Z2P_MAX];
+    fz_lock(&g_fuse_mu);
+    int mi = fz_classify(AT_FDCWD, guest, 1, g);
+    if (mi < 0) { fz_unlock(&g_fuse_mu); return 0; }
+    long ffd = fz_open(mi, g, O_RDONLY, 0), e = 0, out = -1;
+    if (ffd < 0) { fz_unlock(&g_fuse_mu); return ffd; }
+    int of = fz_of_of_fd(ffd);
+    unsigned char at[88];
+    if (of < 0) e = -EIO;
+    else if ((e = fz_getattr(g_fof[of].mi, g_fof[of].node, g_fof[of].fh, 1, at)) == 0) {
+        uint32_t md = FA_U32(at, FA_MODE);
+        if ((md & 0170000) != 0100000) e = -EACCES;  // 普通のファイルでなければ (カーネルと同じ)
+        else if (!(md & 0111)) e = -EACCES;          // どの実行ビットも無い
+    }
+    if (e == 0) {
+        long m = z2_raw_svc(279 /* memfd_create */, (long)"z2k-fuse-exec", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+        if (m < 0) e = m;
+        else {
+            out = z2_raw_svc(SYS_fcntl, m, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
+            z2_raw_svc(SYS_close, m, 0, 0, 0, 0, 0);
+            if (out < 0) e = out;
+        }
+        for (uint64_t pos = 0; e == 0;) {
+            long k = fz_read(&g_fof[of], g_fzio, sizeof(g_fzio), pos);
+            if (k < 0) { e = k; break; }
+            if (k == 0) break;
+            for (long w = 0; w < k && e == 0;) {
+                long x = z2_raw_svc(SYS_pwrite64, out, (long)(g_fzio + w), k - w, (long)(pos + (uint64_t)w), 0, 0);
+                if (x <= 0) e = x < 0 ? x : -EIO; else w += x;
+            }
+            pos += (uint64_t)k;
+        }
+    }
+    // 見せかけの fd を閉じる (close と同じ手順)
+    fz_unmap_fd(ffd);
+    z2_raw_svc(SYS_close, ffd, 0, 0, 0, 0, 0);
+    if (of >= 0) fz_release(of);
+    fz_unlock(&g_fuse_mu);
+    if (e < 0) { if (out >= 0) z2_raw_svc(SYS_close, out, 0, 0, 0, 0, 0); return e; }
+    size_t o = put_str_raw(host, "/proc/self/fd/");
+    o += put_dec(host + o, (unsigned long)out);
+    host[o] = 0;
+    *mfd = out;
+    return 1;
+}
 static int fz_path(long nr, unsigned long long *r, long *ret) {
     if (!g_fuse_on || !fuse_active()) return 0;
     int di = -1, pi = -1, follow = 1, two = 0;

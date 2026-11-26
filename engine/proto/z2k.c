@@ -116,6 +116,7 @@ static char g_flags[16];
 static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
 #define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
 static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
+static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
@@ -293,9 +294,12 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
     char host[Z2P_MAX], old_root[Z2P_MAX];
     int switched = apply_rootfs_env(envp, old_root);  // 起動するプログラムも新しい rootfs から探す
-    long e = to_host(path, 1, host);
+    long xfd = -1;  // FUSE の中のファイル: 確かめのために中身を memfd へ (起動し直した z2k も同じことをする)
+    long e = fz_exec_file(path, host, &xfd);
+    if (e == 0) e = to_host(path, 1, host);
     if (e < 0) { if (switched) restore_rootfs(old_root); return e; }
     long pre = precheck_exec(host);
+    if (xfd >= 0) sc(SYS_close, xfd, 0, 0, 0, 0, 0);
     if (pre < 0) { if (switched) restore_rootfs(old_root); return pre; }
     int setid = 0;  // 実行ファイルの setuid(1)・setgid(2) ビット (setgid はグループの実行ビットがあるときだけ。カーネルと同じ)
     if (g_fakeroot) {
@@ -2544,8 +2548,10 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     static char *sargv[4096];
     const char *load_path = prog;
     static char prog_host[Z2P_MAX];
+    long prog_xfd = -1, load_xfd = -1;  // FUSE の中のプログラム・インタプリタを写した memfd (読み込んだら閉じる)
     {
-        long te = to_host(prog, 1, prog_host);
+        long te = fz_exec_file(prog, prog_host, &prog_xfd);
+        if (te == 0) te = to_host(prog, 1, prog_host);
         if (te < 0) die("パスを読み替えられない", prog, te);
         long fd = open_exec(prog_host);
         if (fd < 0) die("開けない", prog, fd);
@@ -2577,8 +2583,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
 
     static char load_host[Z2P_MAX];
-    {
-        long te = to_host(load_path, 1, load_host);
+    if (load_path == prog) {  // スクリプトでない: 同じもの
+        memcpy(load_host, prog_host, strlen(prog_host) + 1);
+    } else {
+        long te = fz_exec_file(load_path, load_host, &load_xfd);
+        if (te == 0) te = to_host(load_path, 1, load_host);
         if (te < 0) die("パスを読み替えられない", load_path, te);
     }
 
@@ -2618,6 +2627,8 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     struct img prog_img, interp_img;
     int e = load_img(load_host, &prog_img, pagesz);
     if (e < 0) die("読み込めない", load_path, e);
+    if (prog_xfd >= 0) sc(SYS_close, prog_xfd, 0, 0, 0, 0, 0);
+    if (load_xfd >= 0) sc(SYS_close, load_xfd, 0, 0, 0, 0, 0);
     unsigned long entry = prog_img.entry, interp_base = 0;
     if (prog_img.interp[0]) {
         static char interp_host[Z2P_MAX];
