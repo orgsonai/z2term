@@ -46,7 +46,7 @@ static int g_fuse_tried;
 // g_fuse_on (fd の範囲のフィルタが入っている・起動し直しの設定の "F") は z2k.c の handle_path の前で宣言
 
 // プロセスの中の鍵 (futex。待つ間は CPU を使わない)
-static int g_fuse_mu, g_fdev_mu;
+static int g_fdev_mu;  // g_fuse_mu は z2k.c の handle_path の前で宣言
 static void fz_lock(int *m) {
     int c = 0;
     if (__atomic_compare_exchange_n(m, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
@@ -1285,4 +1285,48 @@ static void fz_carry_in(void) {
         g_fz_nfds++;
     }
     z2_raw_svc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0);
+}
+
+// ---- /proc/mounts・mountinfo に FUSE のマウントを足す ----
+// fusermount3 -u は外す前に /proc/mounts で「FUSE のマウントか」を確かめる (無ければ「not mounted」)。df・findmnt も読む。
+// 本物の中身の後ろに台帳のマウントを足した写しを memfd で返す。0 = 当てはまらない
+static int fz_mounts_kind(const char *p) {
+    if (streq(p, "/proc/mounts") || streq(p, "/etc/mtab")) return 1;
+    if (!startswith(p, "/proc/")) return 0;
+    const char *q = p + 6;
+    if (startswith(q, "self/")) q += 5;
+    else if (startswith(q, "thread-self/")) q += 12;
+    else { if (*q < '0' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return 0; }
+    return streq(q, "mounts") ? 1 : streq(q, "mountinfo") ? 2 : 0;
+}
+static long fz_mounts_open(int kind, long flags) {
+    static char buf[131072];
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)(kind == 2 ? "/proc/self/mountinfo" : "/proc/self/mounts"), O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    long n = 0, k;
+    if (fd >= 0) {
+        while (n < (long)sizeof(buf) - 8192 && (k = z2_raw_svc(SYS_read, fd, (long)(buf + n), (long)sizeof(buf) - 8192 - n, 0, 0, 0)) > 0) n += k;
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    }
+    for (int i = 0; i < FUSE_MAXMNT && n < (long)sizeof(buf) - 1024; i++) {
+        const struct fuse_mnt *m = &g_fuse_reg->m[i];
+        if (!m->used || m->unmounted) continue;
+        const char *src = m->fsname[0] ? m->fsname : m->fstype;
+        size_t o = (size_t)n;
+#define ADD(s) do { size_t l_ = strlen(s); if (o + l_ < sizeof(buf)) { memcpy(buf + o, s, l_); o += l_; } } while (0)
+        if (kind == 2) {
+            char num[24];
+            num[put_dec(num, 9000ul + (unsigned long)i)] = 0; ADD(num); ADD(" 1 0:");
+            num[put_dec(num, 200ul + (unsigned long)i)] = 0; ADD(num); ADD(" / "); ADD(m->mnt);
+            ADD(" rw,nosuid,nodev,relatime - "); ADD(m->fstype); ADD(" "); ADD(src); ADD(" rw,user_id=0,group_id=0\n");
+        } else {
+            ADD(src); ADD(" "); ADD(m->mnt); ADD(" "); ADD(m->fstype); ADD(" rw,nosuid,nodev,relatime,user_id=0,group_id=0 0 0\n");
+        }
+#undef ADD
+        n = (long)o;
+    }
+    long mfd = z2_raw_svc(279, (long)"z2k-mounts", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    if (mfd < 0) return mfd;
+    for (long w = 0; w < n;) { long x = z2_raw_svc(SYS_write, mfd, (long)(buf + w), n - w, 0, 0, 0); if (x <= 0) break; w += x; }
+    z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
+    return mfd;
 }

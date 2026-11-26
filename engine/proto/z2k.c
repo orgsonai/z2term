@@ -1082,9 +1082,19 @@ static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int fz_path(long nr, unsigned long long *r, long *ret);
 static long fdev_open(long flags);
+static int fz_mounts_kind(const char *p);
+static long fz_mounts_open(int kind, long flags);
+static int fuse_active(void);
+static int g_fuse_mu;
+static void fz_lock(int *m);
+static void fz_unlock(int *m);
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
     if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
+    if (g_fuse_on && nr == SYS_openat && r[1] && (r[2] & O_ACCMODE) == O_RDONLY) {  // FUSE のマウントを /proc/mounts などに足す
+        int mk = fz_mounts_kind((const char *)r[1]);
+        if (mk && fuse_active()) { fz_lock(&g_fuse_mu); *ret = fz_mounts_open(mk, (long)r[2]); fz_unlock(&g_fuse_mu); return 1; }
+    }
     if (fz_path(nr, r, ret)) return 1;
     unsigned long long a[6];
     memcpy(a, r, sizeof(a));
