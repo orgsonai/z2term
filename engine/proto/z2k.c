@@ -2230,6 +2230,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (nr == SYS_openat && r[1] && ns_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_proc_open((const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && is_self_exe((const char *)r[1])) {
         size_t n = strlen(g_prog), cap = (size_t)r[3];
@@ -2492,6 +2493,7 @@ static void install_filter(const char *trap_spec) {
     for (int k = 180; k <= 197; k++) base[n++] = k;  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
     base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse・mount の名前空間 §ns)
     base[n++] = 41;                  // pivot_root (§ns)
+    base[n++] = 268;                 // setns (§ns)
     base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)
     base[n++] = SYS_exit_group;      // 終わるときに FUSE の開いたままのファイルを閉じたことに
     if (g_emu_ppid) base[n++] = SYS_getppid;
