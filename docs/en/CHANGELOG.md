@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.268 (versionCode 966)**: With the "z2k (experimental)" execution engine, mount namespaces can now be used. Inside `unshare -m`, `mount --bind`, `mount -t tmpfs`, `mount -t proc`, `umount` and `pivot_root` work without affecting the outside. Processes in the same namespace see each other's mounts at once. A root shell can use `mount --bind` from the start (it affects that tab only). overlay is not available yet. No change to z2root
+
 **1.0.267 (versionCode 965)**: With the "z2k (experimental)" execution engine, IPC namespaces can now be used. SysV IPC (shared memory, semaphores and messages) and POSIX message queues inside `unshare -i`, or inside a process created with CLONE_NEWIPC, are separate from those outside. The contents of a namespace are cleaned up once it is no longer used. No change to z2root
 
 **1.0.266 (versionCode 964)**: With the "z2k (experimental)" execution engine, UTS namespaces (which give a group of processes their own host name) can now be used. Changing `hostname` inside `unshare -u`, or inside a process created with CLONE_NEWUTS, no longer affects anything outside. This is the first building block for containers (stage 4). Other namespaces (mount, pid and so on) are not available yet. No change to z2root

@@ -124,6 +124,13 @@ static int g_uts_carry;
 static int ipcns_carry_out(void);
 static void ipcns_carry_in(void);
 static int g_ipcns_carry;
+static int mnt_carry_out(void);
+static void mnt_carry_in(void);
+static int g_mnt_carry;
+static int mnt_shared_on(void);           // mount の名前空間の表を共有しているか (z2ns.h)
+static int mnt_is_private(void);          // 共有から外れているか ("P")
+static int mnt_mount(unsigned long long *r);
+static int mnt_umount(unsigned long long *r);
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
@@ -397,6 +404,12 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     memcpy(reexec + 9, g_flags, fl + 1);
     if (uts_carry_out()) { reexec[9 + fl++] = 'U'; reexec[9 + fl] = 0; }  // UTS の名前空間 (§ns)
     if (ipcns_carry_out()) { reexec[9 + fl++] = 'I'; reexec[9 + fl] = 0; }  // IPC の名前空間 (§ns)
+    if (mnt_carry_out()) {  // mount の名前空間 (§ns)。"P" = 表を共有しない (chroot・Z2ROOT_ROOTFS= の後)
+        reexec[9 + fl++] = 'M';
+        if (switched || mnt_is_private()) reexec[9 + fl++] = 'P';
+        reexec[9 + fl] = 0;
+    }
+    if (!switched && mnt_shared_on()) memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // pivot_root した仲間の後
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
@@ -2046,11 +2059,12 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     ucontext_t *uc = (ucontext_t *)ucv;
     unsigned long long *r = uc->uc_mcontext.regs;
     if (si->si_code != 1 /* SYS_SECCOMP */) return;      // アプリ自身が出した SIGSYS は無視
+    mnt_sync();  // 同じ mount の名前空間のほかのプロセスが表を書き換えていたら写し直す (§ns)
     if (si->si_errno == (int)Z2K_GUEST0_TAG) si->si_errno = 0;  // プログラムの守りの目印 0 (下の「よそ」へ)
     else if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
         long anr = si->si_syscall;
         if (sysv_handle(anr, r) || mq_handle(anr, r)) return;
-        if ((anr == 40 && fz_mount(r)) || (anr == 39 && fz_umount(r))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
+        if ((anr == 40 && (fz_mount(r) || mnt_mount(r))) || (anr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
@@ -2066,6 +2080,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             if (e == 0) {
                 z2p_canon(host, sizeof(host));
                 z2p_chroot(guest, host);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ)
+                mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
                 memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
             }
             r[0] = (unsigned long long)e;
@@ -2136,7 +2151,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
     if (g_fuse_on && (fdev_handle(nr, r) || fz_fd_handle(nr, r))) return;  // FUSE の fd (§fuse)
-    if ((nr == 40 && fz_mount(r)) || (nr == 39 && fz_umount(r))) return;  // FUSE の mount・umount2
+    if ((nr == 40 && (fz_mount(r) || mnt_mount(r))) || (nr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
     if (ns_handle(nr, r)) return;  // 名前空間 (§ns)
@@ -2347,7 +2362,8 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
     for (int k = 180; k <= 197; k++) base[n++] = k;  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
-    base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse)
+    base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse・mount の名前空間 §ns)
+    base[n++] = 41;                  // pivot_root (§ns)
     base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)
     base[n++] = SYS_exit_group;      // 終わるときに FUSE の開いたままのファイルを閉じたことに
     if (g_emu_ppid) base[n++] = SYS_getppid;
@@ -2413,8 +2429,8 @@ static void install_filter(const char *trap_spec) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
     }
-    // 名前空間 (§ns): CLONE_NEWUTS か CLONE_NEWIPC を付けた clone・unshare だけ
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x0c000000u, 1 }, { 97 /* unshare */, 0, 0x0c000000u, 1 } };
+    // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS を付けた clone・unshare だけ
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x0c020000u, 1 }, { 97 /* unshare */, 0, 0x0c020000u, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
@@ -2617,9 +2633,9 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'I') g_ipcns_carry = 1; }
+        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'I') g_flags[n++] = *p;  // "u"・"U"・"I" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'I' && *p != 'M' && *p != 'P') g_flags[n++] = *p;  // "u"・"U"・"I"・"M"・"P" はこの起動だけ
         g_flags[n] = 0;
         for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
         uts_carry_in();  // UTS・IPC の名前空間 (§ns)
@@ -2642,6 +2658,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         if (argc < 7 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
         for (long i = 0; i < nb; i++)
             z2p_add_bind(argv[6 + i * 3], argv[7 + i * 3], argv[8 + i * 3][0] == '1');
+        mnt_carry_in();  // mount の名前空間 (§ns): 共有の表があれば、起動引数の表よりそちらが正しい
         prog = argv[6 + nb * 3];
         ai = (int)(7 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
     } else {
@@ -2718,6 +2735,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             z2p_default_binds();
             for (int i = 0; i < nu; i++) z2p_add_bind(user[i].host, user[i].guest, user[i].raw);
             z2p_canon_all();
+            mntns_init();  // 最初の mount の名前空間 (§ns。シェルからの mount --bind などを仲間で共有する)
         }
         static char found[4096];
         prog = find_in_path(argv[ai], envp, found, sizeof(found));

@@ -115,10 +115,10 @@ static long z2p_map(const char *g, char *host) {
     const struct z2p_bind *b = z2p_find_bind(g);
     const char *pre = g_z2p.root;
     size_t pl = g_z2p.root_len, skip = 0;
-    if (b) { pre = b->host; pl = b->hlen; skip = b->glen; }
+    if (b) { pre = b->host; pl = b->hlen; skip = b->glen == 1 ? 0 : b->glen; }  // "/" に重ねたバインド (pivot_root . .) は区切りを残す
     const char *tail = g + skip;          // バインドの下の残り ("" か "/..." )
     size_t tl = gl - skip;
-    if (!b && gl == 1) tl = 0;            // "/" は rootfs そのもの
+    if (gl == 1) tl = 0;                  // "/" は rootfs (か "/" に重ねたバインド) そのもの
     if (pl + tl + 1 > Z2P_MAX) return -ENAMETOOLONG;
     memcpy(host, pre, pl);
     memcpy(host + pl, tail, tl);
