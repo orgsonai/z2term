@@ -1292,13 +1292,29 @@ out:
 // exec するファイル guest (ゲストのパス) が FUSE の中なら、中身を memfd に読み込んで host に "/proc/self/fd/N" を書き、
 // *mfd にその番号を入れて 1 を返す (z2k はプログラムを自分で読むので、ホストのパスで開けるものが要る)。
 // FUSE の外なら 0、失敗は負の errno。memfd は CLOEXEC で、番号は 980 以上 (プログラムの fd と重ねない)。読み終えたら閉じる
+// FUSE の中のリンクが外を指していたら、その先をホストのパスにして host に書き、2 を返す (*mfd はそのまま)
 static long fz_exec_file(const char *guest, char *host, long *mfd) {
     if (!g_fuse_on || !fuse_active() || !guest || !guest[0]) return 0;
-    static char g[Z2P_MAX];
+    static char g[Z2P_MAX], outp[Z2P_MAX];
     fz_lock(&g_fuse_mu);
-    int mi = fz_classify(AT_FDCWD, guest, 1, g);
-    if (mi < 0) { fz_unlock(&g_fuse_mu); return 0; }
-    long ffd = fz_open(mi, g, O_RDONLY, 0), e = 0, out = -1;
+    int mi = -1;
+    long ffd = -EXDEV, e = 0, out = -1;
+    for (int i = 0; i < 16; i++) {  // 外へ出たら、その先のパスで振り分け直す (別の FUSE の中かもしれない)
+        g_fz_out_on = 0;
+        mi = fz_classify(AT_FDCWD, guest, 1, g);
+        if (mi < 0) break;
+        ffd = fz_open(mi, g, O_RDONLY, 0);
+        if (ffd != -EXDEV || !g_fz_out_on) break;
+        memcpy(outp, g_fz_out, strlen(g_fz_out) + 1);
+        guest = outp;
+    }
+    if (mi < 0) {
+        fz_unlock(&g_fuse_mu);
+        if (guest != outp) return 0;  // はじめから FUSE の外
+        long t = to_host(outp, 1, host);
+        return t < 0 ? t : 2;
+    }
+    if (ffd == -EXDEV && g_fz_out_on) ffd = -ELOOP;
     if (ffd < 0) { fz_unlock(&g_fuse_mu); return ffd; }
     int of = fz_of_of_fd(ffd);
     unsigned char at[88];

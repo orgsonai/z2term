@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.258 (versionCode 956)**: With the "z2k (experimental)" execution engine, running a symbolic link inside FUSE (`sshfs` and others) that points to a program or script outside failed with `Invalid cross-device link`. Fixed: it runs the file the link points to. No changes to z2root
+
 **1.0.257 (versionCode 955)**: Two fixes for FUSE (`sshfs` and others) with the "z2k (experimental)" execution engine. The inode number of a file changed every time it was looked up, so extracting with `tar` stopped with "Directory renamed" and `vim` could not save. Also, symbolic links inside FUSE pointing to files or folders outside it could not be followed. z2root is unchanged
 
 **1.0.256 (versionCode 954)**: With the "z2k (experimental)" execution engine, when the process that opened a file on FUSE (`sshfs` and others) closed it before a child, such as one run in the background, the child's reads and writes failed (`Transport endpoint is not connected` and so on). Fixed. As with the real kernel, the file is reported closed once every process using it has closed it. z2root is unchanged
