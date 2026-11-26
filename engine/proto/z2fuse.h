@@ -14,7 +14,8 @@
 //     lseek・fstat・getdents64・close・dup3 などは fd の範囲のフィルタで受ける。dup3 などで範囲の外 (1 番など) へ移されたら、
 //     その番号だけを捕まえるフィルタをその場で足す (TSYNC で全スレッドへ)。毎回 fstat で見せかけの memfd かを確かめる
 //     (番号が使い回されても取り違えない)。exec では、残る fd の表を memfd に書いて新しい z2k へ渡す (FUSE_CARRY_FD)
-// ⚠ まだ無いもの: マウント先の中のフォルダへの chdir (マウント先そのものへは行ける)・fchdir・mmap・xattr・ファイルのロック
+// 作業フォルダ: マウント先の中のフォルダへの chdir・fchdir は fz_enter (本物はマウント先に置き、ゲストのパスを z2p_vcwd に)
+// ⚠ まだ無いもの: mmap・xattr・ファイルのロック
 //   (受けたことにする)・FUSE の中の実行・/proc/self/mounts への表示・fork した後の読み書きの位置の共有 (子は写しを持つ)。
 //   開いたプロセス (pid) だけが RELEASE を送る
 
@@ -777,6 +778,37 @@ static long fz_write(struct fz_of *o, const unsigned char *src, unsigned long n,
 }
 static unsigned char g_fzio[1u << 20];  // readv・writev・sendfile のまとめ (g_fuse_mu の中で使う)
 
+// マウント先 mi の中のフォルダ guest (正規化したゲストの絶対パス) へ作業フォルダを移す (chdir・fchdir)。
+// 中のフォルダはホストに無いので、本物はマウント先 (ホストの空のフォルダ) へ chdir し、ゲストのパスを z2p_vcwd に覚える
+// (相対パスはどれも z2p_guest_cwd を基準に読み替えるので、そのまま FUSE の要求になる)。マウント先そのものなら覚えない
+static long fz_enter(int mi, const char *guest) {
+    static char host[Z2P_MAX];
+    const char *mnt = g_fuse_reg->m[mi].mnt;
+    long e = z2p_resolve("/", mnt, 1, host, 0);  // z2p_fuse_stop は 0: マウント先そのものは普通に読み替える
+    if (e < 0) return e;
+    if ((e = z2_raw_svc(SYS_chdir, (long)host, 0, 0, 0, 0, 0)) < 0) return e;
+    z2p_vcwd[0] = 0;
+    // guest は "/mnt/sub/.." のように . や .. を含むことがある: 字面で整える (FUSE の中のリンクはたどった先ではなく名前のまま)
+    static char nm[Z2P_MAX];
+    size_t nl = 0;
+    for (const char *q = guest; *q;) {
+        while (*q == '/') q++;
+        if (!*q) break;
+        const char *c = q;
+        while (*q && *q != '/') q++;
+        size_t cl = (size_t)(q - c);
+        if (cl == 1 && c[0] == '.') continue;
+        if (cl == 2 && c[0] == '.' && c[1] == '.') { while (nl > 0 && nm[nl - 1] != '/') nl--; if (nl > 0) nl--; continue; }
+        if (nl + 1 + cl + 1 > sizeof(nm)) return -ENAMETOOLONG;
+        nm[nl++] = '/'; memcpy(nm + nl, c, cl); nl += cl;
+    }
+    nm[nl] = 0;
+    if (nl <= strlen(mnt)) return 0;  // マウント先そのもの
+    // z2p_guest_cwd が比べるので、getcwd が返す形で覚える
+    if (z2_raw_svc(SYS_getcwd, (long)z2p_vcwd_host, sizeof(z2p_vcwd_host), 0, 0, 0, 0) < 0) return 0;
+    memcpy(z2p_vcwd, nm, nl + 1);
+    return 0;
+}
 // 見せかけの fd への syscall を受け持つ。受け持ったら 1 (FUSE の fd でなければ 0 で、呼んだ側が本物を呼ぶ)
 static int fz_fd_handle(long nr, unsigned long long *r) {
     if (!g_fz_nfds) return 0;
@@ -959,7 +991,10 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     }
     case SYS_ioctl: ret = -ENOTTY; break;
     case SYS_flock: ret = 0; break;
-    case SYS_fallocate: case SYS_fsetxattr: case SYS_fgetxattr: case SYS_flistxattr: case SYS_fremovexattr: case SYS_fchdir:
+    case SYS_fchdir:  // 開いたフォルダへ (find・シェルの cd - など)
+        ret = o->isdir ? fz_enter(o->mi, o->path) : -ENOTDIR;
+        break;
+    case SYS_fallocate: case SYS_fsetxattr: case SYS_fgetxattr: case SYS_flistxattr: case SYS_fremovexattr:
         ret = -EOPNOTSUPP; break;
     case 285: ret = -EXDEV; break;  // copy_file_range: 呼んだ側は read・write に切り替える
     case 76: ret = -EINVAL; break;  // splice
@@ -1177,9 +1212,12 @@ static int fz_path(long nr, unsigned long long *r, long *ret) {
         if ((e = WALK(1)) < 0) break;
         e = fz_statfs(mi, node, (unsigned char *)r[1]);
         break;
-    case SYS_chdir:
-        if (rel[0] == 0) { fz_unlock(&g_fuse_mu); return 0; }  // マウント先そのものへは本物の chdir で行ける
-        e = -EOPNOTSUPP;  // ⚠ マウント先の中のフォルダへはまだ移れない
+    case SYS_chdir:  // マウント先そのもの (中から .. で戻るときも) と中のフォルダ (fz_enter)
+        if (rel[0]) {
+            if ((e = WALK(1)) < 0) break;
+            if ((FA_U32(at, FA_MODE) & 0170000) != 0040000) { e = -ENOTDIR; break; }
+        }
+        e = fz_enter(mi, g1);
         break;
     case SYS_linkat: {
         if ((e = fz_walk(&c, rel, follow, 0, &node, at, 0, 0)) < 0) break;
@@ -1305,7 +1343,10 @@ static int fz_umount(unsigned long long *r) {
 #define FZ_CARRY_MAGIC 0x31595243u  // "CRY1"
 // exec の直前に呼ぶ。渡すものがあれば 1
 static int fz_carry_out(void) {
-    if (!g_fz_nfds) return 0;
+    char cw[Z2P_MAX];
+    uint32_t cwl = 0;  // FUSE の中の作業フォルダ (z2p_vcwd) も渡す。まだ本物がマウント先にあるときだけ (z2p_guest_cwd で確かめる)
+    if (z2p_vcwd[0] && z2p_guest_cwd(cw) == 0 && z2p_vcwd[0]) cwl = (uint32_t)strlen(cw);
+    if (!g_fz_nfds && !cwl) return 0;
     long mfd = z2_raw_svc(279, (long)"z2k-fuse-carry", 0, 0, 0, 0, 0);
     if (mfd < 0) return 0;
     uint32_t hd[4] = { FZ_CARRY_MAGIC, 0, (uint32_t)g_nfdynf, 0 };
@@ -1324,9 +1365,10 @@ static int fz_carry_out(void) {
         z2_raw_svc(SYS_write, mfd, (long)&g_fof[of], sizeof(g_fof[of]), 0, 0, 0);
         cnt++;
     }
-    hd[1] = cnt;
+    if (cwl) z2_raw_svc(SYS_write, mfd, (long)cw, (long)cwl, 0, 0, 0);  // 表の後ろ
+    hd[1] = cnt; hd[3] = cwl;
     z2_raw_svc(SYS_pwrite64, mfd, (long)hd, sizeof(hd), 0, 0, 0);
-    if (!cnt && !g_nfdynf) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return 0; }
+    if (!cnt && !g_nfdynf && !cwl) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return 0; }
     long c = z2_raw_svc(SYS_dup3, mfd, FUSE_CARRY_FD, 0, 0, 0, 0);
     z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
     return c == FUSE_CARRY_FD;
@@ -1356,6 +1398,11 @@ static void fz_carry_in(void) {
         else for (int k = 0; k < 32; k++) if (!g_fdyn[k].of) { g_fdyn[k].fd = (int)fd; g_fdyn[k].of = (short)(of + 1); break; }  // フィルタは exec を越えて残っている
         g_fof[of].refs++;
         g_fz_nfds++;
+    }
+    // FUSE の中の作業フォルダ: exec では本物の作業フォルダ (マウント先) はそのまま
+    if (hd[3] && hd[3] < Z2P_MAX && z2_raw_svc(SYS_pread64, FUSE_CARRY_FD, (long)z2p_vcwd, (long)hd[3], off, 0, 0) == (long)hd[3]) {
+        z2p_vcwd[hd[3]] = 0;
+        if (z2_raw_svc(SYS_getcwd, (long)z2p_vcwd_host, sizeof(z2p_vcwd_host), 0, 0, 0, 0) < 0) z2p_vcwd[0] = 0;
     }
     z2_raw_svc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0);
 }

@@ -151,11 +151,20 @@ static void z2p_unmap(const char *host, char *g) {
     if (g[0] == 0) { g[0] = '/'; g[1] = 0; }
 }
 
+// FUSE のマウント先の中の作業フォルダ (z2fuse.h の fz_enter)。中のフォルダはホストに無いので、本物の作業フォルダは
+// マウント先 (ホストの空のフォルダ z2p_vcwd_host) に置き、ゲストの作業フォルダ (正規化した絶対パス) をここに覚える。
+// 本物の作業フォルダがそこから動いたら (捕まえない fchdir など) 捨てる。fork では写り、exec では FUSE の表と一緒に渡す
+static char z2p_vcwd[Z2P_MAX], z2p_vcwd_host[Z2P_MAX];
+
 // いまのゲストの作業フォルダ
 static long z2p_guest_cwd(char *g) {
     char host[Z2P_MAX];
     long r = sc(SYS_getcwd, (long)host, sizeof(host), 0, 0, 0, 0);
     if (r < 0) return r;
+    if (z2p_vcwd[0]) {
+        if (streq(host, z2p_vcwd_host)) { size_t l = strlen(z2p_vcwd); memcpy(g, z2p_vcwd, l + 1); return 0; }
+        z2p_vcwd[0] = 0;
+    }
     z2p_unmap(host, g);
     return 0;
 }

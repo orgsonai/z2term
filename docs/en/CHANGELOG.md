@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.251 (versionCode 949)**: With the "z2k (experimental)" execution engine, you can now `cd` into folders inside a FUSE mount (`sshfs` and others). Relative paths, `pwd` and commands started there all work from that folder. z2root is unchanged
+
 **1.0.250 (versionCode 948)**: With the "z2k (experimental)" execution engine, `sshfs` and other FUSE programs kept running after `fusermount3 -u` removed the mount. They now exit. z2root is unchanged
 
 **1.0.249 (versionCode 947)**: Fixes tabs using the "z2k (experimental)" execution engine, which stopped working in 1.0.248. A filter added for FUSE in 1.0.248 intercepted almost every system call. z2root is unchanged

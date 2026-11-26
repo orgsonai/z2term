@@ -1247,7 +1247,9 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)h1, (long)hb, sizeof(hb) - 1, 0, 0);
             if (n > 0 && hb[0] == '/') {
                 hb[n] = 0;
-                z2p_unmap(hb, gb);
+                // 自分の cwd が FUSE のマウント先の中 (z2p_vcwd) なら、本物 (マウント先) ではなくそのフォルダ
+                if (z2p_vcwd[0] && proc_pid_of(h1, "cwd") == sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) z2p_guest_cwd(gb);
+                else z2p_unmap(hb, gb);
                 size_t gl = strlen(gb);
                 if (gl > cap) gl = cap;
                 memcpy(buf, gb, gl);
