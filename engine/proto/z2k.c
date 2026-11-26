@@ -957,8 +957,11 @@ static long gdbinit_open(const char *h, long flags) {
 // "/proc/<pid>/fd/<番号>/<名前>" で同じ場所を指す (z2root の short_socket_path と同じ考え)。self ではなく pid を
 // 書くのは、getpeername で相手の名前を受け取ったときに、相手の fd からゲストのパスへ戻せるようにするため。
 // fd は開いたまま持つ (getsockname で戻すのに要る。CLOEXEC なので exec で閉じ、表も z2k の起動し直しで空になる)。
-// 同じフォルダは使い回す。表が一杯なら古いものから入れ替える
-#define SOCKDIR_MAX 16
+// 同じフォルダは使い回す。⚠ 表の行は入れ替えない: カーネルは bind した名前 "/proc/<pid>/fd/<番号>/…" を
+// ソケットが閉じるまで覚えているので、その番号を閉じて別のフォルダに使い回すと、古いソケットの getsockname が
+// 新しいフォルダの名前に化ける (1.0.263 まで。16 行を使い回していた)。一杯なら ENAMETOOLONG で断る
+// (本物の Linux でも sun_path に入らない場所は ENAMETOOLONG)
+#define SOCKDIR_MAX 1024
 static struct { unsigned long dev, ino; int fd; } g_sockdir[SOCKDIR_MAX];
 static int g_sockdir_n;
 
@@ -989,14 +992,21 @@ static long sock_short(const char *host, char *out) {
     if (use >= 0) {
         z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
     } else {
-        long hi = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
-        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
-        if (hi < 0) return hi;
+        // 高い番号へ移す (プログラムが使う低い番号を空けておく)。⚠ 開ける fd の上限が 900 より低いと F_DUPFD は
+        // EINVAL (PulseAudio は既定で上限を 256 に下げる。1.0.263 まで、長いパスのソケットを作れなかった)。
+        // 上限の少し下から探し、それでも空きが無ければ開いた番号のまま使う (O_CLOEXEC 付きで開いてある)
+        long floor = 900;
+        unsigned long rl[2];
+        if (z2_raw_svc(SYS_prlimit64, 0, 7 /* RLIMIT_NOFILE */, 0, (long)rl, 0, 0) == 0 && rl[0] < 900 + 16)
+            floor = rl[0] > 64 ? (long)rl[0] - 16 : 0;
+        long hi = floor > 0 ? z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, floor, 0, 0, 0) : -1;
+        if (hi < 0) hi = fd;
+        else z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
         int i = __atomic_fetch_add(&g_sockdir_n, 1, __ATOMIC_ACQ_REL);
         if (i >= SOCKDIR_MAX) {
-            i %= SOCKDIR_MAX;
-            int old = __atomic_exchange_n(&g_sockdir[i].fd, 0, __ATOMIC_ACQ_REL);
-            if (old > 0) z2_raw_svc(SYS_close, old, 0, 0, 0, 0, 0);
+            __atomic_store_n(&g_sockdir_n, SOCKDIR_MAX, __ATOMIC_RELEASE);
+            z2_raw_svc(SYS_close, hi, 0, 0, 0, 0, 0);
+            return -ENAMETOOLONG;
         }
         g_sockdir[i].dev = st[0];
         g_sockdir[i].ino = st[1];
@@ -1050,6 +1060,50 @@ static int sock_unmap(const char *kp, char *g) {
     return 0;
 }
 
+// プログラムが渡した AF_UNIX のアドレス (sa, len) を、カーネルに渡すホストのアドレスへ読み替えて out
+// (sockaddr_un の形・Z2P_MAX バイト) に書く。follow はパスの最後のリンクをたどるか (bind はたどらない)。
+// 1: 読み替えた (*outlen に大きさ) / 0: 読み替えない (AF_UNIX のパスではない・抽象名前空間) / 負: エラー
+static int sock_name_in(const unsigned char *sa, size_t len, int follow, unsigned char *out, size_t *outlen) {
+    if (!sa || len < 3 || *(const unsigned short *)sa != 1 /* AF_UNIX */ || sa[2] == 0) return 0;
+    char gp[110], h1[Z2P_MAX], h2[Z2P_MAX];
+    size_t n = 0;
+    while (n < len - 2 && n < sizeof(gp) - 1 && sa[2 + n]) { gp[n] = (char)sa[2 + n]; n++; }
+    gp[n] = 0;
+    long e = z2p_resolve_at(AT_FDCWD, gp, follow, h1);
+    if (e < 0) return (int)e;
+    size_t hl = strlen(h1);
+    if (hl + 1 > 108) {  // sun_path は 108 バイト: 親フォルダの fd を通して指す (上の §sock)
+        if ((e = sock_short(h1, h2)) < 0) return (int)e;
+        hl = strlen(h2);
+        memcpy(h1, h2, hl + 1);
+    }
+    *(unsigned short *)out = 1;
+    memcpy(out + 2, h1, hl + 1);
+    *outlen = 2 + hl + 1;
+    return 1;
+}
+
+// カーネルが返した AF_UNIX のアドレス (ka, klen。ka は Z2P_MAX バイト) の場所をゲストのパスへ戻す。新しい大きさを返す
+static unsigned int sock_name_out(unsigned char *ka, unsigned int klen) {
+    if (klen <= 3 || *(const unsigned short *)ka != 1 /* AF_UNIX */ || ka[2] == 0) return klen;  // 抽象名前空間はそのまま
+    char gp[112], g[Z2P_MAX];
+    size_t n = 0;
+    while (n < klen - 2 && n < 108 && ka[2 + n]) { gp[n] = (char)ka[2 + n]; n++; }
+    gp[n] = 0;
+    if (sock_unmap(gp, g) != 0) return klen;
+    size_t gl = strlen(g);
+    memmove(ka + 2, g, gl + 1);
+    return (unsigned int)(2 + gl + 1);
+}
+
+// 自分のバッファ ka に受けたアドレスを戻してから、プログラムの入れ物 (ua, *ulen) へ、その大きさで切って写す
+// (カーネルと同じく *ulen には切る前の大きさ)
+static void sock_name_copyout(unsigned char *ka, unsigned int klen, unsigned char *ua, unsigned int *ulen, unsigned int cap) {
+    unsigned int outlen = sock_name_out(ka, klen);
+    memcpy(ua, ka, outlen < cap ? outlen : cap);
+    *ulen = outlen;
+}
+
 // SCM_CREDENTIALS (SOL_SOCKET 1 / type 2) の ucred {pid, uid, gid} を書き換える (§sock)。
 //   msghdr: msg_control が +32・msg_controllen が +40。cmsghdr: len(8)・level(4)・type(4)、データは +16
 //   send: uid・gid を本物の値へ (見かけの 0 のままだとカーネルが EPERM。PulseAudio の「Connection died」)。
@@ -1083,6 +1137,44 @@ static int scm_patch(const unsigned char *m, int send, unsigned int **slot, unsi
 }
 static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
     for (int i = 0; i < k; i++) { slot[i][1] = old[i][0]; slot[i][2] = old[i][1]; }
+}
+
+// sendmsg・recvmsg (§sock): 宛先 (msg_name) の読み替えと、root の見せかけのときの SCM_CREDENTIALS。
+//   msghdr: msg_name が +0・msg_namelen が +8 (4 バイト)。どちらもプログラムの msghdr を一時的に書き換え、呼んだ後に戻す
+static long sock_msg(long nr, unsigned long long *r) {
+    unsigned char *m = (unsigned char *)r[1];
+    unsigned char kb[Z2P_MAX];
+    void *uname = 0;
+    unsigned int ucap = 0;
+    int named = 0;
+    if (m && g_z2p.root_len) {
+        uname = *(void **)m;
+        ucap = *(unsigned int *)(m + 8);
+        if (uname) named = 1;
+    }
+    if (nr == SYS_sendmsg) {
+        size_t kl = 0;
+        int x = named ? sock_name_in((const unsigned char *)uname, ucap, 1, kb, &kl) : 0;
+        if (x < 0) return x;
+        if (x) { *(void **)m = kb; *(unsigned int *)(m + 8) = (unsigned int)kl; }
+        unsigned int *slot[SCM_MAX], old[SCM_MAX][2];
+        int k = g_fakeroot ? scm_patch(m, 1, slot, old) : 0;
+        long sr = z2trap_fwd6(nr, r);
+        scm_restore(slot, old, k);
+        if (x) { *(void **)m = uname; *(unsigned int *)(m + 8) = ucap; }
+        return sr;
+    }
+    // recvmsg: 送り主は自分のバッファで受けてから戻す
+    if (named) { *(void **)m = kb; *(unsigned int *)(m + 8) = 128; }
+    long rr = z2trap_fwd6(nr, r);
+    if (named) {
+        unsigned int kl = *(unsigned int *)(m + 8);
+        *(void **)m = uname;
+        if (rr >= 0) sock_name_copyout(kb, kl, (unsigned char *)uname, (unsigned int *)(m + 8), ucap);
+        else *(unsigned int *)(m + 8) = ucap;
+    }
+    if (rr >= 0 && g_fakeroot) scm_patch(m, 0, 0, 0);
+    return rr;
 }
 
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
@@ -1134,27 +1226,36 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         return 1;
     }
     case SYS_bind: case SYS_connect: {  // (fd, addr, len): AF_UNIX のファイルの場所のソケットだけ読み替える
-        const unsigned char *sa = (const unsigned char *)a[1];
-        size_t len = (size_t)a[2];
-        if (!sa || len < 3 || *(const unsigned short *)sa != 1 /* AF_UNIX */ || sa[2] == 0) return 0;  // 抽象名前空間はそのまま
-        char gp[110];
-        size_t n = 0;
-        while (n < len - 2 && n < sizeof(gp) - 1 && sa[2 + n]) { gp[n] = (char)sa[2 + n]; n++; }
-        gp[n] = 0;
+        size_t kl = 0;
         // bind はそこに作る (最後をたどらない)、connect は既にあるものへつなぐ (たどる)
-        if ((e = z2p_resolve_at(AT_FDCWD, gp, nr == SYS_connect, h1)) < 0) { *ret = e; return 1; }
-        size_t hl = strlen(h1);
-        if (hl + 1 > 108) {  // sun_path は 108 バイト: 親フォルダの fd を通して指す (上の §sock)
-            if ((e = sock_short(h1, h2)) < 0) { *ret = e; return 1; }
-            hl = strlen(h2);
-            memcpy(h1, h2, hl + 1);
-        }
-        unsigned char *na = (unsigned char *)h2;  // h2 を sockaddr_un として使う
-        *(unsigned short *)na = 1;
-        memcpy(na + 2, h1, hl + 1);
-        a[1] = (unsigned long long)(uintptr_t)na;
-        a[2] = (unsigned long long)(2 + hl + 1);
+        int x = sock_name_in((const unsigned char *)a[1], (size_t)a[2], nr == SYS_connect, (unsigned char *)h2, &kl);
+        if (x == 0) return 0;  // 抽象名前空間などはそのまま
+        if (x < 0) { *ret = x; return 1; }
+        a[1] = (unsigned long long)(uintptr_t)h2;
+        a[2] = (unsigned long long)kl;
         *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
+    case SYS_sendto: {  // (fd, buf, len, flags, dest, destlen): 宛先のあるときだけ捕まえている (DGRAM の AF_UNIX)
+        size_t kl = 0;
+        int x = sock_name_in((const unsigned char *)a[4], (size_t)a[5], 1, (unsigned char *)h2, &kl);
+        if (x == 0) return 0;
+        if (x < 0) { *ret = x; return 1; }
+        a[4] = (unsigned long long)(uintptr_t)h2;
+        a[5] = (unsigned long long)kl;
+        *ret = z2trap_fwd6(nr, a);
+        return 1;
+    }
+    case SYS_recvfrom: {  // (fd, buf, len, flags, src, srclen): 送り主を受け取るときだけ捕まえている
+        unsigned char *ua = (unsigned char *)a[4];
+        unsigned int *ulen = (unsigned int *)a[5];
+        if (!ua || !ulen) return 0;
+        if ((int)*ulen < 0) { *ret = -EINVAL; return 1; }
+        unsigned int cap = *ulen, klen = 128;
+        a[4] = (unsigned long long)(uintptr_t)h2;
+        a[5] = (unsigned long long)(uintptr_t)&klen;
+        *ret = z2trap_fwd6(nr, a);  // 待つことがある
+        if (*ret >= 0) sock_name_copyout((unsigned char *)h2, klen, ua, ulen, cap);
         return 1;
     }
     case SYS_getsockname: case SYS_getpeername: {  // (fd, addr, addrlen): AF_UNIX の場所をゲストのパスへ戻す
@@ -1162,26 +1263,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         unsigned int *ulen = (unsigned int *)a[2];
         if (!ua || !ulen) return 0;  // 間違いの答え (EFAULT など) はカーネルに任せる
         if ((int)*ulen < 0) { *ret = -EINVAL; return 1; }
-        unsigned char *ka = (unsigned char *)h2;  // 自分のバッファで受けてから、相手の大きさで切る (カーネルと同じ)
-        unsigned int klen = 128;
-        long rr = z2_raw_svc(nr, (long)a[0], (long)ka, (long)&klen, 0, 0, 0);
+        unsigned int cap = *ulen, klen = 128;  // 自分のバッファで受けてから、相手の大きさで切る (カーネルと同じ)
+        long rr = z2_raw_svc(nr, (long)a[0], (long)h2, (long)&klen, 0, 0, 0);
         if (rr < 0) { *ret = rr; return 1; }
-        const unsigned char *src = ka;
-        unsigned int outlen = klen;
-        if (klen > 3 && *(const unsigned short *)ka == 1 /* AF_UNIX */ && ka[2] != 0) {  // 抽象名前空間はそのまま
-            char gp[112], *g = h1;
-            size_t n = 0;
-            while (n < klen - 2 && n < 108 && ka[2 + n]) { gp[n] = (char)ka[2 + n]; n++; }
-            gp[n] = 0;
-            if (sock_unmap(gp, g) == 0) {
-                size_t gl = strlen(g);
-                memmove(ka + 2, g, gl + 1);
-                outlen = (unsigned int)(2 + gl + 1);
-            }
-        }
-        unsigned int cap = *ulen;
-        memcpy(ua, src, outlen < cap ? outlen : cap);
-        *ulen = outlen;
+        sock_name_copyout((unsigned char *)h2, klen, ua, ulen, cap);
         *ret = 0;
         return 1;
     }
@@ -2034,22 +2119,10 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)gr;
             return;
         }
-        case SYS_sendmsg: {  // (fd, msg, flags): SCM_CREDENTIALS の uid・gid を本物の値で送る (上の §sock)
-            unsigned int *slot[SCM_MAX], old[SCM_MAX][2];
-            int k = scm_patch((const unsigned char *)r[1], 1, slot, old);
-            long sr = z2trap_fwd6(nr, r);
-            scm_restore(slot, old, k);
-            r[0] = (unsigned long long)sr;
-            return;
-        }
-        case SYS_recvmsg: {  // (fd, msg, flags): 受け取った SCM_CREDENTIALS の本物の uid・gid を 0 に見せる
-            long rr = z2trap_fwd6(nr, r);
-            if (rr >= 0) scm_patch((const unsigned char *)r[1], 0, 0, 0);
-            r[0] = (unsigned long long)rr;
-            return;
-        }
         }
     }
+    // sendmsg・recvmsg: 宛先の読み替え (rootfs のとき) と SCM_CREDENTIALS (root の見せかけのとき) (§sock)
+    if (nr == SYS_sendmsg || nr == SYS_recvmsg) { r[0] = (unsigned long long)sock_msg(nr, r); return; }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
         // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
         // (/dev/pts の端末は SELinux が EACCES で断る。screen の「chown tty: Permission denied」)
@@ -2207,6 +2280,8 @@ static void install_filter(const char *trap_spec) {
         base[n++] = SYS_connect;
         base[n++] = SYS_getsockname;
         base[n++] = SYS_getpeername;
+        // sendmsg・recvmsg の宛先・送り主 (§sock)。root の見せかけのときは上の fr に入っている
+        if (!g_fakeroot) { base[n++] = SYS_sendmsg; base[n++] = SYS_recvmsg; }
     }
     for (const char *p = trap_spec; p && *p;) {
         const char *q = p;
@@ -2250,6 +2325,11 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
+    }
+    // AF_UNIX の DGRAM の宛先・送り主 (§sock): sendto の宛先・recvfrom の送り主を渡したときだけ捕まえる
+    if (g_z2p.root_len) {
+        static const int named[] = { SYS_sendto, SYS_recvfrom };
+        if (z2trap_install_nonnull(named, 2, 4, Z2K_TAG) != 0) die("sendto のフィルタを入れられない", 0, 0);
     }
     // glibc 2.42 以降の tcgetattr / tcsetattr は termios2 の ioctl (TCGETS2 など) を使うが、Android は
     // pty へのそれを拒否する (EACCES)。isatty が失敗して bash や zsh が対話にならない (プロンプトが出ない)。

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.264 (versionCode 962)**: Three fixes to UNIX domain sockets with the "z2k (experimental)" execution engine. Sending to a datagram (`SOCK_DGRAM`) socket by path failed with "No such file or directory" (as with `logger -u` or `sd_notify`). After creating more than 16 sockets at long paths, the names of older ones turned into the names of others. PulseAudio could not start with a socket at a long path (this happened with programs that lower the number of files they can open). No change to z2root
+
 **1.0.263 (versionCode 961)**: With the "z2k (experimental)" execution engine, connections to OpenSSH's `sshd` failed. On every connection the privilege-separated child process that `sshd` creates ended with `Bad system call`, so `ssh`, `scp`, `sftp` and `sshfs` were all cut off with "Connection reset". Other programs that install their own seccomp sandbox ended the same way if the sandbox did not allow `rt_sigreturn`. No change to z2root
 
 **1.0.262 (versionCode 960)**: On rooted devices, opening a tab using the z2root or "z2k (experimental)" execution engine while a chroot tab was running could change the owner of the device's `/dev`, `/proc` and `/sys` (and the SELinux label of `/dev`) to this app, which could make app installs and other operations hang (since 1.0.236). When files created in chroot are given back to the app, the device folders that chroot attached are no longer touched. The `/dev/shm` fix of 1.0.261 is now applied only when the space was actually prepared. A device that was already changed returns to normal after a restart

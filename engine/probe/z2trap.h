@@ -166,6 +166,48 @@ static inline int z2trap_install_argtrap(int nr, int argi, const uint32_t *vals,
     return 0;
 }
 
+// 番号が nrs のどれかで、argi 番目の引数 (64 ビット) が 0 でないときだけ RET_TRAP | tag にするフィルタ。
+// sendto の宛先・recvfrom の送り主のように「渡したときだけ読み替えが要る」ポインタに使う
+// (宛先なしの送受信は普段の通信の大半なので、それまで捕まえると全部遅くなる)。
+// 処理役の入口 (z2_raw_svc) からの呼び出しは捕まえない。
+static inline int z2trap_install_nonnull(const int *nrs, int n, int argi, unsigned tag) {
+    if (n < 1 || n > 8 || argi < 0 || argi > 5) return -1;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
+    uintptr_t end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
+    const uint32_t ip_hi = ip_lo + 4;
+    const uint32_t arg_lo = offsetof(struct seccomp_data, args) + (uint32_t)argi * 8;
+    // [0] LD arch / [1] != AARCH64 → ALLOW / [2] LD nr / [3 .. 3+n-1] 一致 → [4+n] / [3+n] ALLOW
+    // [4+n] LD arg_lo / [5+n] != 0 → [9+n] / [6+n] LD arg_hi / [7+n] == 0 → [8+n] ALLOW、!= 0 → [9+n]
+    // [8+n] ALLOW / [9+n] LD ip_hi / [10+n] != 上位 → TRAP / [11+n] LD ip_lo / [12+n] < start → TRAP
+    // [13+n] >= end → TRAP、範囲内 → [14+n] ALLOW / [15+n] TRAP
+    struct sock_filter prog[16 + 8];
+    int p = 0;
+    const int ALLOW1 = 3 + n;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(ALLOW1 - 2));
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    for (int i = 0; i < n; i++)
+        prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(n - i), 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [3+n]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, arg_lo);              // [4+n]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 3);           // != 0 → [9+n]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, arg_lo + 4);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 1);           // != 0 → [9+n]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [8+n]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);               // [9+n]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);           // [14+n]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (tag & SECCOMP_RET_DATA));
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
+    return 0;
+}
+
 // 番号が nrs のどれかで、最初の引数 (fd) が [lo, hi) のときだけ RET_TRAP | tag にするフィルタ。
 // エンジンが中身を受け持つ fd (netlink の代わりなど) を決まった番号の範囲に置き、その fd への送受信だけを
 // 捕まえる (sendto・recvmsg などを全部捕まえると、普段の通信がすべて遅くなる)。
