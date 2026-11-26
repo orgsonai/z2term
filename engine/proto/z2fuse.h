@@ -149,7 +149,7 @@ struct fz_out { uint32_t len; int32_t error; uint64_t unique; };
 #define FA_U32(a, o) (*(const uint32_t *)((const unsigned char *)(a) + (o)))
 
 // ---- デーモンの側: /dev/fuse の代わり ----
-static struct { int fd, mid; int namelen; char name[48]; } g_fdev[8];
+static struct { int fd, mid; int namelen; char name[48]; int dead; } g_fdev[8];  // dead = umount の印を受けた
 #define FUSE_UQ 512
 static struct { uint64_t unique; uint32_t alen; char addr[112]; } g_fuq[FUSE_UQ];
 static int g_fuq_next;
@@ -188,7 +188,7 @@ static long fdev_open(long flags) {
     z2_raw_svc(SYS_close, s, 0, 0, 0, 0, 0);
     if (fd < 0) return fd;
     if (fd >= FUSE_DEV_HI) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return -EMFILE; }
-    g_fdev[k].fd = (int)fd; g_fdev[k].mid = -1; g_fdev[k].namelen = nl;
+    g_fdev[k].fd = (int)fd; g_fdev[k].mid = -1; g_fdev[k].namelen = nl; g_fdev[k].dead = 0;
     memcpy(g_fdev[k].name, sa.path, (size_t)nl);
     return fd;
 }
@@ -208,9 +208,18 @@ static int fuq_take(uint64_t unique, char *addr, uint32_t *alen) {
         }
     return ok;
 }
+// umount の印を受けた: 本物のカーネルと同じく、これより後の read は全部 ENODEV。libfuse の mt ループは
+// 作業のスレッドが何本も read で待つので、印を自分の受け口へ送り直して次に待つスレッドも起こす
+// (印 1 通では 1 本しか終わらず、デーモンが外した後も残っていた)。最後に 1 通残るのは捨てられる
+static void fdev_dead(int k) {
+    g_fdev[k].dead = 1;
+    struct { uint16_t fam; char path[108]; } da;
+    da.fam = 1; memcpy(da.path, g_fdev[k].name, (size_t)g_fdev[k].namelen);
+    z2_raw_svc(SYS_sendto, g_fdev[k].fd, (long)FUSE_UMOUNT_MAGIC, 8, 0x40 /* MSG_DONTWAIT */, (long)&da, 2 + g_fdev[k].namelen);
+}
 // デーモンが要求を 1 つ受け取ったあと: 送り主を覚える。umount の印なら ENODEV
 static long fdev_got(int k, const unsigned char *buf, long n, const char *addr, uint32_t alen) {
-    if (n == 8 && !memcmp(buf, FUSE_UMOUNT_MAGIC, 8)) return -ENODEV;
+    if (n == 8 && !memcmp(buf, FUSE_UMOUNT_MAGIC, 8)) { fdev_dead(k); return -ENODEV; }
     long pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     if (pid != g_fdev_pid) {  // fork してデーモンになった (libfuse の fuse_daemonize): 台帳のデーモンの pid を直す
         g_fdev_pid = pid;
@@ -227,6 +236,7 @@ static int fdev_handle(long nr, unsigned long long *r) {
     long fd = (long)r[0], ret;
     char addr[112];
     uint32_t alen = sizeof(addr);
+    if (g_fdev[k].dead && (nr == SYS_read || nr == SYS_readv || nr == 76)) { r[0] = (unsigned long long)-ENODEV; return 1; }
     switch (nr) {
     case SYS_read: {
         ret = z2_raw_svc(SYS_recvfrom, fd, (long)r[1], (long)r[2], 0, (long)addr, (long)&alen);
@@ -245,7 +255,7 @@ static int fdev_handle(long nr, unsigned long long *r) {
                 unsigned long l = m.iov[i].len; if (l > sizeof(hd) - got) l = sizeof(hd) - got;
                 memcpy(hd + got, m.iov[i].base, l); got += l;
             }
-            if (ret == 8 && got >= 8 && !memcmp(hd, FUSE_UMOUNT_MAGIC, 8)) ret = -ENODEV;
+            if (ret == 8 && got >= 8 && !memcmp(hd, FUSE_UMOUNT_MAGIC, 8)) { fdev_dead(k); ret = -ENODEV; }
             else if (got >= sizeof(hd)) ret = fdev_got(k, hd, ret < (long)got ? ret : (long)got, addr, m.namelen) < 0 ? -ENODEV : ret;
         }
         break;
