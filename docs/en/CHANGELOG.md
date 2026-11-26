@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.274 (versionCode 972)**: The "z2k (experimental)" execution engine gains parts for running containers. (1) So that the OCI runtime `crun` runs, the way a program copies its own executable, the creation of device files, closing all files at once (`close_range`) and more were fixed. (2) User namespaces can be used: a non-root user can become root inside with `unshare -r`, and a mount namespace and others can be created together, as in `unshare -Urm`. (3) OverlayFS (stacking changes in an upper layer without modifying the lower layers) can be used with `mount -t overlay`. (4) When process 1 of a pid namespace ends by `kill -9` or the like, the other processes inside now end too. All of this is experimental and differs from the real thing in places. No change to z2root (1.0.273 was only a trial build; its contents are included here)
+
 **1.0.272 (versionCode 970)**: With the "z2k (experimental)" execution engine, `/sys/fs/cgroup` now looks like cgroup v2. Creating a cgroup with `mkdir` gives it control files (such as `memory.max`) that can be written and read. This is appearance only: memory and process-count limits are not enforced. No change to z2root
 
 **1.0.271 (versionCode 969)**: With the "z2k (experimental)" execution engine, you can now enter the namespaces (UTS, IPC, mount and pid) of a running process afterwards, as with `nsenter -t <pid> -u -i -m -p`. The contents of `/proc/<pid>/ns/` can be read as well. No change to z2root

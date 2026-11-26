@@ -29,6 +29,8 @@
 #define CLONE_NEWIPC_ 0x08000000ul
 #define NS_SUP_ (CLONE_NEWNS_ | CLONE_NEWUTS_ | CLONE_NEWIPC_)  // 受け持つ名前空間 (ns_enter で入る)
 #define NS_SUP2_ (NS_SUP_ | 0x20000000ul /* CLONE_NEWPID */)    // pid も含めた、受け持つ名前空間
+#define CLONE_NEWUSER_ 0x10000000ul   // user 名前空間 (§userns・z2k.c。root の見せかけのときだけ受け持つ)
+#define NS_SUP3_ (NS_SUP2_ | CLONE_NEWUSER_)                       // user も含めた、受け持つ名前空間
 #define NS_ALL_ 0x7e020080ul          // CLONE_NEWNS・NEWCGROUP・NEWUTS・NEWIPC・NEWUSER・NEWPID・NEWNET・NEWTIME (unshare)
 #define NS_CLONE_ 0x7e020000ul        // clone で使える名前空間のビット (0x80 は clone では終わりのシグナルの一部)
 
@@ -261,7 +263,7 @@ static int ipcns_carry_out(void) {
 //     (unshare -m で写した表)、消さずに残す (片付けも同じ)
 // ⚠ スレッドどうし: 写し直しの最中に同じプロセスの別のスレッドがパスを読み替えると、半端な表を見ることがある (chroot と同じ)
 #define NS_MNT_MAGIC 0x5a326d6e74ul   // "Z2mnt"
-#define NS_MNT_MAP 65536ul            // 共有の表の大きさ (16KB ページでも割り切れる)
+#define NS_MNT_MAP 131072ul           // 共有の表の大きさ (16KB ページでも割り切れる)
 struct mnt_shared { unsigned long magic; int lock; unsigned int gen; struct z2p_ctx t; };
 _Static_assert(sizeof(struct mnt_shared) <= NS_MNT_MAP, "mount の表が大きすぎる");
 static struct mnt_shared *g_mnt_sh;   // 0 = 共有の表が無い (rootfs を使わない・作れなかった)
@@ -552,9 +554,38 @@ static int mnt_exists(const char *host) {
 #define MS_REC_ 16384ul
 #define MS_PROPAGATION_ ((1ul << 17) | (1ul << 18) | (1ul << 19) | (1ul << 20))  // UNBINDABLE・PRIVATE・SLAVE・SHARED
 
+// /proc/self/fd/<N>[/…] (自分の fd を指す特別なリンク) を、その fd の指すゲストのパスに直す。crun は mount 先を
+// この形で渡す (先に O_PATH で開いて確かめたフォルダ)。当たらなければ p をそのまま返す
+static const char *mnt_magic(const char *p, char *out) {
+    if (!p || !startswith(p, "/proc/")) return p;
+    const char *q = p + 6;
+    if (startswith(q, "self/fd/")) q += 8;
+    else if (startswith(q, "thread-self/fd/")) q += 15;
+    else {
+        long v = 0;
+        const char *s = q;
+        while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        if (q == s || !startswith(q, "/fd/") || v != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return p;
+        q += 4;
+    }
+    long fd = 0;
+    const char *s = q;
+    while (*q >= '0' && *q <= '9') fd = fd * 10 + (*q++ - '0');
+    if (q == s || (*q && *q != '/')) return p;
+    if (z2p_guest_fd_path(fd, out) < 0) return p;
+    size_t ol = strlen(out), rl = strlen(q);
+    if (ol + rl + 1 > Z2P_MAX) return p;
+    memcpy(out + ol, q, rl + 1);
+    return out;
+}
+static long ovl_mount(const char *tg, const char *data);  // mount -t overlay (z2ovl.h)
+static const char *g_mnt_data;  // mount の data (mnt_mount が mnt_mount_do の間だけ置く)
+#define OVL_STASH "/\001ovl"   // pivot_root . . で古い / に隠れた、/ の overlay の控え (どのパスにも当たらない名前)
 // mount の中身 (表をロックした中で呼ぶ)。答えの errno (0 = 成功。表を書き換えた)
 static long mnt_mount_do(const char *src, const char *tgt, const char *type, unsigned long fl) {
-    char th[Z2P_MAX], tg[Z2P_MAX], sh[Z2P_MAX], sg[Z2P_MAX];
+    char th[Z2P_MAX], tg[Z2P_MAX], sh[Z2P_MAX], sg[Z2P_MAX], mt[Z2P_MAX], ms[Z2P_MAX];
+    tgt = mnt_magic(tgt, mt);
+    if (src) src = mnt_magic(src, ms);
     long e = z2p_resolve_at2(AT_FDCWD, tgt, 1, th, tg);
     if (e < 0) return e;
     if (!mnt_exists(th)) return -ENOENT;
@@ -562,6 +593,7 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     if (fl & MS_REMOUNT_) return 0;  // 読み専用などの付け直し (⚠ 読み専用は強制しない)
     if (fl & (MS_BIND_ | MS_MOVE_)) {
         if (!src) return -EFAULT;
+        if (is_self_exe(src) && g_prog[0]) src = g_prog;  // /proc/self/exe は本当のプログラム (crun は自分を bind してから exec する)
         if ((e = z2p_resolve_at2(AT_FDCWD, src, 1, sh, sg)) < 0) return e;
         if (!mnt_exists(sh)) return -ENOENT;
         size_t sl = strlen(sg), tl = strlen(tg);
@@ -584,6 +616,14 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
         if (fl & MS_REC_)  // 表に足す前に控える
             for (int j = 0; j < g_z2p.nbinds && ns < 16; j++)
                 if (g_z2p.binds[j].glen > sl && prefix_of(g_z2p.binds[j].guest, sg, sl)) snap[ns++] = g_z2p.binds[j];
+        {  // overlay の根そのものを bind するとき (crun は rootfs を自分自身へ bind する) は、overlay の印を写す
+            int oi = mnt_find(sg);
+            if (oi >= 0 && !g_z2p.binds[oi].raw && ovl_is_host(g_z2p.binds[oi].host)) {
+                char oh[sizeof(g_z2p.binds[0].host)];
+                memcpy(oh, g_z2p.binds[oi].host, g_z2p.binds[oi].hlen + 1);
+                memcpy(sh, oh, strlen(oh) + 1);
+            }
+        }
         if ((e = mnt_add(sh, tg, z2p_in_bind(sg))) < 0) return e;
         for (int j = 0; j < ns; j++) {
             char ng[Z2P_MAX];
@@ -596,6 +636,7 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
         return 0;
     }
     if (!type) return -EFAULT;
+    if (streq(type, "overlay")) return ovl_mount(tg, g_mnt_data);  // §ovl (z2ovl.h)
     if (streq(type, "proc")) return mnt_add("/proc", tg, 1);
     if (streq(type, "sysfs")) return mnt_add("/sys", tg, 1);
     if (streq(type, "devpts")) return mnt_add("/dev/pts", tg, 1);
@@ -626,13 +667,16 @@ static int mnt_mount(unsigned long long *r) {
     if (!r[1]) { r[0] = (unsigned long long)-EFAULT; return 1; }
     if (!ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
     mnt_begin();
+    g_mnt_data = (const char *)r[4];
     long e = mnt_mount_do((const char *)r[0], (const char *)r[1], (const char *)r[2], r[3]);
+    g_mnt_data = 0;
     mnt_end(e == 0);
     r[0] = (unsigned long long)e;
     return 1;
 }
 static long mnt_umount_do(const char *tgt, unsigned long fl) {
-    char th[Z2P_MAX], tg[Z2P_MAX];
+    char th[Z2P_MAX], tg[Z2P_MAX], mt[Z2P_MAX];
+    tgt = mnt_magic(tgt, mt);
     long e = z2p_resolve_at2(AT_FDCWD, tgt, !(fl & 8 /* UMOUNT_NOFOLLOW */), th, tg);
     if (e < 0) return e;
     int i = mnt_find(tg);
@@ -641,8 +685,24 @@ static long mnt_umount_do(const char *tgt, unsigned long fl) {
     memcpy(host, g_z2p.binds[i].host, g_z2p.binds[i].hlen + 1);
     mnt_remove_under(tg, 1, i);  // (i より前は動かないので、i はそのまま)
     mnt_remove(i);
-    if (mnt_find(tg) < 0) mnt_drop_backing(host);  // 同じ場所に重ねたものが残っていなければ
+    if (tg[0] == '/' && !tg[1]) {  // 古い / を外した: pivot_root . . の前の / の overlay を戻す
+        int si = mnt_find(OVL_STASH);
+        if (si >= 0) { g_z2p.binds[si].guest[1] = 0; g_z2p.binds[si].glen = 1; }
+    }
+    if (mnt_find(tg) < 0) {  // 同じ場所に重ねたものが残っていなければ
+        size_t hl = strlen(host), tl = sizeof(OVL_TAG) - 1;
+        if (ovl_is_host(host) && hl > tl) host[hl - tl] = 0;  // overlay は説明の入った置き場ごと
+        mnt_drop_backing(host);
+    }
     return 0;
+}
+// mknod の代わり (z2k.c の dev_name_of): ゲストの guest にホストの装置 hostdev を差し込む
+static long mnt_dev_node(const char *guest, const char *hostdev) {
+    if (!g_z2p.root_len || !g_mnt_dir[0]) return -EPERM;
+    mnt_begin();
+    long e = mnt_add(hostdev, guest, 1);
+    mnt_end(e == 0);
+    return e;
 }
 // umount2(target, flags)。FUSE の後に呼ぶ
 static int mnt_umount(unsigned long long *r) {
@@ -656,7 +716,9 @@ static int mnt_umount(unsigned long long *r) {
     return 1;
 }
 static long mnt_pivot_do(const char *newp, const char *oldp) {
-    char nh[Z2P_MAX], ng[Z2P_MAX], oh[Z2P_MAX], og[Z2P_MAX];
+    char nh[Z2P_MAX], ng[Z2P_MAX], oh[Z2P_MAX], og[Z2P_MAX], m1[Z2P_MAX], m2[Z2P_MAX];
+    newp = mnt_magic(newp, m1);
+    oldp = mnt_magic(oldp, m2);
     long e = z2p_resolve_at2(AT_FDCWD, newp, 1, nh, ng);
     if (e == 0) e = z2p_resolve_at2(AT_FDCWD, oldp, 1, oh, og);
     if (e < 0) return e;
@@ -672,6 +734,13 @@ static long mnt_pivot_do(const char *newp, const char *oldp) {
     // new_root の下のバインドは位置をずらして残し、外のものは外す (z2p_chroot)。前の / を put_old へ
     z2p_canon(nh, sizeof(nh));
     z2p_chroot(ng, nh);
+    if (old_root[0] && rel[0] == '/' && !rel[1]) {  // put_old も / : 新しい / が overlay なら、古い / に隠れる間だけ控えへ
+        int oi = mnt_find("/");
+        if (oi >= 0 && !g_z2p.binds[oi].raw && ovl_is_host(g_z2p.binds[oi].host)) {
+            memcpy(g_z2p.binds[oi].guest, OVL_STASH, sizeof(OVL_STASH));
+            g_z2p.binds[oi].glen = sizeof(OVL_STASH) - 1;
+        }
+    }
     if (old_root[0]) mnt_add(old_root, rel, 0);
     memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // exec し直しへ
     return 0;
@@ -703,8 +772,9 @@ static int mnt_pivot(unsigned long long *r) {
 //   - /proc: /proc/<見せる pid>/… を本物の番号へ、/proc の一覧は仲間だけを見せる番号で、/proc/self の readlink、
 //     /proc/<pid>/stat・status の中の pid の欄を読み替える
 //   - 開ける上限: 表は PIDNS_MAX 個 (いっぱいなら、居なくなったものを kill(pid, 0) で探して片付ける)
+//   init が SIGKILL などで (exit_group を通らずに) 終わったときは、見張り (pid_watch_start) が仲間に SIGKILL を送る
 // ⚠ まだ無いもの: 入れ子の pid 名前空間 (中からの unshare -p は EPERM)・シグナルの si_pid・SO_PEERCRED と
-//   SCM_CREDENTIALS の pid・init が SIGKILL などで終わったときの仲間の始末・setns
+//   SCM_CREDENTIALS の pid
 #define NS_PID_FD 958                 // exec で引き継ぐ、自分の pid 名前空間の alive ("X")
 #define NS_PIDC_FD 959                // exec で引き継ぐ、子が入る pid 名前空間の alive ("Y"。unshare -p の後)
 #define NS_PID_MAGIC 0x5a32706964ul   // "Z2pid"
@@ -945,6 +1015,42 @@ static long pidns_unshare(void) {
     return pid_filter();
 }
 
+// init の見張り: init が SIGKILL などで (exit_group を通らずに) 終わっても、本物と同じく仲間に SIGKILL を送る。
+// init になったプロセスが 2 回 fork して、表に入らない見張りを 1 つ作る (間の子はすぐ終わらせて回収するので、
+// 見張りの親は init ではなくなり、init の wait にも出ない)。見張りは fd を全部閉じ (パイプの書き口を持ったままだと、
+// 読む側が終わりを受け取れない)、setsid で端末から外れ (Ctrl-C で消えない)、pidfd で init の終わりを待つ。
+// pidfd が使えない古いカーネルでは 1 秒ごとに kill(init, 0) で確かめる
+static void pid_watch_start(struct pidns *t) {
+    long init = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    long pfd = z2_raw_svc(434 /* pidfd_open */, init, 0, 0, 0, 0, 0);
+    long a = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
+    if (a == 0) {
+        if (z2_raw_svc(220, 17, 0, 0, 0, 0, 0) != 0) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);  // 間の子
+        z2_raw_svc(157 /* setsid */, 0, 0, 0, 0, 0, 0);
+        uint64_t all = ~0ull;
+        z2_raw_svc(SYS_rt_sigprocmask, 0 /* SIG_BLOCK */, (long)&all, 0, 8, 0, 0);
+        if (pfd >= 0) {
+            if (pfd > 0) z2_raw_svc(436 /* close_range */, 0, pfd - 1, 0, 0, 0, 0);
+            z2_raw_svc(436, pfd + 1, ~0u, 0, 0, 0, 0);
+            struct { int fd; short ev, rev; } pf = { (int)pfd, 1 /* POLLIN */, 0 };
+            while (z2_raw_svc(73 /* ppoll */, (long)&pf, 1, 0, 0, 8, 0) <= 0 || !pf.rev) {}
+        } else {
+            z2_raw_svc(436, 0, ~0u, 0, 0, 0, 0);
+            struct { long s, ns; } one = { 1, 0 };
+            while (z2_raw_svc(SYS_kill, init, 0, 0, 0, 0, 0) != -ESRCH) z2_raw_svc(101 /* nanosleep */, (long)&one, 0, 0, 0, 0, 0);
+        }
+        pid_lock(t);
+        if (!t->init_gone) {  // exit_group を通って終わったなら、もう送ってある (pid_handle)
+            t->init_gone = 1;
+            for (int i = 0; i < t->n; i++) if (t->e[i].real != (int)init) z2_raw_svc(SYS_kill, t->e[i].real, 9, 0, 0, 0, 0);
+        }
+        pid_unlock(t);
+        z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+    }
+    if (a > 0) z2_raw_svc(260 /* wait4 */, a, 0, 0x40000000 /* __WALL */, 0, 0, 0);
+    if (pfd >= 0) z2_raw_svc(SYS_close, pfd, 0, 0, 0, 0, 0);
+}
+
 // fork の形の clone を、pid の名前空間に合わせて受ける (ns_handle の clone から)。r[0] に答え。
 // 子は処理役の写しの上で目を覚まし、名前空間に入ってから子として戻る。fl は受け持つ名前空間のビットを含む
 static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(unsigned long)) {
@@ -953,7 +1059,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
     long nfd = -1;
     if (fl & CLONE_NEWPID_) {
         if (g_pid.t) { r[0] = (unsigned long long)-EPERM; return; }  // ⚠ 入れ子はまだ
-        long tmpfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/", O_RDONLY | O_CLOEXEC, 0, 0, 0);  // 空いた番号を 1 つ取る
+        long tmpfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-tmp", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);  // 空いた番号を 1 つ取る (本物の / は Android が開かせない)
         if (tmpfd < 0) { r[0] = (unsigned long long)tmpfd; return; }
         nfd = z2_raw_svc(SYS_fcntl, tmpfd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
         z2_raw_svc(SYS_close, tmpfd, 0, 0, 0, 0, 0);
@@ -963,7 +1069,8 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
         z2_raw_svc(SYS_fcntl, nfd, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */, 0, 0, 0);  // 親では exec で閉じる
     }
     struct pidns *tgt = nn.t ? nn.t : g_pidc.t ? g_pidc.t : g_pid.t;  // 子が入る名前空間
-    unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
+    if (tgt && !nn.t && __atomic_load_n(&tgt->init_gone, __ATOMIC_ACQUIRE)) { r[0] = (unsigned long long)-ENOMEM; return; }  // init が終わった名前空間 (本物と同じ)
+    unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | CLONE_NEWUSER_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
     long c = z2_raw_svc(220, (long)kfl, 0, (long)r[2], (long)r[3], (long)r[4], 0);
     if (c == 0) {  // 子
         if (r[1]) r[31] = r[1];  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
@@ -980,7 +1087,10 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
         }
         if (g_pid.t) {
             if (pid_filter() < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);
-            if (pid_self_v() == 1) z2_raw_svc(SYS_prctl, 36 /* PR_SET_CHILD_SUBREAPER */, 1, 0, 0, 0, 0);
+            if (pid_self_v() == 1) {
+                pid_watch_start(g_pid.t);  // SUBREAPER の前に (見張りが init の子として戻ってこないように)
+                z2_raw_svc(SYS_prctl, 36 /* PR_SET_CHILD_SUBREAPER */, 1, 0, 0, 0, 0);
+            }
         }
         if (enter(fl & ~CLONE_NEWPID_) < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);
         r[0] = 0;
@@ -1323,6 +1433,7 @@ static long pid_wait_ret(long w, int st) {
 static long mntns_new(void);
 static long ns_enter(unsigned long fl) {
     long e = 0;
+    if ((fl & CLONE_NEWUSER_) && (e = userns_new()) < 0) return e;  // user が先 (中の capability でほかを作る。本物と同じ)
     if ((fl & CLONE_NEWNS_) && (e = mntns_new()) < 0) return e;
     if ((fl & CLONE_NEWUTS_) && (e = uts_new()) < 0) return e;
     if ((fl & CLONE_NEWIPC_) && (e = ipcns_new()) < 0) return e;
@@ -1336,11 +1447,12 @@ static int ns_handle(long nr, unsigned long long *r) {
     case 268: return ns_setns(r);  // setns (下の節)
     case 97: {  // unshare(flags): 受け持つ名前空間のビットを付けたときだけ捕まえている
         unsigned long fl = r[0];
-        if (!(fl & NS_SUP2_) || (fl & NS_ALL_ & ~NS_SUP2_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
-        if (!ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
+        if (!(fl & NS_SUP3_) || (fl & NS_ALL_ & ~NS_SUP3_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
+        if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // user 名前空間は root の見せかけのときだけ (§userns)
+        if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }  // user と一緒なら権限は要らない
         if ((fl & CLONE_NEWPID_) && g_pid.t) { r[0] = (unsigned long long)-EPERM; return 1; }  // ⚠ pid の入れ子はまだ
-        if (fl & ~NS_SUP2_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
-            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP2_), 0, 0, 0, 0, 0);
+        if (fl & ~NS_SUP3_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
+            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP3_), 0, 0, 0, 0, 0);
             if (e < 0) { r[0] = (unsigned long long)e; return 1; }
         }
         long e = ns_enter(fl);
@@ -1351,18 +1463,19 @@ static int ns_handle(long nr, unsigned long long *r) {
     case 220: {  // clone(flags, stack, ptid, tls, ctid): 名前空間のビットを付けたとき・pid の名前空間の中のスレッドでない形
         unsigned long fl = r[0];
         int pidwork = g_pid.t || g_pidc.t || (fl & CLONE_NEWPID_);
-        if (fl & NS_CLONE_ & ~NS_SUP2_) return 0;  // まだ無い名前空間もある
+        if (fl & NS_CLONE_ & ~NS_SUP3_) return 0;  // まだ無い名前空間もある
+        if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // §userns は root の見せかけのときだけ
         if (pidwork && !(fl & 0x10000ul /* CLONE_THREAD */)) {  // pid の名前空間: vfork の形も fork にして受ける
-            if ((fl & NS_SUP2_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
+            if ((fl & NS_SUP2_) && !(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
             pid_clone(fl, r, ns_enter);
             return 1;
         }
-        if (!(fl & NS_SUP_)) return 0;
+        if (!(fl & (NS_SUP_ | CLONE_NEWUSER_))) return 0;
         // 処理役の中で clone を呼ぶので、子は処理役の写しの上で目を覚ます。メモリを共有する形 (スレッド・vfork)
         // や新しいスタックでは、処理役のフレームを親と取り合うので受けない (カーネルに任せて EPERM)
         if ((fl & (0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */ | 0x10000ul /* CLONE_THREAD */)) || r[1]) return 0;
-        if (!ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
-        long c = z2_raw_svc(220, (long)(fl & ~NS_SUP_), 0, (long)r[2], (long)r[3], (long)r[4], 0);
+        if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
+        long c = z2_raw_svc(220, (long)(fl & ~(NS_SUP_ | CLONE_NEWUSER_)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
         if (c == 0 && ns_enter(fl) < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);  // 子: 名前空間に入れなければ続けられない
         r[0] = (unsigned long long)c;
         return 1;

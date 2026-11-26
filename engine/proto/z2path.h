@@ -20,7 +20,7 @@ struct z2p_bind {
     size_t glen, hlen;
     int raw;              // 1 = 中はカーネルに任せる (/proc など。中のリンクがホストのパスを指すため)
 };
-#define Z2P_MAX_BINDS 32
+#define Z2P_MAX_BINDS 64  // コンテナのランタイムは proc・dev・pts・shm・mqueue・sys・cgroup と装置をいくつも差し込む
 struct z2p_ctx {
     char root[Z2P_MAX];   // rootfs のホストのパス (末尾の / なし)。空なら読み替えない
     size_t root_len;
@@ -92,6 +92,15 @@ static void z2p_default_binds(void) {
 static int prefix_of(const char *s, const char *pre, size_t n) {
     return !memcmp(s, pre, n) && (s[n] == 0 || s[n] == '/' || (n == 1 && pre[0] == '/'));
 }
+// OverlayFS (z2ovl.h): 名前が "/.z2k-ovl" で終わるバインドは overlay の印
+#define OVL_TAG "/.z2k-ovl"
+static int ovl_is_host(const char *h);
+static long ovl_map(const struct z2p_bind *b, const char *tail, char *host);
+static int ovl_unmap(const char *host, char *g);
+static int ovl_any(void) {
+    for (int i = 0; i < g_z2p.nbinds; i++) if (!g_z2p.binds[i].raw && ovl_is_host(g_z2p.binds[i].host)) return 1;
+    return 0;
+}
 
 // ゲストの絶対パス g に一番長く一致するバインド (無ければ NULL)
 static const struct z2p_bind *z2p_find_bind(const char *g) {
@@ -116,6 +125,7 @@ static long z2p_map(const char *g, char *host) {
     const char *pre = g_z2p.root;
     size_t pl = g_z2p.root_len, skip = 0;
     if (b) { pre = b->host; pl = b->hlen; skip = b->glen == 1 ? 0 : b->glen; }  // "/" に重ねたバインド (pivot_root . .) は区切りを残す
+    if (b && !b->raw && ovl_is_host(b->host)) return ovl_map(b, gl == 1 ? "" : g + skip, host);  // overlay の層から探す
     const char *tail = g + skip;          // バインドの下の残り ("" か "/..." )
     size_t tl = gl - skip;
     if (gl == 1) tl = 0;                  // "/" は rootfs (か "/" に重ねたバインド) そのもの
@@ -130,6 +140,7 @@ static long z2p_map(const char *g, char *host) {
 // ホストのパス → ゲストのパス。バインドと rootfs のうち、ホスト側が一番長く一致するもので戻す。
 // どれにも当たらない場所は "/" とみなす。
 static void z2p_unmap(const char *host, char *g) {
+    if (ovl_any() && ovl_unmap(host, g)) return;  // overlay の層・見せ用フォルダの中 (z2ovl.h)
     size_t hl = strlen(host), best = 0;
     const char *gpre = 0;
     size_t gpl = 0;
@@ -149,6 +160,43 @@ static void z2p_unmap(const char *host, char *g) {
     memcpy(g, gpre, gpl);
     memcpy(g + gpl, host + best, hl - best + 1);
     if (g[0] == 0) { g[0] = '/'; g[1] = 0; }
+}
+
+// 同じホストの場所を指すバインドが複数あるとき (コンテナの rootfs/proc に /proc を差し込んだときなど)、
+// ホストのパスからはどちらのゲストのパスか決まらない。そのときだけ、開いた fd ごとにゲストのパスを覚えておき、
+// /proc/self/fd/<fd> の答えと fd を基準にしたパスに使う (本物の fd は通ってきた mount を覚えている)
+#define Z2P_FDG_N 64
+static struct { int fd; char host[1024]; char guest[512]; } g_fdg[Z2P_FDG_N];
+static int g_fdg_n;
+static int z2p_host_ambiguous(const char *host) {  // host に一番長く一致するバインドが 2 つ以上 (ゲストが違う)
+    size_t hl = strlen(host), best = 0;
+    int n = 0;
+    const char *g0 = 0;
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        const struct z2p_bind *b = &g_z2p.binds[i];
+        if (hl < b->hlen || !prefix_of(host, b->host, b->hlen)) continue;
+        if (b->hlen > best) { best = b->hlen; n = 1; g0 = b->guest; }
+        else if (b->hlen == best && g0 && !streq(g0, b->guest)) n++;
+    }
+    return n > 1;
+}
+static void z2p_fdg_forget(long fd) {
+    for (int i = 0; i < g_fdg_n; i++) if (g_fdg[i].fd == fd) { g_fdg[i] = g_fdg[--g_fdg_n]; return; }
+}
+static void z2p_fdg_note(long fd, const char *host, const char *guest) {
+    z2p_fdg_forget(fd);
+    size_t hl = strlen(host), gl = strlen(guest);
+    if (hl >= sizeof(g_fdg[0].host) || gl >= sizeof(g_fdg[0].guest)) return;
+    int i = g_fdg_n < Z2P_FDG_N ? g_fdg_n++ : (int)(fd % Z2P_FDG_N);  // いっぱいなら上書き
+    g_fdg[i].fd = (int)fd;
+    memcpy(g_fdg[i].host, host, hl + 1);
+    memcpy(g_fdg[i].guest, guest, gl + 1);
+}
+// fd の覚えたゲストのパス (ホストのパスが今も同じとき)。無ければ 0
+static int z2p_fdg_find(long fd, const char *host, char *g) {
+    for (int i = 0; i < g_fdg_n; i++)
+        if (g_fdg[i].fd == fd && streq(g_fdg[i].host, host)) { memcpy(g, g_fdg[i].guest, strlen(g_fdg[i].guest) + 1); return 1; }
+    return 0;
 }
 
 // FUSE のマウント先の中の作業フォルダ (z2fuse.h の fz_enter)。中のフォルダはホストに無いので、本物の作業フォルダは
@@ -181,6 +229,7 @@ static long z2p_guest_fd_path(long fd, char *g) {
     if (n < 0) return n;
     host[n] = 0;
     if (host[0] != '/') return -ENOTDIR;  // パイプ・ソケットなど
+    if (g_fdg_n && z2p_fdg_find(fd, host, g)) return 0;
     z2p_unmap(host, g);
     return 0;
 }
