@@ -15,7 +15,8 @@
 //     その番号だけを捕まえるフィルタをその場で足す (TSYNC で全スレッドへ)。毎回 fstat で見せかけの memfd かを確かめる
 //     (番号が使い回されても取り違えない)。exec では、残る fd の表を memfd に書いて新しい z2k へ渡す (FUSE_CARRY_FD)
 // 作業フォルダ: マウント先の中のフォルダへの chdir・fchdir は fz_enter (本物はマウント先に置き、ゲストのパスを z2p_vcwd に)
-// ⚠ まだ無いもの: mmap・xattr・ファイルのロック
+// mmap: fz_mmap (memfd に読み込んで本物を写す。書き込みのできる MAP_SHARED は ENODEV)
+// ⚠ まだ無いもの: xattr・ファイルのロック
 //   (受けたことにする)・FUSE の中の実行・/proc/self/mounts への表示・fork した後の読み書きの位置の共有 (子は写しを持つ)。
 //   開いたプロセス (pid) だけが RELEASE を送る
 
@@ -615,30 +616,37 @@ static const int g_fz_fdnrs[] = {
 };
 #define FZ_NFDNRS ((int)(sizeof(g_fz_fdnrs) / sizeof(g_fz_fdnrs[0])))
 
-// dup3 の移す先 (2 番目の引数) が [lo, hi) のときだけ捕まえるフィルタ (tsync なら全スレッドへ)。
-// 見せかけの fd に、ほかの fd が dup3 で重ねられた (シェルが 1 番を元へ戻すなど) ことに気付くため
-static long fz_add_dup3_filter(uint32_t lo, uint32_t hi, int tsync) {
+// fd が 1 番目でない syscall のフィルタ: dup3 の移す先 (args[1]) と mmap の fd (args[4]) が [lo, hi) のときだけ捕まえる
+// (tsync なら全スレッドへ)。dup3 は見せかけの fd にほかの fd が重ねられた (シェルが 1 番を元へ戻すなど) ことに気付くため、
+// mmap は見せかけの fd を写すため (fz_mmap)。フィルタは syscall のたびに全部通るので、1 つにまとめている
+static long fz_add_argfd_filter(uint32_t lo, uint32_t hi, int tsync) {
     uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
-    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), a1_lo = offsetof(struct seccomp_data, args) + 8;
-    struct sock_filter prog[20];  // 17 個 (fz_add_fd_filter の nr が 1 つだけの形と同じ並び)
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
+    const uint32_t a1_lo = offsetof(struct seccomp_data, args) + 8, a4_lo = offsetof(struct seccomp_data, args) + 32;
+    struct sock_filter prog[24];  // 22 個。飛び先は [番号] で数える (jt・jf は次の命令からの数)
     int p = 0;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));   // [0]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 2);            // [1] 違えば [4] ALLOW
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 3);            // [1] 違えば [5]
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));     // [2]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_dup3, 1, 0);            // [3] dup3 なら [5]
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                            // [4]
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo + 4);                           // [5]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 8);                            // [6] 上位が 0 でなければ [15]
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo);                               // [7]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, lo, 0, 6);                           // [8] < lo → [15]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, hi, 5, 0);                           // [9] >= hi → [15]
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo + 4);                           // [10]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);       // [11] 違えば [16] TRAP
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);                               // [12]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);               // [13] < start → [16]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);                 // [14] >= end → [16]
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                            // [15] z2k 自身の呼び出し
-    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (Z2K_TAG & SECCOMP_RET_DATA)); // [16]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_dup3, 2, 0);            // [3] dup3 → [6]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_mmap, 5, 0);            // [4] mmap → [10]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                            // [5]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo + 4);                           // [6] dup3: args[1]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 12);                           // [7] 上位が 0 でなければ [20]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo);                               // [8]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JA, 3, 0, 0);                                     // [9] → [13]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a4_lo + 4);                           // [10] mmap: args[4]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 8);                            // [11] 上位が 0 でなければ [20]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a4_lo);                               // [12]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, lo, 0, 6);                           // [13] < lo → [20]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, hi, 5, 0);                           // [14] >= hi → [20]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo + 4);                           // [15]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);       // [16] 違えば [21] TRAP
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);                               // [17]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);               // [18] < start → [21]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);                 // [19] >= end → [21]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                            // [20] z2k 自身の呼び出しなど
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (Z2K_TAG & SECCOMP_RET_DATA)); // [21]
     struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
     long r = tsync ? z2_raw_svc(SYS_seccomp, 1, 1 /* TSYNC */, (long)&fprog, 0, 0, 0)
                    : z2_raw_svc(SYS_seccomp, 1, 0, (long)&fprog, 0, 0, 0);
@@ -674,7 +682,7 @@ static long fz_add_fd_filter(int fd) {
     long r = z2_raw_svc(SYS_seccomp, 1 /* SECCOMP_SET_MODE_FILTER */, 1 /* SECCOMP_FILTER_FLAG_TSYNC */, (long)&fprog, 0, 0, 0);
     if (r != 0) return r < 0 ? r : -EAGAIN;  // 正の値 = 揃えられなかったスレッドの番号
     g_fdynf[g_nfdynf++] = fd;
-    fz_add_dup3_filter((uint32_t)fd, (uint32_t)fd + 1, 1);  // その番号へ重ねる dup3 も
+    fz_add_argfd_filter((uint32_t)fd, (uint32_t)fd + 1, 1);  // その番号へ重ねる dup3・その番号の mmap も
     return 0;
 }
 static void fz_release(int of);
@@ -809,6 +817,43 @@ static long fz_enter(int mi, const char *guest) {
     memcpy(z2p_vcwd, nm, nl + 1);
     return 0;
 }
+// 見せかけの fd の mmap (addr, len, prot, flags, fd, off)。見せかけの fd は空の memfd なので、写す範囲の中身を FUSE から
+// 読んで memfd に書き (大きさはファイルと同じにする)、その memfd を本物の mmap で写す。読むための写しと MAP_PRIVATE は
+// これで本物と同じに動く。書き込みのできる MAP_SHARED は、書いたものを FUSE へ戻す時機が分からない (fd を閉じてから
+// 書くことが多い) ので、カーネルの FUSE の direct_io と同じく ENODEV で断る。⚠ 読むための共有の写しを後から mprotect で
+// 書けるようにすると、書いたものは FUSE へ戻らない (memfd は読み書きで開いているため)
+static long fz_mmap(struct fz_of *o, long fd, const unsigned long long *r) {
+    unsigned long len = (unsigned long)r[1];
+    long prot = (long)r[2], fl = (long)r[3];
+    uint64_t off = (uint64_t)r[5];
+    int acc = (int)(o->flags & O_ACCMODE), type = (int)(fl & 0x0f);
+    if (o->flags & 010000000 /* O_PATH */) return -EBADF;
+    if (o->isdir) return -ENODEV;
+    if (acc == O_WRONLY) return -EACCES;
+    if (!len || (off & 4095)) return -EINVAL;
+    int shared = type == 1 /* MAP_SHARED */ || type == 3 /* MAP_SHARED_VALIDATE */;
+    if (shared && (prot & PROT_WRITE)) return acc == O_RDWR ? -ENODEV : -EACCES;
+    unsigned char at[88];
+    long e = fz_getattr(o->mi, o->node, o->fh, 1, at);
+    if (e < 0) return e;
+    uint64_t size = FA_U64(at, FA_SIZE);
+    if ((e = z2_raw_svc(SYS_ftruncate, fd, (long)size, 0, 0, 0, 0)) < 0) return e;  // 終わりより先は本物と同じく SIGBUS
+    uint64_t endp = off + len < off ? size : off + len;
+    if (endp > size) endp = size;
+    for (uint64_t pos = off; pos < endp;) {
+        unsigned long n = endp - pos > sizeof(g_fzio) ? (unsigned long)sizeof(g_fzio) : (unsigned long)(endp - pos);
+        long k = fz_read(o, g_fzio, n, pos);
+        if (k < 0) return k;
+        if (k == 0) break;
+        for (long w = 0; w < k;) {
+            long x = z2_raw_svc(SYS_pwrite64, fd, (long)(g_fzio + w), k - w, (long)(pos + (uint64_t)w), 0, 0);
+            if (x <= 0) return x < 0 ? x : -EIO;
+            w += x;
+        }
+        pos += (uint64_t)k;
+    }
+    return z2_raw_svc(SYS_mmap, (long)r[0], (long)len, prot, fl, fd, (long)off);
+}
 // 見せかけの fd への syscall を受け持つ。受け持ったら 1 (FUSE の fd でなければ 0 で、呼んだ側が本物を呼ぶ)
 static int fz_fd_handle(long nr, unsigned long long *r) {
     if (!g_fz_nfds) return 0;
@@ -821,6 +866,15 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
         }
         fz_unlock(&g_fuse_mu);
         return 0;  // exit_group そのものは本物を呼ぶ
+    }
+    if (nr == SYS_mmap) {  // fd は 5 番目の引数 (範囲と、範囲の外へ足した番号のフィルタ)
+        long mfd = (long)(int)r[4];
+        int mo = fz_of_of_fd(mfd);
+        if (mo < 0) { fz_unlock(&g_fuse_mu); return 0; }
+        long ret = fz_mmap(&g_fof[mo], mfd, r);
+        fz_unlock(&g_fuse_mu);
+        r[0] = (unsigned long long)ret;
+        return 1;
     }
     int oi = fz_of_of_fd(fd);
     if (oi < 0 && nr == SYS_dup3) {  // ほかの fd を見せかけの fd へ重ねた: 重ねられた側を閉じたことに

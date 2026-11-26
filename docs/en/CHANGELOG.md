@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.252 (versionCode 950)**: With the "z2k (experimental)" execution engine, files on a FUSE mount (`sshfs` and others) can now be read with mmap (mapping a file into memory). Writable shared mappings are refused, as with kernel FUSE in direct_io mode. z2root is unchanged
+
 **1.0.251 (versionCode 949)**: With the "z2k (experimental)" execution engine, you can now `cd` into folders inside a FUSE mount (`sshfs` and others). Relative paths, `pwd` and commands started there all work from that folder. z2root is unchanged
 
 **1.0.250 (versionCode 948)**: With the "z2k (experimental)" execution engine, `sshfs` and other FUSE programs kept running after `fusermount3 -u` removed the mount. They now exit. z2root is unchanged

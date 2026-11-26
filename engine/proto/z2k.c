@@ -2227,7 +2227,7 @@ static void install_filter(const char *trap_spec) {
     }
     // FUSE (§fuse): /dev/fuse の代わり (FUSE_DEV_LO..) と見せかけの fd (FUSE_FD_LO..FUSE_FD_HI)
     if (z2trap_install_fdrange(g_fz_fdnrs, FZ_NFDNRS, FUSE_DEV_LO, FUSE_FD_HI, Z2K_TAG) == 0 &&
-        fz_add_dup3_filter(FUSE_FD_LO, FUSE_FD_HI, 0) == 0) {  // 範囲の中の番号へ重ねる dup3 も
+        fz_add_argfd_filter(FUSE_FD_LO, FUSE_FD_HI, 0) == 0) {  // 範囲の中の番号へ重ねる dup3・範囲の中の番号の mmap も
         g_fuse_on = 1;
         size_t k = strlen(g_flags);
         if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'F'; g_flags[k + 1] = 0; }
