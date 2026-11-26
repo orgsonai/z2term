@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.270（versionCode 968）**: 実行エンジン「z2k（試作）」で、root のときの capability（特権を細かく分けたもの）の見え方を本物に近づけました。`capsh --print` が全部ある状態を表示し、`capsh --drop=…`・`setpriv --ambient-caps …` などで落とした・残したものが、その後のプログラムや `/proc/<pid>/status` にもそのとおりに見えます。見え方だけで、Android のアプリとしての本当の権限は変わりません。z2root には変更はありません
+
 **1.0.269（versionCode 967）**: 実行エンジン「z2k（試作）」で、pid 名前空間を使えるようにしました。`unshare -pf --mount-proc` の中では、最初のプロセスが 1 番になり、`ps`・`kill`・`wait`・`/proc` には中のプロセスだけが中の番号で見えます。ジョブ制御（`fg` など）も中の番号で動きます。中の 1 番が終わると、中のほかのプロセスも終わります。名前空間の中からもう一度 `unshare -p` することはまだできません。z2root には変更はありません
 
 **1.0.268（versionCode 966）**: 実行エンジン「z2k（試作）」で、mount 名前空間を使えるようにしました。`unshare -m` の中で `mount --bind`・`mount -t tmpfs`・`mount -t proc`・`umount`・`pivot_root` が使え、外には影響しません。同じ名前空間のプロセスどうしでは、mount した結果がすぐに見えます。root のシェルからは、最初から `mount --bind` が使えます（そのタブの中だけに効きます）。overlay はまだ使えません。z2root には変更はありません

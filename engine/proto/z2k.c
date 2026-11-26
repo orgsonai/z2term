@@ -522,7 +522,12 @@ enum { CR_REAL, CR_EFF, CR_SAVED, CR_FS };
 // 「uid を変えたときの影響」) で減らす。setpriv や権限を落とすプログラムは、PR_SET_KEEPCAPS を立ててから
 // uid を変え、残した控え (permitted) で gid・グループを変える。exec では持ち越さない (起動し直しで
 // uid から決め直す。カーネルも KEEPCAPS を exec で消し、ファイルの capability が無ければ落とす)
-static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; int capprm, capeff; } g_cred = { {0}, {0}, 1, {0}, 1, 1 };
+// cap*: 見かけの capability のビットの組 (§cap・1.0.270。capget・capset・PR_CAPBSET_*・PR_CAP_AMBIENT の答え)。
+// capprm・capeff はその「1 つでもあるか」(前からの判定に使う。cap_bools で組から決める)
+#define CAP_FULL 0x1ffffffffffull  // CAP_LAST_CAP 40 まで
+static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; int capprm, capeff;
+                unsigned long long cap_eff, cap_prm, cap_inh, cap_bnd, cap_amb; } g_cred = { {0}, {0}, 1, {0}, 1, 1, CAP_FULL, CAP_FULL, 0, CAP_FULL, 0 };
+static void cap_bools(void) { g_cred.capprm = g_cred.cap_prm != 0; g_cred.capeff = g_cred.cap_eff != 0; }
 static int g_cred_lock;
 
 static int cred_has(const unsigned int *id, unsigned int v, int n) {
@@ -541,22 +546,26 @@ static unsigned int g_cred_old_uid[3];
 static void cred_caps_after_uid(void) {
     const unsigned int *o = g_cred_old_uid, *u = g_cred.uid;
     if (cred_has(o, 0, 3) && !cred_has(u, 0, 3)) {
-        if (z2_raw_svc(SYS_prctl, 7 /* PR_GET_KEEPCAPS */, 0, 0, 0, 0, 0) != 1) g_cred.capprm = 0;
-        g_cred.capeff = 0;
+        if (z2_raw_svc(SYS_prctl, 7 /* PR_GET_KEEPCAPS */, 0, 0, 0, 0, 0) != 1) g_cred.cap_prm = 0;
+        g_cred.cap_eff = 0;
+        g_cred.cap_amb = 0;
     }
-    if (o[CR_EFF] == 0 && u[CR_EFF] != 0) g_cred.capeff = 0;
-    else if (o[CR_EFF] != 0 && u[CR_EFF] == 0) g_cred.capeff = g_cred.capprm;
+    if (o[CR_EFF] == 0 && u[CR_EFF] != 0) g_cred.cap_eff = 0;
+    else if (o[CR_EFF] != 0 && u[CR_EFF] == 0) g_cred.cap_eff = g_cred.cap_prm;
+    cap_bools();
 }
 // set*id を見かけの値へ当て、戻り値 (0 か -errno。setfs*id は前の値) を返す
 static long cred_set_locked(long nr, const unsigned long long *r) {
     memcpy(g_cred_old_uid, g_cred.uid, sizeof(g_cred_old_uid));
     unsigned int a = (unsigned int)r[0], b = (unsigned int)r[1], d = (unsigned int)r[2];
-    // 変えてよいかは capability (CAP_SETUID・CAP_SETGID) で決まる。⚠ capset は捕まえないので、
-    // KEEPCAPS で uid を全部 0 以外にした後に控え (permitted) が残っているときも許す (その後に capset で
-    // 今使える分へ戻してから gid を変える、の capset を見ていないため)。seteuid で一時的に root を
-    // やめているだけ (saved が 0) のときは、本物と同じく今使える分が無いので断る
-    int priv = g_cred.capeff || (g_cred.capprm && !cred_has(g_cred.uid, 0, 3));
-    int isg = nr == SYS_setgid || nr == SYS_setregid || nr == SYS_setresgid || nr == SYS_setfsgid;
+    // 変えてよいかは capability (CAP_SETUID・CAP_SETGID) で決まる。KEEPCAPS で uid を全部 0 以外にした後に
+    // 控え (permitted) が残っているときも許す (1.0.239 で capset を捕まえていなかった頃からの緩さ。setpriv は
+    // その後に capset で有効へ戻してから gid を変える)。seteuid で一時的に root をやめているだけ (saved が 0)
+    // のときは、本物と同じく今使える分が無いので断る
+    int isg = nr == SYS_setgid || nr == SYS_setregid || nr == SYS_setresgid || nr == SYS_setfsgid || nr == SYS_setgroups;
+    unsigned long long bit = 1ull << (isg ? 6 /* CAP_SETGID */ : 7 /* CAP_SETUID */);
+    int priv = (g_cred.cap_eff & bit) || ((g_cred.cap_prm & bit) && !cred_has(g_cred.uid, 0, 3));
+    if (nr == SYS_setgroups) isg = 0;  // 下の id は使わない (グループの表を書く)
     unsigned int *id = isg ? g_cred.gid : g_cred.uid;
     long v = cred_apply(nr, r, a, b, d, priv, id);
     if (v == 0 && !isg && nr != SYS_setgroups) cred_caps_after_uid();
@@ -611,9 +620,88 @@ static long cred_set(long nr, const unsigned long long *r) {
     return v;
 }
 
+// ---- 見かけの capability (§cap・1.0.270。L1: 呼び出しが成功し、答えに矛盾がない) ----------------------
+// root の見せかけのときだけ capget・capset・prctl の PR_CAPBSET_READ/DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT を受ける。
+// 組は g_cred の cap_* (fork で写り、exec では bounding・継承・ambient を起動し直しの引数で渡して uid から決め直す)。
+// ⚠ 見かけだけ: どの capability を持っていても、本物のカーネルの権限は Android のアプリのまま
+static int remote_cred(long pid, __typeof__(g_cred) *out);  // 下の /proc の見せかけ
+static int cap_words(unsigned int ver) { return ver == 0x19980330u ? 1 : (ver == 0x20071026u || ver == 0x20080522u) ? 2 : 0; }
+static long cap_get(const unsigned long long *r) {
+    unsigned int *hdr = (unsigned int *)r[0];  // { version, pid }
+    if (!hdr) return -EFAULT;
+    int n = cap_words(hdr[0]);
+    if (!n) { hdr[0] = 0x20080522u; return r[1] ? -EINVAL : 0; }
+    if (!r[1]) return 0;
+    long pid = (int)hdr[1];
+    if (pid < 0) return -EINVAL;
+    if (pid > 0 && (pid = pid_r_of(pid)) < 0) return -ESRCH;  // pid の名前空間の中の番号 (§ns)
+    unsigned long long e = g_cred.cap_eff, p = g_cred.cap_prm, i = g_cred.cap_inh;
+    if (pid && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) {  // ほかのプロセス: z2k なら見かけの組を読む
+        static __typeof__(g_cred) rc;
+        static int lk;
+        while (__atomic_exchange_n(&lk, 1, __ATOMIC_ACQUIRE)) {}
+        int ok = remote_cred(pid, &rc);
+        if (ok) { e = rc.cap_eff; p = rc.cap_prm; i = rc.cap_inh; }
+        __atomic_store_n(&lk, 0, __ATOMIC_RELEASE);
+        if (!ok) return z2_raw_svc(90, (long)r[0], (long)r[1], 0, 0, 0, 0);
+    }
+    unsigned int *d = (unsigned int *)r[1];  // { effective, permitted, inheritable } × n
+    for (int k = 0; k < n; k++) { d[k * 3] = (unsigned int)(e >> (32 * k)); d[k * 3 + 1] = (unsigned int)(p >> (32 * k)); d[k * 3 + 2] = (unsigned int)(i >> (32 * k)); }
+    return 0;
+}
+static long cap_set(const unsigned long long *r) {
+    const unsigned int *hdr = (const unsigned int *)r[0];
+    if (!hdr || !r[1]) return -EFAULT;
+    int n = cap_words(hdr[0]);
+    if (!n) { *(unsigned int *)r[0] = 0x20080522u; return -EINVAL; }
+    long pid = (int)hdr[1];
+    if (pid > 0) pid = pid_r_of(pid);
+    if (pid && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return -EPERM;  // 本物も自分にしか付けられない
+    const unsigned int *d = (const unsigned int *)r[1];
+    unsigned long long e = 0, p = 0, i = 0;
+    for (int k = 0; k < n; k++) { e |= (unsigned long long)d[k * 3] << (32 * k); p |= (unsigned long long)d[k * 3 + 1] << (32 * k); i |= (unsigned long long)d[k * 3 + 2] << (32 * k); }
+    e &= CAP_FULL; p &= CAP_FULL; i &= CAP_FULL;
+    while (__atomic_exchange_n(&g_cred_lock, 1, __ATOMIC_ACQUIRE)) {}
+    long ret = 0;
+    unsigned long long inh_ok = g_cred.cap_inh | ((g_cred.cap_eff & (1ull << 8 /* CAP_SETPCAP */)) ? g_cred.cap_bnd : g_cred.cap_prm);
+    if ((p & ~g_cred.cap_prm) || (e & ~p) || (i & ~inh_ok)) ret = -EPERM;  // capabilities(7) の capset の規則
+    else {
+        g_cred.cap_eff = e; g_cred.cap_prm = p; g_cred.cap_inh = i;
+        g_cred.cap_amb &= p & i;
+        cap_bools();
+    }
+    __atomic_store_n(&g_cred_lock, 0, __ATOMIC_RELEASE);
+    return ret;
+}
+// prctl の capability の操作。受け持ったら 1
+static int cap_prctl(const unsigned long long *r, long *ret) {
+    long op = (long)r[0];
+    unsigned long a = (unsigned long)r[1], c = (unsigned long)r[2];
+    unsigned long long setpcap = g_cred.cap_eff & (1ull << 8);
+    switch (op) {
+    case 23: *ret = a > 40 ? -EINVAL : (long)((g_cred.cap_bnd >> a) & 1); return 1;  // PR_CAPBSET_READ
+    case 24:  // PR_CAPBSET_DROP
+        if (a > 40) { *ret = -EINVAL; return 1; }
+        if (!setpcap) { *ret = -EPERM; return 1; }
+        g_cred.cap_bnd &= ~(1ull << a);
+        *ret = 0; return 1;
+    case 28: *ret = setpcap ? 0 : -EPERM; return 1;  // PR_SET_SECUREBITS (⚠ 覚えない。PR_GET_SECUREBITS は本物の 0)
+    case 47:  // PR_CAP_AMBIENT (a = 操作, c = capability)
+        if (a == 4 /* CLEAR_ALL */) { g_cred.cap_amb = 0; *ret = 0; return 1; }
+        if (c > 40 || a < 1 || a > 3) { *ret = -EINVAL; return 1; }
+        if (a == 1) { *ret = (long)((g_cred.cap_amb >> c) & 1); return 1; }  // IS_SET
+        if (a == 2) {  // RAISE: 許可と継承の両方にあるものだけ
+            if (!(((g_cred.cap_prm & g_cred.cap_inh) >> c) & 1)) { *ret = -EPERM; return 1; }
+            g_cred.cap_amb |= 1ull << c;
+        } else g_cred.cap_amb &= ~(1ull << c);  // LOWER
+        *ret = 0; return 1;
+    }
+    return 0;
+}
+
 // 起動し直しの引数: "u0,u1,u2,u3,g0,g1,g2,g3,<グループの数>,<グループ>..." (setid は exec するファイルの
 // setuid(1)・setgid(2) ビット。成功した exec と同じく、saved・fs を実効の値にそろえる)
-static char g_cred_arg[16 * 11 + CRED_NGROUPS * 11];
+static char g_cred_arg[16 * 11 + CRED_NGROUPS * 11 + 3 * 21];
 static const char *cred_to_arg(int setid) {
     unsigned int u[4], g[4];
     memcpy(u, g_cred.uid, sizeof(u)); memcpy(g, g_cred.gid, sizeof(g));
@@ -626,11 +714,15 @@ static const char *cred_to_arg(int setid) {
     for (int i = 0; i < 4; i++) { o += put_dec(g_cred_arg + o, g[i]); g_cred_arg[o++] = ','; }
     o += put_dec(g_cred_arg + o, (unsigned long)g_cred.ngroups);
     for (int i = 0; i < g_cred.ngroups; i++) { g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.groups[i]); }
+    // capability の bounding・継承・ambient (§cap。exec の後の組はこれと uid から決め直す)
+    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_bnd);
+    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_inh);
+    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_amb);
     g_cred_arg[o] = 0;
     return g_cred_arg;
 }
 static void cred_from_arg(const char *s) {
-    unsigned long v[8 + 1 + CRED_NGROUPS];
+    unsigned long v[8 + 1 + CRED_NGROUPS + 3];
     int n = 0;
     while (*s && n < (int)(sizeof(v) / sizeof(v[0]))) {
         unsigned long x = 0;
@@ -645,8 +737,16 @@ static void cred_from_arg(const char *s) {
     if (ng > n - 9) ng = n - 9;
     for (int i = 0; i < ng; i++) g_cred.groups[i] = (unsigned int)v[9 + i];
     g_cred.ngroups = ng;
-    g_cred.capprm = cred_has(g_cred.uid, 0, 3);  // exec の後は uid から決め直す (root なら全部・ほかは無し)
-    g_cred.capeff = g_cred.uid[CR_EFF] == 0;
+    if (n >= 9 + ng + 3) { g_cred.cap_bnd = v[9 + ng] & CAP_FULL; g_cred.cap_inh = v[10 + ng] & CAP_FULL; g_cred.cap_amb = v[11 + ng] & CAP_FULL; }
+    // exec の後は uid から決め直す (capabilities(7)。ファイルの capability は無いものとして):
+    // root なら許可 = 継承 | bounding | ambient・有効 = 実効 uid が 0 なら許可。ほかは ambient だけ
+    if (cred_has(g_cred.uid, 0, 3)) {
+        g_cred.cap_prm = (g_cred.cap_inh | g_cred.cap_bnd | g_cred.cap_amb) & CAP_FULL;
+        g_cred.cap_eff = g_cred.uid[CR_EFF] == 0 ? g_cred.cap_prm : g_cred.cap_amb;
+    } else {
+        g_cred.cap_prm = g_cred.cap_eff = g_cred.cap_amb;
+    }
+    cap_bools();
 }
 
 // ---- /proc の見せかけ (root の見せかけのとき) ---------------------------------------------
@@ -737,13 +837,14 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
             } else if (self && startswith(line, "Groups:") && o + 16 + (size_t)cr->ngroups * 11 < sizeof(out)) {
                 memcpy(out + o, "Groups:\t", 8); o += 8;
                 for (int i = 0; i < cr->ngroups; i++) { o += put_dec(out + o, cr->groups[i]); out[o++] = ' '; }
-            } else if (self && (startswith(line, "CapPrm:") || startswith(line, "CapEff:")) && o + 32 < sizeof(out)) {
-                // 見かけの capability (§cred の capprm・capeff。全部あるか無いか)
-                int full = startswith(line, "CapEff:") ? cr->capeff : cr->capprm;
+            } else if (self && (startswith(line, "CapPrm:") || startswith(line, "CapEff:") || startswith(line, "CapInh:") ||
+                                startswith(line, "CapBnd:") || startswith(line, "CapAmb:")) && o + 32 < sizeof(out)) {
+                // 見かけの capability (§cap の組)
+                unsigned long long v = line[3] == 'P' ? cr->cap_prm : line[3] == 'E' ? cr->cap_eff : line[3] == 'I' ? cr->cap_inh :
+                                       line[3] == 'B' ? cr->cap_bnd : cr->cap_amb;
                 memcpy(out + o, line, 7); o += 7;
-                const char *v = full ? "\t000001ffffffffff" : "\t0000000000000000";
-                size_t vl = strlen(v);
-                memcpy(out + o, v, vl); o += vl;
+                out[o++] = '\t';
+                for (int sh = 60; sh >= 0; sh -= 4) out[o++] = "0123456789abcdef"[(v >> sh) & 15];
             } else if ((is_uid || is_gid) && o + 64 < sizeof(out)) {
                 // "Uid:\t1000\t1000\t1000\t1000": 本物の値だけ 0 に
                 unsigned long real = (unsigned long)(is_uid ? g_real_uid : g_real_gid);
@@ -2191,7 +2292,9 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
         r[0] = (unsigned long long)z2trap_fwd6(nr, r);
         return;
-    case SYS_prctl:     // PR_SET_SECCOMP だけ捕まえている
+    case SYS_prctl:     // PR_SET_SECCOMP と capability の操作 (§cap) だけ捕まえている
+        if (g_fakeroot && cap_prctl(r, &ret)) { r[0] = (unsigned long long)ret; return; }
+        // fallthrough
     case SYS_seccomp: { // プログラム自身が入れる seccomp の守り (file・ブラウザの子など)
         // その守りは z2k の処理役が呼ぶ syscall まで止めるので、プロセスが落ちる (file は SIGSYS で終わる)。
         // 入れたことにして成功を返す。守りから fd を受け取る指定 (NEW_LISTENER) は作れないので EINVAL
@@ -2229,6 +2332,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         case SYS_setuid: case SYS_setgid: case SYS_setreuid: case SYS_setregid:
         case SYS_setresuid: case SYS_setresgid: case SYS_setfsuid: case SYS_setfsgid: case SYS_setgroups:
             r[0] = (unsigned long long)cred_set(nr, r); return;
+        case 90: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
+        case 91: r[0] = (unsigned long long)cap_set(r); return;  // capset
         case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
             long kr = z2trap_fwd6(nr, r);
             r[0] = (unsigned long long)(kr == -EPERM ? -ESRCH : kr);
@@ -2428,10 +2533,12 @@ static void install_filter(const char *trap_spec) {
     int deny[] = { 435 /* clone3 */, 425, 426, 427 /* io_uring_setup / enter / register */ };
     if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
     // 監査のソケット (AF_NETLINK のときだけ) と、プログラム自身が入れる seccomp の守り (PR_SET_SECCOMP)
-    static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, setsec[] = { 22 /* PR_SET_SECCOMP */ }, traceme[] = { 0 };
+    static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, traceme[] = { 0 };
+    // PR_SET_SECCOMP と、capability の PR_CAPBSET_READ・PR_CAPBSET_DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT (§cap)
+    static const uint32_t setsec[] = { 22, 23, 24, 28, 47 };
     if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
-    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
+    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? 5 : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
     static const int nlnrs[] = { SYS_sendto, SYS_sendmsg, SYS_recvfrom, SYS_recvmsg, SYS_getsockname, SYS_getpeername,
@@ -2451,6 +2558,8 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
+        static const int capn[] = { 90 /* capget */, 91 /* capset */ };  // §cap
+        if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID を付けた clone・unshare だけ
     static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x2c020000u, 1 }, { 97 /* unshare */, 0, 0x2c020000u, 1 } };
