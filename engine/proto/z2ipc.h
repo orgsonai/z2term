@@ -41,6 +41,9 @@ struct ipc_msgf { unsigned int gen, pad; unsigned long cbytes, qnum, used; unsig
 static struct ipc_reg *g_ipc_reg;
 static long g_ipc_fd = -1;
 static char g_ipc_dir[Z2P_MAX];
+// IPC 名前空間 (§ns・z2ns.h): 空 = 最初の名前空間 (<rootfs>/dev/shm/.z2k-ipc)。入っていれば、その名前空間の置き場
+// (<…>/.z2k-ipc/ns-<名前>) のホストのパス。exec の後は NS_IPC_FD の指す場所から決める (chroot の後も同じ置き場)
+static char g_ipcns_dir[Z2P_MAX];
 static int g_ipc_tlock;
 static unsigned long g_ipc_pagesz = 4096;
 static struct { unsigned long addr, size; int id; } g_shm_at[64];
@@ -58,14 +61,20 @@ static int ipc_priv(void) { return g_fakeroot && (g_cred.capeff || g_cred.uid[CR
 // 台帳を開いて写す (プロセスで 1 回。fork の子は写しと fd を受け継ぐ。exec では z2k の起動し直しで開き直す)
 static long ipc_open(void) {
     if (g_ipc_reg) return 0;
-    char d[Z2P_MAX];
-    long e = to_host("/dev/shm", 1, d);
-    if (e < 0) return e;
-    size_t dl = strlen(d);
-    if (dl + 32 > sizeof(g_ipc_dir)) return -ENAMETOOLONG;
-    memcpy(g_ipc_dir, d, dl);
-    memcpy(g_ipc_dir + dl, "/.z2k-ipc", 10);
-    z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)g_ipc_dir, 0700, 0, 0, 0);
+    if (g_ipcns_dir[0]) {
+        size_t nl = strlen(g_ipcns_dir);
+        if (nl + 32 > sizeof(g_ipc_dir)) return -ENAMETOOLONG;
+        memcpy(g_ipc_dir, g_ipcns_dir, nl + 1);
+    } else {
+        char d[Z2P_MAX];
+        long e = to_host("/dev/shm", 1, d);
+        if (e < 0) return e;
+        size_t dl = strlen(d);
+        if (dl + 32 > sizeof(g_ipc_dir)) return -ENAMETOOLONG;
+        memcpy(g_ipc_dir, d, dl);
+        memcpy(g_ipc_dir + dl, "/.z2k-ipc", 10);
+        z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)g_ipc_dir, 0700, 0, 0, 0);
+    }
     char p[Z2P_MAX];
     size_t l = strlen(g_ipc_dir);
     memcpy(p, g_ipc_dir, l); memcpy(p + l, "/registry", 10);
@@ -261,12 +270,31 @@ static unsigned long ipc_count_maps(const char *suffix) {
     z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
     return count;
 }
+// /proc/<pid>/maps で探す名前: "/.z2k-ipc/shm.<id>"、名前空間の中なら "/.z2k-ipc/ns-<名前>/shm.<id>"
 static void ipc_shm_suffix(char *o, int id) {
-    memcpy(o, "/.z2k-ipc/shm.", 14);
-    size_t l = 14 + put_dec(o + 14, (unsigned long)id);
+    size_t l = 0;
+    const char *ns = 0;
+    for (const char *q = g_ipcns_dir; *q; q++) if (startswith(q, "/.z2k-ipc/")) ns = q;
+    if (ns) { size_t n = strlen(ns); if (n > 80) n = 80; memcpy(o, ns, n); l = n; }
+    else { memcpy(o, "/.z2k-ipc", 9); l = 9; }
+    memcpy(o + l, "/shm.", 5); l += 5;
+    l += put_dec(o + l, (unsigned long)id);
     o[l] = 0;
 }
-static unsigned long ipc_shm_nattch(int id) { char sfx[40]; ipc_shm_suffix(sfx, id); return ipc_count_maps(sfx); }
+static unsigned long ipc_shm_nattch(int id) { char sfx[128]; ipc_shm_suffix(sfx, id); return ipc_count_maps(sfx); }
+// 別の IPC 名前空間へ移ったとき (§ns): 前の名前空間の台帳と中身の写しを手放す。付けている共有メモリはそのまま
+// (本物も unshare の前に付けたものは使い続けられる)。開いているキューの fd も本物と同じく使い続けられる
+static void ipc_reset(void) {
+    while (__atomic_exchange_n(&g_ipc_tlock, 1, __ATOMIC_ACQUIRE)) {}
+    if (g_ipc_reg) z2_raw_svc(SYS_munmap, (long)g_ipc_reg, (long)((sizeof(struct ipc_reg) + 4095) & ~4095ul), 0, 0, 0, 0);
+    if (g_ipc_fd >= 0) z2_raw_svc(SYS_close, g_ipc_fd, 0, 0, 0, 0, 0);
+    g_ipc_reg = 0;
+    g_ipc_fd = -1;
+    for (int i = 0; i < 32; i++)
+        if (g_ipc_map[i].p) { z2_raw_svc(SYS_munmap, (long)g_ipc_map[i].p, (long)g_ipc_map[i].size, 0, 0, 0, 0); g_ipc_map[i].p = 0; }
+    for (int i = 0; i < 64; i++) if (g_shm_at[i].addr) g_shm_at[i].id = -1;  // 付けたままの共有メモリは前の名前空間のもの
+    __atomic_store_n(&g_ipc_tlock, 0, __ATOMIC_RELEASE);
+}
 // 消す指定の済んだ共有メモリで、もう誰も付けていないものを消す (鍵を持って呼ぶ)
 static void ipc_shm_gc(void) {
     for (int s = 0; s < IPC_SLOTS; s++) {
@@ -354,9 +382,10 @@ static long shm_dt(unsigned long addr) {
     for (int i = 0; i < 64; i++) {
         if (g_shm_at[i].addr != addr || !addr) continue;
         z2_raw_svc(SYS_munmap, (long)addr, (long)g_shm_at[i].size, 0, 0, 0, 0);
+        g_shm_at[i].addr = 0;
+        if (g_shm_at[i].id < 0) return 0;  // 前の IPC 名前空間で付けたもの (§ns): 外すだけ
         struct ipc_ent *e = ipc_get(IK_SHM, g_shm_at[i].id, 0);
         if (e) { e->t2 = ipc_now(); e->lpid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0); }
-        g_shm_at[i].addr = 0;
         ipc_shm_gc();
         return 0;
     }
@@ -821,7 +850,13 @@ static struct mq_file *mq_of_fd(long fd) {
     if (n <= 0) return 0;
     path[n] = 0;
     int is_mq = 0;
-    for (long i = 0; i + 13 <= n; i++) if (!memcmp(path + i, "/.z2k-ipc/mq/", 13)) { is_mq = 1; break; }
+    // "…/.z2k-ipc/mq/<名前>" か、IPC 名前空間の "…/.z2k-ipc/ns-<名前>/mq/<名前>"
+    for (long i = 0; i + 10 <= n && !is_mq; i++)
+        if (!memcmp(path + i, "/.z2k-ipc/", 10)) {
+            const char *q = path + i + 10;
+            if (startswith(q, "ns-")) { while (*q && *q != '/') q++; q++; }
+            if (startswith(q, "mq/")) is_mq = 1;
+        }
     if (!is_mq || size < sizeof(struct mq_file)) return 0;
     long rw = z2_raw_svc(SYS_openat, AT_FDCWD, (long)lnk, O_RDWR | O_CLOEXEC, 0, 0, 0);  // 読み専用で開いた fd でも書けるように開き直す
     if (rw < 0) return 0;

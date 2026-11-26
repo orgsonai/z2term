@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.267 (versionCode 965)**: With the "z2k (experimental)" execution engine, IPC namespaces can now be used. SysV IPC (shared memory, semaphores and messages) and POSIX message queues inside `unshare -i`, or inside a process created with CLONE_NEWIPC, are separate from those outside. The contents of a namespace are cleaned up once it is no longer used. No change to z2root
+
 **1.0.266 (versionCode 964)**: With the "z2k (experimental)" execution engine, UTS namespaces (which give a group of processes their own host name) can now be used. Changing `hostname` inside `unshare -u`, or inside a process created with CLONE_NEWUTS, no longer affects anything outside. This is the first building block for containers (stage 4). Other namespaces (mount, pid and so on) are not available yet. No change to z2root
 
 **1.0.265 (versionCode 963)**: With the "z2k (experimental)" execution engine, FUSE (`sshfs` and others), `ip addr` and SysV IPC did not work inside programs that lowered the number of files they can open (`ulimit -n 256`, or PulseAudio, which lowers it by default). Programs still see the lowered limit, but the room z2k needs is kept in the real limit. No change to z2root
