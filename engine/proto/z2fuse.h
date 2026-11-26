@@ -19,6 +19,7 @@
 // 実行: fz_exec_file (中身を memfd に読み込み、/proc/self/fd/N を z2k が読み込む)
 // 読み書きの位置: memfd 自身の位置 (fz_getoff・fz_setoff。fork・dup・exec で本物と同じく共有)
 // RELEASE: fork・dup・exec で分けた全部の fd が閉じたときに 1 回 (証人のパイプ。fz_wit_last)
+// inode 番号: nodeid そのもの・FUSE_UNKNOWN_INO はパスで決める (fz_pino)。外を指すリンク・上への .. は振り分け直す (fz_out・fz_path)
 // ⚠ まだ無いもの: xattr・ファイルのロック (受けたことにする)
 
 #define FUSE_DEV_LO 780
@@ -467,6 +468,21 @@ static long fz_readlink(int mi, uint64_t node, char *out, size_t cap) {
     return (long)ol;
 }
 // マウント先からの残り rel をたどる。want_parent なら最後の部分の手前で止めて、親と最後の名前を返す
+// たどる途中でマウント先の外へ出た (外を指す絶対パスのリンク・マウント先の上への ..): fz_walk は -EXDEV を返し、その先の
+// ゲストのパスを g_fz_out に置く。fz_path はそれで syscall を振り分け直す (外なら普通の読み替え、別の FUSE ならそちら)
+static char g_fz_out[Z2P_MAX];
+static int g_fz_out_on;
+static long fz_out(const char *a, size_t al, const char *rest) {
+    size_t rl = strlen(rest);
+    if (al + 1 + rl + 1 > sizeof(g_fz_out)) return -ENAMETOOLONG;
+    memcpy(g_fz_out, a, al);
+    size_t o = al;
+    if (rl) { if (!o || g_fz_out[o - 1] != '/') g_fz_out[o++] = '/'; memcpy(g_fz_out + o, rest, rl); o += rl; }
+    if (!o) g_fz_out[o++] = '/';
+    g_fz_out[o] = 0;
+    g_fz_out_on = 1;
+    return -EXDEV;
+}
 static long fz_walk(struct fz_ctx *c, const char *rel, int follow, int want_parent, uint64_t *node, unsigned char *attr,
                     uint64_t *parent, char *last) {
     static char work[Z2P_MAX], tmp[Z2P_MAX], done[Z2P_MAX];
@@ -490,7 +506,12 @@ static long fz_walk(struct fz_ctx *c, const char *rel, int follow, int want_pare
         int lastc = (*rest == 0);
         if (cl == 1 && cp[0] == '.') { have = 0; continue; }
         if (cl == 2 && cp[0] == '.' && cp[1] == '.') {
-            if (depth == 0) return -EXDEV;  // ⚠ マウント先の外へ出る .. はまだ扱わない
+            if (depth == 0) {  // マウント先の上へ: マウント先の親フォルダから続ける
+                size_t ml = strlen(mnt);
+                while (ml > 0 && mnt[ml - 1] != '/') ml--;
+                if (ml > 1) ml--;
+                return fz_out(mnt, ml, rest);
+            }
             depth--; have = 0;
             while (dl > 0 && done[dl - 1] != '/') dl--;
             if (dl > 0) dl--;
@@ -513,8 +534,8 @@ static long fz_walk(struct fz_ctx *c, const char *rel, int follow, int want_pare
             if (tl < 0) return tl;
             size_t restl = strlen(rest), ml = strlen(mnt);
             size_t o = 0;
-            if (tg[0] == '/') {  // 絶対: 同じマウント先の中だけ
-                if ((size_t)tl < ml || memcmp(tg, mnt, ml) || (tg[ml] != 0 && tg[ml] != '/')) return -EXDEV;
+            if (tg[0] == '/') {  // 絶対: 同じマウント先の中はここでたどり、外はそこから振り分け直す
+                if ((size_t)tl < ml || memcmp(tg, mnt, ml) || (tg[ml] != 0 && tg[ml] != '/')) return fz_out(tg, (size_t)tl, rest);
                 if ((size_t)tl - ml + 1 + restl + 1 > sizeof(tmp)) return -ENAMETOOLONG;
                 memcpy(tmp, tg + ml, (size_t)tl - ml); o = (size_t)tl - ml;
             } else {             // 相対: いまのフォルダから
@@ -540,11 +561,41 @@ static long fz_walk(struct fz_ctx *c, const char *rel, int follow, int want_pare
     return 0;
 }
 
+static const char *fz_rel(int mi, const char *guest) { return guest + strlen(g_fuse_reg->m[mi].mnt); }
 // ---- 使う側: 見かけの値 ----
-static void fz_fill_stat(unsigned char *st, const unsigned char *a, int mi) {
+// inode 番号: sshfs など libfuse の高水準の API は (use_ino が無いと) 内部の番号 (nodeid) を inode 番号として返し、readdir では
+// FUSE_UNKNOWN_INO を返す。本物のカーネルは調べたものをキャッシュに持ち続けるので番号は変わらないが、z2k は使い終わると
+// すぐ FORGET するので、次に調べると別の番号になる (tar が「Directory renamed before its status could be extracted」で止まる)。
+// そのときは、マウント先からのパスで決まる番号にする (プロセスをまたいでも同じ。名前を変えると変わる)。rel はマウント先からの
+// パス、name は readdir の名前 (無ければ 0)
+static uint64_t fz_pino(const char *rel, const char *name, size_t nl) {
+    static char b[Z2P_MAX + 256];
+    size_t n = 0;
+    for (const char *q = rel; *q;) {  // 字面で整える ("//"・"." を除く)
+        while (*q == '/') q++;
+        const char *c = q;
+        while (*q && *q != '/') q++;
+        size_t cl = (size_t)(q - c);
+        if (!cl || (cl == 1 && c[0] == '.')) continue;
+        if (n + cl + 1 >= Z2P_MAX) break;
+        b[n++] = '/'; memcpy(b + n, c, cl); n += cl;
+    }
+    if (name && nl == 2 && name[0] == '.' && name[1] == '.') { while (n && b[n - 1] != '/') n--; if (n) n--; }
+    else if (name && !(nl == 1 && name[0] == '.') && nl < 256) { b[n++] = '/'; memcpy(b + n, name, nl); n += nl; }
+    if (!n) return 1;  // マウント先そのもの (nodeid 1)
+    uint64_t h = 1469598103934665603ull;  // FNV-1a
+    for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)b[i]) * 1099511628211ull;
+    h &= 0x7fffffffffffffffull;
+    return h < 2 ? h + 2 : h;
+}
+static uint64_t fz_ino(const unsigned char *a, uint64_t node, int mi, const char *guest) {
+    uint64_t ino = FA_U64(a, FA_INO);
+    return ino == node && guest ? fz_pino(fz_rel(mi, guest), 0, 0) : ino;
+}
+static void fz_fill_stat(unsigned char *st, const unsigned char *a, int mi, uint64_t node, const char *guest) {
     memset(st, 0, 128);
     *(uint64_t *)(st + 0) = 0x2b00u + (unsigned int)mi;
-    *(uint64_t *)(st + 8) = FA_U64(a, FA_INO);
+    *(uint64_t *)(st + 8) = fz_ino(a, node, mi, guest);
     *(uint32_t *)(st + 16) = FA_U32(a, FA_MODE);
     *(uint32_t *)(st + 20) = FA_U32(a, FA_NLINK);
     *(uint32_t *)(st + 24) = FA_U32(a, FA_UID);
@@ -557,7 +608,7 @@ static void fz_fill_stat(unsigned char *st, const unsigned char *a, int mi) {
     *(int64_t *)(st + 88) = (int64_t)FA_U64(a, FA_MTIME); *(int64_t *)(st + 96) = FA_U32(a, FA_MTIMENS);
     *(int64_t *)(st + 104) = (int64_t)FA_U64(a, FA_CTIME); *(int64_t *)(st + 112) = FA_U32(a, FA_CTIMENS);
 }
-static void fz_fill_statx(unsigned char *sx, const unsigned char *a, int mi) {
+static void fz_fill_statx(unsigned char *sx, const unsigned char *a, int mi, uint64_t node, const char *guest) {
     memset(sx, 0, 256);
     *(uint32_t *)(sx + 0) = 0x7ff;  // STATX_BASIC_STATS
     *(uint32_t *)(sx + 4) = FA_U32(a, FA_BLKSIZE) ? FA_U32(a, FA_BLKSIZE) : 4096;
@@ -565,7 +616,7 @@ static void fz_fill_statx(unsigned char *sx, const unsigned char *a, int mi) {
     *(uint32_t *)(sx + 20) = FA_U32(a, FA_UID);
     *(uint32_t *)(sx + 24) = FA_U32(a, FA_GID);
     *(uint16_t *)(sx + 28) = (uint16_t)FA_U32(a, FA_MODE);
-    *(uint64_t *)(sx + 32) = FA_U64(a, FA_INO);
+    *(uint64_t *)(sx + 32) = fz_ino(a, node, mi, guest);
     *(uint64_t *)(sx + 40) = FA_U64(a, FA_SIZE);
     *(uint64_t *)(sx + 48) = FA_U64(a, FA_BLOCKS);
     *(int64_t *)(sx + 64) = (int64_t)FA_U64(a, FA_ATIME); *(uint32_t *)(sx + 72) = FA_U32(a, FA_ATIMENS);
@@ -1039,7 +1090,7 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
         break;
     }
     case SYS_fstat:
-        if ((ret = fz_getattr(o->mi, o->node, o->fh, !opath && !o->isdir, at)) == 0) fz_fill_stat((unsigned char *)r[1], at, o->mi);
+        if ((ret = fz_getattr(o->mi, o->node, o->fh, !opath && !o->isdir, at)) == 0) fz_fill_stat((unsigned char *)r[1], at, o->mi, o->node, o->path);
         break;
     case SYS_fstatfs: ret = fz_statfs(o->mi, o->node, (unsigned char *)r[1]); break;
     case SYS_getdents64: {  // fuse_dirent → linux_dirent64
@@ -1055,6 +1106,7 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
             uint32_t nl = *(uint32_t *)(g_fzio + p + 16), ty = *(uint32_t *)(g_fzio + p + 20);
             unsigned long rec = (19 + nl + 1 + 7) & ~7ul;
             if (w + rec > (unsigned long)r[2]) { if (!w) ret = -EINVAL; break; }
+            if (ino == 0xffffffffu) ino = fz_pino(fz_rel(o->mi, o->path), (const char *)(g_fzio + p + 24), nl);  // FUSE_UNKNOWN_INO (fz_pino)
             *(uint64_t *)(dst + w) = ino; *(int64_t *)(dst + w + 8) = (int64_t)noff;
             *(uint16_t *)(dst + w + 16) = (uint16_t)rec; dst[w + 18] = (unsigned char)ty;
             memcpy(dst + w + 19, g_fzio + p + 24, nl); memset(dst + w + 19 + nl, 0, rec - 19 - nl);
@@ -1171,7 +1223,6 @@ static int fz_classify(long dirfd, const char *path, int follow, char *guest) {
     }
     return mi;
 }
-static const char *fz_rel(int mi, const char *guest) { return guest + strlen(g_fuse_reg->m[mi].mnt); }
 
 static long fz_open(int mi, const char *guest, long flags, long mode) {
     struct fz_ctx c = { mi, 0, { 0 } };
@@ -1288,8 +1339,8 @@ static long fz_exec_file(const char *guest, char *host, long *mfd) {
     *mfd = out;
     return 1;
 }
-static int fz_path(long nr, unsigned long long *r, long *ret) {
-    if (!g_fuse_on || !fuse_active()) return 0;
+// 1 = 受け持った (*ret)、0 = FUSE の外、2 = たどる途中で外へ出た (r のパスを buf の外のパスに替えた。振り分け直す)
+static int fz_path1(long nr, unsigned long long *r, long *ret, char *buf) {
     int di = -1, pi = -1, follow = 1, two = 0;
     const struct pspec *ps = 0;
     if (nr == SYS_linkat || nr == SYS_renameat || nr == SYS_renameat2) { di = 0; pi = 1; two = 1; follow = nr == SYS_linkat && (r[4] & AT_SYMLINK_FOLLOW); }
@@ -1301,6 +1352,7 @@ static int fz_path(long nr, unsigned long long *r, long *ret) {
     static char g1[Z2P_MAX], g2[Z2P_MAX];
     long dfd = di >= 0 ? (long)(int)r[di] : AT_FDCWD;
     fz_lock(&g_fuse_mu);
+    g_fz_out_on = 0;
     int mi = fz_classify(dfd, (const char *)r[pi], follow, g1), mi2 = -1;
     if (two) mi2 = fz_classify((long)(int)r[2], (const char *)r[3], 0, g2);
     if (mi < 0 && mi2 < 0) { fz_unlock(&g_fuse_mu); return 0; }
@@ -1324,8 +1376,8 @@ static int fz_path(long nr, unsigned long long *r, long *ret) {
     }
     case SYS_newfstatat: case SYS_statx: case SYS_faccessat: case 439 /* faccessat2 */: {
         if ((e = WALK(follow)) < 0) break;
-        if (nr == SYS_newfstatat) fz_fill_stat((unsigned char *)r[2], at, mi);
-        else if (nr == SYS_statx) fz_fill_statx((unsigned char *)r[4], at, mi);
+        if (nr == SYS_newfstatat) fz_fill_stat((unsigned char *)r[2], at, mi, node, g1);
+        else if (nr == SYS_statx) fz_fill_statx((unsigned char *)r[4], at, mi, node, g1);
         else if (((int)r[2] & 1 /* X_OK */) && (FA_U32(at, FA_MODE) & 0170000) != 0040000 && !(FA_U32(at, FA_MODE) & 0111)) e = -EACCES;
         break;
     }
@@ -1425,8 +1477,28 @@ static int fz_path(long nr, unsigned long long *r, long *ret) {
 #undef WALK
     (void)node2;
     fz_done(&c);
+    if (e == -EXDEV && g_fz_out_on && !two) {  // 外へ出た: その先のパスで振り分け直す
+        size_t l = strlen(g_fz_out);
+        memcpy(buf, g_fz_out, l + 1);
+        r[pi] = (unsigned long long)(uintptr_t)buf;
+        if (di >= 0) r[di] = (unsigned long long)AT_FDCWD;
+        fz_unlock(&g_fuse_mu);
+        return 2;
+    }
     fz_unlock(&g_fuse_mu);
     *ret = e;
+    return 1;
+}
+// パスの syscall がマウント先の中なら受け持つ (1)。受け持たないとき (0) は、a に呼んだ側が使う引数を置く (r の写し。
+// FUSE の中のリンクが外を指していたら、そのパスに替えたもの。buf はそのパスの置き場で、呼んだ側が持つ)
+static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf) {
+    memcpy(a, r, 6 * sizeof(*a));
+    if (!g_fuse_on || !fuse_active()) return 0;
+    for (int i = 0; i < 16; i++) {  // buf を読む fz_classify (g1 へ写す) の後で、fz_path1 が buf に書き直す
+        int k = fz_path1(nr, a, ret, buf);
+        if (k != 2) return k;
+    }
+    *ret = -ELOOP;
     return 1;
 }
 

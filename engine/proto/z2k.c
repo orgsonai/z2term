@@ -1086,7 +1086,7 @@ static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
 }
 
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
-static int fz_path(long nr, unsigned long long *r, long *ret);
+static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf);
 static long fdev_open(long flags);
 static int fz_mounts_kind(const char *p);
 static long fz_mounts_open(int kind, long flags);
@@ -1101,9 +1101,9 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         int mk = fz_mounts_kind((const char *)r[1]);
         if (mk && fuse_active()) { fz_lock(&g_fuse_mu); *ret = fz_mounts_open(mk, (long)r[2]); fz_unlock(&g_fuse_mu); return 1; }
     }
-    if (fz_path(nr, r, ret)) return 1;
     unsigned long long a[6];
-    memcpy(a, r, sizeof(a));
+    char fzb[Z2P_MAX];  // FUSE の中のリンクが外を指していたときの、その先のパス (fz_path)
+    if (fz_path(nr, r, ret, a, fzb)) return 1;
     char h1[Z2P_MAX], h2[Z2P_MAX];
     long e;
     switch (nr) {
