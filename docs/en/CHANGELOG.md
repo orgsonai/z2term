@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.248 (versionCode 946)**: Two fixes to FUSE with the "z2k (experimental)" execution engine. `ls -la` could not show the folder above the mount point (`..`), and right after a shell wrote a file with `echo … > file`, `rm -r` sometimes could not remove its folder because sshfs was told late that the file had been closed. z2root is unchanged
+
 **1.0.247 (versionCode 945)**: With the "z2k (experimental)" execution engine, FUSE mounts now appear in `/proc/mounts`, `df`, `findmnt` and `mount`. `fusermount3 -u` refuses mounts missing from that list with "not mounted", so 1.0.246 could not unmount them. z2root is unchanged
 
 **1.0.246 (versionCode 944)**: With the "z2k (experimental)" execution engine, FUSE file systems (`sshfs` and others) can now be mounted (first experimental version). Android does not let apps use FUSE, so z2k takes that role. Listing, reading, writing, renaming, deleting and creating folders work under the mount point. `cd` into a folder inside the mount point, mapping files (mmap) and extended attributes are not available yet. Unmount with `fusermount3 -u <mount point>`. z2root is unchanged

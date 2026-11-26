@@ -2169,9 +2169,10 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
-    for (int k = 180; k <= 197; k++) base[n++] = k;
+    for (int k = 180; k <= 197; k++) base[n++] = k;  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
     base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse)
-    base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
+    base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)
+    base[n++] = SYS_exit_group;      // 終わるときに FUSE の開いたままのファイルを閉じたことに
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
@@ -2223,7 +2224,8 @@ static void install_filter(const char *trap_spec) {
         if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'n'; g_flags[k + 1] = 0; }
     }
     // FUSE (§fuse): /dev/fuse の代わり (FUSE_DEV_LO..) と見せかけの fd (FUSE_FD_LO..FUSE_FD_HI)
-    if (z2trap_install_fdrange(g_fz_fdnrs, FZ_NFDNRS, FUSE_DEV_LO, FUSE_FD_HI, Z2K_TAG) == 0) {
+    if (z2trap_install_fdrange(g_fz_fdnrs, FZ_NFDNRS, FUSE_DEV_LO, FUSE_FD_HI, Z2K_TAG) == 0 &&
+        fz_add_dup3_filter(FUSE_FD_LO, FUSE_FD_HI, 0) == 0) {  // 範囲の中の番号へ重ねる dup3 も
         g_fuse_on = 1;
         size_t k = strlen(g_flags);
         if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'F'; g_flags[k + 1] = 0; }

@@ -604,6 +604,36 @@ static const int g_fz_fdnrs[] = {
 };
 #define FZ_NFDNRS ((int)(sizeof(g_fz_fdnrs) / sizeof(g_fz_fdnrs[0])))
 
+// dup3 の移す先 (2 番目の引数) が [lo, hi) のときだけ捕まえるフィルタ (tsync なら全スレッドへ)。
+// 見せかけの fd に、ほかの fd が dup3 で重ねられた (シェルが 1 番を元へ戻すなど) ことに気付くため
+static long fz_add_dup3_filter(uint32_t lo, uint32_t hi, int tsync) {
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), a1_lo = offsetof(struct seccomp_data, args) + 8;
+    struct sock_filter prog[16];
+    int p = 0;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 10);   // → ALLOW
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_dup3, 0, 8);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo + 4);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 6);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a1_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, lo, 0, 4);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, hi, 3, 0);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo + 4);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);  // → TRAP
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                        // [11]
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_lo);
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)start, 0, 2);          // < start → TRAP
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)end, 1, 0);            // >= end → TRAP
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | (Z2K_TAG & SECCOMP_RET_DATA));
+    struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
+    long r = tsync ? z2_raw_svc(SYS_seccomp, 1, 1 /* TSYNC */, (long)&fprog, 0, 0, 0)
+                   : z2_raw_svc(SYS_seccomp, 1, 0, (long)&fprog, 0, 0, 0);
+    return r != 0 ? (r < 0 ? r : -EAGAIN) : 0;
+}
+
 // 範囲の外の 1 つの fd 番号だけを捕まえるフィルタを、全スレッドへ足す (seccomp の TSYNC)
 static long fz_add_fd_filter(int fd) {
     for (int i = 0; i < g_nfdynf; i++) if (g_fdynf[i] == fd) return 0;
@@ -633,6 +663,7 @@ static long fz_add_fd_filter(int fd) {
     long r = z2_raw_svc(SYS_seccomp, 1 /* SECCOMP_SET_MODE_FILTER */, 1 /* SECCOMP_FILTER_FLAG_TSYNC */, (long)&fprog, 0, 0, 0);
     if (r != 0) return r < 0 ? r : -EAGAIN;  // 正の値 = 揃えられなかったスレッドの番号
     g_fdynf[g_nfdynf++] = fd;
+    fz_add_dup3_filter((uint32_t)fd, (uint32_t)fd + 1, 1);  // その番号へ重ねる dup3 も
     return 0;
 }
 static void fz_release(int of);
@@ -741,7 +772,25 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     if (!g_fz_nfds) return 0;
     long fd = (long)(int)r[nr == SYS_sendfile ? 1 : 0];
     fz_lock(&g_fuse_mu);
+    if (nr == SYS_exit_group) {  // プロセスの終わり: 開いたままのファイルを閉じたことに (本物のカーネルと同じ)
+        for (long f = 0; f < 4096 && g_fz_nfds; f++) {
+            int of = fz_of_of_fd(f);
+            if (of >= 0) { fz_unmap_fd(f); fz_release(of); }
+        }
+        fz_unlock(&g_fuse_mu);
+        return 0;  // exit_group そのものは本物を呼ぶ
+    }
     int oi = fz_of_of_fd(fd);
+    if (oi < 0 && nr == SYS_dup3) {  // ほかの fd を見せかけの fd へ重ねた: 重ねられた側を閉じたことに
+        long nf = (long)(int)r[1];
+        int prev = fz_of_of_fd(nf);
+        if (prev < 0) { fz_unlock(&g_fuse_mu); return 0; }
+        long ret = z2_raw_svc(SYS_dup3, fd, nf, (long)r[2], 0, 0, 0);
+        if (ret >= 0) { fz_unmap_fd(nf); fz_release(prev); }
+        fz_unlock(&g_fuse_mu);
+        r[0] = (unsigned long long)ret;
+        return 1;
+    }
     if (oi < 0) { fz_unlock(&g_fuse_mu); return 0; }
     struct fz_of *o = &g_fof[oi];
     int opath = (o->flags & 010000000) != 0, acc = (int)(o->flags & O_ACCMODE);
@@ -932,7 +981,21 @@ static int fz_classify(long dirfd, const char *path, int follow, char *guest) {
     long e = z2p_resolve(base, path, follow, host, guest);
     z2p_fuse_stop = 0;
     if (e != 1) return -1;
-    return fuse_mount_of(guest, 0);
+    const char *rel;
+    int mi = fuse_mount_of(guest, &rel);
+    if (mi < 0) return -1;
+    // マウント先の外へ出る .. (ls -la の "/mnt/.." など) は FUSE の外: 呼んだ側の普通の読み替えに任せる
+    int depth = 0;
+    for (const char *q = rel; *q;) {
+        while (*q == '/') q++;
+        if (!*q) break;
+        const char *c = q;
+        while (*q && *q != '/') q++;
+        size_t cl = (size_t)(q - c);
+        if (cl == 2 && c[0] == '.' && c[1] == '.') { if (--depth < 0) return -1; }
+        else if (!(cl == 1 && c[0] == '.')) depth++;
+    }
+    return mi;
 }
 static const char *fz_rel(int mi, const char *guest) { return guest + strlen(g_fuse_reg->m[mi].mnt); }
 
