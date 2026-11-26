@@ -229,7 +229,12 @@ static long fdev_got(int k, const unsigned char *buf, long n, const char *addr, 
         int mid = g_fdev[k].mid;
         if (mid >= 0 && fuse_open_reg() == 0) g_fuse_reg->m[mid].daemon_pid = (int)pid;
     }
-    if (n >= (long)sizeof(struct fz_in)) { fz_lock(&g_fdev_mu); fuq_put(((const struct fz_in *)buf)->unique, addr, alen); fz_unlock(&g_fdev_mu); }
+    // 答えの無い要求 (FORGET・BATCH_FORGET) の送り主は覚えない。覚えると取り出されずに残り、同じ unique の後の要求の答えが
+    // そちらへ送られて失われる (exec で連番が戻ったプロセス: シェルの cd の後の ls・書いた後の実行が止まっていた)
+    uint32_t op = n >= (long)sizeof(struct fz_in) ? ((const struct fz_in *)buf)->opcode : 0;
+    if (n >= (long)sizeof(struct fz_in) && op != FUSE_FORGET && op != 42 /* FUSE_BATCH_FORGET */) {
+        fz_lock(&g_fdev_mu); fuq_put(((const struct fz_in *)buf)->unique, addr, alen); fz_unlock(&g_fdev_mu);
+    }
     return n;
 }
 // デーモンの側の fd への syscall。受け持ったら 1
@@ -377,6 +382,13 @@ static long fz_call(int mi, uint32_t op, uint64_t node, const void *a1, size_t l
     if (len > FUSE_BUF) return -E2BIG;
     struct fz_in *h = (struct fz_in *)g_fq;
     long pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    // unique = pid と連番。exec すると pid はそのままで連番 (静的な変数) が戻るので、起動ごとに始まりを時刻でずらす
+    // (exec の前に送って答えを諦めた要求と取り違えない)
+    if (!g_fcl_ctr) {
+        struct { long s, ns; } ts = { 0, 0 };
+        z2_raw_svc(SYS_clock_gettime, 1 /* CLOCK_MONOTONIC */, (long)&ts, 0, 0, 0, 0);
+        g_fcl_ctr = (uint32_t)((uint64_t)ts.s * 1000003u + (uint64_t)ts.ns) & 0x7fffffffu;
+    }
     uint64_t unique = ((uint64_t)(uint32_t)pid << 32) | (uint64_t)(++g_fcl_ctr ? g_fcl_ctr : ++g_fcl_ctr);
     h->len = (uint32_t)len; h->opcode = op; h->unique = unique; h->nodeid = node;
     h->uid = ipc_euid(); h->gid = ipc_egid(); h->pid = (uint32_t)pid; h->extlen = 0; h->pad = 0;
