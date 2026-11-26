@@ -115,6 +115,7 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 - AF_UNIX: `bind`・`connect` のパスを読み替え、sun_path（108 バイト）に入らないときは親フォルダの fd（900 以上・開いたまま）を通して `/proc/<pid>/fd/<番号>/<名前>` で指す（z2root の短いパスと同じ考え。self ではなく pid なのは、`getpeername` で相手の名前を戻せるように）。`getsockname`・`getpeername` のパスはゲストのパスへ戻す。root の見せかけのときは `sendmsg` の `SCM_CREDENTIALS` の uid・gid を本物の値で送り（見かけの 0 だと EPERM）、`recvmsg` で受け取った本物の値は 0 に見せる。`accept4`・`recvfrom`・`sendto` の場所は回数が多いので捕まえない
 - `/proc` の中のリンクは、自分の大きなバッファで読み直してからゲストのパスに戻す（呼んだ側のバッファだと、長いホストのパスが途中で切れる）
 - 実効 uid が 0 のとき、持ち主のビットだけが足りずに EACCES になったファイル操作は、ビットを一時的に足して呼び直す（z2root の §dac と同じ。読み取り専用のファイルへの書き込み・0555 のフォルダの中の削除など）。断られたときだけ動くので、普段の呼び出しには何も足さない
+- FUSE（§fuse・1.0.246・`z2fuse.h`）: z2k がカーネルの FUSE の役をする。`/dev/fuse` の代わりに名前付きの dgram ソケット、mount で台帳へ、デーモンの read/write は送り主を unique で覚えて返す。使う側はマウント先の中のパスを FUSE の要求に、開いたファイルは空の memfd の見せかけ (800〜898 番・範囲の外へ dup されたらその番号だけのフィルタを足す)。⚠ ビルド未検証
 - SysV IPC（§ipc・1.0.244・段階 3・`z2ipc.h`）: 186〜197 を受け、台帳 `/dev/shm/.z2k-ipc/registry` を全プロセスで共有する。排他は fcntl のロック、待ちは共有の futex、共有メモリの付けている数は `/proc/*/maps` で数える。⚠ ビルド未検証
 - netlink の代わり（§nl・1.0.243・段階 2）: NETLINK_ROUTE のソケットには AF_UNIX の対の片方を 960〜975 番で渡し、その番号への送受信だけを `z2trap_install_fdrange` で捕まえる。RTM_GETLINK は ioctl から作り、RTM_GETNEIGH は空、ほかは裏の本物（bind しない）へ回して答えを対へ置く。⚠ ビルド未検証
 - 16KB ページ（1.0.241）: z2k は `-z max-page-size=16384` で作る（4KB の機種でも動く）。読み込みは AT_PAGESZ を使い、区切りのずれがページの倍数でない・隣と同じページに入るプログラム（16KB の機種で 4KB 区切りのもの）は、ファイルを写さず匿名のメモリへ読み込む（`load_img_copy`）。⚠ 16KB の機種で未確認

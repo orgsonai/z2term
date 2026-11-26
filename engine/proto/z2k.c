@@ -112,7 +112,10 @@ static long g_real_uid = -1, g_real_gid = -1;  // 本物の uid・gid (stat の�
 static const char *g_initial_cwd;  // -w: 最初の作業フォルダ (ゲストのパス)
 static int g_debug;                // --debug: 捕まえた syscall と答えを標準エラーへ出す
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
-static char g_flags[8];            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
+static char g_flags[16];
+static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
+#define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
+static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
 static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
@@ -304,7 +307,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         }
     }
     // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <見かけの uid・gid か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
-    static char reexec[24];
+    static char reexec[32];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
@@ -335,7 +338,10 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (!argv || !argv[0]) g_args_buf[n++] = (long)path;  // argv が空なら argv[0] を補う
     g_args_buf[n] = 0;
     if (g_traceme) { sc(SYS_ptrace, 0 /* PTRACE_TRACEME */, 0, 0, 0, 0, 0); g_traceme = 0; }
+    int carried = g_fuse_on && fz_carry_out();  // FUSE の fd の表を新しい z2k へ (§fuse)
+    if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
+    if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
     return er;
 }
@@ -1074,7 +1080,12 @@ static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
 }
 
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
+static int fz_path(long nr, unsigned long long *r, long *ret);
+static long fdev_open(long flags);
 static int handle_path(long nr, unsigned long long *r, long *ret) {
+    // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
+    if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
+    if (fz_path(nr, r, ret)) return 1;
     unsigned long long a[6];
     memcpy(a, r, sizeof(a));
     char h1[Z2P_MAX], h2[Z2P_MAX];
@@ -1574,6 +1585,8 @@ static int nl_handle(long nr, unsigned long long *r) {
     return 1;
 }
 
+#include "z2fuse.h"  // FUSE (§fuse・段階 3)
+
 static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
 
@@ -1840,7 +1853,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (si->si_errno == (int)Z2K_GUEST0_TAG) si->si_errno = 0;  // プログラムの守りの目印 0 (下の「よそ」へ)
     else if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
         long anr = si->si_syscall;
-        if (sysv_handle(anr, r) || mq_handle(anr, r)) return;  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
+        if (sysv_handle(anr, r) || mq_handle(anr, r)) return;
+        if ((anr == 40 && fz_mount(r)) || (anr == 39 && fz_umount(r))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
@@ -1923,6 +1937,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         return;
     }
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
+    if (g_fuse_on && (fdev_handle(nr, r) || fz_fd_handle(nr, r))) return;  // FUSE の fd (§fuse)
+    if ((nr == 40 && fz_mount(r)) || (nr == 39 && fz_umount(r))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
@@ -2143,7 +2159,9 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
-    for (int k = 180; k <= 197; k++) base[n++] = k;  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
+    for (int k = 180; k <= 197; k++) base[n++] = k;
+    base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse)
+    base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
     if (g_emu_ppid) base[n++] = SYS_getppid;
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
@@ -2193,6 +2211,12 @@ static void install_filter(const char *trap_spec) {
         g_nl_on = 1;
         size_t k = strlen(g_flags);
         if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'n'; g_flags[k + 1] = 0; }
+    }
+    // FUSE (§fuse): /dev/fuse の代わり (FUSE_DEV_LO..) と見せかけの fd (FUSE_FD_LO..FUSE_FD_HI)
+    if (z2trap_install_fdrange(g_fz_fdnrs, FZ_NFDNRS, FUSE_DEV_LO, FUSE_FD_HI, Z2K_TAG) == 0) {
+        g_fuse_on = 1;
+        size_t k = strlen(g_flags);
+        if (k + 1 < sizeof(g_flags)) { g_flags[k] = 'F'; g_flags[k + 1] = 0; }
     }
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
@@ -2391,10 +2415,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; }
-        size_t n = strlen(fl);
-        if (n >= sizeof(g_flags)) n = sizeof(g_flags) - 1;
-        memcpy(g_flags, fl, n); g_flags[n] = 0;
+        for (const char *p = fl; *p; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; }
+        size_t n = 0;
+        for (const char *p = fl; *p && n + 1 < sizeof(g_flags); p++) if (*p != 'u') g_flags[n++] = *p;  // "u" はこの起動だけ
+        g_flags[n] = 0;
+        if (g_fuse_carry) fz_carry_in();  // exec をまたいだ FUSE の fd の表
         if (!streq(argv[2], "-")) {
             size_t rl = strlen(argv[2]);
             if (rl >= Z2P_MAX) die("rootfs のパスが長すぎる", 0, 0);

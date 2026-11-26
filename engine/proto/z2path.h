@@ -176,6 +176,10 @@ static long z2p_guest_fd_path(long fd, char *g) {
     return 0;
 }
 
+// FUSE のマウント先 (z2fuse.h)。z2p_fuse_stop の間だけ、たどり終えた部分がマウント先と同じなら止まって 1 を返す
+static int z2p_fuse_stop;
+static int z2p_mount_check(const char *g);
+
 // ゲストのパス (絶対、または base からの相対) を正規化してホストのパスにする。
 //   base: 相対パスの基準のゲストのパス (絶対)。follow_last: 最後の部分がリンクならたどる
 //   guest_out: 正規化したゲストのパス (NULL 可)
@@ -217,6 +221,13 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
         size_t prev = gl;
         if (gl > 1) g[gl++] = '/';
         memcpy(g + gl, c, cl); gl += cl; g[gl] = 0;
+        if (z2p_fuse_stop && z2p_mount_check(g)) {  // FUSE のマウント先に入った: 残りを付けて返す (読み替えない)
+            size_t rl = strlen(rest);
+            if (gl + 1 + rl + 1 > Z2P_MAX) return -ENAMETOOLONG;
+            if (rl) { g[gl++] = '/'; memcpy(g + gl, rest, rl + 1); gl += rl; }
+            if (guest_out) memcpy(guest_out, g, gl + 1);
+            return 1;
+        }
         if (z2p_in_bind(g)) {
             // 素通しの場所に入った: 残りはそのまま付けてカーネルに任せる。
             // ただし、その下にさらに別のバインドがあり (/dev の下の /dev/shm など)、
