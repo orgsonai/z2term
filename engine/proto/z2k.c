@@ -2270,7 +2270,9 @@ static void put_num(long v) {
 #define NL_FD_HI 976
 #define NL_PRIV_FD 980  // 裏の fd (本物の netlink・対のもう片方) を置く番号の下限
 #define NL_MAX 16
-static struct { int fd, peer, real; unsigned int portid; } g_nl[NL_MAX];
+// ns: 作ったときの net の名前空間 (§vnet。"" = 最初の名前空間)。本物と同じく、後で setns で戻っても作った名前空間の表を見る
+// (netavark は名前空間の中でソケットを作り、外のスレッドから使う)
+static struct { int fd, peer, real; unsigned int portid; char ns[48]; } g_nl[NL_MAX];
 static int g_nl_lock;
 static int g_nl_on;  // fd の範囲のフィルタが入っている (起動し直しの設定の "n")
 static unsigned char g_nl_buf[65536], g_nl_out[65536];
@@ -2289,6 +2291,9 @@ static int nl_find(long fd) {
 static void nl_lock(void) { while (__atomic_exchange_n(&g_nl_lock, 1, __ATOMIC_ACQUIRE)) {} }
 static void nl_unlock(void) { __atomic_store_n(&g_nl_lock, 0, __ATOMIC_RELEASE); }
 
+static void vnet_ns_name(char *out);  // 今の net の名前空間の名前 (z2net.h)
+static void *vnet_ns_swap(const char *name);  // 名前の名前空間の表を今の表にして、元を返す (z2net.h)
+static void vnet_ns_restore(void *old);
 // socket(AF_NETLINK, type, NETLINK_ROUTE) の代わり。作れなければ 0 を返し、呼んだ側が本物を呼ぶ
 static long nl_socket(long type) {
     int slot = -1;
@@ -2323,6 +2328,7 @@ static long nl_socket(long type) {
     int big = 1 << 20;  // 答えを先に全部書くので、送る側の入れ物を大きく (wmem_max で頭打ち)
     z2_raw_svc(SYS_setsockopt, peer, 1 /* SOL_SOCKET */, 7 /* SO_SNDBUF */, (long)&big, sizeof(big), 0);
     g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid;
+    vnet_ns_name(g_nl[slot].ns);
     return fd;
 }
 
@@ -2455,7 +2461,15 @@ static void nl_forward(int i, const struct z2_nlmsghdr *q) {
 
 // プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
 static int vnet_nl(int i, const struct z2_nlmsghdr *q);  // net の名前空間の中 (§vnet・z2net.h)
+static void nl_process1(int i, unsigned long len);
 static void nl_process(int i, unsigned long len) {
+    // ⚠ 答えを作る間だけ、ソケットを作った名前空間の表に差し替える (表はプロセスで 1 つ。その間にほかのスレッドが
+    //   名前空間の中のソケットを使うと差し替えた方を見る)
+    void *old = vnet_ns_swap(g_nl[i].ns);
+    nl_process1(i, len);
+    vnet_ns_restore(old);
+}
+static void nl_process1(int i, unsigned long len) {
     for (unsigned long off = 0; off + 16 <= len;) {
         const struct z2_nlmsghdr *q = (const struct z2_nlmsghdr *)(g_nl_buf + off);
         if (q->len < 16 || off + q->len > len) break;

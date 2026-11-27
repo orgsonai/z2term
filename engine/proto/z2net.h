@@ -183,6 +183,22 @@ static int netns_carry_out(void) {
     return netns_new() == 0;
 }
 
+// netlink のソケットを作った名前空間 (z2k.c の g_nl[].ns)
+static void vnet_ns_name(char *out) {
+    if (!g_net) { out[0] = 0; return; }
+    size_t n = strlen(g_net->name);
+    if (n > 47) n = 47;
+    memcpy(out, g_net->name, n); out[n] = 0;
+}
+static struct net_ns *vn_ns_get(const char *name);
+static void *vnet_ns_swap(const char *name) {
+    struct net_ns *old = g_net;
+    if (!name[0]) g_net = 0;
+    else if (!g_net || !streq(g_net->name, name)) g_net = vn_ns_get(name);  // ⚠ 無くなった名前空間なら最初の名前空間として答える
+    return old;
+}
+static void vnet_ns_restore(void *old) { g_net = (struct net_ns *)old; }
+
 // ---- ほかの名前空間の表 (§vnet N3) ----
 static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx);
 // 名前で開いて写す (プロセスの中で 8 つまで覚える)。閉じた名前空間の写しも消えずに残る (読むだけなら害は無い)
