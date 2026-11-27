@@ -3402,15 +3402,20 @@ private fun TabBar(
         var dragValue by remember { mutableFloatStateOf(0f) }
         val shown = if (dragging) dragValue else reveal.value
         val revealOpen = entryWidthPx > 0 && !dragging && reveal.value >= entryWidthPx
+        // ⚠ 動き (animateTo) は revealScope で走らせる (1.0.286)。LaunchedEffect の中で動かすと、閉じ始めた
+        // 途端に revealOpen・isRunning が変わって LaunchedEffect がやり直しになり、動きが 1 コマで止められる。
+        // 止まった位置は半分より開いているので下の「寄せる」が開く側へ戻し、4 秒ごとに閉じかけては戻っていた
         LaunchedEffect(revealOpen) {
-            if (revealOpen) { delay(BROADCAST_REVEAL_MS); reveal.animateTo(0f) }
+            if (revealOpen) { delay(BROADCAST_REVEAL_MS); revealScope.launch { reveal.animateTo(0f) } }
         }
         // 途中で止まっていたら (幅が変わった・動きが止められた)、近い方へ寄せる
         LaunchedEffect(dragging, reveal.isRunning, entryWidthPx) {
             if (dragging || reveal.isRunning || entryWidthPx <= 0) return@LaunchedEffect
             val v = reveal.value
-            if (v > 0f && v < entryWidthPx) reveal.animateTo(if (v > entryWidthPx / 2f) entryWidthPx.toFloat() else 0f)
-            else if (v > entryWidthPx) reveal.snapTo(entryWidthPx.toFloat())
+            if (v > 0f && v < entryWidthPx) {
+                val target = if (v > entryWidthPx / 2f) entryWidthPx.toFloat() else 0f
+                revealScope.launch { reveal.animateTo(target) }
+            } else if (v > entryWidthPx) revealScope.launch { reveal.snapTo(entryWidthPx.toFloat()) }
         }
         val closeReveal: () -> Unit = { revealScope.launch { reveal.animateTo(0f) } }
         androidx.compose.ui.layout.Layout(
