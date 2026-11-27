@@ -1970,6 +1970,7 @@ static int netns_is_alive(const char *h);  // z2ns.h (§vnet)
 // mount(2) で足したバインドの先そのもの (本物ではマウント先は unlink・rmdir・rename できない = EBUSY)。
 // Podman は名前空間を bind で取っておいた後、必ず os.RemoveAll(そのファイル) を呼ぶ (「使用中なら何も起きない」前提)。
 // 消せてしまうと netavark がそのファイルを開けない。起動時の -b (~/.cache など) は今までどおり消せる
+static int vnet_sysctl(char *h, int is_open, long flags, long *ret);  // /proc/sys/net (§vnet N4・z2net.h)
 static int mnt_busy(long dirfd, const char *path) {
     if (!path) return 0;
     int any = 0;
@@ -2130,6 +2131,9 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         if ((e = xlat_arg_op(a, ps->dirfd, ps->path, path_follow(ps, a), h1, oop, ofl, &op_post)) < 0) { *ret = e; return 1; }
         if (op_post.kind == 1) { *ret = op_post.ret; return 1; }  // overlay: 本物を呼ばずに答える (下の層だけのものを消した)
+        if ((nr == SYS_openat || nr == SYS_newfstatat || nr == SYS_faccessat || nr == 439 || nr == SYS_statx) &&
+            a[ps->path] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/sys/net/") &&
+            vnet_sysctl(h1, nr == SYS_openat, nr == SYS_openat ? (long)a[2] : 0, ret)) return 1;  // 名前空間ごとの値 (§vnet N4)
         // OverlayFS の印は trusted.overlay.* でなく user.overlay.* に置く (アプリは trusted.* を書けない・読めない)
         char xname[300];
         if ((nr == SYS_setxattr || nr == SYS_lsetxattr || nr == SYS_getxattr || nr == SYS_lgetxattr ||
@@ -2434,6 +2438,10 @@ static unsigned long nl_link(unsigned char *o, int idx, const char *want, uint16
     return n;
 }
 
+static int vnet_cur_init(void);                                   // §vnet N4 (z2net.h)
+static void vnet_host_dump(int i, const struct z2_nlmsghdr *q);
+static int vnet_host_nl(int i, const struct z2_nlmsghdr *q);
+static int vnet_host_has(void);
 // RTM_GETLINK に答える (一覧なら全部・1 つなら番号か名前で)
 static void nl_getlink(int i, const struct z2_nlmsghdr *q) {
     uint32_t pid = g_nl[i].portid;
@@ -2444,6 +2452,7 @@ static void nl_getlink(int i, const struct z2_nlmsghdr *q) {
             o += nl_link(g_nl_out + o, idx, 0, 2 /* NLM_F_MULTI */, q->seq, pid);
         }
         nl_put(i, g_nl_out, o);
+        if (vnet_cur_init()) vnet_host_dump(i, q);  // 最初の名前空間に重ねた表の分 (§vnet N4)
         nl_done(i, q);
         return;
     }
@@ -2465,16 +2474,27 @@ static void nl_getlink(int i, const struct z2_nlmsghdr *q) {
 
 // 要求 1 つを裏の本物へ回し、返ってきた答えをすべてプログラムの側へ置く。カーネルは送った時点で答えを
 // 用意し、一覧の続きは読むたびに作るので、読めなくなる (EAGAIN) まで読む
-static void nl_forward(int i, const struct z2_nlmsghdr *q) {
+// no_done: 一覧の終わり (NLMSG_DONE) は置かない (後ろに足してから置く。§vnet N4)
+static void nl_forward2(int i, const struct z2_nlmsghdr *q, int no_done) {
     struct { uint16_t family, pad; uint32_t pid, groups; } k = { 16, 0, 0, 0 };
     long s = z2_raw_svc(SYS_sendto, g_nl[i].real, (long)q, q->len, 0, (long)&k, sizeof(k));
     if (s < 0) { nl_error(i, q, (int)s); return; }
     for (;;) {
         long n = z2_raw_svc(SYS_recvfrom, g_nl[i].real, (long)g_nl_out, sizeof(g_nl_out), 0x40 /* MSG_DONTWAIT */, 0, 0);
         if (n <= 0) break;
-        nl_put(i, g_nl_out, (unsigned long)n);
+        int end = 0;
+        if (no_done)
+            for (long off = 0; off + 16 <= n;) {
+                const struct z2_nlmsghdr *h = (const struct z2_nlmsghdr *)(g_nl_out + off);
+                if (h->len < 16) break;
+                if (h->type == 3 /* NLMSG_DONE */) { n = off; end = 1; break; }
+                off += NLM_ALIGN(h->len);
+            }
+        if (n > 0) nl_put(i, g_nl_out, (unsigned long)n);
+        if (end) break;
     }
 }
+static void nl_forward(int i, const struct z2_nlmsghdr *q) { nl_forward2(i, q, 0); }
 
 // プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
 static int vnet_nl(int i, const struct z2_nlmsghdr *q);  // net の名前空間の中 (§vnet・z2net.h)
@@ -2491,8 +2511,13 @@ static void nl_process1(int i, unsigned long len) {
         const struct z2_nlmsghdr *q = (const struct z2_nlmsghdr *)(g_nl_buf + off);
         if (q->len < 16 || off + q->len > len) break;
         if (vnet_nl(i, q)) { off += NLM_ALIGN(q->len); continue; }
+        if (vnet_cur_init() && vnet_host_nl(i, q)) { off += NLM_ALIGN(q->len); continue; }  // 最初の名前空間に重ねた表 (§vnet N4)
         switch (q->type) {
         case 18: /* RTM_GETLINK */ nl_getlink(i, q); break;
+        case 22: case 26:  // RTM_GETADDR・GETROUTE の一覧: 本物の後に重ねた表の分を足す (§vnet N4)
+            if ((q->flags & 0x300) == 0x300 && vnet_cur_init() && vnet_host_has()) { nl_forward2(i, q, 1); vnet_host_dump(i, q); nl_done(i, q); }
+            else nl_forward(i, q);
+            break;
         case 30: /* RTM_GETNEIGH */ case 66: /* RTM_GETNEIGHTBL */
             if (q->flags & 0x300) nl_done(i, q); else nl_error(i, q, -19);
             break;

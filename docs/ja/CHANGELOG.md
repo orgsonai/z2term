@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.298（versionCode 996）**: 実行エンジン「z2k（試作）」で、最初の（Android の）ネットワークの名前空間でも bridge・veth・dummy を作れるようにしました（`ip link add br0 type bridge` など。Android の本物の一覧に、z2k で作ったものが足されて見えます）。bridge の向こうの名前空間からは、外（Android のネットワーク）へ出られます。`/proc/sys/net` の値（`ip_forward` など）も書けるようになり、名前空間ごとに覚えます（本物の Android の設定は変わりません）。Podman の `--network bridge` で必要になるものです。z2root には変更はありません
+
 **1.0.297（versionCode 995）**: 実行エンジン「z2k（試作）」で、プログラムのスレッドの 1 つがネットワークの名前空間に入ったまま終わると、プログラム全体がその名前空間に残っていたのを直しました（本物では、移るのはそのスレッドだけです）。Podman の `--network bridge` で、外に作るはずの bridge（podman0）がコンテナの中に作られていました。z2root には変更はありません
 
 **1.0.296（versionCode 994）**: 実行エンジン「z2k（試作）」の仮想ネットワークで、インターフェースの設定を変える netlink の要求（RTM_SETLINK）に「作る」「既にあれば断る」の印が付いていると、「File exists」で断っていたのを直しました（本物と同じく、この 2 つの印は新しく作る要求でだけ見ます）。Podman の `--network bridge` が、コンテナの lo を上げる所で `Netlink error: File exists` で止まっていました。z2root には変更はありません

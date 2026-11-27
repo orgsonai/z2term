@@ -220,7 +220,7 @@ static void ipcns_gc(const char *base) {
             unsigned short reclen = *(unsigned short *)(de + off + 16);
             const char *dn = (const char *)(de + off + 19);
             off += reclen;
-            if (!startswith(dn, "ns-") || strlen(dn) >= 48) continue;
+            if (!startswith(dn, "ns-") || strlen(dn) >= 48 || streq(dn, "ns-host")) continue;  // ns-host: 最初の名前空間に重ねた表 (片付けない・§vnet N4)
             char al[64];
             size_t l = strlen(dn);
             memcpy(al, dn, l); memcpy(al + l, "/alive", 7);

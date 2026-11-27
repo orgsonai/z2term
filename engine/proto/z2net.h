@@ -21,6 +21,7 @@
 #define VN_MAXRT 64
 #define VN_MAXSOCK 1024
 #define VN_MAP (128 * 1024)
+#define VN_HOST "host"             // 最初の (Android の) 名前空間に重ねる表の名前 (§vnet N4・vn_host)
 
 struct vn_if {
     int used, idx;
@@ -266,6 +267,41 @@ static struct net_ns *vn_ns_get(const char *name) {
     memcpy(g_nsc[k].name, name, nl + 1); g_nsc[k].t = t;
     return t;
 }
+// ---- 最初の名前空間に重ねる表 "host" (§vnet N4) ----
+// 本物の Android の表は書き換えられない (bridge・veth を作れない)。最初の名前空間で作ったもの (と、そこへ動いてきた veth の片方)
+// だけを持つ表を重ね、netlink の一覧は本物 + この表で答える (z2k.c の nl_process1)。番号は 10000 から (本物と重ならない)。
+// 片付けない (本物でも bridge は消すまで残る)。この表を通る行き先は外 (本物のネットワーク) へ出る (vn_route_out_t・vs_dest3)
+static struct net_ns *g_vhost;
+static struct net_ns *vn_host(int create) {
+    if (g_vhost) return g_vhost;
+    char base[Z2P_MAX];
+    if (net_base(base) < 0) return 0;
+    size_t bl = strlen(base);
+    if (bl + 24 > sizeof(base)) return 0;
+    if (create) z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)base, 0700, 0, 0, 0);
+    memcpy(base + bl, "/ns-" VN_HOST, 9);
+    if (create) z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)base, 0700, 0, 0, 0);
+    memcpy(base + bl + 8, "/alive", 7);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)base, O_RDWR | O_CLOEXEC | (create ? O_CREAT : 0), 0600, 0, 0);
+    if (fd < 0) return 0;
+    z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */, 0, 0, 0, 0);  // 作るのは 1 人だけ
+    unsigned long st[16];
+    long a = -1;
+    if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
+        ((unsigned long)((long *)st)[6] >= sizeof(struct net_ns) || (create && z2_raw_svc(SYS_ftruncate, fd, VN_MAP, 0, 0, 0, 0) == 0)))
+        a = z2_raw_svc(SYS_mmap, 0, VN_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    struct net_ns *n = (a < 0 && a > -4096) || a == -1 ? 0 : (struct net_ns *)a;
+    if (n && n->magic != NS_NET_MAGIC) {
+        if (!create) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); n = 0; }
+        else { memcpy(n->name, VN_HOST, sizeof(VN_HOST)); n->next_idx = 9999; n->next_port = 32768; n->magic = NS_NET_MAGIC; }
+    }
+    z2_raw_svc(SYS_flock, fd, 8 /* LOCK_UN */, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    g_vhost = n;
+    return n;
+}
+static int vn_is_host(const struct net_ns *N) { return N && streq(N->name, VN_HOST); }
+static int vnet_cur_init(void) { return !g_net; }  // 今の表が最初の名前空間 (z2k.c の netlink から)
 // リンクの答え (…/.z2k-net/ns-<名前>/alive) から名前空間の名前。z2k の net の名前空間でなければ "-" (最初の名前空間)
 static void vn_ns_of_link(const char *l, char *out) {
     out[0] = '-'; out[1] = 0;
@@ -743,12 +779,13 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
     case 17: e = vn_setlink(q, 1); break;           // RTM_DELLINK
     case 20: e = vn_setaddr(q, 0); break;           // RTM_NEWADDR
     case 21: e = vn_setaddr(q, 1); break;           // RTM_DELADDR
-    case 22: {  // RTM_GETADDR (一覧)
+    case 22: {  // RTM_GETADDR (一覧。ifa_index があればそのインターフェースだけ = NETLINK_GET_STRICT_CHK の形)
         int fam = q->len >= 17 ? ((const unsigned char *)q)[16] : 0;
+        int fidx = q->len >= 24 ? *(const int32_t *)((const unsigned char *)q + 20) : 0;
         struct vn_out w = { i, 0 };
         for (int k = 0; k < VN_MAXADDR; k++) {
             const struct vn_addr *a = &g_net->addrs[k];
-            if (!a->used || (fam && a->family != fam)) continue;
+            if (!a->used || (fam && a->family != fam) || (fidx && a->ifidx != fidx)) continue;
             unsigned char *o = vn_room(&w);
             w.o += vn_addr_msg(o, a, 2, q->seq, pid, 20);
         }
@@ -779,6 +816,150 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
     if (done) nl_done(i, q);
     else if (e || (q->flags & 4 /* NLM_F_ACK */)) nl_error(i, q, e);
     return 1;
+}
+
+// ---- 最初の名前空間の netlink のうち、重ねた表 "host" で受けるもの (§vnet N4・z2k.c の nl_process1 から) ----
+static unsigned long nl_link(unsigned char *o, int idx, const char *want, uint16_t flags, uint32_t seq, uint32_t pid);  // z2k.c
+static int nl_real_has(const char *nm) { unsigned char b[1024]; return nm[0] && nl_link(b, 0, nm, 0, 0, 0) > 0; }
+static int vnet_host_call(int i, const struct z2_nlmsghdr *q, struct net_ns *H) {
+    struct net_ns *old = g_net;
+    g_net = H;  // ⚠ 答えを作る間だけ (vnet_ns_swap と同じ)
+    int r = vnet_nl(i, q);
+    g_net = old;
+    return r;
+}
+// 受け持ったら 1。作る (bridge・veth・dummy) のは root の見せかけのときだけ (本物の root と同じく作れる)
+static int vnet_host_nl(int i, const struct z2_nlmsghdr *q) {
+    int t = q->type;
+    const unsigned char *p = (const unsigned char *)q + 16;
+    struct net_ns *H = vn_host(0);
+    unsigned long vl;
+    const unsigned char *v;
+    if (t == 16 || t == 17 || t == 18 || t == 19) {  // LINK
+        if (q->len < 32 || (t == 18 && (q->flags & 0x300))) return 0;  // 一覧は nl_getlink が足す (vnet_host_dump)
+        int idx = *(const int32_t *)(p + 4);
+        char nm[16] = { 0 };
+        if ((v = vn_attr(p + 16, q->len - 32, 3 /* IFLA_IFNAME */, &vl)) && vl) { size_t l = vl > 15 ? 15 : vl; memcpy(nm, v, l); nm[l] = 0; }
+        if (H && ((idx && vn_if_by_idx_t(H, idx)) || (!idx && nm[0] && vn_if_by_name_t(H, nm)))) return vnet_host_call(i, q, H);
+        if (t != 16 || !(q->flags & 0x400 /* NLM_F_CREATE */) || idx) return 0;
+        char kind[16] = { 0 };
+        const unsigned char *li = vn_attr(p + 16, q->len - 32, 18 /* IFLA_LINKINFO */, &vl);
+        unsigned long kl;
+        const unsigned char *k = li ? vn_attr(li, vl, 1 /* IFLA_INFO_KIND */, &kl) : 0;
+        if (k && kl) { size_t l = kl > 15 ? 15 : kl; memcpy(kind, k, l); kind[l] = 0; }
+        if (!streq(kind, "veth") && !streq(kind, "bridge") && !streq(kind, "dummy")) return 0;  // 本物へ (断られる)
+        if (!ns_priv()) return 0;
+        if (nl_real_has(nm)) { nl_error(i, q, -17 /* EEXIST */); return 1; }
+        if (!(H = vn_host(1))) return 0;
+        return vnet_host_call(i, q, H);
+    }
+    if (!H) return 0;
+    if (t == 20 || t == 21 || t == 22) {  // ADDR (一覧は ifa_index が重ねた表のものだけ)
+        if (q->len < 24) return 0;
+        int idx = *(const int32_t *)(p + 4);
+        if (t == 22 && !(q->flags & 0x300)) return 0;
+        if (!idx || !vn_if_by_idx_t(H, idx)) return 0;
+        return vnet_host_call(i, q, H);
+    }
+    if (t == 24 || t == 25) {  // ROUTE (出口が重ねた表のインターフェースのもの)
+        if (q->len < 28) return 0;
+        if (!(v = vn_attr(p + 12, q->len - 28, 4 /* RTA_OIF */, &vl)) || vl != 4 || !vn_if_by_idx_t(H, *(const int32_t *)v)) return 0;
+        return vnet_host_call(i, q, H);
+    }
+    return 0;
+}
+// 重ねた表にあるか (最初の名前空間の一覧に足すものがあるか)
+static int vnet_host_has(void) {
+    struct net_ns *H = vn_host(0);
+    if (!H) return 0;
+    for (int k = 0; k < VN_MAXIF; k++) if (H->ifs[k].used) return 1;
+    return 0;
+}
+// 最初の名前空間の一覧 (本物の後) に、重ねた表の分を足す。NLMSG_DONE はしない
+static void vnet_host_dump(int i, const struct z2_nlmsghdr *q) {
+    struct net_ns *H = vn_host(0);
+    if (!H) return;
+    struct net_ns *old = g_net;
+    g_net = H;
+    uint32_t pid = g_nl[i].portid;
+    int fam = q->len >= 17 ? ((const unsigned char *)q)[16] : 0;
+    struct vn_out w = { i, 0 };
+    net_lock();
+    if (q->type == 18) {
+        for (int k = 0; k < VN_MAXIF; k++) if (H->ifs[k].used) { unsigned char *o = vn_room(&w); w.o += vn_link_msg(o, &H->ifs[k], 2, q->seq, pid, 16); }
+    } else if (q->type == 22) {
+        for (int k = 0; k < VN_MAXADDR; k++) {
+            const struct vn_addr *a = &H->addrs[k];
+            if (!a->used || (fam && a->family != fam)) continue;
+            unsigned char *o = vn_room(&w);
+            w.o += vn_addr_msg(o, a, 2, q->seq, pid, 20);
+        }
+    } else if (q->type == 26) vn_dump_routes(&w, fam, q->seq, pid);
+    vn_flush(&w);
+    net_unlock();
+    g_net = old;
+}
+
+// ---- /proc/sys/net (§vnet N4) ----
+// 本物では名前空間ごと。z2k の名前空間 (と最初の名前空間に重ねた表) の中で書いたものは、本物の代わりに
+// <置き場>/ns-<名前>/sysctl/<パスの / を . に> に書き、読むときはそれを返す (root の見せかけのときだけ。
+// Android は書かせない: netavark は ip_forward を 1 にする)。表のインターフェースの conf・neigh/<名前>/ は、
+// まだ書いていなければ本物の default/ を読む (Linux でも新しいインターフェースは default の値で始まる)
+static int vnet_sysctl_file(const struct net_ns *N, const char *k, char *out) {
+    if (net_base(out) < 0) return 0;
+    size_t o = strlen(out), nl = strlen(N->name), kl = strlen(k);
+    if (o + nl + kl + 16 >= Z2P_MAX) return 0;
+    o += put_str_raw(out + o, "/ns-");
+    memcpy(out + o, N->name, nl); o += nl;
+    o += put_str_raw(out + o, "/sysctl/");
+    for (const char *s = k; *s; s++) out[o++] = *s == '/' ? '.' : *s;
+    out[o] = 0;
+    return 1;
+}
+static void vnet_sysctl_default(char *h, struct net_ns *N) {
+    char *k = h + 14;  // "/proc/sys/net/" の後
+    if (!N || !(startswith(k, "ipv4/") || startswith(k, "ipv6/"))) return;
+    char *s = k + 5;
+    size_t sl = startswith(s, "conf/") ? 5 : startswith(s, "neigh/") ? 6 : 0;
+    if (!sl) return;
+    char *nm = s + sl, *e = nm;
+    while (*e && *e != '/') e++;
+    size_t nl = (size_t)(e - nm);
+    if (!nl || nl > 15 || !*e) return;
+    char name[16];
+    memcpy(name, nm, nl); name[nl] = 0;
+    if (streq(name, "all") || streq(name, "default") || !vn_if_by_name_t(N, name)) return;
+    if (z2_raw_svc(SYS_faccessat, AT_FDCWD, (long)h, 0, 0, 0, 0) != -ENOENT) return;  // 本物にある (lo など)
+    char tail[Z2P_MAX];
+    size_t tl = strlen(e);
+    if ((size_t)(nm - h) + 7 + tl >= Z2P_MAX) return;
+    memcpy(tail, e, tl + 1);
+    memcpy(nm, "default", 7);
+    memcpy(nm + 7, tail, tl + 1);
+}
+// h は /proc/sys/net/… (ホストのパス・書き換えることがある)。open で fd を作ったら 1 (*ret)
+static int vnet_sysctl(char *h, int is_open, long flags, long *ret) {
+    int w = is_open && (flags & O_ACCMODE) != O_RDONLY;
+    struct net_ns *N = g_net ? g_net : vn_host(w && g_fakeroot);
+    char sp[Z2P_MAX];
+    if (N && vnet_sysctl_file(N, h + 14, sp)) {
+        if (w) {
+            if (!g_fakeroot) return 0;  // 本物の答え (EACCES)
+            if (!g_net) { long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, flags, 0, 0, 0); if (fd >= 0) { *ret = fd; return 1; } }
+            char d[Z2P_MAX];
+            size_t dl = (size_t)(strrchr_(sp, '/') - sp);
+            memcpy(d, sp, dl); d[dl] = 0;
+            z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)d, 0700, 0, 0, 0);
+            *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)sp, O_WRONLY | O_CREAT | O_TRUNC | (flags & O_CLOEXEC), 0644, 0, 0);
+            return 1;
+        }
+        if (is_open) {
+            long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)sp, O_RDONLY | (flags & O_CLOEXEC), 0, 0, 0);
+            if (fd >= 0) { *ret = fd; return 1; }
+        }
+    }
+    vnet_sysctl_default(h, N);
+    return 0;
 }
 
 // ---- 名前空間の中の TCP・UDP のソケット (§vnet N2) ----
@@ -957,6 +1138,7 @@ static struct vn_sock *vs_dgram_on_t(struct net_ns *N, const uint8_t *ip, uint16
 static struct vn_sock *vs_dgram_on(const uint8_t *ip, uint16_t port) { return vs_dgram_on_t(g_net, ip, port); }
 // 足した経路のうち ip に当たるもの (既定の経路も) があるか。動いているインターフェースのものだけ
 static int vn_route_out_t(struct net_ns *N, const uint8_t *ip) {
+    if (vn_is_host(N)) return 1;  // 最初の名前空間に重ねた表: その先は本物のネットワーク (§vnet N4)
     int v4 = ip_v4m(ip);
     for (int k = 0; k < VN_MAXRT; k++) {
         const struct vn_rt *r = &N->rts[k];
@@ -1058,6 +1240,7 @@ static int vs_dest3(int fam, uint8_t *ip, struct net_ns **tp, uint8_t *src) {
     if (vn_ip_local(ip)) return 0;
     struct net_ns *T = vn_find_owner(g_net, ip, src, 3);
     if (T == VN_EXT) return 2;
+    if (vn_is_host(T)) return 2;  // 最初の名前空間へ (bridge の向こう): 本物のソケットで出る。⚠ 重ねた表の IP そのもの (10.88.0.1 など) へはまだ繋がらない
     if (T) { *tp = T; return 3; }
     return vn_route_out(ip) ? 2 : -ENETUNREACH;
 }
