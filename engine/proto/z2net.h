@@ -111,8 +111,19 @@ static struct vn_if *vn_if_new(struct net_ns *n, const char *name, const char *k
     return 0;
 }
 
+// 自分の表 (fd 957) があれば、その本物の場所から求める。コンテナの中は mount の名前空間が別で /dev/shm も
+// 差し替わる (crun が重ねる) ので、/dev/shm から求めるとほかの表 (host・ほかの名前空間) が見つからない (1.0.300)
 static long net_base(char *base) {  // .z2k-net のホストのパス
     char g[Z2P_MAX];
+    if (g_net) {
+        long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)"/proc/self/fd/957", (long)g, sizeof(g) - 1, 0, 0);
+        if (n > 0) {
+            g[n] = 0;
+            const char *p = 0;
+            for (const char *q = g; *q; q++) if (!memcmp(q, "/.z2k-net/ns-", 13)) p = q;
+            if (p && (size_t)(p - g) + 80 < Z2P_MAX) { size_t bl = (size_t)(p - g); memcpy(base, g, bl); memcpy(base + bl, "/.z2k-net", 10); return 0; }
+        }
+    }
     long e = to_host("/dev/shm", 1, g);
     if (e < 0) return e;
     size_t bl = strlen(g);

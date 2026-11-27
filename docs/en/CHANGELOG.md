@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.300 (versionCode 998)**: With the "z2k (experimental)" execution engine, processes inside a container could not see the other network namespaces (for example whether the other end of a veth is up). In a Podman container with `--network bridge`, `eth0` stayed "NO-CARRIER" and could not reach the outside. No changes to z2root
+
 **1.0.299 (versionCode 997)**: With the "z2k (experimental)" execution engine, `/proc/sys/net` values that Android does not let apps read (such as `ip_forward`) now read as the Linux default until written (only values that are known). Podman's `--network bridge` stopped when reading the current value before writing it. No changes to z2root
 
 **1.0.298 (versionCode 996)**: With the "z2k (experimental)" execution engine, bridges, veths and dummies can now be created in the first (Android) network namespace too (`ip link add br0 type bridge` and so on; what z2k creates is shown after Android's real interfaces). Namespaces behind such a bridge can reach the outside (Android's network). Values under `/proc/sys/net` (such as `ip_forward`) can be written and are kept per namespace (Android's real settings do not change). Podman's `--network bridge` needs these. No changes to z2root
