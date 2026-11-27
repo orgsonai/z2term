@@ -1966,6 +1966,7 @@ static int fuse_active(void);
 static int g_fuse_mu;
 static void fz_lock(int *m);
 static void fz_unlock(int *m);
+static int netns_is_alive(const char *h);  // z2ns.h (§vnet)
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
     if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
@@ -2210,6 +2211,8 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
                 else { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); *ret = mnt_dev_node(gg, dn); }
             }
         }
+        // bind で取っておいた net の名前空間 (§vnet・z2ns.h の netns_bind_src) は nsfs に見せる (Podman は NSFS_MAGIC かを確かめる)
+        if (nr == SYS_statfs && *ret == 0 && a[1] && a[0] == (unsigned long long)(uintptr_t)h1 && netns_is_alive(h1)) *(long *)a[1] = 0x6e736673;
         if (*ret == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1)) {  // §cg
             if (nr == SYS_mkdirat) cg_populate(h1, 0);
             if (nr == SYS_statfs && a[1]) *(long *)a[1] = 0x63677270;  // CGROUP2_SUPER_MAGIC (f_type)

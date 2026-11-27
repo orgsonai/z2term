@@ -176,6 +176,38 @@ static long ns_rmtree(long dfd, int depth) {  // dfd の中身を消す (32 段�
     return 0;
 }
 // 誰も alive を持っていない名前空間のフォルダを片付ける (base は .z2k-ipc・.z2k-mnt のホストのパス)
+// 名前空間のフォルダ dn に、まだ生きている mount の名前空間からの bind の印 (pin-<mount の名前空間のフォルダ>) があるか
+// (§vnet: mount --bind /proc/<pid>/ns/net <ファイル>。本物も bind が残っている間は名前空間が残る)。死んだ印は消す
+static int ns_pinned(const char *base, long bfd, const char *dn) {
+    long d = z2_raw_svc(SYS_openat, bfd, (long)dn, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return 0;
+    unsigned char de[2048];
+    long n;
+    int pinned = 0;
+    size_t bl = strlen(base);
+    while (bl && base[bl - 1] != '/') bl--;  // 親 (/dev/shm/) まで
+    while (!pinned && (n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long off = 0; off < n && !pinned;) {
+            unsigned short reclen = *(unsigned short *)(de + off + 16);
+            const char *pn = (const char *)(de + off + 19);
+            off += reclen;
+            if (!startswith(pn, "pin-") || strlen(pn) > 64 || bl + 90 > Z2P_MAX) continue;
+            char mp[Z2P_MAX];
+            size_t o = bl;
+            memcpy(mp, base, bl);
+            o += put_str_raw(mp + o, ".z2k-mnt/");
+            o += put_str_raw(mp + o, pn + 4);
+            put_str_raw(mp + o, "/alive");
+            long m = z2_raw_svc(SYS_openat, AT_FDCWD, (long)mp, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+            if (m < 0) { z2_raw_svc(SYS_unlinkat, d, (long)pn, 0, 0, 0, 0); continue; }  // mount の名前空間はもう無い
+            if (z2_raw_svc(SYS_flock, m, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) != 0) pinned = 1;  // 誰かが持っている = 生きている
+            else z2_raw_svc(SYS_unlinkat, d, (long)pn, 0, 0, 0, 0);
+            z2_raw_svc(SYS_close, m, 0, 0, 0, 0, 0);
+        }
+    }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return pinned;
+}
 static void ipcns_gc(const char *base) {
     long bfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)base, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
     if (bfd < 0) return;
@@ -194,7 +226,7 @@ static void ipcns_gc(const char *base) {
             memcpy(al, dn, l); memcpy(al + l, "/alive", 7);
             long fd = z2_raw_svc(SYS_openat, bfd, (long)al, O_RDONLY | O_CLOEXEC, 0, 0, 0);
             if (fd < 0) continue;
-            if (z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) == 0) { memcpy(dead[nd], dn, l + 1); nd++; }
+            if (z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) == 0 && !ns_pinned(base, bfd, dn)) { memcpy(dead[nd], dn, l + 1); nd++; }
             z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
         }
     }
@@ -618,6 +650,8 @@ static const char *mnt_magic(const char *p, char *out) {
     return out;
 }
 static long ovl_mount(const char *tg, const char *data);  // mount -t overlay (z2ovl.h)
+static int netns_bind_src(const char *src, char *host, long *e);  // z2net.h
+static void netns_unbind(const char *host);
 static const char *g_mnt_data;  // mount の data (mnt_mount が mnt_mount_do の間だけ置く)
 #define OVL_STASH "/\001ovl"   // pivot_root . . で古い / に隠れた、/ の overlay の控え (どのパスにも当たらない名前)
 // mount の中身 (表をロックした中で呼ぶ)。答えの errno (0 = 成功。表を書き換えた)
@@ -633,6 +667,7 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     if (fl & (MS_BIND_ | MS_MOVE_)) {
         if (!src) return -EFAULT;
         if (is_self_exe(src) && g_prog[0]) src = g_prog;  // /proc/self/exe は本当のプログラム (crun は自分を bind してから exec する)
+        if (!(fl & MS_MOVE_) && netns_bind_src(src, sh, &e)) return e < 0 ? e : mnt_add(sh, tg, 0);  // /proc/<pid>/ns/net (§vnet)
         if ((e = z2p_resolve_at2(AT_FDCWD, src, 1, sh, sg)) < 0) return e;
         if (!mnt_exists(sh)) return -ENOENT;
         size_t sl = strlen(sg), tl = strlen(tg);
@@ -734,6 +769,7 @@ static long mnt_umount_do(const char *tgt, unsigned long fl) {
     memcpy(host, g_z2p.binds[i].host, g_z2p.binds[i].hlen + 1);
     mnt_remove_under(tg, 1, i);  // (i より前は動かないので、i はそのまま)
     mnt_remove(i);
+    netns_unbind(host);  // net の名前空間の bind なら印を外す (§vnet)
     if (tg[0] == '/' && !tg[1]) {  // 古い / を外した: pivot_root . . の前の / の overlay を戻す
         int si = mnt_find(OVL_STASH);
         if (si >= 0) { g_z2p.binds[si].guest[1] = 0; g_z2p.binds[si].glen = 1; }
@@ -1638,12 +1674,21 @@ static int ns_parse_path(const char *p, long *real) {
     if (startswith(q, "self/ns/")) { v = 0; q += 8; }
     else if (startswith(q, "thread-self/ns/")) { v = 0; q += 15; }
     else {
-        if (*q < '0' || *q > '9') return -1;
+        int me = startswith(q, "self/task/");
+        if (me) q += 4;  // "/task/" の前まで
+        else if (*q < '0' || *q > '9') return -1;
         v = 0;
-        while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        while (!me && *q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        // /proc/<pid>/task/<tid>/ns/<種類> (Go はスレッドの名前空間をこの形で開く)。⚠ 名前空間はプロセスごとなので tid は見ない
+        if (startswith(q, "/task/")) {
+            q += 6;
+            const char *t = q;
+            while (*q >= '0' && *q <= '9') q++;
+            if (q == t) return -1;
+        } else if (me) return -1;
         if (!startswith(q, "/ns/")) return -1;
         q += 4;
-        if (g_pid.t && (v = pid_r_of(v)) < 0) return -1;  // pid の名前空間の中の番号
+        if (!me && g_pid.t && (v = pid_r_of(v)) < 0) return -1;  // pid の名前空間の中の番号
         if (v == self) v = 0;
     }
     for (int k = 0; k < NSK_N; k++) if (streq(q, g_nsk_name[k])) { *real = v; return k; }
@@ -1680,6 +1725,55 @@ static int ns_other_path(long real, int k, char *path) {
     }
     return 0;
 }
+// 名前空間を bind で取っておく (§vnet。ip netns add・Podman の /run/netns/netns-…)
+// mount --bind /proc/<pid>/[task/<tid>/]ns/net <ファイル> の写し元を、その名前空間の表 (alive) のホストのパスに読み替える。
+// 写し先を開くと表のファイルが開くので、setns・IFLA_NET_NS_FD はそのまま通る。bind の間は表を片付けない
+// (表のフォルダに pin-<mount の名前空間のフォルダ> を置く。ns_pinned)。受け持ったら 1 (*e に 0 か errno)
+static int netns_bind_src(const char *src, char *host, long *e) {
+    long real;
+    if (ns_parse_path(src, &real) != NSK_NET) return 0;
+    char p[64], l[Z2P_MAX];
+    *e = -EINVAL;
+    if (real == 0) {
+        if (!g_net) return 1;  // ⚠ 最初の (Android の) 名前空間はまだ取っておけない
+        size_t o = put_str_raw(p, "/proc/self/fd/");
+        o += put_dec(p + o, NS_NET_FD);
+        p[o] = 0;
+    } else if (!ns_other_path(real, NSK_NET, p)) return 1;
+    if (ns_link_of(p, l, sizeof(l)) < 0 || ns_kind_of_link(l) != NSK_NET) return 1;
+    size_t ll = strlen(l);
+    const char *mn = strrchr_(g_mnt_dir, '/');
+    if (!mn || ll + strlen(mn) + 8 > Z2P_MAX) return 1;
+    memcpy(host, l, ll + 1);
+    char pin[Z2P_MAX];
+    memcpy(pin, l, ll - 6);  // ".../ns-<名前>/alive" の alive の前まで
+    size_t o = ll - 6;
+    o += put_str_raw(pin + o, "pin-");
+    put_str_raw(pin + o, mn + 1);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)pin, O_WRONLY | O_CREAT | O_CLOEXEC, 0600, 0, 0);
+    if (fd >= 0) z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    *e = 0;
+    return 1;
+}
+static int netns_is_alive(const char *h) {  // ホストのパスが net の表 (alive) か
+    size_t n = strlen(h);
+    return n > 6 && streq(h + n - 6, "/alive") && strhas_(h, "/.z2k-net/ns-");
+}
+// umount の後: 同じ表を指す bind がこの mount の名前空間に残っていなければ印を外す
+static void netns_unbind(const char *host) {
+    if (!netns_is_alive(host)) return;
+    for (int j = 0; j < g_z2p.nbinds; j++) if (streq(g_z2p.binds[j].host, host)) return;
+    const char *mn = strrchr_(g_mnt_dir, '/');
+    size_t ll = strlen(host);
+    if (!mn || ll + strlen(mn) + 8 > Z2P_MAX) return;
+    char pin[Z2P_MAX];
+    memcpy(pin, host, ll - 6);
+    size_t o = ll - 6;
+    o += put_str_raw(pin + o, "pin-");
+    put_str_raw(pin + o, mn + 1);
+    z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)pin, 0, 0, 0, 0);
+}
+
 // readlink /proc/<pid>/ns/<種類>。受け持ったら 1
 static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
     long real;
@@ -1749,7 +1843,17 @@ static long ns_join(int k, long fd, int init) {
     if (nsk_fixed(k)) return init ? 0 : -EINVAL;  // user・cgroup・time: 最初の名前空間のまま
     if (k == NSK_NET) {  // §vnet
         if (init) { netns_leave(); return 0; }
-        if (fd != NS_NET_FD && (e = z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0)) < 0) return e;
+        if (fd != NS_NET_FD) {
+            // 表は書き込みで写す (MAP_SHARED) ので、読むだけで開いた fd (netavark は /run/netns/<名前> を O_RDONLY) は開き直す
+            char pp[40];
+            size_t o = put_str_raw(pp, "/proc/self/fd/");
+            o += put_dec(pp + o, (unsigned long)fd);
+            pp[o] = 0;
+            long rw = z2_raw_svc(SYS_openat, AT_FDCWD, (long)pp, O_RDWR | O_CLOEXEC, 0, 0, 0);
+            e = z2_raw_svc(SYS_dup3, rw >= 0 ? rw : fd, NS_NET_FD, 0, 0, 0, 0);
+            if (rw >= 0) z2_raw_svc(SYS_close, rw, 0, 0, 0, 0, 0);
+            if (e < 0) return e;
+        }
         z2_raw_svc(SYS_flock, NS_NET_FD, 1 /* LOCK_SH */, 0, 0, 0, 0);
         if (netns_map(NS_NET_FD) < 0) return -EINVAL;
         return vs_filter();
