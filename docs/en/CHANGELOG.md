@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.277 (versionCode 975)**: With the "z2k (experimental)" execution engine, three remaining issues in `crun` container setup are fixed. (1) On some phones `/proc/version` and other files may not be stat'ed either, so hiding `/proc/keys` still stopped. (2) After `crun create`, `crun start` said the container was not running even though it was (Android hides processes marked as not inspectable even from the same user). (3) `crun exec` could not enter the namespaces of a running container. No change to z2root
+
 **1.0.276 (versionCode 974)**: With the "z2k (experimental)" execution engine, every command in a tab could hang during `crun run`. When a process was ended by `kill -9` or the like while z2k was updating a namespace table, the other processes kept waiting for that table. They now take over a table held by a process that has ended and carry on. `crun` stopping where it checks files such as `/proc/keys` while preparing a container is also fixed for the check 1.0.275 missed (looking at an opened file with `statx`). No change to z2root
 
 **1.0.275 (versionCode 973)**: With the "z2k (experimental)" execution engine, more fixes after 1.0.274. `crun` stopped while preparing a container (where it hides files such as `/proc/keys` that Android does not let apps look at). Inside OverlayFS, archiving with `tar` left out the contents of the lower layers, and `cd` into the upper layer's folder was mistaken for the place inside the overlay. Also fixed from 1.0.274: `/proc/self/cmdline` opened before exec, as in `tr … < /proc/self/cmdline`, returned the contents from before the exec. No change to z2root

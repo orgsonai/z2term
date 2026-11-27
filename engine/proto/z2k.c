@@ -691,12 +691,20 @@ static long cap_set(const unsigned long long *r) {
     __atomic_store_n(&g_cred_lock, 0, __ATOMIC_RELEASE);
     return ret;
 }
+// PR_SET_DUMPABLE の見かけの値。本物は変えない: Android の /proc は hidepid=invisible で、dumpable 0 の
+// プロセスは同じ uid からも /proc/<pid> が消える (crun は create の後に /proc/<pid>/stat の開始時刻で生きているか
+// 確かめるが、本物の root は CAP_SYS_PTRACE で見える)。exec で 1 に戻るのは z2k の起動し直しの初めの値で同じ
+static int g_dumpable = 1;
 // prctl の capability の操作。受け持ったら 1
 static int cap_prctl(const unsigned long long *r, long *ret) {
     long op = (long)r[0];
     unsigned long a = (unsigned long)r[1], c = (unsigned long)r[2];
     unsigned long long setpcap = g_cred.cap_eff & (1ull << 8);
     switch (op) {
+    case 3: *ret = g_dumpable; return 1;  // PR_GET_DUMPABLE
+    case 4:  // PR_SET_DUMPABLE
+        if (a > 1) { *ret = -EINVAL; return 1; }
+        g_dumpable = (int)a; *ret = 0; return 1;
     case 23: *ret = a > 40 ? -EINVAL : (long)((g_cred.cap_bnd >> a) & 1); return 1;  // PR_CAPBSET_READ
     case 24:  // PR_CAPBSET_DROP
         if (a > 40) { *ret = -EINVAL; return 1; }
@@ -1838,7 +1846,7 @@ static const char *dev_name_of(unsigned long dev) {
 // crun は mknod した装置を開いて fstat し、種類と番号を確かめる (違えば止まる)。
 // host は装置のホストのパス、nr は SYS_fstat・SYS_newfstatat (struct stat)・SYS_statx (struct statx)
 // /proc の中で Android が stat を断るファイル (crun は maskedPaths・readonlyPaths で開いて fstat してから /dev/null を
-// 重ねる)。本物と同じ普通のファイルの権限で、ほかの欄は /proc/version のもの
+// 重ねる)。本物と同じ普通のファイルの権限で、ほかの欄は stat できる /proc のファイルのもの
 static const struct { const char *p; unsigned int mode; } g_procdeny[] = {
     { "/proc/keys", 0100444 }, { "/proc/timer_list", 0100444 }, { "/proc/sysrq-trigger", 0100200 }, { "/proc/kcore", 0100400 },
 };
@@ -1848,10 +1856,19 @@ static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
     if (k < 0 && buf) {
         for (unsigned i = 0; i < sizeof(g_procdeny) / sizeof(g_procdeny[0]); i++) {
             if (!streq(host, g_procdeny[i].p)) continue;
-            long e = nr == SYS_statx
-                ? z2_raw_svc(SYS_statx, AT_FDCWD, (long)"/proc/version", 0, 0x7ff, (long)buf, 0)
-                : z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)"/proc/version", (long)buf, 0, 0, 0);
-            if (e < 0) return e;
+            // ひな形は stat できる /proc のファイル (端末によって /proc/version なども断られる)。どれも駄目なら一から
+            static const char *const tpl[] = { "/proc/cpuinfo", "/proc/meminfo", "/proc/self/stat" };
+            long e = -1;
+            for (unsigned t = 0; t < 3 && e < 0; t++)
+                e = nr == SYS_statx
+                    ? z2_raw_svc(SYS_statx, AT_FDCWD, (long)tpl[t], 0, 0x7ff, (long)buf, 0)
+                    : z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)tpl[t], (long)buf, 0, 0, 0);
+            if (e < 0) {
+                unsigned char *z = (unsigned char *)buf;
+                for (unsigned j = 0; j < (nr == SYS_statx ? 256u : 128u); j++) z[j] = 0;
+                if (nr == SYS_statx) { *(unsigned int *)buf = 0x7ff; *(unsigned int *)(buf + 4) = 1024; *(unsigned int *)(buf + 16) = 1; }
+                else { ((unsigned int *)buf)[5] = 1; ((int *)buf)[14] = 1024; }  // st_nlink・st_blksize
+            }
             if (nr == SYS_statx) *(unsigned short *)(buf + 28) = (unsigned short)g_procdeny[i].mode;
             else ((unsigned int *)buf)[4] = g_procdeny[i].mode;
             return 0;
@@ -2948,7 +2965,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
         r[0] = (unsigned long long)z2trap_fwd6(nr, r);
         return;
-    case SYS_prctl:     // PR_SET_SECCOMP と capability の操作 (§cap) だけ捕まえている
+    case SYS_prctl:     // PR_SET_SECCOMP と capability の操作 (§cap)・dumpable だけ捕まえている
         if (g_fakeroot && cap_prctl(r, &ret)) { r[0] = (unsigned long long)ret; return; }
         // fallthrough
     case SYS_seccomp: { // プログラム自身が入れる seccomp の守り (file・ブラウザの子など)
@@ -3232,11 +3249,12 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
     // 監査のソケット (AF_NETLINK のときだけ) と、プログラム自身が入れる seccomp の守り (PR_SET_SECCOMP)
     static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, traceme[] = { 0 };
-    // PR_SET_SECCOMP と、capability の PR_CAPBSET_READ・PR_CAPBSET_DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT (§cap)
-    static const uint32_t setsec[] = { 22, 23, 24, 28, 47 };
+    // PR_SET_SECCOMP と、capability の PR_CAPBSET_READ・PR_CAPBSET_DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT (§cap)・
+    // PR_GET_DUMPABLE・PR_SET_DUMPABLE (g_dumpable)
+    static const uint32_t setsec[] = { 22, 23, 24, 28, 47, 3, 4 };
     if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
-    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? 5 : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
+    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? 7 : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
     static const int nlnrs[] = { SYS_sendto, SYS_sendmsg, SYS_recvfrom, SYS_recvmsg, SYS_getsockname, SYS_getpeername,

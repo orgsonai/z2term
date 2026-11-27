@@ -1680,7 +1680,13 @@ static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
 }
 // open /proc/<pid>/ns/<種類>。受け持ったら 1 (*ret に fd か負の値)
 static int ns_open(long dirfd, const char *path, long flags, long *ret) {
-    if (!path || path[0] != '/') { (void)dirfd; return 0; }
+    if (!path || !path[0]) return 0;
+    char h[Z2P_MAX], g[Z2P_MAX];
+    if (path[0] != '/') {  // /proc を開いた fd からの "<pid>/ns/mnt" (crun の libcrun_open_proc_file)
+        if (dirfd == AT_FDCWD || !strhas_(path, "ns/")) return 0;
+        if (z2p_resolve_at2(dirfd, path, 0, h, g) < 0 || !startswith(g, "/proc/")) return 0;
+        path = g;
+    }
     long real;
     int k = ns_parse_path(path, &real);
     if (k < 0) return 0;
