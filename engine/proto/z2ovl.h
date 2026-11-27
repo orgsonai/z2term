@@ -299,8 +299,8 @@ static long ovl_view(const struct ovl_desc *d, const char *tail, unsigned int mo
     return 0;
 }
 
-// z2p_unmap から: host が overlay の層か見せ用フォルダの中なら、ゲストのパスを g に作って 1
-static int ovl_unmap(const char *host, char *g) {
+// z2p_unmap から: host が見せ用フォルダ (layers = 0)・overlay の層 (layers = 1) の中なら、ゲストのパスを g に作って 1
+static int ovl_unmap(const char *host, char *g, int layers) {
     size_t hl = strlen(host);
     for (int i = 0; i < g_z2p.nbinds; i++) {
         const struct z2p_bind *b = &g_z2p.binds[i];
@@ -309,7 +309,7 @@ static int ovl_unmap(const char *host, char *g) {
         char tl[Z2P_MAX];
         tl[0] = 0;
         size_t dl = b->hlen;
-        if (hl >= dl + 3 && !memcmp(host, b->host, dl) && !memcmp(host + dl, "/v/", 3)) {  // 見せ用フォルダ
+        if (!layers && hl >= dl + 3 && !memcmp(host, b->host, dl) && !memcmp(host + dl, "/v/", 3)) {  // 見せ用フォルダ
             const char *nm = host + dl + 3;
             const char *e = nm;
             while (*e && *e != '/') e++;
@@ -324,6 +324,8 @@ static int ovl_unmap(const char *host, char *g) {
             if (n < 0) continue;
             tl[n] = 0;
             rest = e;
+        } else if (!layers) {
+            continue;
         } else {
             const struct ovl_desc *d = ovl_get(b->host);
             if (!d) continue;

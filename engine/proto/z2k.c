@@ -393,6 +393,7 @@ static int parent_in_vfork(void) {
     return (fl & 0x4000) != 0;
 }
 
+static void cmdline_reopen_fds(void);  // 下の cmdline_open
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
     if (streq(path, "/proc/self/fd/" EXEC_FD_STR)) z2_raw_svc(SYS_fcntl, EXEC_FD, 2 /* F_SETFD */, 0, 0, 0, 0);  // 起動し直しへ渡す
@@ -458,6 +459,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (g_traceme) { sc(SYS_ptrace, 0 /* PTRACE_TRACEME */, 0, 0, 0, 0, 0); g_traceme = 0; }
     int carried = g_fuse_on && fz_carry_out();  // FUSE の fd の表を新しい z2k へ (§fuse)
     if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
+    cmdline_reopen_fds();  // exec の後も開いたままの cmdline の写しは、本物に開き直す (読む時点の中身になるように)
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
     if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
     if (g_fuse_on) fz_carry_undo();
@@ -1746,7 +1748,10 @@ static long cmdline_open(const char *h, long flags) {
         } else {
             while (len > 1 && !buf[len - 1] && !buf[len - 2]) len--;
         }
-        long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cmdline", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+        char nm[40];
+        size_t no = put_str_raw(nm, "z2k-cmdline-");
+        nm[no + put_dec(nm + no, (unsigned long)pid)] = 0;
+        long mfd = z2_raw_svc(279 /* memfd_create */, (long)nm, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
         if (mfd >= 0 && (z2_raw_svc(SYS_write, mfd, (long)buf, len, 0, 0, 0) != len || z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0) < 0)) {
             z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
             mfd = -EIO;
@@ -1755,6 +1760,49 @@ static long cmdline_open(const char *h, long flags) {
     }
     __atomic_store_n(&g_cmd_lock, 0, __ATOMIC_RELEASE);
     return ret;
+}
+// exec の前: exec で閉じない cmdline の写し (memfd "z2k-cmdline-<pid>") を、同じ番号のまま本物の /proc/<pid>/cmdline に
+// 開き直す。本物は読んだ時点の中身を返す (`tr … < /proc/self/cmdline` はシェルが exec の前に開き、exec した後の tr が読む)。
+// 写しのままだと exec の前の中身になる。開き直した後は末尾の埋めた 0 も見えるが、exec の後の中身ではある
+static void cmdline_reopen_fds(void) {
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc/self/fd", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return;
+    char db[2048];
+    long n;
+    while ((n = z2_raw_svc(61 /* getdents64 */, d, (long)db, sizeof(db), 0, 0, 0)) > 0) {
+        for (long o = 0; o < n;) {
+            unsigned short rl = *(unsigned short *)(db + o + 16);
+            const char *nm = db + o + 19;
+            o += rl;
+            long fd = 0;
+            const char *q = nm;
+            if (*q < '0' || *q > '9') continue;
+            while (*q >= '0' && *q <= '9') fd = fd * 10 + (*q++ - '0');
+            if (fd == d) continue;
+            char lnk[40], l[96];
+            size_t lo = put_str_raw(lnk, "/proc/self/fd/");
+            lo += put_dec(lnk + lo, (unsigned long)fd);
+            lnk[lo] = 0;
+            long k = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)l, sizeof(l) - 1, 0, 0);
+            if (k <= 0) continue;
+            l[k] = 0;
+            if (!startswith(l, "/memfd:z2k-cmdline-")) continue;
+            long fl = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
+            if (fl < 0 || (fl & 1)) continue;  // exec で閉じるものはそのまま
+            char p[48];
+            size_t po = put_str_raw(p, "/proc/");
+            const char *v = l + 19;
+            while (*v >= '0' && *v <= '9' && po < 30) p[po++] = *v++;
+            po += put_str_raw(p + po, "/cmdline");
+            long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY, 0, 0, 0);
+            if (f < 0) continue;
+            long pos = z2_raw_svc(SYS_lseek, fd, 0, 1 /* SEEK_CUR */, 0, 0, 0);
+            if (pos > 0) z2_raw_svc(SYS_lseek, f, pos, 0, 0, 0, 0);
+            z2_raw_svc(SYS_dup3, f, fd, 0, 0, 0, 0);
+            z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+        }
+    }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
 }
 // /proc/<pid>/cgroup (ホストのパス) なら "0::/" の memfd
 static long cg_proc_open(const char *h, long flags) {
@@ -1789,9 +1837,26 @@ static const char *dev_name_of(unsigned long dev) {
 // 上の表の装置だけ。種類は文字の装置・0666・root の持ち物、番号は本物と同じ。ほかの欄は /dev/null のもの。
 // crun は mknod した装置を開いて fstat し、種類と番号を確かめる (違えば止まる)。
 // host は装置のホストのパス、nr は SYS_fstat・SYS_newfstatat (struct stat)・SYS_statx (struct statx)
+// /proc の中で Android が stat を断るファイル (crun は maskedPaths・readonlyPaths で開いて fstat してから /dev/null を
+// 重ねる)。本物と同じ普通のファイルの権限で、ほかの欄は /proc/version のもの
+static const struct { const char *p; unsigned int mode; } g_procdeny[] = {
+    { "/proc/keys", 0100444 }, { "/proc/timer_list", 0100444 }, { "/proc/sysrq-trigger", 0100200 }, { "/proc/kcore", 0100400 },
+};
 static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
     int k = -1;
     for (unsigned i = 0; i < sizeof(g_devt) / sizeof(g_devt[0]); i++) if (streq(host, g_devt[i].p)) k = (int)i;
+    if (k < 0 && buf) {
+        for (unsigned i = 0; i < sizeof(g_procdeny) / sizeof(g_procdeny[0]); i++) {
+            if (!streq(host, g_procdeny[i].p)) continue;
+            long e = nr == SYS_statx
+                ? z2_raw_svc(SYS_statx, AT_FDCWD, (long)"/proc/version", 0, 0x7ff, (long)buf, 0)
+                : z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)"/proc/version", (long)buf, 0, 0, 0);
+            if (e < 0) return e;
+            if (nr == SYS_statx) *(unsigned short *)(buf + 28) = (unsigned short)g_procdeny[i].mode;
+            else ((unsigned int *)buf)[4] = g_procdeny[i].mode;
+            return 0;
+        }
+    }
     if (k < 0 || !buf) return -EACCES;
     unsigned int ma = g_devt[k].ma, mi = g_devt[k].mi;
     if (nr == SYS_statx) {
@@ -1954,11 +2019,13 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             switch (nr) {
             case SYS_openat: case 437:
                 ofl = nr == SYS_openat ? (long)a[2] : (a[2] ? (long)((const unsigned long long *)a[2])[0] : 0);
-                oop = (ofl & 010000000 /* O_PATH */) ? OV_READ : (ofl & O_CREAT) ? OV_CREATE :
-                      ((ofl & O_ACCMODE) != O_RDONLY || (ofl & O_TRUNC)) ? OV_WRITE : (ofl & O_DIRECTORY) ? OV_VIEW : OV_READ;
+                // O_PATH も含めて、読むだけならフォルダは見せ用 (fd のパスが overlay の中に戻るように)
+                oop = (ofl & O_CREAT) && !(ofl & 010000000 /* O_PATH */) ? OV_CREATE :
+                      !(ofl & 010000000) && ((ofl & O_ACCMODE) != O_RDONLY || (ofl & O_TRUNC)) ? OV_WRITE : OV_VIEW;  // 読むだけ: フォルダなら見せ用 (tar は O_DIRECTORY なしで開いて fdopendir する)
                 break;
             case SYS_unlinkat: oop = (a[2] & 0x200 /* AT_REMOVEDIR */) ? OV_RMDIR : OV_DELETE; break;
             case SYS_mkdirat: oop = OV_MKDIR; break;
+            case SYS_chdir: oop = OV_VIEW; break;  // 作業フォルダも見せ用 (getcwd・exec の後も overlay の中のパス)
             case SYS_mknodat: case SYS_symlinkat: oop = OV_CREATE; ofl = O_EXCL; break;
             case SYS_fchmodat: case 452: case SYS_fchownat: case SYS_utimensat: case SYS_truncate:
             case SYS_setxattr: case SYS_lsetxattr: case SYS_removexattr: case SYS_lremovexattr: oop = OV_WRITE; break;
@@ -2030,7 +2097,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
         if (*ret == -EACCES && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1 &&
-            startswith(h1, "/dev/"))  // stat を断られる装置 (上の dev_fake_stat)
+            (startswith(h1, "/dev/") || startswith(h1, "/proc/")))  // stat を断られる装置・/proc のファイル (上の dev_fake_stat)
             *ret = dev_fake_stat(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
         if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1 && streq(h1, "/dev/full"))
             // アプリは /dev/full を開けない。/dev/zero で代わりにする (読むと 0 が続くのは同じ。書き込みは ENOSPC にならず成功する)

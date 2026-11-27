@@ -545,7 +545,8 @@ static long mnt_add(const char *host, const char *guest, int raw) {
 }
 static int mnt_exists(const char *host) {
     unsigned long st[16];
-    return z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0) == 0;
+    long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0);
+    return e == 0 || e == -EACCES;  // Android が stat だけ断るもの (/proc/keys など) もある
 }
 #define MS_RDONLY_ 1ul
 #define MS_REMOUNT_ 32ul

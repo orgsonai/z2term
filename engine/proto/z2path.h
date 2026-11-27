@@ -96,7 +96,7 @@ static int prefix_of(const char *s, const char *pre, size_t n) {
 #define OVL_TAG "/.z2k-ovl"
 static int ovl_is_host(const char *h);
 static long ovl_map(const struct z2p_bind *b, const char *tail, char *host);
-static int ovl_unmap(const char *host, char *g);
+static int ovl_unmap(const char *host, char *g, int layers);
 static int ovl_any(void) {
     for (int i = 0; i < g_z2p.nbinds; i++) if (!g_z2p.binds[i].raw && ovl_is_host(g_z2p.binds[i].host)) return 1;
     return 0;
@@ -140,7 +140,8 @@ static long z2p_map(const char *g, char *host) {
 // ホストのパス → ゲストのパス。バインドと rootfs のうち、ホスト側が一番長く一致するもので戻す。
 // どれにも当たらない場所は "/" とみなす。
 static void z2p_unmap(const char *host, char *g) {
-    if (ovl_any() && ovl_unmap(host, g)) return;  // overlay の層・見せ用フォルダの中 (z2ovl.h)
+    int ov = ovl_any();
+    if (ov && ovl_unmap(host, g, 0)) return;  // overlay の見せ用フォルダの中 (z2ovl.h)
     size_t hl = strlen(host), best = 0;
     const char *gpre = 0;
     size_t gpl = 0;
@@ -155,6 +156,9 @@ static void z2p_unmap(const char *host, char *g) {
     if (rl && hl >= rl && prefix_of(host, g_z2p.root, rl) && (!found || rl > best)) {
         best = rl; gpre = ""; gpl = 0; found = 1;
     }
+    // ほかに当たらない層のパス (pivot_root で / を overlay にした後の下の層) だけ overlay の中に戻す。
+    // 当たる場所があればそちら (層のフォルダを直に開いた・cd した。overlay 越しのフォルダは見せ用になっている)
+    if (!found && ov && ovl_unmap(host, g, 1)) return;
     if (!found) { g[0] = '/'; g[1] = 0; return; }
     if (gpl == 1) gpl = 0;  // ゲストの "/" に差し込んだバインド
     memcpy(g, gpre, gpl);
