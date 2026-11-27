@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.307 (versionCode 1006)**: With the "z2k (experimental)" execution engine, a Podman network with DNS (one made with `podman network create`) can now resolve container names and internet names. The network pieces (bridges) Podman created no longer stay behind after containers stop. No changes to z2root
+
 **1.0.306 (versionCode 1005)**: With the "z2k (experimental)" execution engine, a cross-process lock (robust mutex) can now be taken by the next process even when its holder ended suddenly, such as by SIGKILL (1.0.302 covered only a normal exit). After Podman was force-killed, the next Podman could hang. No changes to z2root
 
 **1.0.305 (versionCode 1004)**: With the "z2k (experimental)" execution engine, a program with its own signal stack (such as one written in Go) could occasionally crash (SIGSEGV, SIGBUS) depending on the moment a signal arrived; this is fixed. Podman's `podman import` and similar crashed about once in ten runs. No changes to z2root

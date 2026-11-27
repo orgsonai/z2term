@@ -2575,12 +2575,24 @@ static int vnet_cur_init(void);                                   // §vnet N4 (
 static void vnet_host_dump(int i, const struct z2_nlmsghdr *q);
 static int vnet_host_nl(int i, const struct z2_nlmsghdr *q);
 static int vnet_host_has(void);
+// RTM_GETLINK の一覧の絞り込み IFLA_MASTER (本物のカーネルは繋いだ bridge で絞る。netavark は片付けのとき、bridge に
+// 繋がるものが残っていなければ bridge を消す)。無ければ 0
+static int nl_req_master(const struct z2_nlmsghdr *q) {
+    for (unsigned long a = 32; a + 8 <= q->len;) {
+        const uint16_t *at = (const uint16_t *)((const unsigned char *)q + a);
+        if (at[0] < 4) break;
+        if (at[1] == 10 /* IFLA_MASTER */ && at[0] == 8) return *(const int32_t *)((const unsigned char *)q + a + 4);
+        a += NLM_ALIGN(at[0]);
+    }
+    return 0;
+}
 // RTM_GETLINK に答える (一覧なら全部・1 つなら番号か名前で)
 static void nl_getlink(int i, const struct z2_nlmsghdr *q) {
     uint32_t pid = g_nl[i].portid;
     if (q->flags & 0x300 /* NLM_F_DUMP */) {
         unsigned long o = 0;
-        for (int idx = 1; idx <= 256; idx++) {
+        // bridge で絞るときは本物の分は無い (Android の本物のインターフェースは z2k の bridge に繋がらない)
+        for (int idx = 1; idx <= 256 && !nl_req_master(q); idx++) {
             if (o + 512 > sizeof(g_nl_out)) { nl_put(i, g_nl_out, o); o = 0; }
             o += nl_link(g_nl_out + o, idx, 0, 2 /* NLM_F_MULTI */, q->seq, pid);
         }
@@ -3174,6 +3186,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == 93) netns_thread_exit();  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
+    if (!g_net && nr == SYS_bind && vnet_host_bind(r)) return;  // 最初の名前空間から重ねた表の IP への bind (§vnet N5)
+    if (vnet_host_vs(nr, r)) return;  // その差し替えたソケット
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
