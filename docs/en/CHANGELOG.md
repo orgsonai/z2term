@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.308 (versionCode 1007)**: With the "z2k (experimental)" execution engine, connecting from a Podman `--network bridge` container to the host (such as 10.88.0.1) occasionally timed out; this is fixed (it happened when many things were attached to the same bridge). No changes to z2root
+
 **1.0.307 (versionCode 1006)**: With the "z2k (experimental)" execution engine, a Podman network with DNS (one made with `podman network create`) can now resolve container names and internet names. The network pieces (bridges) Podman created no longer stay behind after containers stop. No changes to z2root
 
 **1.0.306 (versionCode 1005)**: With the "z2k (experimental)" execution engine, a cross-process lock (robust mutex) can now be taken by the next process even when its holder ended suddenly, such as by SIGKILL (1.0.302 covered only a normal exit). After Podman was force-killed, the next Podman could hang. No changes to z2root

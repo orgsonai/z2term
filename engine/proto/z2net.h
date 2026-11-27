@@ -254,12 +254,18 @@ static void vnet_ns_restore(void *old) { g_net = (struct net_ns *)old; }
 
 // ---- ほかの名前空間の表 (§vnet N3) ----
 static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx);
-// 名前で開いて写す (プロセスの中で 8 つまで覚える)。閉じた名前空間の写しも消えずに残る (読むだけなら害は無い)
-static struct { char name[48]; struct net_ns *t; } g_nsc[8];
+// 名前で開いて写す (プロセスの中で NSC_MAX まで覚える)。閉じた名前空間の写しも消えずに残る (読むだけなら害は無い)
+// ⚠ 溢れると古いものを外す (munmap)。外した写しを呼び手がまだ持っていると、その番地に別の表が写って読み違える
+//   (bridge に死んだ口が並ぶと 1 回の経路探しで 8 つを超え、host の表を外して 10.88.0.1 がホストと分からず本物の外へ出た)。
+//   host の表は vn_host の写し (外さない) を使い、覚える数も増やした
+#define NSC_MAX 32
+static struct { char name[48]; struct net_ns *t; } g_nsc[NSC_MAX];
+static struct net_ns *vn_host(int create);
 static struct net_ns *vn_ns_get(const char *name) {
     if (!name || !name[0] || streq(name, "-")) return 0;
     if (g_net && streq(name, g_net->name)) return g_net;
-    for (int k = 0; k < 8; k++) if (g_nsc[k].t && streq(g_nsc[k].name, name)) return g_nsc[k].t;
+    if (streq(name, VN_HOST)) return vn_host(0);
+    for (int k = 0; k < NSC_MAX; k++) if (g_nsc[k].t && streq(g_nsc[k].name, name)) return g_nsc[k].t;
     char base[Z2P_MAX];
     if (net_base(base) < 0) return 0;
     size_t bl = strlen(base), nl = strlen(name);
@@ -273,7 +279,7 @@ static struct net_ns *vn_ns_get(const char *name) {
     struct net_ns *t = (struct net_ns *)a;
     if (t->magic != NS_NET_MAGIC || !streq(t->name, name)) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return 0; }
     static int slot;
-    int k = slot++ % 8;
+    int k = slot++ % NSC_MAX;
     if (g_nsc[k].t) z2_raw_svc(SYS_munmap, (long)g_nsc[k].t, VN_MAP, 0, 0, 0, 0);
     memcpy(g_nsc[k].name, name, nl + 1); g_nsc[k].t = t;
     return t;
