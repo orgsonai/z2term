@@ -2838,11 +2838,19 @@ __asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on
 //   2 回目をプログラムのシグナル専用スタックの**先頭**に積む。そこには 1 回目の記録 (戻り先の
 //   レジスタ) があるので上書きされ、戻ったところで落ちる (gdb の file で再現)。専用スタックを
 //   登録しておけば、2 回目は今の位置の下に積まれる。ptrace の z2root には無い問題
+// ⚠ 乗り換えてから登録し直すまでの間 (on_sigsys_alt の sigaltstack まで) に別のシグナルが来ると、カーネルは
+//   「専用スタックの上にいない」と見て、プログラムの専用スタックの**先頭**に積む。そこにはこの SIGSYS の記録が
+//   あるので上書きされ、戻ったところで壊れた番地へ飛ぶ (Go が SIGURG で割り込むと PC が g の番地になって落ちた)。
+//   乗り換える前に SIGSYS 以外を止め、登録し直してから届いたときのマスクに戻す
 struct z2k_stack { void *sp; int flags; unsigned long size; };
 static void on_sigsys_alt(int sig, siginfo_t *si, void *ucv) {
     unsigned long top = hstack_top();
     struct z2k_stack hs = { (void *)(top - HSTACK_SIZE), 0, HSTACK_SIZE };
     sc(SYS_sigaltstack, (long)&hs, 0, 0, 0, 0, 0);  // 今は元の専用スタックの上にいないので変えられる
+    uint64_t m;
+    memcpy(&m, &((ucontext_t *)ucv)->uc_sigmask, 8);  // 届いたときのマスク (SA_NODEFER・sa_mask は 0)
+    m &= ~(1ull << (SIGSYS - 1));
+    sc(SYS_rt_sigprocmask, 2 /* SIG_SETMASK */, (long)&m, 0, 8, 0, 0);
     on_sigsys_body(sig, si, ucv);
 }
 static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
@@ -2857,6 +2865,8 @@ static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
                  sp >= lo && sp < lo + us->size;
     if (!on_alt) { z2k_call_on_stack(top, (void *)on_sigsys_body, sig, (long)si, (long)ucv); return; }
     struct z2k_stack prog = { us->sp, 0, us->size };
+    uint64_t all = ~((1ull << (SIGSYS - 1)) | (1ull << (SIGKILL - 1)) | (1ull << (SIGSTOP - 1)));
+    sc(SYS_rt_sigprocmask, 0 /* SIG_BLOCK */, (long)&all, 0, 8, 0, 0);  // 乗り換えの間 (上の ⚠)
     z2k_call_on_stack(top, (void *)on_sigsys_alt, sig, (long)si, (long)ucv);
     sc(SYS_sigaltstack, (long)&prog, 0, 0, 0, 0, 0);  // 専用スタックから降りたので元へ戻せる
 }

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.305 (versionCode 1004)**: With the "z2k (experimental)" execution engine, a program with its own signal stack (such as one written in Go) could occasionally crash (SIGSEGV, SIGBUS) depending on the moment a signal arrived; this is fixed. Podman's `podman import` and similar crashed about once in ten runs. No changes to z2root
+
 **1.0.304 (versionCode 1003)**: With the "z2k (experimental)" execution engine, a program could hang (spinning on the CPU) depending on the moment a signal arrived; this is fixed. In the Podman tests a shell or conmon occasionally hung after `podman exec` and similar. No changes to z2root
 
 **1.0.303 (versionCode 1002)**: With the "z2k (experimental)" execution engine, a Podman container on `--network bridge` can now reach services listening on the host (at the bridge address such as 10.88.0.1; the host sees the connection come from 127.0.0.1). No changes to z2root
