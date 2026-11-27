@@ -784,7 +784,9 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |sub="${d}1"; shift
         |case "${d}sub" in
         |  list)    exec /usr/local/bin/z2api 1 session list ;;
-        |  new)     exec /usr/local/bin/z2api 1 session new "${d}@" ;;
+        |  new)
+        |    for a in "${d}@"; do case "${d}a" in -h|--help) exec "${d}0" --help ;; --) break ;; esac; done
+        |    exec /usr/local/bin/z2api 1 session new "${d}@" ;;
         |  os)      exec /usr/local/bin/z2api 1 session os ;;
         |  send)
         |    [ ${d}# -ge 2 ] || usage
