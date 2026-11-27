@@ -426,6 +426,95 @@ static int parent_in_vfork(void) {
     return (fl & 0x4000) != 0;
 }
 
+// ---- robust futex の代わり (§robust・1.0.302) -----------------------------------------------------
+// Android はアプリに set_robust_list を許さない (ENOSYS)。本物ではスレッドが終わる・exec するとき、カーネルが届けられた
+// robust list をたどり、持ったままの mutex に FUTEX_OWNER_DIED を付けて待っている者を起こす (次の者は EOWNERDEAD で立ち直る)。
+// それが無いと、プロセスをまたぐ robust mutex (Podman の /dev/shm/libpod_lock) を持ったまま終わったプロセスの後で、
+// 次の Podman が永久に待つ。届けられた先をスレッドごとに覚え、exit_group と exec のとき (z2k が捕まえる) に同じ片付けをする。
+// ⚠ スレッドだけの exit は捕まえない (Go は手放したスタックの上で exit を呼ぶ)・SIGKILL などで突然終わったときは拾えない
+#define ROB_MAX 256
+static struct { int tid; unsigned long head; } g_rob[ROB_MAX];
+static int g_rob_lock;
+static int rob_trylock(int spins) {
+    for (int k = 0; k < spins; k++) {
+        if (!__atomic_exchange_n(&g_rob_lock, 1, __ATOMIC_ACQUIRE)) return 1;
+        z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0);
+    }
+    return 0;  // fork の時にほかのスレッドが持っていた写しなど
+}
+static void rob_unlock(void) { __atomic_store_n(&g_rob_lock, 0, __ATOMIC_RELEASE); }
+static int rob_task_here(int tid) {  // このプロセスのスレッドか (fork の子には親の分の写しが残る)
+    char p[48];
+    size_t o = put_str_raw(p, "/proc/self/task/");
+    o += put_dec(p + o, (unsigned long)tid);
+    p[o] = 0;
+    return z2_raw_svc(SYS_faccessat, AT_FDCWD, (long)p, 0, 0, 0, 0) == 0;
+}
+static long rob_set(unsigned long head, unsigned long len) {
+    if (len != 24) return -EINVAL;  // sizeof(struct robust_list_head)
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), fi = -1;
+    if (!rob_trylock(1000)) return -ENOMEM;
+    for (int i = 0; i < ROB_MAX; i++) {
+        if (g_rob[i].tid == tid) { g_rob[i].head = head; rob_unlock(); return 0; }
+        if (!g_rob[i].tid && fi < 0) fi = i;
+    }
+    for (int i = 0; fi < 0 && i < ROB_MAX; i++) if (!rob_task_here(g_rob[i].tid)) fi = i;  // 終わったスレッドの分を使い回す
+    if (fi >= 0) { g_rob[fi].tid = tid; g_rob[fi].head = head; }
+    rob_unlock();
+    return fi >= 0 ? 0 : -ENOMEM;
+}
+static long rob_get(long pid, unsigned long *headp, unsigned long *lenp) {
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    if (pid && pid != tid) return -EPERM;  // ⚠ ほかのスレッドのものは答えない
+    if (!headp || !lenp) return -EFAULT;
+    unsigned long h = 0;
+    for (int i = 0; i < ROB_MAX; i++) if (g_rob[i].tid == tid) h = g_rob[i].head;
+    *headp = h; *lenp = 24;
+    return 0;
+}
+static int rob_rd(unsigned long a, unsigned long *v) {  // 壊れた番地でも落ちないように process_vm_readv で読む
+    struct { void *b; unsigned long l; } li = { v, 8 }, ri = { (void *)a, 8 };
+    long n = z2_raw_svc(270 /* process_vm_readv */, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), (long)&li, 1, (long)&ri, 1, 0);
+    if (n == 8) return 1;
+    if (n == -ENOSYS || n == -EPERM || n == -EACCES) { *v = *(volatile unsigned long *)a; return 1; }  // 使えない端末
+    return 0;
+}
+static void rob_death(unsigned long ua, int tid) {  // カーネルの handle_futex_death と同じ (PI でないもの)
+    unsigned long w;
+    if (ua & 3 || !rob_rd(ua & ~7ul, &w)) return;
+    uint32_t *u = (uint32_t *)ua;
+    for (int t = 0; t < 16; t++) {
+        uint32_t v = __atomic_load_n(u, __ATOMIC_RELAXED);
+        if ((v & 0x3fffffffu) != (uint32_t)tid) return;
+        uint32_t nv = (v & 0x80000000u /* FUTEX_WAITERS */) | 0x40000000u /* FUTEX_OWNER_DIED */;
+        if (__atomic_compare_exchange_n(u, &v, nv, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) {
+            if (v & 0x80000000u) z2_raw_svc(98 /* futex */, ua, 1 /* FUTEX_WAKE (共有) */, 1, 0, 0, 0);
+            return;
+        }
+    }
+}
+static void rob_walk(unsigned long head, int tid) {
+    unsigned long e, off, pend;
+    if (!rob_rd(head, &e) || !rob_rd(head + 8, &off) || !rob_rd(head + 16, &pend)) return;
+    for (int lim = 0; lim < 2048 && e && e != head; lim++) {  // ROBUST_LIST_LIMIT
+        unsigned long nx;
+        if (!rob_rd(e & ~1ul, &nx)) break;
+        if (!(e & 1) && e != pend) rob_death((e & ~1ul) + off, tid);  // 下位 1 ビットは PI (⚠ PI はまだ)
+        e = nx;
+    }
+    if (pend && !(pend & 1)) rob_death((pend & ~1ul) + off, tid);
+}
+// プロセスが終わる・exec する: このプロセスのスレッドの分を全部
+static void rob_exit_all(void) {
+    if (!rob_trylock(1000)) return;
+    for (int i = 0; i < ROB_MAX; i++) {
+        if (!g_rob[i].tid) continue;
+        if (g_rob[i].head && rob_task_here(g_rob[i].tid)) rob_walk(g_rob[i].head, g_rob[i].tid);
+        g_rob[i].tid = 0;
+    }
+    rob_unlock();
+}
+
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
@@ -494,6 +583,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     int carried = g_fuse_on && fz_carry_out();  // FUSE の fd の表を新しい z2k へ (§fuse)
     if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
     cmdline_reopen_fds();  // exec の後も開いたままの cmdline の写しは、本物に開き直す (読む時点の中身になるように)
+    rob_exit_all();  // 本物も exec で robust list を片付ける (§robust)
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
     if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
     if (g_fuse_on) fz_carry_undo();
@@ -2974,6 +3064,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         long anr = si->si_syscall;
         if (sysv_handle(anr, r) || mq_handle(anr, r)) return;
         if ((anr == 40 && (fz_mount(r) || mnt_mount(r))) || (anr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
+        if (anr == 99) { r[0] = (unsigned long long)rob_set((unsigned long)r[0], (unsigned long)r[1]); return; }  // set_robust_list (§robust)
+        if (anr == 100) { r[0] = (unsigned long long)rob_get((long)(int)r[0], (unsigned long *)r[1], (unsigned long *)r[2]); return; }  // get_robust_list
         if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
@@ -3024,6 +3116,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
     // getdents64 は pid の名前空間 (/proc の一覧) と FUSE の両方が捕まえる。FUSE の fd ならそちらが先 (§fuse)
     if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
+    if (nr == 94) rob_exit_all();  // exit_group: robust list の片付け (§robust)。exit_group は本物へ
     if (nr == 93) netns_thread_exit();  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
@@ -3358,6 +3451,7 @@ static void install_filter(const char *trap_spec) {
     base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse・mount の名前空間 §ns)
     base[n++] = 41;                  // pivot_root (§ns)
     base[n++] = 268;                 // setns (§ns)
+    base[n++] = 94;                  // exit_group (§robust: robust list の片付け)
     base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)
     base[n++] = SYS_exit_group;      // 終わるときに FUSE の開いたままのファイルを閉じたことに
     base[n++] = 436;                 // close_range: z2k が exec の後へ渡す fd を残す (close_range_do)

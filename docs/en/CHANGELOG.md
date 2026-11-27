@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.302 (versionCode 1001)**: With the "z2k (experimental)" execution engine, a cross-process lock that is meant to be recoverable when its owner ends (a robust mutex) can now be taken after a process ended while holding it (Android does not let apps use the kernel mechanism for this). This is why Podman sometimes hung for good (once one hung, later Podman commands hung too). No changes to z2root
+
 **1.0.301 (versionCode 1000)**: No functional changes (same as 1.0.300; the version code moved on because a comparison build used 999)
 
 **1.0.300 (versionCode 998)**: With the "z2k (experimental)" execution engine, processes inside a container could not see the other network namespaces (for example whether the other end of a veth is up). In a Podman container with `--network bridge`, `eth0` stayed "NO-CARRIER" and could not reach the outside. No changes to z2root
