@@ -31,7 +31,8 @@ struct vn_if {
     uint16_t type;            // ARPHRD_*
     uint8_t mac[6];
     int master;               // 繋いだ bridge の番号 (0 = 無し)
-    int peer;                 // veth の相手の番号 (同じ名前空間のとき。0 = 無し)
+    int peer;                 // veth の相手の番号 (peer_ns の名前空間の中。0 = 無し)
+    char peer_ns[48];         // veth の相手の名前空間: "" = 同じ・"-" = 最初の (Android の) 名前空間 = 外への出口・ほかは名前
 };
 struct vn_addr {
     int used, ifidx;
@@ -182,20 +183,100 @@ static int netns_carry_out(void) {
     return netns_new() == 0;
 }
 
+// ---- ほかの名前空間の表 (§vnet N3) ----
+static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx);
+// 名前で開いて写す (プロセスの中で 8 つまで覚える)。閉じた名前空間の写しも消えずに残る (読むだけなら害は無い)
+static struct { char name[48]; struct net_ns *t; } g_nsc[8];
+static struct net_ns *vn_ns_get(const char *name) {
+    if (!name || !name[0] || streq(name, "-")) return 0;
+    if (g_net && streq(name, g_net->name)) return g_net;
+    for (int k = 0; k < 8; k++) if (g_nsc[k].t && streq(g_nsc[k].name, name)) return g_nsc[k].t;
+    char base[Z2P_MAX];
+    if (net_base(base) < 0) return 0;
+    size_t bl = strlen(base), nl = strlen(name);
+    if (bl + nl + 16 > sizeof(base)) return 0;
+    memcpy(base + bl, "/ns-", 4); memcpy(base + bl + 4, name, nl); memcpy(base + bl + 4 + nl, "/alive", 7);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)base, O_RDWR | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    long a = z2_raw_svc(SYS_mmap, 0, VN_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (a < 0 && a > -4096) return 0;
+    struct net_ns *t = (struct net_ns *)a;
+    if (t->magic != NS_NET_MAGIC || !streq(t->name, name)) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return 0; }
+    static int slot;
+    int k = slot++ % 8;
+    if (g_nsc[k].t) z2_raw_svc(SYS_munmap, (long)g_nsc[k].t, VN_MAP, 0, 0, 0, 0);
+    memcpy(g_nsc[k].name, name, nl + 1); g_nsc[k].t = t;
+    return t;
+}
+// リンクの答え (…/.z2k-net/ns-<名前>/alive) から名前空間の名前。z2k の net の名前空間でなければ "-" (最初の名前空間)
+static void vn_ns_of_link(const char *l, char *out) {
+    out[0] = '-'; out[1] = 0;
+    const char *p = 0;
+    for (const char *q = l; *q; q++) if (!memcmp(q, "/.z2k-net/ns-", 13)) p = q + 13;
+    if (!p) return;
+    const char *e = p;
+    while (*e && *e != '/') e++;
+    if (!streq(e, "/alive") || e - p >= 48 || e == p) return;
+    memcpy(out, p, (size_t)(e - p)); out[e - p] = 0;
+}
+static long vn_ns_of_pid(long v, char *out) {  // IFLA_NET_NS_PID
+    long real = v;
+    if (g_pid.t && (real = pid_r_of(v)) < 0) return -ESRCH;
+    if (z2_raw_svc(SYS_kill, real, 0, 0, 0, 0, 0) == -ESRCH) return -ESRCH;
+    char p[48], l[Z2P_MAX];
+    size_t o = put_str_raw(p, "/proc/");
+    o += put_dec(p + o, (unsigned long)real);
+    put_str_raw(p + o, "/fd/957");
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)p, (long)l, sizeof(l) - 1, 0, 0);
+    if (n < 0) { out[0] = '-'; out[1] = 0; return 0; }
+    l[n] = 0;
+    vn_ns_of_link(l, out);
+    return 0;
+}
+static long vn_ns_of_fd(long fd, char *out) {  // IFLA_NET_NS_FD (/proc/<pid>/ns/net・/run/netns/<名前> を開いたもの)
+    char p[40], l[Z2P_MAX];
+    size_t o = put_str_raw(p, "/proc/self/fd/");
+    o += put_dec(p + o, (unsigned long)fd);
+    p[o] = 0;
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)p, (long)l, sizeof(l) - 1, 0, 0);
+    if (n < 0) return -EBADF;
+    l[n] = 0;
+    vn_ns_of_link(l, out);
+    return 0;
+}
+// veth の相手 (と、その表)。最初の名前空間にいるときは 0 で *outside = 1
+static struct vn_if *vn_peer_of(struct net_ns *N, const struct vn_if *f, struct net_ns **pt, int *outside) {
+    *outside = 0; *pt = 0;
+    if (!streq(f->kind, "veth")) return 0;
+    if (streq(f->peer_ns, "-")) { *outside = 1; return 0; }
+    struct net_ns *T = f->peer_ns[0] ? vn_ns_get(f->peer_ns) : N;
+    if (!T || !f->peer) return 0;
+    *pt = T;
+    return vn_if_by_idx_t(T, f->peer);
+}
+
 // ---- netlink (NETLINK_ROUTE) を表から答える ----
-static struct vn_if *vn_if_by_idx(int idx) {
-    for (int i = 0; i < VN_MAXIF; i++) if (g_net->ifs[i].used && g_net->ifs[i].idx == idx) return &g_net->ifs[i];
+static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx) {
+    for (int i = 0; i < VN_MAXIF; i++) if (N->ifs[i].used && N->ifs[i].idx == idx) return &N->ifs[i];
     return 0;
 }
-static struct vn_if *vn_if_by_name(const char *nm) {
-    for (int i = 0; i < VN_MAXIF; i++) if (g_net->ifs[i].used && streq(g_net->ifs[i].name, nm)) return &g_net->ifs[i];
+static struct vn_if *vn_if_by_idx(int idx) { return vn_if_by_idx_t(g_net, idx); }
+static struct vn_if *vn_if_by_name_t(struct net_ns *N, const char *nm) {
+    for (int i = 0; i < VN_MAXIF; i++) if (N->ifs[i].used && streq(N->ifs[i].name, nm)) return &N->ifs[i];
     return 0;
 }
-static int vn_running(const struct vn_if *f) {  // 繋がっている (RUNNING・LOWER_UP)
+static struct vn_if *vn_if_by_name(const char *nm) { return vn_if_by_name_t(g_net, nm); }
+static int vn_running_t(struct net_ns *N, const struct vn_if *f) {  // 繋がっている (RUNNING・LOWER_UP)
     if (!(f->flags & 1)) return 0;
-    if (streq(f->kind, "veth")) { const struct vn_if *p = f->peer ? vn_if_by_idx(f->peer) : 0; return p && (p->flags & 1); }
+    if (streq(f->kind, "veth")) {
+        struct net_ns *T; int out;
+        const struct vn_if *p = vn_peer_of(N, f, &T, &out);
+        return out || (p && (p->flags & 1));  // 外への出口の相手は動いているものとする
+    }
     return 1;
 }
+static int vn_running(const struct vn_if *f) { return vn_running_t(g_net, f); }
 static int vn_addr_bytes(int family) { return family == 10 /* AF_INET6 */ ? 16 : 4; }
 
 // 属性 (struct nlattr の並び) から type のものを探す。見つかれば値の先頭と長さ
@@ -231,6 +312,7 @@ static unsigned long vn_link_msg(unsigned char *o, const struct vn_if *f, uint16
     n += nl_attr(o + n, 2 /* IFLA_BROADCAST */, f->type == 772 ? f->mac : bc, 6);
     if (f->master) n += nl_attr(o + n, 10 /* IFLA_MASTER */, &f->master, 4);
     if (f->peer) n += nl_attr(o + n, 5 /* IFLA_LINK */, &f->peer, 4);
+    if (f->peer_ns[0]) { int32_t nsid = 0; n += nl_attr(o + n, 37 /* IFLA_LINK_NETNSID */, &nsid, 4); }  // 相手は別の名前空間
     if (f->kind[0]) {  // IFLA_LINKINFO { IFLA_INFO_KIND }
         unsigned long st = n;
         n += 4;
@@ -344,6 +426,59 @@ static void vn_lo_up(struct vn_if *f) {  // lo を上げると 127.0.0.1/8 と :
     }
 }
 
+static void vn_del_if_t(struct net_ns *N, struct vn_if *f) {  // 表 N のインターフェースを消す (アドレス・経路・bridge の繋ぎも)
+    int idx = f->idx;
+    for (int k = 0; k < VN_MAXADDR; k++) if (N->addrs[k].used && N->addrs[k].ifidx == idx) N->addrs[k].used = 0;
+    for (int k = 0; k < VN_MAXRT; k++) if (N->rts[k].used && N->rts[k].oif == idx) N->rts[k].used = 0;
+    for (int k = 0; k < VN_MAXIF; k++) if (N->ifs[k].used && N->ifs[k].master == idx) N->ifs[k].master = 0;
+    f->used = 0;
+}
+// インターフェース f (今の名前空間の表の中。ロックを持って呼ぶ) を名前空間 tn へ動かす (§vnet N3)。"-" = 最初の名前空間
+// (veth の相手がそこにいる = こちらの端は外への出口)。本物と同じく、動かすとアドレスは消え、止まった状態になる
+// ⚠ 2 つの表のロックを続けて取る (同時に逆向きに動かすと止まりうる)
+static int vn_move(struct vn_if *f, const char *tn) {
+    if (streq(tn, g_net->name)) return 0;
+    if (f->type == 772) return -22;  // lo は動かせない
+    struct net_ns *PT; int out;
+    struct vn_if *pf = vn_peer_of(g_net, f, &PT, &out);
+    if (streq(tn, "-")) {
+        if (pf) {
+            if (PT != g_net) ns_lock(&PT->lock);
+            pf->peer_ns[0] = '-'; pf->peer_ns[1] = 0; pf->peer = 0;
+            if (PT != g_net) ns_unlock(&PT->lock);
+        }
+        vn_del_if_t(g_net, f);
+        return 0;
+    }
+    struct net_ns *T = vn_ns_get(tn);
+    if (!T) return -22;
+    ns_lock(&T->lock);
+    if (vn_if_by_name_t(T, f->name)) { ns_unlock(&T->lock); return -17; }
+    struct vn_if *nf = vn_if_new(T, f->name, f->kind);
+    if (!nf) { ns_unlock(&T->lock); return -105; }
+    nf->mtu = f->mtu; nf->type = f->type; memcpy(nf->mac, f->mac, 6); nf->flags = f->flags & ~1u;
+    if (out) { nf->peer_ns[0] = '-'; nf->peer_ns[1] = 0; }
+    else if (pf) {
+        nf->peer = pf->idx;
+        if (PT == T) nf->peer_ns[0] = 0; else memcpy(nf->peer_ns, PT->name, strlen(PT->name) + 1);
+        int other = PT != g_net && PT != T;
+        if (other) ns_lock(&PT->lock);
+        pf->peer = nf->idx;
+        if (PT == T) pf->peer_ns[0] = 0; else memcpy(pf->peer_ns, T->name, strlen(T->name) + 1);
+        if (other) ns_unlock(&PT->lock);
+    }
+    ns_unlock(&T->lock);
+    vn_del_if_t(g_net, f);
+    return 0;
+}
+static long vn_ns_target(const unsigned char *at, unsigned long al, char *tn) {  // IFLA_NET_NS_PID・FD があれば 1
+    unsigned long vl;
+    const unsigned char *v;
+    if ((v = vn_attr(at, al, 19 /* IFLA_NET_NS_PID */, &vl)) && vl == 4) { long e = vn_ns_of_pid(*(const int32_t *)v, tn); return e < 0 ? e : 1; }
+    if ((v = vn_attr(at, al, 28 /* IFLA_NET_NS_FD */, &vl)) && vl == 4) { long e = vn_ns_of_fd(*(const int32_t *)v, tn); return e < 0 ? e : 1; }
+    return 0;
+}
+
 // RTM_NEWLINK・RTM_SETLINK・RTM_DELLINK。0 か負の errno
 static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
     if (q->len < 32) return -22;
@@ -359,10 +494,14 @@ static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
     if (del) {
         if (!f) return -19 /* ENODEV */;
         if (f->type == 772) return -95 /* EOPNOTSUPP */;
-        int peer = f->peer;
-        vn_del_if_refs(f->idx); f->used = 0;
-        struct vn_if *pf = peer ? vn_if_by_idx(peer) : 0;
-        if (pf) { vn_del_if_refs(pf->idx); pf->used = 0; }  // veth は対で消える
+        struct net_ns *PT; int out;
+        struct vn_if *pf = vn_peer_of(g_net, f, &PT, &out);
+        vn_del_if_t(g_net, f);
+        if (pf) {  // veth は対で消える (相手が別の名前空間でも)
+            if (PT != g_net) ns_lock(&PT->lock);
+            vn_del_if_t(PT, pf);
+            if (PT != g_net) ns_unlock(&PT->lock);
+        }
         return 0;
     }
     char kind[16] = { 0 };
@@ -388,27 +527,33 @@ static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
         f = vn_if_new(g_net, nm, kind);
         if (!f) return -105 /* ENOBUFS */;
         if (streq(kind, "veth")) {  // 相手: IFLA_INFO_DATA { VETH_INFO_PEER { ifinfomsg, IFLA_IFNAME… } }
-            char pn[16] = { 0 };
+            char pn[16] = { 0 }, ptn[48];
+            int peer_move = 0;
             unsigned long pl;
             const unsigned char *pp = data ? vn_attr(data, dl, 1 /* VETH_INFO_PEER */, &pl) : 0;
             if (pp && pl >= 16) {
                 unsigned long nl;
                 const unsigned char *pv = vn_attr(pp + 16, pl - 16, 3, &nl);
                 if (pv && nl) { size_t l = nl > 15 ? 15 : nl; memcpy(pn, pv, l); pn[l] = 0; }
-                if (vn_attr(pp + 16, pl - 16, 28 /* IFLA_NET_NS_FD */, &nl) || vn_attr(pp + 16, pl - 16, 19 /* IFLA_NET_NS_PID */, &nl)) {
-                    vn_del_if_refs(f->idx); f->used = 0;
-                    return -95;  // ⚠ 相手を別の名前空間に作るのは N3
-                }
+                long te = vn_ns_target(pp + 16, pl - 16, ptn);
+                if (te < 0) { vn_del_if_refs(f->idx); f->used = 0; return (int)te; }
+                peer_move = te == 1;
             }
             if (!pn[0]) for (int c = 0; c < 100; c++) { memcpy(pn, "veth", 4); pn[4] = (char)('0' + c % 10); pn[5] = 0; if (c >= 10) { pn[4] = (char)('0' + c / 10); pn[5] = (char)('0' + c % 10); pn[6] = 0; } if (!vn_if_by_name(pn)) break; }
             if (vn_if_by_name(pn)) { vn_del_if_refs(f->idx); f->used = 0; return -17; }
             struct vn_if *pf = vn_if_new(g_net, pn, "veth");
             if (!pf) { f->used = 0; return -105; }
             f->peer = pf->idx; pf->peer = f->idx;
+            if (peer_move) {  // 相手は別の名前空間に作る (作ってから動かす)
+                int e = vn_move(pf, ptn);
+                if (e < 0) { vn_del_if_t(g_net, pf); vn_del_if_t(g_net, f); return e; }
+            }
         }
         if (streq(kind, "dummy")) f->flags = 0x80 /* NOARP */ | 0x2;
     } else if ((q->flags & 0x400) && (q->flags & 0x200 /* NLM_F_EXCL */)) return -17;
-    if (vn_attr(at, al, 28 /* IFLA_NET_NS_FD */, &vl) || vn_attr(at, al, 19 /* IFLA_NET_NS_PID */, &vl)) return -95;  // ⚠ N3
+    char tn[48];
+    long te = vn_ns_target(at, al, tn);
+    if (te < 0) return (int)te;
     if (idx && name[0] && !streq(name, f->name)) {  // 名前を変える
         if (vn_if_by_name(name)) return -17;
         memcpy(f->name, name, 16);
@@ -425,6 +570,7 @@ static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
         if (m) { struct vn_if *mf = vn_if_by_idx(m); if (!mf || !streq(mf->kind, "bridge")) return -22; }
         f->master = m;
     }
+    if (te == 1) return vn_move(f, tn);  // ip link set <dev> netns <pid|名前> (ほかの変更の後に)
     return 0;
 }
 // RTM_NEWADDR・RTM_DELADDR
@@ -619,24 +765,21 @@ static int vs_self(long fd, uint32_t *id) {
     if (z2_raw_svc(SYS_getsockname, fd, (long)&u, (long)&l, 0, 0, 0) < 0) return 0;
     return vs_parse(&u, l, ns, id) && streq(ns, g_net->name);
 }
-// 抽象名 u がこの名前空間のソケットの名前なら、その id
-static int vs_peer_id(const struct vs_un *u, uint32_t l, uint32_t *id) {
-    char ns[48];
-    return vs_parse(u, l, ns, id) && streq(ns, g_net->name);
-}
-static struct vn_sock *vs_get(uint32_t id) {
-    for (int k = 0; k < VN_MAXSOCK; k++) if (g_net->socks[k].used && g_net->socks[k].id == id) return &g_net->socks[k];
+static struct vn_sock *vs_get_t(struct net_ns *N, uint32_t id) {
+    for (int k = 0; k < VN_MAXSOCK; k++) if (N->socks[k].used && N->socks[k].id == id) return &N->socks[k];
     return 0;
 }
-static int vs_alive(uint32_t id, int type) {  // 同じ名前に bind できなければ、まだ誰かが持っている (抽象名は種類ごとに別なので同じ種類で)
+static struct vn_sock *vs_get(uint32_t id) { return vs_get_t(g_net, id); }
+static int vs_alive_t(struct net_ns *N, uint32_t id, int type) {  // 同じ名前に bind できなければ、まだ誰かが持っている (抽象名は種類ごとに別なので同じ種類で)
     struct vs_un u;
-    uint32_t l = vs_mkname(&u, g_net->name, id);
+    uint32_t l = vs_mkname(&u, N->name, id);
     long s = z2_raw_svc(SYS_socket, 1, type | 02000000, 0, 0, 0, 0);
     if (s < 0) return 1;
     long e = z2_raw_svc(SYS_bind, s, (long)&u, l, 0, 0, 0);
     z2_raw_svc(SYS_close, s, 0, 0, 0, 0, 0);
     return e == -EADDRINUSE;
 }
+static int vs_alive(uint32_t id, int type) { return vs_alive_t(g_net, id, type); }
 static struct vn_sock *vs_new(void) {  // ロックを持って呼ぶ
     for (int pass = 0; pass < 2; pass++) {
         for (int k = 0; k < VN_MAXSOCK; k++) if (!g_net->socks[k].used) { memset(&g_net->socks[k], 0, sizeof(g_net->socks[k])); return &g_net->socks[k]; }
@@ -655,18 +798,19 @@ static int ip_loop(const uint8_t *ip) {
 }
 static void ip_set_v4(uint8_t *ip, const uint8_t *v4) { memset(ip, 0, 10); ip[10] = ip[11] = 0xff; memcpy(ip + 12, v4, 4); }
 // この名前空間の IP か (0.0.0.0・:: も 1)
-static int vn_ip_local(const uint8_t *ip) {
+static int vn_ip_local_t(struct net_ns *N, const uint8_t *ip) {
     if (ip_any(ip)) return 1;
-    if (ip_loop(ip)) { const struct vn_if *lo = vn_if_by_idx(1); return lo && (lo->flags & 1); }
+    if (ip_loop(ip)) { const struct vn_if *lo = vn_if_by_idx_t(N, 1); return lo && (lo->flags & 1); }
     for (int k = 0; k < VN_MAXADDR; k++) {
-        const struct vn_addr *a = &g_net->addrs[k];
+        const struct vn_addr *a = &N->addrs[k];
         if (!a->used) continue;
-        const struct vn_if *f = vn_if_by_idx(a->ifidx);
+        const struct vn_if *f = vn_if_by_idx_t(N, a->ifidx);
         if (!f || !(f->flags & 1)) continue;
         if (a->family == 2 ? (ip_v4m(ip) && !memcmp(ip + 12, a->addr, 4)) : !memcmp(ip, a->addr, 16)) return 1;
     }
     return 0;
 }
+static int vn_ip_local(const uint8_t *ip) { return vn_ip_local_t(g_net, ip); }
 // sockaddr → IP・port。AF_UNSPEC なら 1
 static int vs_sa_in(const unsigned char *sa, uint32_t len, int sockfam, uint8_t *ip, uint16_t *port) {
     if (!sa || len < 2) return -EINVAL;
@@ -702,15 +846,16 @@ static uint32_t vs_sa_out(unsigned char *out, uint32_t cap, int sockfam, const u
 }
 static int ip_overlap(const uint8_t *a, const uint8_t *b) { return ip_any(a) || ip_any(b) || !memcmp(a, b, 16); }
 // その type・port・IP に bind しているもの (生きているもの)。v は除く
-static struct vn_sock *vs_bound_on(int type, uint16_t port, const uint8_t *ip, const struct vn_sock *v) {
+static struct vn_sock *vs_bound_on_t(struct net_ns *N, int type, uint16_t port, const uint8_t *ip, const struct vn_sock *v) {
     for (int k = 0; k < VN_MAXSOCK; k++) {
-        struct vn_sock *e = &g_net->socks[k];
+        struct vn_sock *e = &N->socks[k];
         if (!e->used || e == v || e->type != type || !(e->fl & VS_BOUND) || e->lport != port || !ip_overlap(e->lip, ip)) continue;
-        if (!vs_alive(e->id, e->type)) { e->used = 0; continue; }
+        if (!vs_alive_t(N, e->id, e->type)) { e->used = 0; continue; }
         return e;
     }
     return 0;
 }
+static struct vn_sock *vs_bound_on(int type, uint16_t port, const uint8_t *ip, const struct vn_sock *v) { return vs_bound_on_t(g_net, type, port, ip, v); }
 static int vs_autobind(struct vn_sock *v, const uint8_t *ip) {  // ロックを持って呼ぶ。ip は使う送り主の IP (0 = 何でも)
     static const uint8_t any4[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0, 0, 0, 0 }, any6[16] = { 0 };
     const uint8_t *src = ip ? ip : v->family == 2 ? any4 : any6;
@@ -724,38 +869,40 @@ static int vs_autobind(struct vn_sock *v, const uint8_t *ip) {  // ロックを�
     return -EADDRINUSE;
 }
 // 待ち受けを探す (生きているもの)
-static struct vn_sock *vs_listener(const uint8_t *ip, uint16_t port, int fam) {
+static struct vn_sock *vs_listener_t(struct net_ns *N, const uint8_t *ip, uint16_t port, int fam) {
     for (int k = 0; k < VN_MAXSOCK; k++) {
-        struct vn_sock *e = &g_net->socks[k];
+        struct vn_sock *e = &N->socks[k];
         if (!e->used || e->type != 1 || !(e->fl & VS_LISTEN) || e->lport != port) continue;
         if (!(ip_any(e->lip) || !memcmp(e->lip, ip, 16))) continue;
         if (e->family == 2 && !ip_v4m(ip)) continue;
         if (e->family == 10 && ip_v4m(ip) && (e->fl & VS_V6ONLY)) continue;
         (void)fam;
-        if (!vs_alive(e->id, e->type)) { e->used = 0; continue; }
+        if (!vs_alive_t(N, e->id, e->type)) { e->used = 0; continue; }
         return e;
     }
     return 0;
 }
-static struct vn_sock *vs_dgram_on(const uint8_t *ip, uint16_t port) {
+static struct vn_sock *vs_listener(const uint8_t *ip, uint16_t port, int fam) { return vs_listener_t(g_net, ip, port, fam); }
+static struct vn_sock *vs_dgram_on_t(struct net_ns *N, const uint8_t *ip, uint16_t port) {
     for (int k = 0; k < VN_MAXSOCK; k++) {
-        struct vn_sock *e = &g_net->socks[k];
+        struct vn_sock *e = &N->socks[k];
         if (!e->used || e->type != 2 || !(e->fl & VS_BOUND) || e->lport != port) continue;
         if (!(ip_any(e->lip) || !memcmp(e->lip, ip, 16))) continue;
         if (e->family == 2 && !ip_v4m(ip)) continue;
-        if (!vs_alive(e->id, e->type)) { e->used = 0; continue; }
+        if (!vs_alive_t(N, e->id, e->type)) { e->used = 0; continue; }
         return e;
     }
     return 0;
 }
+static struct vn_sock *vs_dgram_on(const uint8_t *ip, uint16_t port) { return vs_dgram_on_t(g_net, ip, port); }
 // 足した経路のうち ip に当たるもの (既定の経路も) があるか。動いているインターフェースのものだけ
-static int vn_route_out(const uint8_t *ip) {
+static int vn_route_out_t(struct net_ns *N, const uint8_t *ip) {
     int v4 = ip_v4m(ip);
     for (int k = 0; k < VN_MAXRT; k++) {
-        const struct vn_rt *r = &g_net->rts[k];
+        const struct vn_rt *r = &N->rts[k];
         if (!r->used || (r->family == 2) != v4 || (r->type != 1 && r->type != 0)) continue;
-        const struct vn_if *f = r->oif ? vn_if_by_idx(r->oif) : 0;
-        if (r->oif && (!f || !vn_running(f))) continue;
+        const struct vn_if *f = r->oif ? vn_if_by_idx_t(N, r->oif) : 0;
+        if (r->oif && (!f || !vn_running_t(N, f))) continue;
         const uint8_t *d = v4 ? ip + 12 : ip;
         int ok = 1;
         for (int b = 0; b < r->dst_len && ok; b++) if (((r->dst[b / 8] ^ d[b / 8]) >> (7 - b % 8)) & 1) ok = 0;
@@ -763,16 +910,103 @@ static int vn_route_out(const uint8_t *ip) {
     }
     return 0;
 }
-// 行き先の IP を整える: 0.0.0.0・:: は自分 (本物も自分へ繋がる)。名前空間の IP なら 0、外への経路があれば 2 (本物の
-// Android のソケットで出る = NAT と同じ見え方)、どちらでもなければ ENETUNREACH
-// ⚠ ほかの名前空間の IP (veth の向こう) は、まだ外への経路と同じ扱い (N3)
-static int vs_dest(int fam, uint8_t *ip) {
+static int vn_route_out(const uint8_t *ip) { return vn_route_out_t(g_net, ip); }
+// ---- 名前空間どうし (§vnet N3) ----
+// アドレス a の網に ip が入っているか (a 自身は除く)
+static int vn_addr_net_has(const struct vn_addr *a, const uint8_t *ip) {
+    int v4 = ip_v4m(ip);
+    if ((a->family == 2) != v4) return 0;
+    const uint8_t *d = v4 ? ip + 12 : ip;
+    int bl = vn_addr_bytes(a->family);
+    if (!memcmp(a->addr, d, bl)) return 0;
+    for (int b = 0; b < a->plen; b++) if (((a->addr[b / 8] ^ d[b / 8]) >> (7 - b % 8)) & 1) return 0;
+    return 1;
+}
+static void vn_addr_ip(const struct vn_addr *a, uint8_t *ip) { if (a->family == 2) ip_set_v4(ip, a->addr); else memcpy(ip, a->addr, 16); }
+#define VN_EXT ((struct net_ns *)1)   // 外への出口 (最初の名前空間) の向こう
+// インターフェース f (表 X の中) で繋がった先の名前空間のうち、ip を持つもの (無ければ 0。出口へ繋がっていれば VN_EXT)
+static struct net_ns *vn_link_owner(struct net_ns *X, const struct vn_if *f, const uint8_t *ip) {
+    struct net_ns *outs[VN_MAXIF + 1];
+    int no = 0, ext = 0;
+    struct net_ns *P; int out;
+    if (streq(f->kind, "veth")) {
+        const struct vn_if *pf = vn_peer_of(X, f, &P, &out);
+        if (out) ext = 1;
+        if (pf && P) {
+            outs[no++] = P;
+            if (pf->master)  // 相手が bridge の口: 同じ bridge の口の向こう
+                for (int k = 0; k < VN_MAXIF && no < VN_MAXIF; k++) {
+                    const struct vn_if *g = &P->ifs[k];
+                    if (!g->used || g == pf || g->master != pf->master || !(g->flags & 1)) continue;
+                    struct net_ns *Q; int o2;
+                    const struct vn_if *qf = vn_peer_of(P, g, &Q, &o2);
+                    if (o2) ext = 1;
+                    if (qf && Q) outs[no++] = Q;
+                }
+        }
+    } else if (streq(f->kind, "bridge")) {
+        for (int k = 0; k < VN_MAXIF && no < VN_MAXIF; k++) {
+            const struct vn_if *g = &X->ifs[k];
+            if (!g->used || g->master != f->idx || !(g->flags & 1)) continue;
+            struct net_ns *Q; int o2;
+            const struct vn_if *qf = vn_peer_of(X, g, &Q, &o2);
+            if (o2) ext = 1;
+            if (qf && Q) outs[no++] = Q;
+        }
+    }
+    for (int k = 0; k < no; k++) if (outs[k] != X && !ip_any(ip) && vn_ip_local_t(outs[k], ip)) return outs[k];
+    return ext ? VN_EXT : 0;
+}
+// 表 X から ip を持つ名前空間を探す。src に送り主に使う X の IP。繋がった網 → gateway の経路の順 (gateway の名前空間から先は depth まで)
+static struct net_ns *vn_find_owner(struct net_ns *X, const uint8_t *ip, uint8_t *src, int depth) {
+    for (int k = 0; k < VN_MAXADDR; k++) {
+        const struct vn_addr *a = &X->addrs[k];
+        if (!a->used || !vn_addr_net_has(a, ip)) continue;
+        const struct vn_if *f = vn_if_by_idx_t(X, a->ifidx);
+        if (!f || !vn_running_t(X, f)) continue;
+        struct net_ns *T = vn_link_owner(X, f, ip);
+        if (T) { vn_addr_ip(a, src); return T; }
+    }
+    if (depth <= 0) return 0;
+    int v4 = ip_v4m(ip), best = -1;
+    for (int k = 0; k < VN_MAXRT; k++) {  // 足した経路のうち一番長く当たる gateway のもの
+        const struct vn_rt *r = &X->rts[k];
+        if (!r->used || !r->has_gw || (r->family == 2) != v4) continue;
+        const uint8_t *d = v4 ? ip + 12 : ip;
+        int ok = 1;
+        for (int b = 0; b < r->dst_len && ok; b++) if (((r->dst[b / 8] ^ d[b / 8]) >> (7 - b % 8)) & 1) ok = 0;
+        if (ok && (best < 0 || r->dst_len > X->rts[best].dst_len)) best = k;
+    }
+    if (best < 0) return 0;
+    uint8_t gw[16], s2[16];
+    const struct vn_rt *r = &X->rts[best];
+    if (v4) ip_set_v4(gw, r->gw); else memcpy(gw, r->gw, 16);
+    struct net_ns *G = vn_find_owner(X, gw, src, 0);  // gateway は繋がった網の中
+    if (!G || G == VN_EXT) return G;
+    if (vn_ip_local_t(G, ip)) return G;
+    struct net_ns *T = vn_find_owner(G, ip, s2, depth - 1);  // gateway の名前空間が先へ送る
+    if (T && T != X) return T;
+    return vn_route_out_t(G, ip) ? VN_EXT : 0;
+}
+// 行き先の IP を整える: 0.0.0.0・:: は自分 (本物も自分へ繋がる)。名前空間の IP なら 0、ほかの名前空間なら 3 (*tp に表・src に
+// 送り主の IP)、外への経路・出口があれば 2 (本物の Android のソケットで出る = NAT と同じ見え方)、どれでもなければ ENETUNREACH
+static int vs_dest3(int fam, uint8_t *ip, struct net_ns **tp, uint8_t *src) {
     if (ip_any(ip)) {
         if (fam == 2 || ip_v4m(ip)) { static const uint8_t lo4[4] = { 127, 0, 0, 1 }; ip_set_v4(ip, lo4); }
         else { memset(ip, 0, 16); ip[15] = 1; }
     }
     if (vn_ip_local(ip)) return 0;
+    struct net_ns *T = vn_find_owner(g_net, ip, src, 3);
+    if (T == VN_EXT) return 2;
+    if (T) { *tp = T; return 3; }
     return vn_route_out(ip) ? 2 : -ENETUNREACH;
+}
+// 抽象名の持ち主の項目 (ほかの名前空間でも。ほかの表はロックを取らずに読む)
+static struct vn_sock *vs_peer_ent(const struct vs_un *u, uint32_t l) {
+    char ns[48]; uint32_t id;
+    if (!vs_parse(u, l, ns, &id)) return 0;
+    struct net_ns *T = vn_ns_get(ns);
+    return T ? vs_get_t(T, id) : 0;
 }
 // 外へ出るソケット: fd を本物の AF_INET・AF_INET6 の同じ形に差し替える (O_NONBLOCK・FD_CLOEXEC は引き継ぐ)。
 // IPv6 のソケットで IPv4 の行き先 (::ffff:) へも、そのまま本物の IPv6 で出る。⚠ 差し替える前の setsockopt は消える
@@ -878,7 +1112,31 @@ static int vs_handle(long nr, unsigned long long *r) {
             return 1;
         }
         if (e == 0 && v->type == 1 && (v->fl & VS_CONN)) e = -106 /* EISCONN */;
-        if (e == 0) e = vs_dest(v->family, ip);
+        struct net_ns *T = 0;
+        uint8_t xsrc[16];
+        if (e == 0) e = vs_dest3(v->family, ip, &T, xsrc);
+        if (e == 3) {  // ほかの名前空間: そこの待ち受けを探す (ロックは 1 つずつ)
+            int ty = v->type;
+            net_unlock();
+            ns_lock(&T->lock);
+            struct vn_sock *t3 = ty == 1 ? vs_listener_t(T, ip, port, 0) : vs_dgram_on_t(T, ip, port);
+            if (t3) tl = vs_mkname(&tu, T->name, t3->id);
+            ns_unlock(&T->lock);
+            net_lock();
+            v = vs_get(id);
+            e = !v ? -EBADF : (!tl && ty == 1) ? -ECONNREFUSED : 0;
+            if (e == 0 && !(v->fl & VS_BOUND)) e = vs_autobind(v, xsrc);
+            if (e == 0) { memcpy(v->rip, ip, 16); v->rport = port; v->fl |= VS_CONN; }
+            net_unlock();
+            if (e == 0 && tl) {
+                e = z2_raw_svc(SYS_connect, fd, (long)&tu, tl, 0, 0, 0);
+                if (e == -EAGAIN) e = -EINPROGRESS;
+                if (e < 0 && ty == 1) { net_lock(); struct vn_sock *w = vs_get(id); if (w) w->fl &= ~VS_CONN; net_unlock(); if (e == -ENOENT) e = -ECONNREFUSED; }
+                if (ty == 2 && e < 0) e = 0;
+            }
+            r[0] = (unsigned long long)e;
+            return 1;
+        }
         if (e == 2) {  // 外へ: 本物のソケットにして本物の connect (非同期の connect もそのまま)
             int fam = v->family, ty = v->type;
             v->used = 0;
@@ -915,7 +1173,8 @@ static int vs_handle(long nr, unsigned long long *r) {
             ip_set_v4(ip, lo4);
             uint32_t cid;
             net_lock();
-            struct vn_sock *v = vs_get(id), *c = vs_peer_id(&pu, pl, &cid) ? vs_get(cid) : 0;
+            struct vn_sock *v = vs_get(id), *c = vs_peer_ent(&pu, pl);
+            (void)cid;
             if (v) fam = v->family;
             if (c) { memcpy(ip, c->lip, 16); port = c->lport; }
             net_unlock();
@@ -939,7 +1198,8 @@ static int vs_handle(long nr, unsigned long long *r) {
         int fam = v ? v->family : 2;
         if (!v) e = -EBADF;
         else if ((v->fl & VS_LISTEN) && haspeer) {  // accept で受けた側: 自分は相手の繋いだ先・相手は相手のソケット
-            struct vn_sock *c = vs_peer_id(&pu, pl, &cid) ? vs_get(cid) : 0;
+            struct vn_sock *c = vs_peer_ent(&pu, pl);
+            (void)cid;
             if (nr == SYS_getsockname) { if (c) { memcpy(ip, c->rip, 16); port = c->rport; } else { memcpy(ip, v->lip, 16); port = v->lport; } }
             else if (c) { memcpy(ip, c->lip, 16); port = c->lport; }
             else e = -ENOTCONN;
@@ -971,7 +1231,20 @@ static int vs_handle(long nr, unsigned long long *r) {
             uint8_t ip[16], src[16]; uint16_t port = 0;
             e = vs_sa_in(sa, sl, v->family, ip, &port);
             if (e == 1) e = -EINVAL;
-            if (e == 0) e = vs_dest(v->family, ip);
+            struct net_ns *T = 0;
+            uint8_t xsrc[16];
+            if (e == 0) e = vs_dest3(v->family, ip, &T, xsrc);
+            if (e == 3) {  // ほかの名前空間の UDP
+                if (!(v->fl & VS_BOUND)) e = vs_autobind(v, xsrc); else e = 0;
+                net_unlock();
+                if (e == 0) {
+                    ns_lock(&T->lock);
+                    struct vn_sock *t3 = vs_dgram_on_t(T, ip, port);
+                    if (t3) tl = vs_mkname(&tu, T->name, t3->id);
+                    ns_unlock(&T->lock);
+                }
+                net_lock();
+            }
             if (e == 2) {  // 外へ: 本物の UDP にして本物に送る (この後の受け取りも本物)
                 int fam = v->family;
                 v->used = 0;
@@ -983,7 +1256,7 @@ static int vs_handle(long nr, unsigned long long *r) {
                 return 1;
             }
             if (e == 0 && !(v->fl & VS_BOUND)) { vs_src_for(ip, src); e = vs_autobind(v, src); }
-            struct vn_sock *t = e == 0 ? vs_dgram_on(ip, port) : 0;
+            struct vn_sock *t = e == 0 && !T ? vs_dgram_on(ip, port) : 0;
             if (t) tl = vs_mkname(&tu, g_net->name, t->id);
         }
         net_unlock();
@@ -1032,7 +1305,8 @@ static int vs_handle(long nr, unsigned long long *r) {
             net_lock();
             struct vn_sock *v = vs_get(id), *s = 0;
             if (v) fam = v->family;
-            if (v && v->type == 2) s = vs_peer_id(&pu, pl, &sid) ? vs_get(sid) : 0;
+            if (v && v->type == 2) s = vs_peer_ent(&pu, pl);
+            (void)sid;
             if (s) { memcpy(ip, s->lip, 16); port = s->lport; }
             else if (v && (v->fl & VS_CONN)) { memcpy(ip, v->rip, 16); port = v->rport; }
             net_unlock();
