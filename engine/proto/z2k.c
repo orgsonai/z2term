@@ -119,8 +119,11 @@ static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設�
 static void fz_carry_undo(void);          // exec が失敗したとき (z2fuse.h)
 static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
 static int uts_carry_out(void);           // exec の前の UTS・IPC の名前空間 (z2ns.h)
+static void netns_carry_in(void);         // net の名前空間 (z2net.h)
+static int netns_carry_out(void);
 static void uts_carry_in(void);
 static int g_uts_carry;
+static int g_net_carry;           // 起動し直し: "N" で NS_NET_FD を受け取った (§vnet・z2net.h)
 static int ipcns_carry_out(void);
 static void ipcns_carry_in(void);
 static int g_ipcns_carry;
@@ -451,6 +454,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
     if (uts_carry_out()) { reexec[9 + fl++] = 'U'; reexec[9 + fl] = 0; }  // UTS の名前空間 (§ns)
+    if (netns_carry_out()) { reexec[9 + fl++] = 'N'; reexec[9 + fl] = 0; }  // net の名前空間 (§vnet)
     if (ipcns_carry_out()) { reexec[9 + fl++] = 'I'; reexec[9 + fl] = 0; }  // IPC の名前空間 (§ns)
     if (mnt_carry_out()) {  // mount の名前空間 (§ns)。"P" = 表を共有しない (chroot・Z2ROOT_ROOTFS= の後)
         reexec[9 + fl++] = 'M';
@@ -2063,6 +2067,18 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             a[3] == (unsigned long long)(uintptr_t)h2) {
             // §dac: 元と先の親フォルダの両方に書く
             *ret = dac_retry_parent2(nr, a, h1, h2, *ret);
+            // フォルダを別の親へ動かすときは、そのフォルダ自体にも書く (中の ".." を書き換える。podman は層を展開した
+            // 一時フォルダを置き場へ rename する。alpine の層の / は 0555 のことがある)
+            unsigned long st[16];
+            unsigned int o3 = 0;
+            if (*ret == -EACCES && z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h1, (long)st, 0x100 /* AT_SYMLINK_NOFOLLOW */, 0, 0) == 0 &&
+                (((unsigned int *)st)[4] & 0170000) == 0040000 && dac_grant(h1, 0200, &o3)) {
+                *ret = dac_retry_parent2(nr, a, h1, h2, *ret);
+                if (*ret == -EACCES) *ret = z2trap_fwd6(nr, a);  // 親には足さなくてよかったとき
+                if (*ret == 0) {  // 動いた先で権限を戻す
+                    dac_undo(h2, o3);
+                } else dac_undo(h1, o3);
+            }
         }
         return 1;
     }
@@ -2435,10 +2451,12 @@ static void nl_forward(int i, const struct z2_nlmsghdr *q) {
 }
 
 // プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
+static int vnet_nl(int i, const struct z2_nlmsghdr *q);  // net の名前空間の中 (§vnet・z2net.h)
 static void nl_process(int i, unsigned long len) {
     for (unsigned long off = 0; off + 16 <= len;) {
         const struct z2_nlmsghdr *q = (const struct z2_nlmsghdr *)(g_nl_buf + off);
         if (q->len < 16 || off + q->len > len) break;
+        if (vnet_nl(i, q)) { off += NLM_ALIGN(q->len); continue; }
         switch (q->type) {
         case 18: /* RTM_GETLINK */ nl_getlink(i, q); break;
         case 30: /* RTM_GETNEIGH */ case 66: /* RTM_GETNEIGHTBL */
@@ -3353,8 +3371,8 @@ static void install_filter(const char *trap_spec) {
         if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
-    // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.278)
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x3e020000u, 1 }, { 97 /* unshare */, 0, 0x3e020000u, 1 } };
+    // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e020000u, 1 }, { 97 /* unshare */, 0, 0x7e020000u, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
@@ -3561,12 +3579,13 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
-        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; if (*p == 'X') g_pid_carry = 1; if (*p == 'Y') g_pidc_carry = 1; }
+        for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'N') g_net_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; if (*p == 'X') g_pid_carry = 1; if (*p == 'Y') g_pidc_carry = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y') g_flags[n++] = *p;  // "u"・"U"・"I"・"M"・"P"・"X"・"Y" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'N' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y') g_flags[n++] = *p;  // "u"・"U"・"N"・"I"・"M"・"P"・"X"・"Y" はこの起動だけ
         g_flags[n] = 0;
         for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
-        uts_carry_in();  // UTS・IPC・pid の名前空間 (§ns)
+        uts_carry_in();  // UTS・IPC・pid・net の名前空間 (§ns・§vnet)
+        netns_carry_in();
         ipcns_carry_in();
         pid_carry_in();
         if (g_fuse_carry) fz_carry_in();  // exec をまたいだ FUSE の fd の表

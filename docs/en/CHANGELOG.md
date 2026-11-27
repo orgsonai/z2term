@@ -2,7 +2,7 @@
 
 Changes in each version, newest first.
 
-**1.0.281 (versionCode 979)**: `z2-session new --bg` opens a new tab behind the tab on screen. When a macro or an AI opens a tab, the screen no longer switches while you are typing or pressing Esc. Without --bg the new tab comes to the front as before
+**1.0.282 (versionCode 980)**: With the "z2k (experimental)" execution engine, network namespaces can now be created (step 1 of the virtual network). Inside `unshare -n` only lo is visible, and `ip link`, `ip addr` and `ip route` can create and delete interfaces (veth, bridge, dummy), addresses and routes. The list outside is not affected. ⚠ Programs inside still share Android's network for actual traffic (separating it is the next step). Also fixed Podman stopping while moving an unpacked layer into its store (for example `podman pull docker.io/library/alpine`). No change to z2root. `z2-session new --bg` opens a new tab behind the tab on screen (when a macro or an AI opens a tab, the screen no longer switches while you type or press Esc; without it the new tab comes to the front as before) (1.0.281 was never built; its contents are included here)
 
 **1.0.280 (versionCode 978)**: With the "z2k (experimental)" execution engine, containers run with Podman no longer stop partway through setup (files under `/proc` and `/sys` that Podman hides and Android does not show, and the device restriction in `podman build`). A `crun` container with a terminal can now open its terminal. No change to z2root
 

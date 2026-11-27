@@ -25,9 +25,10 @@
 #define NS_IPC_FD 978                 // exec で引き継ぐ IPC の名前空間の alive (flock の共有ロック付き)
 #define NS_MNT_FD 979                 // exec で引き継ぐ mount の名前空間の alive (tmpfs の置き場を生かしておく)
 #define CLONE_NEWNS_ 0x00020000ul
+#define CLONE_NEWNET_ 0x40000000ul    // net 名前空間 (§vnet・z2net.h)
 #define CLONE_NEWUTS_ 0x04000000ul
 #define CLONE_NEWIPC_ 0x08000000ul
-#define NS_SUP_ (CLONE_NEWNS_ | CLONE_NEWUTS_ | CLONE_NEWIPC_)  // 受け持つ名前空間 (ns_enter で入る)
+#define NS_SUP_ (CLONE_NEWNS_ | CLONE_NEWUTS_ | CLONE_NEWIPC_ | CLONE_NEWNET_)  // 受け持つ名前空間 (ns_enter で入る)
 #define NS_SUP2_ (NS_SUP_ | 0x20000000ul /* CLONE_NEWPID */)    // pid も含めた、受け持つ名前空間
 #define CLONE_NEWUSER_ 0x10000000ul   // user 名前空間 (§userns・z2k.c。root の見せかけのときだけ受け持つ)
 #define NS_SUP3_ (NS_SUP2_ | CLONE_NEWUSER_)                       // user も含めた、受け持つ名前空間
@@ -148,6 +149,8 @@ static int uts_carry_out(void) {
     if (z2_raw_svc(SYS_fstat, NS_UTS_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_uts_ino) return 1;
     return uts_new() == 0;
 }
+
+#include "z2net.h"  // net の名前空間 (§vnet)。ns_lock の後・nl_* (z2k.c) の後
 
 // ---- IPC の名前空間 ----
 static unsigned long g_ipcns_ino;     // alive の inode 番号 (/proc/self/ns/ipc の番号)
@@ -1486,6 +1489,7 @@ static long ns_enter(unsigned long fl) {
     if ((fl & CLONE_NEWUSER_) && (e = userns_new()) < 0) return e;  // user が先 (中の capability でほかを作る。本物と同じ)
     if ((fl & CLONE_NEWNS_) && (e = mntns_new()) < 0) return e;
     if ((fl & CLONE_NEWUTS_) && (e = uts_new()) < 0) return e;
+    if ((fl & CLONE_NEWNET_) && (e = netns_new()) < 0) return e;
     if ((fl & CLONE_NEWIPC_) && (e = ipcns_new()) < 0) return e;
     return 0;
 }
@@ -1587,14 +1591,14 @@ static int ns_proc_open(const char *h, long flags, long *ret) {
 //   - 最初の (Android の) 名前空間は、印の memfd ("z2k-nsinit-<種類>") で表す。そこへ setns すると最初の名前空間に戻る
 //   - readlink /proc/<pid>/ns/<種類> も同じ実体の inode で答える (最初の名前空間は本物の決まった番号)
 // ⚠ まだ無いもの: stat の inode (net・user・cgroup・time は下のとおり、いつも最初の名前空間)
-// net・user・cgroup・time は z2k が作らない (全員が最初の名前空間)。いつも最初の名前空間の印を返し、そこへの setns は
+// user・cgroup・time は z2k が作らない (全員が最初の名前空間。net は 1.0.282 から §vnet)。いつも最初の名前空間の印を返し、そこへの setns は
 // 何もしないで成功 (crun exec は全部の種類を開いて入る。⚠ user 名前空間 (§userns) の中でも最初のものに見える)
 enum { NSK_UTS, NSK_IPC, NSK_MNT, NSK_PID, NSK_PIDC, NSK_NET, NSK_USER, NSK_CGROUP, NSK_TIME, NSK_TIMEC, NSK_N };
 static const char *const g_nsk_name[NSK_N] = { "uts", "ipc", "mnt", "pid", "pid_for_children", "net", "user", "cgroup", "time", "time_for_children" };
 static const unsigned long g_nsk_init_ino[NSK_N] = { 4026531838ul, 4026531839ul, 4026531840ul, 4026531836ul, 4026531836ul,
                                                      4026531992ul, 4026531837ul, 4026531835ul, 4026531834ul, 4026531834ul };
 static int nsk_base(int k) { return k == NSK_PIDC ? NSK_PID : k == NSK_TIMEC ? NSK_TIME : k; }  // 印・答えの名前の種類
-static int nsk_fixed(int k) { return k >= NSK_NET; }  // いつも最初の名前空間
+static int nsk_fixed(int k) { return k >= NSK_USER; }  // いつも最初の名前空間 (net は §vnet)
 static int strhas_(const char *s, const char *sub) {
     size_t n = strlen(sub);
     for (; *s; s++) if (!memcmp(s, sub, n)) return 1;
@@ -1603,6 +1607,7 @@ static int strhas_(const char *s, const char *sub) {
 // fd の指す先 (readlink の答え) が z2k の名前空間のどれか。印なら 0x10 を足す。どれでもなければ -1
 static int ns_kind_of_link(const char *l) {
     if (startswith(l, "/memfd:z2k-uts")) return NSK_UTS;
+    if (startswith(l, "/memfd:z2k-net")) return NSK_NET;
     if (startswith(l, "/memfd:z2k-nsinit-")) {
         const char *t = l + 18;
         for (int k = 0; k < NSK_N; k++) {
@@ -1651,6 +1656,7 @@ static long ns_own_fd(int k) {  // 自分の名前空間の fd (最初の名前�
     case NSK_MNT: return g_mnt_dir[0] ? NS_MNT_FD : -1;
     case NSK_PID: return g_pid.t ? NS_PID_FD : -1;
     case NSK_PIDC: return g_pidc.t ? NS_PIDC_FD : g_pid.t ? NS_PID_FD : -1;
+    case NSK_NET: return g_net ? NS_NET_FD : -1;
     }
     return -1;
 }
@@ -1659,7 +1665,7 @@ static int ns_other_path(long real, int k, char *path) {
     static const long fds[NSK_PIDC + 1] = { NS_UTS_FD, NS_IPC_FD, NS_MNT_FD, NS_PID_FD, NS_PIDC_FD };
     if (nsk_fixed(k)) return 0;
     for (int pass = 0; pass < 2; pass++) {
-        long fd = fds[k];
+        long fd = k == NSK_NET ? NS_NET_FD : fds[k];
         if (k == NSK_PIDC && pass == 1) fd = NS_PID_FD;  // 子の行き先が無ければ自分の名前空間
         else if (pass == 1) break;
         size_t o = put_str_raw(path, "/proc/");
@@ -1682,6 +1688,7 @@ static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
     unsigned long ino = g_nsk_init_ino[k];
     if (real == 0) {
         if (k == NSK_UTS && g_uts) ino = g_uts_ino;
+        else if (k == NSK_NET && g_net) ino = g_net_ino;
         else if (k == NSK_IPC && g_ipcns_dir[0]) ino = g_ipcns_ino;
         else if (k == NSK_MNT && g_mnt_dir[0]) ino = g_mnt_ino;
         else if (k == NSK_PID && g_pid.t) ino = g_pid.ino;
@@ -1739,7 +1746,12 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
 // 種類 k の名前空間に入る (fd はその実体。init なら最初の名前空間へ)。0 か負の errno
 static long ns_join(int k, long fd, int init) {
     long e = 0;
-    if (nsk_fixed(k)) return init ? 0 : -EINVAL;  // net・user・cgroup・time: 最初の名前空間のまま
+    if (nsk_fixed(k)) return init ? 0 : -EINVAL;  // user・cgroup・time: 最初の名前空間のまま
+    if (k == NSK_NET) {  // §vnet
+        if (init) { netns_leave(); return 0; }
+        if (fd != NS_NET_FD && (e = z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0)) < 0) return e;
+        return netns_map(NS_NET_FD) < 0 ? -EINVAL : 0;
+    }
     switch (k) {
     case NSK_UTS:
         if (init) {
@@ -1817,8 +1829,8 @@ static long ns_setns_pidfd(long fd, unsigned long flags) {
     if (real <= 0) return -ESRCH;
     if (!ns_priv()) return -EPERM;
     if (real == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return 0;  // 自分の名前空間 = 今のまま
-    static const int order[4] = { NSK_IPC, NSK_UTS, NSK_PID, NSK_MNT };  // mount は最後 (作業フォルダが変わる)
-    for (int i = 0; i < 4; i++) {
+    static const int order[5] = { NSK_IPC, NSK_UTS, NSK_NET, NSK_PID, NSK_MNT };  // mount は最後 (作業フォルダが変わる)
+    for (int i = 0; i < 5; i++) {
         int k = order[i];
         if (!(flags & g_nsk_bit[k])) continue;
         char path[64];
@@ -1827,7 +1839,7 @@ static long ns_setns_pidfd(long fd, unsigned long flags) {
             long nf = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path, O_RDWR | O_CLOEXEC, 0, 0, 0);
             if (nf < 0) return nf;
             e = ns_join(k, nf, 0);
-            if (nf != NS_UTS_FD && nf != NS_IPC_FD && nf != NS_MNT_FD && nf != NS_PIDC_FD) z2_raw_svc(SYS_close, nf, 0, 0, 0, 0, 0);
+            if (nf != NS_UTS_FD && nf != NS_IPC_FD && nf != NS_MNT_FD && nf != NS_PIDC_FD && nf != NS_NET_FD) z2_raw_svc(SYS_close, nf, 0, 0, 0, 0, 0);
         } else e = ns_join(k, -1, 1);
         if (e < 0) return e;
     }
