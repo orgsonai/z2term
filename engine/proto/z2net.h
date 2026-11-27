@@ -529,8 +529,11 @@ static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
         if (k && kl) { size_t l = kl > 15 ? 15 : kl; memcpy(kind, k, l); kind[l] = 0; if (l && !kind[l - 1]) {} }
         data = vn_attr(li, vl, 2 /* IFLA_INFO_DATA */, &dl);
     }
+    // NLM_F_CREATE・NLM_F_EXCL は RTM_NEWLINK だけのもの。RTM_SETLINK は見ない (本物と同じ。netavark は
+    // lo を上げる SETLINK にも CREATE|EXCL を付けてくる)。無ければ ENODEV
+    int newlink = q->type == 16;
     if (!f) {
-        if (!(q->flags & 0x400 /* NLM_F_CREATE */)) return -19;
+        if (!newlink || !(q->flags & 0x400 /* NLM_F_CREATE */)) return -19;
         if (!kind[0]) return -95;
         if (!streq(kind, "veth") && !streq(kind, "bridge") && !streq(kind, "dummy")) return -95;  // ⚠ ほかの種類はまだ
         char nm[16];
@@ -566,7 +569,7 @@ static int vn_setlink(const struct z2_nlmsghdr *q, int del) {
             }
         }
         if (streq(kind, "dummy")) f->flags = 0x80 /* NOARP */ | 0x2;
-    } else if ((q->flags & 0x400) && (q->flags & 0x200 /* NLM_F_EXCL */)) return -17;
+    } else if (newlink && (q->flags & 0x400) && (q->flags & 0x200 /* NLM_F_EXCL */)) return -17;
     char tn[48];
     long te = vn_ns_target(at, al, tn);
     if (te < 0) return (int)te;

@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.296（versionCode 994）**: 実行エンジン「z2k（試作）」の仮想ネットワークで、インターフェースの設定を変える netlink の要求（RTM_SETLINK）に「作る」「既にあれば断る」の印が付いていると、「File exists」で断っていたのを直しました（本物と同じく、この 2 つの印は新しく作る要求でだけ見ます）。Podman の `--network bridge` が、コンテナの lo を上げる所で `Netlink error: File exists` で止まっていました。z2root には変更はありません
+
 **1.0.295（versionCode 993）**: 実行エンジン「z2k（試作）」で、mount で重ねた先のファイルやフォルダを消す・名前を変えると、本物と同じく「Device or resource busy」で断るようにしました（umount の後は消せます）。これまでは消せてしまい、Podman が取っておいたネットワークの名前空間のファイルが消えて、`--network bridge` が `netavark … invalid namespace path` で止まっていました。アプリが起動時に重ねている `~/.cache` などは、これまでどおり消せます。z2root には変更はありません
 
 **1.0.294（versionCode 992）**: `z2-session send` で文字を入れたとき、送り先のタブへ画面が切り替わっていたのを直しました（`z2-session group send` と同じく、表示中のタブはそのままです）。`z2-session new --bg` で裏に開いたタブへ送ると、そこで前に出てしまっていました。共有シートから受け取った文字は、これまでどおり入れたタブを表示します
