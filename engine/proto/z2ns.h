@@ -1453,7 +1453,10 @@ static int pid_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)(e > 0 ? pid_v_of((int)e) : e);
         return 1;
     }
-    case 29: {  // ioctl: TIOCGPGRP・TIOCSPGRP・TIOCGSID (フィルタでこれだけ)
+    case 29: {  // ioctl: TIOCGPGRP・TIOCSPGRP・TIOCGSID (pid_filter が捕まえるもの)
+        // ほかのフィルタも ioctl を捕まえる (§vnet の SIOC*IF*・termios2)。それは後ろの処理へ渡す
+        uint32_t req = (uint32_t)r[1];
+        if (req != 0x540f && req != 0x5410 && req != 0x5429) return 0;
         int x = 0;
         if (!r[2]) { r[0] = (unsigned long long)-EFAULT; return 1; }
         if (r[1] == 0x5410) {
