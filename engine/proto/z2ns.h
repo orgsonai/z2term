@@ -60,8 +60,27 @@ static int ns_owner_dead(int tid) {
     for (char *s = b; *s; s++) if (*s == ')') q = s;  // 名前に ) が入っても最後の ) の後
     return q && q[1] == ' ' && (q[2] == 'Z' || q[2] == 'X');
 }
+// ⚠ 鍵を持っている間はシグナルを止める (1.0.304)。処理役の中で鍵を持っている間にシグナル (SIGCHLD など) が割り込み、
+// プログラムのシグナルの処理が出した syscall が捕まると、入れ子の処理役が同じ鍵を取りに行き、自分を待ち続けていた
+// (bash・conmon が sched_yield を回り続け、鍵の値は自分の tid)。処理役の中全体では止めない (代わりに呼んだ read などが
+// Ctrl-C で抜けなくなる)。入れ子は一番外の分のマスクを覚えて、最後に外すときに戻す (スレッドごと)
+#define NS_LKM_MAX 64
+static struct { int tid, depth; unsigned long mask; } g_lkm[NS_LKM_MAX];
+static int ns_lkm_slot(int tid, int add) {  // シグナルを止めてから呼ぶ (割り込まれない)
+    int fr = -1;
+    for (int i = 0; i < NS_LKM_MAX; i++) {
+        if (g_lkm[i].tid == tid) return i;
+        if (!g_lkm[i].tid && fr < 0) fr = i;
+    }
+    if (add && fr >= 0) { g_lkm[fr].tid = tid; g_lkm[fr].depth = 0; return fr; }
+    return -1;
+}
 static void ns_lock(int *l) {
     int me = (int)z2_raw_svc(178 /* gettid */, 0, 0, 0, 0, 0, 0);
+    unsigned long all = ~0ul, old = 0;
+    z2_raw_svc(135 /* rt_sigprocmask */, 0 /* SIG_BLOCK */, (long)&all, (long)&old, 8, 0, 0);
+    int si = ns_lkm_slot(me, 1);
+    if (si >= 0) { if (g_lkm[si].depth++ == 0) g_lkm[si].mask = old; }
     for (unsigned k = 1;; k++) {
         int c = 0;
         if (__atomic_compare_exchange_n(l, &c, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
@@ -70,7 +89,17 @@ static void ns_lock(int *l) {
         z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0);
     }
 }
-static void ns_unlock(int *l) { __atomic_store_n(l, 0, __ATOMIC_RELEASE); }
+static void ns_unlock(int *l) {
+    __atomic_store_n(l, 0, __ATOMIC_RELEASE);
+    int me = (int)z2_raw_svc(178 /* gettid */, 0, 0, 0, 0, 0, 0);
+    int si = ns_lkm_slot(me, 0);
+    if (si < 0 || g_lkm[si].depth <= 0) return;  // (表が溢れていたら止めたまま: 処理役から戻るときに元のマスクに戻る)
+    if (--g_lkm[si].depth == 0) {
+        unsigned long m = g_lkm[si].mask;
+        g_lkm[si].tid = 0;
+        z2_raw_svc(135 /* rt_sigprocmask */, 2 /* SIG_SETMASK */, (long)&m, 0, 8, 0, 0);
+    }
+}
 
 struct uts_ns { unsigned long magic; int lock; int pad; char host[65]; char dom[65]; };
 static struct uts_ns *g_uts;          // 0 = 最初の (Android の) 名前空間

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.304 (versionCode 1003)**: With the "z2k (experimental)" execution engine, a program could hang (spinning on the CPU) depending on the moment a signal arrived; this is fixed. In the Podman tests a shell or conmon occasionally hung after `podman exec` and similar. No changes to z2root
+
 **1.0.303 (versionCode 1002)**: With the "z2k (experimental)" execution engine, a Podman container on `--network bridge` can now reach services listening on the host (at the bridge address such as 10.88.0.1; the host sees the connection come from 127.0.0.1). No changes to z2root
 
 **1.0.302 (versionCode 1001)**: With the "z2k (experimental)" execution engine, a cross-process lock that is meant to be recoverable when its owner ends (a robust mutex) can now be taken after a process ended while holding it (Android does not let apps use the kernel mechanism for this). This is why Podman sometimes hung for good (once one hung, later Podman commands hung too). No changes to z2root
