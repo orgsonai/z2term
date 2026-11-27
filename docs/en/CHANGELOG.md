@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.309 (versionCode 1008)**: With the "z2k (experimental)" execution engine, a host listening over TCP on a Podman network's gateway IP (such as 172.30.99.1) can now be reached from containers (1.0.307 covered only UDP). A connection from a container could also show its peer address as 0.0.0.0; this is fixed. No changes to z2root
+
 **1.0.308 (versionCode 1007)**: With the "z2k (experimental)" execution engine, connecting from a Podman `--network bridge` container to the host (such as 10.88.0.1) occasionally timed out; this is fixed (it happened when many things were attached to the same bridge). No changes to z2root
 
 **1.0.307 (versionCode 1006)**: With the "z2k (experimental)" execution engine, a Podman network with DNS (one made with `podman network create`) can now resolve container names and internet names. The network pieces (bridges) Podman created no longer stay behind after containers stop. No changes to z2root

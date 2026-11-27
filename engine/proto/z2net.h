@@ -1335,6 +1335,16 @@ static struct vn_sock *vs_peer_ent(const struct vs_un *u, uint32_t l) {
     struct net_ns *T = vn_ns_get(ns);
     return T ? vs_get_t(T, id) : 0;
 }
+// 相手 (抽象名 u) が 0.0.0.0 に bind していた (busybox の nc・nslookup は先に 0.0.0.0:0 へ bind する) ときの相手の IP: 本物と
+// 同じく、相手の名前空間からこちらの IP (me) への経路で決まる送り主の IP にする (1.0.307 は UDP の受け取りだけ・1.0.309 で accept と getpeername も)
+static void vs_fix_any_src(const struct vs_un *u, uint32_t l, const uint8_t *me, uint8_t *ip) {
+    char sns[48]; uint32_t sid;
+    if (!ip_any(ip) || !me || ip_any(me) || !vs_parse(u, l, sns, &sid)) return;
+    struct net_ns *S = vn_ns_get(sns);
+    uint8_t src[16];
+    if (S == g_net) memcpy(ip, me, 16);
+    else if (S) { struct net_ns *O = vn_find_owner(S, me, src, 3); if (O && O != VN_EXT) memcpy(ip, src, 16); }
+}
 // 外へ出るソケット: fd を本物の AF_INET・AF_INET6 の同じ形に差し替える (O_NONBLOCK・FD_CLOEXEC は引き継ぐ)。
 // IPv6 のソケットで IPv4 の行き先 (::ffff:) へも、そのまま本物の IPv6 で出る。⚠ 差し替える前の setsockopt は消える
 static long vs_go_real(long fd, int family, int type) {
@@ -1437,8 +1447,19 @@ static int vs_handle(long nr, unsigned long long *r);
 // そこで待つものがあれば表のソケットへ (vs_host_sock)、無ければ今までどおり本物の 127.0.0.1 へ (vs_dest3 の 4)。
 // 差し替えたソケットの送受信・名前は、そのソケットのときだけ host の表を今の表にして vs_handle が受ける (g_vhost_vs)。
 // ⚠ その間 g_net はプロセスで 1 つなので、同時にほかのスレッドが受ける syscall も host の表を見る (表のソケットでなければ素通り)。
-//   listen・accept は捕まえていない (TCP の待ち受けは表に載らず、中からの TCP は本物の 127.0.0.1 へ)
+//   TCP を bind したときは listen・accept・accept4 のフィルタを全部のスレッドへ足す (1.0.309・TSYNC。tokio は別のスレッドで accept し、
+//   AF_UNIX の相手の名前を渡すと Rust は受けられない)。足せなければ (合わせられないスレッド) 今までどおり本物の 127.0.0.1 へ
 static int g_vhost_vs;  // このプロセスは host の表のソケットを持つ (fork で写る・exec で消える)
+static int g_vhost_tcpf;  // 上の listen・accept のフィルタを入れた (fork で写る。exec の後は入れ直す: フィルタは残るが受けても害は無い)
+static int vnet_host_tcp_filter(void) {
+    if (g_vhost_tcpf) return 0;
+    static const int nrs[] = { 201 /* listen */, 202 /* accept */, 242 /* accept4 */ };
+    z2trap_tsync = 1;
+    int e = z2trap_install_filter(nrs, 3, Z2K_TAG);
+    z2trap_tsync = 0;
+    if (e == 0) g_vhost_tcpf = 1;
+    return e;
+}
 static int vn_ip_hostaddr(struct net_ns *N, const uint8_t *ip) {  // 表のインターフェースのアドレスそのもの (0.0.0.0・127.x は違う)
     if (ip_any(ip) || ip_loop(ip)) return 0;
     for (int k = 0; k < VN_MAXADDR; k++) {
@@ -1471,6 +1492,7 @@ static int vnet_host_bind(unsigned long long *r) {
     if (z2_raw_svc(SYS_getsockopt, fd, 1 /* SOL_SOCKET */, 3 /* SO_TYPE */, (long)&type, (long)&tl, 0) < 0 ||
         z2_raw_svc(SYS_getsockopt, fd, 1, 39 /* SO_DOMAIN */, (long)&dom, (long)&dl, 0) < 0) return 0;
     if ((type != 1 && type != 2) || (dom != 2 && dom != 10)) return 0;
+    if (type == 1 && vnet_host_tcp_filter() != 0) return 0;  // TCP は listen・accept を受けられるときだけ (上の ⚠)
     long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), fdf = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
     g_net = H;
     long s2 = vs_mksock(dom, type, (fl > 0 && (fl & 04000)) ? 04000 : 0);
@@ -1486,7 +1508,7 @@ static int vnet_host_vs(long nr, unsigned long long *r) {
     if (g_net || !g_vhost_vs) return 0;
     switch (nr) {
     case SYS_bind: case SYS_connect: case SYS_getsockname: case SYS_getpeername: case SYS_sendto: case SYS_recvfrom:
-    case SYS_sendmsg: case SYS_recvmsg: case 208: case 209: break;
+    case SYS_sendmsg: case SYS_recvmsg: case 208: case 209: case 201: case 202: case 242: break;
     default: return 0;
     }
     struct net_ns *H = vn_host(0);
@@ -1644,7 +1666,7 @@ static int vs_handle(long nr, unsigned long long *r) {
             struct vn_sock *v = vs_get(id), *c = vs_peer_ent(&pu, pl);
             (void)cid;
             if (v) fam = v->family;
-            if (c) { memcpy(ip, c->lip, 16); port = c->lport; }
+            if (c) { memcpy(ip, c->lip, 16); port = c->lport; vs_fix_any_src(&pu, pl, c->rip, ip); }
             net_unlock();
             uint32_t *ul = (uint32_t *)r[2];
             *ul = vs_sa_out((unsigned char *)r[1], *ul, fam, ip, port);
@@ -1669,7 +1691,7 @@ static int vs_handle(long nr, unsigned long long *r) {
             struct vn_sock *c = vs_peer_ent(&pu, pl);
             (void)cid;
             if (nr == SYS_getsockname) { if (c) { memcpy(ip, c->rip, 16); port = c->rport; } else { memcpy(ip, v->lip, 16); port = v->lport; } }
-            else if (c) { memcpy(ip, c->lip, 16); port = c->lport; }
+            else if (c) { memcpy(ip, c->lip, 16); port = c->lport; vs_fix_any_src(&pu, pl, c->rip, ip); }
             else e = -ENOTCONN;
         } else if (nr == SYS_getsockname) {
             if (v->fl & VS_BOUND) { memcpy(ip, v->lip, 16); port = v->lport; }
@@ -1785,15 +1807,7 @@ static int vs_handle(long nr, unsigned long long *r) {
             (void)sid;
             if (s) {
                 memcpy(ip, s->lip, 16); port = s->lport;
-                // 送り主が 0.0.0.0 に bind していた (busybox の nc -u など): 本物と同じく、送り主の名前空間から
-                // こちらの IP への経路で決まる送り主の IP にする (nslookup は答えの送り主が問い合わせ先と同じか確かめる)
-                char sns[48]; uint32_t sid2;
-                if (ip_any(ip) && v && !ip_any(v->lip) && vs_parse(&pu, pl, sns, &sid2)) {
-                    struct net_ns *S = vn_ns_get(sns);
-                    uint8_t src[16];
-                    if (S == g_net) memcpy(ip, v->lip, 16);
-                    else if (S) { struct net_ns *O = vn_find_owner(S, v->lip, src, 3); if (O && O != VN_EXT) memcpy(ip, src, 16); }
-                }
+                vs_fix_any_src(&pu, pl, v ? v->lip : 0, ip);  // nslookup は答えの送り主が問い合わせ先と同じか確かめる
             }
             else if (v && (v->fl & VS_CONN)) { memcpy(ip, v->rip, 16); port = v->rport; }
             net_unlock();

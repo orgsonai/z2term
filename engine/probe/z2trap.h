@@ -54,6 +54,7 @@ __asm__(
 //   試作を z2root の上で確かめるとき、exec のたびに z2root が挟む自前ローダー (libz2root.so) の
 //   syscall を通すために使う。本番の新エンジンは z2root の上では動かないので使わない。
 // 成功 0 / 失敗 -1 (errno はそのまま)。
+static int z2trap_tsync;  // 1 の間は z2trap_install_filter2 を全部のスレッドへ入れる
 static inline int z2trap_install_filter2(const int *nrs, int count, unsigned tag,
                                          uintptr_t extra_lo, uintptr_t extra_hi) {
     if (count < 0 || count > Z2TRAP_MAX_NRS) return -1;
@@ -100,6 +101,10 @@ static inline int z2trap_install_filter2(const int *nrs, int count, unsigned tag
 
     struct sock_fprog fprog = { .len = (unsigned short)p, .filter = prog };
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    if (z2trap_tsync) {  // プロセスの全部のスレッドに (SECCOMP_FILTER_FLAG_TSYNC)。合わせられないスレッドがあれば -1
+        long e = z2_raw_svc(277 /* seccomp */, 1 /* SECCOMP_SET_MODE_FILTER */, 1 /* TSYNC */, (long)(uintptr_t)&fprog, 0, 0, 0);
+        return e == 0 ? 0 : -1;
+    }
     if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fprog, 0, 0) != 0) return -1;
     return 0;
 }
