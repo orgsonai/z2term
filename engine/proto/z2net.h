@@ -581,7 +581,8 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
 // bind・listen は IP:port を表に書くだけ。connect は表で相手の待ち受けを探し、その抽象名へ本物の connect をする
 // (データは本物の AF_UNIX を通る = 速く、poll・epoll・fork もそのまま)。UDP は相手の抽象名へ sendto し、受けた側は
 // 送り主の抽象名から IP:port に戻す。表の項目が生きているかは、同じ抽象名へ bind できるかで確かめる (副作用が無い)
-// ⚠ まだ: 名前空間の外へは出られない (ENETUNREACH。N3)・ping (ICMP)・RAW・マルチキャスト・ブロードキャスト・
+// 名前空間の外の IP へは、外への経路 (ip route add default …) があれば本物の Android のソケットに差し替えて出る (NAT と同じ見え方)。
+// ⚠ まだ: ほかの名前空間の IP へ veth・bridge を通って (N3)・ping (ICMP)・RAW・マルチキャスト・ブロードキャスト・
 //   非同期の connect は相手が待ち受けていればすぐ繋がる (EINPROGRESS にはならない)
 struct vs_un { uint16_t family; char path[108]; };
 static uint32_t vs_mkname(struct vs_un *u, const char *nsname, uint32_t id) {
@@ -747,13 +748,42 @@ static struct vn_sock *vs_dgram_on(const uint8_t *ip, uint16_t port) {
     }
     return 0;
 }
-// 行き先の IP を整える: 0.0.0.0・:: は自分 (本物も自分へ繋がる)。名前空間の IP でなければ ENETUNREACH (⚠ 外は N3)
+// 足した経路のうち ip に当たるもの (既定の経路も) があるか。動いているインターフェースのものだけ
+static int vn_route_out(const uint8_t *ip) {
+    int v4 = ip_v4m(ip);
+    for (int k = 0; k < VN_MAXRT; k++) {
+        const struct vn_rt *r = &g_net->rts[k];
+        if (!r->used || (r->family == 2) != v4 || (r->type != 1 && r->type != 0)) continue;
+        const struct vn_if *f = r->oif ? vn_if_by_idx(r->oif) : 0;
+        if (r->oif && (!f || !vn_running(f))) continue;
+        const uint8_t *d = v4 ? ip + 12 : ip;
+        int ok = 1;
+        for (int b = 0; b < r->dst_len && ok; b++) if (((r->dst[b / 8] ^ d[b / 8]) >> (7 - b % 8)) & 1) ok = 0;
+        if (ok) return 1;
+    }
+    return 0;
+}
+// 行き先の IP を整える: 0.0.0.0・:: は自分 (本物も自分へ繋がる)。名前空間の IP なら 0、外への経路があれば 2 (本物の
+// Android のソケットで出る = NAT と同じ見え方)、どちらでもなければ ENETUNREACH
+// ⚠ ほかの名前空間の IP (veth の向こう) は、まだ外への経路と同じ扱い (N3)
 static int vs_dest(int fam, uint8_t *ip) {
     if (ip_any(ip)) {
         if (fam == 2 || ip_v4m(ip)) { static const uint8_t lo4[4] = { 127, 0, 0, 1 }; ip_set_v4(ip, lo4); }
         else { memset(ip, 0, 16); ip[15] = 1; }
     }
-    return vn_ip_local(ip) ? 0 : -ENETUNREACH;
+    if (vn_ip_local(ip)) return 0;
+    return vn_route_out(ip) ? 2 : -ENETUNREACH;
+}
+// 外へ出るソケット: fd を本物の AF_INET・AF_INET6 の同じ形に差し替える (O_NONBLOCK・FD_CLOEXEC は引き継ぐ)。
+// IPv6 のソケットで IPv4 の行き先 (::ffff:) へも、そのまま本物の IPv6 で出る。⚠ 差し替える前の setsockopt は消える
+static long vs_go_real(long fd, int family, int type) {
+    long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), fdf = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
+    long s = z2_raw_svc(SYS_socket, family, type | 02000000, 0, 0, 0, 0);
+    if (s < 0) return s;
+    if (fl >= 0 && (fl & 04000)) z2_raw_svc(SYS_fcntl, s, 4 /* F_SETFL */, 04000, 0, 0, 0);
+    long e = z2_raw_svc(SYS_dup3, s, fd, (fdf >= 0 && (fdf & 1)) ? 02000000 : 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, s, 0, 0, 0, 0, 0);
+    return e < 0 ? e : 0;
 }
 static void vs_src_for(const uint8_t *dst, uint8_t *src) {  // 送り主の IP: 自分へなので行き先と同じ
     memcpy(src, dst, 16);
@@ -849,6 +879,14 @@ static int vs_handle(long nr, unsigned long long *r) {
         }
         if (e == 0 && v->type == 1 && (v->fl & VS_CONN)) e = -106 /* EISCONN */;
         if (e == 0) e = vs_dest(v->family, ip);
+        if (e == 2) {  // 外へ: 本物のソケットにして本物の connect (非同期の connect もそのまま)
+            int fam = v->family, ty = v->type;
+            v->used = 0;
+            net_unlock();
+            long ge = vs_go_real(fd, fam, ty);
+            r[0] = (unsigned long long)(ge < 0 ? ge : z2_raw_svc(SYS_connect, fd, (long)r[1], (long)r[2], 0, 0, 0));
+            return 1;
+        }
         struct vn_sock *t = 0;
         if (e == 0) {
             t = v->type == 1 ? vs_listener(ip, port, v->family) : vs_dgram_on(ip, port);
@@ -934,6 +972,16 @@ static int vs_handle(long nr, unsigned long long *r) {
             e = vs_sa_in(sa, sl, v->family, ip, &port);
             if (e == 1) e = -EINVAL;
             if (e == 0) e = vs_dest(v->family, ip);
+            if (e == 2) {  // 外へ: 本物の UDP にして本物に送る (この後の受け取りも本物)
+                int fam = v->family;
+                v->used = 0;
+                net_unlock();
+                long ge = vs_go_real(fd, fam, 2);
+                r[0] = (unsigned long long)(ge < 0 ? ge : nr == SYS_sendto
+                    ? z2_raw_svc(SYS_sendto, fd, (long)r[1], (long)r[2], (long)(int)r[3], (long)r[4], (long)r[5])
+                    : z2_raw_svc(SYS_sendmsg, fd, (long)r[1], (long)(int)r[2], 0, 0, 0));
+                return 1;
+            }
             if (e == 0 && !(v->fl & VS_BOUND)) { vs_src_for(ip, src); e = vs_autobind(v, src); }
             struct vn_sock *t = e == 0 ? vs_dgram_on(ip, port) : 0;
             if (t) tl = vs_mkname(&tu, g_net->name, t->id);
