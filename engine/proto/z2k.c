@@ -1884,9 +1884,15 @@ static const struct { const char *p; unsigned int mode; } g_procdeny[] = {
 static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
     int k = -1;
     for (unsigned i = 0; i < sizeof(g_devt) / sizeof(g_devt[0]); i++) if (streq(host, g_devt[i].p)) k = (int)i;
-    if (k < 0 && buf) {
-        for (unsigned i = 0; i < sizeof(g_procdeny) / sizeof(g_procdeny[0]); i++) {
-            if (!streq(host, g_procdeny[i].p)) continue;
+    if (k < 0 && buf && ((startswith(host, "/proc/") && host[6] && (host[6] < '0' || host[6] > '9')) || startswith(host, "/sys/"))) {
+        // 表に無い /proc の中のもの (podman の maskedPaths は /proc/interrupts なども並べる): 断られるのが在る印。
+        // フォルダとして開ければフォルダ (0555)、でなければ読むだけの普通のファイル (0444)
+        unsigned int mode = 0100444;
+        for (unsigned i = 0; i < sizeof(g_procdeny) / sizeof(g_procdeny[0]); i++) if (streq(host, g_procdeny[i].p)) mode = g_procdeny[i].mode;
+        long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+        if (dfd >= 0) { z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0); mode = 040555; }
+        else if (dfd == -ENOENT) return -EACCES;
+        {
             // ひな形は stat できる /proc のファイル (端末によって /proc/version なども断られる)。どれも駄目なら一から
             static const char *const tpl[] = { "/proc/cpuinfo", "/proc/meminfo", "/proc/self/stat" };
             long e = -1;
@@ -1900,8 +1906,8 @@ static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
                 if (nr == SYS_statx) { *(unsigned int *)buf = 0x7ff; *(unsigned int *)(buf + 4) = 1024; *(unsigned int *)(buf + 16) = 1; }
                 else { ((unsigned int *)buf)[5] = 1; ((int *)buf)[14] = 1024; }  // st_nlink・st_blksize
             }
-            if (nr == SYS_statx) *(unsigned short *)(buf + 28) = (unsigned short)g_procdeny[i].mode;
-            else ((unsigned int *)buf)[4] = g_procdeny[i].mode;
+            if (nr == SYS_statx) *(unsigned short *)(buf + 28) = (unsigned short)mode;
+            else ((unsigned int *)buf)[4] = mode;
             return 0;
         }
     }
@@ -2154,8 +2160,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
         if (*ret == -EACCES && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1 &&
-            (startswith(h1, "/dev/") || startswith(h1, "/proc/")))  // stat を断られる装置・/proc のファイル (上の dev_fake_stat)
+            (startswith(h1, "/dev/") || startswith(h1, "/proc/") || startswith(h1, "/sys/")))  // stat を断られる装置・/proc・/sys のもの (上の dev_fake_stat)
             *ret = dev_fake_stat(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
+        if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1 && streq(h1, "/dev/pts/ptmx"))
+            // アプリは /dev/pts/ptmx を開けない (コンテナの /dev/ptmx は pts/ptmx へのリンク)。同じ働きの /dev/ptmx で
+            *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/ptmx", (long)a[2], (long)a[3], 0, 0);
         if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1 && streq(h1, "/dev/full"))
             // アプリは /dev/full を開けない。/dev/zero で代わりにする (読むと 0 が続くのは同じ。書き込みは ENOSPC にならず成功する)
             *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/zero", (long)a[2], (long)a[3], 0, 0);
@@ -3000,6 +3009,17 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if ((nr == 40 && (fz_mount(r) || mnt_mount(r))) || (nr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
+    if (nr == 280 /* bpf */ && g_fakeroot) {
+        // cgroup の装置の制限 (BPF_PROG_TYPE_CGROUP_DEVICE。crun は cgroup を使うとき作る)。cgroup は §cg の見せかけで
+        // 制限は効かないので、読み込み・取り付けは受けたことにする (下のフィルタで捕まえる番号だけ来る)
+        long cmd = (long)r[0];
+        if (cmd == 5 /* BPF_PROG_LOAD */) r[0] = (unsigned long long)z2_raw_svc(279 /* memfd_create */, (long)"z2k-bpf", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+        else if (cmd == 16 /* BPF_PROG_QUERY */) {
+            if (r[1] && r[2] >= 28) *(uint32_t *)((char *)r[1] + 24) = 0;  // query.prog_cnt (u32 が 4 つ・u64 の prog_ids の後)
+            r[0] = r[1] ? 0 : (unsigned long long)-EFAULT;
+        } else r[0] = 0;  // BPF_OBJ_PIN・BPF_PROG_ATTACH・BPF_PROG_DETACH
+        return;
+    }
     if (ns_handle(nr, r)) return;  // 名前空間 (§ns)
     switch (nr) {
     case SYS_socket:  // 監査のソケット: Android は EACCES で断るが、PAM・sudo は「監査がカーネルに無い」
@@ -3306,6 +3326,10 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? 7 : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
+    if (g_fakeroot) {  // bpf の cgroup の装置の制限の操作だけ (crun が cgroup を使うとき。上の処理役の bpf)
+        static const uint32_t bpfc[] = { 5 /* PROG_LOAD */, 6 /* OBJ_PIN */, 8 /* PROG_ATTACH */, 9 /* PROG_DETACH */, 16 /* PROG_QUERY */ };
+        if (z2trap_install_argtrap(280, 0, bpfc, 5, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);
+    }
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
     static const int nlnrs[] = { SYS_sendto, SYS_sendmsg, SYS_recvfrom, SYS_recvmsg, SYS_getsockname, SYS_getpeername,
