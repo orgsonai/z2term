@@ -2980,6 +2980,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     long nr = si->si_syscall, ret;
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
+    // getdents64 は pid の名前空間 (/proc の一覧) と FUSE の両方が捕まえる。FUSE の fd ならそちらが先 (§fuse)
+    if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }

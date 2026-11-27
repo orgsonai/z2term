@@ -1041,10 +1041,11 @@ static void vs_src_for(const uint8_t *dst, uint8_t *src) {  // 送り主の IP: 
 
 // 名前空間の中のインターフェースの ioctl (struct ifreq: 名前 16 バイト + 中身)。本物に送ると Android の表を見て、
 // SIOCS* は断られる (EPERM)。z2k の表から答える。受け持ったら 1 (r[0] に答え)
-#define VN_IOCTL_N 8
+#define VN_IOCTL_N 9
 static const uint32_t vn_ioctl_reqs[VN_IOCTL_N] = {
     0x8910 /* SIOCGIFNAME */, 0x8913 /* SIOCGIFFLAGS */, 0x8914 /* SIOCSIFFLAGS */, 0x8915 /* SIOCGIFADDR */,
     0x8921 /* SIOCGIFMTU */, 0x8922 /* SIOCSIFMTU */, 0x8927 /* SIOCGIFHWADDR */, 0x8933 /* SIOCGIFINDEX */,
+    0x8942 /* SIOCGIFTXQLEN */,
 };
 static int vn_ioctl(unsigned long long *r) {
     uint32_t req = (uint32_t)r[1];
@@ -1093,6 +1094,7 @@ static int vn_ioctl(unsigned long long *r) {
     }
     case 0x8927: memset(ifr + 16, 0, 16); *(uint16_t *)(ifr + 16) = f->type; memcpy(ifr + 18, f->mac, 6); break;
     case 0x8933: *(int32_t *)(ifr + 16) = f->idx; break;
+    case 0x8942: *(int32_t *)(ifr + 16) = 1000; break;  // netlink の IFLA_TXQLEN と同じ (busybox の ip link が読む)
     }
     net_unlock();
     r[0] = (unsigned long long)e;
