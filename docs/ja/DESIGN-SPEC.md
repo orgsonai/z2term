@@ -736,7 +736,7 @@ z2-when wifi:disconnect run 'z2-server stop sshd'
 
 **入れ先の指定**（`resolveSession`）は **番号（1 始まり）→ id → タブ名** の順。`list` の 1 列目をそのまま使えるのが実用上いちばん楽なので番号を第一に扱う。タブ名は完全一致を優先し、前方一致は**1 件に絞れるときだけ**採用する（複数に当たる指定で「たまたま先頭のタブ」に文字が入る事故を作らない）。
 
-**実装**: 文字を入れる終端は B1 で切り出した `SessionManager.insertText`（bracketed paste 対応）。A1 側は動詞を足すだけで済んでいる。タブの生成・破棄・バッファ読み出しは `runOnMainSync` で Main に寄せる（描画側と同じ前提に乗せる）。
+**実装**: 文字を入れる終端は `TerminalSession.pasteText`（bracketed paste 対応）。`send` は `group send` と同じく**表示するタブを変えない**（1.0.294）。B1 の `SessionManager.insertText` は入れ先へ切り替える（共有の受け取りで、どこに入ったか分からなくしないため）ので通さない。通していた 1.0.293 までは、`new --bg` で裏に開いたタブへ `send` すると前に出ていた。タブの生成・破棄・バッファ読み出しは `runOnMainSync` で Main に寄せる（描画側と同じ前提に乗せる）。
 
 **キーを送るのは別の動詞にする**（`key`、0.8.311）。⚠ `send` は `pasteText` を通るので
 **bracketed paste（`ESC[200~ … ESC[201~`）で囲まれる**。シェルはそれを「^C という文字が

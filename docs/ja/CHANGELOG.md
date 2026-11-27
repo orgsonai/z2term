@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.294（versionCode 992）**: `z2-session send` で文字を入れたとき、送り先のタブへ画面が切り替わっていたのを直しました（`z2-session group send` と同じく、表示中のタブはそのままです）。`z2-session new --bg` で裏に開いたタブへ送ると、そこで前に出てしまっていました。共有シートから受け取った文字は、これまでどおり入れたタブを表示します
+
 **1.0.293（versionCode 991）**: 実行エンジン「z2k（試作）」の仮想ネットワークの中で、`ip link` が `ioctl 0x8942 failed: Permission denied` を出していたのを直しました（送信の待ち行列の長さを ioctl で読むと、Android に断られていました）。pid の名前空間の中（`unshare -p` や Podman・crun のコンテナ）で、FUSE でつないだフォルダ（sshfs など）の中身が一覧に出なかったのも直しました。z2root には変更はありません
 
 **1.0.292（versionCode 990）**: 実行エンジン「z2k（試作）」で、Podman の `--network none` のコンテナが `crun: ioctl SIOCSIFFLAGS: Permission denied` で止まっていたのを直しました。pid の名前空間の中では、インターフェースの ioctl が仮想ネットワークの表へ届かず、Android に断られていました（`unshare -n` だけのときは動いていました）。pid の名前空間の中で termios2 の ioctl を使ったときも、同じ所で受け損ねていました。z2root には変更はありません

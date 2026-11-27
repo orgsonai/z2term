@@ -748,8 +748,10 @@ of `list`, which is by far the easiest thing to pass along, so it wins. A name m
 and a prefix match is accepted **only when it narrows to exactly one tab** — a vague target must never
 quietly type into "whichever tab happened to be first".
 
-**Implementation**: text lands through `SessionManager.insertText` (bracketed paste), the entry point
-factored out by B1, so A1 really was just adding verbs. Creating/destroying tabs and reading the buffer
+**Implementation**: text lands through `TerminalSession.pasteText` (bracketed paste). Like `group send`, `send`
+**does not change the tab on screen** (1.0.294). B1's `SessionManager.insertText` switches to the target (so shared
+text never lands out of sight), so `send` does not go through it; up to 1.0.293 it did, and `send` to a tab opened with
+`new --bg` brought that tab to the front. Creating/destroying tabs and reading the buffer
 go through `runOnMainSync`, putting them on the same thread assumption as drawing.
 
 **`new` starts the tab too** (0.8.203). The screen-side autostart only fires for "the visible tab, if it is IDLE", so **a tab created while the app was closed stayed unstarted until it was opened** — and a following `send` did nothing, because there was no PTY (found on device). To make "open a tab and feed it a command" work from a macro, `new` calls `startTerminal` itself. A distro that would need a first-run download is left alone, so nothing starts a transfer behind the user's back; the on-screen confirmation still handles it.

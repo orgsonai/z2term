@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.294 (versionCode 992)**: `z2-session send` no longer switches the screen to the tab it types into (like `z2-session group send`, the tab on screen stays). Sending to a tab opened with `z2-session new --bg` brought it to the front at that point. Text received from the share sheet still shows the tab it went into
+
 **1.0.293 (versionCode 991)**: With the "z2k (experimental)" execution engine, `ip link` inside the virtual network no longer prints `ioctl 0x8942 failed: Permission denied` (reading the transmit queue length with ioctl was refused by Android). Inside a pid namespace (`unshare -p`, Podman and crun containers), folders mounted with FUSE (sshfs and so on) now list their contents. No changes to z2root
 
 **1.0.292 (versionCode 990)**: With the "z2k (experimental)" execution engine, a Podman container with `--network none` no longer stops with `crun: ioctl SIOCSIFFLAGS: Permission denied`. Inside a pid namespace the interface ioctls did not reach the virtual network's table and were refused by Android (with `unshare -n` alone they worked). termios2 ioctls inside a pid namespace were mishandled at the same place. No changes to z2root
