@@ -1878,8 +1878,8 @@ static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
     *(unsigned long *)(buf + 32) = ((unsigned long)ma << 8) | (mi & 0xff) | ((unsigned long)(mi & ~0xffu) << 12);  // st_rdev
     return 0;
 }
-// fd の指す装置について dev_fake_stat (fstat が EACCES で断られたとき)
-static long dev_fake_fstat(long fd, unsigned long long buf) {
+// fd の指す装置について dev_fake_stat (fstat・statx などの AT_EMPTY_PATH が EACCES で断られたとき)。nr は書く形
+static long dev_fake_fstat_nr(long nr, long fd, unsigned long long buf) {
     char lnk[40], l[64];
     size_t lo = put_str_raw(lnk, "/proc/self/fd/");
     lo += put_dec(lnk + lo, (unsigned long)fd);
@@ -1887,7 +1887,16 @@ static long dev_fake_fstat(long fd, unsigned long long buf) {
     long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)l, sizeof(l) - 1, 0, 0);
     if (n <= 0) return -EACCES;
     l[n] = 0;
-    return dev_fake_stat(SYS_fstat, l, buf);
+    return dev_fake_stat(nr, l, buf);
+}
+static long dev_fake_fstat(long fd, unsigned long long buf) { return dev_fake_fstat_nr(SYS_fstat, fd, buf); }
+// newfstatat・statx の AT_EMPTY_PATH (crun は O_PATH で開いた /proc/keys を statx(fd, "", AT_EMPTY_PATH) で確かめる)
+static long empty_path_fake(long nr, const unsigned long long *r, long ret) {
+    if (ret != -EACCES || (nr != SYS_newfstatat && nr != SYS_statx)) return ret;
+    unsigned long fl = nr == SYS_statx ? r[2] : r[3];
+    const char *p = (const char *)r[1];
+    if (!(fl & 0x1000 /* AT_EMPTY_PATH */) || !p || p[0] || (long)(int)r[0] < 0) return ret;
+    return dev_fake_fstat_nr(nr, (long)(int)r[0], nr == SYS_statx ? r[4] : r[2]);
 }
 
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
@@ -3001,6 +3010,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     // sendmsg・recvmsg: 宛先の読み替え (rootfs のとき) と SCM_CREDENTIALS (root の見せかけのとき) (§sock)
     if (nr == SYS_sendmsg || nr == SYS_recvmsg) { r[0] = (unsigned long long)sock_msg(nr, r); return; }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
+        ret = empty_path_fake(nr, r, ret);  // stat を断られる装置・/proc のファイルを fd で (dev_fake_fstat_nr)
         // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
         // (/dev/pts の端末は SELinux が EACCES で断る。screen の「chown tty: Permission denied」)
         if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;

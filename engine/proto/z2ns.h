@@ -34,14 +34,49 @@
 #define NS_ALL_ 0x7e020080ul          // CLONE_NEWNS・NEWCGROUP・NEWUTS・NEWIPC・NEWUSER・NEWPID・NEWNET・NEWTIME (unshare)
 #define NS_CLONE_ 0x7e020000ul        // clone で使える名前空間のビット (0x80 は clone では終わりのシグナルの一部)
 
+// 名前空間の表 (memfd を MAP_SHARED で写したもの) の鍵。中身は持ち主のスレッドの番号 (0 = 空き)。
+// 処理役の中で鍵を持ったまま SIGKILL で終わる (crun は exit_group に入った子へ SIGKILL を送る) と誰も外せず、
+// 同じ名前空間の全員が入り口 (mnt_sync) で止まっていた。しばらく空かなければ持ち主を /proc で確かめ、
+// 居ない・ゾンビなら引き取る (⚠ 書き換えの途中で終わった表はそのまま使う)
+static int ns_owner_dead(int tid) {
+    char p[32] = "/proc/", d[12];
+    int n = 0, k = 6;
+    unsigned v = (unsigned)tid;
+    do { d[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) p[k++] = d[--n];
+    memcpy(p + k, "/stat", 6);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd == -ENOENT || fd == -ESRCH) return 1;
+    if (fd < 0) return 0;
+    char b[256];
+    long r = z2_raw_svc(SYS_read, fd, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (r <= 0) return r == -ESRCH;
+    b[r] = 0;
+    char *q = 0;
+    for (char *s = b; *s; s++) if (*s == ')') q = s;  // 名前に ) が入っても最後の ) の後
+    return q && q[1] == ' ' && (q[2] == 'Z' || q[2] == 'X');
+}
+static void ns_lock(int *l) {
+    int me = (int)z2_raw_svc(178 /* gettid */, 0, 0, 0, 0, 0, 0);
+    for (unsigned k = 1;; k++) {
+        int c = 0;
+        if (__atomic_compare_exchange_n(l, &c, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
+        if (!(k & 255) && c > 1 && ns_owner_dead(c) &&
+            __atomic_compare_exchange_n(l, &c, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
+        z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0);
+    }
+}
+static void ns_unlock(int *l) { __atomic_store_n(l, 0, __ATOMIC_RELEASE); }
+
 struct uts_ns { unsigned long magic; int lock; int pad; char host[65]; char dom[65]; };
 static struct uts_ns *g_uts;          // 0 = 最初の (Android の) 名前空間
 static unsigned long g_uts_ino;       // その memfd の inode 番号
 static int g_uts_filter;              // uname などのフィルタを入れた (フィルタは fork・exec を越えて残る)
 // g_uts_carry (z2k.c): 起動し直し: "U" で NS_UTS_FD を受け取った
 
-static void uts_lock(void) { while (__atomic_exchange_n(&g_uts->lock, 1, __ATOMIC_ACQUIRE)) {} }
-static void uts_unlock(void) { __atomic_store_n(&g_uts->lock, 0, __ATOMIC_RELEASE); }
+static void uts_lock(void) { ns_lock(&g_uts->lock); }
+static void uts_unlock(void) { ns_unlock(&g_uts->lock); }
 static int ns_priv(void) { return g_fakeroot && (g_cred.capeff || g_cred.uid[CR_EFF] == 0); }  // CAP_SYS_ADMIN の代わり
 
 static int uts_map(long fd) {  // fd の memfd を写す。中身が UTS の名前空間でなければ -1
@@ -276,8 +311,8 @@ static unsigned int g_mnt_seq;
 
 static int mnt_shared_on(void) { return g_mnt_sh && !g_mnt_private; }
 static int mnt_is_private(void) { return g_mnt_private; }
-static void mnt_lock(void) { while (__atomic_exchange_n(&g_mnt_sh->lock, 1, __ATOMIC_ACQUIRE)) z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0); }
-static void mnt_unlock(void) { __atomic_store_n(&g_mnt_sh->lock, 0, __ATOMIC_RELEASE); }
+static void mnt_lock(void) { ns_lock(&g_mnt_sh->lock); }
+static void mnt_unlock(void) { ns_unlock(&g_mnt_sh->lock); }
 static void mnt_pull(void) {  // ロックを持って呼ぶ
     memcpy(&g_z2p, &g_mnt_sh->t, sizeof(g_z2p));
     g_mnt_gen = g_mnt_sh->gen;
@@ -791,8 +826,8 @@ static struct pidns_ref g_pidc;       // 子が入る名前空間 (t == 0 = 自�
 static int g_pid_filter;              // pid_filter を入れた
 // g_pid_carry・g_pidc_carry (z2k.c): 起動し直し: "X"・"Y" で NS_PID_FD・NS_PIDC_FD を受け取った
 
-static void pid_lock(struct pidns *p) { while (__atomic_exchange_n(&p->lock, 1, __ATOMIC_ACQUIRE)) z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0); }
-static void pid_unlock(struct pidns *p) { __atomic_store_n(&p->lock, 0, __ATOMIC_RELEASE); }
+static void pid_lock(struct pidns *p) { ns_lock(&p->lock); }
+static void pid_unlock(struct pidns *p) { ns_unlock(&p->lock); }
 static int pid_find_real(struct pidns *p, int real) {  // ロックを持って呼ぶ。見せる pid (無ければ 0)
     for (int i = 0; i < p->n; i++) if (p->e[i].real == real) return p->e[i].v;
     return 0;
