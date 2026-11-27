@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.301 (versionCode 1000)**: No functional changes (same as 1.0.300; the version code moved on because a comparison build used 999)
+
 **1.0.300 (versionCode 998)**: With the "z2k (experimental)" execution engine, processes inside a container could not see the other network namespaces (for example whether the other end of a veth is up). In a Podman container with `--network bridge`, `eth0` stayed "NO-CARRIER" and could not reach the outside. No changes to z2root
 
 **1.0.299 (versionCode 997)**: With the "z2k (experimental)" execution engine, `/proc/sys/net` values that Android does not let apps read (such as `ip_forward`) now read as the Linux default until written (only values that are known). Podman's `--network bridge` stopped when reading the current value before writing it. No changes to z2root
