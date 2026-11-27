@@ -1277,9 +1277,22 @@ static int vs_dest3(int fam, uint8_t *ip, struct net_ns **tp, uint8_t *src) {
     if (vn_ip_local(ip)) return 0;
     struct net_ns *T = vn_find_owner(g_net, ip, src, 3);
     if (T == VN_EXT) return 2;
-    if (vn_is_host(T)) return 2;  // 最初の名前空間へ (bridge の向こう): 本物のソケットで出る。⚠ 重ねた表の IP そのもの (10.88.0.1 など) へはまだ繋がらない
+    if (vn_is_host(T)) return vn_ip_local_t(T, ip) ? 4 : 2;  // 最初の名前空間へ (bridge の向こう): 本物のソケットで出る。重ねた表の IP そのもの (10.88.0.1 など = ホスト) は 4: 本物の 127.0.0.1 へ
     if (T) { *tp = T; return 3; }
     return vn_route_out(ip) ? 2 : -ENETUNREACH;
+}
+// 宛先 (sockaddr_in・in6) を同じポートの本物のループバックにした写しを out に (vs_dest3 の 4: 重ねた表 host の IP = ホストそのもの)
+static const unsigned char *vs_sa_loop(const unsigned char *sa, uint32_t sl, unsigned char *out) {
+    uint32_t l = sl > 28 ? 28 : sl;
+    memcpy(out, sa, l);
+    uint16_t fam = *(const uint16_t *)out;
+    if (fam == 2 && l >= 8) { out[4] = 127; out[5] = 0; out[6] = 0; out[7] = 1; }
+    else if (fam == 10 && l >= 24) {
+        uint8_t *a = out + 8;
+        if (ip_v4m(a)) { a[12] = 127; a[13] = 0; a[14] = 0; a[15] = 1; }
+        else { memset(a, 0, 16); a[15] = 1; }
+    }
+    return out;
 }
 // 抽象名の持ち主の項目 (ほかの名前空間でも。ほかの表はロックを取らずに読む)
 static struct vn_sock *vs_peer_ent(const struct vs_un *u, uint32_t l) {
@@ -1482,12 +1495,14 @@ static int vs_handle(long nr, unsigned long long *r) {
             r[0] = (unsigned long long)e;
             return 1;
         }
-        if (e == 2) {  // 外へ: 本物のソケットにして本物の connect (非同期の connect もそのまま)
+        if (e == 2 || e == 4) {  // 外へ: 本物のソケットにして本物の connect (非同期の connect もそのまま)。4 はホストの 127.0.0.1 へ
             int fam = v->family, ty = v->type;
             v->used = 0;
             net_unlock();
+            unsigned char lb[28];
+            const unsigned char *dst = e == 4 ? vs_sa_loop((const unsigned char *)r[1], (uint32_t)r[2], lb) : (const unsigned char *)r[1];
             long ge = vs_go_real(fd, fam, ty);
-            r[0] = (unsigned long long)(ge < 0 ? ge : z2_raw_svc(SYS_connect, fd, (long)r[1], (long)r[2], 0, 0, 0));
+            r[0] = (unsigned long long)(ge < 0 ? ge : z2_raw_svc(SYS_connect, fd, (long)dst, (long)r[2], 0, 0, 0));
             return 1;
         }
         struct vn_sock *t = 0;
@@ -1590,14 +1605,21 @@ static int vs_handle(long nr, unsigned long long *r) {
                 }
                 net_lock();
             }
-            if (e == 2) {  // 外へ: 本物の UDP にして本物に送る (この後の受け取りも本物)
+            if (e == 2 || e == 4) {  // 外へ: 本物の UDP にして本物に送る (この後の受け取りも本物)。4 はホストの 127.0.0.1 へ
                 int fam = v->family;
                 v->used = 0;
                 net_unlock();
+                unsigned char lb[28];
+                const unsigned char *dst = e == 4 ? vs_sa_loop(sa, sl, lb) : sa;
                 long ge = vs_go_real(fd, fam, 2);
-                r[0] = (unsigned long long)(ge < 0 ? ge : nr == SYS_sendto
-                    ? z2_raw_svc(SYS_sendto, fd, (long)r[1], (long)r[2], (long)(int)r[3], (long)r[4], (long)r[5])
-                    : z2_raw_svc(SYS_sendmsg, fd, (long)r[1], (long)(int)r[2], 0, 0, 0));
+                if (ge < 0) { r[0] = (unsigned long long)ge; return 1; }
+                if (nr == SYS_sendto) r[0] = (unsigned long long)z2_raw_svc(SYS_sendto, fd, (long)r[1], (long)r[2], (long)(int)r[3], (long)dst, (long)r[5]);
+                else {
+                    const void *on = *(const void **)m;
+                    *(const void **)m = dst;  // msg_name だけ差し替えて戻す
+                    r[0] = (unsigned long long)z2_raw_svc(SYS_sendmsg, fd, (long)r[1], (long)(int)r[2], 0, 0, 0);
+                    *(const void **)m = on;
+                }
                 return 1;
             }
             if (e == 0 && !(v->fl & VS_BOUND)) { vs_src_for(ip, src); e = vs_autobind(v, src); }
