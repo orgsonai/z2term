@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.310 (versionCode 1009)**: With the "z2k (experimental)" execution engine, starting a Podman container occasionally set up the network from inside the container, leaving the container without eth0 or without DNS (aardvark-dns reported as being in a different namespace); this is fixed. No changes to z2root
+
 **1.0.309 (versionCode 1008)**: With the "z2k (experimental)" execution engine, a host listening over TCP on a Podman network's gateway IP (such as 172.30.99.1) can now be reached from containers (1.0.307 covered only UDP). A connection from a container could also show its peer address as 0.0.0.0; this is fixed. No changes to z2root
 
 **1.0.308 (versionCode 1007)**: With the "z2k (experimental)" execution engine, connecting from a Podman `--network bridge` container to the host (such as 10.88.0.1) occasionally timed out; this is fixed (it happened when many things were attached to the same bridge). No changes to z2root

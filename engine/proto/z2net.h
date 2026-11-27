@@ -230,6 +230,22 @@ static void netns_carry_in(void) {
 }
 // exec の前: NS_NET_FD が今の名前空間のままか。閉じられていたら作り直す (中身は空に戻る)
 static int netns_carry_out(void) {
+    // 主スレッドでないスレッドが一時的に名前空間を変えている間に、ほかのスレッドから起こした子が exec する (Go の
+    // netns.NewNS のスレッドが終わる前に、podman が netavark を fork+exec する): 本物では子は fork したスレッドの名前空間 =
+    // 変える前のもの。netavark が中で動き、bridge・veth を中に作って eth0 が無い・aardvark-dns が別の名前空間と言われた
+    // (z2podman の 10 回に 1 回ほど・1.0.310)。変えたスレッド自身の exec は今までどおり。⚠ Go の子は CLONE_VM でメモリを
+    // 親と共有するので、g_net などには触らず fd 957 だけを変える (fd の表は共有しない)
+    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), sv = -2;
+    for (int i = 0; i < NS_THR_MAX; i++) {
+        int t = __atomic_load_n(&g_nsthr[i].tid, __ATOMIC_ACQUIRE);
+        if (!t) continue;
+        if (t == (int)tid) { sv = -2; break; }
+        sv = g_nsthr[i].fd;
+    }
+    if (sv != -2) {
+        if (sv < 0) { z2_raw_svc(SYS_close, NS_NET_FD, 0, 0, 0, 0, 0); return 0; }  // 最初の名前空間
+        return z2_raw_svc(SYS_dup3, sv, NS_NET_FD, 0, 0, 0, 0) >= 0;
+    }
     if (!g_net) return 0;
     unsigned long st[16];
     if (z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) return 1;
