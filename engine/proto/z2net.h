@@ -937,6 +937,22 @@ static void vnet_sysctl_default(char *h, struct net_ns *N) {
     memcpy(nm, "default", 7);
     memcpy(nm + 7, tail, tl + 1);
 }
+// Android はアプリに読ませないもの (ip_forward など) がある。書いていなければ Linux の既定の値で答える (値の分かるものだけ。
+// netavark は書く前に今の値を読んで比べる)。k は "/proc/sys/net/" の後
+static const char *vnet_sysctl_dflt(const char *k) {
+    if (streq(k, "ipv4/ip_forward")) return "0\n";
+    if (streq(k, "ipv4/ip_unprivileged_port_start")) return "1024\n";
+    if (streq(k, "ipv4/ping_group_range")) return "1\t0\n";
+    if (!startswith(k, "ipv4/conf/") && !startswith(k, "ipv6/conf/")) return 0;
+    const char *t = strrchr_(k, '/');
+    if (!t) return 0;
+    t++;
+    static const char *const zero[] = { "forwarding", "mc_forwarding", "route_localnet", "arp_notify", "rp_filter", "proxy_arp", "disable_ipv6" };
+    static const char *const one6[] = { "accept_ra", "autoconf", "accept_dad" };
+    for (unsigned i = 0; i < sizeof(zero) / sizeof(zero[0]); i++) if (streq(t, zero[i])) return "0\n";
+    if (k[3] == '6') for (unsigned i = 0; i < sizeof(one6) / sizeof(one6[0]); i++) if (streq(t, one6[i])) return "1\n";
+    return 0;
+}
 // h は /proc/sys/net/… (ホストのパス・書き換えることがある)。open で fd を作ったら 1 (*ret)
 static int vnet_sysctl(char *h, int is_open, long flags, long *ret) {
     int w = is_open && (flags & O_ACCMODE) != O_RDONLY;
@@ -959,6 +975,16 @@ static int vnet_sysctl(char *h, int is_open, long flags, long *ret) {
         }
     }
     vnet_sysctl_default(h, N);
+    if (is_open && !w && g_fakeroot) {  // 本物が読ませないときは既定の値
+        long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, flags, 0, 0, 0);
+        const char *dv = fd == -EACCES ? vnet_sysctl_dflt(h + 14) : 0;
+        if (dv) {
+            fd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-sysctl", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+            if (fd >= 0) { z2_raw_svc(SYS_write, fd, (long)dv, (long)strlen(dv), 0, 0, 0); z2_raw_svc(SYS_lseek, fd, 0, 0, 0, 0, 0); }
+        }
+        *ret = fd;
+        return 1;
+    }
     return 0;
 }
 

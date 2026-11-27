@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.299（versionCode 997）**: 実行エンジン「z2k（試作）」で、Android がアプリに読ませない `/proc/sys/net` の値（`ip_forward` など）を、書いていなければ Linux の既定の値で読めるようにしました（値の分かるものだけです）。Podman の `--network bridge` は、書く前に今の値を読むところで止まっていました。z2root には変更はありません
+
 **1.0.298（versionCode 996）**: 実行エンジン「z2k（試作）」で、最初の（Android の）ネットワークの名前空間でも bridge・veth・dummy を作れるようにしました（`ip link add br0 type bridge` など。Android の本物の一覧に、z2k で作ったものが足されて見えます）。bridge の向こうの名前空間からは、外（Android のネットワーク）へ出られます。`/proc/sys/net` の値（`ip_forward` など）も書けるようになり、名前空間ごとに覚えます（本物の Android の設定は変わりません）。Podman の `--network bridge` で必要になるものです。z2root には変更はありません
 
 **1.0.297（versionCode 995）**: 実行エンジン「z2k（試作）」で、プログラムのスレッドの 1 つがネットワークの名前空間に入ったまま終わると、プログラム全体がその名前空間に残っていたのを直しました（本物では、移るのはそのスレッドだけです）。Podman の `--network bridge` で、外に作るはずの bridge（podman0）がコンテナの中に作られていました。z2root には変更はありません
