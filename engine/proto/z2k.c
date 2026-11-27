@@ -431,7 +431,7 @@ static int parent_in_vfork(void) {
 // robust list をたどり、持ったままの mutex に FUTEX_OWNER_DIED を付けて待っている者を起こす (次の者は EOWNERDEAD で立ち直る)。
 // それが無いと、プロセスをまたぐ robust mutex (Podman の /dev/shm/libpod_lock) を持ったまま終わったプロセスの後で、
 // 次の Podman が永久に待つ。届けられた先をスレッドごとに覚え、exit_group と exec のとき (z2k が捕まえる) に同じ片付けをする。
-// ⚠ スレッドだけの exit は捕まえない (Go は手放したスタックの上で exit を呼ぶ)・SIGKILL などで突然終わったときは拾えない
+// ⚠ スレッドだけの exit は捕まえない (Go は手放したスタックの上で exit を呼ぶ)。SIGKILL などで突然終わったときは待つ側で拾う (下の rob_futex_wait)
 #define ROB_MAX 256
 static struct { int tid; unsigned long head; } g_rob[ROB_MAX];
 static int g_rob_lock;
@@ -513,6 +513,49 @@ static void rob_exit_all(void) {
         g_rob[i].tid = 0;
     }
     rob_unlock();
+}
+// 持ち主が SIGKILL などで突然終わったとき (§robust・1.0.306): exit_group を通らないので上の片付けが走らない。
+// 待つ側で拾う。プロセスをまたぐ futex の FUTEX_WAIT (0)・FUTEX_WAIT_BITSET (9・+CLOCK_REALTIME 265) だけ捕まえ
+// (Go などの PRIVATE は捕まえない)、値が robust mutex の「持ち主 tid + WAITERS・OWNER_DIED なし」の形で、その tid が
+// もう居ない (ゾンビも) ならカーネルと同じ片付けをして 0 (起こされた) で戻る。呼び手は読み直して EOWNERDEAD で立ち直る。
+// 期限なしの FUTEX_WAIT は 1 秒ずつ待ち、そのたびに確かめる (待っている間に持ち主が消えたとき)。
+// ⚠ 期限つき・BITSET は待つ前に 1 度だけ確かめる。tid が使い回されていたら居るものと見る (待ち続ける・今までどおり)
+static int rob_owner_gone(int tid) {
+    char p[48];
+    size_t o = put_str_raw(p, "/proc/");
+    o += put_dec(p + o, (unsigned long)tid);
+    o += put_str_raw(p + o, "/stat");
+    p[o] = 0;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd == -ENOENT || fd == -ESRCH;
+    char b[512];
+    long n = z2_raw_svc(SYS_read, fd, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (n <= 0) return n == -ESRCH;
+    b[n] = 0;
+    const char *q = 0;
+    for (const char *c = b; *c; c++) if (*c == ')') q = c;  // 名前に ) が入っていてもよいように最後の )
+    return q && q[1] == ' ' && (q[2] == 'Z' || q[2] == 'X');
+}
+static int rob_fix_dead(unsigned long ua) {
+    uint32_t v = __atomic_load_n((uint32_t *)ua, __ATOMIC_RELAXED);
+    int tid = (int)(v & 0x3fffffffu);
+    if ((v & 0xc0000000u) != 0x80000000u || !tid || !rob_owner_gone(tid)) return 0;
+    rob_death(ua, tid);
+    return 1;
+}
+static int rob_futex_wait(unsigned long long *r) {
+    unsigned op = (unsigned)r[1];
+    unsigned long ua = (unsigned long)r[0], w;
+    if ((op != 0 && op != 9 && op != 265) || !ua || (ua & 3) || !rob_rd(ua & ~7ul, &w)) return 0;  // 番地が壊れていれば本物が EFAULT
+    if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+    if (op != 0 || r[3]) return 0;
+    for (;;) {
+        struct { long s, ns; } ts = { 1, 0 };
+        long e = z2_raw_svc(98 /* futex */, (long)ua, 0 /* FUTEX_WAIT (共有) */, (long)(uint32_t)r[2], (long)&ts, 0, 0);
+        if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
+        if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+    }
 }
 
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
@@ -3126,6 +3169,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
     // getdents64 は pid の名前空間 (/proc の一覧) と FUSE の両方が捕まえる。FUSE の fd ならそちらが先 (§fuse)
     if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
+    if (nr == 98 && rob_futex_wait(r)) return;  // 共有の futex の待ち: 居なくなった持ち主の robust mutex (§robust)
     if (nr == 94) rob_exit_all();  // exit_group: robust list の片付け (§robust)。exit_group は本物へ
     if (nr == 93) netns_thread_exit();  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
@@ -3541,9 +3585,10 @@ static void install_filter(const char *trap_spec) {
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)
     static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e020000u, 1 }, { 97 /* unshare */, 0, 0x7e020000u, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
-    // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
-    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
-    if (z2trap_install_argeq(nofile, 3, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
+    // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
+    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
+                                                  { 98 /* futex */, 1, 0, 0 }, { 98, 1, 9, 0 }, { 98, 1, 265, 0 } };
+    if (z2trap_install_argeq(nofile, 6, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // ほかの上限を上げる prlimit64 (新しい値を渡したとき。rlimit_raise)。glibc の setrlimit も prlimit64
         static const int setlim[] = { SYS_prlimit64 };
         if (z2trap_install_nonnull(setlim, 1, 2, Z2K_TAG) != 0) die("prlimit のフィルタを入れられない", 0, 0);

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.306 (versionCode 1005)**: With the "z2k (experimental)" execution engine, a cross-process lock (robust mutex) can now be taken by the next process even when its holder ended suddenly, such as by SIGKILL (1.0.302 covered only a normal exit). After Podman was force-killed, the next Podman could hang. No changes to z2root
+
 **1.0.305 (versionCode 1004)**: With the "z2k (experimental)" execution engine, a program with its own signal stack (such as one written in Go) could occasionally crash (SIGSEGV, SIGBUS) depending on the moment a signal arrived; this is fixed. Podman's `podman import` and similar crashed about once in ten runs. No changes to z2root
 
 **1.0.304 (versionCode 1003)**: With the "z2k (experimental)" execution engine, a program could hang (spinning on the CPU) depending on the moment a signal arrived; this is fixed. In the Podman tests a shell or conmon occasionally hung after `podman exec` and similar. No changes to z2root
