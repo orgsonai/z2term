@@ -3396,9 +3396,21 @@ private fun TabBar(
         val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
         var entryWidthPx by remember { mutableIntStateOf(0) }
         val entryGapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
-        val revealOpen = entryWidthPx > 0 && reveal.value >= entryWidthPx
+        // 指で動かしている間の位置は別に持つ (1.0.282)。動かすたびに snapTo を起こすと、離した後に遅れて
+        // 走った snapTo が開く・閉じるの animateTo を止めてしまい、途中の位置で止まって 4 秒でも閉じなかった
+        var dragging by remember { mutableStateOf(false) }
+        var dragValue by remember { mutableFloatStateOf(0f) }
+        val shown = if (dragging) dragValue else reveal.value
+        val revealOpen = entryWidthPx > 0 && !dragging && reveal.value >= entryWidthPx
         LaunchedEffect(revealOpen) {
             if (revealOpen) { delay(BROADCAST_REVEAL_MS); reveal.animateTo(0f) }
+        }
+        // 途中で止まっていたら (幅が変わった・動きが止められた)、近い方へ寄せる
+        LaunchedEffect(dragging, reveal.isRunning, entryWidthPx) {
+            if (dragging || reveal.isRunning || entryWidthPx <= 0) return@LaunchedEffect
+            val v = reveal.value
+            if (v > 0f && v < entryWidthPx) reveal.animateTo(if (v > entryWidthPx / 2f) entryWidthPx.toFloat() else 0f)
+            else if (v > entryWidthPx) reveal.snapTo(entryWidthPx.toFloat())
         }
         val closeReveal: () -> Unit = { revealScope.launch { reveal.animateTo(0f) } }
         androidx.compose.ui.layout.Layout(
@@ -3422,23 +3434,31 @@ private fun TabBar(
                 .clipToBounds()
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragValue = reveal.value.coerceIn(0f, entryWidthPx.toFloat().coerceAtLeast(0f))
+                            dragging = true
+                        },
                         onHorizontalDrag = { change, amount ->
                             if (entryWidthPx <= 0) return@detectHorizontalDragGestures
                             change.consume()
-                            val next = (reveal.value - amount).coerceIn(0f, entryWidthPx.toFloat())
-                            revealScope.launch { reveal.snapTo(next) }
+                            dragValue = (dragValue - amount).coerceIn(0f, entryWidthPx.toFloat())
                         },
                         onDragEnd = {
-                            val target = if (reveal.value > entryWidthPx / 2f) entryWidthPx.toFloat() else 0f
-                            revealScope.launch { reveal.animateTo(target) }
+                            val from = dragValue
+                            val target = if (from > entryWidthPx / 2f) entryWidthPx.toFloat() else 0f
+                            // 1 つの処理で「離した位置に合わせる → 寄せる」(順番が入れ替わらない)
+                            revealScope.launch { reveal.snapTo(from); dragging = false; reveal.animateTo(target) }
                         },
-                        onDragCancel = { revealScope.launch { reveal.animateTo(0f) } },
+                        onDragCancel = {
+                            val from = dragValue
+                            revealScope.launch { reveal.snapTo(from); dragging = false; reveal.animateTo(0f) }
+                        },
                     )
                 },
         ) { measurables, constraints ->
             // 中身は 📡 まで含めた幅で測り、見せる幅は「+ / 🖥 の幅 + 出ている分」。右側ははみ出させて切る。
             val row = measurables.first().measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
-            val hidden = (entryWidthPx - reveal.value.toInt()).coerceIn(0, row.width)
+            val hidden = (entryWidthPx - shown.toInt()).coerceIn(0, row.width)
             val width = (row.width - hidden).coerceIn(constraints.minWidth, constraints.maxWidth)
             layout(width, row.height) { row.placeRelative(0, 0) }
         }

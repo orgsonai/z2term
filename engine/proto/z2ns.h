@@ -150,8 +150,6 @@ static int uts_carry_out(void) {
     return uts_new() == 0;
 }
 
-#include "z2net.h"  // net の名前空間 (§vnet)。ns_lock の後・nl_* (z2k.c) の後
-
 // ---- IPC の名前空間 ----
 static unsigned long g_ipcns_ino;     // alive の inode 番号 (/proc/self/ns/ipc の番号)
 // g_ipcns_carry (z2k.c): 起動し直し: "I" で NS_IPC_FD を受け取った
@@ -1482,6 +1480,8 @@ static long pid_wait_ret(long w, int st) {
     return v ? v : w;
 }
 
+#include "z2net.h"  // net の名前空間 (§vnet)。ns_lock・ipcns_gc の後、ns_enter の前
+
 // 頼まれた名前空間に入る (unshare と clone の子)
 static long mntns_new(void);
 static long ns_enter(unsigned long fl) {
@@ -1607,7 +1607,7 @@ static int strhas_(const char *s, const char *sub) {
 // fd の指す先 (readlink の答え) が z2k の名前空間のどれか。印なら 0x10 を足す。どれでもなければ -1
 static int ns_kind_of_link(const char *l) {
     if (startswith(l, "/memfd:z2k-uts")) return NSK_UTS;
-    if (startswith(l, "/memfd:z2k-net")) return NSK_NET;
+    if (strhas_(l, "/.z2k-net/ns-") && strlen(l) > 6 && streq(l + strlen(l) - 6, "/alive")) return NSK_NET;
     if (startswith(l, "/memfd:z2k-nsinit-")) {
         const char *t = l + 18;
         for (int k = 0; k < NSK_N; k++) {
@@ -1750,7 +1750,9 @@ static long ns_join(int k, long fd, int init) {
     if (k == NSK_NET) {  // §vnet
         if (init) { netns_leave(); return 0; }
         if (fd != NS_NET_FD && (e = z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0)) < 0) return e;
-        return netns_map(NS_NET_FD) < 0 ? -EINVAL : 0;
+        z2_raw_svc(SYS_flock, NS_NET_FD, 1 /* LOCK_SH */, 0, 0, 0, 0);
+        if (netns_map(NS_NET_FD) < 0) return -EINVAL;
+        return vs_filter();
     }
     switch (k) {
     case NSK_UTS:

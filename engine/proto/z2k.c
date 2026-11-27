@@ -2964,6 +2964,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     long nr = si->si_syscall, ret;
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
+    if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
