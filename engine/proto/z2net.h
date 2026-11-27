@@ -1023,11 +1023,73 @@ static void vs_src_for(const uint8_t *dst, uint8_t *src) {  // 送り主の IP: 
     memcpy(src, dst, 16);
 }
 
+// 名前空間の中のインターフェースの ioctl (struct ifreq: 名前 16 バイト + 中身)。本物に送ると Android の表を見て、
+// SIOCS* は断られる (EPERM)。z2k の表から答える。受け持ったら 1 (r[0] に答え)
+#define VN_IOCTL_N 8
+static const uint32_t vn_ioctl_reqs[VN_IOCTL_N] = {
+    0x8910 /* SIOCGIFNAME */, 0x8913 /* SIOCGIFFLAGS */, 0x8914 /* SIOCSIFFLAGS */, 0x8915 /* SIOCGIFADDR */,
+    0x8921 /* SIOCGIFMTU */, 0x8922 /* SIOCSIFMTU */, 0x8927 /* SIOCGIFHWADDR */, 0x8933 /* SIOCGIFINDEX */,
+};
+static int vn_ioctl(unsigned long long *r) {
+    uint32_t req = (uint32_t)r[1];
+    int k = 0;
+    while (k < VN_IOCTL_N && vn_ioctl_reqs[k] != req) k++;
+    if (k == VN_IOCTL_N) return 0;
+    unsigned char *ifr = (unsigned char *)r[2];
+    if (!ifr) { r[0] = (unsigned long long)-EFAULT; return 1; }
+    long e = 0;
+    net_lock();
+    struct vn_if *f;
+    if (req == 0x8910) f = vn_if_by_idx(*(const int32_t *)(ifr + 16));
+    else { char nm[16]; memcpy(nm, ifr, 15); nm[15] = 0; f = vn_if_by_name(nm); }
+    if (!f) e = -ENODEV;
+    else switch (req) {
+    case 0x8910: memset(ifr, 0, 16); memcpy(ifr, f->name, strlen(f->name)); break;
+    case 0x8913: {
+        uint32_t fl = f->flags;
+        if (vn_running(f)) fl |= 0x40 /* RUNNING */;
+        *(uint16_t *)(ifr + 16) = (uint16_t)fl;
+        break;
+    }
+    case 0x8914:  // 決まるのは UP だけ (netlink の vn_setlink と同じ)
+        f->flags = (f->flags & ~1u) | (*(const uint16_t *)(ifr + 16) & 1u);
+        if ((f->flags & 1) && f->type == 772) vn_lo_up(f);
+        __atomic_add_fetch(&g_net->gen, 1, __ATOMIC_RELEASE);
+        break;
+    case 0x8915: {  // 最初の IPv4 のアドレス (sockaddr_in)
+        e = -EADDRNOTAVAIL;
+        for (int a = 0; a < VN_MAXADDR; a++) {
+            const struct vn_addr *x = &g_net->addrs[a];
+            if (!x->used || x->ifidx != f->idx || x->family != 2) continue;
+            memset(ifr + 16, 0, 16);
+            *(uint16_t *)(ifr + 16) = 2; memcpy(ifr + 20, x->addr, 4);
+            e = 0;
+            break;
+        }
+        break;
+    }
+    case 0x8921: *(int32_t *)(ifr + 16) = (int32_t)f->mtu; break;
+    case 0x8922: {
+        int32_t m = *(const int32_t *)(ifr + 16);
+        if (m < 68 || m > 65536) e = -EINVAL;
+        else { f->mtu = (uint32_t)m; __atomic_add_fetch(&g_net->gen, 1, __ATOMIC_RELEASE); }
+        break;
+    }
+    case 0x8927: memset(ifr + 16, 0, 16); *(uint16_t *)(ifr + 16) = f->type; memcpy(ifr + 18, f->mac, 6); break;
+    case 0x8933: *(int32_t *)(ifr + 16) = f->idx; break;
+    }
+    net_unlock();
+    r[0] = (unsigned long long)e;
+    return 1;
+}
+
 static long vs_filter(void) {  // 名前空間の中のプロセス (と子孫) のソケットを捕まえる
     if (g_vs_filter) return 0;
     // bind・connect・getsockname・getpeername・sendmsg・recvmsg・宛先付きの sendto/recvfrom は rootfs のときもう捕まえている
     static const int nrs[] = { 198 /* socket */, 201 /* listen */, 202 /* accept */, 242 /* accept4 */, 208 /* setsockopt */, 209 /* getsockopt */ };
     if (z2trap_install_filter(nrs, 6, Z2K_TAG) != 0) return -ENOMEM;
+    // インターフェースの ioctl (vn_ioctl)。crun は新しい名前空間の lo を SIOCSIFFLAGS で上げる (Podman の --network none)
+    if (z2trap_install_argtrap(SYS_ioctl, 1, vn_ioctl_reqs, VN_IOCTL_N, Z2K_TAG) != 0) return -ENOMEM;
     g_vs_filter = 1;
     return 0;
 }
@@ -1037,6 +1099,7 @@ static int vs_handle(long nr, unsigned long long *r) {
     if (!g_net) return 0;
     uint32_t id;
     switch (nr) {
+    case SYS_ioctl: return vn_ioctl(r);
     case 198: {  // socket(domain, type, protocol)
         long dom = (long)(int)r[0], ty = (long)(int)r[1], pr = (long)(int)r[2];
         if (dom != 2 && dom != 10) return 0;
