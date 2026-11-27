@@ -355,13 +355,15 @@ static long z2p_resolve_at(long dirfd, const char *path, int follow_last, char *
 // 本物の chroot と同じく、バインドは新しい / の下にあるものだけ位置をずらして残し、外のものは外す
 // (共有の HOME を差し込んだ /root などが、chroot の中から見えないように)。
 // ただし /proc・/dev・/sys とその下 (/dev/shm) は残す (中で mount できないため)。
-static void z2p_chroot(const char *g, const char *host) {
+// keep_sys: /proc・/dev・/sys とその下を残す (pivot_root。コンテナが中で張ったものは同じ場所に後から積むので、そちらが見える)。
+// chroot は本物と同じく残さない (1.0.279。podman・buildah は層を展開した先へ chroot して /dev/mqueue などを作り、時刻を付ける)
+static void z2p_chroot2(const char *g, const char *host, int keep_sys) {
     size_t gl = strlen(g), hl = strlen(host);
     while (hl > 1 && host[hl - 1] == '/') hl--;
     int out = 0;
     for (int i = 0; i < g_z2p.nbinds; i++) {
         struct z2p_bind b = g_z2p.binds[i];
-        int sys = prefix_of(b.guest, "/proc", 5) || prefix_of(b.guest, "/dev", 4) || prefix_of(b.guest, "/sys", 4);
+        int sys = keep_sys && (prefix_of(b.guest, "/proc", 5) || prefix_of(b.guest, "/dev", 4) || prefix_of(b.guest, "/sys", 4));
         if (!sys && !(gl == 1 || prefix_of(b.guest, g, gl))) continue;   // 新しい / の外
         if (!sys && gl > 1) {                                           // 新しい / の下: 先頭の g を外す
             size_t rest = b.glen - gl;
@@ -373,5 +375,6 @@ static void z2p_chroot(const char *g, const char *host) {
     g_z2p.nbinds = out;
     memcpy(g_z2p.root, host, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
 }
+static void z2p_chroot(const char *g, const char *host) { z2p_chroot2(g, host, 1); }
 
 #endif

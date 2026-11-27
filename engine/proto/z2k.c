@@ -155,19 +155,40 @@ static size_t put_str_raw(char *o, const char *s) { size_t n = strlen(s); memcpy
 // そこで本物の上限は NOFILE_MIN より下げず、プログラムには頼まれた値を覚えて見せる (exec にも引き継ぐ)。
 // ⚠ 見せかけの上限は強制しない (それを超えて開けてしまう)。/proc/self/limits は本物の値
 #define NOFILE_MIN 1024UL
+static int nofile_may_raise(void);  // root の見せかけで CAP_SYS_RESOURCE (下の cred の後)
 static int g_vnof_on;               // 見せかけの上限を持っている
 static unsigned long g_vnof[2];     // {soft, hard}
+// RLIMIT_NOFILE 以外を本物の hard より上げる (crun は podman の頼む RLIMIT_NPROC なども setrlimit する)。
+// root の見せかけで CAP_SYS_RESOURCE なら、本物の hard で止めて成功にする (⚠ 見える値は本物のまま)。受け持ったら 1
+static int rlimit_raise(int res, long pid, const unsigned long *nw, unsigned long *old, long *ret) {
+    if (!nw || !nofile_may_raise() || (pid != 0 && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0))) return 0;
+    unsigned long real[2];
+    if (z2_raw_svc(SYS_prlimit64, 0, res, 0, (long)real, 0, 0) < 0 || nw[1] <= real[1]) return 0;  // 上げないものは本物に
+    if (nw[0] > nw[1]) { *ret = -EINVAL; return 1; }
+    unsigned long set[2] = { nw[0] < real[1] ? nw[0] : real[1], real[1] };
+    *ret = z2_raw_svc(SYS_prlimit64, 0, res, (long)set, 0, 0, 0);
+    if (*ret == 0 && old) { old[0] = real[0]; old[1] = real[1]; }
+    return 1;
+}
 static int nofile_handle(long nr, unsigned long long *r) {
     long pid = 0;
     const unsigned long *nw;
     unsigned long *old;
     if (nr == SYS_prlimit64) {
-        if ((int)r[1] != 7 /* RLIMIT_NOFILE */) return 0;
+        if ((int)r[1] != 7 /* RLIMIT_NOFILE */) {
+            long ret;
+            if (rlimit_raise((int)r[1], (long)(int)r[0], (const unsigned long *)r[2], (unsigned long *)r[3], &ret)) { r[0] = (unsigned long long)ret; return 1; }
+            return 0;
+        }
         pid = (long)(int)r[0];
         if (pid != 0 && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return 0;  // ほかのプロセスは本物のまま
         nw = (const unsigned long *)r[2]; old = (unsigned long *)r[3];
     } else if (nr == 163 /* getrlimit */ || nr == 164 /* setrlimit */) {
-        if ((int)r[0] != 7) return 0;
+        if ((int)r[0] != 7) {
+            long ret;
+            if (nr == 164 && rlimit_raise((int)r[0], 0, (const unsigned long *)r[1], 0, &ret)) { r[0] = (unsigned long long)ret; return 1; }
+            return 0;
+        }
         nw = nr == 164 ? (const unsigned long *)r[1] : 0;
         old = nr == 163 ? (unsigned long *)r[1] : 0;
         if (nr == 164 && !nw) { r[0] = (unsigned long long)-EFAULT; return 1; }
@@ -192,8 +213,17 @@ static int nofile_handle(long nr, unsigned long long *r) {
             g_vnof[0] = want[0]; g_vnof[1] = want[1];
             __atomic_store_n(&g_vnof_on, 1, __ATOMIC_RELEASE);
         } else {
-            if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, (long)want, 0, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
-            __atomic_store_n(&g_vnof_on, 0, __ATOMIC_RELEASE);
+            e = z2_raw_svc(SYS_prlimit64, 0, 7, (long)want, 0, 0, 0);
+            if (e == -EPERM && nofile_may_raise()) {
+                // 本物の hard より上 (podman は 1048576 を頼む): 本物は hard まで上げ、頼まれた値を見せる。⚠ 本物の hard を超えては開けない
+                unsigned long real[2];
+                if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, 0, (long)real, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
+                unsigned long set[2] = { want[0] < real[1] ? want[0] : real[1], real[1] };
+                if ((e = z2_raw_svc(SYS_prlimit64, 0, 7, (long)set, 0, 0, 0)) < 0) { r[0] = (unsigned long long)e; return 1; }
+                g_vnof[0] = want[0]; g_vnof[1] = want[1];
+                __atomic_store_n(&g_vnof_on, 1, __ATOMIC_RELEASE);
+            } else if (e < 0) { r[0] = (unsigned long long)e; return 1; }
+            else __atomic_store_n(&g_vnof_on, 0, __ATOMIC_RELEASE);
         }
     }
     if (old) { old[0] = cur[0]; old[1] = cur[1]; }
@@ -543,6 +573,7 @@ enum { CR_REAL, CR_EFF, CR_SAVED, CR_FS };
 #define CAP_FULL 0x1ffffffffffull  // CAP_LAST_CAP 40 まで
 static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CRED_NGROUPS]; int capprm, capeff;
                 unsigned long long cap_eff, cap_prm, cap_inh, cap_bnd, cap_amb; } g_cred = { {0}, {0}, 1, {0}, 1, 1, CAP_FULL, CAP_FULL, 0, CAP_FULL, 0 };
+static int nofile_may_raise(void) { return g_fakeroot && (g_cred.cap_eff & (1ull << 24 /* CAP_SYS_RESOURCE */)); }
 static void cap_bools(void) { g_cred.capprm = g_cred.cap_prm != 0; g_cred.capeff = g_cred.cap_eff != 0; }
 static int g_cred_lock;
 
@@ -2143,7 +2174,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
                 }
             }
         }
-        if (nr == SYS_mknodat && *ret == -EPERM && g_fakeroot && ((unsigned int)a[2] & 0170000) == 0020000 &&
+        if (nr == SYS_mknodat && (*ret == -EPERM || *ret == -EACCES) && g_fakeroot && ((unsigned int)a[2] & 0170000) == 0020000 &&  // 場所によって SELinux が EACCES
             a[1] == (unsigned long long)(uintptr_t)h1) {  // 文字の装置 (上の dev_name_of)
             const char *dn = dev_name_of((unsigned long)a[3]);
             if (!dn && a[3] == 0) *ret = ovl_put_whiteout(h1);  // 0:0 は OverlayFS の whiteout (層を展開するツール。§ovl の形で置く)
@@ -2871,7 +2902,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             }
             if (e == 0) {
                 z2p_canon(host, sizeof(host));
-                z2p_chroot(guest, host);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ)
+                z2p_chroot2(guest, host, 0);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ。/proc なども本物と同じく外す)
                 mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
                 memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
             }
@@ -3051,6 +3082,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;
         // chmod も同じ (root は持ち主でなくても変えられる。screen の「chmod tty: Permission denied」。z2root と同じ)
         if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && (nr == SYS_fchmodat || nr == 452 /* fchmodat2 */) && (ret == -EPERM || ret == -EACCES)) ret = 0;
+        // 時刻も同じ (podman は層を展開した先へ chroot して時刻を付ける。chroot の中にも残す /proc などは断られる)
+        if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && nr == SYS_utimensat && (ret == -EPERM || ret == -EACCES)) ret = 0;
         r[0] = (unsigned long long)ret;
         if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
             unsigned int *u = 0, *gid = 0;
@@ -3295,12 +3328,17 @@ static void install_filter(const char *trap_spec) {
         static const int capn[] = { 90 /* capget */, 91 /* capset */ };  // §cap
         if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
     }
-    // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID を付けた clone・unshare だけ
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x3c020000u, 1 }, { 97 /* unshare */, 0, 0x3c020000u, 1 } };
+    // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
+    // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.278)
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x3e020000u, 1 }, { 97 /* unshare */, 0, 0x3e020000u, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 } };
     if (z2trap_install_argeq(nofile, 3, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
+    if (g_fakeroot) {  // ほかの上限を上げる prlimit64 (新しい値を渡したとき。rlimit_raise)。glibc の setrlimit も prlimit64
+        static const int setlim[] = { SYS_prlimit64 };
+        if (z2trap_install_nonnull(setlim, 1, 2, Z2K_TAG) != 0) die("prlimit のフィルタを入れられない", 0, 0);
+    }
     // AF_UNIX の DGRAM の宛先・送り主 (§sock): sendto の宛先・recvfrom の送り主を渡したときだけ捕まえる
     if (g_z2p.root_len) {
         static const int named[] = { SYS_sendto, SYS_recvfrom };

@@ -31,6 +31,8 @@
 #define NS_SUP2_ (NS_SUP_ | 0x20000000ul /* CLONE_NEWPID */)    // pid も含めた、受け持つ名前空間
 #define CLONE_NEWUSER_ 0x10000000ul   // user 名前空間 (§userns・z2k.c。root の見せかけのときだけ受け持つ)
 #define NS_SUP3_ (NS_SUP2_ | CLONE_NEWUSER_)                       // user も含めた、受け持つ名前空間
+#define CLONE_NEWCGROUP_ 0x02000000ul // cgroup 名前空間: 受けるが何もしない (cgroup は §cg の見せかけを全員で共有。podman は既定で作る)
+#define NS_SUP4_ (NS_SUP3_ | CLONE_NEWCGROUP_)                     // cgroup も含めた、受け取るビット
 #define NS_ALL_ 0x7e020080ul          // CLONE_NEWNS・NEWCGROUP・NEWUTS・NEWIPC・NEWUSER・NEWPID・NEWNET・NEWTIME (unshare)
 #define NS_CLONE_ 0x7e020000ul        // clone で使える名前空間のビット (0x80 は clone では終わりのシグナルの一部)
 
@@ -1118,7 +1120,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
     }
     struct pidns *tgt = nn.t ? nn.t : g_pidc.t ? g_pidc.t : g_pid.t;  // 子が入る名前空間
     if (tgt && !nn.t && __atomic_load_n(&tgt->init_gone, __ATOMIC_ACQUIRE)) { r[0] = (unsigned long long)-ENOMEM; return; }  // init が終わった名前空間 (本物と同じ)
-    unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | CLONE_NEWUSER_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
+    unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
     long c = z2_raw_svc(220, (long)kfl, 0, (long)r[2], (long)r[3], (long)r[4], 0);
     if (c == 0) {  // 子
         if (r[1]) r[31] = r[1];  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
@@ -1495,12 +1497,12 @@ static int ns_handle(long nr, unsigned long long *r) {
     case 268: return ns_setns(r);  // setns (下の節)
     case 97: {  // unshare(flags): 受け持つ名前空間のビットを付けたときだけ捕まえている
         unsigned long fl = r[0];
-        if (!(fl & NS_SUP3_) || (fl & NS_ALL_ & ~NS_SUP3_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
+        if (!(fl & NS_SUP4_) || (fl & NS_ALL_ & ~NS_SUP4_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
         if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // user 名前空間は root の見せかけのときだけ (§userns)
         if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }  // user と一緒なら権限は要らない
         if ((fl & CLONE_NEWPID_) && g_pid.t) { r[0] = (unsigned long long)-EPERM; return 1; }  // ⚠ pid の入れ子はまだ
-        if (fl & ~NS_SUP3_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
-            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP3_), 0, 0, 0, 0, 0);
+        if (fl & ~NS_SUP4_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
+            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP4_), 0, 0, 0, 0, 0);
             if (e < 0) { r[0] = (unsigned long long)e; return 1; }
         }
         long e = ns_enter(fl);
@@ -1511,19 +1513,19 @@ static int ns_handle(long nr, unsigned long long *r) {
     case 220: {  // clone(flags, stack, ptid, tls, ctid): 名前空間のビットを付けたとき・pid の名前空間の中のスレッドでない形
         unsigned long fl = r[0];
         int pidwork = g_pid.t || g_pidc.t || (fl & CLONE_NEWPID_);
-        if (fl & NS_CLONE_ & ~NS_SUP3_) return 0;  // まだ無い名前空間もある
+        if (fl & NS_CLONE_ & ~NS_SUP4_) return 0;  // まだ無い名前空間もある
         if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // §userns は root の見せかけのときだけ
         if (pidwork && !(fl & 0x10000ul /* CLONE_THREAD */)) {  // pid の名前空間: vfork の形も fork にして受ける
-            if ((fl & NS_SUP2_) && !(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
+            if ((fl & (NS_SUP2_ | CLONE_NEWCGROUP_)) && !(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
             pid_clone(fl, r, ns_enter);
             return 1;
         }
-        if (!(fl & (NS_SUP_ | CLONE_NEWUSER_))) return 0;
+        if (!(fl & (NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_))) return 0;
         // 処理役の中で clone を呼ぶので、子は処理役の写しの上で目を覚ます。メモリを共有する形 (スレッド・vfork)
         // や新しいスタックでは、処理役のフレームを親と取り合うので受けない (カーネルに任せて EPERM)
         if ((fl & (0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */ | 0x10000ul /* CLONE_THREAD */)) || r[1]) return 0;
         if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
-        long c = z2_raw_svc(220, (long)(fl & ~(NS_SUP_ | CLONE_NEWUSER_)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
+        long c = z2_raw_svc(220, (long)(fl & ~(NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
         if (c == 0 && ns_enter(fl) < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);  // 子: 名前空間に入れなければ続けられない
         r[0] = (unsigned long long)c;
         return 1;
