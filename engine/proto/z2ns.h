@@ -1845,6 +1845,7 @@ static long ns_join(int k, long fd, int init) {
     long e = 0;
     if (nsk_fixed(k)) return init ? 0 : -EINVAL;  // user・cgroup・time: 最初の名前空間のまま
     if (k == NSK_NET) {  // §vnet
+        netns_thread_note();  // 主スレッドでなければ変える前を取っておく (z2net.h の g_nsthr)
         if (init) { netns_leave(); return 0; }
         if (fd != NS_NET_FD) {
             // 表は書き込みで写す (MAP_SHARED) ので、読むだけで開いた fd (netavark は /run/netns/<名前> を O_RDONLY) は開き直す

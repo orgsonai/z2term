@@ -121,9 +121,11 @@ static long net_base(char *base) {  // .z2k-net のホストのパス
 }
 static long vs_filter(void);
 // 新しい net の名前空間を作って入る。中は止まった lo だけ (本物と同じ)
+static void netns_thread_note(void);
 static long netns_new(void) {
     char base[Z2P_MAX], path[Z2P_MAX], nm[48];
     long e = net_base(base);
+    if (e >= 0) netns_thread_note();  // 主スレッドでなければ変える前を取っておく (下の g_nsthr)
     if (e < 0) return -EPERM;  // rootfs を使わないときは作れない
     size_t bl = strlen(base);
     z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)base, 0700, 0, 0, 0);
@@ -168,6 +170,45 @@ static void netns_leave(void) {
     z2_raw_svc(SYS_munmap, (long)g_net, VN_MAP, 0, 0, 0, 0);
     g_net = 0; g_net_ino = 0;
     z2_raw_svc(SYS_close, NS_NET_FD, 0, 0, 0, 0, 0);
+}
+// ⚠ 表はプロセスで 1 つ。本物では net の名前空間はスレッドごとで、主スレッドでないスレッドが unshare・setns
+// しても、移るのはそのスレッドだけ。Go (containers/common の netns.NewNS) はスレッドで unshare して bind した後、
+// 戻さずにそのスレッドを終わらせる (Go がスレッドごと捨てる)。そのままだとプロセスごと中に残り、後で起こす
+// netavark の「外」が中になる (bridge を中に作る)。主スレッドでないスレッドが変える前を取っておき、そのスレッドの
+// exit (このスレッドにだけ足すフィルタ) で戻す。⚠ そのスレッドが生きている間は、ほかのスレッドからも中に見える
+#define NS_THR_MAX 8
+static struct { int tid; long fd; } g_nsthr[NS_THR_MAX];  // fd: 変える前の表 (-1 = 最初の名前空間)
+static int g_nsthr_lock;
+static void netns_thread_note(void) {
+    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return;
+    ns_lock(&g_nsthr_lock);
+    int free_i = -1;
+    for (int i = 0; i < NS_THR_MAX; i++) {
+        if (g_nsthr[i].tid == (int)tid) { ns_unlock(&g_nsthr_lock); return; }  // 最初に変える前を取ってある
+        if (!g_nsthr[i].tid && free_i < 0) free_i = i;
+    }
+    long fd = -1;
+    if (free_i >= 0 && g_net) fd = z2_raw_svc(SYS_fcntl, NS_NET_FD, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
+    if (free_i < 0 || (g_net && fd < 0)) { ns_unlock(&g_nsthr_lock); return; }  // ⚠ 溢れたら今までどおり (戻さない)
+    g_nsthr[free_i].tid = (int)tid; g_nsthr[free_i].fd = fd;
+    ns_unlock(&g_nsthr_lock);
+    static const int nrs[] = { 93 /* exit */ };
+    z2trap_install_filter(nrs, 1, Z2K_TAG);  // このスレッドだけ (フィルタはスレッドごと)
+}
+static void netns_leave(void);
+// スレッドの exit (z2k.c): 取っておいた名前空間へプロセスを戻す。exit そのものは本物を呼ぶ
+static void netns_thread_exit(void) {
+    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    long fd = -2;
+    ns_lock(&g_nsthr_lock);
+    for (int i = 0; i < NS_THR_MAX; i++) if (g_nsthr[i].tid == (int)tid) { fd = g_nsthr[i].fd; g_nsthr[i].tid = 0; break; }
+    ns_unlock(&g_nsthr_lock);
+    if (fd == -2) return;
+    if (fd < 0) { netns_leave(); return; }
+    z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0);  // 同じ開いたファイル (共有ロックもそのまま)
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (netns_map(NS_NET_FD) < 0) g_net = 0;
 }
 static int g_vs_filter;  // 名前空間の中のソケットのフィルタを入れた (fork・exec を越えて残る)
 static void netns_carry_in(void) {

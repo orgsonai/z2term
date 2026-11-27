@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.297 (versionCode 995)**: With the "z2k (experimental)" execution engine, when one thread of a program entered a network namespace and then ended, the whole program stayed in that namespace (on Linux only that thread moves). With Podman's `--network bridge`, the bridge (podman0) that belongs outside was created inside the container. No changes to z2root
+
 **1.0.296 (versionCode 994)**: With the "z2k (experimental)" execution engine, a netlink request that changes an interface (RTM_SETLINK) carrying the "create" and "fail if it exists" flags was refused with "File exists" inside the virtual network; as on Linux, those flags now count only for requests that create one. Podman's `--network bridge` stopped with `Netlink error: File exists` when bringing up the container's lo. No changes to z2root
 
 **1.0.295 (versionCode 993)**: With the "z2k (experimental)" execution engine, removing or renaming the file or folder something is mounted on now fails with "Device or resource busy", as on Linux (after umount it can be removed). It used to be removed, so the network namespace file Podman keeps disappeared and `--network bridge` stopped with `netavark … invalid namespace path`. The folders the app mounts at startup, such as `~/.cache`, can still be removed as before. No changes to z2root
