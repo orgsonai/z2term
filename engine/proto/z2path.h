@@ -19,6 +19,7 @@ struct z2p_bind {
     char host[1024];      // ホストの絶対パス (末尾の / なし)
     size_t glen, hlen;
     int raw;              // 1 = 中はカーネルに任せる (/proc など。中のリンクがホストのパスを指すため)
+    int mnt;              // 1 = mount(2) で足したもの: そのパスの unlink・rmdir・rename は EBUSY (本物と同じ。起動時の -b は今までどおり)
 };
 #define Z2P_MAX_BINDS 64  // コンテナのランタイムは proc・dev・pts・shm・mqueue・sys・cgroup と装置をいくつも差し込む
 struct z2p_ctx {
@@ -30,7 +31,7 @@ struct z2p_ctx {
 static struct z2p_ctx g_z2p;
 
 // バインドを足す (同じゲストのパスがあれば置き換える。stack なら上に積む = 本物の mount と同じく後のものが見える)。成功 0
-static int z2p_add_bind2(const char *host, const char *guest, int raw, int stack) {
+static int z2p_add_bind_m(const char *host, const char *guest, int raw, int stack, int mnt) {
     size_t hl = strlen(host), gl = strlen(guest);
     while (hl > 1 && host[hl - 1] == '/') hl--;
     while (gl > 1 && guest[gl - 1] == '/') gl--;
@@ -49,8 +50,10 @@ static int z2p_add_bind2(const char *host, const char *guest, int raw, int stack
         ((gl == 5 && !memcmp(guest, "/proc", 5)) || (gl == 4 && !memcmp(guest, "/dev", 4)) || (gl == 4 && !memcmp(guest, "/sys", 4))))
         raw = 1;
     b->raw = raw;
+    b->mnt = mnt;
     return 0;
 }
+static int z2p_add_bind2(const char *host, const char *guest, int raw, int stack) { return z2p_add_bind_m(host, guest, raw, stack, 0); }
 static int z2p_add_bind(const char *host, const char *guest, int raw) { return z2p_add_bind2(host, guest, raw, 0); }
 
 // ホストのパスを、カーネルが getcwd や /proc/self/fd で返す形に直す (cap はバッファの大きさ)。

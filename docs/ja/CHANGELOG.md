@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.0.295（versionCode 993）**: 実行エンジン「z2k（試作）」で、mount で重ねた先のファイルやフォルダを消す・名前を変えると、本物と同じく「Device or resource busy」で断るようにしました（umount の後は消せます）。これまでは消せてしまい、Podman が取っておいたネットワークの名前空間のファイルが消えて、`--network bridge` が `netavark … invalid namespace path` で止まっていました。アプリが起動時に重ねている `~/.cache` などは、これまでどおり消せます。z2root には変更はありません
+
 **1.0.294（versionCode 992）**: `z2-session send` で文字を入れたとき、送り先のタブへ画面が切り替わっていたのを直しました（`z2-session group send` と同じく、表示中のタブはそのままです）。`z2-session new --bg` で裏に開いたタブへ送ると、そこで前に出てしまっていました。共有シートから受け取った文字は、これまでどおり入れたタブを表示します
 
 **1.0.293（versionCode 991）**: 実行エンジン「z2k（試作）」の仮想ネットワークの中で、`ip link` が `ioctl 0x8942 failed: Permission denied` を出していたのを直しました（送信の待ち行列の長さを ioctl で読むと、Android に断られていました）。pid の名前空間の中（`unshare -p` や Podman・crun のコンテナ）で、FUSE でつないだフォルダ（sshfs など）の中身が一覧に出なかったのも直しました。z2root には変更はありません

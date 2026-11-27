@@ -611,7 +611,7 @@ static void mnt_remove_under(const char *g, int drop, int after) {
 }
 static long mnt_add(const char *host, const char *guest, int raw) {
     // /proc・/sys などから写したものは中もカーネルに任せる (中のリンクがホストのパスを指す)
-    return z2p_add_bind(host, guest, raw) == 0 ? 0 : -ENOMEM;
+    return z2p_add_bind_m(host, guest, raw, 0, 1) == 0 ? 0 : -ENOMEM;  // mount(2) の印 (z2k.c の mnt_busy)
 }
 static int mnt_exists(const char *host) {
     unsigned long st[16];

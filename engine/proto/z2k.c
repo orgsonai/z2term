@@ -1967,6 +1967,21 @@ static int g_fuse_mu;
 static void fz_lock(int *m);
 static void fz_unlock(int *m);
 static int netns_is_alive(const char *h);  // z2ns.h (§vnet)
+// mount(2) で足したバインドの先そのもの (本物ではマウント先は unlink・rmdir・rename できない = EBUSY)。
+// Podman は名前空間を bind で取っておいた後、必ず os.RemoveAll(そのファイル) を呼ぶ (「使用中なら何も起きない」前提)。
+// 消せてしまうと netavark がそのファイルを開けない。起動時の -b (~/.cache など) は今までどおり消せる
+static int mnt_busy(long dirfd, const char *path) {
+    if (!path) return 0;
+    int any = 0;
+    for (int i = 0; i < g_z2p.nbinds && !any; i++) any = g_z2p.binds[i].mnt;
+    if (!any) return 0;
+    char h[Z2P_MAX], g[Z2P_MAX];
+    if (z2p_resolve_at2(dirfd, path, 0, h, g) < 0) return 0;
+    size_t gl = strlen(g);
+    for (int i = 0; i < g_z2p.nbinds; i++)
+        if (g_z2p.binds[i].mnt && g_z2p.binds[i].glen == gl && !memcmp(g_z2p.binds[i].guest, g, gl)) return 1;
+    return 0;
+}
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
     if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
@@ -2057,6 +2072,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     }
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
     {
+        if (mnt_busy((long)(int)a[0], (const char *)a[1]) || mnt_busy((long)(int)a[2], (const char *)a[3])) { *ret = -EBUSY; return 1; }
         struct ovl_post p1, p2;  // OverlayFS (§ovl): 元は写し上げ (下の層にもあれば後で whiteout)・先は上の層へ
         int ov = ovl_any();
         p1.kind = p2.kind = 0;
@@ -2090,6 +2106,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         // 読み替えるとその意味が変わる (dirfd の中の絶対パスになる) ので、無いことにして呼んだ側の代わりの手順に任せる
         // (crun は 1 段ずつ openat でたどる)。struct open_how: flags・mode・resolve (各 8 バイト)
         if (nr == 437 && a[2] && a[3] >= 24 && (((const unsigned long long *)a[2])[2] & 0x18)) { *ret = -ENOSYS; return 1; }
+        if (nr == SYS_unlinkat && mnt_busy((long)(int)a[0], (const char *)a[1])) { *ret = -EBUSY; return 1; }  // マウント先
         // OverlayFS (§ovl): 書く操作の準備 (写し上げ・whiteout・上の層の親フォルダ)。一覧を読むフォルダは見せ用のものに
         struct ovl_post op_post;
         op_post.kind = 0;
