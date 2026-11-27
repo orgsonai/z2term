@@ -1028,6 +1028,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   marks: * = on screen / ! = running / ? = not started / @ = attached from a shell / - = other
         |# z2-session new [name]               … open one terminal tab (returns index and id)
         |# z2-session new --os <OS> [name]      … open it in that OS (id or start of the name: ubuntu / arch …)
+        |# z2-session new --bg [name]           … open it behind the tab on screen (the screen does not switch)
         |# z2-session os                        … list installed OS (id / name, TSV)
         |# z2-session send <tab> <text>...     … type text into that tab (does not run it)
         |# z2-session send <tab> <text> --enter … type it, then run it
@@ -1062,6 +1063,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   印: * = 表示中 / ! = 何か動作中 / ? = まだ起動していない / @ = 端末から繋がっている / - = それ以外
         |# z2-session new [名前]               … 端末タブを 1 枚開く (番号と id を返す)
         |# z2-session new --os <OS> [名前]        … その OS で開く (id か名前の先頭: ubuntu / arch …)
+        |# z2-session new --bg [名前]             … 表示中のタブの裏で開く (画面は切り替わらない)
         |# z2-session os                        … 入っている OS の一覧 (id / 名前 の TSV)
         |# z2-session send <先> <文字列>...    … そのタブに文字を入れる (実行はしない)
         |# z2-session send <先> <文字列> --enter … 入れてから実行する
@@ -1094,10 +1096,10 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     )
 
     open val sessionUsage: String get() = t(
-            en = "usage: z2-session list | os | new [--os <OS>] [name] | send <tab> <text>... [--enter] | " +
+            en = "usage: z2-session list | os | new [--os <OS>] [--bg] [name] | send <tab> <text>... [--enter] | " +
                 "key <tab> <key>... | key <tab> --raw <bytes> | capture [tab] [--all] | " +
                 "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send",
-            ja = "usage: z2-session list | os | new [--os <OS>] [名前] | send <先> <文字列>... [--enter] | " +
+            ja = "usage: z2-session list | os | new [--os <OS>] [--bg] [名前] | send <先> <文字列>... [--enter] | " +
                 "key <先> <キー>... | key <先> --raw <バイト列> | capture [先] [--all] | " +
                 "attach <先> | close <先> | group list|new|add|remove|delete|show|send"
         )

@@ -790,7 +790,7 @@ z2-when wifi:disconnect run 'z2-server stop sshd'
 
 **`new --os <OS>` で OS を選んで開く**（1.0.228）。z2api の `session new` が `--os` を受け取り、`SessionManager.openNew(context, distroId)`（画面の「＋」長押しと同じ）で開く。`<OS>` は `DistroSpec` の id が一致するものを先に、無ければ id・表示名の先頭部分で 1 つに決まるもの（大文字小文字は問わない）。入っているかの判定は「＋」長押しの一覧と同じ `distros/<id>/bin` の有無で、入っていない OS は一覧を添えて断る（ダウンロードは始めない）。`session os` は入っている OS を `id<TAB>表示名` で返す。**開発モード（版数を 7 回タップ・`engineSelectorUnlocked`）のときだけ** `--engine <z2root|z2k|chroot>` も受け付け、そのタブにだけ効くエンジンを `TerminalSession.engineOverride` に持たせる（設定の実行エンジンは変えない。タブが続く間は再起動しても保つ。chroot は `rootChrootUnlocked` のときだけ）。`ProotLauncher.launch(engine=)`・`resolveLaunchEngine(engine)` がこれを設定の値より優先する。開発モードでなければ「知らない指定」として断る。⚠ 表に出さない裏技なので、使い方（`--help`）・手引き・変更履歴には書かない。⚠ `z2version` の engine は OS ごとのファイルに起動のたびに書くので、同じ OS でエンジンが混ざると最後に起動したものが出る（確かめるときは `/proc/self/status` の TracerPid を見る。z2root なら 0 以外）。
 
-**`new <名前>` の名前は固定する**（0.8.202）。`TerminalSession` に `labelPinned` を持たせ、true の間は**起動時の OS 名（`spec.id`）・`android-sh` フォールバック・SSH 接続・シェルが出すタイトル（OSC 0/2）のどれでも上書きしない**。これが無いと `z2-session new build` で付けた名前が直後の起動で OS 名に化け、名前を指定した意味が無くなる（実機で確認した）。
+**`new --bg` は裏で開く**（1.0.281）。`SessionManager.openNew(activate = false)` で表示中のタブ (`activeId`) を変えない（表示中のタブが無いときだけ前に出す）。マクロや AI がタブを開いたとき、打っている途中・Esc を押す途中に画面が切り替わらないように。**`new <名前>` の名前は固定する**（0.8.202）。`TerminalSession` に `labelPinned` を持たせ、true の間は**起動時の OS 名（`spec.id`）・`android-sh` フォールバック・SSH 接続・シェルが出すタイトル（OSC 0/2）のどれでも上書きしない**。これが無いと `z2-session new build` で付けた名前が直後の起動で OS 名に化け、名前を指定した意味が無くなる（実機で確認した）。
 
 #### Android USB Host の fd を Linux へ渡す（`z2-usb`、0.8.425）
 

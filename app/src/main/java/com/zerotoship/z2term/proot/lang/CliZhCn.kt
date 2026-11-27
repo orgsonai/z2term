@@ -1308,6 +1308,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |#   标记: * = 正在显示 / ! = 有东西在运行 / ? = 还没启动 / @ = 已从终端接入 / - = 其他
         |# z2-session new [名称]               … 开一个终端标签页 (返回编号和 id)
         |# z2-session new --os <OS> [名称]        … 在该系统中打开 (id 或名称开头: ubuntu / arch …)
+        |# z2-session new --bg [名称]             … 在当前标签页后面打开 (屏幕不切换)
         |# z2-session os                        … 列出已安装的系统 (id / 名称, TSV)
         |# z2-session send <目标> <文本>...    … 往那个标签页里输入文字 (不执行)
         |# z2-session send <目标> <文本> --enter … 输入之后再执行
@@ -1338,7 +1339,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |# 例: n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "usage: z2-session list | os | new [--os <OS>] [名称] | send <目标> <文本>... [--enter] | " +
+    override val sessionUsage: String get() = "usage: z2-session list | os | new [--os <OS>] [--bg] [名称] | send <目标> <文本>... [--enter] | " +
                 "key <目标> <键>... | key <目标> --raw <字节序列> | capture [目标] [--all] | " +
                 "attach <目标> | close <目标> | group list|new|add|remove|delete|show|send"
 

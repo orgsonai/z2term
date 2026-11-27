@@ -1336,6 +1336,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#   tanda: * = di layar / ! = berjalan / ? = belum dimulai / @ = terhubung dari shell / - = lainnya
         |# z2-session new [nama]               … membuka tab terminal (mencetak indeks dan id)
         |# z2-session new --os <OS> [nama]      … membukanya di OS itu (id atau awal nama: ubuntu / arch …)
+        |# z2-session new --bg [nama]           … membukanya di belakang tab yang tampil (layar tidak berpindah)
         |# z2-session os                        … daftar OS yang terpasang (id / nama, TSV)
         |# z2-session send <tab> <teks>...     … mengetik teks di tab itu (tanpa menjalankannya)
         |# z2-session send <tab> <teks> --enter … mengetiknya, lalu menjalankannya

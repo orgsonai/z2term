@@ -1329,6 +1329,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#   marcas: * = en pantalla / ! = trabajando / ? = sin arrancar / @ = conectada desde un shell / - = otra
         |# z2-session new [nombre]             … abre una pestaña de terminal (devuelve índice e id)
         |# z2-session new --os <OS> [nombre]    … la abre en ese SO (id o inicio del nombre: ubuntu / arch …)
+        |# z2-session new --bg [nombre]         … la abre detrás de la pestaña visible (la pantalla no cambia)
         |# z2-session os                        … lista los SO instalados (id / nombre, TSV)
         |# z2-session send <pest> <texto>...   … escribe el texto en esa pestaña (no lo ejecuta)
         |# z2-session send <pest> <texto> --enter … lo escribe y lo ejecuta

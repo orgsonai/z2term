@@ -1362,6 +1362,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#   표시: * = 화면에 있음 / ! = 일하는 중 / ? = 시작 안 됨 / @ = 셸에서 접속 중 / - = 그 밖
         |# z2-session new [이름]              … 터미널 탭을 엽니다 (색인과 id를 돌려줍니다)
         |# z2-session new --os <OS> [이름]        … 그 OS에서 엽니다 (id 또는 이름 앞부분: ubuntu / arch …)
+        |# z2-session new --bg [이름]             … 보이는 탭 뒤에서 엽니다 (화면이 바뀌지 않습니다)
         |# z2-session os                        … 설치된 OS 목록 (id / 이름, TSV)
         |# z2-session send <탭> <텍스트>...   … 그 탭에 텍스트를 씁니다 (실행하지는 않습니다)
         |# z2-session send <탭> <텍스트> --enter … 쓰고 실행까지 합니다

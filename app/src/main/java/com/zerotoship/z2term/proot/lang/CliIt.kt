@@ -1336,6 +1336,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |#   segni: * = sullo schermo / ! = in esecuzione / ? = non avviata / @ = collegata da una shell / - = altro
         |# z2-session new [nome]               … apre una scheda del terminale (stampa indice e id)
         |# z2-session new --os <OS> [nome]      … la apre in quel SO (id o inizio del nome: ubuntu / arch …)
+        |# z2-session new --bg [nome]           … la apre dietro la scheda visibile (lo schermo non cambia)
         |# z2-session os                        … elenca i SO installati (id / nome, TSV)
         |# z2-session send <scheda> <testo>... … scrive il testo in quella scheda (senza eseguirlo)
         |# z2-session send <scheda> <testo> --enter … lo scrive, poi lo esegue

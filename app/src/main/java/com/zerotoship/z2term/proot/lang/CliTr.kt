@@ -1336,6 +1336,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#   işaretler: * = ekranda / ! = çalışıyor / ? = başlamadı / @ = bir kabuktan bağlı / - = diğer
         |# z2-session new [ad]                 … bir terminal sekmesi açar (dizini ve id’yi yazdırır)
         |# z2-session new --os <OS> [ad]        … o işletim sisteminde açar (id veya adın başı: ubuntu / arch …)
+        |# z2-session new --bg [ad]             … görünen sekmenin arkasında açar (ekran değişmez)
         |# z2-session os                        … kurulu işletim sistemlerini listeler (id / ad, TSV)
         |# z2-session send <sekme> <metin>...  … metni o sekmeye yazar (çalıştırmadan)
         |# z2-session send <sekme> <metin> --enter … yazar, sonra çalıştırır

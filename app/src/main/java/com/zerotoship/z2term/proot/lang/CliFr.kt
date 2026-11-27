@@ -1336,6 +1336,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#   marques : * = à l’écran / ! = en cours / ? = pas démarré / @ = connecté depuis un shell / - = autre
         |# z2-session new [nom]                … ouvre un onglet de terminal (renvoie l’index et l’id)
         |# z2-session new --os <OS> [nom]       … l’ouvre dans cet OS (id ou début du nom : ubuntu / arch …)
+        |# z2-session new --bg [nom]            … l’ouvre derrière l’onglet affiché (l’écran ne change pas)
         |# z2-session os                        … liste les OS installés (id / nom, TSV)
         |# z2-session send <onglet> <texte>... … tape le texte dans cet onglet (sans l’exécuter)
         |# z2-session send <onglet> <texte> --enter … le tape, puis l’exécute

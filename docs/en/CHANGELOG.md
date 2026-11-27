@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.281 (versionCode 979)**: `z2-session new --bg` opens a new tab behind the tab on screen. When a macro or an AI opens a tab, the screen no longer switches while you are typing or pressing Esc. Without --bg the new tab comes to the front as before
+
 **1.0.280 (versionCode 978)**: With the "z2k (experimental)" execution engine, containers run with Podman no longer stop partway through setup (files under `/proc` and `/sys` that Podman hides and Android does not show, and the device restriction in `podman build`). A `crun` container with a terminal can now open its terminal. No change to z2root
 
 **1.0.279 (versionCode 977)**: With the "z2k (experimental)" execution engine, fixes for running containers are collected. (1) With the OCI runtime `crun`, `run`, `create`, `start`, `exec`, `kill` and `delete` now get all the way through; places where container setup stopped are fixed (handling of hidden files, being told "not running" right after creation, and `exec` into a running container). (2) OverlayFS can be used as a container rootfs; what is written or deleted inside goes only to the upper layer. (3) A container's `/dev` was Android's real `/dev`, and running with a terminal (`terminal: true`) did not work; both are fixed. (4) A small `ip` command (busybox) no longer hangs waiting for network information. (5) For Podman, places that stopped are fixed: the storage check (OverlayFS whiteouts), unpacking layers, limits such as the number of open files, and cgroup namespaces. No change to z2root (1.0.277 and 1.0.278 were never built; their contents are included here)

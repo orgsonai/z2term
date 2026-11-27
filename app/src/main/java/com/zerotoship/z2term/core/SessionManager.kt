@@ -126,14 +126,15 @@ object SessionManager {
      * OS は書き換えない。タブごとの OS は復元用に保存している値と同じ道 (restoreDistroId) で
      * 渡すので、アプリを開き直してもそのタブはその OS のまま戻る。
      */
-    fun openNew(context: Context, distroId: String? = null): TerminalSession = synchronized(lock) {
+    fun openNew(context: Context, distroId: String? = null, activate: Boolean = true): TerminalSession = synchronized(lock) {
         appContext = context.applicationContext
         val display = allocateDisplay()
         val s = TerminalSession(context.applicationContext, display = display, restoreDistroId = distroId)
         mutableSessions.add(s)
         trackTerminal(s)
         _sessions.value = mutableSessions.toList()
-        _activeId.value = s.id
+        // activate = false: 裏で開く (`z2-session new --bg`)。表示中のタブが無いときだけは前に出す
+        if (activate || _activeId.value == null) _activeId.value = s.id
         schedulePersist()
         s
     }

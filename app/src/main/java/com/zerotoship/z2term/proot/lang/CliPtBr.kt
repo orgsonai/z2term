@@ -1336,6 +1336,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |#   marcas: * = na tela / ! = rodando / ? = não iniciada / @ = conectada por um shell / - = outra
         |# z2-session new [nome]               … abre uma aba de terminal (devolve o índice e o id)
         |# z2-session new --os <OS> [nome]      … abre-a nesse SO (id ou início do nome: ubuntu / arch …)
+        |# z2-session new --bg [nome]           … abre-a atrás da aba visível (a tela não muda)
         |# z2-session os                        … lista os SO instalados (id / nome, TSV)
         |# z2-session send <aba> <texto>...    … digita o texto nessa aba (não executa)
         |# z2-session send <aba> <texto> --enter … digita e depois executa

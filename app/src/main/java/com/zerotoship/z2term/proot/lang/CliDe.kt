@@ -1335,6 +1335,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |#   Markierungen: * = auf dem Bildschirm / ! = läuft / ? = nicht gestartet / @ = von einer Shell verbunden / - = sonst
         |# z2-session new [Name]               … einen Terminal-Tab öffnen (gibt Index und id zurück)
         |# z2-session new --os <OS> [Name]      … in diesem OS öffnen (id oder Namensanfang: ubuntu / arch …)
+        |# z2-session new --bg [Name]           … hinter dem angezeigten Tab öffnen (der Bildschirm wechselt nicht)
         |# z2-session os                        … installierte OS auflisten (id / Name, TSV)
         |# z2-session send <Tab> <Text>...     … Text in diesen Tab tippen (führt ihn nicht aus)
         |# z2-session send <Tab> <Text> --enter … tippen, dann ausführen

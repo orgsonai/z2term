@@ -1336,6 +1336,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#   dấu: * = trên màn hình / ! = đang chạy / ? = chưa khởi động / @ = được nối từ shell / - = khác
         |# z2-session new [tên]                … mở một thẻ terminal (in chỉ số và id)
         |# z2-session new --os <OS> [tên]       … mở trong HĐH đó (id hoặc phần đầu tên: ubuntu / arch …)
+        |# z2-session new --bg [tên]            … mở phía sau tab đang hiện (màn hình không đổi)
         |# z2-session os                        … liệt kê các HĐH đã cài (id / tên, TSV)
         |# z2-session send <thẻ> <văn bản>...  … gõ văn bản vào thẻ đó (không chạy)
         |# z2-session send <thẻ> <văn bản> --enter … gõ rồi chạy
