@@ -462,7 +462,12 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
         return 0;
     }
     if (!d->has_upper) return -EROFS;
-    if (!tail[0]) return op == OV_WRITE ? (memcpy(host, d->upper, strlen(d->upper) + 1), 0) : -EBUSY;  // 根そのもの
+    if (!tail[0]) {  // 根そのもの (mkdir -p は / から作ろうとする: 本物は EEXIST)
+        if (op == OV_WRITE) { memcpy(host, d->upper, strlen(d->upper) + 1); return 0; }
+        if (op == OV_MKDIR) return -EEXIST;
+        if (op == OV_CREATE) return (oflags & O_EXCL) ? -EEXIST : -EISDIR;
+        return -EBUSY;
+    }
     if (!ovl_cat(up, d->upper, tail)) return -ENAMETOOLONG;
     long e;
     switch (op) {

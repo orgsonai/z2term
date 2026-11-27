@@ -717,6 +717,16 @@ static long mnt_umount_do(const char *tgt, unsigned long fl) {
     if (e < 0) return e;
     int i = mnt_find(tg);
     if (i < 0) return -EINVAL;
+    if (tg[0] == '/' && !tg[1]) {
+        // / のバインドが 1 つだけ = 名前空間の根 (pivot_root . . の後の新しい / ・控えから戻した overlay)。本物も外せず EINVAL
+        // (crun は umount2(".", MNT_DETACH) を EINVAL まで繰り返す)
+        // 前の / (pivot の put_old) は外せる: 根そのものは新しい / と同じ場所か overlay のもの
+        const struct z2p_bind *rb = &g_z2p.binds[i];
+        int n = 0;
+        for (int j = 0; j < g_z2p.nbinds; j++) if (g_z2p.binds[j].glen == 1 && g_z2p.binds[j].guest[0] == '/') n++;
+        if (n == 1 && !rb->raw && (ovl_is_host(rb->host) || (rb->hlen == g_z2p.root_len && !memcmp(rb->host, g_z2p.root, rb->hlen))))
+            return -EINVAL;
+    }
     char host[sizeof(g_z2p.binds[0].host)];
     memcpy(host, g_z2p.binds[i].host, g_z2p.binds[i].hlen + 1);
     mnt_remove_under(tg, 1, i);  // (i より前は動かないので、i はそのまま)
@@ -777,7 +787,9 @@ static long mnt_pivot_do(const char *newp, const char *oldp) {
             g_z2p.binds[oi].glen = sizeof(OVL_STASH) - 1;
         }
     }
-    if (old_root[0]) mnt_add(old_root, rel, 0);
+    // 前の / は上に積む (置き換えると、umount で「前の / より後に足したもの」としてコンテナの /dev などまで外れた。
+    // crun は rootfs を自分へ bind してから pivot するので、新しい / にもバインドがある)
+    if (old_root[0] && z2p_add_bind2(old_root, rel, 0, 1) != 0) return -ENOMEM;
     memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // exec し直しへ
     return 0;
 }
@@ -1572,10 +1584,15 @@ static int ns_proc_open(const char *h, long flags, long *ret) {
 //   - 自分の名前空間なら自分の決まった番号の fd を dup、ほかのプロセスなら /proc/<pid>/fd/<決まった番号> を開き直す
 //   - 最初の (Android の) 名前空間は、印の memfd ("z2k-nsinit-<種類>") で表す。そこへ setns すると最初の名前空間に戻る
 //   - readlink /proc/<pid>/ns/<種類> も同じ実体の inode で答える (最初の名前空間は本物の決まった番号)
-// ⚠ まだ無いもの: net・user・cgroup・time (今までどおり EACCES)・pidfd を渡す setns・stat の inode
-enum { NSK_UTS, NSK_IPC, NSK_MNT, NSK_PID, NSK_PIDC, NSK_N };
-static const char *const g_nsk_name[NSK_N] = { "uts", "ipc", "mnt", "pid", "pid_for_children" };
-static const unsigned long g_nsk_init_ino[NSK_N] = { 4026531838ul, 4026531839ul, 4026531840ul, 4026531836ul, 4026531836ul };
+// ⚠ まだ無いもの: stat の inode (net・user・cgroup・time は下のとおり、いつも最初の名前空間)
+// net・user・cgroup・time は z2k が作らない (全員が最初の名前空間)。いつも最初の名前空間の印を返し、そこへの setns は
+// 何もしないで成功 (crun exec は全部の種類を開いて入る。⚠ user 名前空間 (§userns) の中でも最初のものに見える)
+enum { NSK_UTS, NSK_IPC, NSK_MNT, NSK_PID, NSK_PIDC, NSK_NET, NSK_USER, NSK_CGROUP, NSK_TIME, NSK_TIMEC, NSK_N };
+static const char *const g_nsk_name[NSK_N] = { "uts", "ipc", "mnt", "pid", "pid_for_children", "net", "user", "cgroup", "time", "time_for_children" };
+static const unsigned long g_nsk_init_ino[NSK_N] = { 4026531838ul, 4026531839ul, 4026531840ul, 4026531836ul, 4026531836ul,
+                                                     4026531992ul, 4026531837ul, 4026531835ul, 4026531834ul, 4026531834ul };
+static int nsk_base(int k) { return k == NSK_PIDC ? NSK_PID : k == NSK_TIMEC ? NSK_TIME : k; }  // 印・答えの名前の種類
+static int nsk_fixed(int k) { return k >= NSK_NET; }  // いつも最初の名前空間
 static int strhas_(const char *s, const char *sub) {
     size_t n = strlen(sub);
     for (; *s; s++) if (!memcmp(s, sub, n)) return 1;
@@ -1586,7 +1603,11 @@ static int ns_kind_of_link(const char *l) {
     if (startswith(l, "/memfd:z2k-uts")) return NSK_UTS;
     if (startswith(l, "/memfd:z2k-nsinit-")) {
         const char *t = l + 18;
-        for (int k = 0; k < NSK_PIDC; k++) { size_t n = strlen(g_nsk_name[k]); if (!memcmp(t, g_nsk_name[k], n) && (t[n] == ' ' || !t[n])) return 0x10 | k; }
+        for (int k = 0; k < NSK_N; k++) {
+            if (nsk_base(k) != k) continue;
+            size_t n = strlen(g_nsk_name[k]);
+            if (!memcmp(t, g_nsk_name[k], n) && (t[n] == ' ' || !t[n])) return 0x10 | k;
+        }
         return -1;
     }
     size_t n = strlen(l);
@@ -1633,7 +1654,8 @@ static long ns_own_fd(int k) {  // 自分の名前空間の fd (最初の名前�
 }
 // ほかのプロセスの名前空間の fd のパス (/proc/<pid>/fd/<決まった番号>)。最初の名前空間なら 0
 static int ns_other_path(long real, int k, char *path) {
-    static const long fds[NSK_N] = { NS_UTS_FD, NS_IPC_FD, NS_MNT_FD, NS_PID_FD, NS_PIDC_FD };
+    static const long fds[NSK_PIDC + 1] = { NS_UTS_FD, NS_IPC_FD, NS_MNT_FD, NS_PID_FD, NS_PIDC_FD };
+    if (nsk_fixed(k)) return 0;
     for (int pass = 0; pass < 2; pass++) {
         long fd = fds[k];
         if (k == NSK_PIDC && pass == 1) fd = NS_PID_FD;  // 子の行き先が無ければ自分の名前空間
@@ -1669,7 +1691,7 @@ static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
         if (ns_other_path(real, k, path) && z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)path, (long)st, 0, 0, 0) == 0) ino = st[1];
     }
     char out[48];
-    size_t o = put_str_raw(out, k == NSK_PIDC ? "pid" : g_nsk_name[k]);
+    size_t o = put_str_raw(out, g_nsk_name[nsk_base(k)]);
     out[o++] = ':'; out[o++] = '[';
     o += put_dec(out + o, ino);
     out[o++] = ']';
@@ -1706,7 +1728,7 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
     if (initial) {  // 最初の名前空間の印
         char nm[40];
         size_t o = put_str_raw(nm, "z2k-nsinit-");
-        put_str_raw(nm + o, g_nsk_name[k == NSK_PIDC ? NSK_PID : k]);
+        put_str_raw(nm + o, g_nsk_name[nsk_base(k)]);
         fd = z2_raw_svc(279 /* memfd_create */, (long)nm, cloexec ? 1 : 0, 0, 0, 0, 0);
     }
     *ret = fd;
@@ -1715,6 +1737,7 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
 // 種類 k の名前空間に入る (fd はその実体。init なら最初の名前空間へ)。0 か負の errno
 static long ns_join(int k, long fd, int init) {
     long e = 0;
+    if (nsk_fixed(k)) return init ? 0 : -EINVAL;  // net・user・cgroup・time: 最初の名前空間のまま
     switch (k) {
     case NSK_UTS:
         if (init) {
@@ -1763,11 +1786,11 @@ static long ns_join(int k, long fd, int init) {
     }
     return e < 0 ? e : 0;
 }
-static const unsigned long g_nsk_bit[4] = { CLONE_NEWUTS_, CLONE_NEWIPC_, CLONE_NEWNS_, 0x20000000ul };
+static const unsigned long g_nsk_bit[NSK_N] = { CLONE_NEWUTS_, CLONE_NEWIPC_, CLONE_NEWNS_, 0x20000000ul, 0x20000000ul,
+                                               0x40000000ul /* NET */, CLONE_NEWUSER_, 0x02000000ul /* CGROUP */, 0x80ul /* TIME */, 0x80ul };
 // pidfd を渡す setns (util-linux 2.38 以降の nsenter): 相手の名前空間の実体を開いて、頼まれた種類に順に入る
 static long ns_setns_pidfd(long fd, unsigned long flags) {
-    if (!flags || (flags & NS_ALL_ & ~NS_SUP2_)) return -EINVAL;  // ⚠ user・net・cgroup・time はまだ
-    if (flags & ~NS_ALL_) return -EINVAL;
+    if (!flags || (flags & ~NS_ALL_)) return -EINVAL;  // net・user・cgroup・time は全員が最初の名前空間なので、入っても同じ
     char p[48], buf[1024];
     size_t o = put_str_raw(p, "/proc/self/fdinfo/");
     o += put_dec(p + o, (unsigned long)fd);

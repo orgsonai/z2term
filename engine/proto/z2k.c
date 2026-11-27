@@ -2133,6 +2133,14 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (z2p_host_ambiguous(h1)) {
                 char gg[Z2P_MAX], hh[Z2P_MAX];
                 if (z2p_resolve_at2((long)(int)r[0], (const char *)r[1], path_follow(ps, r), hh, gg) == 0) z2p_fdg_note(*ret, h1, gg);
+            } else if (ovl_any()) {
+                // overlay の層のファイル: 層のパスからは overlay の中へ戻らないことがある (上の層が別のバインドの中など)。
+                // crun は bind 先を開いて /proc/self/fd/N が rootfs の中か確かめる
+                char gg[Z2P_MAX], hh[Z2P_MAX], ug[Z2P_MAX];
+                if (z2p_resolve_at2((long)(int)r[0], (const char *)r[1], path_follow(ps, r), hh, gg) == 0) {
+                    z2p_unmap(h1, ug);
+                    if (!streq(ug, gg)) z2p_fdg_note(*ret, h1, gg);
+                }
             }
         }
         if (nr == SYS_mknodat && *ret == -EPERM && g_fakeroot && ((unsigned int)a[2] & 0170000) == 0020000 &&
@@ -2424,9 +2432,19 @@ static int nl_handle(long nr, unsigned long long *r) {
     long ret = 0;
     nl_lock();
     switch (nr) {
-    case SYS_sendto: case SYS_sendmsg: {
+    case SYS_sendto: case SYS_sendmsg: case SYS_write: case SYS_writev: {  // busybox の ip は要求を write で送る
         unsigned long n = 0;
-        if (nr == SYS_sendto) {
+        if (nr == SYS_writev) {
+            const struct z2_iovec *iv = (const struct z2_iovec *)r[1];
+            if (!iv && r[2]) { ret = -EFAULT; break; }
+            for (unsigned long k = 0; k < (unsigned long)r[2]; k++) {
+                unsigned long l = iv[k].len;
+                if (n + l > sizeof(g_nl_buf)) l = sizeof(g_nl_buf) - n;
+                memcpy(g_nl_buf + n, iv[k].base, l);
+                n += l;
+                ret += (long)iv[k].len;
+            }
+        } else if (nr == SYS_sendto || nr == SYS_write) {
             n = (unsigned long)r[2] < sizeof(g_nl_buf) ? (unsigned long)r[2] : sizeof(g_nl_buf);
             if (n && !r[1]) { ret = -EFAULT; break; }
             memcpy(g_nl_buf, (const void *)r[1], n);
@@ -3258,7 +3276,7 @@ static void install_filter(const char *trap_spec) {
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
     static const int nlnrs[] = { SYS_sendto, SYS_sendmsg, SYS_recvfrom, SYS_recvmsg, SYS_getsockname, SYS_getpeername,
-                                 SYS_bind, SYS_connect, SYS_setsockopt, SYS_getsockopt, SYS_close };
+                                 SYS_bind, SYS_connect, SYS_setsockopt, SYS_getsockopt, SYS_close, SYS_write, SYS_writev };
     if (z2trap_install_fdrange(nlnrs, (int)(sizeof(nlnrs) / sizeof(nlnrs[0])), NL_FD_LO, NL_FD_HI, Z2K_TAG) == 0) {
         g_nl_on = 1;
         size_t k = strlen(g_flags);

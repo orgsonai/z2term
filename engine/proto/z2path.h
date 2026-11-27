@@ -29,15 +29,16 @@ struct z2p_ctx {
 };
 static struct z2p_ctx g_z2p;
 
-// バインドを足す (同じゲストのパスがあれば置き換える)。成功 0
-static int z2p_add_bind(const char *host, const char *guest, int raw) {
+// バインドを足す (同じゲストのパスがあれば置き換える。stack なら上に積む = 本物の mount と同じく後のものが見える)。成功 0
+static int z2p_add_bind2(const char *host, const char *guest, int raw, int stack) {
     size_t hl = strlen(host), gl = strlen(guest);
     while (hl > 1 && host[hl - 1] == '/') hl--;
     while (gl > 1 && guest[gl - 1] == '/') gl--;
     if (host[0] != '/' || guest[0] != '/' || hl >= sizeof(g_z2p.binds[0].host) || gl >= sizeof(g_z2p.binds[0].guest)) return -1;
     int i;
-    for (i = 0; i < g_z2p.nbinds; i++)
+    for (i = 0; i < g_z2p.nbinds && !stack; i++)
         if (g_z2p.binds[i].glen == gl && !memcmp(g_z2p.binds[i].guest, guest, gl)) break;
+    if (stack) i = g_z2p.nbinds;
     if (i == g_z2p.nbinds) { if (g_z2p.nbinds >= Z2P_MAX_BINDS) return -1; g_z2p.nbinds++; }
     struct z2p_bind *b = &g_z2p.binds[i];
     memcpy(b->host, host, hl); b->host[hl] = 0; b->hlen = hl;
@@ -50,6 +51,7 @@ static int z2p_add_bind(const char *host, const char *guest, int raw) {
     b->raw = raw;
     return 0;
 }
+static int z2p_add_bind(const char *host, const char *guest, int raw) { return z2p_add_bind2(host, guest, raw, 0); }
 
 // ホストのパスを、カーネルが getcwd や /proc/self/fd で返す形に直す (cap はバッファの大きさ)。
 // Android の /data/user/0/<pkg> は /data/data/<pkg> と同じ場所だが、カーネルは後者で答える。
@@ -107,7 +109,7 @@ static const struct z2p_bind *z2p_find_bind(const char *g) {
     const struct z2p_bind *best = 0;
     for (int i = 0; i < g_z2p.nbinds; i++) {
         const struct z2p_bind *b = &g_z2p.binds[i];
-        if (prefix_of(g, b->guest, b->glen) && (!best || b->glen > best->glen)) best = b;
+        if (prefix_of(g, b->guest, b->glen) && (!best || b->glen >= best->glen)) best = b;  // 同じ場所に積んだら後のもの
     }
     return best;
 }
