@@ -607,7 +607,7 @@ static void nft_get(int i, const struct z2_nlmsghdr *q, struct nft_store *s) {
 // 最初の名前空間の規則から DNAT の形 (`tcp dport <公開する番号> … dnat ip to <中の IP>:<port>`) を集め、公開する番号ごとに中継の
 // プロセス (nft_proxy) を起こす。中継は本物の Android の 0.0.0.0:<番号> (ip daddr の指定があればその IP) で待ち、受けた接続を
 // §vnet の名前空間の中の待ち受けへ繋いで両方向に流す。規則が消えたら (世代が変わるたびに 1 秒ごとに見る) 終わる。
-// 同じ番号で待てなければ (もう中継が居る) すぐ終わるので、batch のたびに起こしても重ならない。⚠ TCP だけ (UDP はまだ)
+// 同じ番号で待てなければ (もう中継が居る) すぐ終わるので、batch のたびに起こしても重ならない。TCP と UDP
 struct nft_map { uint8_t proto, pad; uint16_t hport, cport; uint8_t hip[4], cip[4]; };
 // 規則の式から DNAT を 1 つ読む。見つかれば 1
 static int nft_rule_dnat(const struct nft_rec *r, struct nft_map *m) {
@@ -667,16 +667,182 @@ static int nft_maps(struct nft_store *s, struct nft_map *out, int cap) {  // 表
     return n;
 }
 #ifndef Z2NFT_SHIM
+// 中継の始まり・終わりの記録 (<置き場>/ns-host/nft-proxy.log。中継は fd を全部閉じるので、ここだけが様子を知る手がかり)
+static void nft_plog(const char *what, const struct nft_map *m, long v) {
+    char p[Z2P_MAX], b[160];
+    if (net_base(p) < 0) return;
+    size_t o = strlen(p);
+    if (o + 32 > sizeof(p)) return;
+    memcpy(p + o, "/ns-" VN_HOST "/nft-proxy.log", 27);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600, 0, 0);
+    if (fd < 0) return;
+    size_t n = 0;
+    n += put_dec(b + n, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)); b[n++] = ' ';
+    n += put_str_raw(b + n, what); b[n++] = ' ';
+    n += put_str_raw(b + n, m->proto == 17 ? "udp " : "tcp ");
+    n += put_dec(b + n, m->hport); b[n++] = ' ';
+    for (int k = 0; k < 4; k++) { n += put_dec(b + n, m->cip[k]); b[n++] = k < 3 ? '.' : ':'; }
+    n += put_dec(b + n, m->cport); b[n++] = ' ';
+    if (v < 0) { b[n++] = '-'; v = -v; }
+    n += put_dec(b + n, (unsigned long)v); b[n++] = '\n';
+    z2_raw_svc(SYS_write, fd, (long)b, (long)n, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+}
+// 世代が変わっていたら、まだ自分の DNAT があるか見る。無ければ終わる (m は新しい行き先に)
+static void nft_proxy_check(struct nft_store *S, uint32_t *seen, struct nft_map *m) {
+    if (S->gen == *seen) return;
+    *seen = S->gen;
+    struct nft_map ms[64];
+    ns_lock(&S->lock);
+    int n = nft_maps(S, ms, 64), still = 0;
+    ns_unlock(&S->lock);
+    for (int k = 0; k < n; k++) if (ms[k].proto == m->proto && ms[k].hport == m->hport) { still = 1; *m = ms[k]; }
+    if (!still) { nft_plog("end", m, 0); z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0); }
+}
+// UDP の中継: 送り主 (本物の IP:port) ごとに host の表の UDP のソケットの代わりを 1 つ持ち、中へは §vnet の sendto で送り、
+// 中からの答えは送り主へ返す。60 秒何も無い送り主は片付ける
+static void nft_proxy_udp(struct nft_store *S, struct nft_map m, long us) {
+    enum { UMAX = 64 };
+    struct { long v; unsigned char peer[28]; uint32_t pl; long last; } ss[UMAX];
+    int ns2 = 0;
+    uint32_t seen = S->gen;
+    static unsigned char buf[65536];
+    for (;;) {
+        struct { int fd; short ev, rev; } pf[1 + UMAX];
+        pf[0].fd = (int)us; pf[0].ev = 1; pf[0].rev = 0;
+        for (int k = 0; k < ns2; k++) { pf[1 + k].fd = (int)ss[k].v; pf[1 + k].ev = 1; pf[1 + k].rev = 0; }
+        struct { long s, ns; } to = { 1, 0 };
+        long pn = z2_raw_svc(SYS_ppoll, (long)pf, 1 + ns2, (long)&to, 0, 8, 0);
+        nft_proxy_check(S, &seen, &m);
+        struct { long s, ns; } now = { 0, 0 };
+        z2_raw_svc(SYS_clock_gettime, 1, (long)&now, 0, 0, 0, 0);
+        for (int k = 0; k < ns2; k++) if (now.s - ss[k].last > 60) { z2_raw_svc(SYS_close, ss[k].v, 0, 0, 0, 0, 0); ss[k] = ss[--ns2]; k--; }
+        if (pn <= 0) continue;
+        if (pf[0].rev & 1) {
+            unsigned char from[28]; uint32_t fl = sizeof(from);
+            long n = z2_raw_svc(SYS_recvfrom, us, (long)buf, sizeof(buf), 0x40 /* DONTWAIT */, (long)from, (long)&fl);
+            if (n >= 0 && fl <= sizeof(from)) {
+                int k = 0;
+                while (k < ns2 && (ss[k].pl != fl || memcmp(ss[k].peer, from, fl))) k++;
+                if (k == ns2 && ns2 < UMAX) {
+                    struct net_ns *old = g_net;
+                    g_net = vn_host(0);
+                    long v = g_net ? vs_mksock(2, 2, 0) : -1;
+                    g_net = old;
+                    if (v >= 0) { ss[ns2].v = v; memcpy(ss[ns2].peer, from, fl); ss[ns2].pl = fl; ns2++; }
+                }
+                if (k < ns2) {
+                    ss[k].last = now.s;
+                    unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
+                    memcpy(ta + 4, m.cip, 4);
+                    unsigned long long rr[6] = { (unsigned long long)ss[k].v, (unsigned long long)(uintptr_t)buf, (unsigned long long)n, 0, (unsigned long long)(uintptr_t)ta, 16 };
+                    struct net_ns *old = g_net;
+                    g_net = vn_host(0);
+                    if (g_net) vs_handle(SYS_sendto, rr);
+                    g_net = old;
+                }
+            }
+        }
+        for (int k = 0; k < ns2; k++) {
+            if (!(pf[1 + k].rev & 1)) continue;
+            long n = z2_raw_svc(SYS_recvfrom, ss[k].v, (long)buf, sizeof(buf), 0x40, 0, 0);
+            if (n >= 0) { ss[k].last = now.s; z2_raw_svc(SYS_sendto, us, (long)buf, n, 0, (long)ss[k].peer, ss[k].pl); }
+        }
+    }
+}
+// 公開する番号を、ほかのプロセスが bind だけして持っている (Podman は rootful の -p で番号を取り置き、conmon が持ち続ける。
+// 本物では DNAT がソケットを探す前に行き先を変えるので邪魔にならない)。その取り置きのソケットを pidfd_getfd で分けてもらう。
+// 待ち受けている (SO_ACCEPTCONN) ものは本当の衝突なので取らない。見つからなければ -1
+static long nft_steal_port(const struct nft_map *m, int udp) {
+    long self = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (pd < 0) return -1;
+    static unsigned char de[8192], de2[4096];
+    long n, found = -1;
+    while (found < 0 && (n = z2_raw_svc(SYS_getdents64, pd, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long o = 0; o < n && found < 0;) {
+            unsigned short rl = *(unsigned short *)(de + o + 16);
+            const char *dn = (const char *)(de + o + 19);
+            o += rl;
+            long pid = 0;
+            for (const char *c = dn; *c; c++) { if (*c < '0' || *c > '9') { pid = 0; break; } pid = pid * 10 + (*c - '0'); }
+            if (pid <= 0 || pid == self) continue;
+            char fp[48];
+            size_t k = put_str_raw(fp, "/proc/");
+            k += put_dec(fp + k, (unsigned long)pid);
+            put_str_raw(fp + k, "/fd");
+            long fdd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)fp, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+            if (fdd < 0) continue;
+            long pfd = z2_raw_svc(434 /* pidfd_open */, pid, 0, 0, 0, 0, 0);
+            long n2;
+            while (pfd >= 0 && found < 0 && (n2 = z2_raw_svc(SYS_getdents64, fdd, (long)de2, sizeof(de2), 0, 0, 0)) > 0) {
+                for (long o2 = 0; o2 < n2 && found < 0;) {
+                    unsigned short rl2 = *(unsigned short *)(de2 + o2 + 16);
+                    const char *fn = (const char *)(de2 + o2 + 19);
+                    o2 += rl2;
+                    long num = 0; int ok = fn[0] != 0;
+                    for (const char *c = fn; *c; c++) { if (*c < '0' || *c > '9') { ok = 0; break; } num = num * 10 + (*c - '0'); }
+                    if (!ok) continue;
+                    char lk[32];
+                    long ll = z2_raw_svc(SYS_readlinkat, fdd, (long)fn, (long)lk, sizeof(lk) - 1, 0, 0);
+                    if (ll < 8 || memcmp(lk, "socket:[", 8)) continue;
+                    long f = z2_raw_svc(438 /* pidfd_getfd */, pfd, num, 0, 0, 0, 0);
+                    if (f < 0) continue;
+                    int dom = 0, ty = 0, acc = 0; uint32_t l1 = 4, l2 = 4, l3 = 4;
+                    unsigned char sa[28]; uint32_t sl = sizeof(sa);
+                    int hit = z2_raw_svc(SYS_getsockopt, f, 1, 39 /* SO_DOMAIN */, (long)&dom, (long)&l1, 0) == 0 && (dom == 2 || dom == 10) &&
+                              z2_raw_svc(SYS_getsockopt, f, 1, 3 /* SO_TYPE */, (long)&ty, (long)&l2, 0) == 0 && ty == (udp ? 2 : 1) &&
+                              z2_raw_svc(SYS_getsockopt, f, 1, 30 /* SO_ACCEPTCONN */, (long)&acc, (long)&l3, 0) == 0 && !acc &&
+                              z2_raw_svc(SYS_getsockname, f, (long)sa, (long)&sl, 0, 0, 0) == 0 &&
+                              ((sa[2] << 8) | sa[3]) == m->hport;
+                    if (hit && dom == 2) hit = !memcmp(sa + 4, m->hip, 4);
+                    else if (hit) {  // Go の ":<番号>" は IPv6 の [::] (IPv4 も受ける)。IPv4 の形 (::ffff:a.b.c.d) でもよい
+                        uint8_t want[16]; ip_set_v4(want, m->hip);
+                        hit = (ip_any(sa + 8) && ip_any(want)) || !memcmp(sa + 8, want, 16);
+                    }
+                    if (hit) { z2_raw_svc(SYS_fcntl, f, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */, 0, 0, 0); found = f; }
+                    else z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+                }
+            }
+            if (pfd >= 0) z2_raw_svc(SYS_close, pfd, 0, 0, 0, 0, 0);
+            z2_raw_svc(SYS_close, fdd, 0, 0, 0, 0, 0);
+        }
+    }
+    z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
+    return found;
+}
 static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
     z2_raw_svc(SYS_setsid, 0, 0, 0, 0, 0, 0);
     z2_raw_svc(436 /* close_range */, 0, ~0u, 0, 0, 0, 0);  // netavark は nft の出力が閉じるのを待つ
-    long ls = z2_raw_svc(SYS_socket, 2, 1 /* STREAM */ | 02000000, 0, 0, 0, 0);
+    int udp = m.proto == 17;
+    {   // 番号ごとに中継は 1 つ (ns-host/nft-proxy-<tcp|udp>-<番号>.lock を持ち続ける。UDP の取り置きは何度でも分けてもらえるので bind では分からない)
+        char lp[Z2P_MAX];
+        if (net_base(lp) == 0) {
+            size_t o = strlen(lp);
+            if (o + 48 < sizeof(lp)) {
+                o += put_str_raw(lp + o, "/ns-" VN_HOST "/nft-proxy-");
+                o += put_str_raw(lp + o, udp ? "udp-" : "tcp-");
+                o += put_dec(lp + o, m.hport);
+                put_str_raw(lp + o, ".lock");
+                long lf = z2_raw_svc(SYS_openat, AT_FDCWD, (long)lp, O_RDWR | O_CREAT | O_CLOEXEC, 0600, 0, 0);
+                if (lf >= 0 && z2_raw_svc(SYS_flock, lf, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) != 0) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+            }
+        }
+    }
+    long ls = z2_raw_svc(SYS_socket, 2, (udp ? 2 : 1) | 02000000, 0, 0, 0, 0);
     int one = 1;
-    z2_raw_svc(SYS_setsockopt, ls, 1, 2 /* SO_REUSEADDR */, (long)&one, 4, 0);
+    if (!udp) z2_raw_svc(SYS_setsockopt, ls, 1, 2 /* SO_REUSEADDR */, (long)&one, 4, 0);  // (UDP は付けない: 2 つ目の中継が同じ番号で待ててしまう)
     unsigned char sa[16] = { 2, 0, (unsigned char)(m.hport >> 8), (unsigned char)m.hport };
     memcpy(sa + 4, m.hip, 4);
-    if (ls < 0 || z2_raw_svc(SYS_bind, ls, (long)sa, 16, 0, 0, 0) < 0 || z2_raw_svc(SYS_listen, ls, 64, 0, 0, 0, 0) < 0)
-        z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);  // もう中継が居る (か使えない番号)
+    long be = ls < 0 ? ls : z2_raw_svc(SYS_bind, ls, (long)sa, 16, 0, 0, 0);
+    if (be == -EADDRINUSE) {  // 取り置きのソケットなら分けてもらう
+        long st = nft_steal_port(&m, udp);
+        if (st >= 0) { z2_raw_svc(SYS_close, ls, 0, 0, 0, 0, 0); ls = st; be = 0; nft_plog("shared", &m, st); }
+    }
+    if (be == 0 && !udp) be = z2_raw_svc(SYS_listen, ls, 64, 0, 0, 0, 0);
+    if (be < 0) { nft_plog("bind", &m, be); z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0); }  // もう中継が居る (か使えない番号)
+    nft_plog("start", &m, 0);
+    if (udp) nft_proxy_udp(S, m, ls);
     enum { PMAX = 32 };
     struct { long a, b; int ea, eb; } pr[PMAX];
     int np = 0;
@@ -692,23 +858,19 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
         }
         struct { long s, ns; } to = { 1, 0 };
         long pn = z2_raw_svc(SYS_ppoll, (long)pf, nf, (long)&to, 0, 8, 0);
-        if (S->gen != seen) {  // 規則が変わった: まだ自分の DNAT があるか
-            seen = S->gen;
-            struct nft_map ms[64];
-            ns_lock(&S->lock);
-            int n = nft_maps(S, ms, 64), still = 0;
-            ns_unlock(&S->lock);
-            for (int k = 0; k < n; k++) if (ms[k].proto == m.proto && ms[k].hport == m.hport) { still = 1; m = ms[k]; }
-            if (!still) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
-        }
+        nft_proxy_check(S, &seen, &m);  // 規則が変わった: まだ自分の DNAT があるか
         if (pn <= 0) continue;
         if ((pf[0].rev & 1) && np < PMAX) {
             long c = z2_raw_svc(242 /* accept4 */, ls, 0, 0, 02000000, 0, 0);
             if (c >= 0) {
-                // 中の待ち受けへ: host の表のソケットの代わりを作り、§vnet の connect (vs_handle) で繋ぐ
+                // 中の待ち受けへ: host の表のソケットの代わりを作り、§vnet の connect (vs_handle) で繋ぐ。行き先が名前空間の中で
+                // なければ (居ない IP) 繋がない (本物のソケットで外へ出て、繋がるまで中継ごと止まる)
                 struct net_ns *old = g_net;
                 g_net = vn_host(0);
-                long v = g_net ? vs_mksock(2, 1, 0) : -1;
+                uint8_t ip16[16], src[16];
+                ip_set_v4(ip16, m.cip);
+                struct net_ns *T = g_net ? vn_find_owner(g_net, ip16, src, 3) : 0;
+                long v = T && T != VN_EXT && !vn_is_host(T) ? vs_mksock(2, 1, 0) : -1;
                 long e = -1;
                 if (v >= 0) {
                     unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
@@ -752,11 +914,13 @@ static void nft_proxies_sync(struct nft_store *S) {
     struct nft_map ms[64];
     int n = nft_maps(S, ms, 64);
     for (int k = 0; k < n; k++) {
-        if (ms[k].proto != 6) continue;  // ⚠ UDP はまだ
+        if (ms[k].proto != 6 && ms[k].proto != 17) continue;
         long c = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
+        if (c < 0) nft_plog("clone", &ms[k], c);
         if (c == 0) {
             long g = z2_raw_svc(220, 17, 0, 0, 0, 0, 0);
             if (g == 0) nft_proxy_run(S, ms[k]);
+            if (g < 0) nft_plog("clone2", &ms[k], g);
             z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
         }
         if (c > 0) z2_raw_svc(SYS_wait4, c, 0, 0, 0, 0, 0);

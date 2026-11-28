@@ -1778,8 +1778,8 @@ static int netns_bind_src(const char *src, char *host, long *e) {
     if (!mn || ll + strlen(mn) + 8 > Z2P_MAX) return 1;
     memcpy(host, l, ll + 1);
     char pin[Z2P_MAX];
-    memcpy(pin, l, ll - 6);  // ".../ns-<名前>/alive" の alive の前まで
-    size_t o = ll - 6;
+    memcpy(pin, l, ll - 5);  // ".../ns-<名前>/alive" の alive の前まで (/ は残す。1.0.312 までは / ごと削ってフォルダの外に置いていた = 印が効かなかった)
+    size_t o = ll - 5;
     o += put_str_raw(pin + o, "pin-");
     put_str_raw(pin + o, mn + 1);
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)pin, O_WRONLY | O_CREAT | O_CLOEXEC, 0600, 0, 0);
@@ -1799,8 +1799,8 @@ static void netns_unbind(const char *host) {
     size_t ll = strlen(host);
     if (!mn || ll + strlen(mn) + 8 > Z2P_MAX) return;
     char pin[Z2P_MAX];
-    memcpy(pin, host, ll - 6);
-    size_t o = ll - 6;
+    memcpy(pin, host, ll - 5);  // netns_bind_src と同じ所 (フォルダの中)
+    size_t o = ll - 5;
     o += put_str_raw(pin + o, "pin-");
     put_str_raw(pin + o, mn + 1);
     z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)pin, 0, 0, 0, 0);

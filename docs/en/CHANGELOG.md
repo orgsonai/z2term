@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.312 (versionCode 1011)**: With the "z2k (experimental)" execution engine, ports published with Podman's `-p` now actually connect (in 1.0.311 the relay could not listen because Podman reserves the port). UDP (`-p <port>:<inner port>/udp`) works too. No changes to z2root
+
 **1.0.311 (versionCode 1010)**: With the "z2k (experimental)" execution engine, nftables (`nft`) tables, chains and rules can now be created, listed and deleted (Android does not allow the real thing; the rules do not act on packets). With Podman's firewall_driver set to nftables, a port published with `podman run -p <port>:<inner port>` can be reached from outside the device or from the device itself (TCP only). No changes to z2root
 
 **1.0.310 (versionCode 1009)**: With the "z2k (experimental)" execution engine, starting a Podman container occasionally set up the network from inside the container, leaving the container without eth0 or without DNS (aardvark-dns reported as being in a different namespace); this is fixed. No changes to z2root
