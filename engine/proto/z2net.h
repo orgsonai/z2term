@@ -14,7 +14,7 @@
 // 名前で開ける = N3)。exec では閉じない決まった番号の fd (NS_NET_FD) で引き継ぎ、起動し直した z2k が "N" を見て写し直す。
 // 名前空間の番号はそのファイルの inode
 
-#define NS_NET_FD 957                 // exec で引き継ぐ net の memfd (EXEC_FD 956 と pid の 958 の間)
+#define NS_NET_FD_P 957                 // exec で引き継ぐ net の memfd (EXEC_FD 956 と pid の 958 の間)
 #define NS_NET_MAGIC 0x5a326e6574ul   // "Z2net"
 #define VN_MAXIF 32
 #define VN_MAXADDR 64
@@ -70,8 +70,34 @@ struct net_ns {
 };
 _Static_assert(sizeof(struct net_ns) <= VN_MAP, "net の表が大きすぎる");
 
-static struct net_ns *g_net;          // 0 = 最初の (Android の) 名前空間
-static unsigned long g_net_ino;
+// 今の net の名前空間の表。本物と同じくスレッドごと (1.0.313): 主スレッドでないスレッドが名前空間を変えたら、そのスレッドだけの
+// 組 (g_nsov: 表の写し・fd・inode) を作り、そのスレッドの g_net・g_net_ino・NS_NET_FD はそれを指す。ほかのスレッドとプロセス
+// (g_net_p・fd 957) はそのまま。組の無いスレッドは今までどおりプロセスのもの。組があるときだけ gettid で探す
+// (1.0.297〜1.0.312 はプロセスごとで、Go・netavark のスレッドが中に入っている間、ほかのスレッドからも中に見えた:
+//  netavark が中で aardvark-dns を起こして bind できない・別の名前空間と言われた)
+static struct net_ns *g_net_p;        // 0 = 最初の (Android の) 名前空間
+static unsigned long g_net_ino_p;
+#define NS_THR_MAX 8
+static struct { int tid; long fd; struct net_ns *net; unsigned long ino; } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
+static int g_nsov_n, g_nsthr_lock;
+static int vnet_ov(void) {  // このスレッドの組の番号 (無ければ -1)
+    if (!__atomic_load_n(&g_nsov_n, __ATOMIC_ACQUIRE)) return -1;
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    for (int i = 0; i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    return -1;
+}
+static struct net_ns **vnet_netp(void) { int i = vnet_ov(); return i < 0 ? &g_net_p : &g_nsov[i].net; }
+static unsigned long *vnet_inop(void) { int i = vnet_ov(); return i < 0 ? &g_net_ino_p : &g_nsov[i].ino; }
+static long vnet_fdn(void) { int i = vnet_ov(); return i < 0 ? NS_NET_FD_P : g_nsov[i].fd; }
+#define g_net (*vnet_netp())
+#define g_net_ino (*vnet_inop())
+#define NS_NET_FD (vnet_fdn())
+static void vnet_devnull_onto(long fd) {  // fd の番号を /dev/null で埋めておく (組の fd の番号を手放さない)
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return;
+    z2_raw_svc(SYS_dup3, d, fd, O_CLOEXEC, 0, 0, 0);
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+}
 // g_net_carry (z2k.c): 起動し直し: "N" で NS_NET_FD を受け取った
 
 static void net_lock(void) { ns_lock(&g_net->lock); }
@@ -116,7 +142,11 @@ static struct vn_if *vn_if_new(struct net_ns *n, const char *name, const char *k
 static long net_base(char *base) {  // .z2k-net のホストのパス
     char g[Z2P_MAX];
     if (g_net) {
-        long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)"/proc/self/fd/957", (long)g, sizeof(g) - 1, 0, 0);
+        char fp[40];
+        size_t fo = put_str_raw(fp, "/proc/self/fd/");
+        fo += put_dec(fp + fo, (unsigned long)NS_NET_FD);  // スレッドの組なら組の fd (1.0.313)
+        fp[fo] = 0;
+        long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)fp, (long)g, sizeof(g) - 1, 0, 0);
         if (n > 0) {
             g[n] = 0;
             const char *p = 0;
@@ -181,46 +211,51 @@ static void netns_leave(void) {
     if (!g_net) return;
     z2_raw_svc(SYS_munmap, (long)g_net, VN_MAP, 0, 0, 0, 0);
     g_net = 0; g_net_ino = 0;
-    z2_raw_svc(SYS_close, NS_NET_FD, 0, 0, 0, 0, 0);
+    int i = vnet_ov();
+    if (i >= 0) vnet_devnull_onto(g_nsov[i].fd);  // スレッドの組: 番号は残す
+    else z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0);
 }
-// ⚠ 表はプロセスで 1 つ。本物では net の名前空間はスレッドごとで、主スレッドでないスレッドが unshare・setns
-// しても、移るのはそのスレッドだけ。Go (containers/common の netns.NewNS) はスレッドで unshare して bind した後、
-// 戻さずにそのスレッドを終わらせる (Go がスレッドごと捨てる)。そのままだとプロセスごと中に残り、後で起こす
-// netavark の「外」が中になる (bridge を中に作る)。主スレッドでないスレッドが変える前を取っておき、そのスレッドの
-// exit (このスレッドにだけ足すフィルタ) で戻す。⚠ そのスレッドが生きている間は、ほかのスレッドからも中に見える
-#define NS_THR_MAX 8
-static struct { int tid; long fd; } g_nsthr[NS_THR_MAX];  // fd: 変える前の表 (-1 = 最初の名前空間)
-static int g_nsthr_lock;
+// 主スレッドでないスレッドが名前空間を変える前に、そのスレッドの組を作る (上の g_nsov)。組には今のプロセスの名前空間を写し、
+// この後の変更 (netns_new・ns_join・netns_leave) は組に効く。そのスレッドの exit (このスレッドにだけ足すフィルタ) で組を消す。
+// Go (containers/common の netns.NewNS) はスレッドで unshare して bind した後、戻さずにそのスレッドを捨てる
 static void netns_thread_note(void) {
     long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return;
+    if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) || vnet_ov() >= 0) return;
     ns_lock(&g_nsthr_lock);
-    int free_i = -1;
-    for (int i = 0; i < NS_THR_MAX; i++) {
-        if (g_nsthr[i].tid == (int)tid) { ns_unlock(&g_nsthr_lock); return; }  // 最初に変える前を取ってある
-        if (!g_nsthr[i].tid && free_i < 0) free_i = i;
+    int fi = -1;
+    for (int i = 0; i < NS_THR_MAX && fi < 0; i++) if (!g_nsov[i].tid) fi = i;
+    if (fi < 0) { ns_unlock(&g_nsthr_lock); return; }  // ⚠ 溢れたら今までどおりプロセスごと
+    long fd;
+    if (g_net_p) fd = z2_raw_svc(SYS_fcntl, NS_NET_FD_P, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
+    else {
+        long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0, 0, 0);
+        fd = d < 0 ? d : z2_raw_svc(SYS_fcntl, d, 1030, 900, 0, 0, 0);
+        if (d >= 0) z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
     }
-    long fd = -1;
-    if (free_i >= 0 && g_net) fd = z2_raw_svc(SYS_fcntl, NS_NET_FD, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
-    if (free_i < 0 || (g_net && fd < 0)) { ns_unlock(&g_nsthr_lock); return; }  // ⚠ 溢れたら今までどおり (戻さない)
-    g_nsthr[free_i].tid = (int)tid; g_nsthr[free_i].fd = fd;
+    if (fd < 0) { ns_unlock(&g_nsthr_lock); return; }
+    struct net_ns *n = 0;
+    if (g_net_p) {
+        long a = z2_raw_svc(SYS_mmap, 0, VN_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (a < 0 && a > -4096) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); ns_unlock(&g_nsthr_lock); return; }
+        n = (struct net_ns *)a;
+    }
+    g_nsov[fi].fd = fd; g_nsov[fi].net = n; g_nsov[fi].ino = g_net_ino_p;
+    __atomic_store_n(&g_nsov[fi].tid, (int)tid, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
     ns_unlock(&g_nsthr_lock);
     static const int nrs[] = { 93 /* exit */ };
     z2trap_install_filter(nrs, 1, Z2K_TAG);  // このスレッドだけ (フィルタはスレッドごと)
 }
 static void netns_leave(void);
-// スレッドの exit (z2k.c): 取っておいた名前空間へプロセスを戻す。exit そのものは本物を呼ぶ
+// スレッドの exit (z2k.c): そのスレッドの組を消す (プロセスの名前空間はもともと変わっていない)。exit そのものは本物を呼ぶ
 static void netns_thread_exit(void) {
-    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    long fd = -2;
-    ns_lock(&g_nsthr_lock);
-    for (int i = 0; i < NS_THR_MAX; i++) if (g_nsthr[i].tid == (int)tid) { fd = g_nsthr[i].fd; g_nsthr[i].tid = 0; break; }
-    ns_unlock(&g_nsthr_lock);
-    if (fd == -2) return;
-    if (fd < 0) { netns_leave(); return; }
-    z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0);  // 同じ開いたファイル (共有ロックもそのまま)
-    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
-    if (netns_map(NS_NET_FD) < 0) g_net = 0;
+    int i = vnet_ov();
+    if (i < 0) return;
+    if (g_nsov[i].net) z2_raw_svc(SYS_munmap, (long)g_nsov[i].net, VN_MAP, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, g_nsov[i].fd, 0, 0, 0, 0, 0);
+    g_nsov[i].net = 0;
+    __atomic_store_n(&g_nsov[i].tid, 0, __ATOMIC_RELEASE);
+    __atomic_sub_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
 }
 static int g_vs_filter;  // 名前空間の中のソケットのフィルタを入れた (fork・exec を越えて残る)
 static void netns_carry_in(void) {
@@ -230,21 +265,12 @@ static void netns_carry_in(void) {
 }
 // exec の前: NS_NET_FD が今の名前空間のままか。閉じられていたら作り直す (中身は空に戻る)
 static int netns_carry_out(void) {
-    // 主スレッドでないスレッドが一時的に名前空間を変えている間に、ほかのスレッドから起こした子が exec する (Go の
-    // netns.NewNS のスレッドが終わる前に、podman が netavark を fork+exec する): 本物では子は fork したスレッドの名前空間 =
-    // 変える前のもの。netavark が中で動き、bridge・veth を中に作って eth0 が無い・aardvark-dns が別の名前空間と言われた
-    // (z2podman の 10 回に 1 回ほど・1.0.310)。変えたスレッド自身の exec は今までどおり。⚠ Go の子は CLONE_VM でメモリを
-    // 親と共有するので、g_net などには触らず fd 957 だけを変える (fd の表は共有しない)
-    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), sv = -2;
-    for (int i = 0; i < NS_THR_MAX; i++) {
-        int t = __atomic_load_n(&g_nsthr[i].tid, __ATOMIC_ACQUIRE);
-        if (!t) continue;
-        if (t == (int)tid) { sv = -2; break; }
-        sv = g_nsthr[i].fd;
-    }
-    if (sv != -2) {
-        if (sv < 0) { z2_raw_svc(SYS_close, NS_NET_FD, 0, 0, 0, 0, 0); return 0; }  // 最初の名前空間
-        return z2_raw_svc(SYS_dup3, sv, NS_NET_FD, 0, 0, 0, 0) >= 0;
+    // 名前空間を変えたスレッドの exec: そのスレッドの名前空間を fd 957 で渡す (本物と同じ)。ほかのスレッドから起こした子は
+    // 組が無いのでプロセスの名前空間のまま (1.0.310 の特別扱いは要らなくなった)
+    int ov = vnet_ov();
+    if (ov >= 0) {
+        if (!g_nsov[ov].net) { z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0); return 0; }
+        return z2_raw_svc(SYS_dup3, g_nsov[ov].fd, NS_NET_FD_P, 0, 0, 0, 0) >= 0;
     }
     if (!g_net) return 0;
     unsigned long st[16];
