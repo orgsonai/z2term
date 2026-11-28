@@ -1,0 +1,822 @@
+// ---- nftables (NETLINK_NETFILTER) の代わり (§nft・1.0.311・N4 の -p の段 1) ----------------------------------
+// Android はアプリに NETLINK_NETFILTER を開かせない (nft は「Unable to initialize Netlink socket: Permission denied」)。
+// netavark の nftables の口は nft (-j -f - と -j list table inet netavark) を呼ぶので、nft が話す netlink を z2k が受ける。
+//   - socket(AF_NETLINK, *, NETLINK_NETFILTER) も §nl の代わり (AF_UNIX の対) にして、要求はここ (nft_process) で答える
+//   - 表・鎖・規則・集合・集合の要素は、要求の属性を塊のまま覚える (式は解かない)。handle と世代 (genid) は z2k が振る
+//   - 置き場は名前空間ごとの共有のファイル <置き場>/ns-<名前>/nft (最初の名前空間は ns-host/nft)。プロセスをまたいで同じ表
+//   - batch (BATCH_BEGIN〜END) は写しの上で行い、全部が通ったときだけ書き戻す (本物と同じく、1 つでも失敗すれば何も変わらない)
+//   - 名前の無い集合 (`{ udp, tcp }` の "__set%d") は本物と同じく __set<番号> を振り、それを指す規則の lookup の名前も書き換える
+// ⚠ 規則はパケットには効かない (z2k の §vnet はソケットの段で真似るので、パケットが無い)。-p (DNAT) は段 2 で規則から読む
+// ⚠ まだ無いもの: OBJ・FLOWTABLE (一覧は空・作ると EOPNOTSUPP)・鎖の名前の変更・規則の置き換えの一部・監視 (nft monitor)
+
+#define NFT_MAP (1u << 20)
+#define NFT_MAGIC 0x7a326e6674303031ul
+enum { NFTK_TABLE = 1, NFTK_CHAIN, NFTK_RULE, NFTK_SET, NFTK_ELEM };
+struct nft_rec {
+    uint16_t kind, dead;
+    uint32_t size;            // この記録の大きさ (8 の倍数)
+    uint8_t family, pad[7];
+    uint64_t handle;          // 表・鎖・規則・集合の handle (要素は 0)
+    int64_t order;            // 規則の並び (鎖の中で小さい順)。表は次に振る handle (本物と同じく表ごとに 1 から・鎖・規則・集合で共通)
+    uint64_t owner;           // 名前の無い集合を使う規則の handle (規則を消すと集合も消える)
+    char table[64];
+    char name[64];            // 鎖・集合の名前。規則は鎖の名前・要素は集合の名前
+    uint32_t alen, pad2;      // 属性の長さ
+    unsigned char attrs[];    // 要求の属性 (handle などの答えるときに足すものは抜いてある)
+};
+struct nft_store {
+    unsigned long magic;
+    int lock;
+    uint32_t gen;
+    uint64_t next_handle;
+    uint32_t used;            // data のうち使っている長さ
+    uint32_t pad;
+    unsigned char data[];
+};
+#define NFT_DATA_MAX (NFT_MAP - sizeof(struct nft_store))
+
+static struct { char name[48]; struct nft_store *s; } g_nfts[4];
+static unsigned char g_nft_tmp[NFT_MAP];  // batch の写し
+static int g_nft_inbatch, g_nft_bad;     // batch の中・その batch で失敗したものがある
+static struct nft_store *g_nft_cur;      // batch の中で書き換える表 (g_nft_tmp)
+
+// 今の net の名前空間の表を開いて写す (g_net は nl_process がソケットを作った名前空間にしてある)
+static struct nft_store *nft_store_get(void) {
+    char nm[48];
+    if (g_net) { size_t n = strlen(g_net->name); if (n > 47) n = 47; memcpy(nm, g_net->name, n); nm[n] = 0; }
+    else memcpy(nm, VN_HOST, sizeof(VN_HOST));
+    for (int k = 0; k < 4; k++) if (g_nfts[k].s && streq(g_nfts[k].name, nm)) return g_nfts[k].s;
+    char p[Z2P_MAX];
+    if (net_base(p) < 0) return 0;
+    size_t bl = strlen(p), nl = strlen(nm);
+    if (bl + nl + 16 > sizeof(p)) return 0;
+    z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)p, 0700, 0, 0, 0);
+    memcpy(p + bl, "/ns-", 4); memcpy(p + bl + 4, nm, nl + 1);
+    if (!g_net) z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)p, 0700, 0, 0, 0);  // ns-host (片付けない)
+    memcpy(p + bl + 4 + nl, "/nft", 5);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CREAT | O_CLOEXEC, 0600, 0, 0);
+    if (fd < 0) return 0;
+    z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */, 0, 0, 0, 0);  // 作るのは 1 人だけ
+    unsigned long st[16];
+    long a = -1;
+    if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
+        ((unsigned long)((long *)st)[6] >= NFT_MAP || z2_raw_svc(SYS_ftruncate, fd, NFT_MAP, 0, 0, 0, 0) == 0))
+        a = z2_raw_svc(SYS_mmap, 0, NFT_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    struct nft_store *s = (a < 0 && a > -4096) || a == -1 ? 0 : (struct nft_store *)a;
+    if (s && s->magic != NFT_MAGIC) { memset(s, 0, sizeof(*s)); s->gen = 1; s->next_handle = 1; s->magic = NFT_MAGIC; }
+    z2_raw_svc(SYS_flock, fd, 8 /* LOCK_UN */, 0, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (!s) return 0;
+    static int slot;
+    int k = slot++ % 4;
+    if (g_nfts[k].s) z2_raw_svc(SYS_munmap, (long)g_nfts[k].s, NFT_MAP, 0, 0, 0, 0);
+    memcpy(g_nfts[k].name, nm, strlen(nm) + 1); g_nfts[k].s = s;
+    return s;
+}
+
+// ---- 属性 ----
+static uint32_t nft_be32(const unsigned char *p) { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }
+static uint64_t nft_be64(const unsigned char *p) { return ((uint64_t)nft_be32(p) << 32) | nft_be32(p + 4); }
+static void nft_put32(unsigned char *p, uint32_t v) { p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+static void nft_put64(unsigned char *p, uint64_t v) { nft_put32(p, (uint32_t)(v >> 32)); nft_put32(p + 4, (uint32_t)v); }
+// 属性の並び (a, n) から種類 t のもの。長さを *l に
+static const unsigned char *nft_attr(const unsigned char *a, unsigned long n, int t, unsigned long *l) {
+    for (unsigned long o = 0; o + 4 <= n;) {
+        uint16_t al = *(const uint16_t *)(a + o), at = *(const uint16_t *)(a + o + 2) & 0x3fff;
+        if (al < 4 || o + al > n) break;
+        if (at == t) { if (l) *l = al - 4u; return a + o + 4; }
+        o += NLM_ALIGN(al);
+    }
+    return 0;
+}
+static int nft_attr_str(const unsigned char *a, unsigned long n, int t, char *out, size_t cap) {
+    unsigned long l;
+    const unsigned char *v = nft_attr(a, n, t, &l);
+    if (!v || !l) return 0;
+    size_t k = 0;
+    while (k < l && k + 1 < cap && v[k]) { out[k] = (char)v[k]; k++; }
+    out[k] = 0;
+    return k > 0;
+}
+static int nft_attr_u64(const unsigned char *a, unsigned long n, int t, uint64_t *v) {
+    unsigned long l;
+    const unsigned char *p = nft_attr(a, n, t, &l);
+    if (!p || l < 8) return 0;
+    *v = nft_be64(p);
+    return 1;
+}
+static int nft_attr_u32(const unsigned char *a, unsigned long n, int t, uint32_t *v) {
+    unsigned long l;
+    const unsigned char *p = nft_attr(a, n, t, &l);
+    if (!p || l < 4) return 0;
+    *v = nft_be32(p);
+    return 1;
+}
+// 種類が drop[] のどれかの属性を抜いて out へ写す。長さを返す
+static unsigned long nft_attr_strip(unsigned char *out, const unsigned char *a, unsigned long n, const int *drop, int nd) {
+    unsigned long w = 0;
+    for (unsigned long o = 0; o + 4 <= n;) {
+        uint16_t al = *(const uint16_t *)(a + o), at = *(const uint16_t *)(a + o + 2) & 0x3fff;
+        if (al < 4 || o + al > n) break;
+        int skip = 0;
+        for (int k = 0; k < nd; k++) if (drop[k] == at) skip = 1;
+        if (!skip) { unsigned long al4 = NLM_ALIGN(al); memcpy(out + w, a + o, o + al4 <= n ? al4 : al); w += al4; }
+        o += NLM_ALIGN(al);
+    }
+    return w;
+}
+static unsigned long nft_put_attr(unsigned char *o, uint16_t type, const void *v, unsigned long vl) {
+    *(uint16_t *)o = (uint16_t)(4 + vl); *(uint16_t *)(o + 2) = type;
+    if (vl) memcpy(o + 4, v, vl);
+    unsigned long n = NLM_ALIGN(4 + vl);
+    for (unsigned long k = 4 + vl; k < n; k++) o[k] = 0;
+    return n;
+}
+
+// ---- 表の記録 ----
+static struct nft_rec *nft_first(struct nft_store *s) { return s->used ? (struct nft_rec *)s->data : 0; }
+static struct nft_rec *nft_next(struct nft_store *s, struct nft_rec *r) {
+    unsigned char *n = (unsigned char *)r + r->size;
+    return n < s->data + s->used ? (struct nft_rec *)n : 0;
+}
+#define NFT_FOR(s, r) for (struct nft_rec *r = nft_first(s); r; r = nft_next(s, r)) if (!r->dead)
+static void nft_compact(struct nft_store *s) {  // 消した記録を詰める (写しの上で)
+    unsigned long w = 0;
+    for (struct nft_rec *r = nft_first(s); r;) {
+        struct nft_rec *nx = nft_next(s, r);
+        uint32_t sz = r->size;
+        if (!r->dead) { if ((unsigned char *)r != s->data + w) memmove(s->data + w, r, sz); w += sz; }
+        r = nx;
+    }
+    s->used = (uint32_t)w;
+}
+static struct nft_rec *nft_add(struct nft_store *s, int kind, int fam, const char *table, const char *name, const unsigned char *a, unsigned long al) {
+    unsigned long sz = (sizeof(struct nft_rec) + al + 7) & ~7ul;
+    if (s->used + sz > NFT_DATA_MAX) nft_compact(s);
+    if (s->used + sz > NFT_DATA_MAX) return 0;
+    struct nft_rec *r = (struct nft_rec *)(s->data + s->used);
+    memset(r, 0, sizeof(*r));
+    r->kind = (uint16_t)kind; r->size = (uint32_t)sz; r->family = (uint8_t)fam;
+    size_t tl = strlen(table), nl = name ? strlen(name) : 0;
+    if (tl > 63) tl = 63;
+    if (nl > 63) nl = 63;
+    memcpy(r->table, table, tl); r->table[tl] = 0;
+    if (name) { memcpy(r->name, name, nl); r->name[nl] = 0; }
+    r->alen = (uint32_t)al;
+    if (al) memcpy(r->attrs, a, al);
+    s->used += (uint32_t)sz;
+    return r;
+}
+static struct nft_rec *nft_find(struct nft_store *s, int kind, int fam, const char *table, const char *name, uint64_t handle) {
+    NFT_FOR(s, r) {
+        if (r->kind != kind || r->family != fam) continue;
+        if (kind != NFTK_TABLE && !streq(r->table, table)) continue;
+        if (handle ? r->handle == handle : streq(r->name, name)) return r;
+    }
+    return 0;
+}
+static struct nft_rec *nft_table(struct nft_store *s, int fam, const char *t) {
+    NFT_FOR(s, r) if (r->kind == NFTK_TABLE && r->family == fam && streq(r->table, t)) return r;
+    return 0;
+}
+static uint64_t nft_new_handle(struct nft_store *s, int fam, const char *t) {
+    struct nft_rec *tb = nft_table(s, fam, t);
+    if (!tb) return s->next_handle++;
+    if (tb->order < 1) tb->order = 1;
+    return (uint64_t)tb->order++;
+}
+static void nft_del_rule(struct nft_store *s, struct nft_rec *r) {  // 規則と、それだけが使う名前の無い集合
+    r->dead = 1;
+    NFT_FOR(s, x) if ((x->kind == NFTK_SET || x->kind == NFTK_ELEM) && x->owner && x->owner == r->handle && x->family == r->family && streq(x->table, r->table)) x->dead = 1;
+}
+static void nft_del_set(struct nft_store *s, struct nft_rec *r) {
+    r->dead = 1;
+    NFT_FOR(s, x) if (x->kind == NFTK_ELEM && x->family == r->family && streq(x->table, r->table) && streq(x->name, r->name)) x->dead = 1;
+}
+
+// ---- 答え ----
+static unsigned char g_nft_out[65536];
+static unsigned long nft_msg_begin(unsigned char *o, int i, int msg, uint16_t flags, uint32_t seq, int fam, struct nft_store *s) {
+    nl_hdr(o, (uint16_t)((10 << 8) | msg), flags, seq, g_nl[i].portid);
+    o[16] = (unsigned char)fam; o[17] = 0;
+    uint16_t g = s ? (uint16_t)s->gen : 0;
+    o[18] = (unsigned char)(g >> 8); o[19] = (unsigned char)g;
+    return 20;
+}
+static void nft_msg_end(int i, unsigned char *o, unsigned long n) {
+    ((struct z2_nlmsghdr *)o)->len = (uint32_t)n;
+    nl_put(i, o, n);
+}
+static unsigned long nft_rec_msg(unsigned char *o, int i, struct nft_store *s, struct nft_rec *r, uint16_t flags, uint32_t seq) {
+    static const int kmsg[] = { 0, 0 /* NEWTABLE */, 3 /* NEWCHAIN */, 6 /* NEWRULE */, 9 /* NEWSET */, 12 /* NEWSETELEM */ };
+    unsigned long n = nft_msg_begin(o, i, kmsg[r->kind], flags, seq, r->family, s);
+    unsigned char b[8];
+    if (r->kind == NFTK_TABLE) {
+        n += nft_put_attr(o + n, 1 /* NAME */, r->table, strlen(r->table) + 1);
+        memcpy(o + n, r->attrs, r->alen); n += r->alen;
+        uint32_t use = 0;
+        NFT_FOR(s, x) if (x->kind == NFTK_CHAIN && x->family == r->family && streq(x->table, r->table)) use++;
+        nft_put32(b, use); n += nft_put_attr(o + n, 3 /* USE */, b, 4);
+        nft_put64(b, r->handle); n += nft_put_attr(o + n, 4 /* HANDLE */, b, 8);
+    } else if (r->kind == NFTK_CHAIN) {
+        n += nft_put_attr(o + n, 1 /* TABLE */, r->table, strlen(r->table) + 1);
+        nft_put64(b, r->handle); n += nft_put_attr(o + n, 2 /* HANDLE */, b, 8);
+        n += nft_put_attr(o + n, 3 /* NAME */, r->name, strlen(r->name) + 1);
+        memcpy(o + n, r->attrs, r->alen); n += r->alen;
+        uint32_t use = 0;
+        NFT_FOR(s, x) if (x->kind == NFTK_RULE && x->family == r->family && streq(x->table, r->table) && streq(x->name, r->name)) use++;
+        nft_put32(b, use); n += nft_put_attr(o + n, 6 /* USE */, b, 4);
+    } else if (r->kind == NFTK_RULE) {
+        n += nft_put_attr(o + n, 1 /* TABLE */, r->table, strlen(r->table) + 1);
+        n += nft_put_attr(o + n, 2 /* CHAIN */, r->name, strlen(r->name) + 1);
+        nft_put64(b, r->handle); n += nft_put_attr(o + n, 3 /* HANDLE */, b, 8);
+        memcpy(o + n, r->attrs, r->alen); n += r->alen;
+    } else if (r->kind == NFTK_SET) {
+        n += nft_put_attr(o + n, 1 /* TABLE */, r->table, strlen(r->table) + 1);
+        n += nft_put_attr(o + n, 2 /* NAME */, r->name, strlen(r->name) + 1);
+        memcpy(o + n, r->attrs, r->alen); n += r->alen;
+        nft_put64(b, r->handle); n += nft_put_attr(o + n, 16 /* HANDLE */, b, 8);
+    }
+    return n;
+}
+// 集合の要素の答え: 同じ集合の記録の要素を 1 つの ELEMENTS にまとめる
+static unsigned long nft_elems_msg(unsigned char *o, int i, struct nft_store *s, struct nft_rec *set, uint16_t flags, uint32_t seq) {
+    unsigned long n = nft_msg_begin(o, i, 12 /* NEWSETELEM */, flags, seq, set->family, s);
+    n += nft_put_attr(o + n, 1 /* TABLE */, set->table, strlen(set->table) + 1);
+    n += nft_put_attr(o + n, 2 /* SET */, set->name, strlen(set->name) + 1);
+    unsigned long at = n;
+    n += 4;
+    NFT_FOR(s, x) {
+        if (x->kind != NFTK_ELEM || x->family != set->family || !streq(x->table, set->table) || !streq(x->name, set->name)) continue;
+        if (n + x->alen + 64 > sizeof(g_nft_out)) break;
+        memcpy(o + n, x->attrs, x->alen); n += x->alen;
+    }
+    *(uint16_t *)(o + at) = (uint16_t)(n - at); *(uint16_t *)(o + at + 2) = 3 /* ELEMENTS */ | 0x8000 /* NLA_F_NESTED */;
+    return n;
+}
+
+// 一覧: kind の記録で、family (0 = 全部)・表 (空 = 全部)・鎖 (規則だけ・空 = 全部) に当たるもの。規則は鎖ごとに並びの順
+static void nft_dump(int i, const struct z2_nlmsghdr *q, struct nft_store *s, int kind, int fam, const char *table, const char *chain) {
+    if (kind == NFTK_RULE) {
+        NFT_FOR(s, c) {
+            if (c->kind != NFTK_CHAIN || (fam && c->family != fam) || (table[0] && !streq(c->table, table)) || (chain[0] && !streq(c->name, chain))) continue;
+            int64_t last = (int64_t)0x8000000000000000ll;
+            for (;;) {  // 鎖の規則を order の小さい順に (数は少ない)
+                struct nft_rec *best = 0;
+                NFT_FOR(s, r) {
+                    if (r->kind != NFTK_RULE || r->family != c->family || !streq(r->table, c->table) || !streq(r->name, c->name)) continue;
+                    if (r->order > last && (!best || r->order < best->order)) best = r;
+                }
+                if (!best) break;
+                last = best->order;
+                unsigned long n = nft_rec_msg(g_nft_out, i, s, best, 2 /* NLM_F_MULTI */, q->seq);
+                nft_msg_end(i, g_nft_out, n);
+            }
+        }
+    } else {
+        NFT_FOR(s, r) {
+            if (r->kind != kind || (fam && r->family != fam) || (table[0] && !streq(r->table, table))) continue;
+            unsigned long n = kind == NFTK_ELEM ? 0 : nft_rec_msg(g_nft_out, i, s, r, 2, q->seq);
+            if (n) nft_msg_end(i, g_nft_out, n);
+        }
+    }
+    nl_done(i, q);
+}
+
+// ---- 名前の無い集合の名前を、規則の式の中でも書き換える ----
+// lookup (NFTA_LOOKUP_SET 1・SET_ID 4)・dynset (NFTA_DYNSET_SET_NAME 1・SET_ID 2) が "…%d" と SET_ID で指すものを、振った名前に
+static struct { uint32_t id; char name[64]; uint64_t handle; } g_nft_ids[64];  // この batch で作った集合 (SET_ID → 名前)
+static int g_nft_nids;
+static const char *nft_id_name(uint32_t id) {
+    for (int k = 0; k < g_nft_nids; k++) if (g_nft_ids[k].id == id) return g_nft_ids[k].name;
+    return 0;
+}
+// 式の並び (EXPRESSIONS の中身) を書き換えて out へ。名前の無い集合を使ったら *used に集合の名前を足す
+static unsigned long nft_fix_exprs(unsigned char *out, const unsigned char *a, unsigned long n, char used[][64], int *nused) {
+    unsigned long w = 0;
+    for (unsigned long o = 0; o + 4 <= n;) {
+        uint16_t al = *(const uint16_t *)(a + o);
+        if (al < 4 || o + al > n) break;
+        const unsigned char *e = a + o + 4;  // NFTA_LIST_ELEM の中: NAME 1・DATA 2
+        unsigned long el = al - 4u, nl2;
+        char nm[16] = { 0 };
+        nft_attr_str(e, el, 1, nm, sizeof(nm));
+        const unsigned char *d = nft_attr(e, el, 2, &nl2);
+        int setattr = streq(nm, "lookup") ? 1 : streq(nm, "dynset") ? 1 : 0, idattr = streq(nm, "lookup") ? 4 : 2;
+        char sn[64]; uint32_t sid;
+        const char *real = 0;
+        if (setattr && d && nft_attr_str(d, nl2, setattr, sn, sizeof(sn)) && nft_attr_u32(d, nl2, idattr, &sid)) real = nft_id_name(sid);
+        if (!real && setattr && d && nft_attr_str(d, nl2, setattr, sn, sizeof(sn))) real = sn;  // 名前で指している
+        if (real && setattr && d) {  // ELEM を作り直す: NAME はそのまま・DATA の中の集合の名前を差し替えて SET_ID を抜く
+            unsigned long eo = w;
+            w += 4;
+            for (unsigned long p = 0; p + 4 <= el;) {
+                uint16_t bl = *(const uint16_t *)(e + p), bt = *(const uint16_t *)(e + p + 2);
+                if (bl < 4 || p + bl > el) break;
+                if ((bt & 0x3fff) == 2) {  // DATA
+                    unsigned long dofs = w;
+                    w += 4;
+                    for (unsigned long q2 = 0; q2 + 4 <= nl2;) {
+                        uint16_t cl = *(const uint16_t *)(d + q2), ct = *(const uint16_t *)(d + q2 + 2) & 0x3fff;
+                        if (cl < 4 || q2 + cl > nl2) break;
+                        if (ct == setattr) w += nft_put_attr(out + w, (uint16_t)setattr, real, strlen(real) + 1);
+                        else if (ct != idattr) { memcpy(out + w, d + q2, NLM_ALIGN(cl)); w += NLM_ALIGN(cl); }
+                        q2 += NLM_ALIGN(cl);
+                    }
+                    *(uint16_t *)(out + dofs) = (uint16_t)(w - dofs); *(uint16_t *)(out + dofs + 2) = bt;
+                } else { memcpy(out + w, e + p, NLM_ALIGN(bl)); w += NLM_ALIGN(bl); }
+                p += NLM_ALIGN(bl);
+            }
+            *(uint16_t *)(out + eo) = (uint16_t)(w - eo); *(uint16_t *)(out + eo + 2) = *(const uint16_t *)(a + o + 2);
+            if (real != sn && *nused < 16) { size_t rl = strlen(real); memcpy(used[*nused], real, rl + 1); (*nused)++; }
+            else if (startswith(real, "__set") && *nused < 16) { size_t rl = strlen(real); memcpy(used[*nused], real, rl + 1); (*nused)++; }
+        } else { memcpy(out + w, a + o, NLM_ALIGN(al)); w += NLM_ALIGN(al); }
+        o += NLM_ALIGN(al);
+    }
+    return w;
+}
+
+// ---- 書き換え (batch の中。s は写し) ----
+static unsigned char g_nft_ab[65536];
+static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
+    int msg = q->type & 0xff, fam = ((const unsigned char *)q)[16];
+    const unsigned char *a = (const unsigned char *)q + 20;
+    unsigned long n = q->len - 20u;
+    char t[64] = { 0 }, nm[64] = { 0 };
+    uint64_t h = 0;
+    int excl = (q->flags & 0x200) != 0;
+    switch (msg) {
+    case 0: {  // NEWTABLE (NAME 1・FLAGS 2・USERDATA 6)
+        if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
+        struct nft_rec *r = nft_table(s, fam, t);
+        if (r) return excl ? -EEXIST : 0;
+        static const int drop[] = { 1, 3, 4 };
+        unsigned long al = nft_attr_strip(g_nft_ab, a, n, drop, 3);
+        r = nft_add(s, NFTK_TABLE, fam, t, 0, g_nft_ab, al);
+        if (!r) return -ENOMEM;
+        r->handle = s->next_handle++;
+        return 0;
+    }
+    case 2: case 26: {  // DELTABLE・DESTROYTABLE (NAME 1・HANDLE 4)
+        nft_attr_str(a, n, 1, t, sizeof(t)); nft_attr_u64(a, n, 4, &h);
+        struct nft_rec *r = 0;
+        NFT_FOR(s, x) if (x->kind == NFTK_TABLE && x->family == fam && (h ? x->handle == h : streq(x->table, t))) r = x;
+        if (!r) return msg == 26 ? 0 : -ENOENT;
+        NFT_FOR(s, x) if (x->family == fam && streq(x->table, r->table)) x->dead = 1;
+        return 0;
+    }
+    case 3: {  // NEWCHAIN (TABLE 1・HANDLE 2・NAME 3・HOOK 4・POLICY 5・TYPE 7・FLAGS 10・ID 11・USERDATA 12)
+        if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
+        if (!nft_table(s, fam, t)) return -ENOENT;
+        if (!nft_attr_str(a, n, 3, nm, sizeof(nm))) return -EINVAL;
+        static const int drop[] = { 1, 2, 3, 6, 11 };
+        unsigned long al = nft_attr_strip(g_nft_ab, a, n, drop, 5);
+        if (nft_attr(a, n, 4, 0) && !nft_attr(a, n, 5, 0)) {  // 基本の鎖 (hook あり) は本物はいつも方針を答える (既定は accept)。nft はそれで基本の鎖と見る
+            unsigned char b[4]; nft_put32(b, 1 /* NF_ACCEPT */);
+            al += nft_put_attr(g_nft_ab + al, 5 /* POLICY */, b, 4);
+        }
+        struct nft_rec *r = nft_find(s, NFTK_CHAIN, fam, t, nm, 0);
+        if (r) {
+            if (excl) return -EEXIST;
+            if (!nft_attr(a, n, 5, 0)) return 0;  // 方針 (POLICY) の書き換えだけ受ける
+            uint64_t oh = r->handle; r->dead = 1;
+            struct nft_rec *r2 = nft_add(s, NFTK_CHAIN, fam, t, nm, g_nft_ab, al);
+            if (!r2) return -ENOMEM;
+            r2->handle = oh;
+            return 0;
+        }
+        r = nft_add(s, NFTK_CHAIN, fam, t, nm, g_nft_ab, al);
+        if (!r) return -ENOMEM;
+        r->handle = nft_new_handle(s, fam, t);
+        return 0;
+    }
+    case 5: case 27: {  // DELCHAIN・DESTROYCHAIN (TABLE 1・HANDLE 2・NAME 3)。中の規則も消える
+        nft_attr_str(a, n, 1, t, sizeof(t)); nft_attr_str(a, n, 3, nm, sizeof(nm)); nft_attr_u64(a, n, 2, &h);
+        struct nft_rec *r = nft_find(s, NFTK_CHAIN, fam, t, nm, h);
+        if (!r) return msg == 27 ? 0 : -ENOENT;
+        NFT_FOR(s, x) if (x->kind == NFTK_RULE && x->family == fam && streq(x->table, t) && streq(x->name, r->name)) nft_del_rule(s, x);
+        r->dead = 1;
+        return 0;
+    }
+    case 6: {  // NEWRULE (TABLE 1・CHAIN 2・HANDLE 3・EXPRESSIONS 4・POSITION 6・USERDATA 7・ID 8・POSITION_ID 9・CHAIN_ID 10)
+        if (!nft_attr_str(a, n, 1, t, sizeof(t)) || !nft_attr_str(a, n, 2, nm, sizeof(nm))) return -EINVAL;
+        if (!nft_table(s, fam, t)) return -ENOENT;
+        if (!nft_find(s, NFTK_CHAIN, fam, t, nm, 0)) return -ENOENT;
+        uint64_t pos = 0, rh = 0;
+        nft_attr_u64(a, n, 6, &pos);
+        int replace = (q->flags & 0x100) && nft_attr_u64(a, n, 3, &rh);
+        // 並び: APPEND は pos の後 (無ければ最後)、そうでなければ pos の前 (無ければ最初)
+        int64_t lo = (int64_t)0x8000000000000000ll + 1, hi = (int64_t)0x7fffffffffffffffll, ref = 0;
+        int have_ref = 0;
+        struct nft_rec *old = 0;
+        NFT_FOR(s, x) {
+            if (x->kind != NFTK_RULE || x->family != fam || !streq(x->table, t) || !streq(x->name, nm)) continue;
+            if (replace && x->handle == rh) old = x;
+            if (pos && x->handle == pos) { ref = x->order; have_ref = 1; }
+        }
+        if (replace && !old) return -ENOENT;
+        if (pos && !have_ref) return -ENOENT;
+        int64_t ord;
+        if (old) ord = old->order;
+        else {
+            int append = (q->flags & 0x800) != 0;
+            int64_t mn = 0, mx = 0; int any = 0;
+            NFT_FOR(s, x) {
+                if (x->kind != NFTK_RULE || x->family != fam || !streq(x->table, t) || !streq(x->name, nm)) continue;
+                if (!any || x->order < mn) mn = x->order;
+                if (!any || x->order > mx) mx = x->order;
+                any = 1;
+                if (have_ref && append && x->order > ref && x->order < hi) hi = x->order;
+                if (have_ref && !append && x->order < ref && x->order > lo) lo = x->order;
+            }
+            if (!any) ord = 0;
+            else if (!have_ref) ord = append ? mx + 1024 : mn - 1024;
+            else if (append) ord = hi == (int64_t)0x7fffffffffffffffll ? ref + 1024 : ref + (hi - ref) / 2;
+            else ord = lo == (int64_t)0x8000000000000000ll + 1 ? ref - 1024 : lo + (ref - lo) / 2;
+            if (have_ref && (ord == ref || ord == hi || ord == lo)) return -ENOSPC;  // ⚠ 間が詰まった (並べ直しはまだ)
+        }
+        // 式の中の名前の無い集合を振った名前に
+        unsigned long el;
+        const unsigned char *ex = nft_attr(a, n, 4, &el);
+        static unsigned char fixed[32768];
+        char used[16][64]; int nused = 0;
+        unsigned long w = 0;
+        static const int drop[] = { 1, 2, 3, 4, 6, 8, 9, 10 };
+        w = nft_attr_strip(g_nft_ab, a, n, drop, 8);
+        if (ex) {
+            unsigned long fl = nft_fix_exprs(fixed, ex, el, used, &nused);
+            if (w + fl + 8 > sizeof(g_nft_ab)) return -E2BIG;
+            *(uint16_t *)(g_nft_ab + w) = (uint16_t)(4 + fl); *(uint16_t *)(g_nft_ab + w + 2) = 4 | 0x8000;
+            memcpy(g_nft_ab + w + 4, fixed, fl);
+            w += 4 + fl;
+        }
+        uint64_t nh = old ? old->handle : nft_new_handle(s, fam, t);
+        if (old) nft_del_rule(s, old);
+        struct nft_rec *r = nft_add(s, NFTK_RULE, fam, t, nm, g_nft_ab, w);
+        if (!r) return -ENOMEM;
+        r->handle = nh; r->order = ord;
+        for (int k = 0; k < nused; k++)  // 名前の無い集合はこの規則のもの
+            NFT_FOR(s, x) if ((x->kind == NFTK_SET || x->kind == NFTK_ELEM) && !x->owner && x->family == fam && streq(x->table, t) && streq(x->name, used[k]) && startswith(x->name, "__")) x->owner = nh;
+        return 0;
+    }
+    case 8: case 28: {  // DELRULE・DESTROYRULE (TABLE 1・CHAIN 2・HANDLE 3)。handle が無ければ鎖 (か表) の規則を全部
+        if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
+        if (!nft_table(s, fam, t)) return msg == 28 ? 0 : -ENOENT;
+        int hc = nft_attr_str(a, n, 2, nm, sizeof(nm));
+        if (hc && !nft_find(s, NFTK_CHAIN, fam, t, nm, 0)) return msg == 28 ? 0 : -ENOENT;
+        if (nft_attr_u64(a, n, 3, &h)) {
+            struct nft_rec *r = 0;
+            NFT_FOR(s, x) if (x->kind == NFTK_RULE && x->family == fam && streq(x->table, t) && x->handle == h) r = x;
+            if (!r) return msg == 28 ? 0 : -ENOENT;
+            nft_del_rule(s, r);
+            return 0;
+        }
+        NFT_FOR(s, x) if (x->kind == NFTK_RULE && x->family == fam && streq(x->table, t) && (!hc || streq(x->name, nm))) nft_del_rule(s, x);
+        return 0;
+    }
+    case 9: {  // NEWSET (TABLE 1・NAME 2・…・ID 10・HANDLE 16)
+        if (!nft_attr_str(a, n, 1, t, sizeof(t)) || !nft_attr_str(a, n, 2, nm, sizeof(nm))) return -EINVAL;
+        if (!nft_table(s, fam, t)) return -ENOENT;
+        uint32_t id = 0;
+        int hasid = nft_attr_u32(a, n, 10, &id);
+        int pct = 0;
+        for (const char *c = nm; *c; c++) if (c[0] == '%' && c[1] == 'd') pct = 1;
+        if (pct) {  // 名前の無い集合: "__set%d" の %d を空いている一番小さい番号に (本物と同じ)
+            char base[48]; size_t bl = 0;
+            for (const char *c = nm; *c && !(c[0] == '%' && c[1] == 'd') && bl < 40; c++) base[bl++] = *c;
+            for (unsigned k = 0; k < 100000; k++) {
+                memcpy(nm, base, bl);
+                size_t dl = put_dec(nm + bl, k);
+                nm[bl + dl] = 0;
+                if (!nft_find(s, NFTK_SET, fam, t, nm, 0)) break;
+            }
+        } else if (nft_find(s, NFTK_SET, fam, t, nm, 0)) return excl ? -EEXIST : 0;
+        static const int drop[] = { 1, 2, 10, 16 };
+        unsigned long al = nft_attr_strip(g_nft_ab, a, n, drop, 4);
+        struct nft_rec *r = nft_add(s, NFTK_SET, fam, t, nm, g_nft_ab, al);
+        if (!r) return -ENOMEM;
+        r->handle = nft_new_handle(s, fam, t);
+        if (hasid && g_nft_nids < 64) { g_nft_ids[g_nft_nids].id = id; memcpy(g_nft_ids[g_nft_nids].name, nm, strlen(nm) + 1); g_nft_ids[g_nft_nids].handle = r->handle; g_nft_nids++; }
+        return 0;
+    }
+    case 11: case 29: {  // DELSET・DESTROYSET (TABLE 1・NAME 2・HANDLE 16)
+        nft_attr_str(a, n, 1, t, sizeof(t)); nft_attr_str(a, n, 2, nm, sizeof(nm)); nft_attr_u64(a, n, 16, &h);
+        struct nft_rec *r = nft_find(s, NFTK_SET, fam, t, nm, h);
+        if (!r) return msg == 29 ? 0 : -ENOENT;
+        nft_del_set(s, r);
+        return 0;
+    }
+    case 12: {  // NEWSETELEM (TABLE 1・SET 2・ELEMENTS 3・SET_ID 4)
+        if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
+        uint32_t id;
+        const char *sn = nft_attr_u32(a, n, 4, &id) ? nft_id_name(id) : 0;
+        if (!sn) { if (!nft_attr_str(a, n, 2, nm, sizeof(nm))) return -EINVAL; sn = nm; }
+        struct nft_rec *set = nft_find(s, NFTK_SET, fam, t, sn, 0);
+        if (!set) return -ENOENT;
+        unsigned long el;
+        const unsigned char *e = nft_attr(a, n, 3, &el);
+        if (!e || !el) return 0;
+        struct nft_rec *r = nft_add(s, NFTK_ELEM, fam, t, set->name, e, el);
+        if (!r) return -ENOMEM;
+        // libnftnl は要素の属性の種類を 1, 2, 3 … と数えて送るが、本物の答えはどれも NFTA_LIST_ELEM (1)。nft は 1 しか読まない
+        for (unsigned long o = 0; o + 4 <= r->alen;) {
+            uint16_t al = *(uint16_t *)(r->attrs + o);
+            if (al < 4) break;
+            *(uint16_t *)(r->attrs + o + 2) = (uint16_t)((*(uint16_t *)(r->attrs + o + 2) & 0xc000) | 1);
+            o += NLM_ALIGN(al);
+        }
+        r->owner = set->owner;
+        return 0;
+    }
+    case 14: case 30: {  // DELSETELEM・DESTROYSETELEM: ⚠ 要素ごとの削除はまだ。要素の指定が無ければ空にする
+        if (!nft_attr_str(a, n, 1, t, sizeof(t)) || !nft_attr_str(a, n, 2, nm, sizeof(nm))) return -EINVAL;
+        struct nft_rec *set = nft_find(s, NFTK_SET, fam, t, nm, 0);
+        if (!set) return msg == 30 ? 0 : -ENOENT;
+        if (nft_attr(a, n, 3, 0)) return -EOPNOTSUPP;
+        NFT_FOR(s, x) if (x->kind == NFTK_ELEM && x->family == fam && streq(x->table, t) && streq(x->name, nm)) x->dead = 1;
+        return 0;
+    }
+    default:
+        return -EOPNOTSUPP;  // OBJ・FLOWTABLE など
+    }
+}
+
+// 一覧・1 つの問い合わせ (batch の外)
+static void nft_get(int i, const struct z2_nlmsghdr *q, struct nft_store *s) {
+    int msg = q->type & 0xff, fam = ((const unsigned char *)q)[16];
+    const unsigned char *a = (const unsigned char *)q + 20;
+    unsigned long n = q->len - 20u;
+    int dump = (q->flags & 0x300) == 0x300;
+    char t[64] = { 0 }, nm[64] = { 0 };
+    switch (msg) {
+    case 16: {  // GETGEN → NEWGEN (GEN_ID 1・PROC_PID 2・PROC_NAME 3)
+        unsigned long o = nft_msg_begin(g_nft_out, i, 15, 0, q->seq, 0, s);
+        unsigned char b[4];
+        nft_put32(b, s->gen); o += nft_put_attr(g_nft_out + o, 1, b, 4);
+        nft_msg_end(i, g_nft_out, o);
+        return;
+    }
+    case 1:  // GETTABLE
+        if (dump) { nft_dump(i, q, s, NFTK_TABLE, fam, "", ""); return; }
+        if (!nft_attr_str(a, n, 1, t, sizeof(t))) { nl_error(i, q, -EINVAL); return; }
+        { struct nft_rec *r = nft_table(s, fam, t);
+          if (!r) { nl_error(i, q, -ENOENT); return; }
+          nft_msg_end(i, g_nft_out, nft_rec_msg(g_nft_out, i, s, r, 0, q->seq)); }
+        if (q->flags & 4) nl_error(i, q, 0);
+        return;
+    case 4:  // GETCHAIN (TABLE 1・NAME 3)
+        nft_attr_str(a, n, 1, t, sizeof(t));
+        if (dump) { nft_dump(i, q, s, NFTK_CHAIN, fam, t, ""); return; }
+        nft_attr_str(a, n, 3, nm, sizeof(nm));
+        { struct nft_rec *r = t[0] ? nft_find(s, NFTK_CHAIN, fam, t, nm, 0) : 0;
+          if (!r) { nl_error(i, q, -ENOENT); return; }
+          nft_msg_end(i, g_nft_out, nft_rec_msg(g_nft_out, i, s, r, 0, q->seq)); }
+        if (q->flags & 4) nl_error(i, q, 0);
+        return;
+    case 7: case 25:  // GETRULE・GETRULE_RESET (TABLE 1・CHAIN 2)
+        nft_attr_str(a, n, 1, t, sizeof(t)); nft_attr_str(a, n, 2, nm, sizeof(nm));
+        if (dump) { nft_dump(i, q, s, NFTK_RULE, fam, t, nm); return; }
+        nl_error(i, q, -EOPNOTSUPP);
+        return;
+    case 10:  // GETSET (TABLE 1・NAME 2)
+        nft_attr_str(a, n, 1, t, sizeof(t));
+        if (dump) { nft_dump(i, q, s, NFTK_SET, fam, t, ""); return; }
+        nft_attr_str(a, n, 2, nm, sizeof(nm));
+        { struct nft_rec *r = t[0] ? nft_find(s, NFTK_SET, fam, t, nm, 0) : 0;
+          if (!r) { nl_error(i, q, -ENOENT); return; }
+          nft_msg_end(i, g_nft_out, nft_rec_msg(g_nft_out, i, s, r, 0, q->seq)); }
+        if (q->flags & 4) nl_error(i, q, 0);
+        return;
+    case 13: case 33: {  // GETSETELEM (TABLE 1・SET 2): 一覧で 1 つの集合
+        if (!nft_attr_str(a, n, 1, t, sizeof(t)) || !nft_attr_str(a, n, 2, nm, sizeof(nm))) { nl_error(i, q, -EINVAL); return; }
+        struct nft_rec *set = nft_find(s, NFTK_SET, fam, t, nm, 0);
+        if (!set) { nl_error(i, q, -ENOENT); return; }
+        nft_msg_end(i, g_nft_out, nft_elems_msg(g_nft_out, i, s, set, 2, q->seq));
+        nl_done(i, q);
+        return;
+    }
+    case 19: case 21: case 23:  // GETOBJ・GETOBJ_RESET・GETFLOWTABLE: 何も無い
+        if (dump) nl_done(i, q); else nl_error(i, q, -ENOENT);
+        return;
+    default:
+        nl_error(i, q, -EOPNOTSUPP);
+    }
+}
+
+// ---- -p (ポートの公開・段 2・1.0.311) ----------------------------------------------------------------
+// 最初の名前空間の規則から DNAT の形 (`tcp dport <公開する番号> … dnat ip to <中の IP>:<port>`) を集め、公開する番号ごとに中継の
+// プロセス (nft_proxy) を起こす。中継は本物の Android の 0.0.0.0:<番号> (ip daddr の指定があればその IP) で待ち、受けた接続を
+// §vnet の名前空間の中の待ち受けへ繋いで両方向に流す。規則が消えたら (世代が変わるたびに 1 秒ごとに見る) 終わる。
+// 同じ番号で待てなければ (もう中継が居る) すぐ終わるので、batch のたびに起こしても重ならない。⚠ TCP だけ (UDP はまだ)
+struct nft_map { uint8_t proto, pad; uint16_t hport, cport; uint8_t hip[4], cip[4]; };
+// 規則の式から DNAT を 1 つ読む。見つかれば 1
+static int nft_rule_dnat(const struct nft_rec *r, struct nft_map *m) {
+    unsigned long el;
+    const unsigned char *ex = nft_attr(r->attrs, r->alen, 4, &el);
+    if (!ex) return 0;
+    enum { RK_NONE, RK_L4, RK_DPORT, RK_DADDR };
+    int rk[32] = { 0 };
+    unsigned char rv[32][16];
+    unsigned char rvl[32] = { 0 };
+    int l4 = 6, have_port = 0;
+    memset(m, 0, sizeof(*m));
+    for (unsigned long o = 0; o + 4 <= el;) {
+        uint16_t al = *(const uint16_t *)(ex + o);
+        if (al < 4 || o + al > el) break;
+        const unsigned char *e = ex + o + 4;
+        unsigned long l = al - 4u, dl;
+        char nm[16] = { 0 };
+        nft_attr_str(e, l, 1, nm, sizeof(nm));
+        const unsigned char *d = nft_attr(e, l, 2, &dl);
+        uint32_t reg = 0, v = 0;
+        if (d && streq(nm, "meta") && nft_attr_u32(d, dl, 1, &reg) && nft_attr_u32(d, dl, 2, &v) && reg < 32)
+            rk[reg] = v == 16 /* NFT_META_L4PROTO */ ? RK_L4 : RK_NONE;
+        else if (d && streq(nm, "payload") && nft_attr_u32(d, dl, 1, &reg) && reg < 32) {
+            uint32_t base = 0, off = 0, len = 0;
+            nft_attr_u32(d, dl, 2, &base); nft_attr_u32(d, dl, 3, &off); nft_attr_u32(d, dl, 4, &len);
+            rk[reg] = base == 2 && off == 2 && len == 2 ? RK_DPORT : base == 1 && off == 16 && len == 4 ? RK_DADDR : RK_NONE;
+        } else if (d && streq(nm, "cmp") && nft_attr_u32(d, dl, 1, &reg) && reg < 32) {
+            uint32_t op = 1; unsigned long vl, xl;
+            nft_attr_u32(d, dl, 2, &op);
+            const unsigned char *x = nft_attr(d, dl, 3, &xl), *val = x ? nft_attr(x, xl, 1, &vl) : 0;
+            if (op == 0 /* EQ */ && val) {
+                if (rk[reg] == RK_L4 && vl >= 1) l4 = val[0];
+                else if (rk[reg] == RK_DPORT && vl >= 2) { m->hport = (uint16_t)((val[0] << 8) | val[1]); have_port = 1; }
+                else if (rk[reg] == RK_DADDR && vl >= 4) memcpy(m->hip, val, 4);
+            }
+        } else if (d && streq(nm, "immediate") && nft_attr_u32(d, dl, 1, &reg) && reg < 32) {
+            unsigned long xl, vl;
+            const unsigned char *x = nft_attr(d, dl, 2, &xl), *val = x ? nft_attr(x, xl, 1, &vl) : 0;
+            if (val && vl <= 16) { memcpy(rv[reg], val, vl); rvl[reg] = (unsigned char)vl; }
+        } else if (d && streq(nm, "nat")) {
+            uint32_t ty = 9, fam = 0, ra = 0, rp = 0;
+            nft_attr_u32(d, dl, 1, &ty); nft_attr_u32(d, dl, 2, &fam); nft_attr_u32(d, dl, 3, &ra); nft_attr_u32(d, dl, 5, &rp);
+            if (ty != 1 /* NFT_NAT_DNAT */ || fam != 2 /* NFPROTO_IPV4 */ || !have_port || ra >= 32 || rp >= 32 || rvl[ra] != 4) return 0;
+            memcpy(m->cip, rv[ra], 4);
+            m->cport = rp && rvl[rp] == 2 ? (uint16_t)((rv[rp][0] << 8) | rv[rp][1]) : m->hport;
+            m->proto = (uint8_t)l4;
+            return 1;
+        }
+        o += NLM_ALIGN(al);
+    }
+    return 0;
+}
+static int nft_maps(struct nft_store *s, struct nft_map *out, int cap) {  // 表のすべての DNAT
+    int n = 0;
+    NFT_FOR(s, r) if (r->kind == NFTK_RULE && n < cap && nft_rule_dnat(r, &out[n])) n++;
+    return n;
+}
+#ifndef Z2NFT_SHIM
+static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
+    z2_raw_svc(SYS_setsid, 0, 0, 0, 0, 0, 0);
+    z2_raw_svc(436 /* close_range */, 0, ~0u, 0, 0, 0, 0);  // netavark は nft の出力が閉じるのを待つ
+    long ls = z2_raw_svc(SYS_socket, 2, 1 /* STREAM */ | 02000000, 0, 0, 0, 0);
+    int one = 1;
+    z2_raw_svc(SYS_setsockopt, ls, 1, 2 /* SO_REUSEADDR */, (long)&one, 4, 0);
+    unsigned char sa[16] = { 2, 0, (unsigned char)(m.hport >> 8), (unsigned char)m.hport };
+    memcpy(sa + 4, m.hip, 4);
+    if (ls < 0 || z2_raw_svc(SYS_bind, ls, (long)sa, 16, 0, 0, 0) < 0 || z2_raw_svc(SYS_listen, ls, 64, 0, 0, 0, 0) < 0)
+        z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);  // もう中継が居る (か使えない番号)
+    enum { PMAX = 32 };
+    struct { long a, b; int ea, eb; } pr[PMAX];
+    int np = 0;
+    uint32_t seen = S->gen;
+    static unsigned char buf[65536];
+    for (;;) {
+        struct { int fd; short ev, rev; } pf[1 + 2 * PMAX];
+        int nf = 0;
+        pf[nf].fd = (int)ls; pf[nf].ev = 1 /* POLLIN */; pf[nf].rev = 0; nf++;
+        for (int k = 0; k < np; k++) {
+            pf[nf].fd = pr[k].ea ? -1 : (int)pr[k].a; pf[nf].ev = 1; pf[nf].rev = 0; nf++;
+            pf[nf].fd = pr[k].eb ? -1 : (int)pr[k].b; pf[nf].ev = 1; pf[nf].rev = 0; nf++;
+        }
+        struct { long s, ns; } to = { 1, 0 };
+        long pn = z2_raw_svc(SYS_ppoll, (long)pf, nf, (long)&to, 0, 8, 0);
+        if (S->gen != seen) {  // 規則が変わった: まだ自分の DNAT があるか
+            seen = S->gen;
+            struct nft_map ms[64];
+            ns_lock(&S->lock);
+            int n = nft_maps(S, ms, 64), still = 0;
+            ns_unlock(&S->lock);
+            for (int k = 0; k < n; k++) if (ms[k].proto == m.proto && ms[k].hport == m.hport) { still = 1; m = ms[k]; }
+            if (!still) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+        }
+        if (pn <= 0) continue;
+        if ((pf[0].rev & 1) && np < PMAX) {
+            long c = z2_raw_svc(242 /* accept4 */, ls, 0, 0, 02000000, 0, 0);
+            if (c >= 0) {
+                // 中の待ち受けへ: host の表のソケットの代わりを作り、§vnet の connect (vs_handle) で繋ぐ
+                struct net_ns *old = g_net;
+                g_net = vn_host(0);
+                long v = g_net ? vs_mksock(2, 1, 0) : -1;
+                long e = -1;
+                if (v >= 0) {
+                    unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
+                    memcpy(ta + 4, m.cip, 4);
+                    unsigned long long rr[6] = { (unsigned long long)v, (unsigned long long)(uintptr_t)ta, 16, 0, 0, 0 };
+                    e = vs_handle(SYS_connect, rr) ? (long)rr[0] : -1;
+                }
+                g_net = old;
+                if (e == 0) { pr[np].a = c; pr[np].b = v; pr[np].ea = pr[np].eb = 0; np++; }
+                else { z2_raw_svc(SYS_close, c, 0, 0, 0, 0, 0); if (v >= 0) z2_raw_svc(SYS_close, v, 0, 0, 0, 0, 0); }
+            }
+        }
+        for (int k = 0; k < np; k++) {
+            for (int side = 0; side < 2; side++) {
+                short rev = pf[1 + 2 * k + side].rev;
+                if (!rev) continue;
+                long from = side ? pr[k].b : pr[k].a, to2 = side ? pr[k].a : pr[k].b;
+                long n = z2_raw_svc(SYS_read, from, (long)buf, sizeof(buf), 0, 0, 0);
+                if (n > 0) {
+                    for (long w = 0; w < n;) {
+                        long x = z2_raw_svc(SYS_sendto, to2, (long)buf + w, n - w, 0x4000 /* MSG_NOSIGNAL */, 0, 0);
+                        if (x <= 0) { n = -1; break; }
+                        w += x;
+                    }
+                }
+                if (n <= 0) {  // 片側が終わった: 向こうへ書き終わりを伝える
+                    if (side) pr[k].eb = 1; else pr[k].ea = 1;
+                    z2_raw_svc(SYS_shutdown, to2, 1 /* SHUT_WR */, 0, 0, 0, 0);
+                }
+            }
+            if (pr[k].ea && pr[k].eb) {
+                z2_raw_svc(SYS_close, pr[k].a, 0, 0, 0, 0, 0); z2_raw_svc(SYS_close, pr[k].b, 0, 0, 0, 0, 0);
+                pr[k] = pr[--np]; k--;
+            }
+        }
+    }
+}
+// batch を書き戻した後 (最初の名前空間の表だけ): DNAT ごとに中継を起こす (居れば起こした方がすぐ終わる)
+static void nft_proxies_sync(struct nft_store *S) {
+    if (g_net) return;
+    struct nft_map ms[64];
+    int n = nft_maps(S, ms, 64);
+    for (int k = 0; k < n; k++) {
+        if (ms[k].proto != 6) continue;  // ⚠ UDP はまだ
+        long c = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
+        if (c == 0) {
+            long g = z2_raw_svc(220, 17, 0, 0, 0, 0, 0);
+            if (g == 0) nft_proxy_run(S, ms[k]);
+            z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+        }
+        if (c > 0) z2_raw_svc(SYS_wait4, c, 0, 0, 0, 0, 0);
+    }
+}
+#else
+static void nft_proxies_sync(struct nft_store *S) {  // PC の確かめ: 中継の代わりに読んだ DNAT を出す
+    struct nft_map ms[64];
+    int n = nft_maps(S, ms, 64);
+    for (int k = 0; k < n; k++)
+        fprintf(stderr, "DNAT proto=%u %u.%u.%u.%u:%u -> %u.%u.%u.%u:%u\n", ms[k].proto, ms[k].hip[0], ms[k].hip[1], ms[k].hip[2], ms[k].hip[3], ms[k].hport,
+                ms[k].cip[0], ms[k].cip[1], ms[k].cip[2], ms[k].cip[3], ms[k].cport);
+}
+#endif
+
+// NETLINK_NETFILTER の代わりの fd に送られた要求 (g_nl_buf の len バイト) を順に処理する。nl_lock を持って呼ばれる
+static void nft_process(int i, unsigned long len) {
+    struct nft_store *S = nft_store_get();
+    for (unsigned long off = 0; off + 16 <= len;) {
+        const struct z2_nlmsghdr *q = (const struct z2_nlmsghdr *)(g_nl_buf + off);
+        if (q->len < 16 || off + q->len > len) break;
+        off += NLM_ALIGN(q->len);
+        if (!S) { nl_error(i, q, -ENOMEM); continue; }
+        if (q->type == 16) {  // NFNL_MSG_BATCH_BEGIN: 写しを作る (鍵は END まで持つ)
+            ns_lock(&S->lock);
+            memcpy(g_nft_tmp, S, sizeof(struct nft_store) + S->used);
+            g_nft_cur = (struct nft_store *)g_nft_tmp;
+            g_nft_inbatch = 1; g_nft_bad = 0; g_nft_nids = 0;
+            continue;
+        }
+        if (q->type == 17) {  // NFNL_MSG_BATCH_END: 全部が通ったら書き戻して世代を進める
+            if (g_nft_inbatch) {
+                if (!g_nft_bad) {
+                    struct nft_store *c = g_nft_cur;
+                    nft_compact(c);
+                    c->gen = S->gen + 1;
+                    c->lock = S->lock;  // 鍵の値は本物のもの (いま持っている)
+                    memcpy((unsigned char *)S + sizeof(unsigned long) + sizeof(int), (unsigned char *)c + sizeof(unsigned long) + sizeof(int),
+                           sizeof(struct nft_store) - sizeof(unsigned long) - sizeof(int) + c->used);
+                }
+                g_nft_inbatch = 0;
+                int ok = !g_nft_bad;
+                ns_unlock(&S->lock);
+                if (ok) nft_proxies_sync(S);  // -p (段 2)
+            }
+            continue;
+        }
+        if ((q->type >> 8) != 10 || q->len < 20) { nl_error(i, q, -EOPNOTSUPP); continue; }
+        int msg = q->type & 0xff;
+        int is_get = msg == 1 || msg == 4 || msg == 7 || msg == 10 || msg == 13 || msg == 16 || msg == 19 || msg == 21 || msg == 23 || msg == 25 || msg == 33;
+        if (is_get) {
+            if (g_nft_inbatch) { nft_get(i, q, g_nft_cur); continue; }
+            ns_lock(&S->lock);
+            nft_get(i, q, S);
+            ns_unlock(&S->lock);
+            continue;
+        }
+        if (!g_nft_inbatch) { nl_error(i, q, -EOPNOTSUPP); continue; }  // 書き換えは batch の中だけ (本物も)
+        int e = nft_op(g_nft_cur, q);
+        if (e) { g_nft_bad = 1; nl_error(i, q, e); }
+        else if (q->flags & 4 /* NLM_F_ACK */) nl_error(i, q, 0);
+    }
+}

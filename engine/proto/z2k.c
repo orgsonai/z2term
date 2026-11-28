@@ -2426,7 +2426,7 @@ static void put_num(long v) {
 #define NL_MAX 16
 // ns: 作ったときの net の名前空間 (§vnet。"" = 最初の名前空間)。本物と同じく、後で setns で戻っても作った名前空間の表を見る
 // (netavark は名前空間の中でソケットを作り、外のスレッドから使う)
-static struct { int fd, peer, real; unsigned int portid; char ns[48]; } g_nl[NL_MAX];
+static struct { int fd, peer, real, proto; unsigned int portid; char ns[48]; } g_nl[NL_MAX];  // proto: 0 = NETLINK_ROUTE・12 = NETLINK_NETFILTER (§nft)
 static int g_nl_lock;
 static int g_nl_on;  // fd の範囲のフィルタが入っている (起動し直しの設定の "n")
 static unsigned char g_nl_buf[65536], g_nl_out[65536];
@@ -2448,8 +2448,8 @@ static void nl_unlock(void) { __atomic_store_n(&g_nl_lock, 0, __ATOMIC_RELEASE);
 static void vnet_ns_name(char *out);  // 今の net の名前空間の名前 (z2net.h)
 static void *vnet_ns_swap(const char *name);  // 名前の名前空間の表を今の表にして、元を返す (z2net.h)
 static void vnet_ns_restore(void *old);
-// socket(AF_NETLINK, type, NETLINK_ROUTE) の代わり。作れなければ 0 を返し、呼んだ側が本物を呼ぶ
-static long nl_socket(long type) {
+// socket(AF_NETLINK, type, NETLINK_ROUTE・NETLINK_NETFILTER) の代わり。作れなければ 0 を返し、呼んだ側が本物を呼ぶ
+static long nl_socket(long type, int proto) {
     int slot = -1;
     for (int i = 0; i < NL_MAX; i++) if (g_nl[i].peer <= 0) { slot = i; break; }
     if (slot < 0) return 0;
@@ -2481,7 +2481,7 @@ static long nl_socket(long type) {
     if (type & 04000 /* SOCK_NONBLOCK */) z2_raw_svc(SYS_fcntl, fd, 4 /* F_SETFL */, 04000 /* O_NONBLOCK */, 0, 0, 0);
     int big = 1 << 20;  // 答えを先に全部書くので、送る側の入れ物を大きく (wmem_max で頭打ち)
     z2_raw_svc(SYS_setsockopt, peer, 1 /* SOL_SOCKET */, 7 /* SO_SNDBUF */, (long)&big, sizeof(big), 0);
-    g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid;
+    g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid; g_nl[slot].proto = proto;
     vnet_ns_name(g_nl[slot].ns);
     return fd;
 }
@@ -2644,11 +2644,12 @@ static void nl_forward(int i, const struct z2_nlmsghdr *q) { nl_forward2(i, q, 0
 // プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
 static int vnet_nl(int i, const struct z2_nlmsghdr *q);  // net の名前空間の中 (§vnet・z2net.h)
 static void nl_process1(int i, unsigned long len);
+static void nft_process(int i, unsigned long len);  // NETLINK_NETFILTER (§nft・z2nft.h)
 static void nl_process(int i, unsigned long len) {
     // ⚠ 答えを作る間だけ、ソケットを作った名前空間の表に差し替える (表はプロセスで 1 つ。その間にほかのスレッドが
     //   名前空間の中のソケットを使うと差し替えた方を見る)
     void *old = vnet_ns_swap(g_nl[i].ns);
-    nl_process1(i, len);
+    if (g_nl[i].proto == 12) nft_process(i, len); else nl_process1(i, len);
     vnet_ns_restore(old);
 }
 static void nl_process1(int i, unsigned long len) {
@@ -2771,7 +2772,7 @@ static int nl_handle(long nr, unsigned long long *r) {
         int lvl = (int)r[1], opt = (int)r[2], val = -1;
         if (lvl == 1 && opt == 3 /* SO_TYPE */) val = 3 /* SOCK_RAW */;
         else if (lvl == 1 && opt == 39 /* SO_DOMAIN */) val = 16;
-        else if (lvl == 1 && opt == 38 /* SO_PROTOCOL */) val = 0 /* NETLINK_ROUTE */;
+        else if (lvl == 1 && opt == 38 /* SO_PROTOCOL */) val = g_nl[i].proto;
         else if (lvl == 270) val = 0;
         if (val >= 0) {
             if (!v || !vl || *vl < 4) { ret = -EINVAL; break; }
@@ -2831,6 +2832,7 @@ static long close_range_do(unsigned int lo, unsigned int hi, unsigned int flags)
 }
 #include "z2ns.h"  // 名前空間 (§ns・段階 4)。§ipc (z2ipc.h) の後で
 #include "z2ovl.h"  // OverlayFS (§ovl・段階 4)。§ns (z2ns.h) の mount の表を使う
+#include "z2nft.h"  // nftables の代わり (§nft)。§vnet (z2net.h) の置き場と §nl の答えの道具を使う
 
 static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
@@ -3268,9 +3270,10 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         // (EPROTONOSUPPORT など) 以外を致命的とみなし、su が「System error」で終わる。z2root と同じ答えに
         if ((int)r[0] == 16 /* AF_NETLINK */ && (int)r[2] == 9 /* NETLINK_AUDIT */) { r[0] = (unsigned long long)-EPROTONOSUPPORT; return; }
         // NETLINK_ROUTE: 本物は bind も RTM_GETLINK も断られるので、z2k が受け持つ代わりを渡す (§nl)
-        if (g_nl_on && (int)r[0] == 16 && (int)r[2] == 0 && ((r[1] & 0xf) == 3 /* SOCK_RAW */ || (r[1] & 0xf) == 2 /* SOCK_DGRAM */)) {
+        // NETLINK_NETFILTER (12): Android は開かせない。nftables の要求を z2k が答える (§nft・z2nft.h)
+        if (g_nl_on && (int)r[0] == 16 && ((int)r[2] == 0 || (int)r[2] == 12) && ((r[1] & 0xf) == 3 /* SOCK_RAW */ || (r[1] & 0xf) == 2 /* SOCK_DGRAM */)) {
             nl_lock();
-            long f = nl_socket((long)r[1]);
+            long f = nl_socket((long)r[1], (int)r[2]);
             nl_unlock();
             if (f != 0) { r[0] = (unsigned long long)f; return; }
         }
