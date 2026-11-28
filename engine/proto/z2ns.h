@@ -992,6 +992,67 @@ static long pid_r_of(long v) {
     if (!r && pid_is_own_thread(v)) r = v;
     return r ? r : -ESRCH;
 }
+// ---- 名前空間の init のシグナルの守り (1.0.327・本物の SIGNAL_UNKILLABLE) ----
+// 本物では pid の名前空間の init は、処理役が既定 (SIG_DFL) のシグナルを受けない。外 (祖先の名前空間) から送った SIGKILL・SIGSTOP
+// だけは届く。z2k は送る側の kill で確かめて、届けずに 0 を返す (z2k は名前空間の init の終わりを今まで止めなかったので、
+// docker stop の pid 1 の sleep が SIGTERM ですぐ終わった。本物は待ってから SIGKILL)
+// real がどこかの pid の名前空間で 1 番か。*ino にその名前空間 (alive) の inode
+static int pid_is_ns_init(long real, unsigned long *ino) {
+    char p[48];
+    size_t o = put_str_raw(p, "/proc/");
+    o += put_dec(p + o, (unsigned long)real);
+    o += put_str_raw(p + o, "/fd/");
+    put_dec(p + o, NS_PID_FD);
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    unsigned long st[16];
+    int r = 0;
+    struct pidns h;
+    if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
+        z2_raw_svc(SYS_pread64, fd, (long)&h, (long)__builtin_offsetof(struct pidns, e), 0, 0, 0) == (long)__builtin_offsetof(struct pidns, e) &&
+        h.magic == NS_PID_MAGIC && h.n > 0 && h.n <= PIDNS_MAX) {
+        *ino = st[1];
+        struct pidns_ent b[256];
+        for (int i = 0; i < h.n && !r; i += 256) {
+            int k = h.n - i < 256 ? h.n - i : 256;
+            long n = z2_raw_svc(SYS_pread64, fd, (long)b, (long)(k * sizeof(b[0])), (long)(__builtin_offsetof(struct pidns, e) + (size_t)i * sizeof(b[0])), 0, 0);
+            if (n != (long)(k * sizeof(b[0]))) break;
+            for (int j = 0; j < k; j++) if (b[j].real == (int)real) { r = b[j].v == 1; break; }
+        }
+    }
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    return r;
+}
+static int pid_sig_caught(long real, int sig) {  // /proc/<real>/status の SigCgt に sig があるか
+    char p[40], b[2048];
+    size_t o = put_str_raw(p, "/proc/");
+    o += put_dec(p + o, (unsigned long)real);
+    put_str_raw(p + o, "/status");
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 1;  // 分からなければ届ける
+    long n = z2_raw_svc(SYS_read, fd, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (n <= 0) return 1;
+    b[n] = 0;
+    for (const char *c = b; *c; c++) {
+        if (!startswith(c, "SigCgt:")) { while (*c && *c != '\n') c++; if (!*c) break; continue; }
+        c += 7;
+        while (*c == ' ' || *c == '\t') c++;
+        unsigned long long m = 0;
+        for (; (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'); c++) m = (m << 4) | (unsigned long long)(*c <= '9' ? *c - '0' : *c - 'a' + 10);
+        return (int)((m >> (sig - 1)) & 1);
+    }
+    return 1;
+}
+// kill(real, sig) を届けないなら 1
+static int pid_init_sig_drop(long real, int sig) {
+    if (sig <= 0 || sig > 64 || real <= 1) return 0;
+    unsigned long ino = 0;
+    if (!pid_is_ns_init(real, &ino)) return 0;
+    int inside = g_pid.t && g_pid.ino == ino;
+    if (!inside && (sig == SIGKILL || sig == SIGSTOP)) return 0;
+    return !pid_sig_caught(real, sig);
+}
 static int pid_self_v(void) {  // 自分の見せる pid (表に無ければ足す)
     int real = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     int v = pid_add(g_pid.t, real);
@@ -1454,6 +1515,7 @@ static int pid_handle(long nr, unsigned long long *r) {
         }
         long q = pid_r_of(p < -1 ? -p : p);
         if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+        if (p > 0 && pid_init_sig_drop(q, (int)r[1])) { r[0] = 0; return 1; }  // 名前空間の init の守り
         r[0] = (unsigned long long)(p < -1 ? -q : q);
         return 0;  // 本物を呼ぶ (root の見せかけの EPERM → ESRCH も)
     }

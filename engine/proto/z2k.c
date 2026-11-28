@@ -3677,6 +3677,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         case 90: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
         case 91: r[0] = (unsigned long long)cap_set(r); return;  // capset
         case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
+            if ((long)(int)r[0] > 1 && pid_init_sig_drop((long)(int)r[0], (int)r[1])) { r[0] = 0; return; }  // 名前空間の init の守り (z2ns.h)
             long kr = z2trap_fwd6(nr, r);
             r[0] = (unsigned long long)(kr == -EPERM ? -ESRCH : kr);
             return;
