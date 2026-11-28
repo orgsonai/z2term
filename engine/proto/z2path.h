@@ -290,6 +290,54 @@ static int z2p_fuse_stop;
 static int z2p_mount_check(const char *g);
 static void pidns_fix_host(char *host);  // pid の名前空間の /proc/<番号> (z2ns.h)
 
+// ---- /proc の中身がカーネルで決まるリンクの先をゲストのパスに (1.1.5) ----
+// /proc は素通し (バインドの raw) なので、/proc/self/fd/3/abs・/proc/self/root/etc/os-release・/proc/self/exe へのリンクの
+// ような「リンクの先にさらに続く」パスは、カーネルがホストの側でたどる: fd のフォルダの中の絶対パスのリンクがホストの
+// /tmp を指す・/proc/self/root がホストの / になる・exe が libz2k.so になる (z2root では通る。z2root-proc-links-test.py)。
+// たどる途中でこれらに当たり、後ろに続きがある (か最後でたどる) ときだけ、readlink の答えと同じ規則でゲストのパスに
+// 直してたどり直す。パイプ・ソケット・削除済みなどゲストのパスに直せない先は 0 を返し、今までどおりカーネルに任せる
+static int z2k_proc_exe(const char *host, char *out);  // /proc/<pid>/exe の本当のプログラム (z2k.c)
+// p が /proc/<X>/(fd/N|cwd|root|exe)・/proc/<X>/task/<T>/(…)・/dev/fd/N で始まるなら、その部分の長さ (後ろは '/' か終わり)
+static size_t z2p_magic_len(const char *p) {
+    const char *q;
+    if (startswith(p, "/dev/fd/")) { q = p + 8; if (*q < '0' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; return (*q == '/' || !*q) ? (size_t)(q - p) : 0; }
+    if (!startswith(p, "/proc/")) return 0;
+    q = p + 6;
+    if (startswith(q, "self/")) q += 5;
+    else if (startswith(q, "thread-self/")) q += 12;
+    else { if (*q < '1' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; if (*q != '/') return 0; q++; }
+    if (startswith(q, "task/")) { q += 5; if (*q < '1' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; if (*q != '/') return 0; q++; }
+    if (startswith(q, "fd/")) { q += 3; if (*q < '0' || *q > '9') return 0; while (*q >= '0' && *q <= '9') q++; }
+    else if (startswith(q, "cwd")) q += 3;
+    else if (startswith(q, "root")) q += 4;
+    else if (startswith(q, "exe")) q += 3;
+    else return 0;
+    return (*q == '/' || !*q) ? (size_t)(q - p) : 0;
+}
+static void pidns_fix_host(char *host);
+// ゲストのリンク g (z2p_magic_len の部分だけ) の先のゲストのパス。直せなければ 0
+static int z2p_magic_target(const char *g, char *out) {
+    char hp[Z2P_MAX], hb[Z2P_MAX];
+    if (startswith(g, "/dev/fd/")) { memcpy(hp, "/proc/self/fd/", 14); size_t l = strlen(g + 8); if (14 + l + 1 > sizeof(hp)) return 0; memcpy(hp + 14, g + 8, l + 1); }
+    else { size_t l = strlen(g); if (l + 1 > sizeof(hp)) return 0; memcpy(hp, g, l + 1); pidns_fix_host(hp); }
+    size_t hl = strlen(hp);
+    if (hl >= 4 && streq(hp + hl - 4, "/exe")) return z2k_proc_exe(g, out);  // ゲストのパスで (pid の名前空間の番号)
+    if (hl >= 5 && streq(hp + hl - 5, "/root")) { out[0] = '/'; out[1] = 0; return 1; }  // ゲストの / (readlink の答えと同じ)
+    long n = sc(SYS_readlinkat, AT_FDCWD, (long)hp, (long)hb, sizeof(hb) - 1, 0, 0);
+    if (n <= 0 || hb[0] != '/') return 0;  // パイプ・ソケット・anon_inode など
+    hb[n] = 0;
+    if (n > 10 && streq(hb + n - 10, " (deleted)")) return 0;  // 消されたもの: カーネルの方が正しく開ける
+    if (hl >= 4 && streq(hp + hl - 4, "/cwd") && z2p_vcwd[0] && streq(hb, z2p_vcwd_host)) { size_t l = strlen(z2p_vcwd); memcpy(out, z2p_vcwd, l + 1); return 1; }
+    long ffd = -1;
+    if (g_fdg_n && startswith(hp, "/proc/self/fd/")) { ffd = 0; for (const char *q = hp + 14; *q >= '0' && *q <= '9'; q++) ffd = ffd * 10 + (*q - '0'); }
+    if (ffd >= 0 && z2p_fdg_find(ffd, hb, out)) return 1;
+    z2p_unmap(hb, out);
+    // ⚠ ゲストから見えない場所 (z2k 自身の fd・アプリの中など) は z2p_unmap が "/" にする。写し直して同じ場所のときだけ使う
+    char back[Z2P_MAX];
+    if (out[0] != '/' || z2p_map(out, back) < 0 || !streq(back, hb)) return 0;
+    return 1;
+}
+
 // ゲストのパス (絶対、または base からの相対) を正規化してホストのパスにする。
 //   base: 相対パスの基準のゲストのパス (絶対)。follow_last: 最後の部分がリンクならたどる
 //   guest_out: 正規化したゲストのパス (NULL 可)
@@ -338,6 +386,27 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
             if (guest_out) memcpy(guest_out, g, gl + 1);
             return 1;
         }
+        if (z2p_in_bind(g) && (startswith(g, "/proc") || startswith(g, "/dev"))) {
+            // /proc の中身がカーネルで決まるリンクの先に続きがあれば (か最後でたどるなら)、ゲストのパスに直してたどり直す (1.1.5・上)
+            size_t rl = strlen(rest);
+            if (gl + 1 + rl + 1 <= Z2P_MAX) {
+                memcpy(tmp, g, gl); tmp[gl] = rl ? '/' : 0; if (rl) memcpy(tmp + gl + 1, rest, rl + 1);
+                size_t ml = z2p_magic_len(tmp);
+                if (ml && (tmp[ml] == '/' ? tmp[ml + 1] != 0 : follow_last)) {
+                    char tg[Z2P_MAX], mg[Z2P_MAX];
+                    memcpy(mg, tmp, ml); mg[ml] = 0;
+                    if (z2p_magic_target(mg, tg)) {
+                        if (++links > 40) return -ELOOP;
+                        size_t tl = strlen(tg), after = strlen(tmp + ml);
+                        if (tl + after + 1 > Z2P_MAX) return -ENAMETOOLONG;
+                        memcpy(work, tg, tl); memcpy(work + tl, tmp + ml, after + 1);
+                        g[0] = '/'; g[1] = 0; gl = 1;
+                        p = work;
+                        continue;
+                    }
+                }
+            }
+        }
         if (z2p_in_bind(g)) {
             // 素通しの場所に入った: 残りはそのまま付けてカーネルに任せる。
             // ただし、その下にさらに別のバインドがあり (/dev の下の /dev/shm など)、
@@ -385,11 +454,38 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
 // dirfd とパスからホストのパスを作る (相対パスは dirfd か作業フォルダを基準に)。
 // path が空で AT_EMPTY_PATH のときなど、読み替えない場合は呼ばない。
 // guest_out (NULL 可) には正規化したゲストのパスを返す。
+// 基準のフォルダが消されている (rmdir された作業フォルダ・fd のフォルダ) とき (1.1.5): ゲストのパスが作れない
+// (getcwd が ENOENT・/proc/self/fd/N が "… (deleted)")。本物と同じく消されたフォルダを基準に相対パスを開けるよう、
+// ホストの /proc/self/cwd/<path> か /proc/self/fd/<N>/<path> をそのままカーネルに渡す (1.1.4 までは ENOENT。
+// z2root-proc-links-test.py の deleted cwd)
+static long z2p_deleted_base(long dirfd, const char *path, char *host, char *guest_out) {
+    size_t o;
+    if ((int)dirfd == AT_FDCWD) { memcpy(host, "/proc/self/cwd", 14); o = 14; }
+    else {
+        memcpy(host, "/proc/self/fd/", 14); o = 14;
+        char d[20]; int k = 0; unsigned long v = (unsigned long)dirfd;
+        do { d[k++] = (char)('0' + v % 10); v /= 10; } while (v);
+        while (k) host[o++] = d[--k];
+    }
+    size_t pl = strlen(path);
+    if (o + 1 + pl + 1 > Z2P_MAX) return -ENAMETOOLONG;
+    if (pl) { host[o++] = '/'; memcpy(host + o, path, pl + 1); } else host[o] = 0;
+    if (guest_out) { size_t l = pl < Z2P_MAX - 1 ? pl : Z2P_MAX - 1; memcpy(guest_out, path, l); guest_out[l] = 0; }
+    return 0;
+}
 static long z2p_resolve_at2(long dirfd, const char *path, int follow_last, char *host, char *guest_out) {
     char base[Z2P_MAX];
     if (path[0] == '/') { base[0] = '/'; base[1] = 0; }
-    else if ((int)dirfd == AT_FDCWD) { long e = z2p_guest_cwd(base); if (e < 0) return e; }
-    else { long e = z2p_guest_fd_path(dirfd, base); if (e < 0) return e; }
+    else if ((int)dirfd == AT_FDCWD) {
+        long e = z2p_guest_cwd(base);
+        if (e == -ENOENT) return z2p_deleted_base(dirfd, path, host, guest_out);
+        if (e < 0) return e;
+    }
+    else {
+        long e = z2p_guest_fd_path(dirfd, base); if (e < 0) return e;
+        size_t bl = strlen(base);  // 消されたフォルダ: 戻したパスの末尾に " (deleted)" が残る (readlink を増やさずに見分ける)
+        if (bl > 10 && !memcmp(base + bl - 10, " (deleted)", 10)) return z2p_deleted_base(dirfd, path, host, guest_out);
+    }
     return z2p_resolve(base, path, follow_last, host, guest_out);
 }
 static long z2p_resolve_at(long dirfd, const char *path, int follow_last, char *host) {

@@ -353,6 +353,31 @@ static int is_self_exe(const char *p) {
     return v == pid && streq(q, "/exe");
 }
 
+// /proc/<pid>/exe の本当のプログラム (z2path.h の z2p_magic_target・1.1.5)。readlinkat の答えと同じ: 自分なら g_prog、
+// ほかの z2k のプロセスなら固定番地の g_info から。分からなければ 0 (カーネルに任せる)。g はゲストのパス
+// (pid の名前空間の中の番号は proc_pid_of が本物に直す)
+static int z2k_proc_exe(const char *g, char *out) {
+    const char *src = 0;
+    struct z2k_info ri;
+    long self = sc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    long pid = (startswith(g, "/proc/thread-self/") || startswith(g, "/proc/self/")) ? self : proc_pid_of(g, "exe");
+    int has_task = 0;
+    for (const char *q = g; *q && !has_task; q++) if (startswith(q, "/task/")) has_task = 1;
+    if (pid < 0 && startswith(g, "/proc/") && has_task) {  // /proc/<pid>/task/<tid>/exe
+        char tmp[64]; size_t k = 0; const char *q = g;
+        for (int sl = 0; *q && k + 1 < sizeof(tmp); q++) { if (*q == '/' && ++sl == 3) break; tmp[k++] = *q; }
+        memcpy(tmp + k, "/exe", 5);
+        pid = proc_pid_of(tmp, "exe");
+    }
+    if (pid == self) src = g_prog;
+    else if (pid > 0 && remote_info(pid, &ri)) src = ri.prog;
+    if (!src || src[0] != '/') return 0;
+    size_t n = strlen(src);
+    if (n + 1 > Z2P_MAX) return 0;
+    memcpy(out, src, n + 1);
+    return 1;
+}
+
 // 本物の execve が失敗するはずの場合は、起動し直す前に同じ理由を返す。
 // (PATH の候補を順に試すプログラムは「無い」と返されて次へ進む。起動し直してから
 //  失敗すると、呼んだ側は exec が成功したと思ってそこで終わってしまう)

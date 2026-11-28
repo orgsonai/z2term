@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.5 (versionCode 1043)**: Fixed paths that continue past a `/proc` link on z2k, such as `/proc/self/fd/<n>/…`, `/proc/self/root/…` and a symlink to `/proc/self/exe`. `.` inside a deleted directory now works too (both worked on z2root)
+
 **1.1.4 (versionCode 1042)**: The replies of `z2-update --apk` (cannot read, why it was refused, install screen shown) are now translated into all 12 languages that the terminal messages are translated into
 
 **1.1.3 (versionCode 1041)**: `z2-update --apk <file>` now takes a z2term APK you already have to the install screen (only one with the same signature as the installed z2term), since installing with `cmd package` from ssh and the like is refused on current Android
