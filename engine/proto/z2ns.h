@@ -373,7 +373,7 @@ static unsigned long g_mnt_ino;
 static unsigned int g_mnt_seq;
 // g_mnt_carry (z2k.c): 起動し直し: "M" で NS_MNT_FD を受け取った
 
-static int mnt_shared_on(void) { return g_mnt_sh && !g_mnt_private; }
+static int mnt_shared_on(void) { return g_mnt_sh && !g_mnt_private && !fs_thread_has_root(); }  // 自分の写しを持つスレッド (z2k.c の fs_thread_*) は共有しない
 static int mnt_is_private(void) { return g_mnt_private; }
 static void mnt_lock(void) { ns_lock(&g_mnt_sh->lock); }
 static void mnt_unlock(void) { ns_unlock(&g_mnt_sh->lock); }
@@ -1567,8 +1567,20 @@ static int ns_setns(unsigned long long *r);
 static int ns_handle(long nr, unsigned long long *r) {
     switch (nr) {
     case 268: return ns_setns(r);  // setns (下の節)
-    case 97: {  // unshare(flags): 受け持つ名前空間のビットを付けたときだけ捕まえている
+    case 97: {  // unshare(flags): 受け持つ名前空間のビット・CLONE_FS を付けたときだけ捕まえている
         unsigned long fl = r[0];
+        if (fl & 0x80 /* CLONE_NEWTIME */) {  // time 名前空間: 受けるが何もしない (ずらし (timens_offsets) が無ければ外と同じ。Docker 29 は既定で作る・1.0.314)
+            fl &= ~0x80ul;
+            if (!fl) { r[0] = 0; return 1; }
+            r[0] = fl;  // 残りを本物へ回すときも外した形で
+        }
+        if (fl & 0x200 /* CLONE_FS */) fs_thread_mark();  // この後の chroot はこのスレッドだけ (z2k.c)。分けること自体は本物へ
+        // fs を分けた主スレッドでないスレッドの CLONE_NEWNS (Docker の chrootarchive: unshare(CLONE_FS|CLONE_NEWNS) → 自分に bind →
+        // pivot_root): mount の表もこのスレッドの写しにする (プロセスの mount の名前空間は変えない。1.0.314)
+        if ((fl & CLONE_NEWNS_) && fs_thread_private()) {
+            fl &= ~CLONE_NEWNS_;
+            if (!(fl & NS_SUP4_)) { r[0] = (unsigned long long)(fl ? z2_raw_svc(97, (long)fl, 0, 0, 0, 0, 0) : 0); return 1; }
+        }
         if (!(fl & NS_SUP4_) || (fl & NS_ALL_ & ~NS_SUP4_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
         if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // user 名前空間は root の見せかけのときだけ (§userns)
         if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }  // user と一緒なら権限は要らない
@@ -1676,6 +1688,7 @@ static int strhas_(const char *s, const char *sub) {
 static int ns_kind_of_link(const char *l) {
     if (startswith(l, "/memfd:z2k-uts")) return NSK_UTS;
     if (strhas_(l, "/.z2k-net/ns-") && strlen(l) > 6 && streq(l + strlen(l) - 6, "/alive")) return NSK_NET;
+    if (strlen(l) > 15 && streq(l + strlen(l) - 15, "/.z2k-net/init0")) return 0x10 | NSK_NET;  // 最初の名前空間を bind で取っておいたもの (netns_bind_src)
     if (startswith(l, "/memfd:z2k-nsinit-")) {
         const char *t = l + 18;
         for (int k = 0; k < NSK_N; k++) {
@@ -1767,7 +1780,18 @@ static int netns_bind_src(const char *src, char *host, long *e) {
     char p[64], l[Z2P_MAX];
     *e = -EINVAL;
     if (real == 0) {
-        if (!g_net) return 1;  // ⚠ 最初の (Android の) 名前空間はまだ取っておけない
+        if (!g_net) {  // 最初の (Android の) 名前空間: 印のファイル <置き場>/init0 を写し元にする (開いて setns すると最初の名前空間へ・1.0.314)
+            if (net_base(host) < 0) return 1;
+            z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)host, 0700, 0, 0, 0);
+            size_t hl = strlen(host);
+            if (hl + 8 > Z2P_MAX) return 1;
+            memcpy(host + hl, "/init0", 7);
+            long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, O_WRONLY | O_CREAT | O_CLOEXEC, 0600, 0, 0);
+            if (f < 0) return 1;
+            z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+            *e = 0;
+            return 1;
+        }
         size_t o = put_str_raw(p, "/proc/self/fd/");
         o += put_dec(p + o, NS_NET_FD);
         p[o] = 0;

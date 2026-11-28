@@ -28,7 +28,21 @@ struct z2p_ctx {
     struct z2p_bind binds[Z2P_MAX_BINDS];
     int nbinds;
 };
-static struct z2p_ctx g_z2p;
+// 読み替えの表 (rootfs・バインド)。本物の chroot は fs の情報 (CLONE_FS) を分けたスレッドだけに効くので、unshare(CLONE_FS) した
+// 主スレッドでないスレッドが chroot したら、そのスレッドだけの写し (g_z2pov) を作って付け替える (1.0.314)。g_z2p はマクロで、
+// そのスレッドの写しかプロセスの表を返す (写しがあるときだけ gettid で探す)。Docker の BuildKit は qemu の確かめで、
+// スレッドで unshare(CLONE_FS)・chroot する (プロセスごと付け替わって /proc が見えなくなり dockerd が起動できなかった)
+static struct z2p_ctx g_z2p_p;
+#define Z2P_OV_MAX 8
+static struct { int tid, fsp; struct z2p_ctx *c; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
+static int g_z2pov_n;  // c を持つ組の数
+static struct z2p_ctx *z2p_cur(void) {
+    if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return &g_z2p_p;
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    for (int i = 0; i < Z2P_OV_MAX; i++) if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return g_z2pov[i].c;
+    return &g_z2p_p;
+}
+#define g_z2p (*z2p_cur())
 
 // バインドを足す (同じゲストのパスがあれば置き換える。stack なら上に積む = 本物の mount と同じく後のものが見える)。成功 0
 static int z2p_add_bind_m(const char *host, const char *guest, int raw, int stack, int mnt) {

@@ -558,7 +558,96 @@ static int rob_futex_wait(unsigned long long *r) {
     }
 }
 
+// /proc/<pid>/oom_score_adj か (crun は /proc を開いた fd からの "self/oom_score_adj")
+static int oom_adj_path(long dfd, const char *p) {
+    size_t n = strlen(p);
+    if (n < 13 || !streq(p + n - 13, "oom_score_adj") || (n > 13 && p[n - 14] != '/')) return 0;
+    if (p[0] == '/') return startswith(p, "/proc/");
+    if (dfd == AT_FDCWD) return 0;
+    char lk[40], t[64];
+    size_t o = put_str_raw(lk, "/proc/self/fd/");
+    o += put_dec(lk + o, (unsigned long)dfd);
+    lk[o] = 0;
+    long l = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)t, sizeof(t) - 1, 0, 0);
+    if (l <= 0) return 0;
+    t[l] = 0;
+    return streq(t, "/proc") || startswith(t, "/proc/");
+}
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
+// ---- スレッドごとの fs の情報 (chroot・1.0.314) ---- (z2path.h の g_z2pov)
+static int g_z2pov_lock;
+static void fs_thread_mark(void) {  // unshare(CLONE_FS): 主スレッドでなければ、この後の chroot はこのスレッドだけ
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    if (tid == (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return;
+    while (__atomic_exchange_n(&g_z2pov_lock, 1, __ATOMIC_ACQUIRE)) {}
+    int fi = -1;
+    for (int i = 0; i < Z2P_OV_MAX; i++) { if (g_z2pov[i].tid == tid) { fi = -2; break; } if (!g_z2pov[i].tid && fi == -1) fi = i; }
+    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
+    if (fi >= 0) { static const int nrs[] = { 93 /* exit */ }; z2trap_install_filter(nrs, 1, Z2K_TAG); }  // このスレッドだけ
+}
+static int fs_thread_slot(void) {
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    for (int i = 0; i < Z2P_OV_MAX; i++) if (__atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    return -1;
+}
+// chroot の前: CLONE_FS を分けたスレッドなら、そのスレッドの写しを (まだ無ければ) 作って 1。g_z2p はその写しを指すようになる
+static int fs_thread_private(void) {
+    int i = fs_thread_slot();
+    if (i < 0 || !g_z2pov[i].fsp) return 0;
+    if (g_z2pov[i].c) return 1;
+    long a = z2_raw_svc(SYS_mmap, 0, sizeof(struct z2p_ctx), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (a < 0 && a > -4096) return 0;
+    memcpy((void *)a, &g_z2p_p, sizeof(struct z2p_ctx));
+    g_z2pov[i].c = (struct z2p_ctx *)a;
+    __atomic_add_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
+    return 1;
+}
+// vfork の子 (CLONE_VM で親とメモリを共有したまま exec を待つ。Go の SysProcAttr.Chroot は子で chroot してから exec する):
+// 共有の表を書き換えると親まで付け替わる (BuildKit の qemu の確かめで dockerd の /proc が消えた)。子の tid だけの写しにする
+// 見分け方: 自分の tid をこの変数に書き、親の同じ番地を process_vm_readv で読む。同じ値なら同じメモリ (kcmp は Android に無い)。
+// vfork の親は子が exec するまで止まっているので取り合わない
+static volatile long g_vmprobe;
+static int vm_shared_with_parent(void) {
+    long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), pp = z2_raw_svc(SYS_getppid, 0, 0, 0, 0, 0, 0), v = 0;
+    g_vmprobe = tid;
+    struct { void *b; unsigned long l; } li = { &v, sizeof(v) }, ri = { (void *)&g_vmprobe, sizeof(v) };
+    long n = z2_raw_svc(270 /* process_vm_readv */, pp, (long)&li, 1, (long)&ri, 1, 0);
+    return n == (long)sizeof(v) && v == tid;
+}
+static int fs_child_private(void) {
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), fi = -1;
+    while (__atomic_exchange_n(&g_z2pov_lock, 1, __ATOMIC_ACQUIRE)) {}
+    for (int i = 0; i < Z2P_OV_MAX && fi < 0; i++) if (!g_z2pov[i].tid) fi = i;
+    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
+    return fi >= 0 && fs_thread_private();
+}
+static int fs_thread_has_root(void) {
+    if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return 0;
+    int i = fs_thread_slot();
+    return i >= 0 && g_z2pov[i].c;
+}
+static void fs_thread_detach(void) {  // 組だけ外す (写しのメモリは残す)
+    int i = fs_thread_slot();
+    if (i < 0) return;
+    if (g_z2pov[i].c) { g_z2pov[i].c = 0; __atomic_sub_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL); }
+    g_z2pov[i].fsp = 0;
+    __atomic_store_n(&g_z2pov[i].tid, 0, __ATOMIC_RELEASE);
+}
+static void fs_thread_exit(void) {
+    int i = fs_thread_slot();
+    if (i < 0) return;
+    if (g_z2pov[i].c) {
+        struct z2p_ctx *c = g_z2pov[i].c;
+        g_z2pov[i].c = 0;
+        __atomic_sub_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
+        z2_raw_svc(SYS_munmap, (long)c, sizeof(struct z2p_ctx), 0, 0, 0, 0);
+    }
+    g_z2pov[i].fsp = 0;
+    __atomic_store_n(&g_z2pov[i].tid, 0, __ATOMIC_RELEASE);
+}
+
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
     if (streq(path, "/proc/self/fd/" EXEC_FD_STR)) z2_raw_svc(SYS_fcntl, EXEC_FD, 2 /* F_SETFD */, 0, 0, 0, 0);  // 起動し直しへ渡す
@@ -594,12 +683,17 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         reexec[9 + fl] = 0;
     }
     if (!switched && mnt_shared_on()) memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // pivot_root した仲間の後
+
     pid_carry_flags(reexec + 9, &fl);  // pid の名前空間 (§ns): "X"・"Y"
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
     g_args_buf[n++] = (long)g_self;
     g_args_buf[n++] = (long)reexec;
-    g_args_buf[n++] = (long)g_root_arg;
+    // chroot したスレッド・vfork の子の exec: そのスレッドの / を渡す。g_root_arg は親と共有なので書かず、このスタックに写す
+    char rootbuf[Z2P_MAX];
+    int thr_root = fs_thread_has_root();
+    if (thr_root) memcpy(rootbuf, g_z2p.root, g_z2p.root_len + 1);
+    g_args_buf[n++] = thr_root ? (long)rootbuf : (long)g_root_arg;
     g_args_buf[n++] = (long)(g_default_root[0] ? g_default_root : "-");
     g_args_buf[n++] = (long)(g_fakeroot ? cred_to_arg(setid) : "-");
     {
@@ -627,6 +721,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
     cmdline_reopen_fds();  // exec の後も開いたままの cmdline の写しは、本物に開き直す (読む時点の中身になるように)
     rob_exit_all();  // 本物も exec で robust list を片付ける (§robust)
+    if (thr_root) fs_thread_detach();  // 組を外す (vfork の子が親の表に組を残さないように)。⚠ args は写しの中を指すので写し自体は外さない
     long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
     if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
     if (g_fuse_on) fz_carry_undo();
@@ -2641,6 +2736,27 @@ static void nl_forward2(int i, const struct z2_nlmsghdr *q, int no_done) {
 }
 static void nl_forward(int i, const struct z2_nlmsghdr *q) { nl_forward2(i, q, 0); }
 
+// 本物のインターフェース (番号 < 10000) の flags を変えない SETLINK か (ifinfomsg の後に属性が無く、ifi_change のビットが今と同じ)
+static int nl_setlink_noop(const struct z2_nlmsghdr *q) {
+    const unsigned char *m = (const unsigned char *)q + 16;
+    int idx = *(const int32_t *)(m + 4);
+    uint32_t fl = *(const uint32_t *)(m + 8), ch = *(const uint32_t *)(m + 12);
+    if (idx <= 0 || idx >= 10000 || q->len > 32) return 0;
+    if (!ch) ch = 0xffffffffu;
+    long s = z2_raw_svc(SYS_socket, 2, 2 | 02000000, 0, 0, 0, 0);
+    if (s < 0) return 0;
+    struct { char name[16]; int v; char pad[20]; } ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    ifr.v = idx;
+    int ok = 0;
+    if (z2_raw_svc(SYS_ioctl, s, 0x8910 /* SIOCGIFNAME */, (long)&ifr, 0, 0, 0) == 0 &&
+        z2_raw_svc(SYS_ioctl, s, 0x8913 /* SIOCGIFFLAGS */, (long)&ifr, 0, 0, 0) == 0) {
+        uint32_t cur = (uint32_t)(uint16_t)ifr.v;
+        ok = ((cur ^ fl) & ch & 0xffff) == 0;
+    }
+    z2_raw_svc(SYS_close, s, 0, 0, 0, 0, 0);
+    return ok;
+}
 // プログラムが送った要求 (いくつかの nlmsghdr) を順に処理する
 static int vnet_nl(int i, const struct z2_nlmsghdr *q);  // net の名前空間の中 (§vnet・z2net.h)
 static void nl_process1(int i, unsigned long len);
@@ -2658,6 +2774,13 @@ static void nl_process1(int i, unsigned long len) {
         if (q->len < 16 || off + q->len > len) break;
         if (vnet_nl(i, q)) { off += NLM_ALIGN(q->len); continue; }
         if (vnet_cur_init() && vnet_host_nl(i, q)) { off += NLM_ALIGN(q->len); continue; }  // 最初の名前空間に重ねた表 (§vnet N4)
+        // 本物のインターフェースへの RTM_SETLINK・CREATE なしの RTM_NEWLINK で、変えるビット (ifi_change) が今の状態と同じで属性も無いもの
+        // (Docker のホストのネットワークは lo を上げる): 本物では何も変わらない。Android は断る (EACCES) ので、root の見せかけでは成功で答える
+        if ((q->type == 19 || (q->type == 16 && !(q->flags & 0x400))) && vnet_cur_init() && g_fakeroot && q->len >= 32 && nl_setlink_noop(q)) {
+            if (q->flags & 4) nl_error(i, q, 0);
+            off += NLM_ALIGN(q->len);
+            continue;
+        }
         switch (q->type) {
         case 18: /* RTM_GETLINK */ nl_getlink(i, q); break;
         case 22: case 26:  // RTM_GETADDR・GETROUTE の一覧: 本物の後に重ねた表の分を足す (§vnet N4)
@@ -3139,6 +3262,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         }
         if (anr == 51) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
             if (!g_fakeroot || !g_z2p.root_len) { r[0] = (unsigned long long)-EPERM; return; }
+            int thr = fs_thread_private();  // unshare(CLONE_FS) したスレッド: そのスレッドの写しを付け替える (z2path.h の g_z2pov)
+            if (!thr && vm_shared_with_parent()) thr = fs_child_private();  // vfork の子 (上の vm_shared_with_parent)
             char host[Z2P_MAX], guest[Z2P_MAX];
             long e = r[0] ? z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, host, guest) : -EFAULT;
             if (e == 0) {
@@ -3148,8 +3273,10 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             if (e == 0) {
                 z2p_canon(host, sizeof(host));
                 z2p_chroot2(guest, host, 0);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ。/proc なども本物と同じく外す)
-                mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
-                memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
+                if (!thr) {
+                    mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
+                    memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
+                }
             }
             r[0] = (unsigned long long)e;
             return;
@@ -3185,13 +3312,20 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
     if (nr == 98 && rob_futex_wait(r)) return;  // 共有の futex の待ち: 居なくなった持ち主の robust mutex (§robust)
     if (nr == 94) rob_exit_all();  // exit_group: robust list の片付け (§robust)。exit_group は本物へ
-    if (nr == 93) netns_thread_exit();  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
+    if (nr == 93) { netns_thread_exit(); fs_thread_exit(); }  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
     if (!g_net && nr == SYS_bind && vnet_host_bind(r)) return;  // 最初の名前空間から重ねた表の IP への bind (§vnet N5)
     if (vnet_host_vs(nr, r)) return;  // その差し替えたソケット
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
+    // /proc/<pid>/oom_score_adj への書き込み: Android はアプリに下げさせない (EACCES)。root の見せかけでは受けたことにする
+    // (crun は Docker の spec の oomScoreAdj を書いて、失敗するとコンテナを作れない・1.0.314)
+    if (nr == SYS_openat && g_fakeroot && r[1] && ((long)r[2] & O_ACCMODE) != O_RDONLY && oom_adj_path((long)(int)r[0], (const char *)r[1])) {
+        // (開くのは許すが、今より低い値を書くと EACCES。書く前には分からないので、書き込みの open は受け取るだけの memfd にする)
+        r[0] = (unsigned long long)z2_raw_svc(279 /* memfd_create */, (long)"z2k-oom", ((long)r[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+        return;
+    }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_proc_open((const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
@@ -3600,7 +3734,7 @@ static void install_filter(const char *trap_spec) {
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e020000u, 1 }, { 97 /* unshare */, 0, 0x7e020000u, 1 } };
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e020000u, 1 }, { 97 /* unshare */, 0, 0x7e020280u /* + CLONE_FS (fs_thread_mark)・CLONE_NEWTIME */, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
