@@ -469,7 +469,7 @@ static unsigned long vn_link_msg(unsigned char *o, const struct vn_if *f, uint16
         unsigned long st = n;
         n += 4;
         n += nl_attr(o + n, 1 /* IFLA_INFO_KIND */, f->kind, strlen(f->kind) + 1);  // 本物と同じく終わりの NUL まで (Go の netlink は最後の 1 バイトを落として読む・1.0.316)
-        *(uint16_t *)(o + st) = (uint16_t)(n - st); *(uint16_t *)(o + st + 2) = 18 | 0x8000 /* NLA_F_NESTED */;
+        *(uint16_t *)(o + st) = (uint16_t)(n - st); *(uint16_t *)(o + st + 2) = 18;  // 本物 (rtnl_fill_ifinfo の nla_nest_start_noflag) と同じく NLA_F_NESTED を付けない。Go の netlink は種類を印ごと比べ、0x8012 だと中身を読まず docker0 を device と見た (1.0.317)
     }
     ((struct z2_nlmsghdr *)o)->len = (uint32_t)n;
     return n;
