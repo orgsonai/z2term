@@ -177,7 +177,7 @@ static inline int z2trap_install_argtrap(int nr, int argi, const uint32_t *vals,
 // 処理役の入口 (z2_raw_svc) からの呼び出しは捕まえない。
 struct z2trap_argeq { int nr, argi; uint32_t val; int bits; };
 static inline int z2trap_install_argeq(const struct z2trap_argeq *t, int n, unsigned tag) {
-    if (n < 1 || n > 8) return -1;
+    if (n < 1 || n > 12) return -1;  // 12 組まで (1.0.334: futex の共有の PI の lock を足して 10 組)
     uintptr_t start = (uintptr_t)(void *)z2_raw_svc;
     uintptr_t end = (uintptr_t)(void *)z2_raw_svc_end + 4;
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
@@ -185,7 +185,7 @@ static inline int z2trap_install_argeq(const struct z2trap_argeq *t, int n, unsi
     // [0] LD arch / [1] != AARCH64 → ALLOW
     // 組ごとに 4 命令: LD nr / != nr → 次の組 / LD arg / == val → TRAPIP (違えば次の組)
     // [2+4n] ALLOW / [3+4n] TRAPIP: LD ip_hi / != 上位 → TRAP / LD ip_lo / < start → TRAP / >= end → TRAP / ALLOW / TRAP
-    struct sock_filter prog[2 + 4 * 8 + 8];
+    struct sock_filter prog[2 + 4 * 12 + 8];
     int p = 0;
     const int ALLOW = 2 + 4 * n, TRAPIP = ALLOW + 1;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));

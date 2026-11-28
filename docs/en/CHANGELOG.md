@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.335 (versionCode 1034)**: No user-visible changes
+
 **1.0.334 (versionCode 1033)**: No user-visible changes
 
 **1.0.333 (versionCode 1032)**: No user-visible changes
