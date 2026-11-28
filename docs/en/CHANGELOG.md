@@ -2,173 +2,173 @@
 
 Changes in each version, newest first.
 
-**1.0.312 (versionCode 1011)**: With the "z2k (experimental)" execution engine, ports published with Podman's `-p` now actually connect (in 1.0.311 the relay could not listen because Podman reserves the port). UDP (`-p <port>:<inner port>/udp`) works too. No changes to z2root
+**1.0.312 (versionCode 1011)**: No user-visible changes
 
-**1.0.311 (versionCode 1010)**: With the "z2k (experimental)" execution engine, nftables (`nft`) tables, chains and rules can now be created, listed and deleted (Android does not allow the real thing; the rules do not act on packets). With Podman's firewall_driver set to nftables, a port published with `podman run -p <port>:<inner port>` can be reached from outside the device or from the device itself (TCP only). No changes to z2root
+**1.0.311 (versionCode 1010)**: No user-visible changes
 
-**1.0.310 (versionCode 1009)**: With the "z2k (experimental)" execution engine, starting a Podman container occasionally set up the network from inside the container, leaving the container without eth0 or without DNS (aardvark-dns reported as being in a different namespace); this is fixed. No changes to z2root
+**1.0.310 (versionCode 1009)**: No user-visible changes
 
-**1.0.309 (versionCode 1008)**: With the "z2k (experimental)" execution engine, a host listening over TCP on a Podman network's gateway IP (such as 172.30.99.1) can now be reached from containers (1.0.307 covered only UDP). A connection from a container could also show its peer address as 0.0.0.0; this is fixed. No changes to z2root
+**1.0.309 (versionCode 1008)**: No user-visible changes
 
-**1.0.308 (versionCode 1007)**: With the "z2k (experimental)" execution engine, connecting from a Podman `--network bridge` container to the host (such as 10.88.0.1) occasionally timed out; this is fixed (it happened when many things were attached to the same bridge). No changes to z2root
+**1.0.308 (versionCode 1007)**: No user-visible changes
 
-**1.0.307 (versionCode 1006)**: With the "z2k (experimental)" execution engine, a Podman network with DNS (one made with `podman network create`) can now resolve container names and internet names. The network pieces (bridges) Podman created no longer stay behind after containers stop. No changes to z2root
+**1.0.307 (versionCode 1006)**: No user-visible changes
 
-**1.0.306 (versionCode 1005)**: With the "z2k (experimental)" execution engine, a cross-process lock (robust mutex) can now be taken by the next process even when its holder ended suddenly, such as by SIGKILL (1.0.302 covered only a normal exit). After Podman was force-killed, the next Podman could hang. No changes to z2root
+**1.0.306 (versionCode 1005)**: No user-visible changes
 
-**1.0.305 (versionCode 1004)**: With the "z2k (experimental)" execution engine, a program with its own signal stack (such as one written in Go) could occasionally crash (SIGSEGV, SIGBUS) depending on the moment a signal arrived; this is fixed. Podman's `podman import` and similar crashed about once in ten runs. No changes to z2root
+**1.0.305 (versionCode 1004)**: No user-visible changes
 
-**1.0.304 (versionCode 1003)**: With the "z2k (experimental)" execution engine, a program could hang (spinning on the CPU) depending on the moment a signal arrived; this is fixed. In the Podman tests a shell or conmon occasionally hung after `podman exec` and similar. No changes to z2root
+**1.0.304 (versionCode 1003)**: No user-visible changes
 
-**1.0.303 (versionCode 1002)**: With the "z2k (experimental)" execution engine, a Podman container on `--network bridge` can now reach services listening on the host (at the bridge address such as 10.88.0.1; the host sees the connection come from 127.0.0.1). No changes to z2root
+**1.0.303 (versionCode 1002)**: No user-visible changes
 
-**1.0.302 (versionCode 1001)**: With the "z2k (experimental)" execution engine, a cross-process lock that is meant to be recoverable when its owner ends (a robust mutex) can now be taken after a process ended while holding it (Android does not let apps use the kernel mechanism for this). This is why Podman sometimes hung for good (once one hung, later Podman commands hung too). No changes to z2root
+**1.0.302 (versionCode 1001)**: No user-visible changes
 
 **1.0.301 (versionCode 1000)**: No functional changes (same as 1.0.300; the version code moved on because a comparison build used 999)
 
-**1.0.300 (versionCode 998)**: With the "z2k (experimental)" execution engine, processes inside a container could not see the other network namespaces (for example whether the other end of a veth is up). In a Podman container with `--network bridge`, `eth0` stayed "NO-CARRIER" and could not reach the outside. No changes to z2root
+**1.0.300 (versionCode 998)**: No user-visible changes
 
-**1.0.299 (versionCode 997)**: With the "z2k (experimental)" execution engine, `/proc/sys/net` values that Android does not let apps read (such as `ip_forward`) now read as the Linux default until written (only values that are known). Podman's `--network bridge` stopped when reading the current value before writing it. No changes to z2root
+**1.0.299 (versionCode 997)**: No user-visible changes
 
-**1.0.298 (versionCode 996)**: With the "z2k (experimental)" execution engine, bridges, veths and dummies can now be created in the first (Android) network namespace too (`ip link add br0 type bridge` and so on; what z2k creates is shown after Android's real interfaces). Namespaces behind such a bridge can reach the outside (Android's network). Values under `/proc/sys/net` (such as `ip_forward`) can be written and are kept per namespace (Android's real settings do not change). Podman's `--network bridge` needs these. No changes to z2root
+**1.0.298 (versionCode 996)**: No user-visible changes
 
-**1.0.297 (versionCode 995)**: With the "z2k (experimental)" execution engine, when one thread of a program entered a network namespace and then ended, the whole program stayed in that namespace (on Linux only that thread moves). With Podman's `--network bridge`, the bridge (podman0) that belongs outside was created inside the container. No changes to z2root
+**1.0.297 (versionCode 995)**: No user-visible changes
 
-**1.0.296 (versionCode 994)**: With the "z2k (experimental)" execution engine, a netlink request that changes an interface (RTM_SETLINK) carrying the "create" and "fail if it exists" flags was refused with "File exists" inside the virtual network; as on Linux, those flags now count only for requests that create one. Podman's `--network bridge` stopped with `Netlink error: File exists` when bringing up the container's lo. No changes to z2root
+**1.0.296 (versionCode 994)**: No user-visible changes
 
-**1.0.295 (versionCode 993)**: With the "z2k (experimental)" execution engine, removing or renaming the file or folder something is mounted on now fails with "Device or resource busy", as on Linux (after umount it can be removed). It used to be removed, so the network namespace file Podman keeps disappeared and `--network bridge` stopped with `netavark … invalid namespace path`. The folders the app mounts at startup, such as `~/.cache`, can still be removed as before. No changes to z2root
+**1.0.295 (versionCode 993)**: No user-visible changes
 
 **1.0.294 (versionCode 992)**: `z2-session send` no longer switches the screen to the tab it types into (like `z2-session group send`, the tab on screen stays). Sending to a tab opened with `z2-session new --bg` brought it to the front at that point. Text received from the share sheet still shows the tab it went into
 
-**1.0.293 (versionCode 991)**: With the "z2k (experimental)" execution engine, `ip link` inside the virtual network no longer prints `ioctl 0x8942 failed: Permission denied` (reading the transmit queue length with ioctl was refused by Android). Inside a pid namespace (`unshare -p`, Podman and crun containers), folders mounted with FUSE (sshfs and so on) now list their contents. No changes to z2root
+**1.0.293 (versionCode 991)**: No user-visible changes
 
-**1.0.292 (versionCode 990)**: With the "z2k (experimental)" execution engine, a Podman container with `--network none` no longer stops with `crun: ioctl SIOCSIFFLAGS: Permission denied`. Inside a pid namespace the interface ioctls did not reach the virtual network's table and were refused by Android (with `unshare -n` alone they worked). termios2 ioctls inside a pid namespace were mishandled at the same place. No changes to z2root
+**1.0.292 (versionCode 990)**: No user-visible changes
 
-**1.0.291 (versionCode 989)**: The 📡 (broadcast) entry pulled out at the right end of the tab list no longer starts to close after 4 seconds and then springs back open forever. A pinch while not broadcasting now changes the text size of the pinched tab only (every tab, including the other panes of a group, used to change with it; new tabs open at the last pinched size). With the "z2k (experimental)" execution engine, interfaces inside the virtual network can now be brought up and down and read with ioctl (a Podman container with `--network none` stopped where lo is brought up). Named network namespaces can now be created and used with `ip netns add`, `ip netns exec` and `ip netns del` (a file with `/proc/<pid>/ns/net` bind-mounted on it can be opened to enter that namespace, which is how Podman keeps its namespaces). A netlink socket created inside a namespace keeps seeing that namespace after the process returns outside, as on Linux. `z2-session new --help` no longer opens a tab named "--help" (it prints the usage, and other unknown options are refused; put a name that starts with "-" after `--`). No changes to z2root (1.0.286 to 1.0.290 were never built, and their changes are included here)
+**1.0.291 (versionCode 989)**: The 📡 (broadcast) entry pulled out at the right end of the tab list no longer starts to close after 4 seconds and then springs back open forever. A pinch while not broadcasting now changes the text size of the pinched tab only (every tab, including the other panes of a group, used to change with it; new tabs open at the last pinched size). `z2-session new --help` no longer opens a tab named "--help" (it prints the usage, and other unknown options are refused; put a name that starts with "-" after `--`). 1.0.286 to 1.0.290 were never built, and their changes are included here
 
-**1.0.285 (versionCode 983)**: With the "z2k (experimental)" execution engine, network namespaces (the virtual network) can now be created. Inside `unshare -n` only lo is visible, and `ip link`, `ip addr` and `ip route` can create and delete interfaces (veth, bridge, dummy), addresses and routes. TCP and UDP inside are separate from the outside: what listens inside cannot be reached from outside, and the same port can be used inside and outside at once (add a route outward, as with `ip route add default …`, and traffic to outside the namespace goes out through Android's network; name lookups and `curl` work too, and so does Podman's `--network none`). Moving one end of a veth into another namespace (with `ip link set … netns <pid>` and so on) lets TCP and UDP pass between namespaces (also between namespaces attached to the same bridge); moving one end to the outer namespace makes it the way out. Also fixed Podman stopping while moving an unpacked layer into its store (for example `podman pull docker.io/library/alpine`). `z2-session new --bg` opens a new tab behind the tab on screen (when a macro or an AI opens a tab, the screen no longer switches while you type or press Esc; without it the new tab comes to the front as before). The 📡 (broadcast) entry pulled out at the right end of the tab list could stay half out and never close; fixed. No change to z2root (1.0.281 to 1.0.284 were never built; their contents are included here)
+**1.0.285 (versionCode 983)**: No user-visible changes
 
-**1.0.280 (versionCode 978)**: With the "z2k (experimental)" execution engine, containers run with Podman no longer stop partway through setup (files under `/proc` and `/sys` that Podman hides and Android does not show, and the device restriction in `podman build`). A `crun` container with a terminal can now open its terminal. No change to z2root
+**1.0.280 (versionCode 978)**: No user-visible changes
 
-**1.0.279 (versionCode 977)**: With the "z2k (experimental)" execution engine, fixes for running containers are collected. (1) With the OCI runtime `crun`, `run`, `create`, `start`, `exec`, `kill` and `delete` now get all the way through; places where container setup stopped are fixed (handling of hidden files, being told "not running" right after creation, and `exec` into a running container). (2) OverlayFS can be used as a container rootfs; what is written or deleted inside goes only to the upper layer. (3) A container's `/dev` was Android's real `/dev`, and running with a terminal (`terminal: true`) did not work; both are fixed. (4) A small `ip` command (busybox) no longer hangs waiting for network information. (5) For Podman, places that stopped are fixed: the storage check (OverlayFS whiteouts), unpacking layers, limits such as the number of open files, and cgroup namespaces. No change to z2root (1.0.277 and 1.0.278 were never built; their contents are included here)
+**1.0.279 (versionCode 977)**: No user-visible changes
 
-**1.0.276 (versionCode 974)**: With the "z2k (experimental)" execution engine, every command in a tab could hang during `crun run`. When a process was ended by `kill -9` or the like while z2k was updating a namespace table, the other processes kept waiting for that table. They now take over a table held by a process that has ended and carry on. `crun` stopping where it checks files such as `/proc/keys` while preparing a container is also fixed for the check 1.0.275 missed (looking at an opened file with `statx`). No change to z2root
+**1.0.276 (versionCode 974)**: No user-visible changes
 
-**1.0.275 (versionCode 973)**: With the "z2k (experimental)" execution engine, more fixes after 1.0.274. `crun` stopped while preparing a container (where it hides files such as `/proc/keys` that Android does not let apps look at). Inside OverlayFS, archiving with `tar` left out the contents of the lower layers, and `cd` into the upper layer's folder was mistaken for the place inside the overlay. Also fixed from 1.0.274: `/proc/self/cmdline` opened before exec, as in `tr … < /proc/self/cmdline`, returned the contents from before the exec. No change to z2root
+**1.0.275 (versionCode 973)**: No user-visible changes
 
-**1.0.274 (versionCode 972)**: The "z2k (experimental)" execution engine gains parts for running containers. (1) So that the OCI runtime `crun` runs, the way a program copies its own executable, the creation of device files, closing all files at once (`close_range`) and more were fixed. (2) User namespaces can be used: a non-root user can become root inside with `unshare -r`, and a mount namespace and others can be created together, as in `unshare -Urm`. (3) OverlayFS (stacking changes in an upper layer without modifying the lower layers) can be used with `mount -t overlay`. (4) When process 1 of a pid namespace ends by `kill -9` or the like, the other processes inside now end too. All of this is experimental and differs from the real thing in places. No change to z2root (1.0.273 was only a trial build; its contents are included here)
+**1.0.274 (versionCode 972)**: No user-visible changes
 
-**1.0.272 (versionCode 970)**: With the "z2k (experimental)" execution engine, `/sys/fs/cgroup` now looks like cgroup v2. Creating a cgroup with `mkdir` gives it control files (such as `memory.max`) that can be written and read. This is appearance only: memory and process-count limits are not enforced. No change to z2root
+**1.0.272 (versionCode 970)**: No user-visible changes
 
-**1.0.271 (versionCode 969)**: With the "z2k (experimental)" execution engine, you can now enter the namespaces (UTS, IPC, mount and pid) of a running process afterwards, as with `nsenter -t <pid> -u -i -m -p`. The contents of `/proc/<pid>/ns/` can be read as well. No change to z2root
+**1.0.271 (versionCode 969)**: No user-visible changes
 
-**1.0.270 (versionCode 968)**: With the "z2k (experimental)" execution engine, capabilities (the fine-grained parts of root's privileges) now look closer to the real thing when running as root. `capsh --print` shows the full set, and what is dropped or kept with `capsh --drop=…`, `setpriv --ambient-caps …` and the like shows up accordingly in later programs and in `/proc/<pid>/status`. This changes only what is shown; the real privileges as an Android app stay the same. No change to z2root
+**1.0.270 (versionCode 968)**: No user-visible changes
 
-**1.0.269 (versionCode 967)**: With the "z2k (experimental)" execution engine, pid namespaces can now be used. Inside `unshare -pf --mount-proc`, the first process is number 1, and `ps`, `kill`, `wait` and `/proc` see only the processes inside, under their inside numbers. Job control (`fg` and so on) works with the inside numbers too. When number 1 inside ends, the other processes inside end as well. Running `unshare -p` again from inside a namespace is not possible yet. No change to z2root
+**1.0.269 (versionCode 967)**: No user-visible changes
 
-**1.0.268 (versionCode 966)**: With the "z2k (experimental)" execution engine, mount namespaces can now be used. Inside `unshare -m`, `mount --bind`, `mount -t tmpfs`, `mount -t proc`, `umount` and `pivot_root` work without affecting the outside. Processes in the same namespace see each other's mounts at once. A root shell can use `mount --bind` from the start (it affects that tab only). overlay is not available yet. No change to z2root
+**1.0.268 (versionCode 966)**: No user-visible changes
 
-**1.0.267 (versionCode 965)**: With the "z2k (experimental)" execution engine, IPC namespaces can now be used. SysV IPC (shared memory, semaphores and messages) and POSIX message queues inside `unshare -i`, or inside a process created with CLONE_NEWIPC, are separate from those outside. The contents of a namespace are cleaned up once it is no longer used. No change to z2root
+**1.0.267 (versionCode 965)**: No user-visible changes
 
-**1.0.266 (versionCode 964)**: With the "z2k (experimental)" execution engine, UTS namespaces (which give a group of processes their own host name) can now be used. Changing `hostname` inside `unshare -u`, or inside a process created with CLONE_NEWUTS, no longer affects anything outside. This is the first building block for containers (stage 4). Other namespaces (mount, pid and so on) are not available yet. No change to z2root
+**1.0.266 (versionCode 964)**: No user-visible changes
 
-**1.0.265 (versionCode 963)**: With the "z2k (experimental)" execution engine, FUSE (`sshfs` and others), `ip addr` and SysV IPC did not work inside programs that lowered the number of files they can open (`ulimit -n 256`, or PulseAudio, which lowers it by default). Programs still see the lowered limit, but the room z2k needs is kept in the real limit. No change to z2root
+**1.0.265 (versionCode 963)**: No user-visible changes
 
-**1.0.264 (versionCode 962)**: Three fixes to UNIX domain sockets with the "z2k (experimental)" execution engine. Sending to a datagram (`SOCK_DGRAM`) socket by path failed with "No such file or directory" (as with `logger -u` or `sd_notify`). After creating more than 16 sockets at long paths, the names of older ones turned into the names of others. PulseAudio could not start with a socket at a long path (this happened with programs that lower the number of files they can open). No change to z2root
+**1.0.264 (versionCode 962)**: No user-visible changes
 
-**1.0.263 (versionCode 961)**: With the "z2k (experimental)" execution engine, connections to OpenSSH's `sshd` failed. On every connection the privilege-separated child process that `sshd` creates ended with `Bad system call`, so `ssh`, `scp`, `sftp` and `sshfs` were all cut off with "Connection reset". Other programs that install their own seccomp sandbox ended the same way if the sandbox did not allow `rt_sigreturn`. No change to z2root
+**1.0.263 (versionCode 961)**: No user-visible changes
 
-**1.0.262 (versionCode 960)**: On rooted devices, opening a tab using the z2root or "z2k (experimental)" execution engine while a chroot tab was running could change the owner of the device's `/dev`, `/proc` and `/sys` (and the SELinux label of `/dev`) to this app, which could make app installs and other operations hang (since 1.0.236). When files created in chroot are given back to the app, the device folders that chroot attached are no longer touched. The `/dev/shm` fix of 1.0.261 is now applied only when the space was actually prepared. A device that was already changed returns to normal after a restart
+**1.0.262 (versionCode 960)**: On rooted devices, opening a tab using the z2root execution engine while a chroot tab was running could change the owner of the device's `/dev`, `/proc` and `/sys` (and the SELinux label of `/dev`) to this app, which could make app installs and other operations hang (since 1.0.236). When files created in chroot are given back to the app, the device folders that chroot attached are no longer touched. The `/dev/shm` fix of 1.0.261 is now applied only when the space was actually prepared. A device that was already changed returns to normal after a restart
 
-**1.0.261 (versionCode 959)**: On rooted devices, when a chroot tab and a tab using the "z2k (experimental)" execution engine were used side by side with the same OS, the z2k tab could not write to shared memory (`/dev/shm`), so POSIX shared memory, SysV IPC and FUSE (`sshfs` and others) did not work. The space chroot prepares at `/dev/shm` can now be written by the app as well. No change to z2root
+**1.0.261 (versionCode 959)**: No user-visible changes
 
-**1.0.260 (versionCode 958)**: With the "z2k (experimental)" execution engine, file locks (`flock`, `fcntl`) on FUSE files (`sshfs` and others) now really take effect. Before, they only reported success and did not stop other processes, so two `sqlite3` processes writing at once could fail with `disk I/O error`. As with the real kernel, the locks apply between processes on this device. No changes to z2root
+**1.0.260 (versionCode 958)**: No user-visible changes
 
-**1.0.259 (versionCode 957)**: With the "z2k (experimental)" execution engine, extended attributes (xattr: named values attached to a file, used by `setfattr`, `getfattr`, `cp --preserve=xattr` and others) on FUSE files can now be read and written. Before, they failed with `Operation not supported` even on FUSE file systems that have them. File systems without them (`sshfs` and others) still answer `Operation not supported`, as with the real kernel. No changes to z2root
+**1.0.259 (versionCode 957)**: No user-visible changes
 
-**1.0.258 (versionCode 956)**: With the "z2k (experimental)" execution engine, running a symbolic link inside FUSE (`sshfs` and others) that points to a program or script outside failed with `Invalid cross-device link`. Fixed: it runs the file the link points to. No changes to z2root
+**1.0.258 (versionCode 956)**: No user-visible changes
 
-**1.0.257 (versionCode 955)**: Two fixes for FUSE (`sshfs` and others) with the "z2k (experimental)" execution engine. The inode number of a file changed every time it was looked up, so extracting with `tar` stopped with "Directory renamed" and `vim` could not save. Also, symbolic links inside FUSE pointing to files or folders outside it could not be followed. z2root is unchanged
+**1.0.257 (versionCode 955)**: No user-visible changes
 
-**1.0.256 (versionCode 954)**: With the "z2k (experimental)" execution engine, when the process that opened a file on FUSE (`sshfs` and others) closed it before a child, such as one run in the background, the child's reads and writes failed (`Transport endpoint is not connected` and so on). Fixed. As with the real kernel, the file is reported closed once every process using it has closed it. z2root is unchanged
+**1.0.256 (versionCode 954)**: No user-visible changes
 
-**1.0.255 (versionCode 953)**: With the "z2k (experimental)" execution engine, commands run after `cd` into a folder on a FUSE mount (`sshfs` and others), and scripts written to FUSE and then run, could hang. Fixed. z2root is unchanged
+**1.0.255 (versionCode 953)**: No user-visible changes
 
-**1.0.254 (versionCode 952)**: With the "z2k (experimental)" execution engine, writing to a FUSE file (`sshfs` and others) from a shell and an external command in turn, as in `{ echo a; /bin/echo b; } > file`, overwrote the earlier lines. The file offset is now shared between parent and child, as with the real kernel. z2root is unchanged
+**1.0.254 (versionCode 952)**: No user-visible changes
 
-**1.0.253 (versionCode 951)**: With the "z2k (experimental)" execution engine, programs and scripts stored on a FUSE mount (`sshfs` and others) can now be run, and libraries stored there can be loaded. z2root is unchanged
+**1.0.253 (versionCode 951)**: No user-visible changes
 
-**1.0.252 (versionCode 950)**: With the "z2k (experimental)" execution engine, files on a FUSE mount (`sshfs` and others) can now be read with mmap (mapping a file into memory). Writable shared mappings are refused, as with kernel FUSE in direct_io mode. z2root is unchanged
+**1.0.252 (versionCode 950)**: No user-visible changes
 
-**1.0.251 (versionCode 949)**: With the "z2k (experimental)" execution engine, you can now `cd` into folders inside a FUSE mount (`sshfs` and others). Relative paths, `pwd` and commands started there all work from that folder. z2root is unchanged
+**1.0.251 (versionCode 949)**: No user-visible changes
 
-**1.0.250 (versionCode 948)**: With the "z2k (experimental)" execution engine, `sshfs` and other FUSE programs kept running after `fusermount3 -u` removed the mount. They now exit. z2root is unchanged
+**1.0.250 (versionCode 948)**: No user-visible changes
 
-**1.0.249 (versionCode 947)**: Fixes tabs using the "z2k (experimental)" execution engine, which stopped working in 1.0.248. A filter added for FUSE in 1.0.248 intercepted almost every system call. z2root is unchanged
+**1.0.249 (versionCode 947)**: No user-visible changes
 
-**1.0.248 (versionCode 946)**: Two fixes to FUSE with the "z2k (experimental)" execution engine. `ls -la` could not show the folder above the mount point (`..`), and right after a shell wrote a file with `echo … > file`, `rm -r` sometimes could not remove its folder because sshfs was told late that the file had been closed. z2root is unchanged
+**1.0.248 (versionCode 946)**: No user-visible changes
 
-**1.0.247 (versionCode 945)**: With the "z2k (experimental)" execution engine, FUSE mounts now appear in `/proc/mounts`, `df`, `findmnt` and `mount`. `fusermount3 -u` refuses mounts missing from that list with "not mounted", so 1.0.246 could not unmount them. z2root is unchanged
+**1.0.247 (versionCode 945)**: No user-visible changes
 
-**1.0.246 (versionCode 944)**: With the "z2k (experimental)" execution engine, FUSE file systems (`sshfs` and others) can now be mounted (first experimental version). Android does not let apps use FUSE, so z2k takes that role. Listing, reading, writing, renaming, deleting and creating folders work under the mount point. `cd` into a folder inside the mount point, mapping files (mmap) and extended attributes are not available yet. Unmount with `fusermount3 -u <mount point>`. z2root is unchanged
+**1.0.246 (versionCode 944)**: No user-visible changes
 
-**1.0.245 (versionCode 943)**: With the "z2k (experimental)" execution engine, POSIX message queues (`mq_open`, `mq_send`, `mq_receive` and the rest) now work. They used to fail with "not implemented". Notification on arrival (`mq_notify`) is not available yet. z2root is unchanged
+**1.0.245 (versionCode 943)**: No user-visible changes
 
-**1.0.244 (versionCode 942)**: With the "z2k (experimental)" execution engine, SysV shared memory, semaphores and message queues (`shmget`, `semget`, `msgget` and the rest) now work. Android does not allow them for apps, so they used to fail with "not implemented". Programs in the same OS can share them (`ipcs` shows them too). z2root is unchanged
+**1.0.244 (versionCode 942)**: No user-visible changes
 
-**1.0.243 (versionCode 941)**: With the "z2k (experimental)" execution engine, `ip addr`, `ip link` and `ip route` no longer stop with "Cannot bind netlink socket" and show the device's network state. Programs that list network interfaces (getifaddrs in the C library, Go programs and others) also get the list. This is display only; Android still refuses changes to the settings. z2root is unchanged
+**1.0.243 (versionCode 941)**: No user-visible changes
 
 **1.0.242 (versionCode 940)**: The app, z2root and the helpers used inside the OS can now be loaded on devices that manage memory in 16 KB pages (some devices with Android 15 or later). They were built for 4 KB pages, so on such devices the core of the app might not load
 
-**1.0.241 (versionCode 939)**: The "z2k (experimental)" execution engine can now start on devices that manage memory in 16 KB pages (some devices with Android 15 or later), and can start programs built for 4 KB pages there. z2root is unchanged
+**1.0.241 (versionCode 939)**: No user-visible changes
 
-**1.0.240 (versionCode 938)**: The "z2k (experimental)" execution engine: a process that became another user (with `su nobody`, for example) still looked like root to other processes such as `ps`; it now shows as that user. z2root is unchanged
+**1.0.240 (versionCode 938)**: No user-visible changes
 
-**1.0.239 (versionCode 937)**: The "z2k (experimental)" execution engine: programs that drop privileges by changing the uid first and then the gid and groups, such as `setpriv --reuid=… --regid=…`, stopped with "setresgid failed: Operation not permitted". This is fixed. z2root is unchanged
+**1.0.239 (versionCode 937)**: No user-visible changes
 
-**1.0.238 (versionCode 936)**: The "z2k (experimental)" execution engine: programs that may be executed but not read (mode 0111, for example) failed to start with "permission denied"; they now start, as on ordinary Linux. z2root is unchanged
+**1.0.238 (versionCode 936)**: No user-visible changes
 
-**1.0.237 (versionCode 935)**: Tabs opened with root chroot started in `/`; they now start in the home folder (`~`), like z2root and z2k tabs
+**1.0.237 (versionCode 935)**: Tabs opened with root chroot started in `/`; they now start in the home folder (`~`), like z2root tabs
 
 **1.0.236 (versionCode 934)**: Closing a tab left its connection to the terminal (the pseudo-terminal) open inside the app; one more was left behind each time a tab was closed. This is fixed
 
-**1.0.235 (versionCode 933)**: The "z2k (experimental)" execution engine: the fixes in 1.0.232 and 1.0.233 did not take effect for most programs. When a seccomp filter a program installed itself stopped a syscall, z2k mistook it for one Android had stopped and answered "not supported", so the SIGSYS handler the program registered was not called, and without one the program kept running instead of ending with "Bad system call". z2root is unchanged
+**1.0.235 (versionCode 933)**: No user-visible changes
 
-**1.0.234 (versionCode 932)**: The "z2k (experimental)" execution engine now handles Linux sockets in three more ways, matching z2root: sockets whose path inside the OS is too long can still be created and connected to; with fake root, programs that attach their sender credentials (uid) to messages, such as PulseAudio, no longer drop with "Connection died"; and asking a socket for its name answers with the path inside the OS. z2root is unchanged
+**1.0.234 (versionCode 932)**: No user-visible changes
 
-**1.0.233 (versionCode 931)**: With the "z2k (experimental)" execution engine, a program left with a seccomp sandbox but nothing to handle its traps now ends with "Bad system call", as on ordinary Linux (1.0.232 answered such calls with "not implemented" and went on). z2root is unchanged
+**1.0.233 (versionCode 931)**: No user-visible changes
 
-**1.0.232 (versionCode 930)**: With the "z2k (experimental)" execution engine, programs that install their own seccomp sandbox and handle syscalls themselves (another execution engine, for example) now keep working that way inside z2k. Before, the sandbox was only reported as installed, so such programs' handling did not run. z2root is unchanged
+**1.0.232 (versionCode 930)**: No user-visible changes
 
-**1.0.231 (versionCode 929)**: The "z2k (experimental)" execution engine can now write out the syscalls it handled. Start a command as in `Z2K_TRACE=/tmp/z2k.log command`, and that command and its descendants are recorded to the file in a strace-like form. What z2k finishes on its own is invisible to an ordinary strace, so this is for finding out why something does not work. z2root is unchanged
+**1.0.231 (versionCode 929)**: No user-visible changes
 
-**1.0.230 (versionCode 928)**: With the "z2k (experimental)" execution engine, `gdb` now works normally: it stops at breakpoints, sees shared library function names and threads, and can follow forked children. Before, it could hang, breakpoints did not take effect, and it stopped with "Bad system call" every time z2k handled a syscall. z2root cannot run programs under gdb, so this is a z2k-only improvement. z2root is unchanged
+**1.0.230 (versionCode 928)**: No user-visible changes
 
-**1.0.229 (versionCode 927)**: With the "z2k (experimental)" execution engine, `gdb` crashed right after loading a program. In programs with their own place for handling signals, a second signal arriving while z2k was handling one overwrote z2k's record of it. z2root is unchanged
+**1.0.229 (versionCode 927)**: No user-visible changes
 
 **1.0.228 (versionCode 926)**: Tabs can now be opened in a chosen OS from the command line, as in `z2-session new --os ubuntu`. It is the same as long-pressing + on screen; for `<OS>` write an id listed by `z2-session os` or the start of a name (`arch`, for example). An OS that is not installed is refused with a list of the installed ones (nothing is downloaded)
 
-**1.0.227 (versionCode 925)**: With the "z2k (experimental)" execution engine, root is no longer bound by permission bits, as with z2root. Writing to read-only files, creating and removing inside folders that cannot be written (trees `rm -rf` could not remove, for example) and reading files with permissions 000 now work as root. z2root is unchanged
+**1.0.227 (versionCode 925)**: No user-visible changes
 
-**1.0.226 (versionCode 924)**: With the "z2k (experimental)" execution engine, after becoming another user, as with `su nobody` or `sudo -u`, programs were still told they were root; now, as with z2root, they are answered as that user. Programs that check that dropped privileges cannot be regained (OpenSSH's `sshd` and others) no longer stop because they seemed regainable. `screen`, which stopped when changing its terminal's permissions, is also fixed. z2root is unchanged
+**1.0.226 (versionCode 924)**: No user-visible changes
 
-**1.0.225 (versionCode 923)**: With the "z2k (experimental)" execution engine, `z2c run` (entering a container image you fetched) and `screen` now work. `z2c run` switches the place inside the OS with the same convention as z2root, and `screen`, which stopped when changing the owner of its terminal was refused, now succeeds as root does. z2root is unchanged
+**1.0.225 (versionCode 923)**: No user-visible changes
 
-**1.0.224 (versionCode 922)**: With the "z2k (experimental)" execution engine, these now work as they did with z2root: `ps` and `uptime` (the boot time and uptime Android hides are shown from real values obtained another way), `su` and `sudo` (the missing audit facility is reported in the way they understand), programs such as `file` that install their own seccomp sandbox, and reading links such as `/proc/self/cwd` (long ones were cut short). z2root is unchanged
+**1.0.224 (versionCode 922)**: No user-visible changes
 
-**1.0.223 (versionCode 921)**: With the "z2k (experimental)" execution engine, `git clone` of a repository on the same phone stopped with "hardlink different from source". After making a hard link git checks that it is the same file as the original, but z2k stands in for hard links, which Android does not allow, with a copy, so it looked like a different file. As with z2root, the copy now looks like the original file while this is checked. z2root is unchanged
+**1.0.223 (versionCode 921)**: No user-visible changes
 
-**1.0.222 (versionCode 920)**: With the "z2k (experimental)" execution engine, git commits broke with "is not a valid object". Hard links, which Android does not allow, were replaced with a symbolic link to the original, so the link pointed at nothing once the original was removed. As with z2root, a separate file with a copy of the contents is now made instead. z2root is unchanged
+**1.0.222 (versionCode 920)**: No user-visible changes
 
-**1.0.221 (versionCode 919)**: With the "z2k (experimental)" execution engine, you could not log in to the resident `sshd` from a PC or elsewhere. Becoming root during authentication (`setresuid` and the like) was refused depending on how Android judged the call, and the connection was dropped. As with z2root, these now always succeed while root is faked. z2root is unchanged
+**1.0.221 (versionCode 919)**: No user-visible changes
 
-**1.0.220 (versionCode 918)**: Fixes for the "z2k (experimental)" execution engine. Paths relative to the working directory were resolved from the OS `/`, so `mkdir -p` and others failed with "Permission denied". The owner shown by the `stat` command did not read as root, and `cp -a` and others complained that they could not keep owners; both are fixed. Inside a `chroot`, places outside it such as the shared HOME were still visible; now they are hidden, as with a real chroot. z2root is unchanged
+**1.0.220 (versionCode 918)**: No user-visible changes
 
-**1.0.219 (versionCode 917)**: With the "z2k (experimental)" execution engine, more of the OS sees root. The uid and capabilities in `/proc` `status` and `loginuid` now read as root (so `ps` and the identity checks of `su` and `sudo` answer as they do with z2root), and `chroot`, which OpenSSH's `sshd` and others use, is emulated by switching the place inside the OS. z2root is unchanged
+**1.0.219 (versionCode 917)**: No user-visible changes
 
-**1.0.218 (versionCode 916)**: With the "z2k (experimental)" execution engine, sockets that connect by file path (AF_UNIX), such as the GUI display and dbus, are now created and reached at their place inside the OS. The peer of such a connection is also shown as root, `kill` on another app's process answers "no such process", and io_uring is reported as unavailable, as with z2root. z2root is unchanged
+**1.0.218 (versionCode 916)**: No user-visible changes
 
-**1.0.217 (versionCode 915)**: A prototype of the new execution engine under development, "z2k", can now be chosen as the execution engine in the hidden settings (Settings → App info, tap the version row seven times). Like z2root it runs the OS without root, but it handles syscalls differently and should start processes faster. It is still a prototype, so nothing changes unless you choose it. Tabs opened after choosing it use it; if something does not work, switch back to z2root
+**1.0.217 (versionCode 915)**: No user-visible changes
 
 **1.0.216 (versionCode 914)**: The terminal font Z2 Mono has taller lines. Its cells were wider than in other monospace fonts, so the `fastfetch` logo and text-drawn start-up art looked stretched sideways. Letter shapes and widths are unchanged, and box-drawing and block characters still join the lines above and below
 
