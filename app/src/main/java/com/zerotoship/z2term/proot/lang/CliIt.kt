@@ -85,6 +85,7 @@ internal object CliIt : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "uso: z2-pacman-keyring   prepara una volta il portachiavi di pacman (Arch; altrimenti o se già fatto, non fa nulla)",
             "keyring.msgStart" to "🔑 Preparazione del portachiavi di pacman (solo la prima volta, senza rete). Ci vuole un momento…",
             "keyring.msgOk" to "✅ Portachiavi pronto. Ora si possono installare i pacchetti.",
             "keyring.msgInitFail" to "❌ pacman-key --init non è riuscito. Verrà ritentato alla prossima apertura di questa scheda.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Promemoria|Aggiungi|Elimina|Contenuto|Data e ora|Ripetizione|Una volta|Ogni giorno|Giorni feriali|Ogni settimana (giorno scelto)|Testo di programmazione (facoltativo; sostituisce data e ripetizione)|Programmati|Ripetuti|Notificati|Nessun promemoria|Eliminare questo promemoria e le sue notifiche in sospeso?",
             "rssFeeds.rssFeedsLabel" to "Iscrizioni",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} non è partito. Vedi /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "uso: z2run [<app GUI> [argomenti...]]   avvia un’app GUI e apre la sua scheda GUI (senza argomenti: apre solo la scheda GUI)",
             "scan.mNoPm" to "z2scan: nessun gestore di pacchetti supportato (apk/apt-get/pacman) trovato.",
             "scan.mInstalling" to "z2scan: installazione di",
             "scan.mInstallFail" to "z2scan: installazione non riuscita di",

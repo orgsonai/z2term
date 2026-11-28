@@ -2,12 +2,13 @@
 
 Changes in each version, newest first.
 
-**1.1.13 (versionCode 1051)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
+**1.1.14 (versionCode 1052)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
 - **What z2k is**: our own engine that handles system calls inside the process instead of watching them from outside. File operations and starting programs are faster (on the same phone, opening and closing a file is about 3.5× faster and walking folders with `find` about 2×), and Podman / Docker containers run without root. As a new engine, if something does not work on it, switch back to z2root. The chosen engine is used by tabs opened afterwards
 - On a device where z2k cannot start, z2root is used automatically
 - After the phone restarts, the OS's `/run` is emptied before it starts (as on real Linux). This fixes Podman stopping with "current system boot ID differs from cached boot ID" after a restart. `/tmp` is left alone
 - Tapping the version number 7 times adds chroot to the same "Execution engine" row on rooted devices (the button to re-check root is there too). The only other thing it reveals is the trace log
 - `z2-update --apk <file>` takes a z2term APK you already have to the install screen (only one with the same signature as the installed z2term), since installing with `cmd package` from ssh and the like is refused on current Android
+- `z2run --help` no longer tries to start a program called "--help" instead of printing its usage (on an OS without the GUI set it started installing packages). `z2-pacman-keyring --help` now prints its usage too, and `z2menu --help` exits with 0. `z2-server list` no longer fails when nothing is registered; it prints a note and exits with 0
 - If you tried z2k in developer mode: fixed `curl` and `pacman -Syu` sometimes crashing, paths such as `/proc/self/fd/<n>/…` not opening, commands with very many arguments (from about 10,000) failing with "Argument list too long", every process name showing as busybox in `ps` and the like on Alpine, dockerd occasionally crashing while starting containers in a row, and small container issues
 
 **1.0.338 (versionCode 1037)**: The first-launch guide (the first three cards) no longer flashes for a moment right after an app update or when a tab is added. The no-OS notice no longer flashes after it has been dismissed either

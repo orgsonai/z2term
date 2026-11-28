@@ -34,9 +34,16 @@ fun z2runScript(lang: String = "ja"): String {
         en = "z2run: Xvnc :${d}{DISPLAY_NUM} did not start. See /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
         ja = "z2run: Xvnc :${d}{DISPLAY_NUM} が起動しませんでした。/tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log を確認してください。"
     )
+    // ⚠ `--help` は 1 番目の引数がちょうどそれのときだけ (1.1.14)。それまでは `--help` という名前のプログラムを起こそうとして、
+    //   GUI の一式が無い OS では pacman で入れ始めた。z2run の引数は GUI アプリのコマンドなので `-h` は受けない
+    val usage = t("run.usage",
+        en = "usage: z2run [<GUI app> [args...]]   start a GUI app and open its GUI tab (no argument: only open the GUI tab)",
+        ja = "usage: z2run [<GUI アプリ> [引数...]]   GUI アプリを起動して GUI タブを開く (引数なし: GUI タブを開くだけ)"
+    )
     return """
         |#!/bin/sh
         |# z2term: CUI⇄GUI 連動ランチャ (端末から GUI アプリを起動すると GUI タブが自動で開く)。
+        |if [ "${d}{1:-}" = --help ]; then echo "$usage"; exit 0; fi
         |# 使い方: z2run [gui-app ...]
         |#   端末タブには env Z2_DISPLAY=N / DISPLAY=:N が proot から注入されているため、
         |#   ここで明示指定する必要はない (未設定なら何もせず exec フォールバック)。

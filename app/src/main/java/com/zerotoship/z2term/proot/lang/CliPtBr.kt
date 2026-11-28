@@ -85,6 +85,7 @@ internal object CliPtBr : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "uso: z2-pacman-keyring   prepara uma vez o chaveiro do pacman (Arch; nos outros casos ou se já feito, não faz nada)",
             "keyring.msgStart" to "🔑 Preparando o chaveiro do pacman (só na primeira vez, sem rede). Isto leva um instante…",
             "keyring.msgOk" to "✅ Chaveiro pronto. Já dá para instalar pacotes.",
             "keyring.msgInitFail" to "❌ pacman-key --init falhou. Vai tentar de novo na próxima vez que esta aba abrir.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Lembretes|Adicionar|Excluir|Conteúdo|Data e hora|Repetição|Uma vez|Diário|Dias úteis|Semanal (dia da semana escolhido)|Texto do agendamento (opcional; substitui a data e a repetição)|Agendados|Repetindo|Avisados|Nenhum lembrete|Excluir este lembrete e as notificações pendentes dele?",
             "rssFeeds.rssFeedsLabel" to "Assinaturas",
             "run.errMsg" to "z2run: o Xvnc :${d}{DISPLAY_NUM} não iniciou. Veja /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "uso: z2run [<app GUI> [argumentos...]]   inicia um app GUI e abre a aba GUI dele (sem argumentos: só abre a aba GUI)",
             "scan.mNoPm" to "z2scan: nenhum gerenciador de pacotes compatível (apk/apt-get/pacman) foi encontrado.",
             "scan.mInstalling" to "z2scan: instalando",
             "scan.mInstallFail" to "z2scan: falha ao instalar",

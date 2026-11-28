@@ -85,6 +85,7 @@ internal object CliTr : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "kullanım: z2-pacman-keyring   pacman anahtarlığını bir kez hazırlar (Arch; başka durumda veya zaten yapıldıysa hiçbir şey yapmaz)",
             "keyring.msgStart" to "🔑 pacman anahtarlığı hazırlanıyor (yalnızca ilk kez, ağ olmadan). Biraz sürer…",
             "keyring.msgOk" to "✅ Anahtarlık hazır. Artık paket kurulabilir.",
             "keyring.msgInitFail" to "❌ pacman-key --init başarısız oldu. Bu sekme bir sonraki açılışta yeniden denenecek.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Hatırlatıcılar|Ekle|Sil|İçerik|Tarih ve saat|Tekrar|Bir kez|Her gün|Hafta içi|Her hafta (seçilen gün)|Zamanlama metni (isteğe bağlı; tarih ve tekrarın yerine geçer)|Zamanlanmış|Tekrarlı|Bildirildi|Hatırlatıcı yok|Bu hatırlatıcı ve bekleyen bildirimleri silinsin mi?",
             "rssFeeds.rssFeedsLabel" to "Abonelikler",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} başlamadı. Bkz. /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "kullanım: z2run [<GUI uygulaması> [argümanlar...]]   bir GUI uygulaması başlatır ve GUI sekmesini açar (argümansız: yalnızca GUI sekmesini açar)",
             "scan.mNoPm" to "z2scan: desteklenen paket yöneticisi (apk/apt-get/pacman) bulunamadı.",
             "scan.mInstalling" to "z2scan: kuruluyor:",
             "scan.mInstallFail" to "z2scan: kurulamadı:",

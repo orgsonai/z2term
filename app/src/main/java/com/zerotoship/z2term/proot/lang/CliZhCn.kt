@@ -80,6 +80,7 @@ internal object CliZhCn : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "用法: z2-pacman-keyring   只准备一次 pacman 密钥环 (Arch。其他系统或已完成时什么也不做)",
             "keyring.msgStart" to "🔑 正在准备 pacman 的密钥环 (只有第一次，不联网)。需要稍等一会儿…",
             "keyring.msgOk" to "✅ 密钥环准备好了。现在可以安装软件包了。",
             "keyring.msgInitFail" to "❌ pacman-key --init 失败了。下次打开这个标签页时会再试一次。",
@@ -668,6 +669,7 @@ after_label() {
             "reminderView.labels" to "提醒|添加|删除|内容|日期和时间|重复|不重复|每天|工作日|每周（所选日期的星期）|文字指定时间（可选；优先于日期和重复）|已安排|重复|已通知|没有提醒|删除此提醒和待发的通知预约？",
             "rssFeeds.rssFeedsLabel" to "订阅源",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} 没有启动。请查看 /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log。",
+            "run.usage" to "用法: z2run [<GUI 应用> [参数...]]   启动 GUI 应用并打开它的 GUI 标签页 (无参数: 只打开 GUI 标签页)",
             "scan.mNoPm" to "z2scan: 找不到支持的包管理器 (apk/apt-get/pacman)。",
             "scan.mInstalling" to "z2scan: 将要安装:",
             "scan.mInstallFail" to "z2scan: 安装失败:",

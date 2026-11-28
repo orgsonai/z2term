@@ -237,6 +237,7 @@ fun z2menuScript(lang: String = "ja"): String {
         |case "${d}{1:-menu}" in
         |  menu) menu_xml ;;
         |  list) list_apps ;;
+        |  -h|--help) echo "$usage"; exit 0 ;;
         |  *)    echo "$usage" >&2; exit 1 ;;
         |esac
     """.trimMargin() + "\n"

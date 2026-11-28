@@ -845,7 +845,10 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |[ ${d}# -ge 1 ] || usage
         |sub="${d}1"; shift
         |case "${d}sub" in
-        |  list)   exec /usr/local/bin/z2api 1 server list ;;
+        |  # 0 件は失敗にしない (1.1.14): 一覧は空のまま 0 で終わり、案内は stderr へ (TSV を読む台本を壊さない)
+        |  list)   out=${d}(/usr/local/bin/z2api 1 server list) || exit ${d}?
+        |          if [ -z "${d}out" ]; then echo "${m.serverNone}" >&2; else printf '%s\n' "${d}out"; fi
+        |          exit 0 ;;
         |  status) exec /usr/local/bin/z2api 1 server status "${d}1" ;;
         |  start|stop)
         |    [ ${d}# -ge 1 ] || usage

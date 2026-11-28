@@ -78,9 +78,15 @@ fun pacmanKeyringScript(lang: String): String {
         ja = "❌ pacman-key --populate に失敗しました。次にこのタブを開いたときにやり直します。"
     )
 
+    val usage = t("keyring.usage",
+        en = "usage: z2-pacman-keyring   set up the pacman keyring once (Arch; does nothing elsewhere or when already done)",
+        ja = "usage: z2-pacman-keyring   pacman の鍵束を一度だけ用意する (Arch。ほかの OS や済んでいるときは何もしない)"
+    )
     return """
         |#!/bin/sh
         |# z2term: pacman の鍵束を初期化する (冪等)。詳細は PacmanKeyringScript.kt を参照。
+        |# --help は使い方だけ (1.1.14。それまでは見ずに初期化そのものを動かして、何も出さずに終わった)
+        |case "${d}{1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
         |GNUPGDIR=/etc/pacman.d/gnupg
         |# ⚠ 失敗の記録はファイルにも残す。端末タブの出力はアプリのログ (logcat) に流れないので、
         |# これが無いと「失敗しました」の一行しか手元に残らない。アプリ側 (ProotLauncher) が次の

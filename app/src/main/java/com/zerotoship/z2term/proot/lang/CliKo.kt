@@ -80,6 +80,7 @@ internal object CliKo : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "사용법: z2-pacman-keyring   pacman 키링을 한 번만 준비합니다 (Arch. 다른 OS이거나 이미 했으면 아무것도 하지 않습니다)",
             "keyring.msgStart" to "🔑 pacman 키링을 준비합니다 (처음 한 번만, 네트워크 없이). 잠시 걸립니다…",
             "keyring.msgOk" to "✅ 키링이 준비되었습니다. 이제 패키지를 설치할 수 있습니다.",
             "keyring.msgInitFail" to "❌ pacman-key --init에 실패했습니다. 이 탭을 다음에 열 때 다시 시도합니다.",
@@ -705,6 +706,7 @@ after_label() {
             "reminderView.labels" to "리마인더|추가|삭제|내용|날짜와 시간|반복|한 번|매일|평일|매주 (선택한 날짜의 요일)|시간 직접 입력 (선택 사항, 날짜와 반복보다 우선)|예정|반복|알림 보냄|리마인더가 없습니다|이 리마인더와 남은 알림 예약을 삭제할까요?",
             "rssFeeds.rssFeedsLabel" to "구독",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM}이(가) 시작되지 않았습니다. /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log를 보세요.",
+            "run.usage" to "사용법: z2run [<GUI 앱> [인수...]]   GUI 앱을 실행하고 GUI 탭을 엽니다 (인수 없음: GUI 탭만 엽니다)",
             "scan.mNoPm" to "z2scan: 지원하는 패키지 관리자(apk/apt-get/pacman)를 찾지 못했습니다.",
             "scan.mInstalling" to "z2scan: 설치하는 중:",
             "scan.mInstallFail" to "z2scan: 설치에 실패했습니다:",

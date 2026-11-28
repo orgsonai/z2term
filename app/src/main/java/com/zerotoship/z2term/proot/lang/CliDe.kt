@@ -84,6 +84,7 @@ internal object CliDe : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "Verwendung: z2-pacman-keyring   richtet den pacman-Schlüsselbund einmalig ein (Arch; sonst oder wenn schon erledigt: nichts)",
             "keyring.msgStart" to "🔑 pacman-Schlüsselbund wird eingerichtet (nur beim ersten Mal, ohne Netz). Das dauert einen Moment…",
             "keyring.msgOk" to "✅ Schlüsselbund bereit. Pakete können jetzt installiert werden.",
             "keyring.msgInitFail" to "❌ pacman-key --init fehlgeschlagen. Beim nächsten Öffnen dieses Tabs wird es erneut versucht.",
@@ -677,6 +678,7 @@ after_label() {
             "reminderView.labels" to "Erinnerungen|Hinzufügen|Löschen|Inhalt|Datum und Uhrzeit|Wiederholung|Einmal|Täglich|Werktags|Wöchentlich (gewählter Wochentag)|Plantext (optional; ersetzt Datum und Wiederholung)|Geplant|Wiederkehrend|Gemeldet|Keine Erinnerungen|Diese Erinnerung und ihre ausstehenden Benachrichtigungen löschen?",
             "rssFeeds.rssFeedsLabel" to "Abos",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} ist nicht gestartet. Siehe /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "Verwendung: z2run [<GUI-App> [Argumente...]]   startet eine GUI-App und öffnet ihren GUI-Tab (ohne Argument: öffnet nur den GUI-Tab)",
             "scan.mNoPm" to "z2scan: kein unterstützter Paketmanager (apk/apt-get/pacman) gefunden.",
             "scan.mInstalling" to "z2scan: installiere",
             "scan.mInstallFail" to "z2scan: Installation fehlgeschlagen",

@@ -85,6 +85,7 @@ internal object CliId : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "penggunaan: z2-pacman-keyring   menyiapkan keyring pacman sekali (Arch; selain itu atau bila sudah, tidak melakukan apa pun)",
             "keyring.msgStart" to "🔑 Menyiapkan keyring pacman (hanya pertama kali, tanpa jaringan). Ini butuh sebentar…",
             "keyring.msgOk" to "✅ Keyring siap. Paket kini bisa dipasang.",
             "keyring.msgInitFail" to "❌ pacman-key --init gagal. Akan dicoba lagi saat tab ini dibuka berikutnya.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Pengingat|Tambah|Hapus|Isi|Tanggal dan waktu|Pengulangan|Sekali|Setiap hari|Hari kerja|Setiap minggu (hari dipilih)|Teks jadwal (opsional; menggantikan tanggal dan pengulangan)|Terjadwal|Berulang|Sudah diberitahukan|Tidak ada pengingat|Hapus pengingat ini dan notifikasinya yang tertunda?",
             "rssFeeds.rssFeedsLabel" to "Langganan",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} tidak dimulai. Lihat /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "penggunaan: z2run [<aplikasi GUI> [argumen...]]   menjalankan aplikasi GUI dan membuka tab GUI-nya (tanpa argumen: hanya membuka tab GUI)",
             "scan.mNoPm" to "z2scan: tidak ditemukan pengelola paket yang didukung (apk/apt-get/pacman).",
             "scan.mInstalling" to "z2scan: memasang",
             "scan.mInstallFail" to "z2scan: gagal memasang",

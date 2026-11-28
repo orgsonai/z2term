@@ -85,6 +85,7 @@ internal object CliVi : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "cách dùng: z2-pacman-keyring   chuẩn bị keyring của pacman một lần (Arch; trường hợp khác hoặc đã xong thì không làm gì)",
             "keyring.msgStart" to "🔑 Đang chuẩn bị chùm khóa pacman (chỉ lần đầu, không cần mạng). Mất một lúc…",
             "keyring.msgOk" to "✅ Chùm khóa đã sẵn sàng. Giờ có thể cài gói.",
             "keyring.msgInitFail" to "❌ pacman-key --init thất bại. Sẽ thử lại ở lần mở thẻ này tiếp theo.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Lời nhắc|Thêm|Xóa|Nội dung|Ngày giờ|Lặp lại|Một lần|Mỗi ngày|Ngày thường|Mỗi tuần (ngày đã chọn)|Văn bản lịch (tùy chọn; thay cho ngày và lặp lại)|Đã lên lịch|Lặp lại|Đã thông báo|Không có lời nhắc|Xóa lời nhắc này và các thông báo đang chờ của nó?",
             "rssFeeds.rssFeedsLabel" to "Đăng ký",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} không khởi động. Xem /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "cách dùng: z2run [<ứng dụng GUI> [đối số...]]   chạy ứng dụng GUI và mở thẻ GUI của nó (không đối số: chỉ mở thẻ GUI)",
             "scan.mNoPm" to "z2scan: không tìm thấy trình quản lý gói được hỗ trợ (apk/apt-get/pacman).",
             "scan.mInstalling" to "z2scan: đang cài",
             "scan.mInstallFail" to "z2scan: cài thất bại",

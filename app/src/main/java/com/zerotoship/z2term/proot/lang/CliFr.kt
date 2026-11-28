@@ -85,6 +85,7 @@ internal object CliFr : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "utilisation : z2-pacman-keyring   prépare une fois le trousseau de pacman (Arch ; sinon ou si c’est déjà fait, ne fait rien)",
             "keyring.msgStart" to "🔑 Préparation du trousseau pacman (première fois seulement, sans réseau). Cela prend un instant…",
             "keyring.msgOk" to "✅ Trousseau prêt. Les paquets peuvent maintenant être installés.",
             "keyring.msgInitFail" to "❌ pacman-key --init a échoué. Nouvel essai à la prochaine ouverture de cet onglet.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Rappels|Ajouter|Supprimer|Contenu|Date et heure|Répétition|Une fois|Chaque jour|Jours ouvrés|Chaque semaine (jour choisi)|Texte de programmation (facultatif ; remplace la date et la répétition)|Programmés|Répétés|Signalés|Aucun rappel|Supprimer ce rappel et ses notifications en attente ?",
             "rssFeeds.rssFeedsLabel" to "Abonnements",
             "run.errMsg" to "z2run : Xvnc :${d}{DISPLAY_NUM} n’a pas démarré. Voir /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "utilisation : z2run [<appli GUI> [arguments...]]   lance une appli GUI et ouvre son onglet GUI (sans argument : ouvre seulement l’onglet GUI)",
             "scan.mNoPm" to "z2scan : aucun gestionnaire de paquets compatible (apk/apt-get/pacman) trouvé.",
             "scan.mInstalling" to "z2scan : installation de",
             "scan.mInstallFail" to "z2scan : échec de l’installation de",

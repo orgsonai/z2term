@@ -85,6 +85,7 @@ internal object CliRu : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "использование: z2-pacman-keyring   один раз готовит связку ключей pacman (Arch; иначе или если уже готово — ничего не делает)",
             "keyring.msgStart" to "🔑 Подготовка связки ключей pacman (только в первый раз, без сети). Это займёт немного времени…",
             "keyring.msgOk" to "✅ Связка ключей готова. Теперь можно устанавливать пакеты.",
             "keyring.msgInitFail" to "❌ pacman-key --init не удался. Будет повторено при следующем открытии этой вкладки.",
@@ -678,6 +679,7 @@ after_label() {
             "reminderView.labels" to "Напоминания|Добавить|Удалить|Содержание|Дата и время|Повтор|Один раз|Каждый день|По будням|Каждую неделю (выбранный день)|Текст расписания (необязательно; заменяет дату и повтор)|Запланированные|Повторяющиеся|Уведомлённые|Напоминаний нет|Удалить это напоминание и его ожидающие уведомления?",
             "rssFeeds.rssFeedsLabel" to "Подписки",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} не запустился. См. /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "использование: z2run [<GUI-приложение> [аргументы...]]   запускает GUI-приложение и открывает его GUI-вкладку (без аргументов: только открывает GUI-вкладку)",
             "scan.mNoPm" to "z2scan: не найден поддерживаемый менеджер пакетов (apk/apt-get/pacman).",
             "scan.mInstalling" to "z2scan: установка",
             "scan.mInstallFail" to "z2scan: не удалось установить",

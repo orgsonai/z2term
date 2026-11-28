@@ -80,6 +80,7 @@ internal object CliEs : CliLanguage {
 
     override val texts: Map<String, String> by lazy {
         mapOf(
+            "keyring.usage" to "uso: z2-pacman-keyring   prepara una vez el llavero de pacman (Arch; en otros casos o si ya está hecho, no hace nada)",
             "keyring.msgStart" to "🔑 Preparando el llavero de pacman (solo la primera vez, sin red). Esto tarda un momento…",
             "keyring.msgOk" to "✅ Llavero listo. Ya se pueden instalar paquetes.",
             "keyring.msgInitFail" to "❌ pacman-key --init falló. Se volverá a intentar la próxima vez que abras esta pestaña.",
@@ -668,6 +669,7 @@ after_label() {
             "reminderView.labels" to "Recordatorios|Añadir|Eliminar|Contenido|Fecha y hora|Repetición|Una vez|A diario|Días laborables|Semanal (día seleccionado)|Horario escrito (opcional; sustituye fecha y repetición)|Programados|Recurrentes|Notificados|No hay recordatorios|¿Eliminar este recordatorio y sus avisos pendientes?",
             "rssFeeds.rssFeedsLabel" to "Suscripciones",
             "run.errMsg" to "z2run: Xvnc :${d}{DISPLAY_NUM} no se inició. Consulta /tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log.",
+            "run.usage" to "uso: z2run [<app GUI> [argumentos...]]   inicia una app GUI y abre su pestaña GUI (sin argumentos: solo abre la pestaña GUI)",
             "scan.mNoPm" to "z2scan: no se encontró ningún gestor de paquetes compatible (apk/apt-get/pacman).",
             "scan.mInstalling" to "z2scan: instalando:",
             "scan.mInstallFail" to "z2scan: falló la instalación:",
