@@ -1002,7 +1002,8 @@ static int pid_is_ns_init(long real, unsigned long *ino) {
     size_t o = put_str_raw(p, "/proc/");
     o += put_dec(p + o, (unsigned long)real);
     o += put_str_raw(p + o, "/fd/");
-    put_dec(p + o, NS_PID_FD);
+    o += put_dec(p + o, NS_PID_FD);
+    p[o] = 0;  // put_dec は NUL を書かない
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     if (fd < 0) return 0;
     unsigned long st[16];
