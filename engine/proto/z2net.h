@@ -1633,6 +1633,41 @@ static int vnet_host_bind(unsigned long long *r) {
     g_net = 0;
     return 1;
 }
+// 最初の名前空間のプロセスが、bridge の向こうの名前空間の IP へ connect する (1.0.321。本物は docker0 などを通って届く):
+// Docker の -p は docker-proxy がホストで待ち、受けた接続を自分で 172.17.0.2:80 などへ繋ぐ。本物の Android のソケットだと
+// その IP は外へ出て届かないので、bind と同じくソケットを host の表のソケットの代わりに差し替え、§vnet の connect で中の待ち受けへ
+// 繋ぐ。行き先がほかの名前空間 (vs_dest3 の 3) で、まだ本物のアドレスに bind していないソケットだけ
+static int vnet_host_connect(unsigned long long *r) {
+    if (g_net || !r[1] || r[2] < 16) return 0;
+    uint16_t fam = *(const uint16_t *)r[1];
+    if (fam != 2 && fam != 10) return 0;
+    struct net_ns *H = vn_host(0);
+    if (!H) return 0;
+    long fd = (long)(int)r[0];
+    int type = 0, dom = 0; uint32_t tl = 4, dl = 4;
+    if (z2_raw_svc(SYS_getsockopt, fd, 1 /* SOL_SOCKET */, 3 /* SO_TYPE */, (long)&type, (long)&tl, 0) < 0 ||
+        z2_raw_svc(SYS_getsockopt, fd, 1, 39 /* SO_DOMAIN */, (long)&dom, (long)&dl, 0) < 0) return 0;
+    if ((type != 1 && type != 2) || (dom != 2 && dom != 10)) return 0;
+    uint8_t ip[16], src[16]; uint16_t port = 0;
+    if (vs_sa_in((const unsigned char *)r[1], (uint32_t)r[2], dom, ip, &port) != 0) return 0;
+    unsigned char sn[28]; uint32_t snl = sizeof(sn);
+    if (z2_raw_svc(SYS_getsockname, fd, (long)sn, (long)&snl, 0, 0, 0) < 0 || snl < 4 || sn[2] || sn[3]) return 0;  // 本物のポートに bind 済み
+    struct net_ns *T = 0;
+    g_net = H;
+    net_lock();
+    int d = vs_dest3(dom, ip, &T, src);
+    net_unlock();
+    if (d != 3) { g_net = 0; return 0; }
+    long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), fdf = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
+    long s2 = vs_mksock(dom, type, (fl > 0 && (fl & 04000)) ? 04000 : 0);
+    long e = s2 < 0 ? s2 : z2_raw_svc(SYS_dup3, s2, fd, (fdf > 0 && (fdf & 1)) ? O_CLOEXEC : 0, 0, 0, 0);
+    if (s2 >= 0) z2_raw_svc(SYS_close, s2, 0, 0, 0, 0, 0);
+    if (e >= 0) g_vhost_vs = 1;
+    if (e >= 0 && !vs_handle(SYS_connect, r)) e = -EINVAL;
+    if (e < 0) r[0] = (unsigned long long)e;
+    g_net = 0;
+    return 1;
+}
 static int vnet_host_vs(long nr, unsigned long long *r) {
     if (g_net || !g_vhost_vs) return 0;
     switch (nr) {

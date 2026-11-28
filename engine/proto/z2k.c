@@ -3407,6 +3407,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
     if (!g_net && nr == SYS_bind && vnet_host_bind(r)) return;  // 最初の名前空間から重ねた表の IP への bind (§vnet N5)
+    if (!g_net && nr == SYS_connect && vnet_host_connect(r)) return;  // 最初の名前空間から bridge の向こうの IP への connect (§vnet・1.0.321)
     if (vnet_host_vs(nr, r)) return;  // その差し替えたソケット
     if (nr == SYS_readlinkat && r[1] && pid_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && pid_proc_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
