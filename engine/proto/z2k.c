@@ -1929,6 +1929,46 @@ static void cg_file(long dfd, const char *name, const char *body) {
 // 調べるときだけ: 置き場の隣の .z2k-cgkill.log があれば、誰が誰を消したかを足す (1.0.326。無ければ何もしない)
 static const char *cg_host(void);
 static long g_cgk_log = -2;
+// ---- cgroup.procs の仲間か (1.0.332) ----
+// cgroup.procs は書かれた pid のまま残る (本物は終わったプロセスが消える)。番号が再利用されると cgroup.kill などが無関係なプロセスを
+// 指すので、生きていて、かつ cgroup.procs が最後に書かれた時刻 (mtime) より前に生まれたものだけを仲間とする
+// (本当の仲間は書かれたときに生きている。生まれた時刻は /proc/<pid>/stat の starttime = 起動からの経過 → 壁時計へ直す)
+static long cg_file_mtime(const char *h) {
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0) return 0;
+    return (long)st[11];  // aarch64 の struct stat の st_mtime (88 バイト目)
+}
+static long pid_start_wall(long pid) {  // 生まれた時刻 (秒・壁時計)。分からなければ -1
+    char p[40], b[512];
+    size_t k = put_str_raw(p, "/proc/"); k += put_dec(p + k, (unsigned long)pid); put_str_raw(p + k, "/stat");
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return -1;
+    long n = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (n <= 0) return -1;
+    b[n] = 0;
+    const char *q = 0;
+    for (const char *c = b; *c; c++) if (*c == ')') q = c;
+    if (!q) return -1;
+    int field = 2;  // ")" の後は 3 番目 (state) から
+    const char *c = q + 1;
+    unsigned long long v = 0;
+    while (*c) {
+        while (*c == ' ') c++;
+        field++;
+        if (field == 22) { while (*c >= '0' && *c <= '9') v = v * 10 + (unsigned long long)(*c++ - '0'); break; }
+        while (*c && *c != ' ') c++;
+    }
+    struct { long s, ns; } bt, wt;
+    if (z2_raw_svc(SYS_clock_gettime, 7 /* CLOCK_BOOTTIME */, (long)&bt, 0, 0, 0, 0) < 0 ||
+        z2_raw_svc(SYS_clock_gettime, 0 /* CLOCK_REALTIME */, (long)&wt, 0, 0, 0, 0) < 0) return -1;
+    return (wt.s - bt.s) + (long)(v / 100 /* USER_HZ */);
+}
+static int cg_member(long pid, long mtime) {
+    if (pid <= 1 || z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == -ESRCH) return 0;
+    long st = pid_start_wall(pid);
+    return st < 0 || !mtime || st <= mtime + 1;
+}
 // pidfd の相手の pid (/proc/self/fdinfo/<fd> の "Pid:"。pidfd でなければ 0)
 static long pidfd_target(long fd) {
     char p[48], b[512];
@@ -1983,50 +2023,39 @@ static void cg_kill_note(long target, long why) {
     if (n > 0) { memcpy(b + o, cm, (size_t)n); o += (size_t)n; } else b[o++] = '\n';
     z2_raw_svc(SYS_write, g_cgk_log, (long)b, (long)o, 0, 0, 0);
 }
-static void cg_kill_pid(long pid) {
+// pid の子孫を下から SIGKILL してから pid (1.0.332。先に親を消すと子が引き取り役へ付け替わり、ppid で見つからなかった)
+static long cg_ppid(long pid);
+static void cg_kill_tree(long pid, int depth) {
     if (pid <= 1) return;
-    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) cg_kill_note(pid, 0);
-    z2_raw_svc(SYS_kill, pid, 9, 0, 0, 0, 0);
-    // 子孫: /proc/<n>/stat の ppid が pid のもの (2 段まで追えば足りる大きさ)
-    long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
-    if (pd < 0) return;
-    static unsigned char de[8192];
-    long n;
-    while ((n = z2_raw_svc(SYS_getdents64, pd, (long)de, sizeof(de), 0, 0, 0)) > 0) {
-        for (long o = 0; o < n;) {
-            unsigned short rl = *(unsigned short *)(de + o + 16);
-            const char *dn = (const char *)(de + o + 19);
-            o += rl;
-            if (dn[0] < '1' || dn[0] > '9') continue;
-            char sp[48], b[512];
-            size_t k = put_str_raw(sp, "/proc/"); k += put_str_raw(sp + k, dn); put_str_raw(sp + k, "/stat");
-            long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)sp, O_RDONLY | O_CLOEXEC, 0, 0, 0);
-            if (f < 0) continue;
-            long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
-            z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
-            if (r <= 0) continue;
-            b[r] = 0;
-            const char *q = 0;
-            for (const char *c = b; *c; c++) if (*c == ')') q = c;
-            if (!q || !q[1] || !q[2]) continue;
-            const char *pp = q + 4;  // ") S ppid"
-            long ppid = 0;
-            while (*pp >= '0' && *pp <= '9') ppid = ppid * 10 + (*pp++ - '0');
-            if (ppid == pid) {
-                long c = 0;
-                for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
-                cg_kill_note(c, pid);
-                z2_raw_svc(SYS_kill, c, 9, 0, 0, 0, 0);
+    if (depth < 4) {
+        long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+        if (pd >= 0) {
+            unsigned char de[2048];
+            long n;
+            while ((n = z2_raw_svc(SYS_getdents64, pd, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+                for (long o = 0; o < n;) {
+                    unsigned short rl = *(unsigned short *)(de + o + 16);
+                    const char *dn = (const char *)(de + o + 19);
+                    o += rl;
+                    if (dn[0] < '1' || dn[0] > '9') continue;
+                    long c = 0;
+                    for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
+                    if (c != pid && cg_ppid(c) == pid) cg_kill_tree(c, depth + 1);
+                }
             }
+            z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
         }
     }
-    z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
+    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) cg_kill_note(pid, depth);
+    z2_raw_svc(SYS_kill, pid, 9, 0, 0, 0, 0);
 }
+static void cg_kill_pid(long pid) { cg_kill_tree(pid, 0); }
 static void cg_kill_dir(const char *dir, int depth) {
     char p[Z2P_MAX], b[4096];
     size_t dl = strlen(dir);
     if (dl + 20 > sizeof(p) || depth > 8) return;
     memcpy(p, dir, dl); memcpy(p + dl, "/cgroup.procs", 14);
+    long mt = cg_file_mtime(p);
     long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     if (f >= 0) {
         long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
@@ -2037,7 +2066,7 @@ static void cg_kill_dir(const char *dir, int depth) {
                 while (*c && (*c < '0' || *c > '9')) c++;
                 long pid = 0;
                 while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
-                if (pid) cg_kill_pid(pid);
+                if (pid && cg_member(pid, mt)) cg_kill_pid(pid);  // 番号を再利用した別のプロセスは消さない (1.0.332)
             }
         }
     }
@@ -2225,6 +2254,7 @@ static int cg_find_pid(char *dir, size_t dl, size_t root_len, long pid, int dept
     if (depth > 8 || dl + 16 > Z2P_MAX) return 0;
     char b[1536];
     memcpy(dir + dl, "/cgroup.procs", 14);
+    long mt = cg_file_mtime(dir);
     long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     dir[dl] = 0;
     if (f >= 0) {
@@ -2236,7 +2266,7 @@ static int cg_find_pid(char *dir, size_t dl, size_t root_len, long pid, int dept
                 while (*c && (*c < '0' || *c > '9')) c++;
                 long v = 0;
                 while (*c >= '0' && *c <= '9') v = v * 10 + (*c++ - '0');
-                if (v == pid && dl > root_len) return 1;  // 根の cgroup.procs は見ない (誰も書かなければ全員が根)
+                if (v == pid && dl > root_len && cg_member(pid, mt)) return 1;  // 根の cgroup.procs は見ない (誰も書かなければ全員が根)
             }
         }
     }
@@ -2277,6 +2307,29 @@ static long cg_ppid(long pid) {  // /proc/<pid>/stat の ppid (無ければ 0)
     long v = 0;
     for (const char *c = q + 4; *c >= '0' && *c <= '9'; c++) v = v * 10 + (*c - '0');
     return v;
+}
+// cgroup.procs を読む: 書かれた pid のうち仲間 (cg_member) だけの memfd。作れなければ負 (本物のファイルを開く)
+static long cg_procs_open(const char *h, long flags) {
+    char b[4096], o[4096];
+    long mt = cg_file_mtime(h);
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return f;
+    long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (r < 0) return r;
+    b[r] = 0;
+    size_t ol = 0;
+    for (const char *c = b; *c;) {
+        while (*c && (*c < '0' || *c > '9')) c++;
+        long pid = 0;
+        while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
+        if (pid && cg_member(pid, mt) && ol + 24 < sizeof(o)) { ol += put_dec(o + ol, (unsigned long)pid); o[ol++] = '\n'; }
+    }
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cgroup.procs", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    if (mfd < 0) return mfd;
+    if (ol) z2_raw_svc(SYS_write, mfd, (long)o, (long)ol, 0, 0, 0);
+    z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
+    return mfd;
 }
 // /proc/<pid>/cgroup (ホストのパス) なら "0::<cgroup>" の memfd。cgroup は cgroup.procs にその pid か先祖が書かれた所
 // (本物は子が親の cgroup を受け継ぐ。1.0.326。それまではいつも "0::/" で、Docker の shim がコンテナの
@@ -2602,6 +2655,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         if (nr == SYS_openat && g_userns.on && a[1] == (unsigned long long)(uintptr_t)h1 && userns_proc_open(h1, (long)a[2], ret))
             return 1;  // /proc/self/uid_map・gid_map・setgroups (§userns)
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
+            endswith_path(h1, "/cgroup.procs")) {  // §cg: 生きている仲間だけ (1.0.332)
+            long f = cg_procs_open(h1, (long)a[2]);
+            if (f >= 0) { *ret = f; return 1; }
+        }
         if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {  // §cg
             long f = cg_proc_open(h1, (long)a[2]);
             if (f == -ENOENT) f = cmdline_open(h1, (long)a[2]);
