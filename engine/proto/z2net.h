@@ -92,7 +92,48 @@ static int vnet_ov(void) {  // このスレッドの組の番号 (無ければ -
     if (pid != __atomic_load_n(&g_nsov_pid, __ATOMIC_ACQUIRE) && tid == pid) return vnet_fork_fix(pid, tid);
     return -1;
 }
-static struct net_ns **vnet_netp(void) { int i = vnet_ov(); return i < 0 ? &g_net_p : &g_nsov[i].net; }
+// 答えを作る間だけの一時的な付け替え (1.1.2): そのスレッドだけに効く (tid ごとの組)。1.1.1 までは g_net (プロセスの値) を
+// 書き換えていたので、付け替えている間にほかのスレッドがその表を自分の名前空間と見て、戻した瞬間に途中で 0 を読んで落ちた
+// (curl の名前引きの 2 つのスレッドが同時に connect → vnet_host_connect。pacman -Syu が SIGSEGV)。入れ子は前の値を返して戻す
+#define NTMP_MAX 64
+#define VN_TMP_NEW ((void *)1)   // 組を新しく取った (戻すときに手放す)
+#define VN_TMP_FULL ((void *)2)  // 組が足りない (付け替えない)
+static struct { int tid; struct net_ns *net; } g_ntmp[NTMP_MAX];
+static int g_ntmp_n;
+static int vnet_tmp_i(int tid) {
+    for (int i = 0; i < NTMP_MAX; i++) if (__atomic_load_n(&g_ntmp[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    return -1;
+}
+static struct net_ns **vnet_netp(void) {
+    if (__atomic_load_n(&g_ntmp_n, __ATOMIC_ACQUIRE)) {
+        int t = vnet_tmp_i((int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0));
+        if (t >= 0) return &g_ntmp[t].net;
+    }
+    int i = vnet_ov(); return i < 0 ? &g_net_p : &g_nsov[i].net;
+}
+static void *vnet_tmp_push(struct net_ns *n) {  // このスレッドの g_net を n にする。戻り値を vnet_tmp_pop に渡す
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    int i = __atomic_load_n(&g_ntmp_n, __ATOMIC_ACQUIRE) ? vnet_tmp_i(tid) : -1;
+    if (i >= 0) { void *old = g_ntmp[i].net; g_ntmp[i].net = n; return old; }
+    for (i = 0; i < NTMP_MAX; i++) {
+        int z = 0;
+        if (__atomic_compare_exchange_n(&g_ntmp[i].tid, &z, tid, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            g_ntmp[i].net = n;
+            __atomic_add_fetch(&g_ntmp_n, 1, __ATOMIC_ACQ_REL);
+            return VN_TMP_NEW;
+        }
+    }
+    return VN_TMP_FULL;
+}
+static void vnet_tmp_pop(void *t) {
+    if (t == VN_TMP_FULL) return;
+    int i = vnet_tmp_i((int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0));
+    if (i < 0) return;
+    if (t != VN_TMP_NEW) { g_ntmp[i].net = (struct net_ns *)t; return; }
+    g_ntmp[i].net = 0;
+    __atomic_sub_fetch(&g_ntmp_n, 1, __ATOMIC_ACQ_REL);
+    __atomic_store_n(&g_ntmp[i].tid, 0, __ATOMIC_RELEASE);
+}
 static unsigned long *vnet_inop(void) { int i = vnet_ov(); return i < 0 ? &g_net_ino_p : &g_nsov[i].ino; }
 static long vnet_fdn(void) { int i = vnet_ov(); return i < 0 ? NS_NET_FD_P : g_nsov[i].fd; }
 #define g_net (*vnet_netp())
@@ -386,13 +427,13 @@ static void vnet_ns_name(char *out) {
     memcpy(out, g_net->name, n); out[n] = 0;
 }
 static struct net_ns *vn_ns_get(const char *name);
-static void *vnet_ns_swap(const char *name) {
-    struct net_ns *old = g_net;
-    if (!name[0]) g_net = 0;
-    else if (!g_net || !streq(g_net->name, name)) g_net = vn_ns_get(name);  // ⚠ 無くなった名前空間なら最初の名前空間として答える
-    return old;
+static void *vnet_ns_swap(const char *name) {  // このスレッドだけ (vnet_tmp_push)
+    struct net_ns *cur = g_net, *n = cur;
+    if (!name[0]) n = 0;
+    else if (!cur || !streq(cur->name, name)) n = vn_ns_get(name);  // ⚠ 無くなった名前空間なら最初の名前空間として答える
+    return vnet_tmp_push(n);
 }
-static void vnet_ns_restore(void *old) { g_net = (struct net_ns *)old; }
+static void vnet_ns_restore(void *old) { vnet_tmp_pop(old); }
 
 // ---- ほかの名前空間の表 (§vnet N3) ----
 static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx);
@@ -1082,10 +1123,9 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
 static unsigned long nl_link(unsigned char *o, int idx, const char *want, uint16_t flags, uint32_t seq, uint32_t pid);  // z2k.c
 static int nl_real_has(const char *nm) { unsigned char b[1024]; return nm[0] && nl_link(b, 0, nm, 0, 0, 0) > 0; }
 static int vnet_host_call(int i, const struct z2_nlmsghdr *q, struct net_ns *H) {
-    struct net_ns *old = g_net;
-    g_net = H;  // ⚠ 答えを作る間だけ (vnet_ns_swap と同じ)
+    void *t = vnet_tmp_push(H);  // ⚠ 答えを作る間だけ・このスレッドだけ (vnet_ns_swap と同じ)
     int r = vnet_nl(i, q);
-    g_net = old;
+    vnet_tmp_pop(t);
     return r;
 }
 // 受け持ったら 1。作る (bridge・veth・dummy) のは root の見せかけのときだけ (本物の root と同じく作れる)
@@ -1165,8 +1205,7 @@ static void vn_host_prune(struct net_ns *H) {
 static void vnet_host_dump(int i, const struct z2_nlmsghdr *q) {
     struct net_ns *H = vn_host(0);
     if (!H) return;
-    struct net_ns *old = g_net;
-    g_net = H;
+    void *t = vnet_tmp_push(H);
     uint32_t pid = g_nl[i].portid;
     int fam = q->len >= 17 ? ((const unsigned char *)q)[16] : 0;
     struct vn_out w = { i, 0 };
@@ -1185,7 +1224,7 @@ static void vnet_host_dump(int i, const struct z2_nlmsghdr *q) {
     } else if (q->type == 26) vn_dump_routes(&w, fam, q->seq, pid);
     vn_flush(&w);
     net_unlock();
-    g_net = old;
+    vnet_tmp_pop(t);
 }
 
 // ---- /proc/sys/net (§vnet N4) ----
@@ -1737,14 +1776,14 @@ static int vnet_host_bind(unsigned long long *r) {
     if ((type != 1 && type != 2) || (dom != 2 && dom != 10)) return 0;
     if (type == 1 && vnet_host_tcp_filter() != 0) return 0;  // TCP は listen・accept を受けられるときだけ (上の ⚠)
     long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), fdf = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
-    g_net = H;
+    void *t = vnet_tmp_push(H);  // このスレッドだけ
     long s2 = vs_mksock(dom, type, (fl > 0 && (fl & 04000)) ? 04000 : 0);
     long e = s2 < 0 ? s2 : z2_raw_svc(SYS_dup3, s2, fd, (fdf > 0 && (fdf & 1)) ? O_CLOEXEC : 0, 0, 0, 0);
     if (s2 >= 0) z2_raw_svc(SYS_close, s2, 0, 0, 0, 0, 0);
     if (e >= 0) g_vhost_vs = 1;  // 差し替えた (この後の送受信は表のソケットとして受ける)
     if (e >= 0 && !vs_handle(SYS_bind, r)) e = -EINVAL;
     if (e < 0) r[0] = (unsigned long long)e;  // (成功したときは vs_handle が r[0] に答えを入れた)
-    g_net = 0;
+    vnet_tmp_pop(t);
     return 1;
 }
 // 最初の名前空間のプロセスが、bridge の向こうの名前空間の IP へ connect する (1.0.321。本物は docker0 などを通って届く):
@@ -1767,11 +1806,11 @@ static int vnet_host_connect(unsigned long long *r) {
     unsigned char sn[28]; uint32_t snl = sizeof(sn);
     if (z2_raw_svc(SYS_getsockname, fd, (long)sn, (long)&snl, 0, 0, 0) < 0 || snl < 4 || sn[2] || sn[3]) return 0;  // 本物のポートに bind 済み
     struct net_ns *T = 0;
-    g_net = H;
+    void *t = vnet_tmp_push(H);  // このスレッドだけ (1.1.1 までは g_net を書き換えて、同時に connect したスレッドが落ちた)
     net_lock();
     int d = vs_dest3(dom, ip, &T, src);
     net_unlock();
-    if (d != 3) { g_net = 0; return 0; }
+    if (d != 3) { vnet_tmp_pop(t); return 0; }
     long fl = z2_raw_svc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), fdf = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
     long s2 = vs_mksock(dom, type, (fl > 0 && (fl & 04000)) ? 04000 : 0);
     long e = s2 < 0 ? s2 : z2_raw_svc(SYS_dup3, s2, fd, (fdf > 0 && (fdf & 1)) ? O_CLOEXEC : 0, 0, 0, 0);
@@ -1779,7 +1818,7 @@ static int vnet_host_connect(unsigned long long *r) {
     if (e >= 0) g_vhost_vs = 1;
     if (e >= 0 && !vs_handle(SYS_connect, r)) e = -EINVAL;
     if (e < 0) r[0] = (unsigned long long)e;
-    g_net = 0;
+    vnet_tmp_pop(t);
     return 1;
 }
 static int vnet_host_vs(long nr, unsigned long long *r) {
@@ -1792,9 +1831,9 @@ static int vnet_host_vs(long nr, unsigned long long *r) {
     struct net_ns *H = vn_host(0);
     if (!H) return 0;
     uint32_t id;
-    g_net = H;
+    void *t = vnet_tmp_push(H);  // このスレッドだけ
     int h = vs_self((long)(int)r[0], &id) && vs_handle(nr, r);
-    g_net = 0;
+    vnet_tmp_pop(t);
     return h;
 }
 

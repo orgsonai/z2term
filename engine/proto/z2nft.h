@@ -766,10 +766,9 @@ static void nft_proxy_udp(struct nft_store *S, struct nft_map m, long us) {
                 int k = 0;
                 while (k < ns2 && (ss[k].pl != fl || memcmp(ss[k].peer, from, fl))) k++;
                 if (k == ns2 && ns2 < UMAX) {
-                    struct net_ns *old = g_net;
-                    g_net = vn_host(0);
+                    void *t = vnet_tmp_push(vn_host(0));  // このスレッドだけ (1.1.2)
                     long v = g_net ? vs_mksock(2, 2, 0) : -1;
-                    g_net = old;
+                    vnet_tmp_pop(t);
                     if (v >= 0) { ss[ns2].v = v; memcpy(ss[ns2].peer, from, fl); ss[ns2].pl = fl; ns2++; }
                 }
                 if (k < ns2) {
@@ -777,10 +776,9 @@ static void nft_proxy_udp(struct nft_store *S, struct nft_map m, long us) {
                     unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
                     memcpy(ta + 4, m.cip, 4);
                     unsigned long long rr[6] = { (unsigned long long)ss[k].v, (unsigned long long)(uintptr_t)buf, (unsigned long long)n, 0, (unsigned long long)(uintptr_t)ta, 16 };
-                    struct net_ns *old = g_net;
-                    g_net = vn_host(0);
+                    void *t = vnet_tmp_push(vn_host(0));
                     if (g_net) vs_handle(SYS_sendto, rr);
-                    g_net = old;
+                    vnet_tmp_pop(t);
                 }
             }
         }
@@ -906,8 +904,7 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
             if (c >= 0) {
                 // 中の待ち受けへ: host の表のソケットの代わりを作り、§vnet の connect (vs_handle) で繋ぐ。行き先が名前空間の中で
                 // なければ (居ない IP) 繋がない (本物のソケットで外へ出て、繋がるまで中継ごと止まる)
-                struct net_ns *old = g_net;
-                g_net = vn_host(0);
+                void *t = vnet_tmp_push(vn_host(0));  // このスレッドだけ (1.1.2)
                 uint8_t ip16[16], src[16];
                 ip_set_v4(ip16, m.cip);
                 struct net_ns *T = g_net ? vn_find_owner(g_net, ip16, src, 3) : 0;
@@ -919,7 +916,7 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
                     unsigned long long rr[6] = { (unsigned long long)v, (unsigned long long)(uintptr_t)ta, 16, 0, 0, 0 };
                     e = vs_handle(SYS_connect, rr) ? (long)rr[0] : -1;
                 }
-                g_net = old;
+                vnet_tmp_pop(t);
                 if (e == 0) { pr[np].a = c; pr[np].b = v; pr[np].ea = pr[np].eb = 0; np++; }
                 else { z2_raw_svc(SYS_close, c, 0, 0, 0, 0, 0); if (v >= 0) z2_raw_svc(SYS_close, v, 0, 0, 0, 0, 0); }
             }

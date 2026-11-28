@@ -2010,12 +2010,11 @@ static long ns_join(int k, long fd, int init) {
         if (init) {
             if (g_uts) { z2_raw_svc(SYS_munmap, (long)g_uts, 4096, 0, 0, 0, 0); g_uts = 0; z2_raw_svc(SYS_close, NS_UTS_FD, 0, 0, 0, 0, 0); }
         } else {
-            struct uts_ns *old = g_uts;
-            g_uts = 0;
+            // ⚠ 途中で g_uts を 0 にしない・古い写しを外さない (1.1.2): ほかのスレッドが uname の途中で読んでいることがある
+            // (0 ならホストの名前を返し、外した写しなら落ちる)。uts_map が新しい写しを付け替える。古い写しは 4KB 残る
             if (fd != NS_UTS_FD) e = z2_raw_svc(SYS_dup3, fd, NS_UTS_FD, 0, 0, 0, 0);
             if (e >= 0 && uts_map(NS_UTS_FD) < 0) e = -EINVAL;
-            if (e >= 0) { e = uts_filter(); if (old && old != g_uts) z2_raw_svc(SYS_munmap, (long)old, 4096, 0, 0, 0, 0); }
-            else g_uts = old;
+            if (e >= 0) e = uts_filter();
         }
         break;
     case NSK_IPC:
