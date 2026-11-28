@@ -336,6 +336,12 @@ static unsigned long nft_fix_exprs(unsigned char *out, const unsigned char *a, u
     return w;
 }
 
+// 要素 (NFTA_LIST_ELEM の中) の鍵: NFTA_SET_ELEM_KEY (1) の中の NFTA_DATA_VALUE (1)
+static const unsigned char *nft_elem_key(const unsigned char *e, unsigned long el, unsigned long *kl) {
+    unsigned long l;
+    const unsigned char *k = nft_attr(e, el, 1, &l);
+    return k ? nft_attr(k, l, 1, kl) : 0;
+}
 // ---- 書き換え (batch の中。s は写し) ----
 static unsigned char g_nft_ab[65536];
 static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
@@ -528,12 +534,43 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
         r->owner = set->owner;
         return 0;
     }
-    case 14: case 30: {  // DELSETELEM・DESTROYSETELEM: ⚠ 要素ごとの削除はまだ。要素の指定が無ければ空にする
+    case 14: case 30: {  // DELSETELEM・DESTROYSETELEM: 要素の指定が無ければ空にする。あれば鍵 (KEY の DATA_VALUE) が同じものを外す (1.0.316)
         if (!nft_attr_str(a, n, 1, t, sizeof(t)) || !nft_attr_str(a, n, 2, nm, sizeof(nm))) return -EINVAL;
         struct nft_rec *set = nft_find(s, NFTK_SET, fam, t, nm, 0);
         if (!set) return msg == 30 ? 0 : -ENOENT;
-        if (nft_attr(a, n, 3, 0)) return -EOPNOTSUPP;
-        NFT_FOR(s, x) if (x->kind == NFTK_ELEM && x->family == fam && streq(x->table, t) && streq(x->name, nm)) x->dead = 1;
+        unsigned long el;
+        const unsigned char *e = nft_attr(a, n, 3, &el);
+        if (!e) {
+            NFT_FOR(s, x) if (x->kind == NFTK_ELEM && x->family == fam && streq(x->table, t) && streq(x->name, nm)) x->dead = 1;
+            return 0;
+        }
+        for (unsigned long o = 0; o + 4 <= el;) {  // 要求の要素ごと
+            uint16_t al = *(const uint16_t *)(e + o);
+            if (al < 4 || o + al > el) break;
+            unsigned long kl;
+            const unsigned char *k = nft_elem_key(e + o + 4, al - 4u, &kl);
+            o += NLM_ALIGN(al);
+            if (!k) return -EINVAL;
+            int found = 0;
+            NFT_FOR(s, x) {
+                if (found || x->kind != NFTK_ELEM || x->family != fam || !streq(x->table, t) || !streq(x->name, nm)) continue;
+                // 記録の中の要素から、鍵が同じものを詰めて外す
+                unsigned long w = 0;
+                for (unsigned long q = 0; q + 4 <= x->alen;) {
+                    uint16_t bl = *(uint16_t *)(x->attrs + q);
+                    if (bl < 4 || q + bl > x->alen) break;
+                    unsigned long xl;
+                    const unsigned char *xk = nft_elem_key(x->attrs + q + 4, bl - 4u, &xl);
+                    unsigned long step = NLM_ALIGN(bl);
+                    if (!found && xk && xl == kl && !memcmp(xk, k, kl)) found = 1;
+                    else { if (w != q) memmove(x->attrs + w, x->attrs + q, step); w += step; }
+                    q += step;
+                }
+                x->alen = (uint32_t)w;
+                if (!w) x->dead = 1;
+            }
+            if (!found && msg == 14) return -ENOENT;
+        }
         return 0;
     }
     default:

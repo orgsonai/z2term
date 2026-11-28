@@ -468,7 +468,7 @@ static unsigned long vn_link_msg(unsigned char *o, const struct vn_if *f, uint16
     if (f->kind[0]) {  // IFLA_LINKINFO { IFLA_INFO_KIND }
         unsigned long st = n;
         n += 4;
-        n += nl_attr(o + n, 1 /* IFLA_INFO_KIND */, f->kind, strlen(f->kind));
+        n += nl_attr(o + n, 1 /* IFLA_INFO_KIND */, f->kind, strlen(f->kind) + 1);  // 本物と同じく終わりの NUL まで (Go の netlink は最後の 1 バイトを落として読む・1.0.316)
         *(uint16_t *)(o + st) = (uint16_t)(n - st); *(uint16_t *)(o + st + 2) = 18 | 0x8000 /* NLA_F_NESTED */;
     }
     ((struct z2_nlmsghdr *)o)->len = (uint32_t)n;

@@ -1923,6 +1923,91 @@ static void cg_file(long dfd, const char *name, const char *body) {
     z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
 }
 #define CG_CONTROLLERS "cpuset cpu io memory hugetlb pids rdma misc\n"
+// cgroup.kill (1.0.316): その cgroup と下の cgroup の cgroup.procs に書かれた pid と、その子孫を SIGKILL。crun (cgroup v2) は
+// コンテナを kill・delete するときに使う (効かないと Docker が後片付けで待ち続けた)。⚠ cgroup.procs は書いた pid だけ (本物はそこで
+// 生まれた子も入る) なので子孫を /proc の親子で探す
+static void cg_kill_pid(long pid) {
+    if (pid <= 1) return;
+    z2_raw_svc(SYS_kill, pid, 9, 0, 0, 0, 0);
+    // 子孫: /proc/<n>/stat の ppid が pid のもの (2 段まで追えば足りる大きさ)
+    long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (pd < 0) return;
+    static unsigned char de[8192];
+    long n;
+    while ((n = z2_raw_svc(SYS_getdents64, pd, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long o = 0; o < n;) {
+            unsigned short rl = *(unsigned short *)(de + o + 16);
+            const char *dn = (const char *)(de + o + 19);
+            o += rl;
+            if (dn[0] < '1' || dn[0] > '9') continue;
+            char sp[48], b[512];
+            size_t k = put_str_raw(sp, "/proc/"); k += put_str_raw(sp + k, dn); put_str_raw(sp + k, "/stat");
+            long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)sp, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+            if (f < 0) continue;
+            long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+            z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+            if (r <= 0) continue;
+            b[r] = 0;
+            const char *q = 0;
+            for (const char *c = b; *c; c++) if (*c == ')') q = c;
+            if (!q || !q[1] || !q[2]) continue;
+            const char *pp = q + 4;  // ") S ppid"
+            long ppid = 0;
+            while (*pp >= '0' && *pp <= '9') ppid = ppid * 10 + (*pp++ - '0');
+            if (ppid == pid) {
+                long c = 0;
+                for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
+                z2_raw_svc(SYS_kill, c, 9, 0, 0, 0, 0);
+            }
+        }
+    }
+    z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
+}
+static void cg_kill_dir(const char *dir, int depth) {
+    char p[Z2P_MAX], b[4096];
+    size_t dl = strlen(dir);
+    if (dl + 20 > sizeof(p) || depth > 8) return;
+    memcpy(p, dir, dl); memcpy(p + dl, "/cgroup.procs", 14);
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f >= 0) {
+        long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+        z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+        if (r > 0) {
+            b[r] = 0;
+            for (const char *c = b; *c;) {
+                while (*c && (*c < '0' || *c > '9')) c++;
+                long pid = 0;
+                while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
+                if (pid) cg_kill_pid(pid);
+            }
+        }
+    }
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return;
+    unsigned char de[4096];
+    long n;
+    while ((n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long o = 0; o < n;) {
+            unsigned short rl = *(unsigned short *)(de + o + 16);
+            unsigned char ty = de[o + 18];
+            const char *dn = (const char *)(de + o + 19);
+            o += rl;
+            if (ty != 4 /* DT_DIR */ || dn[0] == '.') continue;
+            size_t nl = strlen(dn);
+            if (dl + nl + 2 > sizeof(p)) continue;
+            memcpy(p, dir, dl); p[dl] = '/'; memcpy(p + dl + 1, dn, nl + 1);
+            cg_kill_dir(p, depth + 1);
+        }
+    }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+}
+static void cg_kill(const char *killpath) {
+    char dir[Z2P_MAX];
+    size_t n = strlen(killpath);
+    if (n < 12 || n >= sizeof(dir)) return;
+    memcpy(dir, killpath, n - 12); dir[n - 12] = 0;  // "/cgroup.kill" を外す
+    cg_kill_dir(dir, 0);
+}
 static const char *const g_cg_common[][2] = {
     { "cgroup.procs", "" }, { "cgroup.threads", "" }, { "cgroup.subtree_control", "" }, { "cgroup.controllers", CG_CONTROLLERS },
     { "cgroup.max.depth", "max\n" }, { "cgroup.max.descendants", "max\n" }, { "cgroup.stat", "nr_descendants 0\nnr_dying_descendants 0\n" },
@@ -2382,6 +2467,9 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (f == -ENOENT) f = cmdline_open(h1, (long)a[2]);
             if (f != -ENOENT) { *ret = f; return 1; }
         }
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
+            endswith_path(h1, "/cgroup.kill"))
+            cg_kill(h1);  // §cg: cgroup.kill に書く (書けるのは "1" だけ) = その cgroup のプロセスを全部 SIGKILL。開くのは本物のファイルのまま
         if (nr == SYS_unlinkat && (a[2] & 0x200) && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) && !cg_is_root(h1)) {
             *ret = cg_rmdir(h1);  // §cg: cgroup を外す (制御ファイルごと)
             return 1;
