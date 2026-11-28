@@ -259,10 +259,11 @@
     <string name="action_reset_settings">Сбросить</string>
     <string name="settings_section_app_info">О приложении</string>
     <string name="settings_section_engine">Движок выполнения</string>
-    <string name="settings_engine_z2root">z2root (прежний, без root)</string>
+    <string name="settings_section_engine_dev">Движок выполнения (разработчик)</string>
+    <string name="settings_engine_z2root">z2root (по умолчанию, без root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (по умолчанию, без root)</string>
-    <string name="settings_engine_desc">z2k — движок по умолчанию без root (обрабатывает системные вызовы внутри процесса). z2root — прежний движок на ptrace без root. chroot работает напрямую как настоящий root и требует устройства с root. Новые вкладки используют выбранный движок.</string>
+    <string name="settings_engine_z2k">z2k (новый, быстрее, без root)</string>
+    <string name="settings_engine_desc">z2root — движок по умолчанию (следит за системными вызовами снаружи). z2k — новый движок: обрабатывает системные вызовы внутри процесса, поэтому он быстрее и запускает контейнеры (Podman / Docker). Если что-то не работает на z2k, вернитесь к z2root. Новые вкладки используют выбранный движок.</string>
     <string name="settings_engine_current">Эта вкладка работает на</string>
     <string name="settings_engine_current_starting">запуск…</string>
     <string name="settings_trace_log_toggle">Журнал трассировки (для разработчиков)</string>
@@ -271,8 +272,8 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Движок</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
-    <string name="settings_engine_unlock_ok">Выбор движка открыт. Выберите движок ниже.</string>
-    <string name="settings_engine_lock_ok">Диагностика движка скрыта, возврат к движку по умолчанию (z2k).</string>
+    <string name="settings_engine_unlock_ok">Настройки разработчика показаны. На устройстве с root можно выбрать и chroot.</string>
+    <string name="settings_engine_lock_ok">Настройки разработчика скрыты.</string>
     <string name="settings_root_unlock_ok">Root открыт — теперь доступен и chroot.</string>
     <string name="settings_root_unlock_failed">Root не предоставлен. Если запрос не появляется, установите для Z2Term «Разрешить» в менеджере root (например, Magisk) и нажмите эту кнопку снова (Magisk запоминает «Запретить» и больше не спрашивает).</string>
     <string name="settings_root_chroot_blocked">Root работает, но проверка chroot не прошла (возможно, SELinux/rootfs): %1$s</string>

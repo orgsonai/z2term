@@ -260,10 +260,11 @@
     <string name="action_reset_settings">Atur ulang</string>
     <string name="settings_section_app_info">Info aplikasi</string>
     <string name="settings_section_engine">Mesin eksekusi</string>
-    <string name="settings_engine_z2root">z2root (klasik, tanpa root)</string>
+    <string name="settings_section_engine_dev">Mesin eksekusi (pengembang)</string>
+    <string name="settings_engine_z2root">z2root (bawaan, tanpa root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (bawaan, tanpa root)</string>
-    <string name="settings_engine_desc">z2k adalah mesin bawaan tanpa root (menangani system call di dalam proses). z2root adalah mesin ptrace tanpa root versi klasik. chroot berjalan native sebagai root sungguhan dan memerlukan perangkat yang di-root. Tab baru memakai mesin yang dipilih.</string>
+    <string name="settings_engine_z2k">z2k (baru, lebih cepat, tanpa root)</string>
+    <string name="settings_engine_desc">z2root adalah mesin bawaan (mengawasi system call dari luar). z2k adalah mesin baru: menangani system call di dalam proses, jadi lebih cepat dan bisa menjalankan kontainer (Podman / Docker). Jika ada yang tidak berjalan di z2k, kembalikan ke z2root. Tab baru memakai mesin yang dipilih.</string>
     <string name="settings_engine_current">Tab ini berjalan di</string>
     <string name="settings_engine_current_starting">memulai…</string>
     <string name="settings_trace_log_toggle">Log jejak (pengembang)</string>
@@ -272,8 +273,8 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Mesin</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
-    <string name="settings_engine_unlock_ok">Pemilih mesin dibuka. Pilih mesin di bawah.</string>
-    <string name="settings_engine_lock_ok">Diagnostik mesin disembunyikan, dikembalikan ke bawaan (z2k).</string>
+    <string name="settings_engine_unlock_ok">Pengaturan pengembang ditampilkan. Di perangkat yang di-root, chroot juga bisa dipilih.</string>
+    <string name="settings_engine_lock_ok">Pengaturan pengembang disembunyikan.</string>
     <string name="settings_root_unlock_ok">Root dibuka — chroot kini juga tersedia.</string>
     <string name="settings_root_unlock_failed">Root tidak diberikan. Jika tidak muncul permintaan, atur Z2Term ke \"Izinkan\" di pengelola root Anda (mis. Magisk) dan ketuk tombol ini lagi (Magisk mengingat \"Tolak\" dan tidak akan bertanya lagi).</string>
     <string name="settings_root_chroot_blocked">Root berfungsi tetapi uji chroot gagal (mungkin SELinux/rootfs): %1$s</string>

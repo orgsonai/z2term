@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.6 (versionCode 1044)**: The default execution engine is **z2root** again, and the new **z2k** can be chosen at any time in ⚙ Settings › Linux › Execution engine (it used to sit behind the 7 taps on the version number). z2k is faster and runs Podman / Docker, but as a new engine it is something you opt into. Devices that 1.1.0–1.1.5 had switched to z2k go back to z2root unless z2k was picked by hand. The 7 taps now only reveal chroot on rooted devices and the trace log
+
 **1.1.5 (versionCode 1043)**: Fixed paths that continue past a `/proc` link on z2k, such as `/proc/self/fd/<n>/…`, `/proc/self/root/…` and a symlink to `/proc/self/exe`. `.` inside a deleted directory now works too (both worked on z2root)
 
 **1.1.4 (versionCode 1042)**: The replies of `z2-update --apk` (cannot read, why it was refused, install screen shown) are now translated into all 12 languages that the terminal messages are translated into

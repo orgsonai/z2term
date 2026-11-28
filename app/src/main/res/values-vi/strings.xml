@@ -259,10 +259,11 @@
     <string name="action_reset_settings">Đặt lại</string>
     <string name="settings_section_app_info">Thông tin ứng dụng</string>
     <string name="settings_section_engine">Công cụ thực thi</string>
-    <string name="settings_engine_z2root">z2root (cũ, không cần root)</string>
+    <string name="settings_section_engine_dev">Công cụ thực thi (nhà phát triển)</string>
+    <string name="settings_engine_z2root">z2root (mặc định, không cần root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (mặc định, không cần root)</string>
-    <string name="settings_engine_desc">z2k là công cụ mặc định không cần root (xử lý lời gọi hệ thống ngay trong tiến trình). z2root là công cụ ptrace cũ không cần root. chroot chạy trực tiếp với root thật và cần thiết bị đã root. Thẻ mới dùng công cụ đã chọn.</string>
+    <string name="settings_engine_z2k">z2k (mới, nhanh hơn, không cần root)</string>
+    <string name="settings_engine_desc">z2root là công cụ mặc định (theo dõi lời gọi hệ thống từ bên ngoài). z2k là công cụ mới: xử lý lời gọi hệ thống ngay trong tiến trình nên nhanh hơn và chạy được container (Podman / Docker). Nếu có gì không chạy trên z2k, hãy chuyển lại z2root. Thẻ mới dùng công cụ đã chọn.</string>
     <string name="settings_engine_current">Thẻ này đang chạy trên</string>
     <string name="settings_engine_current_starting">đang khởi động…</string>
     <string name="settings_trace_log_toggle">Nhật ký truy vết (nhà phát triển)</string>
@@ -271,8 +272,8 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Công cụ</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
-    <string name="settings_engine_unlock_ok">Đã mở khóa bộ chọn công cụ. Chọn công cụ bên dưới.</string>
-    <string name="settings_engine_lock_ok">Đã ẩn chẩn đoán công cụ, đặt lại về mặc định (z2k).</string>
+    <string name="settings_engine_unlock_ok">Đã hiện cài đặt nhà phát triển. Trên thiết bị đã root, bạn cũng có thể chọn chroot.</string>
+    <string name="settings_engine_lock_ok">Đã ẩn cài đặt nhà phát triển.</string>
     <string name="settings_root_unlock_ok">Đã mở root — giờ cũng có thể dùng chroot.</string>
     <string name="settings_root_unlock_failed">Chưa được cấp root. Nếu không có lời nhắc, hãy đặt Z2Term thành "Cấp quyền" trong trình quản lý root (ví dụ Magisk) rồi chạm lại nút này (Magisk nhớ "Từ chối" và sẽ không hỏi nữa).</string>
     <string name="settings_root_chroot_blocked">Root hoạt động nhưng kiểm tra chroot thất bại (có thể do SELinux/rootfs): %1$s</string>

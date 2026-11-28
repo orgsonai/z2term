@@ -186,13 +186,12 @@ class AppSettings(private val context: Context) {
          */
         val rootChrootUnlocked: Boolean = false,
         /**
-         * 端末セッションの実行エンジン。"z2k"(既定・非root・SIGSYS) / "z2root"(非root・自前 ptrace) /
+         * 端末セッションの実行エンジン。"z2root"(既定・非root・自前 ptrace) / "z2k"(非root・SIGSYS・設定で選ぶ) /
          * "chroot"(root)。chroot は [rootChrootUnlocked] が true のときだけ有効。
-         * 1.1.0 で既定を z2k にした。それより前に保存された "z2root" は既定のまま使っていた値
-         * (7 タップを閉じると z2root が書かれていた) なので z2k として読む。1.1.0 以降に
-         * 手で z2root を選んだときだけ z2root のまま ([KEY_ENGINE_CHOSEN])。chroot は変えない。
+         * ⚠ 1.1.6 で既定を z2root に戻した (1.1.0〜1.1.5 は z2k。正式版で退行が残っていたときの影響を小さくするため、
+         * z2k は「Linux環境 › 実行エンジン」で選ぶものにした)。保存した値はそのまま使う ([resolveEngine])。
          */
-        val executionEngine: String = ENGINE_Z2K,
+        val executionEngine: String = ENGINE_Z2ROOT,
         /**
          * 外部 SD カード (`/storage/XXXX-XXXX`) を proot 内へ認識させるか。
          * ON のとき [com.zerotoship.z2term.storage.ExternalStorageDetector] が検出した
@@ -652,7 +651,7 @@ class AppSettings(private val context: Context) {
             landscapeFloatingKeyboardY = p[KEY_LANDSCAPE_FLOAT_KB_Y] ?: DEFAULT_FLOATING_KEYBOARD_Y,
             engineSelectorUnlocked = p[KEY_ENGINE_UNLOCKED] ?: false,
             rootChrootUnlocked = p[KEY_ROOT_UNLOCKED] ?: false,
-            executionEngine = resolveEngine(p[KEY_ENGINE], p[KEY_ENGINE_CHOSEN] ?: false),
+            executionEngine = resolveEngine(p[KEY_ENGINE]),
             externalStorageEnabled = p[KEY_EXTERNAL_STORAGE] ?: DEFAULT_EXTERNAL_STORAGE,
             androidHostBindEnabled = p[KEY_ANDROID_HOST_BIND] ?: DEFAULT_ANDROID_HOST_BIND,
             toolbarOrder = p[KEY_TOOLBAR_ORDER] ?: "",
@@ -934,13 +933,9 @@ class AppSettings(private val context: Context) {
             ENGINE_CHROOT -> ENGINE_CHROOT
             ENGINE_Z2ROOT -> ENGINE_Z2ROOT
             ENGINE_Z2K -> ENGINE_Z2K
-            else -> ENGINE_Z2K
+            else -> ENGINE_Z2ROOT
         }
-        context.dataStore.edit {
-            it[KEY_ENGINE] = normalized
-            // 1.1.0 以降に選んだ印。これがあるときだけ z2root を z2root のまま読む ([resolveEngine])
-            it[KEY_ENGINE_CHOSEN] = true
-        }
+        context.dataStore.edit { it[KEY_ENGINE] = normalized }
     }
 
     suspend fun setExternalStorageEnabled(value: Boolean) {
@@ -1140,7 +1135,7 @@ class AppSettings(private val context: Context) {
 
     /**
      * すべての設定を初期値へ戻す (「初期化」= デフォルト設定に戻る)。DataStore の全キーを消すと
-     * [flow] が各 DEFAULT_* / 既定値へフォールバックする (実行エンジンは [ENGINE_Z2K] が既定)。
+     * [flow] が各 DEFAULT_* / 既定値へフォールバックする (実行エンジンは [ENGINE_Z2ROOT] が既定)。
      * 常駐サーバー定義・裏機能の解放フラグ (エンジン選択 / root chroot)・ツールバー並び順・
      * 各種ログ設定も含めてまっさらな初期状態に戻る。OS 本体 (rootfs) や作業ファイルには触れない。
      */
@@ -1202,12 +1197,12 @@ class AppSettings(private val context: Context) {
         /** 補助キーバーは既定 ON (従来どおり OS キーボードの上に表示)。 */
         const val DEFAULT_SPECIAL_KEY_BAR = true
 
-        /** 実行エンジン: 非 root の自前 ptrace エンジン z2root (1.0 系の既定。1.1.0 からは選んだときだけ) */
+        /** 実行エンジン: 非 root の自前 ptrace エンジン z2root (既定。1.1.0〜1.1.5 だけは z2k が既定だった) */
         const val ENGINE_Z2ROOT = "z2root"
         /** 実行エンジン: root で実 chroot (裏機能・要解放) */
         const val ENGINE_CHROOT = "chroot"
         /**
-         * 実行エンジン: z2k (1.1.0 から既定)。syscall を ptrace ではなく
+         * 実行エンジン: z2k (1.1.6 から「Linux環境 › 実行エンジン」で選ぶ。1.1.0〜1.1.5 は既定)。syscall を ptrace ではなく
          * プロセスの中の SIGSYS で処理する。起動引数は z2root と同じで、[ProotLauncher.launch] が
          * 起動するファイルを libz2k.so に替える。未同梱か、起動を確かめて失敗したら z2root で起動する。
          */
@@ -1275,17 +1270,11 @@ class AppSettings(private val context: Context) {
         private val KEY_ENGINE_UNLOCKED = booleanPreferencesKey("engine_selector_unlocked")
         private val KEY_ROOT_UNLOCKED = booleanPreferencesKey("root_chroot_unlocked")
         private val KEY_ENGINE = stringPreferencesKey("execution_engine")
-        /** 1.1.0 以降に利用者がエンジンを選んだか ([setExecutionEngine] が書く)。 */
-        private val KEY_ENGINE_CHOSEN = booleanPreferencesKey("execution_engine_chosen_v11")
-
-        /**
-         * 保存値から実際のエンジンを決める。chroot・z2k はそのまま。z2root は 1.1.0 以降に
-         * 選んだ印があるときだけ z2root、無ければ (1.0 系の既定のまま) z2k。無い値も z2k。
-         */
-        internal fun resolveEngine(stored: String?, chosen: Boolean): String = when (stored) {
+        /** 保存値から実際のエンジンを決める (1.1.6): chroot・z2k はそのまま、ほか (値が無い・z2root・知らない値) は z2root。 */
+        internal fun resolveEngine(stored: String?): String = when (stored) {
             ENGINE_CHROOT -> ENGINE_CHROOT
-            ENGINE_Z2ROOT -> if (chosen) ENGINE_Z2ROOT else ENGINE_Z2K
-            else -> ENGINE_Z2K
+            ENGINE_Z2K -> ENGINE_Z2K
+            else -> ENGINE_Z2ROOT
         }
         private val KEY_EXTERNAL_STORAGE = booleanPreferencesKey("external_storage_enabled")
         private val KEY_ANDROID_HOST_BIND = booleanPreferencesKey("android_host_bind_enabled")

@@ -172,5 +172,5 @@ Z2_SSHD_LAN=1 sshd  # env でも可
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - 参考実装
-- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2k)
+- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2root。z2k は ⚙設定 › Linux環境 › 実行エンジン で選べる)
 - [Alpine Linux](https://alpinelinux.org/) - メインディストロ

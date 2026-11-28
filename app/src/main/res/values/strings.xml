@@ -271,10 +271,11 @@
 
     <!-- Hidden execution engine selector (unlocked by tapping the version 7x) -->
     <string name="settings_section_engine">Execution engine</string>
-    <string name="settings_engine_z2root">z2root (classic, no root)</string>
+    <string name="settings_section_engine_dev">Execution engine (developer)</string>
+    <string name="settings_engine_z2root">z2root (default, no root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (default, no root)</string>
-    <string name="settings_engine_desc">z2k is the default no-root engine (it handles system calls inside the process). z2root is the classic no-root ptrace engine. chroot runs natively as real root and needs a rooted device. New tabs use the selected engine.</string>
+    <string name="settings_engine_z2k">z2k (new, faster, no root)</string>
+    <string name="settings_engine_desc">z2root is the default engine (it watches system calls from outside). z2k is the new engine: it handles system calls inside the process, so it is faster and containers (Podman / Docker) run. If something does not work on z2k, switch back to z2root. New tabs start with the selected engine.</string>
     <string name="settings_engine_current">This tab is running on</string>
     <string name="settings_engine_current_starting">starting…</string>
     <string name="settings_trace_log_toggle">Trace log (developer)</string>
@@ -283,8 +284,8 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Engine</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
-    <string name="settings_engine_unlock_ok">Engine selector unlocked. Pick the engine below.</string>
-    <string name="settings_engine_lock_ok">Engine diagnostics hidden, reset to the default (z2k).</string>
+    <string name="settings_engine_unlock_ok">Developer settings shown. On a rooted device you can also pick chroot.</string>
+    <string name="settings_engine_lock_ok">Developer settings hidden.</string>
     <string name="settings_root_unlock_ok">Root unlocked — chroot is now available too.</string>
     <string name="settings_root_unlock_failed">Root was not granted. If no prompt appears, set Z2Term to "Grant" in your root manager (e.g. Magisk) and tap this button again (Magisk remembers a "Deny" and won\'t prompt again).</string>
     <string name="settings_root_chroot_blocked">Root works but the chroot test failed (possibly SELinux/rootfs): %1$s</string>

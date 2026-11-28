@@ -260,10 +260,11 @@
     <string name="action_reset_settings">Reimposta</string>
     <string name="settings_section_app_info">Informazioni app</string>
     <string name="settings_section_engine">Motore di esecuzione</string>
-    <string name="settings_engine_z2root">z2root (classico, senza root)</string>
+    <string name="settings_section_engine_dev">Motore di esecuzione (sviluppatore)</string>
+    <string name="settings_engine_z2root">z2root (predefinito, senza root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (predefinito, senza root)</string>
-    <string name="settings_engine_desc">z2k è il motore predefinito senza root (gestisce le chiamate di sistema dentro il processo). z2root è il classico motore ptrace senza root. chroot gira in modo nativo come vero root e richiede un dispositivo con root. Le nuove schede usano il motore selezionato.</string>
+    <string name="settings_engine_z2k">z2k (nuovo, più veloce, senza root)</string>
+    <string name="settings_engine_desc">z2root è il motore predefinito (osserva le chiamate di sistema dall’esterno). z2k è il nuovo motore: gestisce le chiamate di sistema dentro il processo, quindi è più veloce ed esegue i container (Podman / Docker). Se qualcosa non funziona con z2k, torna a z2root. Le nuove schede usano il motore selezionato.</string>
     <string name="settings_engine_current">Questa scheda gira su</string>
     <string name="settings_engine_current_starting">avvio…</string>
     <string name="settings_trace_log_toggle">Registro di traccia (sviluppatore)</string>
@@ -272,8 +273,8 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Motore</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
-    <string name="settings_engine_unlock_ok">Selettore del motore sbloccato. Scegli il motore qui sotto.</string>
-    <string name="settings_engine_lock_ok">Diagnostica del motore nascosta, riportato al predefinito (z2k).</string>
+    <string name="settings_engine_unlock_ok">Impostazioni sviluppatore mostrate. Su un dispositivo con root puoi scegliere anche chroot.</string>
+    <string name="settings_engine_lock_ok">Impostazioni sviluppatore nascoste.</string>
     <string name="settings_root_unlock_ok">Root sbloccato: ora è disponibile anche chroot.</string>
     <string name="settings_root_unlock_failed">Root non concesso. Se non compare alcuna richiesta, imposta Z2Term su \"Concedi\" nel tuo gestore root (es. Magisk) e tocca di nuovo questo pulsante (Magisk ricorda un \"Nega\" e non chiederà di nuovo).</string>
     <string name="settings_root_chroot_blocked">Root funziona ma la prova di chroot non è riuscita (forse SELinux/rootfs): %1$s</string>
