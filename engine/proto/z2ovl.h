@@ -598,7 +598,8 @@ static long ovl_mount(const char *tg, const char *data) {
         o += put_str_raw(out + o, "U "); o += put_str_raw(out + o, h); out[o++] = '\n';
         // 本物の overlayfs は workdir の下に work を作る (Docker は mount の後にそれを chown する・1.0.314)
         char wh[Z2P_MAX], wg[Z2P_MAX], wk[Z2P_MAX];
-        if (z2p_resolve_at2(AT_FDCWD, wv, 1, wh, wg) == 0 && ovl_cat(wk, wh, "/work")) z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)wk, 0, 0, 0, 0);
+        // (本物はモード 0 で作るが root なので中を開ける。z2k は本当は root でないので 0700 で作る: Podman は work/work/incompat を開く)
+        if (z2p_resolve_at2(AT_FDCWD, wv, 1, wh, wg) == 0 && ovl_cat(wk, wh, "/work")) z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)wk, 0700, 0, 0, 0);
     }
     int nl = 0;
     for (char *s = lo; *s;) {  // ':' で区切る ("\:" は ':' のまま)

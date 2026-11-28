@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.315 (versionCode 1014)**: No user-visible changes
+
 **1.0.314 (versionCode 1013)**: No user-visible changes
 
 **1.0.313 (versionCode 1012)**: No user-visible changes
