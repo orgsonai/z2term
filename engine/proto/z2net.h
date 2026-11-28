@@ -218,9 +218,24 @@ static void netns_leave(void) {
 // 主スレッドでないスレッドが名前空間を変える前に、そのスレッドの組を作る (上の g_nsov)。組には今のプロセスの名前空間を写し、
 // この後の変更 (netns_new・ns_join・netns_leave) は組に効く。そのスレッドの exit (このスレッドにだけ足すフィルタ) で組を消す。
 // Go (containers/common の netns.NewNS) はスレッドで unshare して bind した後、戻さずにそのスレッドを捨てる
+static int vnet_multi_thread(void) {  // スレッドが 2 つ以上 (/proc/self/task の中)
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc/self/task", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return 1;  // 分からなければスレッドごとに
+    unsigned char de[1024];
+    long n;
+    int c = 0;
+    while (c < 2 && (n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0)
+        for (long o = 0; o < n && c < 2;) { const char *dn = (const char *)(de + o + 19); o += *(unsigned short *)(de + o + 16); if (dn[0] != '.') c++; }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return c >= 2;
+}
+// 主スレッドも、ほかにスレッドがあれば組を作る (1.0.330。本物は主スレッドでもスレッドごと。Go は主スレッド (M0) で
+// netns.NewNS することがあり、プロセスごと付け替わっている間にほかのスレッドが起こした netavark がコンテナの名前空間で
+// bridge・veth を作った = コンテナの中に podman0 が見えて eth0 が引けない)。1 つだけなら今までどおりプロセスごと (同じ結果)
 static void netns_thread_note(void) {
     long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) || vnet_ov() >= 0) return;
+    if (vnet_ov() >= 0) return;
+    if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) && !vnet_multi_thread()) return;
     ns_lock(&g_nsthr_lock);
     int fi = -1;
     for (int i = 0; i < NS_THR_MAX && fi < 0; i++) if (!g_nsov[i].tid) fi = i;
@@ -263,11 +278,53 @@ static void netns_carry_in(void) {
     g_vs_filter = 1;
     if (netns_map(NS_NET_FD) < 0) g_net = 0;
 }
+// 親の、vfork (clone の CLONE_VFORK) の中で止まっているスレッドの番号 (/proc/<親>/task/*/syscall。無ければ 0)
+static long vfork_parent_tid(void) {
+    long pp = z2_raw_svc(SYS_getppid, 0, 0, 0, 0, 0, 0);
+    char p[64], b[128];
+    size_t o = put_str_raw(p, "/proc/");
+    o += put_dec(p + o, (unsigned long)pp);
+    size_t base = o + put_str_raw(p + o, "/task");
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return 0;
+    unsigned char de[2048];
+    long n, found = 0;
+    while (!found && (n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long q = 0; q < n && !found;) {
+            const char *dn = (const char *)(de + q + 19);
+            q += *(unsigned short *)(de + q + 16);
+            if (dn[0] < '1' || dn[0] > '9' || strlen(dn) > 10) continue;
+            size_t k = base;
+            p[k++] = '/'; k += put_str_raw(p + k, dn); put_str_raw(p + k, "/syscall");
+            long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+            p[base] = 0;
+            if (f < 0) continue;
+            long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+            z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+            if (r <= 4) continue;
+            b[r] = 0;
+            if (!startswith(b, "220 0x")) continue;  // clone (第 1 引数がフラグ)
+            unsigned long fl = 0;
+            for (const char *c = b + 6; (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'); c++) fl = (fl << 4) | (unsigned long)(*c <= '9' ? *c - '0' : *c - 'a' + 10);
+            if (!(fl & 0x4000 /* CLONE_VFORK */)) continue;
+            long v = 0;
+            for (const char *c = dn; *c >= '0' && *c <= '9'; c++) v = v * 10 + (*c - '0');
+            found = v;
+        }
+    }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return found;
+}
 // exec の前: NS_NET_FD が今の名前空間のままか。閉じられていたら作り直す (中身は空に戻る)
 static int netns_carry_out(void) {
     // 名前空間を変えたスレッドの exec: そのスレッドの名前空間を fd 957 で渡す (本物と同じ)。ほかのスレッドから起こした子は
     // 組が無いのでプロセスの名前空間のまま (1.0.310 の特別扱いは要らなくなった)
     int ov = vnet_ov();
+    // vfork の子 (親とメモリを共有): 本物と同じく vfork を呼んだスレッドの名前空間を受け継ぐ (1.0.330)。そのスレッドの組を探す
+    if (ov < 0 && __atomic_load_n(&g_nsov_n, __ATOMIC_ACQUIRE) && vm_shared_with_parent()) {
+        long vt = vfork_parent_tid();
+        for (int i = 0; vt > 0 && i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == (int)vt) { ov = i; break; }
+    }
     if (ov >= 0) {
         if (!g_nsov[ov].net) { z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0); return 0; }
         return z2_raw_svc(SYS_dup3, g_nsov[ov].fd, NS_NET_FD_P, 0, 0, 0, 0) >= 0;
