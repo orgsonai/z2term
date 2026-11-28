@@ -1755,7 +1755,7 @@ static int ns_other_path(long real, int k, char *path) {
     static const long fds[NSK_PIDC + 1] = { NS_UTS_FD, NS_IPC_FD, NS_MNT_FD, NS_PID_FD, NS_PIDC_FD };
     if (nsk_fixed(k)) return 0;
     for (int pass = 0; pass < 2; pass++) {
-        long fd = k == NSK_NET ? NS_NET_FD : fds[k];
+        long fd = k == NSK_NET ? NS_NET_FD_P : fds[k];  // 相手のプロセスの分 (957)。NS_NET_FD は呼んだスレッドの組の番号になり、Go のスレッドから引くと見つからなかった (1.0.320)
         if (k == NSK_PIDC && pass == 1) fd = NS_PID_FD;  // 子の行き先が無ければ自分の名前空間
         else if (pass == 1) break;
         size_t o = put_str_raw(path, "/proc/");
