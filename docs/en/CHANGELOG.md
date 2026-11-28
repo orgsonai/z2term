@@ -2,19 +2,12 @@
 
 Changes in each version, newest first.
 
-**1.1.6 (versionCode 1044)**: The default execution engine is **z2root** again, and the new **z2k** can be chosen at any time in ⚙ Settings › Linux › Execution engine (it used to sit behind the 7 taps on the version number). z2k is faster and runs Podman / Docker, but as a new engine it is something you opt into. Devices that 1.1.0–1.1.5 had switched to z2k go back to z2root unless z2k was picked by hand. The 7 taps now only reveal chroot on rooted devices and the trace log
-
-**1.1.5 (versionCode 1043)**: Fixed paths that continue past a `/proc` link on z2k, such as `/proc/self/fd/<n>/…`, `/proc/self/root/…` and a symlink to `/proc/self/exe`. `.` inside a deleted directory now works too (both worked on z2root)
-
-**1.1.4 (versionCode 1042)**: The replies of `z2-update --apk` (cannot read, why it was refused, install screen shown) are now translated into all 12 languages that the terminal messages are translated into
-
-**1.1.3 (versionCode 1041)**: `z2-update --apk <file>` now takes a z2term APK you already have to the install screen (only one with the same signature as the installed z2term), since installing with `cmd package` from ssh and the like is refused on current Android
-
-**1.1.2 (versionCode 1040)**: Fixed `curl`, `pacman -Syu` and similar programs sometimes crashing with "Segmentation fault" on z2k. It happened in programs that resolve names in several threads at once. Also fixed other threads occasionally getting the wrong hostname at the moment a container switched its name
-
-**1.1.1 (versionCode 1039)**: Three container fixes in z2k. A container's first process could be stopped from outside with tkill or tgkill; that is now handled as on real Linux. A child forked by a thread that entered a namespace now runs in that namespace too. Tables of namespaces no longer in use are no longer kept in memory after running many containers
-
-**1.1.0 (versionCode 1038)**: The default execution engine that runs Linux is now the new **z2k**. Instead of watching system calls from outside, it handles them inside the process, so file operations and starting programs are faster (on the same phone, opening and closing a file is about 3.5× faster and walking folders with `find` about 2×). Docker and Podman containers run too. Devices that used z2root start on z2k after the update. On a device where z2k cannot start, z2root is used automatically. Rooted devices that chose chroot keep it
+**1.1.6 (versionCode 1044)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
+- **What z2k is**: our own engine that handles system calls inside the process instead of watching them from outside. File operations and starting programs are faster (on the same phone, opening and closing a file is about 3.5× faster and walking folders with `find` about 2×), and Podman / Docker containers run without root. As a new engine, if something does not work on it, switch back to z2root. The chosen engine is used by tabs opened afterwards
+- On a device where z2k cannot start, z2root is used automatically
+- The settings revealed by tapping the version number 7 times are now only chroot on rooted devices and the trace log
+- `z2-update --apk <file>` takes a z2term APK you already have to the install screen (only one with the same signature as the installed z2term), since installing with `cmd package` from ssh and the like is refused on current Android
+- If you tried z2k in developer mode: fixed `curl` and `pacman -Syu` sometimes crashing, paths such as `/proc/self/fd/<n>/…` not opening, and small container issues
 
 **1.0.338 (versionCode 1037)**: The first-launch guide (the first three cards) no longer flashes for a moment right after an app update or when a tab is added. The no-OS notice no longer flashes after it has been dismissed either
 
