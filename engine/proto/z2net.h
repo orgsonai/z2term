@@ -589,6 +589,9 @@ static void vn_del_if_t(struct net_ns *N, struct vn_if *f) {  // 表 N のイン
 // (veth の相手がそこにいる = こちらの端は外への出口)。本物と同じく、動かすとアドレスは消え、止まった状態になる
 // ⚠ 2 つの表のロックを続けて取る (同時に逆向きに動かすと止まりうる)
 static int vn_move(struct vn_if *f, const char *tn) {
+    // 最初の (Android の) 名前空間へ: 本物と同じくそこに現れる = 重ねた表 host へ (1.0.322。消していたので、Docker が後片付けで
+    // コンテナの端を戻してから名前で消すと見つからず、host の表に相手の無い veth が溜まって 32 個でいっぱい = ENOBUFS)
+    if (streq(tn, "-") && vn_host(1)) tn = VN_HOST;
     if (streq(tn, g_net->name)) return 0;
     if (f->type == 772) return -22;  // lo は動かせない
     struct net_ns *PT; int out;
@@ -1032,7 +1035,8 @@ static void vn_host_prune(struct net_ns *H) {
     long bfd = -1;
     for (int k = 0; k < VN_MAXIF; k++) {
         struct vn_if *f = &H->ifs[k];
-        if (!f->used || !streq(f->kind, "veth") || !f->peer_ns[0] || streq(f->peer_ns, "-")) continue;
+        if (!f->used || !streq(f->kind, "veth") || !f->peer_ns[0]) continue;
+        if (streq(f->peer_ns, "-")) { vn_del_if_t(H, f); continue; }  // 相手が本物の名前空間 = もう居ない (1.0.321 までの vn_move が残したもの)
         size_t nl = strlen(f->peer_ns);
         if (nl + 12 > sizeof(dn)) continue;
         if (bfd < 0 && (bfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)base, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0)) < 0) return;
