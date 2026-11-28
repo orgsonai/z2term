@@ -4588,8 +4588,12 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         if (el >= sizeof(execfn)) el = sizeof(execfn) - 1;
         memcpy(execfn, load_path, el); execfn[el] = 0;
         load_path = execfn;  // AT_EXECFN が書き直す場所を指さないように
-        const char *base = g_prog;
-        for (const char *q = g_prog; *q; q++) if (*q == '/') base = q + 1;
+        // ⚠ 名前は exec に渡されたパスの最後の部分 (本物と同じ。1.1.11)。g_prog (リンクをたどり終えたもの・/proc/self/exe の答え) で
+        //   作ると、Alpine の busybox のリンク (sleep・cat など) が全部 busybox になった (z2root は 0.8.113 で argv0 の名前に)。
+        //   fexecve (/proc/self/fd/<番号>) のときは名前が分からないので g_prog から
+        const char *nm = startswith(load_path, "/proc/self/fd/") ? g_prog : load_path;
+        const char *base = nm;
+        for (const char *q = nm; *q; q++) if (*q == '/') base = q + 1;
         char comm[16];
         size_t cl = strlen(base);
         if (cl > 15) cl = 15;
