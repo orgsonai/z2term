@@ -6,7 +6,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${Z2BENCH_OUT:-/tmp/z2bench}
 mkdir -p "$OUT"
 CC=${CC:-cc}
-"$CC" -O2 -Wall -Wextra -ffreestanding -fno-stack-protector -fno-builtin -mno-outline-atomics -fno-pie -no-pie \
+"$CC" -O2 -Wall -Wextra -ffixed-x28 -ffreestanding -fno-stack-protector -fno-builtin -mno-outline-atomics -fno-pie -no-pie \
     -nostdlib -static -Wl,-Ttext-segment=0x5a00000000 -Wl,--build-id=none \
     -o "$OUT/z2k" "$HERE/z2k.c"
 echo "できました: $OUT/z2k"

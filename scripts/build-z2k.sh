@@ -55,8 +55,11 @@ mkdir -p "${OUT_DIR}"
 echo "[info] building z2k with ${CC}"
 # max-page-size=16384: 16KB ページの機種 (Android 15 以降) でもカーネルが z2k を起こせるように
 # 区切りを 16KB にそろえる。4KB の機種でもそのまま動く
+# -ffixed-x28: x28 を使わない (1.0.325)。cgo なしの Go は x28 を今の goroutine (g) として持ち、シグナルの入口はそれを
+# そのまま読む。z2k の処理役の途中で Go のシグナル (SIGURG など) が届くと、z2k が使っていた x28 を g と読んで落ちた
+# (Docker の containerd-shim が Go の報告なしに SIGSEGV)
 "${CC}" --target=aarch64-linux-android${API} \
-    -std=gnu11 -O2 -Wall -Wextra \
+    -std=gnu11 -O2 -Wall -Wextra -ffixed-x28 \
     -ffreestanding -fno-stack-protector -fno-builtin -mno-outline-atomics -fno-pie -no-pie \
     -nostdlib -static -fuse-ld=lld \
     -Wl,--image-base=0x5a00000000 -Wl,--build-id=none -Wl,-z,max-page-size=16384 -Wl,-z,noexecstack \
