@@ -392,7 +392,11 @@ static long z2p_resolve(const char *base, const char *path, int follow_last, cha
             if (gl + 1 + rl + 1 <= Z2P_MAX) {
                 memcpy(tmp, g, gl); tmp[gl] = rl ? '/' : 0; if (rl) memcpy(tmp + gl + 1, rest, rl + 1);
                 size_t ml = z2p_magic_len(tmp);
-                if (ml && (tmp[ml] == '/' ? tmp[ml + 1] != 0 : follow_last)) {
+                // ⚠ 置き換えるのは「リンクの後ろに続きがある」ときと、最後の exe をたどるときだけ (1.1.6)。
+                //   リンクで終わる fd・cwd・root (crun の mount("/proc/self/fd/N", MS_REMOUNT) など) はカーネルに任せる:
+                //   1.1.5 で置き換えたら z2k の mount の見せかけが対象を見失い、crun が「remount `sys`: ENOENT」で全部落ちた
+                int ends_exe = ml >= 4 && !memcmp(tmp + ml - 4, "/exe", 4);
+                if (ml && (tmp[ml] == '/' ? tmp[ml + 1] != 0 : (follow_last && ends_exe))) {
                     char tg[Z2P_MAX], mg[Z2P_MAX];
                     memcpy(mg, tmp, ml); mg[ml] = 0;
                     if (z2p_magic_target(mg, tg)) {

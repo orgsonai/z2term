@@ -2,7 +2,7 @@
 
 Changes in each version, newest first.
 
-**1.1.6 (versionCode 1044)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
+**1.1.7 (versionCode 1045)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
 - **What z2k is**: our own engine that handles system calls inside the process instead of watching them from outside. File operations and starting programs are faster (on the same phone, opening and closing a file is about 3.5× faster and walking folders with `find` about 2×), and Podman / Docker containers run without root. As a new engine, if something does not work on it, switch back to z2root. The chosen engine is used by tabs opened afterwards
 - On a device where z2k cannot start, z2root is used automatically
 - The settings revealed by tapping the version number 7 times are now only chroot on rooted devices and the trace log
