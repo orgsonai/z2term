@@ -379,7 +379,9 @@ static struct net_ns *vn_ns_get(const char *name) {
     if (t->magic != NS_NET_MAGIC || !streq(t->name, name)) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return 0; }
     static int slot;
     int k = slot++ % NSC_MAX;
-    if (g_nsc[k].t) z2_raw_svc(SYS_munmap, (long)g_nsc[k].t, VN_MAP, 0, 0, 0, 0);
+    // 追い出した写しは munmap しない (1.0.337): ほかのスレッドの g_net・処理の途中の手元の変数がまだ指していることがある
+    // (dockerd はコンテナごとに名前空間を作り、33 個目で一番古い写しを外した瞬間に、それを読んでいたスレッドが SIGSEGV)。
+    // ⚠ 外した写しは開いたまま (MAP_SHARED のファイルなので増えるのは触った頁の分だけ)
     memcpy(g_nsc[k].name, name, nl + 1); g_nsc[k].t = t;
     return t;
 }
