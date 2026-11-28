@@ -599,15 +599,34 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |sub="run"
         |keep=0
         |dir=""
+        |apk=""
         |while [ ${d}# -gt 0 ]; do
         |  case "${d}1" in
         |    --check) sub="check"; shift ;;
         |    --keep) keep=1; shift ;;
         |    --dir) [ ${d}# -ge 2 ] || { echo "${m.updateUsage}" >&2; exit 1; }
         |           dir="${d}2"; shift 2 ;;
+        |    # --apk <ファイル> (1.1.3): 手元の z2term の .apk を入れ替えの確認画面まで出す (ssh からの cmd package は今の Android では断られる)。
+        |    # ⚠ 受け渡しは z2-view と同じ /storage/app/z2api の下へ写して名前だけを渡す。同じパッケージ・同じ署名かはアプリ側で確かめる
+        |    --apk) [ ${d}# -ge 2 ] || { echo "${m.updateUsage}" >&2; exit 1; }
+        |           apk="${d}2"; shift 2 ;;
         |    *) echo "${m.updateUsage}" >&2; exit 1 ;;
         |  esac
         |done
+        |if [ -n "${d}apk" ]; then
+        |  [ -f "${d}apk" ] && [ -r "${d}apk" ] || { echo "${m.updateApkUnreadable} ${d}apk" >&2; exit 1; }
+        |  DIR=/storage/app/z2api
+        |  mkdir -p "${d}DIR" || exit 1
+        |  stage=${d}(mktemp -d "${d}DIR/apk-XXXXXXXXXX") || exit 1
+        |  chmod 777 "${d}stage" 2>/dev/null
+        |  trap 'rm -rf "${d}stage"' 0
+        |  trap 'exit 1' 1 2 15
+        |  cp "${d}apk" "${d}stage/z2term.apk" || exit 1
+        |  Z2API_WAIT=3000
+        |  export Z2API_WAIT
+        |  /usr/local/bin/z2api 1 update apk "${d}{stage##*/}"
+        |  exit ${d}?
+        |fi
         |echo "${m.updateChecking}" >&2
         |Z2API_WAIT=3000
         |export Z2API_WAIT

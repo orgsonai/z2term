@@ -1592,6 +1592,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |# z2-update --check             … только сообщает, есть ли версия новее
         |# z2-update --keep              … сохраняет скачанный .apk (по умолчанию удаляется)
         |# z2-update --dir <папка>       … скачивает в эту папку вместо папки приложения
+        |# z2-update --apk <файл>        … передаёт этот .apk z2term установщику (только с той же подписью)
         |#
         |# Откуда берётся
         |#   Страница GitHub Releases z2term, тот же файл, что вы скачали бы вручную
@@ -1618,7 +1619,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |#      z2-when time:daily=03:00 run 'z2-update'   # проверка каждую ночь (всё равно спросит вас)
     """.trimMargin()
 
-    override val updateUsage: String get() = "использование: z2-update [--check] [--keep] [--dir <папка>]"
+    override val updateUsage: String get() = "использование: z2-update [--check] [--keep] [--dir <папка>] | --apk <файл>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current - последняя версия."
 

@@ -4139,6 +4139,7 @@ OS が描く)。確定は `ComposingState.onCommit` から `commitText`。⚠ `c
   - ⚠ **ダウンロードは `.part` に書いて最後に rename**。途中で切れたものが正しい名前で残ると、壊れた APK を「もうある」と誤認して入れにいく。リリースが申告するバイト数と照合する。
   - ⚠ **`z2api` の worker とは別スレッドで捌く**（`Z2ApiBridge.updateWorker`）。ブリッジの worker は 1 本なので、数十秒のダウンロードを載せると `z2-notify` も `z2-session` も止まって見える。CLI 側は `Z2API_WAIT=3000`（300 秒）まで待つ — 既定の 5 秒は「アプリが止まっているときに延々と付き合わない」ための値で、ダウンロードはその外側。
   - **落とし先と自動削除は設定に置く**（`updateDownloadDir` / `updateKeepApk`、`z2-update --dir` / `--keep`）。既定はアプリ内 + 入れ替え後に削除。
+  - **`z2-update --apk <ファイル>`（1.1.3）**: 手元の APK を `/storage/app/z2api/apk-*/z2term.apk` へ写して置き場の名前だけを渡し（z2-view と同じ）、アプリが `UpdateInstaller.checkLocalApk`（`getPackageArchiveInfo` で**同じパッケージ名・同じ署名**か。違えば理由を言って断る）→ `canInstall` → `install`（keep = true。置き場は台本が消す）。理由: アプリの uid のシェル（ssh など）からの `cmd package install-*` は、今の Android では準備でユーザー -1 扱いになり INTERACT_ACROSS_USERS_FULL で断られ、`--user 0 -i <パッケージ>` でも書き込みが Binder の EPERM になる（z2root でも同じ）。入れ替えの権限は z2term のものなので、署名を見ないとほかのアプリの APK を z2term 経由で入れる道になる。
 
 ---
 

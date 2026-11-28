@@ -1619,6 +1619,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |# z2-update --check           … 더 새로운 버전이 있는지만 알려 줍니다
         |# z2-update --keep            … 내려받은 .apk를 남깁니다 (기본값은 지웁니다)
         |# z2-update --dir <폴더>      … 앱 폴더 대신 그 폴더에 내려받습니다
+        |# z2-update --apk <파일>          … 그 z2term .apk를 설치 화면까지 넘깁니다 (같은 서명만)
         |#
         |# 어디서 오나
         |#   z2term의 GitHub Releases 페이지에서, 손으로 받을 때와 같은 파일입니다
@@ -1644,7 +1645,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#        z2-when time:daily=03:00 run 'z2-update'   # 밤마다 확인 (물어보는 것은 그대로)
     """.trimMargin()
 
-    override val updateUsage: String get() = "사용법: z2-update [--check] [--keep] [--dir <폴더>]"
+    override val updateUsage: String get() = "사용법: z2-update [--check] [--keep] [--dir <폴더>] | --apk <파일>"
 
     override fun updateUpToDate(current: String): String = "z2-update: ${current}이(가) 이미 최신 버전입니다."
 

@@ -1580,6 +1580,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |# z2-update --check             … solo dice si hay una versión más reciente
         |# z2-update --keep              … deja el .apk descargado (por omisión se borra)
         |# z2-update --dir <carpeta>     … descárgalo en esa carpeta en vez de en la de la aplicación
+        |# z2-update --apk <archivo>     … pasa ese .apk de z2term al instalador (solo con la misma firma)
         |#
         |# De dónde viene
         |#   De la página de GitHub Releases de z2term, el mismo archivo que te descargarías a mano
@@ -1606,7 +1607,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#        z2-when time:daily=03:00 run 'z2-update'   # mirar cada noche (te sigue preguntando)
     """.trimMargin()
 
-    override val updateUsage: String get() = "uso: z2-update [--check] [--keep] [--dir <carpeta>]"
+    override val updateUsage: String get() = "uso: z2-update [--check] [--keep] [--dir <carpeta>] | --apk <archivo>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current ya es la última versión."
 

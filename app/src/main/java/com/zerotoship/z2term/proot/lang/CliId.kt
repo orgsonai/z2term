@@ -1592,6 +1592,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |# z2-update --check             … hanya memberi tahu apakah ada versi lebih baru
         |# z2-update --keep              … menyimpan .apk yang diunduh (dihapus secara bawaan)
         |# z2-update --dir <folder>      … mengunduh ke folder ini alih-alih folder aplikasi
+        |# z2-update --apk <berkas>      … menyerahkan .apk z2term itu ke penginstal (hanya tanda tangan yang sama)
         |#
         |# Asalnya
         |#   Halaman GitHub Releases z2term, file yang sama yang akan Anda unduh secara manual
@@ -1618,7 +1619,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#      z2-when time:daily=03:00 run 'z2-update'   # memeriksa setiap malam (tetap bertanya kepada Anda)
     """.trimMargin()
 
-    override val updateUsage: String get() = "penggunaan: z2-update [--check] [--keep] [--dir <folder>]"
+    override val updateUsage: String get() = "penggunaan: z2-update [--check] [--keep] [--dir <folder>] | --apk <berkas>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current adalah versi terbaru."
 

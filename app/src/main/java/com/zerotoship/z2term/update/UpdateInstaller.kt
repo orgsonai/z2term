@@ -157,6 +157,29 @@ object UpdateInstaller {
      * @param keepApk 入れ終わっても APK を残すか (残さないなら [UpdateStatusReceiver] が消す)
      * @return PackageInstaller のセッション番号 (ログ用)
      */
+    /**
+     * 手元の APK (`z2-update --apk`・1.1.3) が**自分と同じパッケージ・同じ署名**か確かめ、その版名を返す。
+     * 違えば理由を載せた [IllegalArgumentException]。
+     *
+     * ⚠ 入れ替えの権限 (REQUEST_INSTALL_PACKAGES) は z2term が持つものなので、ここを通さないと
+     * 端末の中から**ほかのアプリ**の APK を z2term 経由で入れる道になる。署名は入れ替えのときに
+     * OS も見るが、断られる前に理由を言えるよう先に見る。
+     */
+    fun checkLocalApk(context: Context, apk: File): String {
+        require(apk.isFile && apk.length() > 0) { "no file" }
+        val pm = context.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val info = pm.getPackageArchiveInfo(apk.absolutePath, flags)
+            ?: throw IllegalArgumentException("not an Android package (broken or not an .apk)")
+        require(info.packageName == context.packageName) { "it is ${info.packageName}, not ${context.packageName}" }
+        val mine = pm.getPackageInfo(context.packageName, flags).signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }
+        val theirs = info.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }
+        require(!theirs.isNullOrEmpty()) { "its signature cannot be read" }
+        require(mine != null && mine.toSet() == theirs.toSet()) { "it is signed with a different key than the installed z2term" }
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        return "${info.versionName ?: "?"} ($code)"
+    }
+
     fun install(context: Context, apk: File, keepApk: Boolean): Int {
         require(apk.isFile && apk.length() > 0) { "no apk: ${apk.absolutePath}" }
         val pi = context.packageManager.packageInstaller

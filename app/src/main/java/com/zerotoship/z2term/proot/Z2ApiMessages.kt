@@ -1620,6 +1620,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# z2-update --check             … only say whether there is a newer version
         |# z2-update --keep              … leave the downloaded .apk behind (it is deleted by default)
         |# z2-update --dir <folder>      … download into that folder instead of the app's own
+        |# z2-update --apk <file>        … hand that z2term .apk to the installer (same signature only)
         |#
         |# Where it comes from
         |#   The GitHub Releases page of z2term, the same file you would download by hand
@@ -1644,12 +1645,14 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# e.g. z2-update --check
         |#      z2-update --dir /sdcard/Download --keep
         |#      z2-when time:daily=03:00 run 'z2-update'   # look every night (still asks you)
+        |#      z2-update --apk /sdcard/Download/z2term-1.1.2.apk   # a build you copied over yourself
     """.trimMargin(),
         ja = """
         |# z2-update                     … 新版を確認して落とし、入れ替えの確認画面まで出す
         |# z2-update --check             … 新しい版があるかどうかだけ言う
         |# z2-update --keep              … 落とした .apk を残す (既定は入れ終わったら消す)
         |# z2-update --dir <フォルダ>    … アプリ内ではなくそのフォルダへ落とす
+        |# z2-update --apk <ファイル>    … 手元の z2term の .apk を入れ替えの確認画面まで出す (同じ署名だけ)
         |#
         |# どこから来るか
         |#   z2term の GitHub Releases (手で落とすときと同じ z2term-<版>.apk・公開鍵で署名済み)。
@@ -1672,12 +1675,13 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# 例: z2-update --check
         |#     z2-update --dir /sdcard/Download --keep
         |#     z2-when time:daily=03:00 run 'z2-update'   # 毎晩見に行く (確認画面は出ます)
+        |#     z2-update --apk /sdcard/Download/z2term-1.1.2.apk   # 自分で写してきた版を入れる
     """.trimMargin()
     )
 
     open val updateUsage: String get() = t(
-            en = "usage: z2-update [--check] [--keep] [--dir <folder>]",
-            ja = "usage: z2-update [--check] [--keep] [--dir <フォルダ>]"
+            en = "usage: z2-update [--check] [--keep] [--dir <folder>] | --apk <file>",
+            ja = "usage: z2-update [--check] [--keep] [--dir <フォルダ>] | --apk <ファイル>"
         )
 
     /** 最新だった。⚠ **版名を必ず出す** (「最新です」だけだと何と比べたのか分からない)。 */
@@ -1727,6 +1731,21 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     open val updateManagedByStore: String get() = t(
         en = "z2-update: this build was installed from a store (F-Droid / Play). Update it there.",
         ja = "z2-update: この版は配布元 (F-Droid / Play) から入っています。更新はそちらから行ってください。"
+    )
+
+    /** --apk のファイルが無い・読めない (後ろにパスが付く)。 */
+    open val updateApkUnreadable: String get() = t(en = "z2-update: cannot read", ja = "z2-update: 読めません:")
+
+    /** --apk を断った。⚠ **何が違ったか**を書く (パッケージ名・署名・壊れている)。 */
+    open fun updateApkRejected(reason: String): String = t(
+        en = "z2-update: refusing that .apk: $reason",
+        ja = "z2-update: その .apk は入れません: $reason"
+    )
+
+    /** --apk で確認画面を出した。⚠ 入れる版を必ず出す (どれを渡したか分かるように)。 */
+    open fun updateApkHanded(current: String, version: String): String = t(
+        en = "z2-update: $current -> $version (from the file). The install screen is up on the device — approve it to finish.",
+        ja = "z2-update: $current → $version (ファイルから)。端末にインストール画面を出しました。承認すると入れ替わります。"
     )
 
     /** 通信・保存・入れ替えのどこかで失敗した。 */

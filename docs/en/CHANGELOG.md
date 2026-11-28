@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.3 (versionCode 1041)**: `z2-update --apk <file>` now takes a z2term APK you already have to the install screen (only one with the same signature as the installed z2term), since installing with `cmd package` from ssh and the like is refused on current Android
+
 **1.1.2 (versionCode 1040)**: Fixed `curl`, `pacman -Syu` and similar programs sometimes crashing with "Segmentation fault" on z2k. It happened in programs that resolve names in several threads at once. Also fixed other threads occasionally getting the wrong hostname at the moment a container switched its name
 
 **1.1.1 (versionCode 1039)**: Three container fixes in z2k. A container's first process could be stopped from outside with tkill or tgkill; that is now handled as on real Linux. A child forked by a thread that entered a namespace now runs in that namespace too. Tables of namespaces no longer in use are no longer kept in memory after running many containers

@@ -1563,6 +1563,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |# z2-update --check             … 只說有沒有更新的版本
         |# z2-update --keep              … 保留下載的 .apk (預設裝完就刪)
         |# z2-update --dir <資料夾>      … 下載到那個資料夾，而不是應用程式內部
+        |# z2-update --apk <檔案>          … 把那個 z2term 的 .apk 交給安裝程式 (僅限相同簽章)
         |#
         |# 從哪裡來
         |#   z2term 的 GitHub Releases (和你手動下載的是同一個 z2term-<版本>.apk，用發布金鑰簽名)。
@@ -1585,7 +1586,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |#     z2-when time:daily=03:00 run 'z2-update'   # 每晚看一次 (確認介面還是會出現)
     """.trimMargin()
 
-    override val updateUsage: String get() = "usage: z2-update [--check] [--keep] [--dir <資料夾>]"
+    override val updateUsage: String get() = "usage: z2-update [--check] [--keep] [--dir <資料夾>] | --apk <檔案>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current 已經是最新的了。"
 

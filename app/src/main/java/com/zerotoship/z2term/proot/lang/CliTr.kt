@@ -1592,6 +1592,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |# z2-update --check             … yalnızca daha yeni bir sürüm olup olmadığını söyler
         |# z2-update --keep              … indirilen .apk’yi saklar (varsayılan olarak silinir)
         |# z2-update --dir <klasör>      … uygulamanın klasörü yerine bu klasöre indirir
+        |# z2-update --apk <dosya>       … o z2term .apk dosyasını yükleyiciye verir (yalnızca aynı imza)
         |#
         |# Nereden gelir
         |#   z2term’ün GitHub Releases sayfası, elle indireceğiniz dosyanın aynısı
@@ -1618,7 +1619,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#      z2-when time:daily=03:00 run 'z2-update'   # her gece denetle (yine de size sorar)
     """.trimMargin()
 
-    override val updateUsage: String get() = "kullanım: z2-update [--check] [--keep] [--dir <klasör>]"
+    override val updateUsage: String get() = "kullanım: z2-update [--check] [--keep] [--dir <klasör>] | --apk <dosya>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current en son sürüm."
 

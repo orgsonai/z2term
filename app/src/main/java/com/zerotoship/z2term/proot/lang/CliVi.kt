@@ -1592,6 +1592,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |# z2-update --check             … chỉ cho biết có phiên bản mới hơn không
         |# z2-update --keep              … giữ .apk đã tải (mặc định bị xóa)
         |# z2-update --dir <thư mục>     … tải vào thư mục này thay cho thư mục của ứng dụng
+        |# z2-update --apk <tệp>         … đưa tệp .apk z2term đó cho trình cài đặt (chỉ cùng chữ ký)
         |#
         |# Lấy từ đâu
         |#   Trang GitHub Releases của z2term, cùng tệp bạn sẽ tải bằng tay
@@ -1618,7 +1619,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#      z2-when time:daily=03:00 run 'z2-update'   # kiểm tra mỗi đêm (vẫn hỏi bạn)
     """.trimMargin()
 
-    override val updateUsage: String get() = "cách dùng: z2-update [--check] [--keep] [--dir <thư mục>]"
+    override val updateUsage: String get() = "cách dùng: z2-update [--check] [--keep] [--dir <thư mục>] | --apk <tệp>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current là phiên bản mới nhất."
 

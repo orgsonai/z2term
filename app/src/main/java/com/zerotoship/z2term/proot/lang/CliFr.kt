@@ -1593,6 +1593,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |# z2-update --check             … dit seulement s’il y a une version plus récente
         |# z2-update --keep              … garde le .apk téléchargé (supprimé par défaut)
         |# z2-update --dir <dossier>     … télécharge dans ce dossier plutôt que dans celui de l’appli
+        |# z2-update --apk <fichier>     … confie ce .apk de z2term à l’installateur (même signature uniquement)
         |#
         |# D’où cela vient
         |#   La page GitHub Releases de z2term, le même fichier que vous téléchargeriez à la main
@@ -1619,7 +1620,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#      z2-when time:daily=03:00 run 'z2-update'   # regarder chaque nuit (il vous demande quand même)
     """.trimMargin()
 
-    override val updateUsage: String get() = "utilisation : z2-update [--check] [--keep] [--dir <dossier>]"
+    override val updateUsage: String get() = "utilisation : z2-update [--check] [--keep] [--dir <dossier>] | --apk <fichier>"
 
     override fun updateUpToDate(current: String): String = "z2-update : $current est la dernière version."
 

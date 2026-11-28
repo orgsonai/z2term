@@ -1563,6 +1563,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |# z2-update --check             … 只说有没有更新的版本
         |# z2-update --keep              … 保留下载的 .apk (默认装完就删)
         |# z2-update --dir <文件夹>      … 下载到那个文件夹，而不是应用内部
+        |# z2-update --apk <文件>          … 把那个 z2term 的 .apk 交给安装程序 (仅限相同签名)
         |#
         |# 从哪里来
         |#   z2term 的 GitHub Releases (和你手动下载的是同一个 z2term-<版本>.apk，用发布密钥签名)。
@@ -1585,7 +1586,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |#     z2-when time:daily=03:00 run 'z2-update'   # 每晚看一次 (确认界面还是会出现)
     """.trimMargin()
 
-    override val updateUsage: String get() = "usage: z2-update [--check] [--keep] [--dir <文件夹>]"
+    override val updateUsage: String get() = "usage: z2-update [--check] [--keep] [--dir <文件夹>] | --apk <文件>"
 
     override fun updateUpToDate(current: String): String = "z2-update: $current 已经是最新的了。"
 
