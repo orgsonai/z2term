@@ -32,15 +32,43 @@ struct z2p_ctx {
 // 主スレッドでないスレッドが chroot したら、そのスレッドだけの写し (g_z2pov) を作って付け替える (1.0.314)。g_z2p はマクロで、
 // そのスレッドの写しかプロセスの表を返す (写しがあるときだけ gettid で探す)。Docker の BuildKit は qemu の確かめで、
 // スレッドで unshare(CLONE_FS)・chroot する (プロセスごと付け替わって /proc が見えなくなり dockerd が起動できなかった)
+// プロセスの表は指し替え式 (1.0.324): 今の表は g_z2p_pub が指す。同じ mount の名前空間のほかのプロセスが書き換えた表を写し直す
+// とき (mnt_pull) と、自分で mount するとき (mnt_begin〜mnt_end) は、使っていない置き場 (8 個の輪番) に作ってから指し替える。
+// mount するスレッドは、その間だけ自分の置き場を見る (g_z2p_wtid)。1.0.323 までは今の表へそのまま memcpy・書き換えをしていて、
+// 同じプロセスの別のスレッドが半端な表 (長さとパスの合わないバインド) を読んで落ちた (Docker の shim が SIGSEGV)
 static struct z2p_ctx g_z2p_p;
+#define Z2P_SNAP 8
+static struct z2p_ctx *g_z2p_snap[Z2P_SNAP];  // [0] は g_z2p_p。ほかは要るときに mmap (返さない)
+static struct z2p_ctx *g_z2p_pub = &g_z2p_p;
+static unsigned g_z2p_snap_i;
+static int g_z2p_wtid;                        // mount の途中のスレッド (0 = 無し)。mount の表のロックを持っている
+static struct z2p_ctx *g_z2p_wbuf;
+static struct z2p_ctx *z2p_pub(void) { return __atomic_load_n(&g_z2p_pub, __ATOMIC_ACQUIRE); }
+// 今の表でない置き場を 1 つ (mount の表のロックを持って呼ぶ)。作れなければ 0
+static struct z2p_ctx *z2p_spare(void) {
+    if (!g_z2p_snap[0]) g_z2p_snap[0] = &g_z2p_p;
+    struct z2p_ctx *cur = z2p_pub();
+    for (int t = 0; t < Z2P_SNAP; t++) {
+        unsigned k = (++g_z2p_snap_i) % Z2P_SNAP;
+        if (!g_z2p_snap[k]) {
+            long a = z2_raw_svc(SYS_mmap, 0, sizeof(struct z2p_ctx), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            if (a < 0 && a > -4096) continue;
+            g_z2p_snap[k] = (struct z2p_ctx *)a;
+        }
+        if (g_z2p_snap[k] != cur) return g_z2p_snap[k];
+    }
+    return 0;
+}
 #define Z2P_OV_MAX 8
 static struct { int tid, fsp; struct z2p_ctx *c; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
 static int g_z2pov_n;  // c を持つ組の数
 static struct z2p_ctx *z2p_cur(void) {
-    if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return &g_z2p_p;
+    int w = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE), n = __atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE);
+    if (!w && !n) return z2p_pub();
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    for (int i = 0; i < Z2P_OV_MAX; i++) if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return g_z2pov[i].c;
-    return &g_z2p_p;
+    if (w == tid) return g_z2p_wbuf;
+    for (int i = 0; n && i < Z2P_OV_MAX; i++) if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return g_z2pov[i].c;
+    return z2p_pub();
 }
 #define g_z2p (*z2p_cur())
 

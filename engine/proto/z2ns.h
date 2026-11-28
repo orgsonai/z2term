@@ -377,8 +377,10 @@ static int mnt_shared_on(void) { return g_mnt_sh && !g_mnt_private && !fs_thread
 static int mnt_is_private(void) { return g_mnt_private; }
 static void mnt_lock(void) { ns_lock(&g_mnt_sh->lock); }
 static void mnt_unlock(void) { ns_unlock(&g_mnt_sh->lock); }
-static void mnt_pull(void) {  // ロックを持って呼ぶ
-    memcpy(&g_z2p, &g_mnt_sh->t, sizeof(g_z2p));
+static void mnt_pull(void) {  // ロックを持って呼ぶ。使っていない置き場へ写してから指し替える (z2path.h の g_z2p_pub)
+    struct z2p_ctx *s = z2p_spare();
+    if (s) { memcpy(s, &g_mnt_sh->t, sizeof(*s)); __atomic_store_n(&g_z2p_pub, s, __ATOMIC_RELEASE); }
+    else memcpy(z2p_pub(), &g_mnt_sh->t, sizeof(struct z2p_ctx));  // 置き場を作れない: 今までどおり
     g_mnt_gen = g_mnt_sh->gen;
 }
 // 処理役の入り口: 同じ名前空間のほかのプロセスが表を書き換えていたら写し直す
@@ -386,13 +388,34 @@ static void mnt_sync(void) {
     if (!mnt_shared_on() || __atomic_load_n(&g_mnt_sh->gen, __ATOMIC_ACQUIRE) == g_mnt_gen) return;
     mnt_lock(); mnt_pull(); mnt_unlock();
 }
-static void mnt_begin(void) { if (mnt_shared_on()) { mnt_lock(); mnt_pull(); } }
-static void mnt_end(int changed) {
+// mount の間: 共有の表を使っていない置き場へ写し、このスレッドだけがそこを見て書き換える。終わったら共有の表へ出してから指し替える
+static int g_mnt_began;  // mnt_begin で共有の表のロックを取ったスレッド (mnt_end が対で外す。ロックの中でだけ変わる)
+static void mnt_begin(void) {
     if (!mnt_shared_on()) return;
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    mnt_lock();
+    struct z2p_ctx *s = z2p_spare();
+    if (s) {
+        memcpy(s, &g_mnt_sh->t, sizeof(*s));
+        g_z2p_wbuf = s;
+        __atomic_store_n(&g_z2p_wtid, tid, __ATOMIC_RELEASE);
+    } else mnt_pull();
+    g_mnt_gen = g_mnt_sh->gen;
+    __atomic_store_n(&g_mnt_began, tid, __ATOMIC_RELEASE);
+}
+static void mnt_end(int changed) {
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    if (!g_mnt_sh || __atomic_load_n(&g_mnt_began, __ATOMIC_ACQUIRE) != tid) return;
+    __atomic_store_n(&g_mnt_began, 0, __ATOMIC_RELEASE);
+    struct z2p_ctx *s = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE) ? g_z2p_wbuf : 0;
     if (changed) {
-        memcpy(&g_mnt_sh->t, &g_z2p, sizeof(g_z2p));
+        memcpy(&g_mnt_sh->t, s ? s : z2p_pub(), sizeof(struct z2p_ctx));
         g_mnt_gen = g_mnt_sh->gen + 1;
         __atomic_store_n(&g_mnt_sh->gen, g_mnt_gen, __ATOMIC_RELEASE);
+    }
+    if (s) {  // 書き換えなくても共有の表の新しい写し
+        __atomic_store_n(&g_z2p_pub, s, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_z2p_wtid, 0, __ATOMIC_RELEASE);
     }
     mnt_unlock();
 }

@@ -598,7 +598,7 @@ static int fs_thread_private(void) {
     if (g_z2pov[i].c) return 1;
     long a = z2_raw_svc(SYS_mmap, 0, sizeof(struct z2p_ctx), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (a < 0 && a > -4096) return 0;
-    memcpy((void *)a, &g_z2p_p, sizeof(struct z2p_ctx));
+    memcpy((void *)a, z2p_pub(), sizeof(struct z2p_ctx));  // プロセスの今の表 (z2path.h の指し替え)
     g_z2pov[i].c = (struct z2p_ctx *)a;
     __atomic_add_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
     return 1;
