@@ -1048,6 +1048,7 @@ static int pid_sig_caught(long real, int sig) {  // /proc/<real>/status の SigC
 // kill(real, sig) を届けないなら 1
 static int pid_init_sig_drop(long real, int sig) {
     if (sig <= 0 || sig > 64 || real <= 1) return 0;
+    if (real == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) && (!g_pid.t || pid_v_of((int)real) != 1)) return 0;  // 自分宛て (Go の SIGURG など) で自分が init でない: /proc を読まずに通す
     unsigned long ino = 0;
     if (!pid_is_ns_init(real, &ino)) return 0;
     int inside = g_pid.t && g_pid.ino == ino;
@@ -1526,6 +1527,8 @@ static int pid_handle(long nr, unsigned long long *r) {
         if (p <= 0) return 0;
         long q = pid_r_of(p);
         if (q < 0) { r[0] = (unsigned long long)q; return 1; }
+        // tkill・rt_sigqueueinfo: 名前空間の init の守り (1.0.331。表にはプロセスの番号だけなので、主スレッドでないスレッド宛ての tkill は守らない = 本物と同じくそのスレッドにも効くのはプロセスの守りなので ⚠)
+        if ((nr == 130 || nr == 138) && pid_init_sig_drop(q, (int)r[1])) { r[0] = 0; return 1; }
         r[0] = (unsigned long long)q;
         return 0;
     }
@@ -1537,6 +1540,7 @@ static int pid_handle(long nr, unsigned long long *r) {
             if (tid == tg) tid = q;  // 主スレッド
             else { long t2 = pid_r_of(tid); if (t2 > 0) tid = t2; }  // 見せる pid でなければ本物のスレッドの番号のまま
         }
+        if (q > 0 && pid_init_sig_drop(q, (int)r[2])) { r[0] = 0; return 1; }  // 名前空間の init の守り (どのスレッド宛てでもプロセスに効く・1.0.331)
         r[0] = (unsigned long long)q; r[1] = (unsigned long long)tid;
         return 0;
     }

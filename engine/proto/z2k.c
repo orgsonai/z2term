@@ -3699,6 +3699,11 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)cred_set(nr, r); return;
         case 90: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
         case 91: r[0] = (unsigned long long)cap_set(r); return;  // capset
+        case 138: {  // rt_sigqueueinfo(tgid, sig, info): 名前空間の init の守り (1.0.331)
+            if ((long)(int)r[0] > 1 && pid_init_sig_drop((long)(int)r[0], (int)r[1])) { r[0] = 0; return; }
+            r[0] = (unsigned long long)z2trap_fwd6(nr, r);
+            return;
+        }
         case 424: {  // pidfd_send_signal(pidfd, sig, info, flags): 名前空間の init の守り (crun の kill はこちら・1.0.329)
             long tp = pidfd_target((long)(int)r[0]);
             if (tp > 1 && !r[2] && pid_init_sig_drop(tp, (int)r[1])) { r[0] = 0; return; }
@@ -3915,7 +3920,7 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
                                   SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
-                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg, 424 /* pidfd_send_signal */ };
+                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg, 424 /* pidfd_send_signal */, 138 /* rt_sigqueueinfo */ };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
