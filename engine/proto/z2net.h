@@ -804,6 +804,61 @@ static int vn_setroute(const struct z2_nlmsghdr *q, int del) {
     return -105;
 }
 
+static int vn_pfx_has(const uint8_t *net, int plen, const uint8_t *x) {  // x が net/plen に入る
+    for (int b = 0; b < plen; b++) if (((net[b / 8] ^ x[b / 8]) >> (7 - b % 8)) & 1) return 0;
+    return 1;
+}
+// 1 つの行き先の経路を引く (本物の fib_lookup と同じく、自分のアドレス・lo の範囲は local、ほかはいちばん長く一致する経路)。0 か負の errno
+static int vn_route_get(const struct z2_nlmsghdr *q, struct vn_rt *out) {
+    const unsigned char *p = (const unsigned char *)q + 16, *v;
+    int fam = p[0], bl = vn_addr_bytes(fam);
+    if (fam != 2 && fam != 10) return -97;
+    unsigned long vl;
+    uint8_t dst[16] = { 0 };
+    if ((v = vn_attr(p + 12, q->len - 28, 1 /* RTA_DST */, &vl)) && (int)vl == bl) memcpy(dst, v, bl);
+    memset(out, 0, sizeof(*out));
+    out->family = (uint8_t)fam; out->dst_len = (uint8_t)(bl * 8); memcpy(out->dst, dst, bl);
+    out->table = 254; out->proto = 0; out->scope = 0; out->type = 1;
+    int best = -1, bprio = 0;
+    const struct vn_addr *srcA = 0;
+    for (int k = 0; k < VN_MAXADDR; k++) {  // 自分のアドレス・lo の範囲 (local)
+        const struct vn_addr *a = &g_net->addrs[k];
+        if (!a->used || a->family != fam) continue;
+        const struct vn_if *f = vn_if_by_idx(a->ifidx);
+        if (!f || !(f->flags & 1)) continue;
+        if (!memcmp(a->addr, dst, bl) || (f->type == 772 && fam == 2 && vn_pfx_has(a->addr, a->plen, dst))) {
+            const struct vn_if *lo = 0;
+            for (int j = 0; j < VN_MAXIF; j++) if (g_net->ifs[j].used && g_net->ifs[j].type == 772) { lo = &g_net->ifs[j]; break; }
+            out->table = 255; out->type = 2 /* local */; out->scope = 254 /* host */; out->oif = lo ? lo->idx : a->ifidx;
+            out->has_src = 1; memcpy(out->src, dst, bl);
+            return 0;
+        }
+    }
+    for (int k = 0; k < VN_MAXADDR; k++) {  // 繋がっている範囲 (proto kernel の経路)
+        const struct vn_addr *a = &g_net->addrs[k];
+        if (!a->used || a->family != fam || (int)a->plen <= best) continue;
+        const struct vn_if *f = vn_if_by_idx(a->ifidx);
+        if (!f || f->type == 772 || !vn_running(f) || !vn_pfx_has(a->addr, a->plen, dst)) continue;
+        best = a->plen; out->oif = a->ifidx; out->has_gw = 0; srcA = a; bprio = 0;
+    }
+    for (int k = 0; k < VN_MAXRT; k++) {  // 足した経路 (main)
+        const struct vn_rt *r = &g_net->rts[k];
+        if (!r->used || r->family != fam || r->table != 254 || r->type != 1 || r->dst_len < best) continue;
+        const struct vn_if *f = r->oif ? vn_if_by_idx(r->oif) : 0;
+        if (!f || !vn_running(f) || !vn_pfx_has(r->dst, r->dst_len, dst)) continue;
+        if (r->dst_len == best && r->prio >= (uint32_t)bprio && best >= 0) continue;
+        best = r->dst_len; bprio = (int)r->prio; out->oif = r->oif;
+        out->has_gw = r->has_gw; memcpy(out->gw, r->gw, bl);
+        out->has_src = r->has_src; memcpy(out->src, r->src, bl); srcA = 0;
+    }
+    if (best < 0) return -101 /* ENETUNREACH */;
+    if (!out->has_src) {  // 出口のアドレスを src に
+        if (!srcA) for (int k = 0; k < VN_MAXADDR && !srcA; k++) if (g_net->addrs[k].used && g_net->addrs[k].family == fam && g_net->addrs[k].ifidx == out->oif) srcA = &g_net->addrs[k];
+        if (srcA) { out->has_src = 1; memcpy(out->src, srcA->addr, bl); }
+    }
+    return 0;
+}
+
 // リンクを足した・変えたら、同じ名前空間でリンクの知らせ (RTMGRP_LINK) を購読しているソケットへ RTM_NEWLINK を流す
 // (本物は rtmsg_ifinfo)。⚠ 同じプロセスのソケットだけ (Docker は veth を UP にしてから、知らせで UP を待つ)
 static void vn_link_notify(const struct z2_nlmsghdr *q) {
@@ -876,8 +931,18 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
     }
     case 24: e = vn_setroute(q, 0); break;          // RTM_NEWROUTE
     case 25: e = vn_setroute(q, 1); break;          // RTM_DELROUTE
-    case 26: {  // RTM_GETROUTE (一覧。1 つの行き先を引く形は ⚠ まだ: 一覧で答える)
+    case 26: {  // RTM_GETROUTE (一覧・1 つの行き先を引く形 (ip route get・Go の RouteGet))
         int fam = q->len >= 17 ? ((const unsigned char *)q)[16] : 0;
+        if (!(q->flags & 0x300) && q->len >= 28) {
+            struct vn_rt r;
+            e = vn_route_get(q, &r);
+            if (e) break;
+            unsigned long n = vn_rt_msg(g_nl_out, &r, 0, q->seq, pid);
+            nl_put(i, g_nl_out, n);
+            if (q->flags & 4) nl_error(i, q, 0);
+            net_unlock();
+            return 1;
+        }
         struct vn_out w = { i, 0 };
         vn_dump_routes(&w, fam, q->seq, pid);
         vn_flush(&w);
