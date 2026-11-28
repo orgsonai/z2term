@@ -479,7 +479,11 @@ static int rob_rd(unsigned long a, unsigned long *v) {  // 壊れた番地でも
     if (n == -ENOSYS || n == -EPERM || n == -EACCES) { *v = *(volatile unsigned long *)a; return 1; }  // 使えない端末
     return 0;
 }
-static void rob_death(unsigned long ua, int tid) {  // カーネルの handle_futex_death と同じ (PI でないもの)
+static void rob_death_pi(unsigned long ua, int tid, int pi);
+static void rob_death(unsigned long ua, int tid) { rob_death_pi(ua, tid, 0); }
+// カーネルの handle_futex_death と同じ。PI (1.0.333) も持ち主の TID を消して OWNER_DIED を立てる (起こすのは PI でないものだけ。
+// 次の FUTEX_LOCK_PI が TID 0 + OWNER_DIED を見て取り、glibc は EOWNERDEAD を返す)
+static void rob_death_pi(unsigned long ua, int tid, int pi) {
     unsigned long w;
     if (ua & 3 || !rob_rd(ua & ~7ul, &w)) return;
     uint32_t *u = (uint32_t *)ua;
@@ -488,7 +492,7 @@ static void rob_death(unsigned long ua, int tid) {  // カーネルの handle_fu
         if ((v & 0x3fffffffu) != (uint32_t)tid) return;
         uint32_t nv = (v & 0x80000000u /* FUTEX_WAITERS */) | 0x40000000u /* FUTEX_OWNER_DIED */;
         if (__atomic_compare_exchange_n(u, &v, nv, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) {
-            if (v & 0x80000000u) z2_raw_svc(98 /* futex */, ua, 1 /* FUTEX_WAKE (共有) */, 1, 0, 0, 0);
+            if (!pi && (v & 0x80000000u)) z2_raw_svc(98 /* futex */, ua, 1 /* FUTEX_WAKE (共有) */, 1, 0, 0, 0);
             return;
         }
     }
@@ -499,10 +503,10 @@ static void rob_walk(unsigned long head, int tid) {
     for (int lim = 0; lim < 2048 && e && e != head; lim++) {  // ROBUST_LIST_LIMIT
         unsigned long nx;
         if (!rob_rd(e & ~1ul, &nx)) break;
-        if (!(e & 1) && e != pend) rob_death((e & ~1ul) + off, tid);  // 下位 1 ビットは PI (⚠ PI はまだ)
+        if ((e & ~1ul) != (pend & ~1ul)) rob_death_pi((e & ~1ul) + off, tid, (int)(e & 1));  // 下位 1 ビットは PI
         e = nx;
     }
-    if (pend && !(pend & 1)) rob_death((pend & ~1ul) + off, tid);
+    if (pend) rob_death_pi((pend & ~1ul) + off, tid, (int)(pend & 1));
 }
 // プロセスが終わる・exec する: このプロセスのスレッドの分を全部
 static void rob_exit_all(void) {
@@ -547,6 +551,21 @@ static int rob_fix_dead(unsigned long ua) {
 static int rob_futex_wait(unsigned long long *r) {
     unsigned op = (unsigned)r[1];
     unsigned long ua = (unsigned long)r[0], w;
+    // 共有の PI の lock (LOCK_PI 6・TRYLOCK_PI 8・LOCK_PI2 13・+CLOCK_REALTIME 269。1.0.333): 持ち主が SIGKILL などで居なくなると
+    // カーネルは ESRCH を返す (本物は robust list の片付けで OWNER_DIED が立っているので起きない。glibc は assert で落ちる)。
+    // 持ち主が居ない (ゾンビも) なら片付けて取り直す
+    if (op == 6 || op == 8 || op == 13 || op == 269) {
+        long e = z2trap_fwd6(98, r);
+        for (int t = 0; e == -ESRCH && t < 4 && ua && !(ua & 3); t++) {
+            uint32_t v = __atomic_load_n((uint32_t *)ua, __ATOMIC_RELAXED);
+            int tid = (int)(v & 0x3fffffffu);
+            if (!tid || (v & 0x40000000u) || !rob_owner_gone(tid)) break;
+            rob_death_pi(ua, tid, 1);
+            e = z2trap_fwd6(98, r);
+        }
+        r[0] = (unsigned long long)e;
+        return 1;
+    }
     if ((op != 0 && op != 9 && op != 265) || !ua || (ua & 3) || !rob_rd(ua & ~7ul, &w)) return 0;  // 番地が壊れていれば本物が EFAULT
     if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
     if (op != 0 || r[3]) return 0;
@@ -4052,8 +4071,9 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
-                                                  { 98 /* futex */, 1, 0, 0 }, { 98, 1, 9, 0 }, { 98, 1, 265, 0 } };
-    if (z2trap_install_argeq(nofile, 6, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
+                                                  { 98 /* futex */, 1, 0, 0 }, { 98, 1, 9, 0 }, { 98, 1, 265, 0 },
+                                                  { 98, 1, 6, 0 }, { 98, 1, 8, 0 }, { 98, 1, 13, 0 }, { 98, 1, 269, 0 } };  // 共有の PI の lock (§robust・1.0.333)
+    if (z2trap_install_argeq(nofile, 10, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // ほかの上限を上げる prlimit64 (新しい値を渡したとき。rlimit_raise)。glibc の setrlimit も prlimit64
         static const int setlim[] = { SYS_prlimit64 };
         if (z2trap_install_nonnull(setlim, 1, 2, Z2K_TAG) != 0) die("prlimit のフィルタを入れられない", 0, 0);
