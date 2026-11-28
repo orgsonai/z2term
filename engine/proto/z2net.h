@@ -78,12 +78,18 @@ _Static_assert(sizeof(struct net_ns) <= VN_MAP, "net の表が大きすぎる");
 static struct net_ns *g_net_p;        // 0 = 最初の (Android の) 名前空間
 static unsigned long g_net_ino_p;
 #define NS_THR_MAX 8
-static struct { int tid; long fd; struct net_ns *net; unsigned long ino; } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
-static int g_nsov_n, g_nsthr_lock;
+// tp: そのスレッドの TLS (tpidr_el0)。fork の子で、fork を呼んだスレッドの組を見分ける (下の vnet_fork_fix)
+static struct { int tid; long fd; struct net_ns *net; unsigned long ino; unsigned long tp; } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
+static int g_nsov_n, g_nsthr_lock, g_nsov_pid;  // g_nsov_pid: 組を作ったプロセス (fork の子では違う)
+static inline unsigned long vnet_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
+static int vm_shared_with_parent(void);
+static int vnet_fork_fix(int pid, int tid);
 static int vnet_ov(void) {  // このスレッドの組の番号 (無ければ -1)
     if (!__atomic_load_n(&g_nsov_n, __ATOMIC_ACQUIRE)) return -1;
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     for (int i = 0; i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    int pid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    if (pid != __atomic_load_n(&g_nsov_pid, __ATOMIC_ACQUIRE) && tid == pid) return vnet_fork_fix(pid, tid);
     return -1;
 }
 static struct net_ns **vnet_netp(void) { int i = vnet_ov(); return i < 0 ? &g_net_p : &g_nsov[i].net; }
@@ -254,12 +260,49 @@ static void netns_thread_note(void) {
         if (a < 0 && a > -4096) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); ns_unlock(&g_nsthr_lock); return; }
         n = (struct net_ns *)a;
     }
-    g_nsov[fi].fd = fd; g_nsov[fi].net = n; g_nsov[fi].ino = g_net_ino_p;
+    g_nsov[fi].fd = fd; g_nsov[fi].net = n; g_nsov[fi].ino = g_net_ino_p; g_nsov[fi].tp = vnet_tp();
+    __atomic_store_n(&g_nsov_pid, (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), __ATOMIC_RELEASE);
     __atomic_store_n(&g_nsov[fi].tid, (int)tid, __ATOMIC_RELEASE);
     __atomic_add_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
     ns_unlock(&g_nsthr_lock);
     static const int nrs[] = { 93 /* exit */ };
     z2trap_install_filter(nrs, 1, Z2K_TAG);  // このスレッドだけ (フィルタはスレッドごと)
+}
+// fork の子 (1.1.1): 組は親のスレッドのもの (番号が親のスレッド)。本物では子は fork を呼んだスレッドの名前空間を受け継ぎ、子の
+// スレッドはみなそこから生まれるので、その組をプロセスの名前空間 (g_net_p・fd 957) にして、組を全部消す。fork を呼んだスレッドは子の
+// 主スレッドになり TLS (tpidr_el0) もそのままなので、主スレッドから呼ばれたときに tp で見分ける (1.0.330〜1.1.0 は組が見つからず、
+// 子はプロセスの名前空間に戻った)。tp が 0 か同じ tp の組が 2 つ以上なら分からないのでプロセスのまま。vfork の子 (親とメモリを共有)
+// は親の表なので触らない (netns_carry_out が vfork を呼んだスレッドの組を探す)。前のプロセスの名前空間の写しは外さない (§1.0.337 と同じく、
+// 読んでいる途中のスレッドがあり得る。fork の子ごとに 1 つ)
+static int vnet_fork_fix(int pid, int tid) {
+    (void)tid;
+    if (vm_shared_with_parent()) return -1;
+    ns_lock(&g_nsthr_lock);
+    if (__atomic_load_n(&g_nsov_pid, __ATOMIC_ACQUIRE) == pid) { ns_unlock(&g_nsthr_lock); return -1; }
+    unsigned long tp = vnet_tp();
+    int hit = -1, many = 0;
+    for (int i = 0; tp && i < NS_THR_MAX; i++)
+        if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) && g_nsov[i].tp == tp) { if (hit >= 0) many = 1; hit = i; }
+    if (many) hit = -1;
+    if (hit >= 0) {
+        if (g_nsov[hit].net) {
+            if (z2_raw_svc(SYS_dup3, g_nsov[hit].fd, NS_NET_FD_P, 0, 0, 0, 0) >= 0) { g_net_p = g_nsov[hit].net; g_net_ino_p = g_nsov[hit].ino; g_nsov[hit].net = 0; }
+        } else {  // 最初の (Android の) 名前空間
+            z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0);
+            g_net_p = 0; g_net_ino_p = 0;
+        }
+    }
+    for (int i = 0; i < NS_THR_MAX; i++) {
+        if (!__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE)) continue;
+        if (g_nsov[i].net) z2_raw_svc(SYS_munmap, (long)g_nsov[i].net, VN_MAP, 0, 0, 0, 0);  // 親のほかのスレッドの組の写し (子のメモリだけ)
+        z2_raw_svc(SYS_close, g_nsov[i].fd, 0, 0, 0, 0, 0);
+        g_nsov[i].net = 0;
+        __atomic_store_n(&g_nsov[i].tid, 0, __ATOMIC_RELEASE);
+    }
+    __atomic_store_n(&g_nsov_n, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_nsov_pid, pid, __ATOMIC_RELEASE);
+    ns_unlock(&g_nsthr_lock);
+    return -1;
 }
 static void netns_leave(void);
 // スレッドの exit (z2k.c): そのスレッドの組を消す (プロセスの名前空間はもともと変わっていない)。exit そのものは本物を呼ぶ
@@ -359,6 +402,11 @@ static struct vn_if *vn_if_by_idx_t(struct net_ns *N, int idx);
 //   host の表は vn_host の写し (外さない) を使い、覚える数も増やした
 #define NSC_MAX 32
 static struct { char name[48]; struct net_ns *t; } g_nsc[NSC_MAX];
+static void vn_nsc_drop(struct net_ns *t) {
+    if (t == g_net_p) return;
+    for (int i = 0; i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) && g_nsov[i].net == t) return;
+    z2_raw_svc(SYS_mmap, (long)t, VN_MAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+}
 static struct net_ns *vn_host(int create);
 static struct net_ns *vn_ns_get(const char *name) {
     if (!name || !name[0] || streq(name, "-")) return 0;
@@ -381,7 +429,10 @@ static struct net_ns *vn_ns_get(const char *name) {
     int k = slot++ % NSC_MAX;
     // 追い出した写しは munmap しない (1.0.337): ほかのスレッドの g_net・処理の途中の手元の変数がまだ指していることがある
     // (dockerd はコンテナごとに名前空間を作り、33 個目で一番古い写しを外した瞬間に、それを読んでいたスレッドが SIGSEGV)。
-    // ⚠ 外した写しは開いたまま (MAP_SHARED のファイルなので増えるのは触った頁の分だけ)
+    // 1.1.1: 同じ番地に空の (匿名の) メモリを MAP_FIXED で重ねて、表のファイルを手放す (消えた名前空間のファイルも残らない)。
+    // 読んでいる途中のスレッドは空の表 (magic 0・口 0 個) を読むだけで落ちない。番地はほかの表に使い回さない (読み違えの元)。
+    // 名前空間として今使っている写し (プロセス・スレッドの組の g_net) は外さない
+    if (g_nsc[k].t) vn_nsc_drop(g_nsc[k].t);
     memcpy(g_nsc[k].name, name, nl + 1); g_nsc[k].t = t;
     return t;
 }

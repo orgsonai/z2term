@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.1 (versionCode 1039)**: Three container fixes in z2k. A container's first process could be stopped from outside with tkill or tgkill; that is now handled as on real Linux. A child forked by a thread that entered a namespace now runs in that namespace too. Tables of namespaces no longer in use are no longer kept in memory after running many containers
+
 **1.1.0 (versionCode 1038)**: The default execution engine that runs Linux is now the new **z2k**. Instead of watching system calls from outside, it handles them inside the process, so file operations and starting programs are faster (on the same phone, opening and closing a file is about 3.5× faster and walking folders with `find` about 2×). Docker and Podman containers run too. Devices that used z2root start on z2k after the update. On a device where z2k cannot start, z2root is used automatically. Rooted devices that chose chroot keep it
 
 **1.0.338 (versionCode 1037)**: The first-launch guide (the first three cards) no longer flashes for a moment right after an app update or when a tab is added. The no-OS notice no longer flashes after it has been dismissed either

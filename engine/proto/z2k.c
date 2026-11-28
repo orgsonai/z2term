@@ -3814,6 +3814,14 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)z2trap_fwd6(nr, r);
             return;
         }
+        case 130: case 131: case 240: {  // tkill(tid, sig)・tgkill(tgid, tid, sig)・rt_tgsigqueueinfo(tgid, tid, sig, info): 名前空間の init の守り
+            // (1.1.1。外から送るときはここだけ・中から送るときは pid_handle が番号を本物に直してからここへ来る)
+            long tp = (long)(int)r[0];
+            int sg = (int)(nr == 130 ? r[1] : r[2]);
+            if (tp > 1 && pid_init_sig_drop(tp, sg)) { r[0] = 0; return; }
+            r[0] = (unsigned long long)z2trap_fwd6(nr, r);
+            return;
+        }
         case 424: {  // pidfd_send_signal(pidfd, sig, info, flags): 名前空間の init の守り (crun の kill はこちら・1.0.329)
             long tp = pidfd_target((long)(int)r[0]);
             if (tp > 1 && !r[2] && pid_init_sig_drop(tp, (int)r[1])) { r[0] = 0; return; }
@@ -4105,8 +4113,12 @@ static void install_filter(const char *trap_spec) {
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
                                                   { 98 /* futex */, 1, 0, 0 }, { 98, 1, 9, 0 }, { 98, 1, 265, 0 },
-                                                  { 98, 1, 6, 0 }, { 98, 1, 8, 0 }, { 98, 1, 13, 0 }, { 98, 1, 269, 0 } };  // 共有の PI の lock (§robust・1.0.333)
-    if (z2trap_install_argeq(nofile, 10, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
+                                                  { 98, 1, 6, 0 }, { 98, 1, 8, 0 }, { 98, 1, 13, 0 }, { 98, 1, 269, 0 },  // 共有の PI の lock (§robust・1.0.333)
+                                                  // 名前空間の外からの tkill・tgkill・rt_tgsigqueueinfo の init の守り (1.1.1。SIGHUP・SIGINT・SIGQUIT・SIGTERM だけ:
+                                                  // 全部捕まえると Go の SIGURG の横取り (tgkill) が毎回処理役を通る)。root の見せかけのときだけ (kill と同じ)
+                                                  { 130, 1, 1, 0 }, { 130, 1, 2, 0 }, { 130, 1, 3, 0 }, { 130, 1, 15, 0 },
+                                                  { 131, 2, 1, 0 }, { 131, 2, 2, 0 }, { 131, 2, 3, 0 }, { 131, 2, 15, 0 }, { 240, 2, 15, 0 } };
+    if (z2trap_install_argeq(nofile, g_fakeroot ? 19 : 10, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // ほかの上限を上げる prlimit64 (新しい値を渡したとき。rlimit_raise)。glibc の setrlimit も prlimit64
         static const int setlim[] = { SYS_prlimit64 };
         if (z2trap_install_nonnull(setlim, 1, 2, Z2K_TAG) != 0) die("prlimit のフィルタを入れられない", 0, 0);
