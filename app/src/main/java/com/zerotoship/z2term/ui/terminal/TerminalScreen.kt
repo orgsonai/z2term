@@ -752,7 +752,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
         // OS が 1 つも無いときの案内 (0.8.314)。ダウンロードの催促ダイアログの代わりで、
         // 画面を塞がない 1 枚。⚙設定 → Linux環境 で入れれば自然に出なくなる。
         // Androidシェルで使える機能と、Linuxを追加する入口を案内する。
-        if (!split && noOsNotice && !settings.noOsNoticeDismissed) {
+        if (!split && noOsNotice && settings.loaded && !settings.noOsNoticeDismissed) {  // 読む前の既定値で一瞬出さない (1.0.338)
             NoOsNoticeCard(
                 onOpenSettings = { settingsOpen = true },
                 onClose = { active.setNoOsNoticeDismissed(true) }
@@ -773,8 +773,9 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
         // 初回だけ「最初の 3 枚」を出す (0.8.231)。触ったら消え、3 枚とも消えるか ✕ で二度と出ない。
         // ⚠ **OS が 1 つ入ってから出す** (0.8.339)。まっさらな端末では押しても何も走らないのに
         // 押した枚から消えていき、一度も動かないまま「二度と出ない」状態になっていた。
-        // 判定が出るまで (null) も出さない。
-        if (!split && !settings.introDone && hasOs == true) {
+        // 判定が出るまで (null) も出さない。保存された設定を読むまで (settings.loaded) も出さない (1.0.338。読む前は
+        // introDone が既定の false なので、アプリを入れ替えた直後の起動・タブを足した直後に一瞬出ていた)。
+        if (!split && settings.loaded && !settings.introDone && hasOs == true) {
             IntroCards(
                 onRun = { cmd -> runGuideCommand(active, scope, cmd) },
                 onOpenGuide = { GuideHost.current = it },

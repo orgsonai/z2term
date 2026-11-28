@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.0.338 (versionCode 1037)**: The first-launch guide (the first three cards) no longer flashes for a moment right after an app update or when a tab is added. The no-OS notice no longer flashes after it has been dismissed either
+
 **1.0.337 (versionCode 1036)**: No user-visible changes
 
 **1.0.336 (versionCode 1035)**: No user-visible changes

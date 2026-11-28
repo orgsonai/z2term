@@ -378,6 +378,13 @@ class AppSettings(private val context: Context) {
          */
         val introDone: Boolean = false,
         /**
+         * 保存された設定から作った値か (1.0.338)。既定 false = 読む前の既定値 (`Snapshot()`)。
+         * `stateIn(initialValue = Snapshot())` の間は「まだ見ていない」などの印も既定値なので、それで出し分ける
+         * 画面 (最初の 3 枚・OS 未導入の案内) は、これが true になるまで出さない (アプリを入れ替えた直後の起動・
+         * タブを足した直後に一瞬出ていた)。
+         */
+        val loaded: Boolean = false,
+        /**
          * 端末の上の「OS 未導入」の案内を ✕ で閉じたか (1.0.124)。OS を入れずに使う人には毎回邪魔になる。
          * ⚠ 閉じるのは端末の上だけ。⚙設定 の上部の案内は OS が入るまで残すので、入口は無くならない。
          */
@@ -673,6 +680,7 @@ class AppSettings(private val context: Context) {
             notificationLogKeepDays = (p[KEY_NOTIFICATION_LOG_KEEP_DAYS] ?: DEFAULT_LOG_KEEP_DAYS).coerceAtLeast(0),
             systemEventCaptureEnabled = p[KEY_SYSTEM_EVENT_CAPTURE] ?: DEFAULT_SYSTEM_EVENT_CAPTURE,
             introDone = p[KEY_INTRO_DONE] ?: false,
+            loaded = true,
             noOsNoticeDismissed = p[KEY_NO_OS_NOTICE_DISMISSED] ?: false,
             terminalHintsEnabled = p[KEY_TERMINAL_HINTS] ?: true,
             attentionSignal = p[KEY_ATTENTION_SIGNAL] ?: true,
