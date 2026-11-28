@@ -3292,6 +3292,17 @@ static void trace_line(long nr, const unsigned long long *a, long ret) {
         z2_raw_svc(SYS_write, g_trace_fd, (long)b, (long)o, 0, 0, 0);
     }
 }
+// 入口の印 "<pid>:<tid> > <番号>" (1.0.323)。処理の途中で落ちたとき、どの syscall の中だったかを残す (終わった行は上の trace_line)
+static void trace_enter(long nr) {
+    char b[64];
+    size_t o = put_dec(b, (unsigned long)sc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    b[o++] = ':';
+    o += put_dec(b + o, (unsigned long)sc(SYS_gettid, 0, 0, 0, 0, 0, 0));
+    b[o++] = ' '; b[o++] = '>'; b[o++] = ' ';
+    o += put_dec(b + o, (unsigned long)nr);
+    b[o++] = '\n';
+    z2_raw_svc(SYS_write, g_trace_fd, (long)b, (long)o, 0, 0, 0);
+}
 // 起動のたびに環境変数を見て、記録の書き込み先を開く (rootfs とバインドが決まった後に呼ぶ)
 static void trace_open(char **envp) {
     for (long i = 0; envp[i]; i++) {
@@ -3317,6 +3328,7 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
         long nr = si->si_syscall;
         // 成功した execve は戻ってこないので、呼ぶ前に成功として書く (失敗して戻ったらもう 1 行書く)
         if (nr == SYS_execve || nr == SYS_execveat) trace_line(nr, a, 0);
+        trace_enter(nr);
         on_sigsys_inner(sig, si, ucv);
         if ((nr != SYS_execve && nr != SYS_execveat) || (long)r[0] != 0) trace_line(nr, a, (long)r[0]);
         return;
