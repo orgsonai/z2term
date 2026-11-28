@@ -523,7 +523,7 @@ static void rob_exit_all(void) {
 // (Go などの PRIVATE は捕まえない)、値が robust mutex の「持ち主 tid + WAITERS・OWNER_DIED なし」の形で、その tid が
 // もう居ない (ゾンビも) ならカーネルと同じ片付けをして 0 (起こされた) で戻る。呼び手は読み直して EOWNERDEAD で立ち直る。
 // 期限なしの FUTEX_WAIT は 1 秒ずつ待ち、そのたびに確かめる (待っている間に持ち主が消えたとき)。
-// ⚠ 期限つき・BITSET は待つ前に 1 度だけ確かめる。tid が使い回されていたら居るものと見る (待ち続ける・今までどおり)
+// 期限つき・BITSET も 1 秒ずつ区切って確かめる (1.0.335)。⚠ tid が使い回されていたら居るものと見る (待ち続ける・今までどおり)
 static int rob_owner_gone(int tid) {
     char p[48];
     size_t o = put_str_raw(p, "/proc/");
@@ -568,7 +568,28 @@ static int rob_futex_wait(unsigned long long *r) {
     }
     if ((op != 0 && op != 9 && op != 265) || !ua || (ua & 3) || !rob_rd(ua & ~7ul, &w)) return 0;  // 番地が壊れていれば本物が EFAULT
     if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
-    if (op != 0 || r[3]) return 0;
+    if (op != 0 || r[3]) {  // 期限つき (1.0.335): 1 秒ずつ区切って待ち、区切りごとに持ち主を確かめる。期限は元の時計で守る
+        // WAIT (0) の期限は相対・WAIT_BITSET (9) は CLOCK_MONOTONIC の絶対・265 は CLOCK_REALTIME の絶対
+        int clk = op == 265 ? 0 /* CLOCK_REALTIME */ : 1 /* CLOCK_MONOTONIC */;
+        uint32_t bits = op == 0 ? 0xffffffffu : (uint32_t)r[5];
+        struct z2ts { long s, ns; } now, dl;
+        if (z2_raw_svc(SYS_clock_gettime, clk, (long)&now, 0, 0, 0, 0) < 0) return 0;
+        if (!r[3]) return 0;
+        const long *t = (const long *)r[3];
+        if (op == 0) { dl.s = now.s + t[0]; dl.ns = now.ns + t[1]; if (dl.ns >= 1000000000L) { dl.s++; dl.ns -= 1000000000L; } }
+        else { dl.s = t[0]; dl.ns = t[1]; }
+        long wop = op == 265 ? 265 : 9;  // 区切りの待ちは WAIT_BITSET の絶対の期限で
+        for (;;) {
+            struct z2ts sl = { now.s + 1, now.ns };
+            if (sl.s > dl.s || (sl.s == dl.s && sl.ns > dl.ns)) sl = dl;
+            long e = z2_raw_svc(98 /* futex */, (long)ua, wop, (long)(uint32_t)r[2], (long)&sl, 0, (long)bits);
+            if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
+            if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+            if (z2_raw_svc(SYS_clock_gettime, clk, (long)&now, 0, 0, 0, 0) < 0 || now.s > dl.s || (now.s == dl.s && now.ns >= dl.ns)) {
+                r[0] = (unsigned long long)-ETIMEDOUT; return 1;
+            }
+        }
+    }
     for (;;) {
         struct { long s, ns; } ts = { 1, 0 };
         long e = z2_raw_svc(98 /* futex */, (long)ua, 0 /* FUTEX_WAIT (共有) */, (long)(uint32_t)r[2], (long)&ts, 0, 0);
