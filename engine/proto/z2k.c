@@ -1900,7 +1900,7 @@ static long sock_msg(long nr, unsigned long long *r) {
 //     rmdir は制御ファイルごと消す (本物も中のファイルは消さずに外せる)
 //   - mount -t cgroup2 は同じ置き場を差し込む (z2ns.h の mnt_mount_do)
 //   - statfs は CGROUP2_SUPER_MAGIC を返す (コンテナのランタイムが cgroup v2 かを見る)
-//   - /proc/<pid>/cgroup は "0::/" (どのプロセスも根にいる)
+//   - /proc/<pid>/cgroup は cgroup.procs にその pid か先祖が書かれた cgroup (無ければ "0::/"。1.0.326)
 // ⚠ 見えるだけ: 書いた値はファイルに残るだけで、メモリ・プロセス数・CPU の上限は効かない。cgroup.procs に
 //   書いてもプロセスは動かない (読むと書いた内容)。cgroup.subtree_control は書いたまま残る ("+memory" の形)
 #define CG_DIRNAME "/.z2k-cgroup"
@@ -1926,8 +1926,43 @@ static void cg_file(long dfd, const char *name, const char *body) {
 // cgroup.kill (1.0.316): その cgroup と下の cgroup の cgroup.procs に書かれた pid と、その子孫を SIGKILL。crun (cgroup v2) は
 // コンテナを kill・delete するときに使う (効かないと Docker が後片付けで待ち続けた)。⚠ cgroup.procs は書いた pid だけ (本物はそこで
 // 生まれた子も入る) なので子孫を /proc の親子で探す
+// 調べるときだけ: 置き場の隣の .z2k-cgkill.log があれば、誰が誰を消したかを足す (1.0.326。無ければ何もしない)
+static const char *cg_host(void);
+static long g_cgk_log = -2;
+static void cg_kill_note(long target, long why) {
+    if (g_cgk_log == -2) {
+        g_cgk_log = -1;
+        const char *root = cg_host();
+        if (root) {
+            char p[Z2P_MAX];
+            size_t rl = strlen(root);
+            if (rl > 12 && rl + 20 < sizeof(p)) {
+                memcpy(p, root, rl - 12); memcpy(p + rl - 12, "/.z2k-cgkill.log", 17);  // "/.z2k-cgroup" の代わり
+                g_cgk_log = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_APPEND | O_CLOEXEC, 0, 0, 0);
+                if (g_cgk_log < 0) g_cgk_log = -1;
+                else { long d = z2_raw_svc(SYS_fcntl, g_cgk_log, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0); if (d >= 0) { z2_raw_svc(SYS_close, g_cgk_log, 0, 0, 0, 0, 0); g_cgk_log = d; } }
+            }
+        }
+    }
+    if (g_cgk_log < 0) return;
+    char b[96], cm[48];
+    size_t o = put_dec(b, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    o += put_str_raw(b + o, " kill ");
+    o += put_dec(b + o, (unsigned long)target);
+    o += put_str_raw(b + o, why ? " (子・親 " : " (cgroup.procs");
+    if (why) o += put_dec(b + o, (unsigned long)why);
+    b[o++] = ')'; b[o++] = ' ';
+    char cp[40];
+    size_t k = put_str_raw(cp, "/proc/"); k += put_dec(cp + k, (unsigned long)target); put_str_raw(cp + k, "/comm");
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)cp, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    long n = f >= 0 ? z2_raw_svc(SYS_read, f, (long)cm, sizeof(cm) - 1, 0, 0, 0) : 0;
+    if (f >= 0) z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (n > 0) { memcpy(b + o, cm, (size_t)n); o += (size_t)n; } else b[o++] = '\n';
+    z2_raw_svc(SYS_write, g_cgk_log, (long)b, (long)o, 0, 0, 0);
+}
 static void cg_kill_pid(long pid) {
     if (pid <= 1) return;
+    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) cg_kill_note(pid, 0);
     z2_raw_svc(SYS_kill, pid, 9, 0, 0, 0, 0);
     // 子孫: /proc/<n>/stat の ppid が pid のもの (2 段まで追えば足りる大きさ)
     long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
@@ -1957,6 +1992,7 @@ static void cg_kill_pid(long pid) {
             if (ppid == pid) {
                 long c = 0;
                 for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
+                cg_kill_note(c, pid);
                 z2_raw_svc(SYS_kill, c, 9, 0, 0, 0, 0);
             }
         }
@@ -2160,18 +2196,99 @@ static void cmdline_reopen_fds(void) {
     }
     z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
 }
-// /proc/<pid>/cgroup (ホストのパス) なら "0::/" の memfd
+// dir (置き場の中のホストのパス) とその下で、cgroup.procs に pid が書かれた cgroup を探す。見つかれば dir の中の位置を rel に
+// (置き場の根なら "")。スタックは処理役の専用スタック (128KB) なので 1 段 6KB ほどに抑える
+static int cg_find_pid(char *dir, size_t dl, size_t root_len, long pid, int depth) {
+    if (depth > 8 || dl + 16 > Z2P_MAX) return 0;
+    char b[1536];
+    memcpy(dir + dl, "/cgroup.procs", 14);
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    dir[dl] = 0;
+    if (f >= 0) {
+        long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+        z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+        if (r > 0) {
+            b[r] = 0;
+            for (const char *c = b; *c;) {
+                while (*c && (*c < '0' || *c > '9')) c++;
+                long v = 0;
+                while (*c >= '0' && *c <= '9') v = v * 10 + (*c++ - '0');
+                if (v == pid && dl > root_len) return 1;  // 根の cgroup.procs は見ない (誰も書かなければ全員が根)
+            }
+        }
+    }
+    long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (d < 0) return 0;
+    unsigned char de[1024];
+    long n;
+    int found = 0;
+    while (!found && (n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long o = 0; o < n && !found;) {
+            unsigned short rl = *(unsigned short *)(de + o + 16);
+            unsigned char ty = de[o + 18];
+            const char *dn = (const char *)(de + o + 19);
+            o += rl;
+            if (ty != 4 /* DT_DIR */ || dn[0] == '.') continue;
+            size_t nl = strlen(dn);
+            if (dl + nl + 2 >= Z2P_MAX) continue;
+            dir[dl] = '/'; memcpy(dir + dl + 1, dn, nl + 1);
+            found = cg_find_pid(dir, dl + 1 + nl, root_len, pid, depth + 1);
+            if (!found) dir[dl] = 0;
+        }
+    }
+    z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return found;
+}
+static long cg_ppid(long pid) {  // /proc/<pid>/stat の ppid (無ければ 0)
+    char p[40], b[512];
+    size_t k = put_str_raw(p, "/proc/"); k += put_dec(p + k, (unsigned long)pid); put_str_raw(p + k, "/stat");
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return 0;
+    long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (r <= 0) return 0;
+    b[r] = 0;
+    const char *q = 0;
+    for (const char *c = b; *c; c++) if (*c == ')') q = c;
+    if (!q || !q[1] || !q[2] || !q[3]) return 0;
+    long v = 0;
+    for (const char *c = q + 4; *c >= '0' && *c <= '9'; c++) v = v * 10 + (*c - '0');
+    return v;
+}
+// /proc/<pid>/cgroup (ホストのパス) なら "0::<cgroup>" の memfd。cgroup は cgroup.procs にその pid か先祖が書かれた所
+// (本物は子が親の cgroup を受け継ぐ。1.0.326。それまではいつも "0::/" で、Docker の shim がコンテナの
+// memory.events を根に探して見張れなかった)。z2k はコンテナの中にも木を丸ごと差し込むので、名前空間の中でも根からの位置で答える
 static long cg_proc_open(const char *h, long flags) {
     if (!startswith(h, "/proc/")) return -ENOENT;
     const char *q = h + 6;
+    long pid = 0;
     if (startswith(q, "self/")) q += 5;
     else if (startswith(q, "thread-self/")) q += 12;
-    else { if (*q < '0' || *q > '9') return -ENOENT; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return -ENOENT; }
+    else { if (*q < '0' || *q > '9') return -ENOENT; while (*q >= '0' && *q <= '9') pid = pid * 10 + (*q++ - '0'); if (*q++ != '/') return -ENOENT; }
     if (startswith(q, "task/")) { q += 5; while (*q >= '0' && *q <= '9') q++; if (*q++ != '/') return -ENOENT; }
     if (!streq(q, "cgroup")) return -ENOENT;
+    if (!pid) pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    char line[Z2P_MAX + 8];
+    size_t ll = put_str_raw(line, "0::/");
+    const char *root = cg_host();
+    if (root) {
+        char dir[Z2P_MAX];
+        size_t rl = strlen(root);
+        if (rl < Z2P_MAX - 16) {
+            for (int up = 0; up < 32 && pid > 1; up++, pid = cg_ppid(pid)) {
+                memcpy(dir, root, rl + 1);
+                if (cg_find_pid(dir, rl, rl, pid, 0)) {
+                    size_t sl = strlen(dir + rl + 1);
+                    if (ll + sl + 2 < sizeof(line)) { memcpy(line + ll, dir + rl + 1, sl); ll += sl; }
+                    break;
+                }
+            }
+        }
+    }
+    line[ll++] = '\n';
     long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cgroup", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
-    z2_raw_svc(SYS_write, mfd, (long)"0::/\n", 5, 0, 0, 0);
+    z2_raw_svc(SYS_write, mfd, (long)line, (long)ll, 0, 0, 0);
     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
     return mfd;
 }
