@@ -1662,6 +1662,9 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
 
     override val updateManagedByStore: String get() = "z2-update: 이 빌드는 스토어(F-Droid / Play)에서 설치한 것입니다. 업데이트도 거기서 하세요."
 
+    override val updateApkUnreadable: String get() = "z2-update: 읽을 수 없습니다:"
+    override fun updateApkRejected(reason: String): String = "z2-update: 그 .apk는 설치하지 않습니다: $reason"
+    override fun updateApkHanded(current: String, version: String): String = "z2-update: $current → $version (파일에서). 기기에 설치 화면을 띄웠습니다. 승인하면 바뀝니다."
     override fun updateFailed(reason: String): String = "z2-update: 실패했습니다: $reason"
 }
 

@@ -1603,6 +1603,9 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
 
     override val updateManagedByStore: String get() = "z2-update: 這個版本是從應用程式商店 (F-Droid / Play) 裝的。請從那裡更新。"
 
+    override val updateApkUnreadable: String get() = "z2-update: 無法讀取:"
+    override fun updateApkRejected(reason: String): String = "z2-update: 不安裝那個 .apk: $reason"
+    override fun updateApkHanded(current: String, version: String): String = "z2-update: $current → $version (來自檔案)。已在裝置上開啟安裝畫面，確認後即完成替換。"
     override fun updateFailed(reason: String): String = "z2-update: 失敗了: $reason"
 }
 

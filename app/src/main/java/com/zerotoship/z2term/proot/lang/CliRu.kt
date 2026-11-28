@@ -1636,6 +1636,9 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
 
     override val updateManagedByStore: String get() = "z2-update: эта версия установлена из магазина (F-Droid / Play). Обновляйте её там."
 
+    override val updateApkUnreadable: String get() = "z2-update: не удаётся прочитать:"
+    override fun updateApkRejected(reason: String): String = "z2-update: этот .apk не будет установлен: $reason"
+    override fun updateApkHanded(current: String, version: String): String = "z2-update: $current -> $version (из файла). На устройстве открыт экран установки — подтвердите его, чтобы завершить."
     override fun updateFailed(reason: String): String = "z2-update: не удалось: $reason"
 }
 /** 声で操作 — 言葉の表 (voice.sh が読む)。 */

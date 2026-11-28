@@ -1636,6 +1636,9 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
 
     override val updateManagedByStore: String get() = "z2-update: phiên bản này được cài từ cửa hàng (F-Droid / Play). Hãy cập nhật ở đó."
 
+    override val updateApkUnreadable: String get() = "z2-update: không đọc được:"
+    override fun updateApkRejected(reason: String): String = "z2-update: sẽ không cài tệp .apk đó: $reason"
+    override fun updateApkHanded(current: String, version: String): String = "z2-update: $current -> $version (từ tệp). Màn hình cài đặt đã mở trên thiết bị — hãy chấp nhận để hoàn tất."
     override fun updateFailed(reason: String): String = "z2-update: thất bại: $reason"
 }
 /** 声で操作 — 言葉の表 (voice.sh が読む)。 */

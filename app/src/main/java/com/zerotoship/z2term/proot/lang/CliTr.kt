@@ -1636,6 +1636,9 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
 
     override val updateManagedByStore: String get() = "z2-update: bu sürüm bir mağazadan kuruldu (F-Droid / Play). Oradan güncelleyin."
 
+    override val updateApkUnreadable: String get() = "z2-update: okunamıyor:"
+    override fun updateApkRejected(reason: String): String = "z2-update: bu .apk yüklenmeyecek: $reason"
+    override fun updateApkHanded(current: String, version: String): String = "z2-update: $current -> $version (dosyadan). Yükleme ekranı cihazda açık — bitirmek için onaylayın."
     override fun updateFailed(reason: String): String = "z2-update: başarısız: $reason"
 }
 /** 声で操作 — 言葉の表 (voice.sh が読む)。 */
