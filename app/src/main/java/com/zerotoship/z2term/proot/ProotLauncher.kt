@@ -443,6 +443,7 @@ class ProotLauncher(private val context: Context) {
         }
         // chroot (本物の root) が作ったファイルを、アプリの持ち主とラベルへ戻してから起こす (§chroot-owner)
         repairAfterChroot(distroId, rootfs)
+        clearRunAfterBoot(distroId, rootfs)
         val z2k = useZ2k(engine) && z2kWorks(distroId, rootfs)
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
@@ -722,6 +723,7 @@ class ProotLauncher(private val context: Context) {
         val rootfs = File(distrosDir, distroId)
         if (!rootfs.exists()) throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         val su = resolveSu() ?: throw IllegalStateException("su not found (device not rooted)")
+        clearRunAfterBoot(distroId, rootfs)
         // この OS を chroot で使った印。z2root / z2k で次に起こすとき、持ち主とラベルを戻す (§chroot-owner)
         runCatching { chrootMark(distroId).apply { parentFile?.mkdirs() }.createNewFile() }
             .onFailure { Log.w(TAG, "chroot mark failed: $distroId", it) }
@@ -824,6 +826,49 @@ class ProotLauncher(private val context: Context) {
         val test = runSuCapture(su, "chroot ${shq(rootfs.absolutePath)} /bin/sh -c 'echo Z2OK'", 10_000L)
         return if (test != null && test.contains("Z2OK")) RootProbe.Ok
         else RootProbe.ChrootBlocked((test ?: "").trim().take(200))
+    }
+
+    /**
+     * スマホを再起動した後、その OS を初めて起こすときに、OS の中の `/run` を空にする (1.1.8)。
+     *
+     * 本物の Linux の `/run` は起動のたびに空になる (tmpfs)。z2term の OS の `/run` はふつうのフォルダなので、
+     * 再起動しても前の起動の状態 (Podman の `/run/libpod`・pid ファイルなど) が残り、Podman が
+     * 「current system boot ID differs from cached boot ID」で全部止まった (z2root でも z2k でも)。
+     * 起動ごとに変わる `/proc/sys/kernel/random/boot_id` を OS ごとに覚え、変わったときだけ消す。
+     * そのときは、その OS のプロセスは動いていない (再起動でアプリごと終わっている)。
+     * ⚠ 印がまだ無い (この版で初めて) ときは覚えるだけで消さない。⚠ リンクはたどらない (`/run` の外を消さない)。
+     * ⚠ `/tmp` は触らない (人が置いたファイルが消えると困る)。消せないもの (chroot の root の持ち物など) は残す。
+     */
+    private fun clearRunAfterBoot(distroId: String, rootfs: File) {
+        val boot = runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()
+            ?.takeIf { it.isNotEmpty() } ?: return
+        val mark = File(context.filesDir, "boot_id/$distroId")
+        val last = runCatching { mark.readText().trim() }.getOrNull()
+        if (last == boot) return
+        runCatching { mark.parentFile?.mkdirs(); mark.writeText(boot) }
+            .onFailure { Log.w(TAG, "boot_id mark failed: $distroId", it) }
+        if (last == null) return
+        val run = File(rootfs, "run").toPath()
+        if (!java.nio.file.Files.isDirectory(run, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return
+        var removed = 0
+        var kept = 0
+        runCatching {
+            java.nio.file.Files.walkFileTree(run, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    if (runCatching { java.nio.file.Files.delete(file) }.isSuccess) removed++ else kept++
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+                override fun visitFileFailed(file: java.nio.file.Path, exc: java.io.IOException): java.nio.file.FileVisitResult {
+                    kept++
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+                override fun postVisitDirectory(dir: java.nio.file.Path, exc: java.io.IOException?): java.nio.file.FileVisitResult {
+                    if (dir != run && runCatching { java.nio.file.Files.delete(dir) }.isSuccess) removed++
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+            })
+        }.onFailure { Log.w(TAG, "clear /run failed: $distroId", it) }
+        Log.i(TAG, "スマホの再起動の後なので $distroId の /run を空にしました ($removed 個消した・$kept 個残した)")
     }
 
     /** この OS を chroot で使った印 (アプリ自身が書く)。 */
