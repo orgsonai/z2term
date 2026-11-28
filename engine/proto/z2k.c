@@ -2609,7 +2609,7 @@ static void put_num(long v) {
 #define NL_MAX 16
 // ns: 作ったときの net の名前空間 (§vnet。"" = 最初の名前空間)。本物と同じく、後で setns で戻っても作った名前空間の表を見る
 // (netavark は名前空間の中でソケットを作り、外のスレッドから使う)
-static struct { int fd, peer, real, proto; unsigned int portid; char ns[48]; } g_nl[NL_MAX];  // proto: 0 = NETLINK_ROUTE・12 = NETLINK_NETFILTER (§nft)
+static struct { int fd, peer, real, proto; unsigned int portid, groups; char ns[48]; } g_nl[NL_MAX];  // groups: bind で購読したマルチキャスト (z2k の名前空間の route だけ)  // proto: 0 = NETLINK_ROUTE・12 = NETLINK_NETFILTER (§nft)
 static int g_nl_lock;
 static int g_nl_on;  // fd の範囲のフィルタが入っている (起動し直しの設定の "n")
 static unsigned char g_nl_buf[65536], g_nl_out[65536];
@@ -2664,7 +2664,7 @@ static long nl_socket(long type, int proto) {
     if (type & 04000 /* SOCK_NONBLOCK */) z2_raw_svc(SYS_fcntl, fd, 4 /* F_SETFL */, 04000 /* O_NONBLOCK */, 0, 0, 0);
     int big = 1 << 20;  // 答えを先に全部書くので、送る側の入れ物を大きく (wmem_max で頭打ち)
     z2_raw_svc(SYS_setsockopt, peer, 1 /* SOL_SOCKET */, 7 /* SO_SNDBUF */, (long)&big, sizeof(big), 0);
-    g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid; g_nl[slot].proto = proto;
+    g_nl[slot].fd = (int)fd; g_nl[slot].peer = (int)peer; g_nl[slot].real = (int)rfd; g_nl[slot].portid = sa.pid; g_nl[slot].proto = proto; g_nl[slot].groups = 0;
     vnet_ns_name(g_nl[slot].ns);
     return fd;
 }
@@ -2955,7 +2955,7 @@ static int nl_handle(long nr, unsigned long long *r) {
         return 1;
     }
     case SYS_getsockname: {
-        struct { uint16_t family, pad; uint32_t pid, groups; } sa = { 16, 0, g_nl[i].portid, 0 };
+        struct { uint16_t family, pad; uint32_t pid, groups; } sa = { 16, 0, g_nl[i].portid, g_nl[i].groups };
         uint32_t *len = (uint32_t *)r[2];
         if (!r[1] || !len) { ret = -EFAULT; break; }
         memcpy((void *)r[1], &sa, *len < sizeof(sa) ? *len : sizeof(sa));
@@ -2965,9 +2965,12 @@ static int nl_handle(long nr, unsigned long long *r) {
     case SYS_getpeername:
         nl_fill_name((void *)r[1], (uint32_t *)r[2]);
         break;
-    case SYS_bind: {  // マルチキャストの購読 (nl_groups) は受けられない
+    case SYS_bind: {  // マルチキャストの購読 (nl_groups): z2k の名前空間の route は受ける (リンクの知らせは vnet_nl が流す)。本物の分は Android が断る
         const uint32_t *sa = (const uint32_t *)r[1];
-        ret = (sa && r[2] >= 12 && sa[2]) ? -EACCES : 0;
+        uint32_t gr = (sa && r[2] >= 12) ? sa[2] : 0;
+        if (gr && (g_nl[i].proto != 0 || !g_nl[i].ns[0])) { ret = -EACCES; break; }
+        g_nl[i].groups = gr;
+        ret = 0;
         break;
     }
     case SYS_connect:

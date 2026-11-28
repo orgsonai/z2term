@@ -804,6 +804,27 @@ static int vn_setroute(const struct z2_nlmsghdr *q, int del) {
     return -105;
 }
 
+// リンクを足した・変えたら、同じ名前空間でリンクの知らせ (RTMGRP_LINK) を購読しているソケットへ RTM_NEWLINK を流す
+// (本物は rtmsg_ifinfo)。⚠ 同じプロセスのソケットだけ (Docker は veth を UP にしてから、知らせで UP を待つ)
+static void vn_link_notify(const struct z2_nlmsghdr *q) {
+    if (q->len < 32) return;
+    const unsigned char *p = (const unsigned char *)q + 16;
+    int idx = *(const int32_t *)(p + 4);
+    unsigned long vl;
+    char nm[16] = { 0 };
+    const unsigned char *v = vn_attr(p + 16, q->len - 32, 3 /* IFLA_IFNAME */, &vl);
+    if (v && vl) { size_t l = vl > 15 ? 15 : vl; memcpy(nm, v, l); }
+    const struct vn_if *f = idx ? vn_if_by_idx(idx) : nm[0] ? vn_if_by_name(nm) : 0;
+    if (!f) return;  // 別の名前空間へ移した
+    unsigned char b[512];
+    unsigned long n = 0;
+    for (int j = 0; j < NL_MAX; j++) {
+        if (g_nl[j].peer <= 0 || g_nl[j].proto != 0 || !(g_nl[j].groups & 1) || !streq(g_nl[j].ns, g_net->name)) continue;
+        if (!n) n = vn_link_msg(b, f, 0, 0, 0, 16);
+        nl_put(j, b, n);
+    }
+}
+
 // 名前空間の中の netlink の要求 1 つ。受け持ったら 1 (最初の名前空間では 0 で、今までどおり)
 static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
     if (!g_net) return 0;
@@ -870,6 +891,7 @@ static int vnet_nl(int i, const struct z2_nlmsghdr *q) {
     }
     if (!done && e == 0 && !(q->flags & 0x300) && q->type != 18) {
         __atomic_add_fetch(&g_net->gen, 1, __ATOMIC_RELEASE);
+        if (q->type == 16 || q->type == 19) vn_link_notify(q);
     }
     net_unlock();
     (void)dump;
