@@ -89,6 +89,8 @@ static const unsigned char *nft_attr(const unsigned char *a, unsigned long n, in
     }
     return 0;
 }
+static const unsigned char *g_nft_bad_at;  // 悪かった属性の頭 (拡張 ACK の場所。nft_op が付ける・1.0.334)
+static const unsigned char *nft_attr_hdr(const unsigned char *a, unsigned long n, int t) { const unsigned char *v = nft_attr(a, n, t, 0); return v ? v - 4 : 0; }
 static int nft_attr_str(const unsigned char *a, unsigned long n, int t, char *out, size_t cap) {
     unsigned long l;
     const unsigned char *v = nft_attr(a, n, t, &l);
@@ -355,6 +357,7 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
     case 0: {  // NEWTABLE (NAME 1・FLAGS 2・USERDATA 6)
         if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
         struct nft_rec *r = nft_table(s, fam, t);
+        if (r && excl) g_nft_bad_at = nft_attr_hdr(a, n, 1);  // 本物も名前を指す
         if (r) return excl ? -EEXIST : 0;
         static const int drop[] = { 1, 3, 4 };
         unsigned long al = nft_attr_strip(g_nft_ab, a, n, drop, 3);
@@ -373,7 +376,7 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
     }
     case 3: {  // NEWCHAIN (TABLE 1・HANDLE 2・NAME 3・HOOK 4・POLICY 5・TYPE 7・FLAGS 10・ID 11・USERDATA 12)
         if (!nft_attr_str(a, n, 1, t, sizeof(t))) return -EINVAL;
-        if (!nft_table(s, fam, t)) return -ENOENT;
+        if (!nft_table(s, fam, t)) { g_nft_bad_at = nft_attr_hdr(a, n, 1); return -ENOENT; }
         if (!nft_attr_str(a, n, 3, nm, sizeof(nm))) return -EINVAL;
         static const int drop[] = { 1, 2, 3, 6, 11 };
         unsigned long al = nft_attr_strip(g_nft_ab, a, n, drop, 5);
@@ -383,7 +386,7 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
         }
         struct nft_rec *r = nft_find(s, NFTK_CHAIN, fam, t, nm, 0);
         if (r) {
-            if (excl) return -EEXIST;
+            if (excl) { g_nft_bad_at = nft_attr_hdr(a, n, 3); return -EEXIST; }
             if (!nft_attr(a, n, 5, 0)) return 0;  // 方針 (POLICY) の書き換えだけ受ける
             uint64_t oh = r->handle; r->dead = 1;
             struct nft_rec *r2 = nft_add(s, NFTK_CHAIN, fam, t, nm, g_nft_ab, al);
@@ -549,6 +552,7 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
             if (al < 4 || o + al > el) break;
             unsigned long kl;
             const unsigned char *k = nft_elem_key(e + o + 4, al - 4u, &kl);
+            const unsigned char *eh = e + o;  // この要素の入れ子 (本物は見つからない要素を指す)
             o += NLM_ALIGN(al);
             if (!k) return -EINVAL;
             int found = 0;
@@ -569,7 +573,7 @@ static int nft_op(struct nft_store *s, const struct z2_nlmsghdr *q) {
                 x->alen = (uint32_t)w;
                 if (!w) x->dead = 1;
             }
-            if (!found && msg == 14) return -ENOENT;
+            if (!found && msg == 14) { g_nft_bad_at = eh; return -ENOENT; }
         }
         return 0;
     }
@@ -1016,8 +1020,10 @@ static void nft_process(int i, unsigned long len) {
             continue;
         }
         if (!g_nft_inbatch) { nl_error(i, q, -EOPNOTSUPP); continue; }  // 書き換えは batch の中だけ (本物も)
+        g_nft_bad_at = 0;
         int e = nft_op(g_nft_cur, q);
-        if (e) { g_nft_bad = 1; nl_error(i, q, e); }
+        if (e && g_nft_bad_at > (const unsigned char *)q && g_nft_bad_at < (const unsigned char *)q + q->len) { g_nft_bad = 1; nl_error_ext(i, q, e, (uint32_t)(g_nft_bad_at - (const unsigned char *)q)); }
+        else if (e) { g_nft_bad = 1; nl_error(i, q, e); }
         else if (q->flags & 4 /* NLM_F_ACK */) nl_error(i, q, 0);
     }
 }

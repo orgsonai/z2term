@@ -2910,6 +2910,18 @@ static void nl_done(int i, const struct z2_nlmsghdr *q) {
     *(int *)(o + 16) = 0;
     nl_put(i, o, 20);
 }
+// 拡張 ACK 付き (NLM_F_ACK_TLVS・NLMSGERR_ATTR_OFFS = 悪かった属性の、要求の nlmsghdr の頭からの位置。本物の NL_SET_BAD_ATTR・1.0.334)。
+// nft はこの位置からコマンドのどこが悪いかを ^^^ で示す
+static void nl_error_ext(int i, const struct z2_nlmsghdr *q, int err, uint32_t off) {
+    unsigned char o[44];
+    nl_hdr(o, 2 /* NLMSG_ERROR */, 0x100 /* NLM_F_CAPPED */ | 0x200 /* NLM_F_ACK_TLVS */, q->seq, g_nl[i].portid);
+    ((struct z2_nlmsghdr *)o)->len = 44;
+    *(int *)(o + 16) = err;
+    memcpy(o + 20, q, 16);
+    ((struct z2_nlmsghdr *)(o + 20))->len = 16;
+    *(uint16_t *)(o + 36) = 8; *(uint16_t *)(o + 38) = 2 /* NLMSGERR_ATTR_OFFS */; *(uint32_t *)(o + 40) = off;
+    nl_put(i, o, 44);
+}
 static void nl_error(int i, const struct z2_nlmsghdr *q, int err) {
     unsigned char o[36];
     nl_hdr(o, 2 /* NLMSG_ERROR */, 0x100 /* NLM_F_CAPPED */, q->seq, g_nl[i].portid);
