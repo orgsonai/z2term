@@ -670,15 +670,19 @@ static int fs_thread_private(void) {
 }
 // vfork の子 (CLONE_VM で親とメモリを共有したまま exec を待つ。Go の SysProcAttr.Chroot は子で chroot してから exec する):
 // 共有の表を書き換えると親まで付け替わる (BuildKit の qemu の確かめで dockerd の /proc が消えた)。子の tid だけの写しにする
-// 見分け方: 自分の tid をこの変数に書き、親の同じ番地を process_vm_readv で読む。同じ値なら同じメモリ (kcmp は Android に無い)。
-// vfork の親は子が exec するまで止まっているので取り合わない
-static volatile long g_vmprobe;
+// 見分け方: 自分のスタックの上の変数に印を書き、親の同じ番地を process_vm_readv で読む。同じ値なら同じメモリ (kcmp は Android に無い)。
+// ⚠ 1.1.11 までは大域の変数 (g_vmprobe) に tid を書いていたので、dockerd のように別々のスレッドから同時に vfork すると、
+//   2 つの子が同じ変数へ書き合い、片方が「共有していない」と誤った (→ vnet_fork_fix が親の表の写しを外して dockerd が SIGSEGV)。
+//   スタックはスレッドごとに違い、vfork の子は呼んだスレッドのスタックの上で動くので、同時に起きてもぶつからない
 static int vm_shared_with_parent(void) {
     long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), pp = z2_raw_svc(SYS_getppid, 0, 0, 0, 0, 0, 0), v = 0;
-    g_vmprobe = tid;
-    struct { void *b; unsigned long l; } li = { &v, sizeof(v) }, ri = { (void *)&g_vmprobe, sizeof(v) };
+    volatile long probe[2];
+    probe[0] = tid ^ 0x5a4b7a326b766d70L; probe[1] = (long)(uintptr_t)&probe[0];  // 印: tid と番地 (親の古い値と重ならない)
+    long want0 = probe[0], want1 = probe[1], got[2] = { 0, 0 };
+    struct { void *b; unsigned long l; } li = { got, sizeof(got) }, ri = { (void *)probe, sizeof(got) };
     long n = z2_raw_svc(270 /* process_vm_readv */, pp, (long)&li, 1, (long)&ri, 1, 0);
-    return n == (long)sizeof(v) && v == tid;
+    (void)v;
+    return n == (long)sizeof(got) && got[0] == want0 && got[1] == want1;
 }
 static int fs_child_private(void) {
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), fi = -1;

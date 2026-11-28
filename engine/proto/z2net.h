@@ -335,7 +335,8 @@ static int vnet_fork_fix(int pid, int tid) {
     }
     for (int i = 0; i < NS_THR_MAX; i++) {
         if (!__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE)) continue;
-        if (g_nsov[i].net) z2_raw_svc(SYS_munmap, (long)g_nsov[i].net, VN_MAP, 0, 0, 0, 0);  // 親のほかのスレッドの組の写し (子のメモリだけ)
+        // ⚠ 写しは munmap しない (1.1.12): vfork の子を普通の fork の子と見誤ると、親とメモリを共有しているので親の写しが外れる
+        //   (1.1.11 までの vm_shared_with_parent の取り合いで dockerd が SIGSEGV)。普通の fork の子でも残るのは触った頁の分だけ
         z2_raw_svc(SYS_close, g_nsov[i].fd, 0, 0, 0, 0, 0);
         g_nsov[i].net = 0;
         __atomic_store_n(&g_nsov[i].tid, 0, __ATOMIC_RELEASE);
