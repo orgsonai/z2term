@@ -260,10 +260,10 @@
     <string name="action_reset_settings">Restablecer</string>
     <string name="settings_section_app_info">Información de la aplicación</string>
     <string name="settings_section_engine">Motor de ejecución</string>
-    <string name="settings_engine_z2root">z2root (predeterminado, sin root)</string>
+    <string name="settings_engine_z2root">z2root (clásico, sin root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (experimental)</string>
-    <string name="settings_engine_desc">z2root es nuestro propio motor basado en ptrace que no necesita root. chroot se ejecuta de forma nativa como root real y requiere un dispositivo rooteado. Las pestañas nuevas usan el motor seleccionado.</string>
+    <string name="settings_engine_z2k">z2k (predeterminado, sin root)</string>
+    <string name="settings_engine_desc">z2k es el motor predeterminado que no necesita root (gestiona las llamadas al sistema dentro del proceso). z2root es el motor clásico basado en ptrace que no necesita root. chroot se ejecuta de forma nativa como root real y requiere un dispositivo rooteado. Las pestañas nuevas usan el motor seleccionado.</string>
     <string name="settings_engine_current">Esta pestaña se ejecuta sobre</string>
     <string name="settings_engine_current_starting">iniciando…</string>
     <string name="settings_trace_log_toggle">Registro de traza (desarrollador)</string>
@@ -273,7 +273,7 @@
     <string name="tab_popup_engine_label">Motor</string>
     <string name="tab_popup_engine_gui">Gráfico (Linux)</string>
     <string name="settings_engine_unlock_ok">Selector de motor desbloqueado. Elige abajo el motor.</string>
-    <string name="settings_engine_lock_ok">Diagnóstico del motor oculto; se ha vuelto a z2root.</string>
+    <string name="settings_engine_lock_ok">Diagnóstico del motor oculto; se ha vuelto al predeterminado (z2k).</string>
     <string name="settings_root_unlock_ok">Root desbloqueado: ahora también está disponible chroot.</string>
     <string name="settings_root_unlock_failed">No se concedió root. Si no aparece ninguna petición, pon Z2Term en \"Conceder\" en tu gestor de root (por ejemplo, Magisk) y vuelve a tocar este botón (Magisk recuerda un \"Denegar\" y ya no vuelve a preguntar).</string>
     <string name="settings_root_chroot_blocked">Root funciona, pero la prueba de chroot falló (posiblemente por SELinux o el rootfs): %1$s</string>

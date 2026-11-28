@@ -266,10 +266,10 @@
 
     <!-- 裏機能: 実行エンジン選択 (バージョン7回タップで解放) -->
     <string name="settings_section_engine">実行エンジン</string>
-    <string name="settings_engine_z2root">z2root (既定・非 root)</string>
+    <string name="settings_engine_z2root">z2root (従来・非 root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (試作)</string>
-    <string name="settings_engine_desc">z2root は非 root の自前 ptrace エンジンです。chroot は実 root でネイティブ実行し root 化端末が必要です。新しいタブから選択中のエンジンで起動します。</string>
+    <string name="settings_engine_z2k">z2k (既定・非 root)</string>
+    <string name="settings_engine_desc">z2k は非 root の既定エンジンです (システムコールをプロセスの中で処理します)。z2root は従来の非 root の自前 ptrace エンジンです。chroot は実 root でネイティブ実行し root 化端末が必要です。新しいタブから選択中のエンジンで起動します。</string>
     <string name="settings_engine_current">このタブの実エンジン</string>
     <string name="settings_engine_current_starting">起動中…</string>
     <string name="settings_trace_log_toggle">トレースログ (開発用)</string>
@@ -279,7 +279,7 @@
     <string name="tab_popup_engine_label">エンジン</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
     <string name="settings_engine_unlock_ok">エンジン選択を解放しました。下でエンジンを選べます。</string>
-    <string name="settings_engine_lock_ok">エンジン診断を隠し、z2root に戻しました。</string>
+    <string name="settings_engine_lock_ok">エンジン診断を隠し、既定 (z2k) に戻しました。</string>
     <string name="settings_root_unlock_ok">root を解放しました — chroot も選べます。</string>
     <string name="settings_root_unlock_failed">root 許可が得られませんでした。許可ダイアログが出ないときは、Magisk 等の root 管理アプリで Z2Term の root を「許可」に変えてから、もう一度このボタンを押してください（一度「拒否」すると Magisk が記憶し再表示しません）。</string>
     <string name="settings_root_chroot_blocked">root は使えますが chroot 実行に失敗しました（SELinux/rootfs 等の可能性）: %1$s</string>

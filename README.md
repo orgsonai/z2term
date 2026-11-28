@@ -172,5 +172,5 @@ Z2_SSHD_LAN=1 sshd  # also works via env
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - reference implementation
-- z2root — source-built userspace Linux engine included in this repository
+- z2k / z2root — source-built userspace Linux engines included in this repository (z2k by default)
 - [Alpine Linux](https://alpinelinux.org/) - main distro

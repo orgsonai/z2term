@@ -131,7 +131,7 @@ class TerminalSession(
      * このタブが**実際に**起動したエンジン名 (起動成功時に確定)。設定値ではなく実起動結果なので
      * 「設定では z2root だが未同梱で proot に倒れた」「chroot 失敗で proot にフォールバックした」
      * といったケースも正しく反映する。設定画面の信頼できるエンジン表示用 (未起動は null)。
-     * 値は [AppSettings.ENGINE_Z2ROOT]/[ENGINE_CHROOT] か [ENGINE_ANDROID_SH]。
+     * 値は [AppSettings.ENGINE_Z2K]/[ENGINE_Z2ROOT]/[ENGINE_CHROOT] か [ENGINE_ANDROID_SH]。
      */
     private val _actualEngine = MutableStateFlow<String?>(null)
     val actualEngine: StateFlow<String?> = _actualEngine.asStateFlow()
@@ -808,7 +808,7 @@ class TerminalSession(
                     val useChroot = wantEngine == AppSettings.ENGINE_CHROOT && s.rootChrootUnlocked
                     // 実際に起動したエンジンを確定して記録する (設定値ではなく実起動結果。
                     // 設定画面の信頼できるエンジン表示用)。chroot 失敗時は z2root へ戻す。
-                    val engineUsed: String
+                    var chrootUsed = false
                     val pty = if (useChroot) {
                         // 裏機能: root で実 chroot 起動。失敗時は z2root へフォールバック。
                         val chrootPty = runCatching {
@@ -826,10 +826,9 @@ class TerminalSession(
                             null
                         }
                         if (chrootPty != null) {
-                            engineUsed = AppSettings.ENGINE_CHROOT
+                            chrootUsed = true
                             chrootPty
                         } else {
-                            engineUsed = launcher.resolveLaunchEngine(engineOverride)
                             launcher.launch(
                                 distroId = spec.id,
                                 command = shell,
@@ -843,7 +842,6 @@ class TerminalSession(
                             )
                         }
                     } else {
-                        engineUsed = launcher.resolveLaunchEngine(engineOverride)
                         launcher.launch(
                             distroId = spec.id,
                             command = shell,
@@ -856,6 +854,9 @@ class TerminalSession(
                             engine = engineOverride,
                         )
                     }
+                    // launch の後に聞く: その中で z2k の起動の確かめに落ちたら z2root で起きている (自動の退避)
+                    val engineUsed = if (chrootUsed) AppSettings.ENGINE_CHROOT
+                        else launcher.resolveLaunchEngine(engineOverride, spec.id)
                     _actualEngine.value = engineUsed
                     val ch = LocalPtyChannel(pty)
                     channel = ch

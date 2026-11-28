@@ -260,10 +260,10 @@
     <string name="action_reset_settings">Zurücksetzen</string>
     <string name="settings_section_app_info">App-Info</string>
     <string name="settings_section_engine">Ausführungsumgebung</string>
-    <string name="settings_engine_z2root">z2root (Standard, ohne Root)</string>
+    <string name="settings_engine_z2root">z2root (klassisch, ohne Root)</string>
     <string name="settings_engine_chroot">chroot (Root)</string>
-    <string name="settings_engine_z2k">z2k (experimentell)</string>
-    <string name="settings_engine_desc">z2root ist unsere eigene ptrace-Umgebung ohne Root. chroot läuft nativ als echtes Root und braucht ein gerootetes Gerät. Neue Tabs nutzen die gewählte Umgebung.</string>
+    <string name="settings_engine_z2k">z2k (Standard, ohne Root)</string>
+    <string name="settings_engine_desc">z2k ist die Standardumgebung ohne Root (sie bearbeitet Systemaufrufe im Prozess selbst). z2root ist die klassische ptrace-Umgebung ohne Root. chroot läuft nativ als echtes Root und braucht ein gerootetes Gerät. Neue Tabs nutzen die gewählte Umgebung.</string>
     <string name="settings_engine_current">Dieser Tab läuft auf</string>
     <string name="settings_engine_current_starting">startet…</string>
     <string name="settings_trace_log_toggle">Trace-Protokoll (Entwickler)</string>
@@ -273,7 +273,7 @@
     <string name="tab_popup_engine_label">Umgebung</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
     <string name="settings_engine_unlock_ok">Umgebungsauswahl freigeschaltet. Wähle unten die Umgebung.</string>
-    <string name="settings_engine_lock_ok">Umgebungsdiagnose ausgeblendet, auf z2root zurückgesetzt.</string>
+    <string name="settings_engine_lock_ok">Umgebungsdiagnose ausgeblendet, auf den Standard (z2k) zurückgesetzt.</string>
     <string name="settings_root_unlock_ok">Root freigeschaltet — chroot ist jetzt auch verfügbar.</string>
     <string name="settings_root_unlock_failed">Root wurde nicht gewährt. Erscheint keine Abfrage, setze Z2Term in deinem Root-Manager (z. B. Magisk) auf „Gewähren“ und tippe erneut auf diese Schaltfläche (Magisk merkt sich ein „Verweigern“ und fragt nicht mehr).</string>
     <string name="settings_root_chroot_blocked">Root funktioniert, aber der chroot-Test ist fehlgeschlagen (vielleicht SELinux/rootfs): %1$s</string>

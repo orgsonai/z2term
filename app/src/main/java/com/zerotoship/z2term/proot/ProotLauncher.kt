@@ -108,15 +108,56 @@ class ProotLauncher(private val context: Context) {
         get() = File(context.applicationInfo.nativeLibraryDir, "libz2k.so")
 
     /**
-     * 裏設定で z2k が選ばれていて、同梱されているか。選ばれていても未同梱なら z2root で起動する。
-     * 設定は [AppSettings.lastKnown] (最後に読んだ値) で見る。[launch] はタブ・常駐処理・GUI の
-     * 全部から呼ばれるので、どの入口でも同じエンジンになる。
+     * z2k で起こすか。既定は z2k (1.1.0)。z2root を選んでいる・未同梱・起動の確かめ ([z2kWorks]) に
+     * 失敗した OS のときは z2root で起動する (自動の退避)。設定は [AppSettings.lastKnown] (最後に
+     * 読んだ値) で見る。[launch] はタブ・常駐処理・GUI の全部から呼ばれるので、どの入口でも同じ
+     * エンジンになる。[distroId] が null なら確かめの結果は見ない (まだ確かめていない OS は z2k 扱い)。
      */
-    private fun useZ2k(engine: String? = null): Boolean {
+    private fun useZ2k(engine: String? = null, distroId: String? = null): Boolean {
         val s = AppSettings.lastKnown
         // engine: そのタブだけの指定 (開発モードの `z2-session new --engine`)。無ければ設定の値
         val want = engine ?: s.executionEngine
-        return s.engineSelectorUnlocked && want == AppSettings.ENGINE_Z2K && z2kBinary.exists()
+        if (want != AppSettings.ENGINE_Z2K || !z2kBinary.exists()) return false
+        return distroId == null || z2kProbe[distroId] != false
+    }
+
+    /** OS ごとの z2k の起動の確かめの結果 (アプリのプロセスが続く間だけ覚える。更新すると確かめ直す)。 */
+    private val z2kProbe = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * z2k がこの OS で起動できるかを 1 度だけ確かめる (自動の退避)。本番と同じ rootfs・/dev・/proc で
+     * `/bin/sh -c 'exit 0'` を流し、4 秒以内に 0 で終われば合格 (ふだんは数十 ms。[launch] はメインスレッドから
+     * 呼ばれることがあるので、入力の ANR (5 秒) より短くする)。z2k は自分のフィルタを入れられない
+     * などで起動できないとき `z2k: …` を出して 127 で終わる (1.0.333 の argeq の上限で起きた形)。
+     * 失敗した OS はこのプロセスの間 z2root で起こす。理由は logcat (ProotLauncher) に残す。
+     */
+    private fun z2kWorks(distroId: String, rootfs: File): Boolean = z2kProbe.getOrPut(distroId) {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val ok = runCatching {
+            val pb = ProcessBuilder(
+                z2kBinary.absolutePath, "-0", "--link2symlink",
+                "-r", rootfs.absolutePath, "-b", "/dev", "-b", "/proc", "-w", "/",
+                "/bin/sh", "-c", "exit 0",
+            ).redirectErrorStream(true).directory(context.filesDir)
+            pb.environment().apply { clear(); put("HOME", "/root"); put("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") }
+            val pr = pb.start()
+            val out = java.util.concurrent.CompletableFuture.supplyAsync {
+                runCatching { pr.inputStream.bufferedReader().readText() }.getOrDefault("")
+            }
+            if (!pr.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)) {
+                pr.destroyForcibly()
+                Log.w(TAG, "z2k probe timed out: $distroId")
+                false
+            } else {
+                val rc = pr.exitValue()
+                if (rc != 0) Log.w(TAG, "z2k probe failed: $distroId rc=$rc ${out.getNow("").take(400)}")
+                rc == 0
+            }
+        }.getOrElse { Log.w(TAG, "z2k probe error: $distroId", it); false }
+        val ms = android.os.SystemClock.elapsedRealtime() - t0
+        if (ok) Log.i(TAG, "z2k probe ok: $distroId ${ms}ms")
+        else Log.w(TAG, "z2k を起動できないので z2root で起動します: $distroId (${ms}ms)")
+        ok
     }
 
     /**
@@ -402,7 +443,7 @@ class ProotLauncher(private val context: Context) {
         }
         // chroot (本物の root) が作ったファイルを、アプリの持ち主とラベルへ戻してから起こす (§chroot-owner)
         repairAfterChroot(distroId, rootfs)
-        val z2k = useZ2k(engine)
+        val z2k = useZ2k(engine) && z2kWorks(distroId, rootfs)
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
             throw IllegalStateException("Engine binary not found: ${engineBinary.absolutePath}")
@@ -1919,12 +1960,13 @@ class ProotLauncher(private val context: Context) {
     fun isEngineAvailable(): Boolean = z2rootBinary.exists()
 
     /**
-     * [launch] が実際に使うエンジン名を返す。非 root 経路は常に z2root。
+     * [launch] が実際に使うエンジン名を返す (z2k か z2root)。[distroId] を渡すと、その OS で z2k の
+     * 起動の確かめに失敗して z2root へ退避したことも反映する ([launch] の後に呼ぶ)。
      * chroot は別経路 ([launchChroot]) なのでここでは扱わない (呼び出し側が判定する)。
      * 設定画面で「いま本当に動いているエンジン」を信頼できる形で出すために使う。
      */
-    fun resolveLaunchEngine(engine: String? = null): String =
-        if (useZ2k(engine)) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
+    fun resolveLaunchEngine(engine: String? = null, distroId: String? = null): String =
+        if (useZ2k(engine, distroId)) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
 
     companion object {
         private const val TAG = "ProotLauncher"

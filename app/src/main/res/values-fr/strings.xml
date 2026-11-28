@@ -260,10 +260,10 @@
     <string name="action_reset_settings">Réinitialiser</string>
     <string name="settings_section_app_info">Infos sur l’appli</string>
     <string name="settings_section_engine">Moteur d’exécution</string>
-    <string name="settings_engine_z2root">z2root (par défaut, sans root)</string>
+    <string name="settings_engine_z2root">z2root (classique, sans root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (expérimental)</string>
-    <string name="settings_engine_desc">z2root est notre propre moteur ptrace sans root. chroot tourne nativement en vrai root et nécessite un appareil rooté. Les nouveaux onglets utilisent le moteur choisi.</string>
+    <string name="settings_engine_z2k">z2k (par défaut, sans root)</string>
+    <string name="settings_engine_desc">z2k est le moteur par défaut sans root (il traite les appels système dans le processus). z2root est le moteur ptrace classique sans root. chroot tourne nativement en vrai root et nécessite un appareil rooté. Les nouveaux onglets utilisent le moteur choisi.</string>
     <string name="settings_engine_current">Cet onglet tourne sur</string>
     <string name="settings_engine_current_starting">démarrage…</string>
     <string name="settings_trace_log_toggle">Journal de trace (développeur)</string>
@@ -273,7 +273,7 @@
     <string name="tab_popup_engine_label">Moteur</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
     <string name="settings_engine_unlock_ok">Sélecteur de moteur débloqué. Choisissez le moteur ci-dessous.</string>
-    <string name="settings_engine_lock_ok">Diagnostic du moteur masqué, retour à z2root.</string>
+    <string name="settings_engine_lock_ok">Diagnostic du moteur masqué, retour au moteur par défaut (z2k).</string>
     <string name="settings_root_unlock_ok">Root débloqué — chroot est aussi disponible.</string>
     <string name="settings_root_unlock_failed">Root n’a pas été accordé. Si aucune demande n’apparaît, réglez Z2Term sur « Accorder » dans votre gestionnaire root (ex. Magisk) et appuyez à nouveau sur ce bouton (Magisk retient un « Refuser » et ne redemande plus).</string>
     <string name="settings_root_chroot_blocked">Root fonctionne mais le test chroot a échoué (peut-être SELinux/rootfs) : %1$s</string>

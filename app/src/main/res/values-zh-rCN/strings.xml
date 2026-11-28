@@ -261,10 +261,10 @@
     <string name="action_reset_settings">恢复默认</string>
     <string name="settings_section_app_info">应用信息</string>
     <string name="settings_section_engine">执行引擎</string>
-    <string name="settings_engine_z2root">z2root (默认，免 root)</string>
+    <string name="settings_engine_z2root">z2root (旧版，免 root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
-    <string name="settings_engine_z2k">z2k (实验性)</string>
-    <string name="settings_engine_desc">z2root 是我们自制的免 root ptrace 引擎。chroot 以真正的 root 原生运行，需要已 root 的设备。新标签页会用当前选中的引擎启动。</string>
+    <string name="settings_engine_z2k">z2k (默认，免 root)</string>
+    <string name="settings_engine_desc">z2k 是默认的免 root 引擎（在进程内部处理系统调用）。z2root 是旧版的免 root ptrace 引擎。chroot 以真正的 root 原生运行，需要已 root 的设备。新标签页会用当前选中的引擎启动。</string>
     <string name="settings_engine_current">这个标签页实际使用的引擎</string>
     <string name="settings_engine_current_starting">启动中…</string>
     <string name="settings_trace_log_toggle">跟踪日志 (开发用)</string>
@@ -274,7 +274,7 @@
     <string name="tab_popup_engine_label">引擎</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
     <string name="settings_engine_unlock_ok">已解锁引擎选择。可以在下面选择引擎。</string>
-    <string name="settings_engine_lock_ok">已隐藏引擎诊断，并恢复为 z2root。</string>
+    <string name="settings_engine_lock_ok">已隐藏引擎诊断，并恢复为默认（z2k）。</string>
     <string name="settings_root_unlock_ok">已解锁 root — 现在也可以选择 chroot 了。</string>
     <string name="settings_root_unlock_failed">没有获得 root 授权。如果没有弹出授权对话框，请在 Magisk 等 root 管理应用中把 Z2Term 改成“允许”，然后再按一次这个按钮（一旦选过“拒绝”，Magisk 会记住并且不再弹窗）。</string>
     <string name="settings_root_chroot_blocked">root 可以使用，但 chroot 执行失败了（可能是 SELinux/rootfs 等原因）: %1$s</string>

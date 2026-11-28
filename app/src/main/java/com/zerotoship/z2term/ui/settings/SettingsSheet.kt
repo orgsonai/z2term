@@ -1965,8 +1965,8 @@ fun SettingsSheet(
                     onToggle = {
                         // 7タップで z2root/chroot の診断設定を表示する。
                         if (settings.engineSelectorUnlocked) {
-                            // 解除: 選択を隠し、既定 (z2root) へ戻す = 表示前の状態へ復帰。
-                            session.setExecutionEngine(AppSettings.ENGINE_Z2ROOT)
+                            // 解除: 選択を隠し、既定 (z2k・1.1.0) へ戻す = 表示前の状態へ復帰。
+                            session.setExecutionEngine(AppSettings.ENGINE_Z2K)
                             session.setEngineSelectorUnlocked(false)
                             Toast.makeText(
                                 context,
