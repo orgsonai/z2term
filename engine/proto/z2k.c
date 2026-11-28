@@ -1929,6 +1929,29 @@ static void cg_file(long dfd, const char *name, const char *body) {
 // 調べるときだけ: 置き場の隣の .z2k-cgkill.log があれば、誰が誰を消したかを足す (1.0.326。無ければ何もしない)
 static const char *cg_host(void);
 static long g_cgk_log = -2;
+// pidfd の相手の pid (/proc/self/fdinfo/<fd> の "Pid:"。pidfd でなければ 0)
+static long pidfd_target(long fd) {
+    char p[48], b[512];
+    size_t k = put_str_raw(p, "/proc/self/fdinfo/");
+    k += put_dec(p + k, (unsigned long)fd);
+    p[k] = 0;
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return 0;
+    long n = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (n <= 0) return 0;
+    b[n] = 0;
+    for (const char *c = b; *c; c++) {
+        if ((c == b || c[-1] == '\n') && startswith(c, "Pid:")) {
+            c += 4;
+            while (*c == ' ' || *c == '\t') c++;
+            long v = 0;
+            while (*c >= '0' && *c <= '9') v = v * 10 + (*c++ - '0');
+            return v;
+        }
+    }
+    return 0;
+}
 static void cg_kill_note(long target, long why) {
     if (g_cgk_log == -2) {
         g_cgk_log = -1;
@@ -3676,6 +3699,12 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)cred_set(nr, r); return;
         case 90: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
         case 91: r[0] = (unsigned long long)cap_set(r); return;  // capset
+        case 424: {  // pidfd_send_signal(pidfd, sig, info, flags): 名前空間の init の守り (crun の kill はこちら・1.0.329)
+            long tp = pidfd_target((long)(int)r[0]);
+            if (tp > 1 && !r[2] && pid_init_sig_drop(tp, (int)r[1])) { r[0] = 0; return; }
+            r[0] = (unsigned long long)z2trap_fwd6(nr, r);
+            return;
+        }
         case SYS_kill: {  // ほかのアプリのプロセス (別の uid) は「存在しない」と答える (root には EPERM が無い)
             if ((long)(int)r[0] > 1 && pid_init_sig_drop((long)(int)r[0], (int)r[1])) { r[0] = 0; return; }  // 名前空間の init の守り (z2ns.h)
             long kr = z2trap_fwd6(nr, r);
@@ -3886,7 +3915,7 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
                                   SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
-                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg };
+                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg, 424 /* pidfd_send_signal */ };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
