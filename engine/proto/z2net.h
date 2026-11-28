@@ -77,7 +77,9 @@ _Static_assert(sizeof(struct net_ns) <= VN_MAP, "net の表が大きすぎる");
 //  netavark が中で aardvark-dns を起こして bind できない・別の名前空間と言われた)
 static struct net_ns *g_net_p;        // 0 = 最初の (Android の) 名前空間
 static unsigned long g_net_ino_p;
-#define NS_THR_MAX 8
+// ⚠ 64 組 (1.1.12)。8 組だった 1.1.11 までは、dockerd がコンテナを続けて起こして 9 つ目のスレッドが同時に中に入ると溢れ、
+//   プロセスの表 (g_net_p) を付け替えて古い写しを外し、読んでいたほかのスレッドが SIGSEGV (docker run の 67・145・178 回目)
+#define NS_THR_MAX 64
 // tp: そのスレッドの TLS (tpidr_el0)。fork の子で、fork を呼んだスレッドの組を見分ける (下の vnet_fork_fix)
 static struct { int tid; long fd; struct net_ns *net; unsigned long ino; unsigned long tp; } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
 static int g_nsov_n, g_nsthr_lock, g_nsov_pid;  // g_nsov_pid: 組を作ったプロセス (fork の子では違う)
@@ -150,6 +152,11 @@ static void vnet_devnull_onto(long fd) {  // fd の番号を /dev/null で埋め
 static void net_lock(void) { ns_lock(&g_net->lock); }
 static void net_unlock(void) { ns_unlock(&g_net->lock); }
 
+// 名前空間を移るときの古い写しの片付け (1.1.12): munmap せず、同じ番地に空の匿名のメモリを重ねてファイルを手放す
+// (vn_nsc_drop と同じ)。ほかのスレッドが途中で読んでいても落ちずに空の表を読むだけ。番地は使い回さない
+static void vn_retire(struct net_ns *t) {
+    if (t) z2_raw_svc(SYS_mmap, (long)t, VN_MAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+}
 static int netns_map(long fd) {
     unsigned long st[16];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct net_ns)) return -1;
@@ -157,7 +164,7 @@ static int netns_map(long fd) {
     if (a < 0 && a > -4096) return -1;
     struct net_ns *n = (struct net_ns *)a;
     if (n->magic != NS_NET_MAGIC) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return -1; }
-    if (g_net) z2_raw_svc(SYS_munmap, (long)g_net, VN_MAP, 0, 0, 0, 0);
+    vn_retire(g_net);
     g_net = n;
     g_net_ino = st[1];
     return 0;
@@ -247,7 +254,7 @@ static long netns_new(void) {
         z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
         if (e < 0) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return e; }
     }
-    if (g_net) z2_raw_svc(SYS_munmap, (long)g_net, VN_MAP, 0, 0, 0, 0);
+    vn_retire(g_net);
     unsigned long st[16];
     g_net_ino = z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 ? st[1] : 0;
     g_net = n;
@@ -256,8 +263,9 @@ static long netns_new(void) {
 // 最初の名前空間へ戻る (setns で最初の名前空間の印へ入ったとき)
 static void netns_leave(void) {
     if (!g_net) return;
-    z2_raw_svc(SYS_munmap, (long)g_net, VN_MAP, 0, 0, 0, 0);
+    struct net_ns *old = g_net;
     g_net = 0; g_net_ino = 0;
+    vn_retire(old);
     int i = vnet_ov();
     if (i >= 0) vnet_devnull_onto(g_nsov[i].fd);  // スレッドの組: 番号は残す
     else z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0);
@@ -351,11 +359,12 @@ static void netns_leave(void);
 static void netns_thread_exit(void) {
     int i = vnet_ov();
     if (i < 0) return;
-    if (g_nsov[i].net) z2_raw_svc(SYS_munmap, (long)g_nsov[i].net, VN_MAP, 0, 0, 0, 0);
+    struct net_ns *old = g_nsov[i].net;
     z2_raw_svc(SYS_close, g_nsov[i].fd, 0, 0, 0, 0, 0);
     g_nsov[i].net = 0;
     __atomic_store_n(&g_nsov[i].tid, 0, __ATOMIC_RELEASE);
     __atomic_sub_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
+    vn_retire(old);  // 1.1.12: munmap しない (上の vn_retire)
 }
 static int g_vs_filter;  // 名前空間の中のソケットのフィルタを入れた (fork・exec を越えて残る)
 static void netns_carry_in(void) {
