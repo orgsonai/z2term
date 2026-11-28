@@ -527,7 +527,9 @@ cmd_rm() {
 }
 
 usage() {
-    cat >&2 <<'EOF'
+    # --help は stdout に出して 0 で終わる。引数なし・知らない使い方は stderr に出して 1
+    if [ "${1:-}" = ok ]; then exec 3>&1; else exec 3>&2; fi
+    cat >&3 <<'EOF'
 z2c — Docker/OCI イメージを取得して rootfs にする (z2term コンテナ機構 フェーズ1)
 
   z2c pull [--arch <arm64|amd64>] <イメージ>[:<タグ>]
@@ -548,6 +550,7 @@ run は rootfs を切り替えて起動する。切り替えは execve の envp 
 namespace も cgroup も無いので、分けられるのはファイルシステムだけ
 (プロセス・ネットワークは共有。セキュリティ隔離ではない)。
 EOF
+    [ "${1:-}" = ok ] && exit 0
     exit 1
 }
 
@@ -561,6 +564,6 @@ case "$sub" in
     sh|shell) cmd_sh "$@" ;;
     path)   cmd_path "$@" ;;
     rm|remove) cmd_rm "$@" ;;
-    -h|--help|help) usage ;;
+    -h|--help|help) usage ok ;;
     *) die "知らないコマンド: $sub  (z2c --help)" ;;
 esac
