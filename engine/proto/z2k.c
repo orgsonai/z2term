@@ -752,42 +752,57 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     pid_carry_flags(reexec + 9, &fl);  // pid の名前空間 (§ns): "X"・"Y"
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
     long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
-    g_args_buf[n++] = (long)g_self;
-    g_args_buf[n++] = (long)reexec;
+    // ⚠ 引数が多いときは数に合わせた入れ物をその場で取る (1.1.7)。本物の上限は個数ではなく合計の大きさ (ARG_MAX) で、
+    //   8192 個の決まった入れ物だと 1 万個の引数 (`echo $(seq 1 10000)`) が E2BIG になった (z2root は 0.8.84 で撤廃済み)
+    long *ab = g_args_buf, abm = 0;
+    {
+        long ac = 0;
+        while (argv && argv[ac]) ac++;
+        long need = ac + 3L * g_z2p.nbinds + 16;
+        if (need > cap) {
+            abm = (need * (long)sizeof(long) + 4095) & ~4095L;
+            long a = sc(SYS_mmap, 0, abm, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            if (a < 0 && a > -4096) return -E2BIG;
+            ab = (long *)a; cap = need;
+        }
+    }
+    ab[n++] = (long)g_self;
+    ab[n++] = (long)reexec;
     // chroot したスレッド・vfork の子の exec: そのスレッドの / を渡す。g_root_arg は親と共有なので書かず、このスタックに写す
     char rootbuf[Z2P_MAX];
     int thr_root = fs_thread_has_root();
     if (thr_root) memcpy(rootbuf, g_z2p.root, g_z2p.root_len + 1);
-    g_args_buf[n++] = thr_root ? (long)rootbuf : (long)g_root_arg;
-    g_args_buf[n++] = (long)(g_default_root[0] ? g_default_root : "-");
-    g_args_buf[n++] = (long)(g_fakeroot ? cred_to_arg(setid) : "-");
+    ab[n++] = thr_root ? (long)rootbuf : (long)g_root_arg;
+    ab[n++] = (long)(g_default_root[0] ? g_default_root : "-");
+    ab[n++] = (long)(g_fakeroot ? cred_to_arg(setid) : "-");
     {
         int nb = g_z2p.nbinds, k = 0;
         char d[8]; int dl = 0;
         do { d[dl++] = (char)('0' + nb % 10); nb /= 10; } while (nb);
         while (dl) g_nbinds_arg[k++] = d[--dl];
         g_nbinds_arg[k] = 0;
-        g_args_buf[n++] = (long)g_nbinds_arg;
+        ab[n++] = (long)g_nbinds_arg;
         for (int i = 0; i < g_z2p.nbinds; i++) {
-            g_args_buf[n++] = (long)g_z2p.binds[i].host;
-            g_args_buf[n++] = (long)g_z2p.binds[i].guest;
-            g_args_buf[n++] = (long)(g_z2p.binds[i].raw ? "1" : "0");
+            ab[n++] = (long)g_z2p.binds[i].host;
+            ab[n++] = (long)g_z2p.binds[i].guest;
+            ab[n++] = (long)(g_z2p.binds[i].raw ? "1" : "0");
         }
     }
-    g_args_buf[n++] = (long)path;
+    ab[n++] = (long)path;
     for (long i = 0; argv && argv[i]; i++) {
         if (n >= cap - 1) return -E2BIG;
-        g_args_buf[n++] = (long)argv[i];
+        ab[n++] = (long)argv[i];
     }
-    if (!argv || !argv[0]) g_args_buf[n++] = (long)path;  // argv が空なら argv[0] を補う
-    g_args_buf[n] = 0;
+    if (!argv || !argv[0]) ab[n++] = (long)path;  // argv が空なら argv[0] を補う
+    ab[n] = 0;
     if (g_traceme) { sc(SYS_ptrace, 0 /* PTRACE_TRACEME */, 0, 0, 0, 0, 0); g_traceme = 0; }
     int carried = g_fuse_on && fz_carry_out();  // FUSE の fd の表を新しい z2k へ (§fuse)
     if (carried) { size_t rl = strlen(reexec); if (rl + 1 < sizeof(reexec)) { reexec[rl] = 'u'; reexec[rl + 1] = 0; } }
     cmdline_reopen_fds();  // exec の後も開いたままの cmdline の写しは、本物に開き直す (読む時点の中身になるように)
     rob_exit_all();  // 本物も exec で robust list を片付ける (§robust)
     if (thr_root) fs_thread_detach();  // 組を外す (vfork の子が親の表に組を残さないように)。⚠ args は写しの中を指すので写し自体は外さない
-    long er = sc(SYS_execve, (long)g_self, (long)g_args_buf, (long)envp, 0, 0, 0);
+    long er = sc(SYS_execve, (long)g_self, (long)ab, (long)envp, 0, 0, 0);
+    if (abm) sc(SYS_munmap, (long)ab, abm, 0, 0, 0, 0);  // ここに戻るのは失敗したときだけ
     if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
     if (g_fuse_on) fz_carry_undo();
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
