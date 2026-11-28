@@ -1145,6 +1145,24 @@ fun SettingsSheet(
                         label = stringResource(R.string.settings_engine_current),
                         value = actualEngineLabel
                     )
+                    // 7 回タップのあとで、まだ chroot が使えない (root の確かめが通っていない) ときだけ、再試行のボタンを
+                    // 選択肢のすぐ下に出す (1.1.10。開発者向けのまとまりにあると、chroot が並ばない理由と直し方が離れていた)。
+                    // su の許可を一度拒否しても、ここから何度でも root の確かめをやり直せる
+                    if (settings.engineSelectorUnlocked && !settings.rootChrootUnlocked) {
+                        Text(
+                            text = stringResource(R.string.settings_root_retry_hint),
+                            color = ZtsTextSecondary,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        ActionButton(
+                            label = if (rootProbing)
+                                stringResource(R.string.settings_root_retry_probing)
+                            else
+                                stringResource(R.string.settings_root_retry_button),
+                            onClick = { runRootProbe(true) }
+                        )
+                    }
                 }
 
                 // OS データ削除 (ストレージ解放)。rootfs を持つ OS を列挙し、不要なものを削除できる。
@@ -1914,28 +1932,10 @@ fun SettingsSheet(
                     }
                 }
 
-                // 裏機能 (7 回タップ) で解放されたときだけ: root の確かめ (chroot)・トレースログ。
-                // z2root / z2k の選択は Linux環境 の「実行エンジン」にいつも出す (1.1.6)。chroot は root セルフテスト成功時だけ選べる。
+                // 裏機能 (7 回タップ) で解放されたときだけ: トレースログ。
+                // エンジンの選択 (z2root / z2k / chroot) と root の確かめの再試行は Linux環境 の「実行エンジン」にまとめた (1.1.6・1.1.10)。
                 if (settings.engineSelectorUnlocked) {
                     Section(title = stringResource(R.string.settings_section_engine_dev)) {
-                        // chroot 未解放 (root セルフテスト未成功) のときは、再試行ボタンを出す。
-                        // su 許可を一度拒否しても、ここから何度でも root 確認をやり直せる
-                        // (拒否すると二度と chroot を選べなくなる問題の解消)。
-                        if (!settings.rootChrootUnlocked) {
-                            Text(
-                                text = stringResource(R.string.settings_root_retry_hint),
-                                color = ZtsTextSecondary,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                            ActionButton(
-                                label = if (rootProbing)
-                                    stringResource(R.string.settings_root_retry_probing)
-                                else
-                                    stringResource(R.string.settings_root_retry_button),
-                                onClick = { runRootProbe(true) }
-                            )
-                        }
                         // 開発者用: z2root の syscall トレースログ ON/OFF。既定 OFF。ログは膨大で
                         // すぐ容量を圧迫するため、一般ユーザーは使わないよう警告を添える。
                         // エンジン選択と同じ 7タップ裏機能内に置く (解放済みのときだけ見える)。
