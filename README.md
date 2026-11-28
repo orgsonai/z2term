@@ -117,7 +117,7 @@ To update, pick whichever fits:
 
 ## License
 
-Everything written for this project — the app (`app/src/main/java/**`), the native code including the execution engine (`app/src/main/cpp/**`), and the scripts and docs in this repository — is licensed under **GPL-3.0-only**.
+Everything written for this project — the app (`app/src/main/java/**`), the native code including the execution engines (`app/src/main/cpp/**`, and `engine/**` for the z2k engine), and the scripts and docs in this repository — is licensed under **GPL-3.0-only**.
 Copyright (c) 2026 Zero to Ship. Corresponding source (GPL v3 §6): <https://github.com/orgsonai/z2term> (full text in the root `LICENSE`).
 Bundled third-party notices are available from Settings → OSS licenses.
 
