@@ -210,6 +210,36 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |exec /usr/local/bin/z2api 0 open "${d}1"
     """.trimMargin() + "\n"
 
+    // z2-vnc (1.1.21): VNC の画面を新しいタブで開く (接続先の登録なし)。[Z2ApiBridge] の "vnc"。
+    //   既定は 127.0.0.1:5901 (スマホの中の画面 :1)。100 未満の数は画面の番号。パスワードは端末なら聞く
+    val vnc = "#!/bin/sh\n" + m.vncHelp + "\n" + helpCaseDash + """
+        |host=127.0.0.1; port=5901; pw=; pwset=0; target=
+        |while [ ${d}# -gt 0 ]; do
+        |  case "${d}1" in
+        |    --password) [ ${d}# -ge 2 ] || { echo "${m.vncUsage}" >&2; exit 2; }; pw=${d}2; pwset=1; shift 2 ;;
+        |    --no-password) pw=; pwset=1; shift ;;
+        |    --) shift; [ ${d}# -le 1 ] || { echo "${m.vncUsage}" >&2; exit 2; }; target=${d}{1:-}; break ;;
+        |    -*) echo "${m.vncUsage}" >&2; exit 2 ;;
+        |    *) [ -z "${d}target" ] || { echo "${m.vncUsage}" >&2; exit 2; }; target=${d}1; shift ;;
+        |  esac
+        |done
+        |case "${d}target" in
+        |  '') ;;
+        |  *:*) h=${d}{target%:*}; port=${d}{target##*:}; h=${d}{h#\[}; h=${d}{h%]}; [ -z "${d}h" ] || host=${d}h ;;
+        |  *[!0-9]*) host=${d}target ;;
+        |  *) port=${d}target ;;
+        |esac
+        |case "${d}port" in ''|*[!0-9]*) echo "${m.vncBadPort}" >&2; exit 2 ;; esac
+        |[ ${d}{#port} -le 5 ] || { echo "${m.vncBadPort}" >&2; exit 2; }
+        |[ "${d}port" -ge 100 ] || port=${d}((5900 + port))
+        |[ "${d}port" -ge 1 ] && [ "${d}port" -le 65535 ] || { echo "${m.vncBadPort}" >&2; exit 2; }
+        |if [ "${d}pwset" = 0 ] && [ -t 0 ]; then
+        |  printf '%s' "${m.vncPrompt}" >&2
+        |  stty -echo 2>/dev/null; IFS= read -r pw; stty echo 2>/dev/null; echo >&2
+        |fi
+        |exec /usr/local/bin/z2api 1 vnc "${d}host" "${d}port" "${d}pw"
+    """.trimMargin() + "\n"
+
     val file = "#!/bin/sh\n" + m.fileHelp + "\n" + helpCase + """
         |DIR=/storage/app/z2api
         |op=${d}{1:-}; [ ${d}# -eq 0 ] || shift
@@ -1265,6 +1295,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-toast" to toast,
         "z2-share" to share,
         "z2-open" to open,
+        "z2-vnc" to vnc,
         "z2-view" to view,
         "z2-edit" to edit,
         "z2-file" to file,

@@ -184,6 +184,7 @@ internal object CliFr : CliLanguage {
         |  z2-toast "message"             Toast (court message à l’écran)
         |  z2-share "text"                Confie un texte au menu de partage d’Android
         |  z2-open <url|path>             Ouvre une URL/un fichier dans l’appli par défaut
+        |  z2-vnc [host][:port]           Ouvre un écran VNC dans un nouvel onglet (127.0.0.1:5901 par défaut)
         |  z2-view <file.html>            Lit dans l’appli une page faite ici
         |  z2-edit <file>                 Modifie un fichier texte dans l’éditeur de l’appli
         |  z2-qr                          Scanne un code QR avec l’appareil photo (un bouton l’ouvre)
@@ -995,6 +996,21 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
     override val viewUsage: String get() = "utilisation : z2-view [--edge PANNEAU:ÉLÉMENT] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <fichier|-> [titre]"
 
     override val viewUnreadable: String get() = "z2-view : fichier illisible :"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [hôte][:port] … ouvre un écran VNC dans un nouvel onglet (rien à enregistrer avant).
+        |#   Sans rien, il ouvre 127.0.0.1:5901 (l’écran :1 dans le téléphone). Un nombre inférieur à 100 est un numéro d’écran (:1 = 5901).
+        |#   Exemples : z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Le mot de passe est demandé (Entrée s’il n’y en a pas). --password TEXTE le donne ; --no-password ne le demande pas.
+        |# ⚠ Tapé dans un onglet z2term, le nouvel onglet s’affiche. Depuis ssh ou autre, il s’ouvre en arrière-plan.
+        |# ⚠ Rien n’est enregistré. Pour un écran ouvert souvent, ajoutez-le dans 📜 › Connexions pour l’ouvrir d’un bouton.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password TEXTE|--no-password] [hôte][:port]"
+
+    override val vncBadPort: String get() = "z2-vnc : le port doit être 1..65535 (moins de 100 = numéro d’écran)"
+
+    override val vncPrompt: String get() = "Mot de passe VNC (Entrée si aucun) : "
 
     override val openHelp: String get() = """
         |# z2-open <url|chemin> … l’ouvre avec l’appli par défaut (https://… ou /sdcard/…).

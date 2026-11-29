@@ -184,6 +184,7 @@ internal object CliVi : CliLanguage {
         |  z2-toast "thông điệp"          Thông báo ngắn (thông điệp ngắn trên màn hình)
         |  z2-share "văn bản"             Đưa văn bản vào menu chia sẻ của Android
         |  z2-open <url|path>             Mở URL/tệp trong ứng dụng mặc định
+        |  z2-vnc [host][:port]           Mở một màn hình VNC trong thẻ mới (mặc định 127.0.0.1:5901)
         |  z2-view <file.html>            Đọc trang tạo ở đây trong ứng dụng
         |  z2-edit <file>                 Sửa tệp văn bản trong trình soạn của ứng dụng
         |  z2-qr                          Quét mã QR bằng máy ảnh (một nút mở nó)
@@ -995,6 +996,21 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override val viewUsage: String get() = "cách dùng: z2-view [--edge BẢNG:MỤC] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [tiêu đề]"
 
     override val viewUnreadable: String get() = "z2-view: không đọc được tệp:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [máy][:cổng] … mở một màn hình VNC trong thẻ mới (không cần đăng ký trước).
+        |#   Không có gì thì mở 127.0.0.1:5901 (màn hình :1 bên trong điện thoại). Số nhỏ hơn 100 là số màn hình (:1 = 5901).
+        |#   Ví dụ: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Sẽ hỏi mật khẩu (không có thì nhấn Enter). --password CHỮ để truyền; --no-password để không hỏi.
+        |# ⚠ Gõ trong thẻ z2term thì chuyển sang thẻ mới. Gõ từ ssh v.v. thì thẻ mở ở phía sau.
+        |# ⚠ Không lưu gì. Màn hình hay mở thì đăng ký trong 📜 › Kết nối để mở bằng một nút.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password CHỮ|--no-password] [máy][:cổng]"
+
+    override val vncBadPort: String get() = "z2-vnc: cổng phải là 1..65535 (nhỏ hơn 100 là số màn hình)"
+
+    override val vncPrompt: String get() = "Mật khẩu VNC (Enter nếu không có): "
 
     override val openHelp: String get() = """
         |# z2-open <url|đường dẫn> … mở bằng ứng dụng mặc định (https://… hoặc /sdcard/…).

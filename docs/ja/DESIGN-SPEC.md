@@ -2634,6 +2634,7 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
   | `z2-notify` | 通知を出す (`-b` 返事ボタン / `-c` コピーボタン) |
   | `z2-toast` | トースト表示 |
   | `z2-share` / `z2-open` | 共有 / URL・ファイルを開く |
+  | `z2-vnc` | VNC の画面を新しいタブで開く (1.1.21。受付は "vnc" host port password → `SessionManager.openRemoteDesktop` に `VncTarget` を渡す。画面の [VNC] と同じ道で、保存しない。既定は 127.0.0.1:5901・100 未満は画面の番号。パスワードは端末なら `stty -echo` で聞く) |
   | `z2-img` | 端末に画像を描く (kitty graphics・0.8.495) |
   | `z2-clip (set/get)` | クリップボード (**前面のときだけ書ける**。下記) |
   | `z2-battery` | 電池状態 |

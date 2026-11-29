@@ -184,6 +184,7 @@ internal object CliPtBr : CliLanguage {
         |  z2-toast "message"             Toast (mensagem curta na tela)
         |  z2-share "text"                Entrega um texto ao menu de compartilhamento do Android
         |  z2-open <url|path>             Abre uma URL/arquivo no app padrão
+        |  z2-vnc [host][:port]           Abre uma tela VNC em uma nova aba (127.0.0.1:5901 se omitido)
         |  z2-view <file.html>            Lê dentro do app uma página que você fez aqui
         |  z2-edit <file>                 Edita um arquivo de texto no editor do próprio app
         |  z2-qr                          Lê um código QR com a câmera (um botão o abre)
@@ -995,6 +996,21 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
     override val viewUsage: String get() = "uso: z2-view [--edge PAINEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <arquivo|-> [título]"
 
     override val viewUnreadable: String get() = "z2-view: arquivo ilegível:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [host][:porta] … abre uma tela VNC em uma nova aba (não é preciso cadastrar nada antes).
+        |#   Sem nada, abre 127.0.0.1:5901 (a tela :1 dentro do celular). Um número abaixo de 100 é um número de tela (:1 = 5901).
+        |#   Exemplos: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Pede a senha (se não houver, aperte Enter). --password TEXTO a passa; --no-password não pergunta.
+        |# ⚠ Digitado em uma aba do z2term, a nova aba é mostrada. Pelo ssh e afins, ela abre por trás.
+        |# ⚠ Nada é salvo. Para uma tela que você abre sempre, cadastre em 📜 › Conexões e abra com um botão.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password TEXTO|--no-password] [host][:porta]"
+
+    override val vncBadPort: String get() = "z2-vnc: a porta deve ser 1..65535 (abaixo de 100 é um número de tela)"
+
+    override val vncPrompt: String get() = "Senha VNC (Enter se não houver): "
 
     override val openHelp: String get() = """
         |# z2-open <url|caminho> … abre com o app padrão (https://… ou /sdcard/…).

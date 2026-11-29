@@ -1,5 +1,6 @@
-1.1.20
+1.1.21
 
+- New z2-vnc opens a VNC screen inside the phone without registering it.
 - On z2k, a long RUN in podman build no longer crashes with "fatal error: entersyscall". Go programs that start many children no longer crash either.
 - UNIX sockets can now be created inside containers (a VNC server inside one now starts).
 - Fixed glib programs failing to connect to D-Bus inside containers (Xfce inside one now starts).

@@ -184,6 +184,7 @@ internal object CliId : CliLanguage {
         |  z2-toast "pesan"               Toast (pesan singkat di layar)
         |  z2-share "teks"                Menyerahkan teks ke menu bagikan Android
         |  z2-open <url|path>             Membuka URL/file di aplikasi bawaan
+        |  z2-vnc [host][:port]           Membuka layar VNC di tab baru (127.0.0.1:5901 bila dikosongkan)
         |  z2-view <file.html>            Membaca di aplikasi halaman yang dibuat di sini
         |  z2-edit <file>                 Menyunting file teks di editor aplikasi
         |  z2-qr                          Memindai kode QR dengan kamera (tombol membukanya)
@@ -995,6 +996,21 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     override val viewUsage: String get() = "penggunaan: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [judul]"
 
     override val viewUnreadable: String get() = "z2-view: file tidak terbaca:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [host][:port] … membuka layar VNC di tab baru (tidak perlu mendaftarkan apa pun dulu).
+        |#   Tanpa argumen, membuka 127.0.0.1:5901 (layar :1 di dalam ponsel). Angka di bawah 100 adalah nomor layar (:1 = 5901).
+        |#   Contoh: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Kata sandi akan ditanyakan (tekan Enter jika tidak ada). --password TEKS memberikannya; --no-password tidak bertanya.
+        |# ⚠ Jika diketik di tab z2term, tab baru langsung ditampilkan. Dari ssh dan sejenisnya, tab dibuka di belakang.
+        |# ⚠ Tidak ada yang disimpan. Layar yang sering dibuka, daftarkan di 📜 › Koneksi agar terbuka dengan satu tombol.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password TEKS|--no-password] [host][:port]"
+
+    override val vncBadPort: String get() = "z2-vnc: port harus 1..65535 (di bawah 100 adalah nomor layar)"
+
+    override val vncPrompt: String get() = "Kata sandi VNC (Enter jika tidak ada): "
 
     override val openHelp: String get() = """
         |# z2-open <url|path> … membukanya dengan aplikasi bawaan (https://… atau /sdcard/…).

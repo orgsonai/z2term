@@ -2667,6 +2667,7 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
   | `z2-notify` | Post a notification (`-b` reply buttons / `-c` copy button) |
   | `z2-toast` | Toast message |
   | `z2-share` / `z2-open` | Share / open a URL or file |
+  | `z2-vnc` | Open a VNC screen in a new tab (1.1.21; the request is "vnc" host port password → a `VncTarget` handed to `SessionManager.openRemoteDesktop`, the same path as the [VNC] button, nothing saved; default 127.0.0.1:5901, below 100 is a screen number; the password is asked with `stty -echo` on a terminal) |
   | `z2-img` | Draw an image in the terminal (kitty graphics, 0.8.495) |
   | `z2-clip (set/get)` | Clipboard (**writable only while in front**, see below) |
   | `z2-battery` | Battery state |

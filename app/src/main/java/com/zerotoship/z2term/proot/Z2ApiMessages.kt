@@ -269,6 +269,42 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     """.trimMargin()
     )
 
+    // --- z2-vnc (1.1.21) ---
+
+    open val vncHelp: String get() = t(
+        en = """
+        |# z2-vnc [host][:port] … open a VNC screen in a new tab (nothing to register first).
+        |#   With nothing given it opens 127.0.0.1:5901 (screen :1 inside the phone). A number below 100 is a screen number (:1 = 5901).
+        |#   Examples: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   It asks for the password (just press Enter if there is none). --password TEXT passes it; --no-password does not ask.
+        |# ⚠ Typed in a z2term tab, the new tab is shown. From ssh and the like it opens behind.
+        |# ⚠ Nothing is saved. For a screen you open often, add it under 📜 › Connections to open it with one button.
+    """.trimMargin(),
+        ja = """
+        |# z2-vnc [ホスト][:ポート] … VNC の画面を新しいタブで開く (接続先の登録は要りません)。
+        |#   何も付けなければ 127.0.0.1:5901 (スマホの中の画面 :1)。100 未満の数は画面の番号です (:1 = 5901)。
+        |#   例: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   パスワードを聞きます (無ければそのまま Enter)。--password 文字 で渡すことも、--no-password で聞かないこともできます。
+        |# ⚠ z2term のタブで打つと、開いたタブに切り替わります。ssh などから打ったときは裏で開きます。
+        |# ⚠ 保存はしません。よく開く画面は 📜 › 接続先 に登録すると、ボタン 1 つで開けます。
+    """.trimMargin()
+    )
+
+    open val vncUsage: String get() = t(
+        en = "usage: z2-vnc [--password TEXT|--no-password] [host][:port]",
+        ja = "usage: z2-vnc [--password 文字|--no-password] [ホスト][:ポート]"
+    )
+
+    open val vncBadPort: String get() = t(
+        en = "z2-vnc: the port must be 1..65535 (below 100 is a screen number)",
+        ja = "z2-vnc: ポートは 1〜65535 (100 未満は画面の番号)"
+    )
+
+    open val vncPrompt: String get() = t(
+        en = "VNC password (Enter if none): ",
+        ja = "VNC パスワード (無ければ Enter): "
+    )
+
     // --- z2-img ---
 
     // ⚠ ヘルプに**対応していない端末では化ける**ことを必ず書く。絵を出す手段は端末の外から

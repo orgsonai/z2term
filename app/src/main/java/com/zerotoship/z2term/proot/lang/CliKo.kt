@@ -179,6 +179,7 @@ internal object CliKo : CliLanguage {
         |  z2-toast "메시지"             토스트 (화면에 잠깐 뜨는 짧은 메시지)
         |  z2-share "텍스트"             텍스트를 Android 공유 메뉴로 넘깁니다
         |  z2-open <url|경로>            URL이나 파일을 그 앱으로 엽니다
+        |  z2-vnc [host][:port]           VNC 화면을 새 탭에서 엽니다(생략하면 127.0.0.1:5901)
         |  z2-view <파일.html>            여기서 만든 페이지를 앱 안에서 읽기
         |  z2-edit <파일>                 텍스트 파일을 앱의 편집 화면에서 고치기
         |  z2-qr                         카메라로 QR 읽기 (여는 버튼 하나)
@@ -1029,6 +1030,21 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override val viewUsage: String get() = "사용법: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <파일|-> [제목]"
 
     override val viewUnreadable: String get() = "z2-view: 읽을 수 없는 파일:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [호스트][:포트] … VNC 화면을 새 탭에서 엽니다(미리 등록할 필요 없음).
+        |#   아무것도 주지 않으면 127.0.0.1:5901(휴대폰 안의 화면 :1)을 엽니다. 100 미만의 숫자는 화면 번호입니다(:1 = 5901).
+        |#   예: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   비밀번호를 묻습니다(없으면 그냥 Enter). --password 문자로 넘기거나 --no-password로 묻지 않게 할 수 있습니다.
+        |# ⚠ z2term 탭에서 입력하면 새 탭으로 바뀝니다. ssh 등에서 입력하면 뒤에서 열립니다.
+        |# ⚠ 저장하지 않습니다. 자주 여는 화면은 📜 › 접속 대상에 등록하면 버튼 하나로 열 수 있습니다.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password 문자|--no-password] [호스트][:포트]"
+
+    override val vncBadPort: String get() = "z2-vnc: 포트는 1..65535 (100 미만은 화면 번호)"
+
+    override val vncPrompt: String get() = "VNC 비밀번호 (없으면 Enter): "
 
     override val openHelp: String get() = """
         |# z2-open <url|경로> … 기본 앱으로 엽니다 (https://… 또는 /sdcard/…).

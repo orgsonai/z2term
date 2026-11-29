@@ -529,6 +529,25 @@ scroll, and the same keyboard.
 
 Two-finger GUI gestures only zoom and pan, without sending wheel input when zooming back to fit. Use three fingers to scroll inside applications. To switch local GUI desktops, right-click the background (place the pointer there and long-press), then choose Virtual desktops → Previous desktop / Next desktop. The new menu appears after restarting the GUI. GUI menus also use existing Android fonts for Japanese text. Close and reopen GUI after updating to apply the font setup.
 
+### Open a VNC screen inside the phone (z2-vnc, 1.1.21)
+
+A VNC server running in a container or a distro can be opened from the terminal **without registering a connection**.
+
+```sh
+z2-vnc          # open 127.0.0.1:5901 (screen :1)
+z2-vnc :2       # screen :2 (5902)
+z2-vnc 192.168.1.5:5900
+```
+
+It asks for the password; type it and press Enter (just Enter if the server has none). Typed in a z2term tab, the screen appears in a new tab. Nothing is saved, so register screens you open often under Connections above to open them with one button.
+
+Example: open a VNC desktop container made with Podman
+
+```sh
+podman run -d --name vncdesk --network host <image>
+z2-vnc
+```
+
 ### Open a Windows desktop (RDP, 0.8.459)
 
 **[RDP]** sits in the same place as VNC. In 📜 → **Connections** → **✎ (Edit)** → "Services via this SSH
@@ -1614,6 +1633,7 @@ These are "Z2Term-only" commands that Z2Term automatically installs into every d
 | `z2-share "text"` | Hand text to Android's share sheet |
 | `z2-share --file /sdcard/Download/report.pdf` | Share file contents with another app; multiple files supported. [Sharing and input forms](SHARE-WORKFLOW.md) |
 | `z2-open <URL or path>` | Open a URL or file in the default app |
+| `z2-vnc [host][:port]` | **Open a VNC screen in a new tab** (1.1.21). No connection needs registering. Without arguments it opens 127.0.0.1:5901 (screen :1 inside the phone); a number below 100 is a screen number (`:2` = 5902). It asks for the password (`--password TEXT` passes it, `--no-password` skips the question) |
 | `z2-view <file.html> [title]` | **Read a page you made here, inside z2term** (0.8.628). No server and no browser. JavaScript and network loads are off, and only `http(s)` links leave for your usual browser. The phone's theme arrives as CSS variables (`--z2-bg` `--z2-bg2` `--z2-fg` `--z2-dim` `--z2-line` `--z2-accent`), so a page written with them follows the terminal colours. Up to 4 MB; embed pictures as `data:` URIs (remote ones are not fetched). `ls -l \| z2-view` or `z2-view -` reads standard input, and text that is not HTML (its first character is not `<`) is shown wrapped and monospaced (1.0.15). The full-screen view has Find for words in the page (1.0.15). See [VIEWER.md](VIEWER.md) |
 | `z2-edit <file>` | **Edit a text file in z2term's own editor** (1.0.67). Change it in a plain text box; "Save" writes it back to the file (every save writes it back, and the command ends when you close the screen). A file that does not exist yet is created on the first save. UTF-8 text up to 1 MiB. Pinch with two fingers to make the text larger or smaller; the next file opens at the same size (1.0.68) |
 | `z2-qr` | Scan a QR code with the camera and show one Open button for its content |

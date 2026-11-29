@@ -184,6 +184,7 @@ internal object CliRu : CliLanguage {
         |  z2-toast "сообщение"           Тост (короткое сообщение на экране)
         |  z2-share "текст"               Передаёт текст в меню «Поделиться» Android
         |  z2-open <url|path>             Открывает URL/файл в приложении по умолчанию
+        |  z2-vnc [host][:port]           Открывает экран VNC в новой вкладке (по умолчанию 127.0.0.1:5901)
         |  z2-view <file.html>            Читает в приложении страницу, созданную здесь
         |  z2-edit <file>                 Правит текстовый файл в редакторе приложения
         |  z2-qr                          Сканирует QR-код камерой (кнопка открывает его)
@@ -995,6 +996,21 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
     override val viewUsage: String get() = "использование: z2-view [--edge ПАНЕЛЬ:ЭЛЕМЕНТ] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [заголовок]"
 
     override val viewUnreadable: String get() = "z2-view: файл не читается:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [хост][:порт] … открыть экран VNC в новой вкладке (заранее ничего регистрировать не нужно).
+        |#   Без аргументов открывает 127.0.0.1:5901 (экран :1 внутри телефона). Число меньше 100 — номер экрана (:1 = 5901).
+        |#   Примеры: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Спрашивает пароль (если его нет, просто Enter). --password ТЕКСТ передаёт его; --no-password не спрашивает.
+        |# ⚠ Если ввести во вкладке z2term, откроется новая вкладка. Из ssh и т. п. она открывается в фоне.
+        |# ⚠ Ничего не сохраняется. Часто нужный экран добавьте в 📜 › Подключения — тогда он открывается одной кнопкой.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password ТЕКСТ|--no-password] [хост][:порт]"
+
+    override val vncBadPort: String get() = "z2-vnc: порт должен быть 1..65535 (меньше 100 — номер экрана)"
+
+    override val vncPrompt: String get() = "Пароль VNC (Enter, если нет): "
 
     override val openHelp: String get() = """
         |# z2-open <url|путь> … открывает приложением по умолчанию (https://… или /sdcard/…).

@@ -183,6 +183,7 @@ internal object CliDe : CliLanguage {
         |  z2-toast "message"             Toast (kurze Meldung auf dem Bildschirm)
         |  z2-share "text"                Gibt Text an das Teilen-Menü von Android
         |  z2-open <url|path>             Öffnet eine URL/Datei in der Standard-App
+        |  z2-vnc [host][:port]           Öffnet einen VNC-Bildschirm in einem neuen Tab (ohne Angabe 127.0.0.1:5901)
         |  z2-view <file.html>            Liest eine hier erstellte Seite in der App
         |  z2-edit <file>                 Bearbeitet eine Textdatei im eigenen Editor der App
         |  z2-qr                          Scannt einen QR-Code mit der Kamera (eine Schaltfläche öffnet ihn)
@@ -994,6 +995,21 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
     override val viewUsage: String get() = "Verwendung: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <Datei|-> [Titel]"
 
     override val viewUnreadable: String get() = "z2-view: nicht lesbare Datei:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [Host][:Port] … einen VNC-Bildschirm in einem neuen Tab öffnen (vorher nichts eintragen).
+        |#   Ohne Angabe wird 127.0.0.1:5901 geöffnet (Bildschirm :1 im Smartphone). Eine Zahl unter 100 ist eine Bildschirmnummer (:1 = 5901).
+        |#   Beispiele: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Das Passwort wird abgefragt (ohne Passwort einfach Enter). --password TEXT übergibt es; --no-password fragt nicht.
+        |# ⚠ In einem z2term-Tab eingegeben, wird der neue Tab angezeigt. Über ssh u. Ä. öffnet er sich im Hintergrund.
+        |# ⚠ Es wird nichts gespeichert. Häufig genutzte Bildschirme unter 📜 › Verbindungen eintragen, dann genügt ein Knopf.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password TEXT|--no-password] [Host][:Port]"
+
+    override val vncBadPort: String get() = "z2-vnc: Port muss 1..65535 sein (unter 100 ist eine Bildschirmnummer)"
+
+    override val vncPrompt: String get() = "VNC-Passwort (Enter, wenn keins): "
 
     override val openHelp: String get() = """
         |# z2-open <url|Pfad> … mit der Standard-App öffnen (https://… oder /sdcard/…).

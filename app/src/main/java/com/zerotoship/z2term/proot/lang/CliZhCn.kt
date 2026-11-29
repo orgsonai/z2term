@@ -179,6 +179,7 @@ internal object CliZhCn : CliLanguage {
         |  z2-toast "消息"                吐司(屏幕下方的短消息)
         |  z2-share "文本"                交给 Android 的分享菜单
         |  z2-open <URL 或路径>           用默认应用打开 URL/文件
+        |  z2-vnc [host][:port]           在新标签页中打开 VNC 画面(省略时 127.0.0.1:5901)
         |  z2-view <文件.html>            在应用里阅读这里做好的页面
         |  z2-edit <文件>                 在应用的编辑画面里改写文本文件
         |  z2-qr                          用相机扫描 QR(出现一个打开按钮)
@@ -979,6 +980,21 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
     override val viewUsage: String get() = "用法: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <文件|-> [标题]"
 
     override val viewUnreadable: String get() = "z2-view: 无法读取的文件:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [主机][:端口] … 在新标签页中打开 VNC 画面(无需事先登记)。
+        |#   不带参数时打开 127.0.0.1:5901(手机内部的画面 :1)。小于 100 的数字是画面编号(:1 = 5901)。
+        |#   示例: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   会询问密码(没有就直接按 Enter)。--password 文字 直接传入;--no-password 不询问。
+        |# ⚠ 在 z2term 的标签页中输入时,会切换到新标签页。从 ssh 等输入时在后台打开。
+        |# ⚠ 不会保存。常用的画面请在 📜 › 连接 中登记,一个按钮即可打开。
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password 文字|--no-password] [主机][:端口]"
+
+    override val vncBadPort: String get() = "z2-vnc: 端口须为 1..65535(小于 100 是画面编号)"
+
+    override val vncPrompt: String get() = "VNC 密码(没有就按 Enter): "
 
     override val openHelp: String get() = """
         |# z2-open <URL 或路径> … 用默认应用打开 (https://… 和 /sdcard/… 都行)。

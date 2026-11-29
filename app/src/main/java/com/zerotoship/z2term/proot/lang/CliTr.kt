@@ -184,6 +184,7 @@ internal object CliTr : CliLanguage {
         |  z2-toast "mesaj"               Kısa mesaj (ekranda kısa bir mesaj)
         |  z2-share "metin"               Bir metni Android paylaşım menüsüne verir
         |  z2-open <url|path>             Bir URL’yi/dosyayı varsayılan uygulamada açar
+        |  z2-vnc [host][:port]           Yeni sekmede bir VNC ekranı açar (verilmezse 127.0.0.1:5901)
         |  z2-view <file.html>            Burada yapılan bir sayfayı uygulamada okur
         |  z2-edit <file>                 Bir metin dosyasını uygulamanın düzenleyicisinde düzenler
         |  z2-qr                          Kamerayla QR kodu tarar (bir düğme onu açar)
@@ -995,6 +996,21 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override val viewUsage: String get() = "kullanım: z2-view [--edge PANEL:ÖĞE] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [başlık]"
 
     override val viewUnreadable: String get() = "z2-view: dosya okunamıyor:"
+
+    override val vncHelp: String get() = """
+        |# z2-vnc [ana makine][:port] … yeni sekmede bir VNC ekranı açar (önceden kayıt gerekmez).
+        |#   Hiçbir şey verilmezse 127.0.0.1:5901 açılır (telefonun içindeki :1 ekranı). 100’den küçük sayı ekran numarasıdır (:1 = 5901).
+        |#   Örnekler: z2-vnc / z2-vnc :2 / z2-vnc 192.168.1.5:5900
+        |#   Parolayı sorar (yoksa Enter’a basın). --password METİN ile verilir; --no-password sormaz.
+        |# ⚠ Bir z2term sekmesinde yazılırsa yeni sekme gösterilir. ssh vb. üzerinden arkada açılır.
+        |# ⚠ Hiçbir şey kaydedilmez. Sık açtığınız ekranı 📜 › Bağlantılar altına ekleyin, tek düğmeyle açılır.
+    """.trimMargin()
+
+    override val vncUsage: String get() = "usage: z2-vnc [--password METİN|--no-password] [ana makine][:port]"
+
+    override val vncBadPort: String get() = "z2-vnc: port 1..65535 olmalı (100’den küçük ekran numarasıdır)"
+
+    override val vncPrompt: String get() = "VNC parolası (yoksa Enter): "
 
     override val openHelp: String get() = """
         |# z2-open <url|yol> … varsayılan uygulamayla açar (https://… veya /sdcard/…).
