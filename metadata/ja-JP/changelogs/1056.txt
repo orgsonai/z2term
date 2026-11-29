@@ -1,3 +1,3 @@
-1.1.17
+1.1.18
 
 - z2k で、podman build の時間のかかる RUN が「fatal error: entersyscall」で落ちていたのを直しました。子をたくさん起動する Go のプログラムも落ちなくなります。

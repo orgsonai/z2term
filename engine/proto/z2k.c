@@ -3476,24 +3476,26 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
 //   たびに 1 組と 128KB が増え、1023 回で一杯になった。その後の SIGSYS はプログラムのシグナル専用スタックの上で
 //   処理され、Go (32KB) では溢れて隣のメモリを壊した (podman build の長い RUN: buildah が `crun state` を繰り返し
 //   起動し、goroutine の g.stack が書き換わって「entersyscall inconsistent sp」)。
-//   → 組に持ち主のプロセス (tgid) を覚え、居なくなった tid (tgkill(tgid, tid, 0) が ESRCH) の組をスタックごと使い回す。
-//   組は空に戻さない (下の探し方は最初の空きで止まるので、途中に空きを作ると先の組を見失う)
+//   → 組に持ち主のプロセス (tgid) を覚え、新しい tid が組を作るときは、居なくなった tid (tgkill(tgid, tid, 0) が
+//   ESRCH) の組のスタックを表のどこからでも引き取る。引き取った組は「抜け殻」(HS_GONE) にして、次の組を作るときに使う。
+//   探し方は最初の空き (0) で止まるので、抜け殻を空きに戻すと先の組を見失う。そのため 0 に戻さない
+//   ⚠ 錠は使わない (fork した子が錠を持ったまま写すと、子が組を作れずに止まる)。組の状態は tid の CAS だけで動かす
+#define HS_GONE (-1)  // 抜け殻: 探すときは通り過ぎ、組を作るときは使う
+#define HS_BUSY (-2)  // スタックを引き取っている途中
 static struct { int tid; int tgid; unsigned long base; } g_hstack[HSTACK_SLOTS];
 
-static int hstack_dead(int k) {
-    int t = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE), g = g_hstack[k].tgid;
-    if (t <= 0 || g <= 0 || !__atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE)) return 0;
-    return sc(131 /* tgkill */, g, t, 0, 0, 0, 0) == -ESRCH;
-}
-// 自分の探し方の道 (h から n 個) にある、居なくなった組を自分のものにする。取れたらスタックの頂上
-static unsigned long hstack_reuse(unsigned h, int n, int tid, int tgid) {
-    for (int i = 0; i < n; i++) {
-        unsigned k = (h + (unsigned)i) % HSTACK_SLOTS;
-        int old = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE);
-        if (old == tid || !hstack_dead((int)k)) continue;
-        if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &old, tid, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
-        g_hstack[k].tgid = tgid;
-        return g_hstack[k].base + HSTACK_SIZE;
+// 居なくなった組のスタックを 1 つ引き取る (無ければ 0)。生きている組は tgkill を 1 回ずつ確かめる
+static unsigned long hstack_take_dead(void) {
+    for (int k = 0; k < HSTACK_SLOTS; k++) {
+        int t = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE);
+        if (t <= 0) continue;
+        unsigned long b = __atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE);  // 0 = 作っている途中
+        int g = g_hstack[k].tgid;
+        if (!b || g <= 0 || sc(131 /* tgkill */, g, t, 0, 0, 0, 0) != -ESRCH) continue;
+        if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &t, HS_BUSY, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
+        __atomic_store_n(&g_hstack[k].base, 0, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_hstack[k].tid, HS_GONE, __ATOMIC_RELEASE);
+        return b;
     }
     return 0;
 }
@@ -3501,28 +3503,34 @@ static unsigned long hstack_reuse(unsigned h, int n, int tid, int tgid) {
 static unsigned long hstack_top(void) {
     int tid = (int)sc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     unsigned h = (unsigned)tid * 2654435761u;
+    for (int i = 0; i < HSTACK_SLOTS; i++) {  // 自分の組を探す (最初の空きまで)
+        unsigned k = (h + (unsigned)i) % HSTACK_SLOTS;
+        int cur = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE);
+        if (cur == tid) {
+            unsigned long b = __atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE);
+            if (b) return b + HSTACK_SIZE;
+        }
+        if (cur == 0) break;
+    }
+    // 無い: スタックを用意してから (居なくなった組のもの、無ければ新しく)、探し道の最初の空きか抜け殻に組を作る
+    unsigned long base = hstack_take_dead();
+    if (!base) {
+        long m = sc(SYS_mmap, 0, HSTACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000, -1, 0);
+        if (m < 0 && m > -4096) return 0;
+        base = (unsigned long)m;
+    }
+    int tgid = (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     for (int i = 0; i < HSTACK_SLOTS; i++) {
         unsigned k = (h + (unsigned)i) % HSTACK_SLOTS;
         int cur = __atomic_load_n(&g_hstack[k].tid, __ATOMIC_ACQUIRE);
-        if (cur == tid && g_hstack[k].base) return g_hstack[k].base + HSTACK_SIZE;
-        if (cur == 0) {
-            int tgid = (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0);
-            unsigned long r = hstack_reuse(h, i, tid, tgid);  // 新しく取る前に、ここまでの道の空いた組を使う
-            if (r) return r;
-            int z = 0;
-            if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &z, tid, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-                if (z == tid) { while (!__atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE)) {} return g_hstack[k].base + HSTACK_SIZE; }
-                continue;
-            }
-            long m = sc(SYS_mmap, 0, HSTACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000, -1, 0);
-            if (m < 0 && m > -4096) return 0;
-            g_hstack[k].tgid = tgid;  // base より先に (base が 0 の組は使い回しの対象にしない)
-            __atomic_store_n(&g_hstack[k].base, (unsigned long)m, __ATOMIC_RELEASE);
-            return (unsigned long)m + HSTACK_SIZE;
-        }
+        if (cur != 0 && cur != HS_GONE) continue;
+        if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &cur, tid, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) { i--; continue; }  // 取られた: 同じ組を見直す
+        g_hstack[k].tgid = tgid;  // base より先に (base が 0 の組は引き取りの対象にしない)
+        __atomic_store_n(&g_hstack[k].base, base, __ATOMIC_RELEASE);
+        return base + HSTACK_SIZE;
     }
-    // 空きの無い表: 居なくなった組を使う。それも無ければ今のスタックのまま
-    return hstack_reuse(h, HSTACK_SLOTS, tid, (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    sc(SYS_munmap, (long)base, HSTACK_SIZE, 0, 0, 0, 0);  // 表が生きている組で一杯: 今のスタックのまま
+    return 0;
 }
 
 // fn(a0, a1, a2) を、top を頂上とするスタックの上で呼ぶ

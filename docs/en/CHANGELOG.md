@@ -2,7 +2,7 @@
 
 Changes in each version, newest first.
 
-**1.1.17 (versionCode 1055)**: On z2k, a long RUN in `podman build` (installing large packages and so on) crashed partway with "fatal error: entersyscall". z2k kept a little memory every time a child was started and ran short after about 1000 starts. Go programs that start many children no longer crash either
+**1.1.18 (versionCode 1056)**: On z2k, a long RUN in `podman build` (installing large packages and so on) crashed partway with "fatal error: entersyscall". z2k kept a little memory every time a child was started and ran short after about 1000 starts. Go programs that start many children no longer crash either
 
 **1.1.16 (versionCode 1054)**: When you attach to a tab with `z2-session attach`, the earlier log (the scrollback) is now sent to your terminal as well. Before, only the current screen came across and the log from before attaching could not be scrolled back to (while a full-screen program is running, only the current screen is sent)
 

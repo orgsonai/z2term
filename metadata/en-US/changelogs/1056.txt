@@ -1,3 +1,3 @@
-1.1.17
+1.1.18
 
 - On z2k, a long RUN in podman build no longer crashes with "fatal error: entersyscall". Go programs that start many children no longer crash either.
