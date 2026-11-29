@@ -1581,21 +1581,29 @@ static long link_copy(const char *hold, const char *hnew, int follow) {
 //   - 記録はプロセスごと (link と確かめる stat は同じプロセスで行われる)。古いものから上書きする
 #define LC_SLOTS 32
 #define LC_PATH 1024
-static struct { char dst[LC_PATH], src[LC_PATH]; unsigned long ino; } g_lc[LC_SLOTS];
+static struct { char dst[LC_PATH], src[LC_PATH]; unsigned long ino, dino; } g_lc[LC_SLOTS];  // dino: コピー先の inode (1.1.31)
 static int g_lc_n, g_lc_next, g_lc_lock;
 
 static void lc_record(const char *src, const char *dst) {
     size_t sl = strlen(src), dl = strlen(dst);
     if (sl >= LC_PATH || dl >= LC_PATH) return;
-    unsigned long st[16];
+    unsigned long st[16], dt[16];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)dst, (long)dt, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
     while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
-    int i = g_lc_next;
-    g_lc_next = (g_lc_next + 1) % LC_SLOTS;
-    if (g_lc_n < LC_SLOTS) g_lc_n++;
+    // 同じコピー先の古い記録は上書きする (1.1.31。gpg は同じ名前の一時ファイルを作り直しては同じ錠へリンクし直すので、
+    // 古い記録が残るとリンク数を多く数え、錠を取れないまま「古い錠」を消し続けた)
+    int i = -1;
+    for (int k = 0; k < g_lc_n; k++) if (streq(g_lc[k].dst, dst)) { i = k; break; }
+    if (i < 0) {
+        i = g_lc_next;
+        g_lc_next = (g_lc_next + 1) % LC_SLOTS;
+        if (g_lc_n < LC_SLOTS) g_lc_n++;
+    }
     memcpy(g_lc[i].src, src, sl + 1);
     memcpy(g_lc[i].dst, dst, dl + 1);
     g_lc[i].ino = st[1];
+    g_lc[i].dino = dt[1];
     __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
 }
 
@@ -1604,8 +1612,8 @@ static int lc_links_of(const char *src, unsigned long ino) {
     int n = 0;
     for (int i = 0; i < g_lc_n; i++) {
         if (g_lc[i].ino != ino || !streq(g_lc[i].src, src)) continue;
-        unsigned long st[16];
-        if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)g_lc[i].dst, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0) n++;
+        unsigned long st[16];  // コピー先が今もその写し (inode が同じ) のときだけ (消して別のものを置いた後は数えない)
+        if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)g_lc[i].dst, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 && st[1] == g_lc[i].dino) n++;
     }
     return n;
 }
@@ -1624,12 +1632,12 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
     unsigned long ino = 0;
     int hit = 0;
     while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
-    for (int i = 0; i < g_lc_n; i++) {
-        if (streq(g_lc[i].dst, host)) { memcpy(src, g_lc[i].src, strlen(g_lc[i].src) + 1); ino = g_lc[i].ino; hit = 1; break; }
+    unsigned long self = nr == SYS_newfstatat ? *(unsigned long *)(buf + 8) :
+                         (*(unsigned int *)buf & 0x100) ? (unsigned long)*(unsigned long long *)(buf + 32) : 0;  // stat した本物の inode
+    for (int i = 0; i < g_lc_n; i++) {  // コピー先を stat した (今もその写しのときだけ)
+        if (streq(g_lc[i].dst, host) && (!self || self == g_lc[i].dino)) { memcpy(src, g_lc[i].src, strlen(g_lc[i].src) + 1); ino = g_lc[i].ino; hit = 1; break; }
     }
     if (!hit) {  // リンク元を stat した: 今もあるコピーの数だけリンク数を足す
-        unsigned long self = nr == SYS_newfstatat ? *(unsigned long *)(buf + 8) :
-                             (*(unsigned int *)buf & 0x100) ? (unsigned long)*(unsigned long long *)(buf + 32) : 0;
         int n = self ? lc_links_of(host, self) : 0;
         __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
         if (n > 0) {
