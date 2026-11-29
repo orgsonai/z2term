@@ -757,36 +757,38 @@ static void nft_proxy_udp(struct nft_store *S, struct nft_map m, long us) {
         nft_proxy_check(S, &seen, &m);
         struct { long s, ns; } now = { 0, 0 };
         z2_raw_svc(SYS_clock_gettime, 1, (long)&now, 0, 0, 0, 0);
-        for (int k = 0; k < ns2; k++) if (now.s - ss[k].last > 60) { z2_raw_svc(SYS_close, ss[k].v, 0, 0, 0, 0, 0); ss[k] = ss[--ns2]; k--; }
-        if (pn <= 0) continue;
-        if (pf[0].rev & 1) {
-            unsigned char from[28]; uint32_t fl = sizeof(from);
-            long n = z2_raw_svc(SYS_recvfrom, us, (long)buf, sizeof(buf), 0x40 /* DONTWAIT */, (long)from, (long)&fl);
-            if (n >= 0 && fl <= sizeof(from)) {
-                int k = 0;
-                while (k < ns2 && (ss[k].pl != fl || memcmp(ss[k].peer, from, fl))) k++;
-                if (k == ns2 && ns2 < UMAX) {
-                    void *t = vnet_tmp_push(vn_host(0));  // このスレッドだけ (1.1.2)
-                    long v = g_net ? vs_mksock(2, 2, 0) : -1;
-                    vnet_tmp_pop(t);
-                    if (v >= 0) { ss[ns2].v = v; memcpy(ss[ns2].peer, from, fl); ss[ns2].pl = fl; ns2++; }
-                }
-                if (k < ns2) {
-                    ss[k].last = now.s;
-                    unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
-                    memcpy(ta + 4, m.cip, 4);
-                    unsigned long long rr[6] = { (unsigned long long)ss[k].v, (unsigned long long)(uintptr_t)buf, (unsigned long long)n, 0, (unsigned long long)(uintptr_t)ta, 16 };
-                    void *t = vnet_tmp_push(vn_host(0));
-                    if (g_net) vs_handle(SYS_sendto, rr);
-                    vnet_tmp_pop(t);
+        int npoll = ns2;  // pf に入っている送り主 (TCP と同じ ⚠。足した送り主は次の回から・片付けは処理の後で)
+        if (pn > 0) {
+            if (pf[0].rev & 1) {
+                unsigned char from[28]; uint32_t fl = sizeof(from);
+                long n = z2_raw_svc(SYS_recvfrom, us, (long)buf, sizeof(buf), 0x40 /* DONTWAIT */, (long)from, (long)&fl);
+                if (n >= 0 && fl <= sizeof(from)) {
+                    int k = 0;
+                    while (k < ns2 && (ss[k].pl != fl || memcmp(ss[k].peer, from, fl))) k++;
+                    if (k == ns2 && ns2 < UMAX) {
+                        void *t = vnet_tmp_push(vn_host(0));  // このスレッドだけ (1.1.2)
+                        long v = g_net ? vs_mksock(2, 2, 0) : -1;
+                        vnet_tmp_pop(t);
+                        if (v >= 0) { ss[ns2].v = v; memcpy(ss[ns2].peer, from, fl); ss[ns2].pl = fl; ns2++; }
+                    }
+                    if (k < ns2) {
+                        ss[k].last = now.s;
+                        unsigned char ta[16] = { 2, 0, (unsigned char)(m.cport >> 8), (unsigned char)m.cport };
+                        memcpy(ta + 4, m.cip, 4);
+                        unsigned long long rr[6] = { (unsigned long long)ss[k].v, (unsigned long long)(uintptr_t)buf, (unsigned long long)n, 0, (unsigned long long)(uintptr_t)ta, 16 };
+                        void *t = vnet_tmp_push(vn_host(0));
+                        if (g_net) vs_handle(SYS_sendto, rr);
+                        vnet_tmp_pop(t);
+                    }
                 }
             }
+            for (int k = 0; k < npoll; k++) {
+                if (!(pf[1 + k].rev & 1)) continue;
+                long n = z2_raw_svc(SYS_recvfrom, ss[k].v, (long)buf, sizeof(buf), 0x40, 0, 0);
+                if (n >= 0) { ss[k].last = now.s; z2_raw_svc(SYS_sendto, us, (long)buf, n, 0, (long)ss[k].peer, ss[k].pl); }
+            }
         }
-        for (int k = 0; k < ns2; k++) {
-            if (!(pf[1 + k].rev & 1)) continue;
-            long n = z2_raw_svc(SYS_recvfrom, ss[k].v, (long)buf, sizeof(buf), 0x40, 0, 0);
-            if (n >= 0) { ss[k].last = now.s; z2_raw_svc(SYS_sendto, us, (long)buf, n, 0, (long)ss[k].peer, ss[k].pl); }
-        }
+        for (int k = ns2 - 1; k >= 0; k--) if (now.s - ss[k].last > 60) { z2_raw_svc(SYS_close, ss[k].v, 0, 0, 0, 0, 0); ss[k] = ss[--ns2]; }
     }
 }
 // 公開する番号を、ほかのプロセスが bind だけして持っている (Podman は rootful の -p で番号を取り置き、conmon が持ち続ける。
@@ -899,6 +901,9 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
         long pn = z2_raw_svc(SYS_ppoll, (long)pf, nf, (long)&to, 0, 8, 0);
         nft_proxy_check(S, &seen, &m);  // 規則が変わった: まだ自分の DNAT があるか
         if (pn <= 0) continue;
+        // ⚠ pf に入っているのは見張った組だけ (npoll 組)。この回に受けた組は次の回から見る。1.1.22 までは受けたばかりの組を、
+        //   前の回の pf の残り (前の接続の rev) で「読める」と取り違えて、nginx 側から読もうとして止まった (2 本目から届かない)
+        int npoll = np;
         if ((pf[0].rev & 1) && np < PMAX) {
             long c = z2_raw_svc(242 /* accept4 */, ls, 0, 0, 02000000, 0, 0);
             if (c >= 0) {
@@ -921,8 +926,9 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
                 else { z2_raw_svc(SYS_close, c, 0, 0, 0, 0, 0); if (v >= 0) z2_raw_svc(SYS_close, v, 0, 0, 0, 0, 0); }
             }
         }
-        for (int k = 0; k < np; k++) {
+        for (int k = 0; k < npoll; k++) {
             for (int side = 0; side < 2; side++) {
+                if (side ? pr[k].eb : pr[k].ea) continue;  // 見張っていない側 (fd -1 で渡した)
                 short rev = pf[1 + 2 * k + side].rev;
                 if (!rev) continue;
                 long from = side ? pr[k].b : pr[k].a, to2 = side ? pr[k].a : pr[k].b;
@@ -939,10 +945,12 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
                     z2_raw_svc(SYS_shutdown, to2, 1 /* SHUT_WR */, 0, 0, 0, 0);
                 }
             }
-            if (pr[k].ea && pr[k].eb) {
-                z2_raw_svc(SYS_close, pr[k].a, 0, 0, 0, 0, 0); z2_raw_svc(SYS_close, pr[k].b, 0, 0, 0, 0, 0);
-                pr[k] = pr[--np]; k--;
-            }
+        }
+        // 終わった組を外す (処理の後で。途中で詰めると pf の位置とずれる)。後ろから詰めるので、まだ見ていない組を飛ばさない
+        for (int k = np - 1; k >= 0; k--) {
+            if (!(pr[k].ea && pr[k].eb)) continue;
+            z2_raw_svc(SYS_close, pr[k].a, 0, 0, 0, 0, 0); z2_raw_svc(SYS_close, pr[k].b, 0, 0, 0, 0, 0);
+            pr[k] = pr[--np];
         }
     }
 }
