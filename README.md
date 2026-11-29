@@ -1,6 +1,6 @@
 # Z2Term — Zero 2 Terminal
 
-**English** ・ [日本語](README.ja.md)
+**English** ・ [日本語](README.ja.md) ・ [简体中文](README.zh-CN.md)
 
 [![Release](https://img.shields.io/github/v/release/orgsonai/z2term?include_prereleases&label=release)](https://github.com/orgsonai/z2term/releases/latest)
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
