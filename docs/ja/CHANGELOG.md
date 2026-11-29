@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.33（versionCode 1071）**: Alpine の Podman で、runc (Alpine の既定のコンテナのランタイム) のコンテナが「can't get final child's PID from pipe: EOF」で起動しなかったのを直しました。z2k の上で、小さなスタックを渡して子を作る musl のプログラムの子が、作られた直後に落ちていました
+
 **1.1.32（versionCode 1070）**: z2k の上で、runc 1.5 (コンテナのランタイム。Arch の Podman では `--runtime runc` で選べます) でコンテナを起こせるようにしました。今までは起動のたびに Segmentation fault で落ちていました。ネットワーク・`exec`・健康確認 (healthcheck)・`pause`/`unpause`・pod も動きます。あわせて次を直しました
 - コンテナの中で、複数のスレッドを持つプログラムが setuid・setgroups などを呼ぶと、そのまま止まることがあったのを直しました (glibc が全スレッドへ配る合図を受けたスレッドが「送り主が違う」と無視していました)
 - syscall を直接呼ぶプログラム (Rust のものなど) で、`faccessat2` が「Function not implemented」になっていたのを直しました (Android が通さないので z2k が代わりに答えます)

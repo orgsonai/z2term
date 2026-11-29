@@ -1405,6 +1405,27 @@ static void pid_watch_start(struct pidns *t) {
     if (pfd >= 0) z2_raw_svc(SYS_close, pfd, 0, 0, 0, 0, 0);
 }
 
+// 呼び出し側が渡した新しいスタックで子が動き出すとき (fork の形にして受けた clone の子・1.1.33)、プログラムに
+// シグナル専用スタックが無ければ z2k のものを登録する。
+// ⚠ z2k は SIGSYS を受けてから自分のスタックへ乗り換えるが、カーネルが最初に積む記録 (arm64 の rt_sigframe は
+//   4.6KB ほど) の置き場は選べず、シグナル専用スタックが無ければ今のスタックに積まれる。runc 1.2 の nsexec は
+//   4KB の配列をスタックにして clone(CLONE_PARENT) するので、子の最初の SIGSYS がその下にはみ出し、musl 1.2.5 の
+//   clone() が配列の下 (自分のフレーム) に置いた「子が呼ぶ関数と引数」を壊して子が SIGSEGV で消えた
+//   (Alpine の runc の「can't get final child's PID from pipe: EOF」。glibc は関数と引数をレジスタに持つので通る)。
+//   再現: z2k-tests/z2clonep.c の c (4KB のスタックの下に目印を敷く。z2k では 652 バイト壊れる・本物は 0)
+// ⚠ 見える違い: その子で sigaltstack を問い合わせると z2k のスタックが返る (Go はそれをシグナル用に使う)。
+//   カーネルが直接作る子 (z2k が受けない clone) は今までどおり
+#define CHILD_ALTSTACK_SIZE (64ul << 10)
+static void child_altstack(void) {
+    struct { void *sp; int flags; unsigned long size; } cur = { 0, 0, 0 };
+    if (z2_raw_svc(SYS_sigaltstack, 0, (long)&cur, 0, 0, 0, 0) != 0) return;
+    if (!(cur.flags & 2 /* SS_DISABLE */)) return;  // プログラムのものがある (乗っていたなら on_sigsys が戻す)
+    long m = z2_raw_svc(SYS_mmap, 0, (long)CHILD_ALTSTACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000 /* MAP_STACK */, -1, 0);
+    if (m < 0 && m > -4096) return;
+    struct { void *sp; int flags; unsigned long size; } ns = { (void *)m, 0, CHILD_ALTSTACK_SIZE };
+    z2_raw_svc(SYS_sigaltstack, (long)&ns, 0, 0, 0, 0, 0);
+}
+
 // fork の形の clone を、pid の名前空間に合わせて受ける (ns_handle の clone から)。r[0] に答え。
 // 子は処理役の写しの上で目を覚まし、名前空間に入ってから子として戻る。fl は受け持つ名前空間のビットを含む
 static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(unsigned long)) {
@@ -1427,7 +1448,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
     unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
     long c = z2_raw_svc(220, (long)kfl, 0, (long)r[2], (long)r[3], (long)r[4], 0);
     if (c == 0) {  // 子
-        if (r[1]) r[31] = r[1];  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
+        if (r[1]) { r[31] = r[1]; child_altstack(); }  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
         if (nn.t) {
             z2_raw_svc(SYS_dup3, nfd, NS_PID_FD, 0, 0, 0, 0);
             z2_raw_svc(SYS_close, nfd, 0, 0, 0, 0, 0);
@@ -1853,7 +1874,7 @@ static int ns_handle(long nr, unsigned long long *r) {
             // CLONE_PARENT で次の段を作るので、親子をたどれずコンテナが cgroup から外れていた。形は pid_clone と同じ
             // (処理役の中で呼ぶので、メモリを共有する vfork の形も fork にして受ける)
             long c = z2_raw_svc(220, (long)(fl & ~(0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
-            if (c == 0) { if (r[1]) r[31] = r[1]; r[0] = 0; return 1; }  // 子: 新しいスタック (struct sigcontext の regs[31] の次が sp)
+            if (c == 0) { if (r[1]) { r[31] = r[1]; child_altstack(); } r[0] = 0; return 1; }  // 子: 新しいスタック (struct sigcontext の regs[31] の次が sp)
             if (c > 0) cg_adopt_child(c);
             r[0] = (unsigned long long)c;
             return 1;

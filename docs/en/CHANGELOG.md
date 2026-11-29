@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.33 (versionCode 1071)**: Fixed runc containers (Alpine's default container runtime) failing to start under Podman on Alpine with "can't get final child's PID from pipe: EOF". On z2k, the child of a musl program that creates it on a small stack crashed right after it was created
+
 **1.1.32 (versionCode 1070)**: Containers can now be started with runc 1.5 on z2k (a container runtime; with Podman on Arch you choose it with `--runtime runc`). Until now it crashed with a segmentation fault on every start. Networking, `exec`, health checks, `pause`/`unpause` and pods work too. Also fixed
 - Inside a container, a multi-threaded program calling setuid, setgroups and the like could hang (the threads that received glibc's broadcast signal ignored it as coming from the wrong sender)
 - Programs that make syscalls directly (Rust programs and so on) got "Function not implemented" from `faccessat2` (Android blocks it, so z2k answers instead)
