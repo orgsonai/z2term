@@ -2,7 +2,7 @@
 
 Changes in each version, newest first.
 
-**1.1.26 (versionCode 1064)**: The new command `z2-vnc` opens a VNC screen inside the phone without registering a connection (`z2-vnc` alone opens 127.0.0.1:5901). Also fixes for containers on z2k
+**1.1.27 (versionCode 1065)**: The new command `z2-vnc` opens a VNC screen inside the phone without registering a connection (`z2-vnc` alone opens 127.0.0.1:5901). Also fixes for containers on z2k
 - A long RUN in `podman build` (installing large packages and so on) crashed partway with "fatal error: entersyscall". z2k kept a little memory every time a child was started and ran short after about 1000 starts. Go programs that start many children no longer crash either
 - UNIX socket files could not be created inside a container ("No such file or directory"). A VNC server (Xvnc) inside a container now starts
 - Inside a container, programs using glib could not connect to D-Bus ("Error sending credentials: Operation not permitted"). An Xfce desktop inside a container no longer stops partway

@@ -1,4 +1,4 @@
-1.1.26
+1.1.27
 
 - z2-vnc で、スマホの中の VNC の画面を登録なしで開けます。
 - z2k で、podman build の時間のかかる RUN が「fatal error: entersyscall」で落ちていたのを直しました。子をたくさん起動する Go のプログラムも落ちなくなります。

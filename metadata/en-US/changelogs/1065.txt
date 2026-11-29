@@ -1,4 +1,4 @@
-1.1.26
+1.1.27
 
 - New z2-vnc opens a VNC screen inside the phone without registering it.
 - z2k containers: podman build no longer crashes with "entersyscall" on long RUNs and can resolve names, --read-only and :ro are enforced, UNIX sockets work (a VNC server starts), glib programs reach D-Bus (Xfce starts), nginx no longer fails with "Address in use", -p ports keep answering and can be reused right after removing a container.

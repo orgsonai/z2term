@@ -679,7 +679,7 @@ static int mnt_exists(const char *host) {
 
 // /proc/self/fd/<N>[/…] (自分の fd を指す特別なリンク) を、その fd の指すゲストのパスに直す。crun は mount 先を
 // この形で渡す (先に O_PATH で開いて確かめたフォルダ)。当たらなければ p をそのまま返す
-static const char *mnt_magic(const char *p, char *out) {
+static const char *mnt_magic_abs(const char *p, char *out) {
     if (!p || !startswith(p, "/proc/")) return p;
     const char *q = p + 6;
     if (startswith(q, "self/fd/")) q += 8;
@@ -701,6 +701,19 @@ static const char *mnt_magic(const char *p, char *out) {
     memcpy(out + ol, q, rl + 1);
     return out;
 }
+// 相対パスの "self/fd/<N>"・"thread-self/fd/<N>" は、作業フォルダが /proc のときだけ /proc/ を付けて見る (crun は /proc へ
+// 移ってから相対パスで渡す。1.1.26 までは見ておらず、--read-only の付け直しがどの組にも当たらなかった)。当たらなければ元のまま
+static const char *mnt_magic(const char *p, char *out) {
+    if (p && (startswith(p, "self/fd/") || startswith(p, "thread-self/fd/"))) {
+        char ab[Z2P_MAX];
+        size_t pl = strlen(p);
+        if (6 + pl + 1 <= sizeof(ab) && z2p_guest_cwd(ab) == 0 && streq(ab, "/proc")) {
+            memcpy(ab, "/proc/", 6); memcpy(ab + 6, p, pl + 1);
+            if (mnt_magic_abs(ab, out) == out) return out;
+        }
+    }
+    return mnt_magic_abs(p, out);
+}
 static long ovl_mount(const char *tg, const char *data);  // mount -t overlay (z2ovl.h)
 static int netns_bind_src(const char *src, char *host, long *e);  // z2net.h
 static void netns_unbind(const char *host);
@@ -712,14 +725,16 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     tgt = mnt_magic(tgt, mt);
     if (src) src = mnt_magic(src, ms);
     long e = z2p_resolve_at2(AT_FDCWD, tgt, 1, th, tg);
-    if (e < 0) return e;
-    if (!mnt_exists(th)) return -ENOENT;
-    if ((fl & MS_PROPAGATION_) && !(fl & (MS_BIND_ | MS_MOVE_ | MS_REMOUNT_))) return 0;  // 伝わり方の指定
     if (fl & MS_REMOUNT_) {  // 読み専用などの付け直し: そこにある組の ro の印だけ (§ro・z2k.c。ほかの指定は見ない)
-        int ri = mnt_find(tg);
+        // ⚠ 行き先が読み替えられない・無いときも今までどおり 0 (crun は /sys なども付け直す。素通しの組の fd は
+        //   ゲストの名前に戻らないことがある)
+        int ri = e == 0 ? mnt_find(tg) : -1;
         if (ri >= 0) g_z2p.binds[ri].ro = (fl & MS_RDONLY_) != 0;
         return 0;
     }
+    if (e < 0) return e;
+    if (!mnt_exists(th)) return -ENOENT;
+    if ((fl & MS_PROPAGATION_) && !(fl & (MS_BIND_ | MS_MOVE_ | MS_REMOUNT_))) return 0;  // 伝わり方の指定
     if (fl & (MS_BIND_ | MS_MOVE_)) {
         if (!src) return -EFAULT;
         if (is_self_exe(src) && g_prog[0]) src = g_prog;  // /proc/self/exe は本当のプログラム (crun は自分を bind してから exec する)

@@ -3810,7 +3810,16 @@ static void trace_line(long nr, const unsigned long long *a, long ret) {
             o += trace_hex(b + o, a[i]);
         }
     }
-    o += put_str(b + o, ") = ");
+    o += put_str(b + o, ")");
+    if (nr == 40 /* mount */) {  // 行き先と指定 (読み専用の付け直しなどを追えるように。1.1.27)
+        o += put_str(b + o, " [tgt=\"");
+        const char *s = (const char *)a[1];
+        for (size_t k = 0; s && s[k] && k < 300 && o < sizeof(b) - 120; k++) b[o++] = s[k];
+        o += put_str(b + o, "\" fl=");
+        o += trace_hex(b + o, a[3]);
+        b[o++] = ']';
+    }
+    o += put_str(b + o, " = ");
     if (ret < 0 && ret > -4096) {
         o += put_str(b + o, "-1 ");
         const char *en = 0;
