@@ -1,6 +1,6 @@
 # Z2Term — Zero 2 Terminal
 
-**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+**English** ・ [日本語](README.ja.md) ・ **简体中文**
 
 [![Release](https://img.shields.io/github/v/release/orgsonai/z2term?include_prereleases&label=release)](https://github.com/orgsonai/z2term/releases/latest)
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
@@ -31,10 +31,8 @@ z2term
 │   ├── 快捷开关、小组件 . 从快捷设置和主屏幕运行宏
 │   └── 图标 ............. 绘制你自己的通知和快捷开关图标
 └── 日语输入
-├── 假名-汉字 ........ 带有预测和学习功能的转换
-└── 系统键盘 ......... 在所有应用中使用相同的键盘
-
-最底层：z2-* 命令，上述所有功能均可通过一行 shell 命令触发
+     ├── 假名-汉字 ........ 带有预测和学习功能的转换
+     └── 系统键盘 ......... 在所有应用中使用相同的键盘
 ```
 
 
@@ -83,7 +81,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 
 ## 与 Termux 的对比
 
-如果你想要最大的软件仓库和 Android 上最久经考验的工具，Termux 是正确的选择。Z2Term 的目标不同：一个作为操作手机方式的终端，全在一个 APK 中
+如果你想要最大的软件仓库和 Android 上最久经考验的工具，Termux 是正确的选择。Z2Term 的目标不同：一个作为操作手机方式的终端，全在一个 APK 中。
 
 | 功能对比 | Z2Term | Termux + 附加组件 |
 |---|---|---|
@@ -98,30 +96,30 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 
 ## 下载和更新
 
-· GitHub Releases：从  下载 z2term-<version>.apk 并点击安装（允许“安装未知应用”）。不在 Google Play 上分发。
-· F-Droid：。F-Droid 从源码构建并使用自己的密钥签名。⚠ 签名与 GitHub APK 不同，因此不能相互覆盖安装（切换前需先卸载；这也会移除 Linux 环境）。
+- **GitHub Releases**：从 <https://github.com/orgsonai/z2term/releases/latest> 下载 `z2term-<version>.apk` 并点击安装（允许“安装未知应用”）。不在 Google Play 上分发。
+- **F-Droid**：<https://f-droid.org/packages/com.zerotoship.z2term/>。F-Droid 从源码构建并使用自己的密钥签名。⚠ 签名与 GitHub APK 不同，因此不能相互覆盖安装（切换前需先卸载；这也会移除 Linux 环境）。
 
-首次启动时，在 设置 › Linux 环境 中选择一个发行版（从官方源获取并通过 SHA-256 验证）。应用更新永远不会再次下载它。
+首次启动时，在 设置 › Linux 环境 中选择一个发行版(从官方源获取并通过 SHA-256 验证), 应用更新永远不会再次下载它。
 
 要更新，请选择适合的方式：
 
-· 在应用内：设置 → 应用信息 → 检查更新。仅当您点击按钮时才会询问 GitHub。从终端运行：z2-update。
-· F-Droid：如果您是从 F-Droid 安装的，请在那里更新。
-· 自动更新：将 https://github.com/orgsonai/z2term 添加到 Obtainium 以一键安装新版本。
+- **在应用内**：设置 → 应用信息 → 检查更新。仅当您点击按钮时才会询问 GitHub。从终端运行：`z2-update`。
+- **F-Droid**：如果您是从 F-Droid 安装的，请在那里更新。
+- **自动更新**：将 <https://github.com/orgsonai/z2term> 添加到 [Obtainium](https://github.com/ImranR98/Obtainium) 以一键安装新版本。
 
 ## 文档
 
 - [手册](docs/en/HANDBOOK.md): 如何使用所有功能
 - [功能列表](docs/en/FEATURES.md): 它所做的所有事情，在一份列表中
-- [让AI操作它](docs/en/AI-BRIDGE.md)· [屏幕](docs/en/ACTION-MACROS.md)
+- [让 AI 操作它](docs/en/AI-BRIDGE.md) · [屏幕宏](docs/en/ACTION-MACROS.md)
 - [更新日志](docs/en/CHANGELOG.md)
 - [构建](docs/en/BUILD.md)
 
 ## 许可证
 
-为本项目编写的所有内容——包括应用（app/src/main/java/**）、原生代码（包括执行引擎 app/src/main/cpp/** 以及 z2k 引擎的 engine/**），还有本仓库中的脚本和文档——均根据 GPL-3.0-only 许可证授权
-版权所有 (c) 2026 Zero to Ship。对应源码 (GPL v3 §6)：（全文见根目录 LICENSE）
-捆绑的第三方声明可从 设置 → OSS 许可证 中获取
+为本项目编写的所有内容——包括应用（`app/src/main/java/**`）、原生代码（包括执行引擎 `app/src/main/cpp/**` 以及 z2k 引擎的 `engine/**`），还有本仓库中的脚本和文档——均根据 **GPL-3.0-only** 许可证授权。
+版权所有 (c) 2026 Zero to Ship。对应源码 (GPL v3 §6)：<https://github.com/orgsonai/z2term>（全文见根目录 `LICENSE`）。
+捆绑的第三方声明可从 设置 → OSS 许可证 中获取（许可证全文放置在 `assets/licenses/` 中）
 
 ## 内置开源软件及对应源码
 
@@ -149,7 +147,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 | IPADIC (mecab-ipadic 2.7.0-20070801; `kkc_lex.tsv` / `kkc_matrix.bin` / `kkc_names.tsv` 的源文件) | NAIST license | [taku910/mecab](https://github.com/taku910/mecab) |
 | 日语维基百科 (共现数据 `kkc_colloc.bloom`、频率校正 `kkc_freq.tsv`、补全词表 `kkc_predict.tsv` 及下一词表 `kkc_next.tsv` 的源文件) | CC BY-SA 4.0 | [jawiki dumps](https://dumps.wikimedia.org/jawiki/) |
 
-从设置屏幕 → “OSS 许可证 / 对应源码”，您也可以在应用内浏览/显示此信息（许可证全文放置在 assets/licenses/ 中）
+从设置屏幕 → “OSS 许可证 / 对应源码”，您也可以在应用内浏览/显示此信息（许可证全文放置在 `assets/licenses/` 中）
 
 ## 分发策略
 
