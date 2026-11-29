@@ -715,7 +715,11 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     if (e < 0) return e;
     if (!mnt_exists(th)) return -ENOENT;
     if ((fl & MS_PROPAGATION_) && !(fl & (MS_BIND_ | MS_MOVE_ | MS_REMOUNT_))) return 0;  // 伝わり方の指定
-    if (fl & MS_REMOUNT_) return 0;  // 読み専用などの付け直し (⚠ 読み専用は強制しない)
+    if (fl & MS_REMOUNT_) {  // 読み専用などの付け直し: そこにある組の ro の印だけ (§ro・z2k.c。ほかの指定は見ない)
+        int ri = mnt_find(tg);
+        if (ri >= 0) g_z2p.binds[ri].ro = (fl & MS_RDONLY_) != 0;
+        return 0;
+    }
     if (fl & (MS_BIND_ | MS_MOVE_)) {
         if (!src) return -EFAULT;
         if (is_self_exe(src) && g_prog[0]) src = g_prog;  // /proc/self/exe は本当のプログラム (crun は自分を bind してから exec する)

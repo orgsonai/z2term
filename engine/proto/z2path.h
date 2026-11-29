@@ -20,6 +20,7 @@ struct z2p_bind {
     size_t glen, hlen;
     int raw;              // 1 = 中はカーネルに任せる (/proc など。中のリンクがホストのパスを指すため)
     int mnt;              // 1 = mount(2) で足したもの: そのパスの unlink・rmdir・rename は EBUSY (本物と同じ。起動時の -b は今までどおり)
+    int ro;               // 1 = 読み専用 (mount の MS_REMOUNT|MS_RDONLY。中へ書く操作は EROFS。1.1.26)
 };
 #define Z2P_MAX_BINDS 64  // コンテナのランタイムは proc・dev・pts・shm・mqueue・sys・cgroup と装置をいくつも差し込む
 struct z2p_ctx {
@@ -98,6 +99,7 @@ static int z2p_add_bind_m(const char *host, const char *guest, int raw, int stac
         raw = 1;
     b->raw = raw;
     b->mnt = mnt;
+    b->ro = 0;
     return 0;
 }
 static int z2p_add_bind2(const char *host, const char *guest, int raw, int stack) { return z2p_add_bind_m(host, guest, raw, stack, 0); }

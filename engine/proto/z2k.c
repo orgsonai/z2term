@@ -815,7 +815,8 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         for (int i = 0; i < g_z2p.nbinds; i++) {
             ab[n++] = (long)g_z2p.binds[i].host;
             ab[n++] = (long)g_z2p.binds[i].guest;
-            ab[n++] = (long)(g_z2p.binds[i].raw ? "1" : "0");
+            static const char *const kBindFl[4] = { "0", "1", "2", "3" };  // 1 = 素通し・2 = 読み専用 (1.1.26)
+            ab[n++] = (long)kBindFl[(g_z2p.binds[i].raw ? 1 : 0) | (g_z2p.binds[i].ro ? 2 : 0)];
         }
     }
     ab[n++] = (long)path;
@@ -882,6 +883,28 @@ struct ovl_post { int kind; long ret; char path[Z2P_MAX]; };  // kind: 0 無し�
 static void ovl_post_done(const struct ovl_post *post, long ret);
 static long ovl_put_whiteout(const char *p);
 static long ovl_prepare(int op, const char *guest, char *host, long oflags, struct ovl_post *post);
+// ---- 読み専用の mount (§ro・1.1.26) ----
+// mount の MS_REMOUNT|MS_RDONLY (crun の --read-only・:ro の差し込み) で、その組に ro の印を付ける (z2ns.h の mnt_mount_do)。
+// 書く操作のパスが、一番長く一致する組が ro の中なら本物を呼ばずに EROFS (本物と同じ)。下に別の mount (tmpfs など) が
+// あればそちらが一番長く一致するので書ける。1.1.25 までは remount を受けるだけで何もせず、--read-only でも書けた。
+// exist_ok: 作る操作 (mkdir・mknod・symlink・読むだけの O_CREAT) で、もうあるなら本物に任せる (EEXIST・普通に開ける)
+// ⚠ fd で書く操作 (write・fchmod・ftruncate など) は見ない (読み専用にする前に書くために開いたもの)
+static int z2p_any_ro(void) {
+    for (int i = 0; i < g_z2p.nbinds; i++) if (g_z2p.binds[i].ro) return 1;
+    return 0;
+}
+static long ro_check(long dirfd, const char *p, int follow, int exist_ok) {
+    if (!p || !p[0]) return 0;
+    char hh[Z2P_MAX], gg[Z2P_MAX];
+    if (z2p_resolve_at2(dirfd, p, follow, hh, gg) < 0) return 0;  // 読み替えられない: 本物の答えに任せる
+    const struct z2p_bind *b = z2p_find_bind(gg);
+    if (!b || !b->ro) return 0;
+    if (exist_ok) {
+        unsigned long st[16];
+        if (sc(SYS_newfstatat, AT_FDCWD, (long)hh, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0) return 0;
+    }
+    return -EROFS;
+}
 static long xlat_arg_op(unsigned long long *a, int dirfd_i, int path_i, int follow, char *host, int op, long oflags, struct ovl_post *post) {
     const char *gp = (const char *)a[path_i];
     if (!gp || !gp[0]) return 0;  // AT_EMPTY_PATH や utimensat(fd, NULL) は fd の操作
@@ -2724,6 +2747,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         return 1;
     }
     case SYS_linkat: {  // (olddirfd, oldpath, newdirfd, newpath, flags)
+        if (z2p_any_ro() && (e = ro_check((long)(int)a[2], (const char *)a[3], 0, 0)) < 0) { *ret = e; return 1; }  // §ro
         char gold[Z2P_MAX];
         gold[0] = 0;
         const char *op = (const char *)a[1];
@@ -2791,6 +2815,8 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     case SYS_renameat: case SYS_renameat2:  // (olddirfd, oldpath, newdirfd, newpath[, flags])
     {
         if (mnt_busy((long)(int)a[0], (const char *)a[1]) || mnt_busy((long)(int)a[2], (const char *)a[3])) { *ret = -EBUSY; return 1; }
+        if (z2p_any_ro() && ((e = ro_check((long)(int)a[0], (const char *)a[1], 0, 0)) < 0 ||
+                             (e = ro_check((long)(int)a[2], (const char *)a[3], 0, 0)) < 0)) { *ret = e; return 1; }  // §ro
         struct ovl_post p1, p2;  // OverlayFS (§ovl): 元は写し上げ (下の層にもあれば後で whiteout)・先は上の層へ
         int ov = ovl_any();
         p1.kind = p2.kind = 0;
@@ -2845,6 +2871,26 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             case SYS_fchmodat: case 452: case SYS_fchownat: case SYS_utimensat: case SYS_truncate:
             case SYS_setxattr: case SYS_lsetxattr: case SYS_removexattr: case SYS_lremovexattr: oop = OV_WRITE; break;
             }
+        }
+        if (z2p_any_ro()) {  // §ro: 読み専用の mount の中へ書く操作は EROFS
+            long rdf = ps->dirfd >= 0 ? (long)(int)a[ps->dirfd] : AT_FDCWD, re = 0;
+            const char *rp = (const char *)a[ps->path];
+            int rfo = path_follow(ps, a);
+            switch (nr) {
+            case SYS_openat: case 437: {
+                long f = nr == SYS_openat ? (long)a[2] : (a[2] ? (long)((const unsigned long long *)a[2])[0] : 0);
+                if (f & 010000000 /* O_PATH */) break;
+                if ((f & O_ACCMODE) != O_RDONLY || (f & O_TRUNC)) re = ro_check(rdf, rp, rfo, 0);
+                else if (f & O_CREAT) re = ro_check(rdf, rp, rfo, 1);
+                break;
+            }
+            case SYS_unlinkat: case SYS_fchmodat: case 452: case SYS_fchownat: case SYS_utimensat: case SYS_truncate:
+            case SYS_setxattr: case SYS_lsetxattr: case SYS_removexattr: case SYS_lremovexattr:
+                re = ro_check(rdf, rp, rfo, 0); break;
+            case SYS_mkdirat: case SYS_mknodat: case SYS_symlinkat:
+                re = ro_check(rdf, rp, 0, 1); break;
+            }
+            if (re < 0) { *ret = re; return 1; }
         }
         // chdir: 行き先のゲストの名前を、本物を呼ぶ前に (相対パスは今の作業フォルダが基準) 求めておく (z2path.h の z2p_cwdn)
         char cwd_g[Z2P_MAX];
@@ -4590,8 +4636,15 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         long nb = 0;
         for (const char *q = argv[5]; *q >= '0' && *q <= '9'; q++) nb = nb * 10 + (*q - '0');
         if (argc < 7 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
-        for (long i = 0; i < nb; i++)
-            z2p_add_bind(argv[6 + i * 3], argv[7 + i * 3], argv[8 + i * 3][0] == '1');
+        for (long i = 0; i < nb; i++) {
+            int fl = argv[8 + i * 3][0] - '0';
+            if (fl < 0 || fl > 3) fl = 0;
+            z2p_add_bind(argv[6 + i * 3], argv[7 + i * 3], fl & 1);
+            if ((fl & 2) && g_z2p.nbinds) {  // 読み専用 (足した組は同じゲストの名前の最後のもの)
+                for (int j = g_z2p.nbinds - 1; j >= 0; j--)
+                    if (streq(g_z2p.binds[j].guest, argv[7 + i * 3])) { g_z2p.binds[j].ro = 1; break; }
+            }
+        }
         mnt_carry_in();  // mount の名前空間 (§ns): 共有の表があれば、起動引数の表よりそちらが正しい
         prog = argv[6 + nb * 3];
         ai = (int)(7 + nb * 3);  // ここからが対象の argv (先頭 = 対象の argv[0])
