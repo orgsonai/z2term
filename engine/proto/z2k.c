@@ -1977,8 +1977,14 @@ static void sock_name_copyout(unsigned char *ka, unsigned int klen, unsigned cha
 //   send: uid・gid を本物の値へ (見かけの 0 のままだとカーネルが EPERM。PulseAudio の「Connection died」)。
 //         元の値を old に控え、送った後に scm_restore で戻す (プログラムのバッファを変えたままにしない)
 //   recv: 本物の値なら 0 へ (z2k はほかのプロセスの見かけの値を知らないので、SO_PEERCRED と同じ扱い)
+//   pid の名前空間 (§ns) の中では pid も直す (1.1.20)。send: 自分の見せる pid なら本物へ (カーネルは送り主の本物の pid で
+//   なければ EPERM。glib の GDBus は自分の getpid() を入れて送るので、コンテナの中の xfconf などが「Error sending
+//   credentials: Operation not permitted」で繋がらず、xfce4-session が止まった)。recv: 本物の pid を見せる pid へ
+//   (本物と同じく、受け取る側の名前空間の外のプロセスは 0)
 #define SCM_MAX 8
-static int scm_patch(const unsigned char *m, int send, unsigned int **slot, unsigned int (*old)[2]) {
+static int scm_real_pid(unsigned int v);  // 下 (z2ns.h の後)
+static unsigned int scm_view_pid(unsigned int real);
+static int scm_patch(const unsigned char *m, int send, unsigned int **slot, unsigned int (*old)[3]) {
     if (!m) return 0;
     unsigned char *c = *(unsigned char *const *)(m + 32);
     unsigned long cl = *(const unsigned long *)(m + 40);
@@ -1991,20 +1997,24 @@ static int scm_patch(const unsigned char *m, int send, unsigned int **slot, unsi
         if (level == 1 && type == 2 && clen >= 16 + 12) {
             unsigned int *u = (unsigned int *)(c + off + 16);
             if (send) {
-                slot[k] = u; old[k][0] = u[1]; old[k][1] = u[2]; k++;
-                u[1] = (unsigned int)g_real_uid;
-                u[2] = (unsigned int)g_real_gid;
+                slot[k] = u; old[k][0] = u[1]; old[k][1] = u[2]; old[k][2] = u[0]; k++;
+                if (g_fakeroot) {
+                    u[1] = (unsigned int)g_real_uid;
+                    u[2] = (unsigned int)g_real_gid;
+                }
+                if (u[0]) u[0] = (unsigned int)scm_real_pid(u[0]);  // 0 は問い合わせの印なので渡さない
             } else {
-                if (u[1] == (unsigned int)g_real_uid) u[1] = 0;
-                if (u[2] == (unsigned int)g_real_gid) u[2] = 0;
+                if (g_fakeroot && u[1] == (unsigned int)g_real_uid) u[1] = 0;
+                if (g_fakeroot && u[2] == (unsigned int)g_real_gid) u[2] = 0;
+                u[0] = scm_view_pid(u[0]);
             }
         }
         off += (clen + 7) & ~7UL;  // CMSG_ALIGN
     }
     return k;
 }
-static void scm_restore(unsigned int **slot, unsigned int (*old)[2], int k) {
-    for (int i = 0; i < k; i++) { slot[i][1] = old[i][0]; slot[i][2] = old[i][1]; }
+static void scm_restore(unsigned int **slot, unsigned int (*old)[3], int k) {
+    for (int i = 0; i < k; i++) { slot[i][1] = old[i][0]; slot[i][2] = old[i][1]; slot[i][0] = old[i][2]; }
 }
 
 // sendmsg・recvmsg (§sock): 宛先 (msg_name) の読み替えと、root の見せかけのときの SCM_CREDENTIALS。
@@ -2025,8 +2035,8 @@ static long sock_msg(long nr, unsigned long long *r) {
         int x = named ? sock_name_in((const unsigned char *)uname, ucap, 1, kb, &kl) : 0;
         if (x < 0) return x;
         if (x) { *(void **)m = kb; *(unsigned int *)(m + 8) = (unsigned int)kl; }
-        unsigned int *slot[SCM_MAX], old[SCM_MAX][2];
-        int k = g_fakeroot ? scm_patch(m, 1, slot, old) : 0;
+        unsigned int *slot[SCM_MAX], old[SCM_MAX][3];
+        int k = (g_fakeroot || scm_real_pid(0) < 0) ? scm_patch(m, 1, slot, old) : 0;
         long sr = z2trap_fwd6(nr, r);
         scm_restore(slot, old, k);
         if (x) { *(void **)m = uname; *(unsigned int *)(m + 8) = ucap; }
@@ -2041,7 +2051,7 @@ static long sock_msg(long nr, unsigned long long *r) {
         if (rr >= 0) sock_name_copyout(kb, kl, (unsigned char *)uname, (unsigned int *)(m + 8), ucap);
         else *(unsigned int *)(m + 8) = ucap;
     }
-    if (rr >= 0 && g_fakeroot) scm_patch(m, 0, 0, 0);
+    if (rr >= 0 && (g_fakeroot || scm_real_pid(0) < 0)) scm_patch(m, 0, 0, 0);
     return rr;
 }
 
@@ -3467,6 +3477,13 @@ static long close_range_do(unsigned int lo, unsigned int hi, unsigned int flags)
     return 0;
 }
 #include "z2ns.h"  // 名前空間 (§ns・段階 4)。§ipc (z2ipc.h) の後で
+// SCM_CREDENTIALS の pid (上の scm_patch)。scm_real_pid(0) は pid の名前空間の中なら -1 (書き換えが要るかの問い合わせ)
+static int scm_real_pid(unsigned int v) {
+    if (!g_pid.t) return (int)v;
+    if (v == 0) return -1;
+    return (int)v == pid_self_v() ? (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) : (int)v;
+}
+static unsigned int scm_view_pid(unsigned int real) { return g_pid.t ? (unsigned int)pid_v_of((int)real) : real; }
 #include "z2ovl.h"  // OverlayFS (§ovl・段階 4)。§ns (z2ns.h) の mount の表を使う
 #include "z2nft.h"  // nftables の代わり (§nft)。§vnet (z2net.h) の置き場と §nl の答えの道具を使う
 
