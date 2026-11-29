@@ -258,6 +258,20 @@ static int z2p_fdg_find(long fd, const char *host, char *g) {
         if (g_fdg[i].fd == fd && streq(g_fdg[i].host, host)) { memcpy(g, g_fdg[i].guest, strlen(g_fdg[i].guest) + 1); return 1; }
     return 0;
 }
+// dup・dup3・fcntl(F_DUPFD) の後: 新しい番号は古い番号と同じものを指すので、覚えたゲストのパスも写す (1.1.32)。
+// 重ねられた番号 (dup3 の newfd) の前の記録は捨てる
+static void z2p_fdg_dup(long oldfd, long newfd) {
+    if (!g_fdg_n || oldfd == newfd) return;
+    z2p_fdg_forget(newfd);
+    for (int i = 0; i < g_fdg_n; i++)
+        if (g_fdg[i].fd == oldfd) {
+            char h[sizeof(g_fdg[0].host)], g[sizeof(g_fdg[0].guest)];
+            memcpy(h, g_fdg[i].host, sizeof(h));
+            memcpy(g, g_fdg[i].guest, sizeof(g));
+            z2p_fdg_note(newfd, h, g);
+            return;
+        }
+}
 
 // FUSE のマウント先の中の作業フォルダ (z2fuse.h の fz_enter)。中のフォルダはホストに無いので、本物の作業フォルダは
 // マウント先 (ホストの空のフォルダ z2p_vcwd_host) に置き、ゲストの作業フォルダ (正規化した絶対パス) をここに覚える。
@@ -564,6 +578,18 @@ static long z2p_resolve_at2(long dirfd, const char *path, int follow_last, char 
                 if (pl) { tl[t++] = '/'; memcpy(tl + t, path, pl + 1); } else tl[t] = 0;
                 if (guest_out) { size_t gl = bl + 1 + pl < Z2P_MAX ? bl : 0; memcpy(guest_out, base, gl); guest_out[gl] = 0; if (pl && gl) { guest_out[gl] = '/'; memcpy(guest_out + gl + 1, path, pl + 1); } }
                 return ovl_map(u, tl, host);
+            }
+            // /proc の fd (1.1.32): どの mount から開いても中身は同じ procfs なので、fd のホストのパスからたどり、
+            // pid の名前空間の番号を読み替える。/proc/self/fd/<N>/1 のままカーネルに渡すと、コンテナの init (pid 1) から見ても
+            // Android の init (見えない) を指し、libpathrs が /proc を subset=pid と誤って開き直し続けた
+            if (!z2p_has_dotdot(path) && startswith(fh, "/proc") && (fh[5] == '/' || !fh[5])) {
+                size_t hl = strlen(fh), pl = strlen(path);
+                if (hl + 1 + pl + 1 > Z2P_MAX) return -ENAMETOOLONG;
+                memcpy(host, fh, hl);
+                if (pl) { host[hl] = '/'; memcpy(host + hl + 1, path, pl + 1); } else host[hl] = 0;
+                pidns_fix_host(host);
+                if (guest_out) { size_t gl = bl + 1 + pl < Z2P_MAX ? bl : 0; memcpy(guest_out, base, gl); guest_out[gl] = 0; if (pl && gl) { guest_out[gl] = '/'; memcpy(guest_out + gl + 1, path, pl + 1); } }
+                return 0;
             }
             return z2p_deleted_base(dirfd, path, host, guest_out);  // 本物の fd を基準にカーネルがたどる
         }

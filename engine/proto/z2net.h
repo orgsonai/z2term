@@ -77,6 +77,9 @@ _Static_assert(sizeof(struct net_ns) <= VN_MAP, "net の表が大きすぎる");
 //  netavark が中で aardvark-dns を起こして bind できない・別の名前空間と言われた)
 static struct net_ns *g_net_p;        // 0 = 最初の (Android の) 名前空間
 static unsigned long g_net_ino_p;
+// 今の名前空間の alive のホストのパス (1.1.32): プログラムが fd 957 を閉じても、exec の前に開き直せるように
+// (runc 1.5 の init は exec の前に /proc/self/fd の 3 番以上を 1 つずつ close する。作り直すと空の名前空間になって eth0 が消えた)
+static char g_net_path[Z2P_MAX];
 // ⚠ 64 組 (1.1.12)。8 組だった 1.1.11 までは、dockerd がコンテナを続けて起こして 9 つ目のスレッドが同時に中に入ると溢れ、
 //   プロセスの表 (g_net_p) を付け替えて古い写しを外し、読んでいたほかのスレッドが SIGSEGV (docker run の 67・145・178 回目)
 #define NS_THR_MAX 64
@@ -172,6 +175,12 @@ static int netns_map(long fd) {
     vn_retire(g_net);
     g_net = n;
     g_net_ino = st[1];
+    char lk[40];
+    size_t lo = put_str_raw(lk, "/proc/self/fd/");
+    lo += put_dec(lk + lo, (unsigned long)fd);
+    lk[lo] = 0;
+    long pl = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)g_net_path, sizeof(g_net_path) - 1, 0, 0);
+    g_net_path[pl > 0 && g_net_path[0] == '/' ? pl : 0] = 0;
     return 0;
 }
 static void vn_mac(struct net_ns *n, uint8_t *mac) {  // 手元で決めた MAC (02: = 手元で割り当てたもの)
@@ -263,13 +272,14 @@ static long netns_new(void) {
     unsigned long st[16];
     g_net_ino = z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 ? st[1] : 0;
     g_net = n;
+    memcpy(g_net_path, path, strlen(path) + 1);
     return vs_filter();
 }
 // 最初の名前空間へ戻る (setns で最初の名前空間の印へ入ったとき)
 static void netns_leave(void) {
     if (!g_net) return;
     struct net_ns *old = g_net;
-    g_net = 0; g_net_ino = 0;
+    g_net = 0; g_net_ino = 0; g_net_path[0] = 0;
     vn_retire(old);
     int i = vnet_ov();
     if (i >= 0) vnet_devnull_onto(g_nsov[i].fd);  // スレッドの組: 番号は残す
@@ -442,6 +452,17 @@ static int netns_carry_out(void) {
     if (!g_net) return 0;
     unsigned long st[16];
     if (z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) return carry_keep(NS_NET_FD);
+    if (g_net_path[0]) {  // 閉じられていた: 覚えたパスから開き直す (mount・IPC と同じ)。同じ名前空間のままか inode で確かめる
+        long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)g_net_path, O_RDWR, 0, 0, 0);
+        if (fd >= 0) {
+            if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) {
+                z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
+                if (fd != NS_NET_FD) { z2_raw_svc(SYS_dup3, fd, NS_NET_FD, 0, 0, 0, 0); z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); }
+                return 1;
+            }
+            z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+        }
+    }
     return netns_new() == 0;
 }
 

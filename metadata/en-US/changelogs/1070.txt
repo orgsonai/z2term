@@ -1,0 +1,5 @@
+1.1.32
+
+- Containers now start with runc 1.5 on z2k (it crashed with a segmentation fault before).
+- Inside containers, multi-threaded programs no longer hang in setuid/setgroups.
+- faccessat2 works for programs that make syscalls directly.

@@ -1,0 +1,5 @@
+1.1.32
+
+- z2k の上で runc 1.5 のコンテナが起動するようにしました (今までは Segmentation fault)。
+- コンテナの中で、スレッドの多いプログラムが setuid・setgroups で止まることがあったのを直しました。
+- syscall を直接呼ぶプログラムで faccessat2 が使えなかったのを直しました。

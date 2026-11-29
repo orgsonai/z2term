@@ -181,6 +181,7 @@ static int rlimit_raise(int res, long pid, const unsigned long *nw, unsigned lon
     if (*ret == 0 && old) { old[0] = real[0]; old[1] = real[1]; }
     return 1;
 }
+static int rlimit_other(long pid, int res, const unsigned long *nw, unsigned long *old, long *ret);  // 下 (g_info の後)
 static int nofile_handle(long nr, unsigned long long *r) {
     long pid = 0;
     const unsigned long *nw;
@@ -189,10 +190,16 @@ static int nofile_handle(long nr, unsigned long long *r) {
         if ((int)r[1] != 7 /* RLIMIT_NOFILE */) {
             long ret;
             if (rlimit_raise((int)r[1], (long)(int)r[0], (const unsigned long *)r[2], (unsigned long *)r[3], &ret)) { r[0] = (unsigned long long)ret; return 1; }
+            if ((long)(int)r[0] != 0 && (long)(int)r[0] != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) &&
+                rlimit_other((long)(int)r[0], (int)r[1], (const unsigned long *)r[2], (unsigned long *)r[3], &ret)) { r[0] = (unsigned long long)ret; return 1; }
             return 0;
         }
         pid = (long)(int)r[0];
-        if (pid != 0 && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return 0;  // ほかのプロセスは本物のまま
+        if (pid != 0 && pid != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) {  // ほかのプロセス: 本物が断るときだけ予約 (rlimit_other)
+            long ret;
+            if (rlimit_other(pid, 7, (const unsigned long *)r[2], (unsigned long *)r[3], &ret)) { r[0] = (unsigned long long)ret; return 1; }
+            return 0;
+        }
         nw = (const unsigned long *)r[2]; old = (unsigned long *)r[3];
     } else if (nr == 163 /* getrlimit */ || nr == 164 /* setrlimit */) {
         if ((int)r[0] != 7) {
@@ -289,6 +296,52 @@ static int remote_info(long pid, struct z2k_info *out) {
     struct { void *b; unsigned long l; } lo = { out, sizeof(*out) }, re = { &g_info, sizeof(*out) };
     long n = z2_raw_svc(270 /* process_vm_readv */, pid, (long)&lo, 1, (long)&re, 1, 0);
     return n == (long)sizeof(*out) && out->magic == Z2K_INFO_MAGIC && out->loaded == 1;
+}
+// ほかのプロセスの上限を設定する prlimit64(pid, 資源, 新しい値, …) (1.1.32)。runc は起動した子の上限を親から prlimit(pid) で
+// 設定する (crun は子が自分で setrlimit する)。Android はほかのプロセスの上限の読み書きを断る (EACCES・EPERM) ので、
+// 「error setting rlimit type 7: operation not permitted」で止まっていた。相手も z2k なら、頼まれた値を相手の予約の表
+// (g_rlpend。z2k はどのプロセスでも同じ番地) に書いて成功にし、相手が次に exec するとき自分に掛ける (rlpend_apply。
+// 自分の setrlimit と同じ扱い: 本物の hard より上は hard で止め、RLIMIT_NOFILE は見せかけの値も覚える)。受け持ったら 1
+static unsigned long g_rlpend[16][2];
+static unsigned int g_rlpend_mask;
+static int rlimit_other(long pid, int res, const unsigned long *nw, unsigned long *old, long *ret) {
+    if (!nw || pid <= 0 || res < 0 || res >= 16) return 0;
+    long rp = pid_r_of(pid);
+    if (rp <= 0) return 0;
+    long e = z2_raw_svc(SYS_prlimit64, rp, res, (long)nw, (long)old, 0, 0);
+    if (e != -EPERM && e != -EACCES) return 0;  // 本物が答えられるならそれで
+    if (nw[0] > nw[1]) { *ret = -EINVAL; return 1; }
+    struct z2k_info ri;
+    if (!g_fakeroot || !remote_info(rp, &ri)) return 0;
+    unsigned int m = 0;
+    struct { void *b; unsigned long l; } lv = { (void *)nw, 2 * sizeof(unsigned long) }, rv = { g_rlpend[res], 2 * sizeof(unsigned long) },
+                                         lm = { &m, sizeof(m) }, rm = { &g_rlpend_mask, sizeof(g_rlpend_mask) };
+    if (z2_raw_svc(271 /* process_vm_writev */, rp, (long)&lv, 1, (long)&rv, 1, 0) != (long)(2 * sizeof(unsigned long))) return 0;
+    if (z2_raw_svc(270 /* process_vm_readv */, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
+    m |= 1u << res;
+    if (z2_raw_svc(271, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
+    if (old) { old[0] = nw[0]; old[1] = nw[1]; }  // 前の値は読めない
+    *ret = 0;
+    return 1;
+}
+static int nofile_handle(long nr, unsigned long long *r);
+static void rlpend_apply(void) {  // 予約された上限を自分に掛ける (exec の前)
+    unsigned int m = __atomic_exchange_n(&g_rlpend_mask, 0, __ATOMIC_ACQ_REL);
+    for (int res = 0; m && res < 16; res++) {
+        if (!(m & (1u << res))) continue;
+        m &= ~(1u << res);
+        unsigned long nw[2] = { g_rlpend[res][0], g_rlpend[res][1] };
+        unsigned long long rr[6] = { 0, (unsigned long long)res, (unsigned long long)(uintptr_t)nw, 0, 0, 0 };
+        if (nofile_handle(SYS_prlimit64, rr)) continue;  // RLIMIT_NOFILE・hard より上 (rlimit_raise)
+        long e = z2_raw_svc(SYS_prlimit64, 0, res, (long)nw, 0, 0, 0);
+        if (e == -EPERM) {  // 本物の hard より上で、上げる権限が無い: hard で止める
+            unsigned long real[2];
+            if (z2_raw_svc(SYS_prlimit64, 0, res, 0, (long)real, 0, 0) == 0) {
+                unsigned long set[2] = { nw[0] < real[1] ? nw[0] : real[1], nw[1] < real[1] ? nw[1] : real[1] };
+                z2_raw_svc(SYS_prlimit64, 0, res, (long)set, 0, 0, 0);
+            }
+        }
+    }
 }
 // "/proc/<数字>/<name>" なら pid を返す (self は自分)。違えば -1
 static long proc_pid_of(const char *p, const char *name) {
@@ -744,6 +797,7 @@ static void fs_thread_exit(void) {
 }
 
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
+    if (g_rlpend_mask) rlpend_apply();  // ほかのプロセスから頼まれた上限 (rlimit_other)
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
     if (streq(path, "/proc/self/fd/" EXEC_FD_STR)) z2_raw_svc(SYS_fcntl, EXEC_FD, 2 /* F_SETFD */, 0, 0, 0, 0);  // 起動し直しへ渡す
     char host[Z2P_MAX], old_root[Z2P_MAX];
@@ -2248,8 +2302,10 @@ static void cg_kill_note(long target, long why) {
 }
 // pid の子孫を下から SIGKILL してから pid (1.0.332。先に親を消すと子が引き取り役へ付け替わり、ppid で見つからなかった)
 static long cg_ppid(long pid);
-static void cg_kill_tree(long pid, int depth) {
-    if (pid <= 1) return;
+// sig: SIGKILL (cgroup.kill)・SIGSTOP・SIGCONT (cgroup.freeze・1.1.32)・0 (居るかを数えるだけ)。数えた数を返す
+static int cg_sig_tree(long pid, int sig, int depth) {
+    int cnt = 0;
+    if (pid <= 1) return 0;
     if (depth < 4) {
         long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
         if (pd >= 0) {
@@ -2263,20 +2319,21 @@ static void cg_kill_tree(long pid, int depth) {
                     if (dn[0] < '1' || dn[0] > '9') continue;
                     long c = 0;
                     for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
-                    if (c != pid && cg_ppid(c) == pid) cg_kill_tree(c, depth + 1);
+                    if (c != pid && cg_ppid(c) == pid) cnt += cg_sig_tree(c, sig, depth + 1);
                 }
             }
             z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
         }
     }
-    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) cg_kill_note(pid, depth);
-    z2_raw_svc(SYS_kill, pid, 9, 0, 0, 0, 0);
+    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) { cnt++; if (sig == 9) cg_kill_note(pid, depth); }
+    if (sig) z2_raw_svc(SYS_kill, pid, sig, 0, 0, 0, 0);
+    return cnt;
 }
-static void cg_kill_pid(long pid) { cg_kill_tree(pid, 0); }
-static void cg_kill_dir(const char *dir, int depth) {
+static int cg_sig_dir(const char *dir, int sig, int depth) {  // その cgroup と下の cgroup のプロセスと子孫に sig。数を返す
     char p[Z2P_MAX], b[4096];
+    int cnt = 0;
     size_t dl = strlen(dir);
-    if (dl + 20 > sizeof(p) || depth > 8) return;
+    if (dl + 20 > sizeof(p) || depth > 8) return 0;
     memcpy(p, dir, dl); memcpy(p + dl, "/cgroup.procs", 14);
     long mt = cg_file_mtime(p);
     long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
@@ -2289,12 +2346,12 @@ static void cg_kill_dir(const char *dir, int depth) {
                 while (*c && (*c < '0' || *c > '9')) c++;
                 long pid = 0;
                 while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
-                if (pid && cg_member(pid, mt)) cg_kill_pid(pid);  // 番号を再利用した別のプロセスは消さない (1.0.332)
+                if (pid && cg_member(pid, mt)) cnt += cg_sig_tree(pid, sig, 0);  // 番号を再利用した別のプロセスは消さない (1.0.332)
             }
         }
     }
     long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
-    if (d < 0) return;
+    if (d < 0) return cnt;
     unsigned char de[4096];
     long n;
     while ((n = z2_raw_svc(SYS_getdents64, d, (long)de, sizeof(de), 0, 0, 0)) > 0) {
@@ -2307,17 +2364,66 @@ static void cg_kill_dir(const char *dir, int depth) {
             size_t nl = strlen(dn);
             if (dl + nl + 2 > sizeof(p)) continue;
             memcpy(p, dir, dl); p[dl] = '/'; memcpy(p + dl + 1, dn, nl + 1);
-            cg_kill_dir(p, depth + 1);
+            cnt += cg_sig_dir(p, sig, depth + 1);
         }
     }
     z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
+    return cnt;
 }
 static void cg_kill(const char *killpath) {
     char dir[Z2P_MAX];
     size_t n = strlen(killpath);
     if (n < 12 || n >= sizeof(dir)) return;
     memcpy(dir, killpath, n - 12); dir[n - 12] = 0;  // "/cgroup.kill" を外す
-    cg_kill_dir(dir, 0);
+    cg_sig_dir(dir, 9, 0);
+}
+// cgroup.freeze (1.1.32): 書くのは捕まえないので、cgroup.events を読むときに cgroup.freeze の値と今の状態 (events の frozen) を比べ、
+// 違えばその cgroup のプロセスと子孫を SIGSTOP・SIGCONT して events を書き直す。runc の pause は freeze に 1 を書いてから
+// events が「frozen 1」になるのを待ち、z2k では変わらないので「timeout of 10s reached waiting for the cgroup to freeze」で止まった。
+// ⚠ 本物の凍結と違い、止めたプロセスは親から見ると停止 (T) に見える。populated は居るプロセスの数から
+static void cg_events_write(const char *evpath, int alive, int frozen) {
+    char b[48];
+    size_t o = put_str_raw(b, alive ? "populated 1\nfrozen " : "populated 0\nfrozen ");
+    b[o++] = frozen ? '1' : '0'; b[o++] = '\n';
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)evpath, O_WRONLY | O_TRUNC | O_CLOEXEC, 0, 0, 0);
+    if (f >= 0) { z2_raw_svc(SYS_write, f, (long)b, (long)o, 0, 0, 0); z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0); }
+}
+static int cg_events_frozen(const char *evpath) {
+    char b[128];
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)evpath, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return 0;
+    long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    if (r <= 0) return 0;
+    b[r] = 0;
+    for (const char *c = b; *c; c++) if (startswith(c, "frozen 1")) return 1;
+    return 0;
+}
+// cgroup.freeze を書き込みで開いたとき: 凍っている間に書く意味があるのは 0 (解く) なので、その場で SIGCONT する
+// (runc の resume は 0 を書いて同じ fd で読み直すだけで、cgroup.events を読まない)。また 1 を書いたなら、次に events を読んだとき止め直す
+static void cg_freeze_open(const char *fzpath) {
+    char dir[Z2P_MAX], ev[Z2P_MAX];
+    size_t n = strlen(fzpath);
+    if (n < 14 || n + 8 >= sizeof(dir)) return;
+    memcpy(dir, fzpath, n - 14); dir[n - 14] = 0;  // "/cgroup.freeze" を外す
+    memcpy(ev, dir, n - 14); memcpy(ev + n - 14, "/cgroup.events", 15);
+    if (!cg_events_frozen(ev)) return;
+    cg_events_write(ev, cg_sig_dir(dir, 18 /* SIGCONT */, 0), 0);
+}
+static void cg_events_sync(const char *evpath) {
+    char dir[Z2P_MAX], p[Z2P_MAX], b[128];
+    size_t n = strlen(evpath);
+    if (n < 14 || n + 8 >= sizeof(dir)) return;
+    memcpy(dir, evpath, n - 14); dir[n - 14] = 0;  // "/cgroup.events" を外す
+    size_t dl = n - 14;
+    memcpy(p, dir, dl); memcpy(p + dl, "/cgroup.freeze", 15);
+    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (f < 0) return;
+    long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
+    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+    int want = r > 0 && b[0] == '1', cur = cg_events_frozen(evpath);
+    int alive = cg_sig_dir(dir, want != cur ? (want ? 19 /* SIGSTOP */ : 18 /* SIGCONT */) : 0, 0);
+    cg_events_write(evpath, alive, want);
 }
 static const char *const g_cg_common[][2] = {
     { "cgroup.procs", "" }, { "cgroup.threads", "" }, { "cgroup.subtree_control", "" }, { "cgroup.controllers", CG_CONTROLLERS },
@@ -2557,6 +2663,33 @@ static long cg_procs_open(const char *h, long flags) {
 // /proc/<pid>/cgroup (ホストのパス) なら "0::<cgroup>" の memfd。cgroup は cgroup.procs にその pid か先祖が書かれた所
 // (本物は子が親の cgroup を受け継ぐ。1.0.326。それまではいつも "0::/" で、Docker の shim がコンテナの
 // memory.events を根に探して見張れなかった)。z2k はコンテナの中にも木を丸ごと差し込むので、名前空間の中でも根からの位置で答える
+// CLONE_PARENT で作った子を、自分 (か祖先) の cgroup の cgroup.procs に足す (1.1.32)。本物では子は作った側の cgroup に入るが、
+// z2k の cgroup は「書いた pid とその子孫 (/proc の親子)」なので、CLONE_PARENT の子は親子をたどれず外れた。
+// runc は cgroup.procs に init の最初の段の pid を書き、本当の init は最初の段から CLONE_PARENT で作られるので、
+// コンテナが cgroup に居ないことになり、pause (cgroup.freeze) が誰も止めなかった
+static void cg_adopt_child(long child) {
+    const char *root = cg_host();
+    if (!root || child <= 1) return;
+    char dir[Z2P_MAX], b[24];
+    size_t rl = strlen(root);
+    if (rl >= Z2P_MAX - 16) return;
+    long pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    for (int up = 0; up < 32 && pid > 1; up++, pid = cg_ppid(pid)) {
+        memcpy(dir, root, rl + 1);
+        if (!cg_find_pid(dir, rl, rl, pid, 0)) continue;
+        size_t dl = strlen(dir);
+        if (dl + 16 > sizeof(dir)) return;
+        memcpy(dir + dl, "/cgroup.procs", 14);
+        long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_WRONLY | O_APPEND | O_CLOEXEC, 0, 0, 0);
+        if (f < 0) return;
+        b[0] = '\n';  // 前の行に改行が無いこともある (runc は pid だけを書く)
+        size_t o = 1 + put_dec(b + 1, (unsigned long)child);
+        b[o++] = '\n';
+        z2_raw_svc(SYS_write, f, (long)b, (long)o, 0, 0, 0);
+        z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
+        return;
+    }
+}
 static long cg_proc_open(const char *h, long flags) {
     if (!startswith(h, "/proc/")) return -ENOENT;
     const char *q = h + 6;
@@ -2740,6 +2873,85 @@ static int mnt_busy(long dirfd, const char *path) {
         if (g_z2p.binds[i].mnt && g_z2p.binds[i].glen == gl && !memcmp(g_z2p.binds[i].guest, g, gl)) return 1;
     return 0;
 }
+// faccessat2 (439) の代わり (1.1.32)。Android はアプリに faccessat2 を通さず ENOSYS を返す。glibc の faccessat は
+// ENOSYS なら自分で代わりの手順に移るが、syscall を直接呼ぶもの (Rust の rustix など) は「無い」とだけ受け取る。
+// runc 1.5 の libpathrs は /proc/thread-self があるかを faccessat2 (AT_SYMLINK_NOFOLLOW) で確かめていて、
+// 全部 ENOSYS だと /proc を開き直す道を繰り返してスタックを使い切っていた。
+// AT_SYMLINK_NOFOLLOW・AT_EMPTY_PATH が無ければ faccessat と同じ (Android のアプリは実の uid と実効の uid が同じなので
+// AT_EACCESS も変わらない)。あれば stat で確かめ、シンボリックリンクそのものは 0777 なので可、それ以外は faccessat で答える
+static long faccessat2_emul(const unsigned long long *a) {
+    long dfd = (long)(int)a[0], mode = (long)(int)a[2], fl = (long)(int)a[3];
+    const char *p = (const char *)a[1];
+    if (fl & ~0x1300L /* AT_SYMLINK_NOFOLLOW・AT_EACCESS・AT_EMPTY_PATH */) return -EINVAL;
+    if (mode & ~7L) return -EINVAL;
+    if (!p) return -EFAULT;
+    if (!(fl & 0x1100)) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
+    unsigned long st[16];
+    long e = sc(SYS_newfstatat, dfd, (long)p, (long)st, fl & 0x1100, 0, 0);
+    // Android は /proc/stat などの stat を SELinux で断る (EACCES) が、faccessat (たどる形) なら答える。
+    // libpathrs は faccessat2(/proc の fd, "stat", F_OK, AT_SYMLINK_NOFOLLOW) で subset=pid かを見分けていて、
+    // EACCES だと subset と誤り、無いファイル (/proc/self/setgroups) で「subset でない /proc」を開き直し続けて fd を使い切った
+    if (e == -EACCES && p[0]) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
+    if (e < 0 || !mode) return e;
+    if ((((unsigned int *)st)[4] & 0170000) == 0120000) return 0;  // AT_SYMLINK_NOFOLLOW でリンクそのもの
+    if (p[0]) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
+    char fp[40];  // AT_EMPTY_PATH: dirfd そのもの
+    size_t fo = 0;
+    if (dfd == AT_FDCWD) fp[fo++] = '.';
+    else { fo = put_str_raw(fp, "/proc/self/fd/"); fo += put_dec(fp + fo, (unsigned long)dfd); }
+    fp[fo] = 0;
+    return sc(SYS_faccessat, AT_FDCWD, (long)fp, mode, 0, 0, 0);
+}
+// 相対パスが fd のリンクを指しうる形か: 数字だけ (fd のフォルダからの番号) か、…fd/<数字> で終わる
+static int fd_tail(const char *p) {
+    size_t l = strlen(p), k = l;
+    while (k > 0 && p[k - 1] >= '0' && p[k - 1] <= '9') k--;
+    if (k == l) return 0;
+    return k == 0 || (k >= 3 && !memcmp(p + k - 3, "fd/", 3));
+}
+// /proc の中の自分の fd のリンク (self・thread-self・自分の pid とその task。"/proc/./" も) なら fd の番号。ほかは -1
+static long proc_own_fd(const char *p) {
+    if (!startswith(p, "/proc/")) return -1;
+    const char *q = p + 6;
+    while (startswith(q, "./")) q += 2;
+    if (startswith(q, "self/")) q += 5;
+    else if (startswith(q, "thread-self/")) q += 12;
+    else {
+        long v = 0;
+        if (*q < '0' || *q > '9') return -1;
+        while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
+        if (*q++ != '/' || v != sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return -1;
+        if (startswith(q, "task/")) {
+            q += 5;
+            while (*q >= '0' && *q <= '9') q++;
+            if (*q++ != '/') return -1;
+        }
+    }
+    if (!startswith(q, "fd/")) return -1;
+    q += 3;
+    if (*q < '0' || *q > '9') return -1;
+    long fd = 0;
+    while (*q >= '0' && *q <= '9') fd = fd * 10 + (*q++ - '0');
+    return *q ? -1 : fd;
+}
+// readlinkat: /proc の中のリンク (fd・cwd など) はホストのパスを指すので、ゲストのパスに戻す。lnk はリンクのホストのパス
+// ⚠ 呼んだ側のバッファで読むと途中で切れる (ホストのパスの方が長い。readlink は lstat の
+//   st_size か小さな既定の大きさで読み始め、足りたと思って止まる)。自分の大きなバッファで
+//   読み直してから戻し、相手のバッファの大きさで切る (z2root 0.8.57 と同じ)
+static void proc_link_guest(const char *lnk, char *buf, size_t cap, long *ret) {
+    char hb[Z2P_MAX], gb[Z2P_MAX];
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)hb, sizeof(hb) - 1, 0, 0);
+    if (n <= 0 || hb[0] != '/') return;
+    hb[n] = 0;
+    // 自分の cwd が FUSE のマウント先の中 (z2p_vcwd) なら、本物 (マウント先) ではなくそのフォルダ
+    long ffd = g_fdg_n ? proc_own_fd(lnk) : -1;  // 自分の fd: 開いたときに覚えたゲストのパス (同じホストのバインドが複数あるとき)
+    if (z2p_vcwd[0] && proc_pid_of(lnk, "cwd") == sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) z2p_guest_cwd(gb);
+    else if (!(ffd >= 0 && z2p_fdg_find(ffd, hb, gb))) z2p_unmap(hb, gb);
+    size_t gl = strlen(gb);
+    if (gl > cap) gl = cap;
+    memcpy(buf, gb, gl);
+    *ret = (long)gl;
+}
 static int handle_path(long nr, unsigned long long *r, long *ret) {
     // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
     if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
@@ -2750,9 +2962,34 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     unsigned long long a[6];
     char fzb[Z2P_MAX];  // FUSE の中のリンクが外を指していたときの、その先のパス (fz_path)
     if (fz_path(nr, r, ret, a, fzb)) return 1;
+
     char h1[Z2P_MAX], h2[Z2P_MAX];
     long e;
     switch (nr) {
+    case SYS_readlinkat:  // (dirfd, "", buf, size): O_PATH|O_NOFOLLOW で開いたリンクそのものを読む (1.1.32)
+        // runc 1.5 (libpathrs) は /proc/thread-self/fd/<N> を 1 段ずつ開いてからこの形で読み、mount 先の fd が
+        // 思ったパスかを確かめる。パスで読んだときと同じくゲストのパスに戻さないと「fd doesn't match expected path」
+        if (r[1] && !((const char *)r[1])[0] && (long)(int)r[0] >= 0) {
+            *ret = z2trap_fwd6(nr, r);
+            if (*ret > 0) {
+                char lnk[40];
+                size_t lo = put_str_raw(lnk, "/proc/self/fd/");
+                lo += put_dec(lnk + lo, (unsigned long)(int)r[0]);
+                lnk[lo] = 0;
+                long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)h1, sizeof(h1) - 1, 0, 0);
+                if (n > 0) { h1[n] = 0; if (startswith(h1, "/proc/")) proc_link_guest(h1, (char *)r[2], (size_t)r[3], ret); }
+            }
+            return 1;
+        }
+        break;
+    case SYS_dup: case SYS_dup3: case SYS_fcntl: {  // (oldfd, …): 覚えたゲストのパス (g_fdg) を新しい番号へ継ぐ (1.1.32)
+        // libpathrs は開いた fd を写してから /proc/thread-self/fd/<N> で開き直す。写しが覚えていないと、同じホストの
+        // バインドが複数あるとき (rootfs/proc に /proc を差し込んだ後) に別のゲストのパスを答え、runc が
+        // 「mountpoint "/proc" was moved while re-opening」で止まっていた
+        *ret = z2trap_fwd6(nr, r);
+        if (*ret >= 0 && (nr != SYS_fcntl || (int)r[1] == 0 || (int)r[1] == 1030)) z2p_fdg_dup((long)(int)r[0], *ret);
+        return 1;
+    }
     case SYS_fgetxattr:  // (fd, name, value, size): §selx
         if (r[1] && streq((const char *)r[1], SELX_NAME)) { *ret = -ENODATA; return 1; }
         *ret = z2trap_fwd6(nr, r);
@@ -2884,6 +3121,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     for (int i = 0; i < NPATH; i++) {
         const struct pspec *ps = &kPath[i];
         if (ps->nr != nr) continue;
+
         // openat2 の RESOLVE_BENEATH (0x08)・RESOLVE_IN_ROOT (0x10): dirfd を根にしてたどる指定。ホストの絶対パスに
         // 読み替えるとその意味が変わる (dirfd の中の絶対パスになる) ので、無いことにして呼んだ側の代わりの手順に任せる
         // (crun は 1 段ずつ openat でたどる)。struct open_how: flags・mode・resolve (各 8 バイト)
@@ -2936,6 +3174,52 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (nr == SYS_chdir && r[0]) { char hh[Z2P_MAX]; if (z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, hh, cwd_g) < 0) cwd_g[0] = 0; }
         if ((e = xlat_arg_op(a, ps->dirfd, ps->path, path_follow(ps, a), h1, oop, ofl, &op_post)) < 0) { *ret = e; return 1; }
         if (op_post.kind == 1) { *ret = op_post.ret; return 1; }  // overlay: 本物を呼ばずに答える (下の層だけのものを消した)
+        // 自分の /proc/…/fd/<N> をたどった開き直しで、N が /proc/sys/net/… なら、そのパスで開いたのと同じに (1.1.32)。
+        // runc 1.5 (libpathrs) は sysctl のファイルを 1 段ずつ開いてから fd のリンクで O_WRONLY に開き直す。
+        // そのままだと名前空間ごとの値 (下の vnet_sysctl) を通らず、Android が書き込みを断る (EACCES)
+        if (nr == SYS_openat && a[1] && path_follow(ps, a)) {  // O_NOFOLLOW (リンクそのもの) は本物のまま
+            // リンクのホストのパス: 読み替えたならそれ、/proc の中で素通しの相対パスなら dirfd のリンク + パス
+            char lp[Z2P_MAX], tg[Z2P_MAX];
+            const char *pp = (const char *)a[1];
+            lp[0] = 0;
+            if (a[1] == (unsigned long long)(uintptr_t)h1) {
+                memcpy(lp, h1, strlen(h1) + 1);
+                // ゲストのパスに戻せない dirfd からの相対パスは /proc/self/fd/<D>/<パス> の形 (z2p_resolve)。D のリンクで展開する
+                const char *q = startswith(h1, "/proc/self/fd/") ? h1 + 14 : 0;
+                if (q && *q >= '0' && *q <= '9') {
+                    long dfd = 0;
+                    while (*q >= '0' && *q <= '9') dfd = dfd * 10 + (*q++ - '0');
+                    if (*q == '/' && fd_tail(q + 1)) {
+                        char lk[40];
+                        size_t lo = put_str_raw(lk, "/proc/self/fd/");
+                        lo += put_dec(lk + lo, (unsigned long)dfd);
+                        lk[lo] = 0;
+                        long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)lp, sizeof(lp) - 2, 0, 0);
+                        size_t rl = strlen(q);
+                        if (n > 0 && (size_t)n + rl < sizeof(lp)) memcpy(lp + n, q, rl + 1); else lp[0] = 0;
+                    }
+                }
+            } else if (pp[0] != '/' && (long)(int)a[0] >= 0 && fd_tail(pp)) {
+                char lk[40];
+                size_t lo = put_str_raw(lk, "/proc/self/fd/");
+                lo += put_dec(lk + lo, (unsigned long)(int)a[0]);
+                lk[lo] = 0;
+                long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)lp, sizeof(lp) - 2, 0, 0);
+                size_t pl = strlen(pp);
+                if (n > 0 && (size_t)n + 1 + pl < sizeof(lp)) { lp[n] = '/'; memcpy(lp + n + 1, pp, pl + 1); } else lp[0] = 0;
+            }
+            if (lp[0] && proc_own_fd(lp) >= 0) {
+                long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lp, (long)tg, sizeof(tg) - 1, 0, 0);
+                if (n > 14 && n < (long)sizeof(tg)) {
+                    tg[n] = 0;
+                    if (startswith(tg, "/proc/sys/net/")) {
+                        memcpy(h1, tg, (size_t)n + 1);
+                        a[0] = (unsigned long long)AT_FDCWD;
+                        a[1] = (unsigned long long)(uintptr_t)h1;
+                    }
+                }
+            }
+        }
         if ((nr == SYS_openat || nr == SYS_newfstatat || nr == SYS_faccessat || nr == 439 || nr == SYS_statx) &&
             a[ps->path] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/sys/net/") &&
             vnet_sysctl(h1, nr == SYS_openat, nr == SYS_openat ? (long)a[2] : 0, ret)) return 1;  // 名前空間ごとの値 (§vnet N4)
@@ -2972,6 +3256,12 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (f == -ENOENT) f = cmdline_open(h1, (long)a[2]);
             if (f != -ENOENT) { *ret = f; return 1; }
         }
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
+            endswith_path(h1, "/cgroup.events") && !cg_is_root(h1))
+            cg_events_sync(h1);  // §cg: cgroup.freeze に合わせて止める・動かす (開くのは本物のファイルのまま)
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
+            endswith_path(h1, "/cgroup.freeze") && !cg_is_root(h1))
+            cg_freeze_open(h1);  // §cg: 凍っている間に書き込みで開いたら解く
         if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
             endswith_path(h1, "/cgroup.kill"))
             cg_kill(h1);  // §cg: cgroup.kill に書く (書けるのは "1" だけ) = その cgroup のプロセスを全部 SIGKILL。開くのは本物のファイルのまま
@@ -2999,6 +3289,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         if ((nr == SYS_getxattr || nr == SYS_lgetxattr) && a[1] && streq((const char *)a[1], SELX_NAME)) { *ret = -ENODATA; return 1; }  // §selx
         *ret = z2trap_fwd6(nr, a);
+        if (nr == 439 && *ret == -ENOSYS) *ret = faccessat2_emul(a);  // Android が通さない
         if (nr == SYS_chdir && *ret == 0) {  // 名前が 1 つに決まらないホストなら、chdir したゲストの名前を覚える (z2p_cwdn)
             char ch[Z2P_MAX];
             z2p_cwdn[0] = 0;
@@ -3054,6 +3345,18 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
                     if (!streq(ug, gg)) z2p_fdg_note(*ret, h1, gg);
                 }
             }
+            // 自分の /proc/…/fd/<N> をたどって開き直した (1.1.32): 新しい fd は N と同じものなので、N の覚えたゲストのパスを継ぐ。
+            // runc 1.5 (libpathrs) は mount 先を 1 段ずつ開いてから thread-self/fd/<N> で開き直し、両方の
+            // /proc/self/fd の答えが同じかを確かめる (「mountpoint "/proc" was moved while re-opening」)
+            long sfd = g_fdg_n && path_follow(ps, r) ? proc_own_fd(h1) : -1;
+            if (sfd >= 0) {
+                char lk[40], hb[Z2P_MAX], gg[Z2P_MAX];
+                size_t lo = put_str_raw(lk, "/proc/self/fd/");
+                lo += put_dec(lk + lo, (unsigned long)*ret);
+                lk[lo] = 0;
+                long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)hb, sizeof(hb) - 1, 0, 0);
+                if (n > 0) { hb[n] = 0; if (z2p_fdg_find(sfd, hb, gg)) z2p_fdg_note(*ret, hb, gg); }
+            }
         }
         if (nr == SYS_mknodat && (*ret == -EPERM || *ret == -EACCES) && g_fakeroot && ((unsigned int)a[2] & 0170000) == 0020000 &&  // 場所によって SELinux が EACCES
             a[1] == (unsigned long long)(uintptr_t)h1) {  // 文字の装置 (上の dev_name_of)
@@ -3076,24 +3379,8 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         // ⚠ 呼んだ側のバッファで読むと途中で切れる (ホストのパスの方が長い。readlink は lstat の
         //   st_size か小さな既定の大きさで読み始め、足りたと思って止まる)。自分の大きなバッファで
         //   読み直してから戻し、相手のバッファの大きさで切る (z2root 0.8.57 と同じ)
-        if (nr == SYS_readlinkat && *ret > 0 && a[1] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/")) {
-            char *buf = (char *)a[2];
-            size_t cap = (size_t)a[3];
-            char hb[Z2P_MAX], gb[Z2P_MAX];
-            long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)h1, (long)hb, sizeof(hb) - 1, 0, 0);
-            if (n > 0 && hb[0] == '/') {
-                hb[n] = 0;
-                // 自分の cwd が FUSE のマウント先の中 (z2p_vcwd) なら、本物 (マウント先) ではなくそのフォルダ
-                long ffd = -1;  // /proc/self/fd/<fd>: 開いたときに覚えたゲストのパス (同じホストのバインドが複数あるとき)
-                if (g_fdg_n && startswith(h1, "/proc/self/fd/")) { ffd = 0; for (const char *q = h1 + 14; *q >= '0' && *q <= '9'; q++) ffd = ffd * 10 + (*q - '0'); }
-                if (z2p_vcwd[0] && proc_pid_of(h1, "cwd") == sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) z2p_guest_cwd(gb);
-                else if (!(ffd >= 0 && z2p_fdg_find(ffd, hb, gb))) z2p_unmap(hb, gb);
-                size_t gl = strlen(gb);
-                if (gl > cap) gl = cap;
-                memcpy(buf, gb, gl);
-                *ret = (long)gl;
-            }
-        }
+        if (nr == SYS_readlinkat && *ret > 0 && a[1] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/"))
+            proc_link_guest(h1, (char *)a[2], (size_t)a[3], ret);
         if (op_post.kind >= 2) ovl_post_done(&op_post, *ret);  // overlay: 後で opaque・whiteout (§ovl)
         return 1;
     }
@@ -3588,6 +3875,63 @@ static unsigned int scm_view_pid(unsigned int real) { return g_pid.t ? (unsigned
 static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
 
+// ---- 名前空間ごとの sysctl の fd を procfs に見せる (1.1.32) ----------------------------------------
+// /proc/sys/net の値 (§vnet N4) は z2k の置き場のファイル (.z2k-net/ns-<名前>/sysctl/…) か、既定の値の memfd で答えている。
+// runc 1.5 (libpathrs) は /proc の中を 1 段ずつ開き、開いたものの fstatfs が PROC_SUPER_MAGIC か・statx の mount id が
+// /proc と同じかを確かめる (「mount id mismatch in restricted procfs resolver」で止まった)。本物の /proc の中のファイルと
+// 同じ答えにする (cgroup の置き場の fstatfs を cgroup2 に見せているのと同じ)
+static int sysctl_fake_fd(long fd) {
+    char lk[40], h[Z2P_MAX];
+    size_t lo = put_str_raw(lk, "/proc/self/fd/");
+    lo += put_dec(lk + lo, (unsigned long)fd);
+    lk[lo] = 0;
+    long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)h, sizeof(h) - 1, 0, 0);
+    if (n <= 0) return 0;
+    h[n] = 0;
+    if (startswith(h, "/memfd:z2k-sysctl")) return 1;
+    for (const char *q = h; *q; q++)
+        if (!memcmp(q, "/.z2k-net/ns-", 13)) {
+            for (const char *t = q + 13; *t; t++) if (!memcmp(t, "/sysctl/", 8)) return 1;
+            return 0;
+        }
+    return 0;
+}
+// statx の STATX_MNT_ID_UNIQUE (1.1.32): このカーネルは /proc/sys の中のファイルにだけ、頼んでも古い形の mount id
+// (STATX_MNT_ID) しか返さない (/proc そのものや /proc/self/status は新しい形)。libpathrs は /proc の新しい形の id と
+// 1 段ずつ比べるので、/proc/sys/net/ipv4/ping_group_range で必ず食い違っていた。古い形の id が /proc と同じなら、
+// /proc の新しい形の id で答える (同じ mount なので本物のカーネルが返すはずの値)
+static long statx_unique_fix(const unsigned long long *r, long ret) {
+    if (ret != 0 || !r[4] || !((unsigned int)r[3] & 0x4000u)) return ret;
+    unsigned char *o = (unsigned char *)r[4];
+    unsigned int m = *(unsigned int *)o;
+    if ((m & 0x4000u) || !(m & 0x1000u)) return ret;
+    unsigned char px[256];
+    if (z2_raw_svc(SYS_statx, AT_FDCWD, (long)"/proc", 0, 0x1000, (long)px, 0) != 0 || !(*(unsigned int *)px & 0x1000u) ||
+        memcmp(px + 0x90, o + 0x90, 8)) return ret;
+    if (z2_raw_svc(SYS_statx, AT_FDCWD, (long)"/proc", 0, 0x4000, (long)px, 0) != 0 || !(*(unsigned int *)px & 0x4000u)) return ret;
+    memcpy(o + 0x90, px + 0x90, 8);
+    *(unsigned int *)o = (m & ~0x1000u) | 0x4000u;
+    return ret;
+}
+static long sysctl_fake_fs(long nr, const unsigned long long *r, long ret) {
+    if (ret != 0 || (long)(int)r[0] < 0) return ret;
+    if (nr == SYS_fstatfs) {
+        if (r[1] && sysctl_fake_fd((long)(int)r[0])) *(long *)r[1] = 0x9fa0;  // PROC_SUPER_MAGIC (f_type)
+        return ret;
+    }
+    // statx(fd, "", AT_EMPTY_PATH, mask, buf)
+    if (nr != SYS_statx || !r[4] || !(r[2] & 0x1000) || !r[1] || ((const char *)r[1])[0]) return ret;
+    if (!sysctl_fake_fd((long)(int)r[0])) return ret;
+    unsigned char px[256];
+    if (z2_raw_svc(SYS_statx, AT_FDCWD, (long)"/proc", 0, (long)(unsigned int)r[3], (long)px, 0) != 0) return ret;
+    unsigned char *o = (unsigned char *)r[4];
+    unsigned int want = (unsigned int)r[3] & (0x1000u /* STATX_MNT_ID */ | 0x4000u /* STATX_MNT_ID_UNIQUE */);
+    memcpy(o + 0x88, px + 0x88, 8);  // stx_dev_major・stx_dev_minor
+    memcpy(o + 0x90, px + 0x90, 8);  // stx_mnt_id
+    *(unsigned int *)o = (*(unsigned int *)o & ~(0x1000u | 0x4000u)) | (*(unsigned int *)px & want);
+    return ret;
+}
+
 // ---- 処理役専用のスタック ------------------------------------------------------------------
 // ⚠ 処理役 (パスの読み替え) は 40KB ほどスタックを使う。SA_ONSTACK なので、プログラムが
 //   小さなシグナル専用スタックを用意していると (bionic は全スレッドに、Rust・Go も自分で
@@ -3993,6 +4337,26 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         return;
     }
     long nr = si->si_syscall, ret;
+    if (nr == SYS_rt_sigaction && g_pid.t && (int)r[0] > 0 && (int)r[0] < 65 && (int)r[0] != SIGSYS && r[3] == 8) {
+        // pid の名前空間の中: SA_SIGINFO の受け手は si_pid を直す包みに (z2ns.h の pid_sigwrap)。問い合わせには本来の受け手を返す
+        int sg = (int)r[0];
+        unsigned long long act[4], *ua = (unsigned long long *)r[1], *uo = (unsigned long long *)r[2], keep = r[1];
+        void (*prev)(int, void *, void *) = g_sigh[sg];
+        if (ua) {
+            memcpy(act, ua, sizeof(act));
+            if ((act[1] & 4 /* SA_SIGINFO */) && act[0] > 1 && act[0] != (unsigned long long)(uintptr_t)pid_sigwrap) {
+                g_sigh[sg] = (void (*)(int, void *, void *))(uintptr_t)act[0];
+                act[0] = (unsigned long long)(uintptr_t)pid_sigwrap;
+                r[1] = (unsigned long long)(uintptr_t)act;
+            }
+        }
+        int done = z2trap_guard(nr, uc, &ret);
+        if (!done) ret = z2trap_fwd6(nr, r);
+        r[1] = keep;
+        if (ret == 0 && uo && uo[0] == (unsigned long long)(uintptr_t)pid_sigwrap && prev) uo[0] = (unsigned long long)(uintptr_t)prev;
+        r[0] = (unsigned long long)ret;
+        return;
+    }
     if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
     // getdents64 は pid の名前空間 (/proc の一覧) と FUSE の両方が捕まえる。FUSE の fd ならそちらが先 (§fuse)
     if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
@@ -4015,6 +4379,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_open((long)(int)r[0], (const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
+    if ((nr == SYS_newfstatat || nr == SYS_statx || nr == SYS_faccessat || nr == 439) && r[1] && ns_stat(nr, r, &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && ns_proc_open((const char *)r[1], (long)r[2], &ret)) { r[0] = (unsigned long long)ret; return; }
     if (nr == SYS_openat && r[1] && is_self_exe((const char *)r[1]) && g_prog[0]) {
         // /proc/self/exe を開くと本当のプログラム (z2k 本体ではなく)。crun は自分を memfd に写すために開く
@@ -4183,6 +4548,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == SYS_sendmsg || nr == SYS_recvmsg) { r[0] = (unsigned long long)sock_msg(nr, r); return; }
     if (g_z2p.root_len && handle_path(nr, r, &ret)) {
         ret = empty_path_fake(nr, r, ret);  // stat を断られる装置・/proc のファイルを fd で (dev_fake_fstat_nr)
+        if (nr == SYS_fstatfs || nr == SYS_statx) ret = sysctl_fake_fs(nr, r, ret);  // 名前空間ごとの sysctl の fd
+        if (nr == SYS_statx) ret = statx_unique_fix(r, ret);
         // root は誰の持ち物にもできる: 本物の uid では断られる chown を成功に (z2root と同じ。cp -a・tar・pacman)
         // (/dev/pts の端末は SELinux が EACCES で断る。screen の「chown tty: Permission denied」)
         if (g_fakeroot && g_cred.uid[CR_EFF] == 0 && nr == SYS_fchownat && (ret == -EPERM || ret == -EACCES)) ret = 0;
@@ -4440,12 +4807,14 @@ static void install_filter(const char *trap_spec) {
         if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
     }
     if (g_z2p.root_len) {  // §cg の置き場を指す fd の fstatfs を cgroup2 に見せる・§selx (handle_path)。⚠ 上の表は 96 個の上限ちょうどなので別のフィルタで
-        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr };  // §cg・§selx
-        if (z2trap_install_filter(fsn, 3, Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
+        // dup・dup3: 覚えたゲストのパス (g_fdg) を新しい番号へ継ぐ (1.1.32。fcntl の F_DUPFD は下の rlimit のフィルタ)
+        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr, SYS_dup, SYS_dup3 };  // §cg・§selx・g_fdg
+        if (z2trap_install_filter(fsn, 5, Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e020000u, 1 }, { 97 /* unshare */, 0, 0x7e020280u /* + CLONE_FS (fs_thread_mark)・CLONE_NEWTIME */, 1 } };
+    // + CLONE_PARENT (0x8000・1.1.32): 子を親の cgroup に足す (z2ns.h の ns_handle・z2k.c の cg_adopt_child)
+    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e028000u, 1 }, { 97 /* unshare */, 0, 0x7e020280u /* + CLONE_FS (fs_thread_mark)・CLONE_NEWTIME */, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
     static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
@@ -4455,7 +4824,13 @@ static void install_filter(const char *trap_spec) {
                                                   // 全部捕まえると Go の SIGURG の横取り (tgkill) が毎回処理役を通る)。root の見せかけのときだけ (kill と同じ)
                                                   { 130, 1, 1, 0 }, { 130, 1, 2, 0 }, { 130, 1, 3, 0 }, { 130, 1, 15, 0 },
                                                   { 131, 2, 1, 0 }, { 131, 2, 2, 0 }, { 131, 2, 3, 0 }, { 131, 2, 15, 0 }, { 240, 2, 15, 0 } };
-    if (z2trap_install_argeq(nofile, g_fakeroot ? 19 : 10, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
+    // fcntl の F_DUPFD (0)・F_DUPFD_CLOEXEC (1030) も rootfs のときだけ (g_fdg を継ぐ・1.1.32。フィルタを増やさないよう同じものに)
+    struct z2trap_argeq nfz[24];
+    int nn = 0;
+    for (int i = 0; i < 10; i++) nfz[nn++] = nofile[i];
+    if (g_z2p.root_len) { nfz[nn++] = (struct z2trap_argeq){ SYS_fcntl, 1, 0, 0 }; nfz[nn++] = (struct z2trap_argeq){ SYS_fcntl, 1, 1030, 0 }; }
+    if (g_fakeroot) for (int i = 10; i < 19; i++) nfz[nn++] = nofile[i];
+    if (z2trap_install_argeq(nfz, nn, Z2K_TAG) != 0) die("rlimit のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // ほかの上限を上げる prlimit64 (新しい値を渡したとき。rlimit_raise)。glibc の setrlimit も prlimit64
         static const int setlim[] = { SYS_prlimit64 };
         if (z2trap_install_nonnull(setlim, 1, 2, Z2K_TAG) != 0) die("prlimit のフィルタを入れられない", 0, 0);

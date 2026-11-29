@@ -446,6 +446,30 @@ static int mnt_adopt(long fd) {
     return 0;
 }
 
+// CLONE_FS を分けたスレッドの setns(mnt) (1.1.32): 相手の名前空間の表をそのスレッドの写し (z2k.c の g_z2pov) にだけ写す。
+// 本物でも CLONE_FS を分けたスレッドの setns(CLONE_NEWNS) はそのスレッドだけを動かす。runc 1.5 は mount の元を作るスレッドで
+// unshare(CLONE_FS) → setns(コンテナの mnt) をするので、プロセスの表まで替えると、主スレッドが状態のフォルダ
+// (/run/runc/<id>) をコンテナの中で探して「unable to store init state: … no such file or directory」で止まっていた
+static long mnt_thread_join(long fd) {
+    int i = fs_thread_slot();
+    if (i < 0 || !g_z2pov[i].c) return -EINVAL;
+    unsigned long st[16];
+    if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct mnt_shared)) return -EINVAL;
+    long a = z2_raw_svc(SYS_mmap, 0, (long)NS_MNT_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (a < 0 && a > -4096) return -EINVAL;
+    struct mnt_shared *m = (struct mnt_shared *)a;
+    long e = 0;
+    if (m->magic != NS_MNT_MAGIC) e = -EINVAL;
+    else {
+        ns_lock(&m->lock);
+        memcpy(g_z2pov[i].c, &m->t, sizeof(struct z2p_ctx));
+        ns_unlock(&m->lock);
+        z2_raw_svc(SYS_chdir, (long)g_z2pov[i].c->root, 0, 0, 0, 0, 0);  // そのスレッドの / と作業フォルダが名前空間の / に
+    }
+    z2_raw_svc(SYS_munmap, a, (long)NS_MNT_MAP, 0, 0, 0, 0);
+    return e;
+}
+
 // 置き場 dir (ホストのパス) の下を、いま生きているほかの名前空間の表が指しているか (unshare -m で写した tmpfs)。
 // base は .z2k-mnt、self は数えない名前空間のフォルダ名 (0 可)
 static int mnt_used_by_live(const char *base, const char *dir, const char *self) {
@@ -996,8 +1020,8 @@ static int mnt_pivot(unsigned long long *r) {
 //     /proc/<pid>/stat・status の中の pid の欄を読み替える
 //   - 開ける上限: 表は PIDNS_MAX 個 (いっぱいなら、居なくなったものを kill(pid, 0) で探して片付ける)
 //   init が SIGKILL などで (exit_group を通らずに) 終わったときは、見張り (pid_watch_start) が仲間に SIGKILL を送る
-// ⚠ まだ無いもの: 入れ子の pid 名前空間 (中からの unshare -p は EPERM)・シグナルの si_pid・SO_PEERCRED と
-//   SCM_CREDENTIALS の pid
+// ⚠ まだ無いもの: 入れ子の pid 名前空間 (中からの unshare -p は EPERM)・SO_PEERCRED の pid
+//   (シグナルの si_pid は 1.1.32 から pid_sigwrap・SCM_CREDENTIALS の pid は 1.1.20 から §sock)
 #define NS_PID_FD 958                 // exec で引き継ぐ、自分の pid 名前空間の alive ("X")
 #define NS_PIDC_FD 959                // exec で引き継ぐ、子が入る pid 名前空間の alive ("Y"。unshare -p の後)
 #define NS_PID_MAGIC 0x5a32706964ul   // "Z2pid"
@@ -1056,6 +1080,41 @@ static int pid_v_of(int real) {  // 自分の名前空間での番号 (外のプ
     int v = pid_find_real(g_pid.t, real);
     pid_unlock(g_pid.t);
     return v;
+}
+// ---- 名前空間の中で受けるシグナルの si_pid (1.1.32) ----
+// カーネルが siginfo に入れる送り主の pid は本物の番号なので、pid の名前空間の中では見せる番号と食い違う。
+// glibc は setuid・setgroups などを全スレッドに配るとき (SIGSETXID = 33)、受けたスレッドが si_pid == getpid() かを確かめ、
+// 違えば無視する。runc 1.5 の init (名前空間の 1 番) は setgroups で全スレッドが待ち合わせたまま止まっていた。
+// 名前空間の中では SA_SIGINFO の受け手を z2k の包み (pid_sigwrap) に付け替え、si_pid を見せる番号 (外のプロセスは 0。
+// 本物と同じ) に直してから本来の受け手を呼ぶ。付け替えるのは rt_sigaction のとき (z2k.c) と、名前空間に入った子になったとき
+// (glibc は起動時に登録するので)。⚠ 包みの中では表をロックせずに読む (シグナルは表を書いている最中にも来る)
+static void (*g_sigh[65])(int, void *, void *);
+static void pid_sigwrap(int sig, void *si, void *uc) {
+    int *s = (int *)si;  // siginfo: si_signo(0)・si_errno(4)・si_code(8)・si_pid(16)・si_uid(20)
+    struct pidns *t = g_pid.t;
+    if (s && t && sig > 0 && sig < 65) {
+        int code = s[2];
+        if (code == 0 /* SI_USER */ || code == -6 /* SI_TKILL */ || code == -1 /* SI_QUEUE */ || (sig == SIGCHLD && code > 0)) {
+            int real = s[4], v = 0, n = t->n;
+            if (n > (int)(sizeof(t->e) / sizeof(t->e[0]))) n = (int)(sizeof(t->e) / sizeof(t->e[0]));
+            for (int i = 0; real > 0 && i < n; i++) if (t->e[i].real == real) { v = t->e[i].v; break; }
+            if (real > 0) s[4] = v;
+        }
+    }
+    void (*h)(int, void *, void *) = sig > 0 && sig < 65 ? g_sigh[sig] : 0;
+    if (h) h(sig, si, uc);
+}
+// 登録済みの SA_SIGINFO の受け手を包みに付け替える (名前空間に入った子で)
+static void pid_sigwrap_all(void) {
+    for (int sg = 1; sg < 65; sg++) {
+        if (sg == SIGSYS || sg == SIGKILL || sg == SIGSTOP) continue;
+        unsigned long long act[4];
+        if (z2_raw_svc(SYS_rt_sigaction, sg, 0, (long)act, 8, 0, 0) != 0) continue;
+        if (!(act[1] & 4 /* SA_SIGINFO */) || act[0] <= 1 || act[0] == (unsigned long long)(uintptr_t)pid_sigwrap) continue;
+        g_sigh[sg] = (void (*)(int, void *, void *))(uintptr_t)act[0];
+        act[0] = (unsigned long long)(uintptr_t)pid_sigwrap;
+        z2_raw_svc(SYS_rt_sigaction, sg, (long)act, 0, 8, 0, 0);
+    }
 }
 static int pid_is_own_thread(long tid) {
     char p[48];
@@ -1382,6 +1441,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
         }
         if (g_pid.t) {
             if (pid_filter() < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);
+            pid_sigwrap_all();  // 起動時に登録された受け手も si_pid を直す包みに
             if (pid_self_v() == 1) {
                 pid_watch_start(g_pid.t);  // SUBREAPER の前に (見張りが init の子として戻ってこないように)
                 z2_raw_svc(SYS_prctl, 36 /* PR_SET_CHILD_SUBREAPER */, 1, 0, 0, 0, 0);
@@ -1392,6 +1452,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
         return;
     }
     long ret = c;
+    if (c > 0 && (fl & 0x8000ul /* CLONE_PARENT */)) cg_adopt_child(c);  // 子を自分の cgroup に (z2k.c)
     if (c > 0 && tgt) {
         int v = pid_add(tgt, (int)c);
         if (tgt == g_pid.t && v) ret = v;  // 同じ名前空間の子は見せる pid で (外から見る親には本物)
@@ -1787,6 +1848,16 @@ static int ns_handle(long nr, unsigned long long *r) {
             pid_clone(fl, r, ns_enter);
             return 1;
         }
+        if ((fl & 0x8000ul /* CLONE_PARENT */) && !(fl & (NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_)) && !(fl & 0x10000ul /* CLONE_THREAD */)) {
+            // CLONE_PARENT (1.1.32): 子を自分の cgroup に足す (z2k.c の cg_adopt_child)。runc の init は最初の段から
+            // CLONE_PARENT で次の段を作るので、親子をたどれずコンテナが cgroup から外れていた。形は pid_clone と同じ
+            // (処理役の中で呼ぶので、メモリを共有する vfork の形も fork にして受ける)
+            long c = z2_raw_svc(220, (long)(fl & ~(0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
+            if (c == 0) { if (r[1]) r[31] = r[1]; r[0] = 0; return 1; }  // 子: 新しいスタック (struct sigcontext の regs[31] の次が sp)
+            if (c > 0) cg_adopt_child(c);
+            r[0] = (unsigned long long)c;
+            return 1;
+        }
         if (!(fl & (NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_))) return 0;
         // 処理役の中で clone を呼ぶので、子は処理役の写しの上で目を覚ます。メモリを共有する形 (スレッド・vfork)
         // や新しいスタックでは、処理役のフレームを親と取り合うので受けない (カーネルに任せて EPERM)
@@ -2076,6 +2147,37 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
     *ret = fd;
     return 1;
 }
+// /proc/<pid>/ns/<種類> の stat・faccessat (1.1.32): Android のカーネルには ipc・pid・pid_for_children・user のファイルが無い
+// (ENOENT)。開くのは ns_open が受け持つので、stat も同じものを開いて答える。runc は path で入る名前空間の有無を
+// os.Stat で確かめ、無いと「namespace NEWIPC is not supported」で止まった (podman の pod が IPC を共有するとき)。受け持ったら 1
+static int ns_stat(long nr, unsigned long long *r, long *ret) {
+    const char *path = (const char *)r[1];
+    if (!path || !path[0] || (path[0] == '/' ? !startswith(path, "/proc/") : !strhas_(path, "ns/"))) return 0;
+    char h[Z2P_MAX], g[Z2P_MAX];
+    const char *gp = path;
+    if (path[0] != '/') {
+        if ((int)r[0] == AT_FDCWD || z2p_resolve_at2((long)(int)r[0], path, 0, h, g) < 0 || !startswith(g, "/proc/")) return 0;
+        gp = g;
+    }
+    long real;
+    int k = ns_parse_path(gp, &real);
+    if (k < 0) return 0;
+    // user は z2k の user 名前空間 (§userns) の中だけ。最初の名前空間で「ある」と答えると、Podman (containers/storage) が
+    // user 名前空間を使えると見て /proc/self/uid_map を読みに行き、無くて build の RUN が止まった (本物でも ns/user と uid_map は対)
+    if (k == NSK_USER && !g_userns.on) return 0;
+    char own[40];
+    size_t o = put_str_raw(own, "/proc/self/ns/");
+    put_str_raw(own + o, g_nsk_name[k]);
+    if (z2_raw_svc(SYS_faccessat, AT_FDCWD, (long)own, 0, 0, 0, 0) != -ENOENT) return 0;  // 本物にある種類は本物のまま
+    long fd = -1;
+    if (!ns_open(AT_FDCWD, gp, O_RDONLY | O_CLOEXEC, &fd)) return 0;
+    if (fd < 0) { *ret = fd; return 1; }
+    if (nr == SYS_newfstatat) *ret = z2_raw_svc(SYS_newfstatat, fd, (long)"", (long)r[2], 0x1000 /* AT_EMPTY_PATH */, 0, 0);
+    else if (nr == SYS_statx) *ret = z2_raw_svc(SYS_statx, fd, (long)"", 0x1000, (long)(unsigned int)r[3], (long)r[4], 0);
+    else *ret = 0;  // faccessat・faccessat2: ある
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    return 1;
+}
 // 種類 k の名前空間に入る (fd はその実体。init なら最初の名前空間へ)。0 か負の errno
 static long ns_join(int k, long fd, int init) {
     long e = 0;
@@ -2118,6 +2220,7 @@ static long ns_join(int k, long fd, int init) {
         break;
     case NSK_MNT:
         if (init) { e = -EINVAL; break; }  // rootfs を使わない最初の名前空間には戻れない
+        if (fs_thread_private()) { e = mnt_thread_join(fd); break; }  // CLONE_FS を分けたスレッド: そのスレッドだけ (mnt_thread_join)
         if (fd != NS_MNT_FD && (e = z2_raw_svc(SYS_dup3, fd, NS_MNT_FD, 0, 0, 0, 0)) < 0) break;
         z2_raw_svc(SYS_flock, NS_MNT_FD, 1 /* LOCK_SH */, 0, 0, 0, 0);
         if (mnt_adopt(NS_MNT_FD) < 0) { e = -EINVAL; break; }

@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.1.32 (versionCode 1070)**: Containers can now be started with runc 1.5 on z2k (a container runtime; with Podman on Arch you choose it with `--runtime runc`). Until now it crashed with a segmentation fault on every start. Networking, `exec`, health checks, `pause`/`unpause` and pods work too. Also fixed
+- Inside a container, a multi-threaded program calling setuid, setgroups and the like could hang (the threads that received glibc's broadcast signal ignored it as coming from the wrong sender)
+- Programs that make syscalls directly (Rust programs and so on) got "Function not implemented" from `faccessat2` (Android blocks it, so z2k answers instead)
+
 **1.1.31 (versionCode 1069)**: The 📜 › Connections list can now be reordered (Reorder in the header). The new command `z2-vnc` opens a VNC screen inside the phone without registering a connection (`z2-vnc` alone opens 127.0.0.1:5901). Also fixes for containers on z2k
 - A long RUN in `podman build` (installing large packages and so on) crashed partway with "fatal error: entersyscall". z2k kept a little memory every time a child was started and ran short after about 1000 starts. Go programs that start many children no longer crash either
 - UNIX socket files could not be created inside a container ("No such file or directory"). A VNC server (Xvnc) inside a container now starts
