@@ -176,7 +176,7 @@ object AttachServer {
             held = true
             AttachHold.acquire(context)
 
-            // 繋いだ瞬間に真っ黒から始めない。今の画面を色ごと組み直して送る。
+            // 繋いだ瞬間に真っ黒から始めない。遡れる分と今の画面を色ごと組み直して送る。
             val screen = onMain { renderScreen(term) }
             if (screen.isNotEmpty()) sendFrame(output, writeLock, F_DATA, screen)
 
@@ -277,21 +277,23 @@ object AttachServer {
     // --- 画面を色ごと組み直す -----------------------------------------------
 
     /**
-     * 今の画面を SGR 込みで作る。
+     * 遡れる分 (スクロールバック) と今の画面を SGR 込みで作る。
      *
      * ⚠ `getAllText()` を使わない — あれは平文なので **色と装飾が全部落ちる**。
-     * ⚠ 遡れる分 (スクロールバック) は送らない。今見えている画面だけ
-     * (遡りたいなら `z2-session capture --all`)。
+     * 遡れる分を古い順に流してから今の画面を描くので、流した分は繋いだ側の端末で上へ送られ、
+     * そちらの遡れる分に入る (1.1.16。1.1.15 までは今の画面だけで、繋ぐ前のログが読めなかった)。
+     * 全画面のソフト (alt screen) の間は、本物と同じく遡れる分が無いので今の画面だけ。
+     * ⚠ 組み立てる間はバッファを押さえる (途中で出力が進むと、流した行と画面がずれる)。
      */
-    private fun renderScreen(term: TerminalSession): ByteArray {
+    private fun renderScreen(term: TerminalSession): ByteArray = synchronized(term.emulator.buffer) {
         val buf = term.emulator.buffer
         val sb = StringBuilder()
         sb.append(ESC).append("[0m").append(ESC).append("[2J").append(ESC).append("[H")
         var curFg = SgrAttribute.DEFAULT
         var curBg = SgrAttribute.DEFAULT
-        val rows = buf.rows
-        for (r in 0 until rows) {
-            val row = runCatching { buf.getScreenRow(r) }.getOrNull() ?: continue
+        val total = buf.totalRows  // 遡れる分 + 画面 (alt screen の間は画面だけ)
+        for (r in 0 until total) {
+            val row = runCatching { buf.getRow(r) }.getOrNull() ?: continue
             for (c in 0 until row.columns) {
                 val cell = row.getCell(c)
                 if (cell.wideCont) continue
@@ -305,13 +307,13 @@ object AttachServer {
             sb.append(ESC).append("[0m").append(ESC).append("[K")
             curFg = SgrAttribute.DEFAULT
             curBg = SgrAttribute.DEFAULT
-            if (r < rows - 1) sb.append("\r\n")
+            if (r < total - 1) sb.append("\r\n")
         }
-        // カーソルは最後に置く (途中で動かすと組み立て中の位置が残る)。
+        // カーソルは最後に置く (途中で動かすと組み立て中の位置が残る)。最後の画面ぶんの行が見えているので、画面の中の位置で指せる
         sb.append(ESC).append("[")
             .append(term.emulator.cursorRow + 1).append(";")
             .append(term.emulator.cursorCol + 1).append("H")
-        return sb.toString().toByteArray(Charsets.UTF_8)
+        sb.toString().toByteArray(Charsets.UTF_8)
     }
 
     /**

@@ -1,0 +1,5 @@
+1.1.16
+
+- z2k のコンテナで、apt-get update が止まる・Alpine/Ubuntu/openSUSE のイメージが動かない・Go が落ちる・--read-only や --tmpfs /run で起動しない、などを直しました。
+- runc の「not a cgroup file」を直しました。
+- z2-session attach で、それまでのログも読めるようにしました。

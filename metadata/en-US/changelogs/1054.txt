@@ -1,0 +1,5 @@
+1.1.16
+
+- Containers on z2k: apt-get update no longer stops, Alpine/Ubuntu/openSUSE images work, Go no longer crashes, and --read-only / --tmpfs /run start.
+- Fixed "not a cgroup file" with runc.
+- z2-session attach now also brings the earlier log.

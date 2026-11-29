@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.16 (versionCode 1054)**: When you attach to a tab with `z2-session attach`, the earlier log (the scrollback) is now sent to your terminal as well. Before, only the current screen came across and the log from before attaching could not be scrolled back to (while a full-screen program is running, only the current screen is sent)
+
 **1.1.15 (versionCode 1053)**: Fixes places where containers on z2k stopped during ordinary use
 - In Debian, Ubuntu and similar containers, `apt-get update` stopped with "Unknown error executing apt-key" and "is not signed". The shell's child that apt starts to check signatures was crashing
 - With Podman and Docker, Alpine, Ubuntu and other images did not start, failing with "resolv.conf: No such file or directory" or "creating /etc/mtab symlink: permission denied"

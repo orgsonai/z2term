@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.16（versionCode 1054）**: `z2-session attach` でタブに繋いだとき、それまでのログ（さかのぼれる分）も手元の端末へ流すようにしました。今までは今の画面だけで、繋ぐ前のログをスクロールして読めませんでした（画面を使うソフトの間は今の画面だけです）
+
 **1.1.15（versionCode 1053）**: z2k の上のコンテナで、普通に使うと止まっていたところを直しました
 - Debian・Ubuntu などのコンテナで `apt-get update` が「Unknown error executing apt-key」「is not signed」で止まっていたのを直しました。apt が署名を確かめるために起こすシェルの子が落ちていました
 - Podman・Docker で Alpine・Ubuntu などのイメージが「resolv.conf: No such file or directory」「creating /etc/mtab symlink: permission denied」で起動しなかったのを直しました
