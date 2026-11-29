@@ -1599,8 +1599,25 @@ static void lc_record(const char *src, const char *dst) {
     __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
 }
 
+// src (ino がまだ同じ) へのコピーのリンクで、今もある dst の数 (ロックを持って呼ぶ)
+static int lc_links_of(const char *src, unsigned long ino) {
+    int n = 0;
+    for (int i = 0; i < g_lc_n; i++) {
+        if (g_lc[i].ino != ino || !streq(g_lc[i].src, src)) continue;
+        unsigned long st[16];
+        if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)g_lc[i].dst, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0) n++;
+    }
+    return n;
+}
+// struct stat の st_nlink (+20・4 バイト) / struct statx の stx_nlink (+16・STATX_NLINK のとき) を n にする
+static void lc_set_nlink(long nr, unsigned long long buf, unsigned int n) {
+    if (nr == SYS_newfstatat) *(unsigned int *)(buf + 20) = n;
+    else if (*(unsigned int *)buf & 0x4 /* STATX_NLINK */) *(unsigned int *)(buf + 16) = n;
+}
 // host を stat した結果 (newfstatat の struct stat / statx の struct statx) の inode を、
-// 記録したリンク元のものに替える
+// 記録したリンク元のものに替える。リンク数 (nlink) も、リンク元とコピーの両方が残っている間は本物と同じに見せる
+// (1.1.27。shadow の useradd・passwd などは /etc/passwd.<pid> を /etc/passwd.lock へリンクしてから、元のリンク数が 2 に
+//  なったかで錠を取れたか確かめる。コピーは 1 のままなので「lock file already used (nlink: 1)」で止まった)
 static void lc_fake(long nr, const char *host, unsigned long long buf) {
     if (!__atomic_load_n(&g_lc_n, __ATOMIC_ACQUIRE) || !buf) return;
     char src[LC_PATH];
@@ -1610,12 +1627,25 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
     for (int i = 0; i < g_lc_n; i++) {
         if (streq(g_lc[i].dst, host)) { memcpy(src, g_lc[i].src, strlen(g_lc[i].src) + 1); ino = g_lc[i].ino; hit = 1; break; }
     }
-    __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
-    if (!hit) return;
+    if (!hit) {  // リンク元を stat した: 今もあるコピーの数だけリンク数を足す
+        unsigned long self = nr == SYS_newfstatat ? *(unsigned long *)(buf + 8) :
+                             (*(unsigned int *)buf & 0x100) ? (unsigned long)*(unsigned long long *)(buf + 32) : 0;
+        int n = self ? lc_links_of(host, self) : 0;
+        __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
+        if (n > 0) {
+            unsigned int cur = nr == SYS_newfstatat ? *(unsigned int *)(buf + 20) : *(unsigned int *)(buf + 16);
+            lc_set_nlink(nr, buf, cur + (unsigned int)n);
+        }
+        return;
+    }
     unsigned long st[16];
-    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0 || st[1] != ino) return;
+    int ok = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 && st[1] == ino;
+    int n = ok ? lc_links_of(src, ino) : 0;
+    __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
+    if (!ok) return;
     if (nr == SYS_newfstatat) *(unsigned long *)(buf + 8) = ino;                       // st_ino
     else if (*(unsigned int *)buf & 0x100 /* STATX_INO */) *(unsigned long long *)(buf + 32) = ino;  // stx_ino
+    lc_set_nlink(nr, buf, ((unsigned int *)st)[5] + (unsigned int)n);  // リンク元の本物の数 + コピーの数
 }
 
 // ---- §dac: root は権限ビットに縛られない (z2root と同じ) ------------------------------------------

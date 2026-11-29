@@ -1,0 +1,4 @@
+1.1.28
+
+- z2-vnc で、スマホの中の VNC の画面を登録なしで開けます。
+- z2k のコンテナを直しました: podman build の長い RUN が「entersyscall」で落ちる・build の中で名前が引けない・UNIX ソケットが作れない (中の VNC が起動しない)・glib のプログラムが D-Bus に繋がらない (Xfce が起動しない)・nginx が「Address in use」で起動しない・-p のポートに 2 回目から届かない・消した直後に同じポートを使えない・--read-only や :ro が効かない・useradd が止まる・段の多い build が「Cannot allocate memory」で止まる。

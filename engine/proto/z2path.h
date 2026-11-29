@@ -22,7 +22,9 @@ struct z2p_bind {
     int mnt;              // 1 = mount(2) で足したもの: そのパスの unlink・rmdir・rename は EBUSY (本物と同じ。起動時の -b は今までどおり)
     int ro;               // 1 = 読み専用 (mount の MS_REMOUNT|MS_RDONLY。中へ書く操作は EROFS。1.1.26)
 };
-#define Z2P_MAX_BINDS 64  // コンテナのランタイムは proc・dev・pts・shm・mqueue・sys・cgroup と装置をいくつも差し込む
+#define Z2P_MAX_BINDS 128  // コンテナのランタイムは proc・dev・pts・shm・mqueue・sys・cgroup と装置・隠す /proc の場所をいくつも差し込む
+                           // (⚠ 1.1.27 までは 64。podman build の多段の 7 段目で、親の podman が段ごとに持ち越す組と crun の 36 組で溢れ、
+                           //   「mount `/proc/self/fd/11` to `proc/sysrq-trigger`: Cannot allocate memory」で止まった)
 struct z2p_ctx {
     char root[Z2P_MAX];   // rootfs のホストのパス (末尾の / なし)。空なら読み替えない
     size_t root_len;

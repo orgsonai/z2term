@@ -361,8 +361,8 @@ static int ipcns_carry_out(void) {
 //   - tmpfs などの中身は置き場の t<pid>.<番号>/ に作る。umount で消す。ほかの名前空間の表がまだ指していれば
 //     (unshare -m で写した表)、消さずに残す (片付けも同じ)
 // ⚠ スレッドどうし: 写し直しの最中に同じプロセスの別のスレッドがパスを読み替えると、半端な表を見ることがある (chroot と同じ)
-#define NS_MNT_MAGIC 0x5a326d6e74ul   // "Z2mnt"
-#define NS_MNT_MAP 131072ul           // 共有の表の大きさ (16KB ページでも割り切れる)
+#define NS_MNT_MAGIC 0x025a326d6e74ul // "Z2mnt" + 版 2 (1.1.28 で表の大きさが変わった。古い大きさの表を写さない)
+#define NS_MNT_MAP 262144ul           // 共有の表の大きさ (16KB ページでも割り切れる。1.1.28 で 128 組にしたので 256KB)
 struct mnt_shared { unsigned long magic; int lock; unsigned int gen; struct z2p_ctx t; };
 _Static_assert(sizeof(struct mnt_shared) <= NS_MNT_MAP, "mount の表が大きすぎる");
 static struct mnt_shared *g_mnt_sh;   // 0 = 共有の表が無い (rootfs を使わない・作れなかった)
