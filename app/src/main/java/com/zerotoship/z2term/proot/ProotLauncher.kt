@@ -443,7 +443,7 @@ class ProotLauncher(private val context: Context) {
         }
         // chroot (本物の root) が作ったファイルを、アプリの持ち主とラベルへ戻してから起こす (§chroot-owner)
         repairAfterChroot(distroId, rootfs)
-        clearRunAfterBoot(distroId, rootfs)
+        clearRunAfterBoot(distroId, rootfs, appRestartCounts = true)
         val z2k = useZ2k(engine) && z2kWorks(distroId, rootfs)
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
@@ -723,7 +723,7 @@ class ProotLauncher(private val context: Context) {
         val rootfs = File(distrosDir, distroId)
         if (!rootfs.exists()) throw IllegalStateException("Rootfs not found: ${rootfs.absolutePath}")
         val su = resolveSu() ?: throw IllegalStateException("su not found (device not rooted)")
-        clearRunAfterBoot(distroId, rootfs)
+        clearRunAfterBoot(distroId, rootfs, appRestartCounts = false)
         // この OS を chroot で使った印。z2root / z2k で次に起こすとき、持ち主とラベルを戻す (§chroot-owner)
         runCatching { chrootMark(distroId).apply { parentFile?.mkdirs() }.createNewFile() }
             .onFailure { Log.w(TAG, "chroot mark failed: $distroId", it) }
@@ -838,16 +838,33 @@ class ProotLauncher(private val context: Context) {
      * そのときは、その OS のプロセスは動いていない (再起動でアプリごと終わっている)。
      * ⚠ 印がまだ無い (この版で初めて) ときは覚えるだけで消さない。⚠ リンクはたどらない (`/run` の外を消さない)。
      * ⚠ `/tmp` は触らない (人が置いたファイルが消えると困る)。消せないもの (chroot の root の持ち物など) は残す。
+     *
+     * アプリが起動し直したとき (1.1.29) も同じ: z2root / z2k の OS のプロセスはアプリのプロセスの子なので、アプリが
+     * 終わると全部終わる。このアプリのプロセスでその OS を初めて起こすとき ([appRestartCounts] = true) は、スマホの
+     * 再起動の後と同じに扱う (1.1.28 までは見ておらず、APK の入れ替えの後も Podman がコンテナを「Up」と思い込み、
+     * `podman start` が何もしなかった)。⚠ アプリより前から生きている同じ uid のプロセスがあれば消さない
+     * ([survivorsFromEarlierProcess])。⚠ chroot (su の下で動くのでアプリと一緒に終わるとは限らない) は対象外。
      */
-    private fun clearRunAfterBoot(distroId: String, rootfs: File) {
+    private fun clearRunAfterBoot(distroId: String, rootfs: File, appRestartCounts: Boolean) {
+        val firstInProcess = launchedInThisProcess.add(distroId)
         val boot = runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()
             ?.takeIf { it.isNotEmpty() } ?: return
         val mark = File(context.filesDir, "boot_id/$distroId")
         val last = runCatching { mark.readText().trim() }.getOrNull()
-        if (last == boot) return
-        runCatching { mark.parentFile?.mkdirs(); mark.writeText(boot) }
-            .onFailure { Log.w(TAG, "boot_id mark failed: $distroId", it) }
-        if (last == null) return
+        val why: String
+        if (last == boot) {
+            if (!(appRestartCounts && firstInProcess)) return
+            if (survivorsFromEarlierProcess()) {
+                Log.i(TAG, "アプリより前のプロセスが残っているので $distroId の /run は消さない")
+                return
+            }
+            why = "アプリが起動し直した"
+        } else {
+            runCatching { mark.parentFile?.mkdirs(); mark.writeText(boot) }
+                .onFailure { Log.w(TAG, "boot_id mark failed: $distroId", it) }
+            if (last == null) return
+            why = "スマホの再起動の後"
+        }
         val run = File(rootfs, "run").toPath()
         if (!java.nio.file.Files.isDirectory(run, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return
         var removed = 0
@@ -868,7 +885,34 @@ class ProotLauncher(private val context: Context) {
                 }
             })
         }.onFailure { Log.w(TAG, "clear /run failed: $distroId", it) }
-        Log.i(TAG, "スマホの再起動の後なので $distroId の /run を空にしました ($removed 個消した・$kept 個残した)")
+        Log.i(TAG, "${why}なので $distroId の /run を空にしました ($removed 個消した・$kept 個残した)")
+    }
+
+    /**
+     * このアプリのプロセスより前に始まった、同じ uid のプロセスがあるか ([clearRunAfterBoot])。
+     * /proc/<pid>/stat の 22 番目 (起動の時刻・カーネルの起動からの tick) と、/proc/<pid>/status の Uid で見る。
+     * 読めないものは数えない (ほかの uid のプロセスは Android が見せない)。自分の時刻が分からなければ「ある」として消さない
+     */
+    private fun survivorsFromEarlierProcess(): Boolean {
+        val myPid = android.os.Process.myPid()
+        val myUid = android.os.Process.myUid()
+        fun startTicks(pid: Int): Long? = runCatching {
+            val st = File("/proc/$pid/stat").readText()
+            st.substring(st.lastIndexOf(')') + 2).split(' ')[19].toLong()  // ")" の後は 3 番目から
+        }.getOrNull()
+        val mine = startTicks(myPid) ?: return true
+        val pids = File("/proc").list()?.mapNotNull { it.toIntOrNull() } ?: return true
+        for (pid in pids) {
+            if (pid == myPid) continue
+            val uid = runCatching {
+                File("/proc/$pid/status").readLines().firstOrNull { it.startsWith("Uid:") }
+                    ?.split(Regex("\\s+"))?.getOrNull(1)?.toInt()
+            }.getOrNull() ?: continue
+            if (uid != myUid) continue
+            val t = startTicks(pid) ?: continue
+            if (t < mine) return true
+        }
+        return false
     }
 
     /** この OS を chroot で使った印 (アプリ自身が書く)。 */
@@ -2014,6 +2058,8 @@ class ProotLauncher(private val context: Context) {
         if (useZ2k(engine, distroId)) AppSettings.ENGINE_Z2K else AppSettings.ENGINE_Z2ROOT
 
     companion object {
+        /** このアプリのプロセスで一度でも起こした OS ([clearRunAfterBoot])。プロセスが変われば空から */
+        private val launchedInThisProcess: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         private const val TAG = "ProotLauncher"
 
         /**

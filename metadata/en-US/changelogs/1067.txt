@@ -1,0 +1,4 @@
+1.1.29
+
+- Connections can be reordered. New z2-vnc opens a VNC screen inside the phone.
+- z2k containers: long podman builds work and resolve names, UNIX sockets and glib D-Bus work (VNC with Xfce starts), nginx starts, -p ports keep answering and can be reused, --read-only and :ro are enforced, useradd works, and podman start/stop work after an update and across tabs.

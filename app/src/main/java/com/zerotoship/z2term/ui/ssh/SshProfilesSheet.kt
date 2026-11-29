@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +76,9 @@ import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
 import com.zerotoship.z2term.ui.theme.ZtsBorder
 import com.zerotoship.z2term.ui.components.ConfirmDialog
+import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.reorderItem
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.theme.ZtsError
 import com.zerotoship.z2term.ui.theme.ZtsGreen
@@ -128,6 +133,8 @@ fun SshProfilesBody(
     // 常駐トンネル (A2) が張れているかは、ここに出さないと**どこにも出ない**。⏻ の印だけでは
     // 「設定が ON」しか分からず、0.8.367 で LAN 到達性の担保になった以上それでは足りない。
     // ⚠ 常駐対象が 1 つも無いときはループを回さない (シートを開いている間ずっと動くため)。
+    // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「並び替え」で ≡ を出し、離したところで並びを保存する
+    val reorder = rememberReorderState(spacing = 10.dp) { ids -> scope.launch { store.reorder(ids) } }
     val hasResidentTunnel = profiles.any { it.hasSsh && it.residentTunnel }
     var tunnelStatuses by remember { mutableStateOf<List<TunnelManager.Status>>(emptyList()) }
     LaunchedEffect(hasResidentTunnel) {
@@ -147,12 +154,22 @@ fun SshProfilesBody(
     ) {
         val currentEdit = editing
         if (currentEdit == null) {
-            ListHeader(onNew = { editing = newProfile() })
+            ListHeader(
+                onNew = { editing = newProfile() },
+                arranging = reorder.arranging,
+                canArrange = profiles.size >= 2 || reorder.arranging,
+                onArrange = { reorder.arranging = !reorder.arranging },
+            )
             if (profiles.isEmpty()) {
                 EmptyState()
             } else {
-                profiles.forEach { p ->
+                reorder.sync(profiles.map { it.id })
+                val byId = profiles.associateBy { it.id }
+                reorder.order.mapNotNull { byId[it] }.forEach { p -> key(p.id) {
                     ProfileRow(
+                        modifier = Modifier.reorderItem(reorder, p.id),
+                        arranging = reorder.arranging,
+                        handle = { ReorderHandle(reorder, p.id) },
                         profile = p,
                         tunnel = tunnelStatuses.firstOrNull { it.profileId == p.id },
                         onConnect = { connect(p) },
@@ -161,7 +178,7 @@ fun SshProfilesBody(
                         onEdit = { editing = p },
                         onDelete = { pendingDelete = p }
                     )
-                }
+                } }
             }
         } else {
             EditForm(
@@ -257,7 +274,7 @@ private fun newProfile() = SshProfile(
 )
 
 @Composable
-private fun ListHeader(onNew: () -> Unit) {
+private fun ListHeader(onNew: () -> Unit, arranging: Boolean, canArrange: Boolean, onArrange: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -272,7 +289,24 @@ private fun ListHeader(onNew: () -> Unit) {
             fontFamily = FontFamily.Monospace
         )
         Box(modifier = Modifier.weight(1f))
-        Box(
+        if (canArrange) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, if (arranging) ZtsGreen else ZtsBorder, RoundedCornerShape(8.dp))
+                    .clickable(onClick = onArrange)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = stringResource(if (arranging) R.string.list_reorder_done else R.string.list_reorder),
+                    color = if (arranging) ZtsGreen else ZtsTextSecondary,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+        if (!arranging) Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .background(ZtsGreen.copy(alpha = 0.18f))
@@ -313,6 +347,10 @@ private fun EmptyState() {
 
 @Composable
 private fun ProfileRow(
+    modifier: Modifier = Modifier,
+    /** 並び替え中 (≡ を出し、編集・削除・接続のボタンは隠す。押し間違えないように) */
+    arranging: Boolean = false,
+    handle: @Composable () -> Unit = {},
     profile: SshProfile,
     /** 常駐トンネル (A2) のいまの状態。常駐対象でない / まだ起きていないときは null。 */
     tunnel: TunnelManager.Status?,
@@ -323,7 +361,7 @@ private fun ProfileRow(
     onDelete: () -> Unit
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(ZtsBgCard)
@@ -332,7 +370,7 @@ private fun ProfileRow(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -346,8 +384,10 @@ private fun ProfileRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            SmallButton(label = stringResource(R.string.ssh_action_edit), onClick = onEdit)
-            SmallButton(label = stringResource(R.string.ssh_action_delete), danger = true, onClick = onDelete)
+            if (arranging) handle() else {
+                SmallButton(label = stringResource(R.string.ssh_action_edit), onClick = onEdit)
+                SmallButton(label = stringResource(R.string.ssh_action_delete), danger = true, onClick = onDelete)
+            }
         }
         Text(
             text = "${profile.endpointDescription()} [${profile.fileProtocolLabel}]" +
@@ -361,8 +401,8 @@ private fun ProfileRow(
             fontFamily = FontFamily.Monospace
         )
         if (profile.hasSsh && profile.residentTunnel) TunnelStatusLine(tunnel)
-        // 接続操作は横 1 列。幅を超えた分だけ横スクロールし、カードの高さを増やさない。
-        Row(
+        // 接続操作は横 1 列。幅を超えた分だけ横スクロールし、カードの高さを増やさない。並び替えの間は出さない
+        if (!arranging) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),

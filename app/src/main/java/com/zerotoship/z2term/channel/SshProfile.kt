@@ -556,6 +556,15 @@ class SshProfileStore(private val context: Context) {
         }
     }
 
+    /** 並びを ids の順にする (一覧の「並び替え」・1.1.29)。ids に無いもの (並べ替えている間に足されたもの) は後ろに残す */
+    suspend fun reorder(ids: List<String>) {
+        context.sshDataStore.edit { p ->
+            val list = readList(p[KEY])
+            val rank = ids.withIndex().associate { it.value to it.index }
+            p[KEY] = serialize(list.sortedBy { rank[it.id] ?: Int.MAX_VALUE })
+        }
+    }
+
     suspend fun delete(id: String) {
         context.sshDataStore.edit { p ->
             val list = readList(p[KEY]).filterNot { it.id == id }

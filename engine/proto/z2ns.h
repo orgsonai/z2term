@@ -530,7 +530,10 @@ static long mnt_base(char *base) {  // .z2k-mnt のホストのパス
     return 0;
 }
 // 新しい mount の名前空間を作って入る。表は今の写し (本物の unshare と同じ)。共有に戻る
-static long mntns_new(void) {
+// fixed: 決まった名前 (ns-<fixed>) で作る (最初の名前空間・mntns_join_host)。もうあれば -EEXIST
+static long mntns_new_named(const char *fixed);
+static long mntns_new(void) { return mntns_new_named(0); }
+static long mntns_new_named(const char *fixed) {
     char base[Z2P_MAX], tmp[Z2P_MAX], fin[Z2P_MAX];
     long e = mnt_base(base);
     if (e < 0) return e;
@@ -545,7 +548,8 @@ static long mntns_new(void) {
     k += put_dec(nm + k, (unsigned long)ts.s * 1000000000ul + (unsigned long)ts.ns);
     nm[k] = 0;
     memcpy(tmp, base, bl); memcpy(tmp + bl, "/tmp-", 5); memcpy(tmp + bl + 5, nm, k + 1);
-    memcpy(fin, base, bl); memcpy(fin + bl, "/ns-", 4); memcpy(fin + bl + 4, nm, k + 1);
+    if (fixed) { size_t fl = strlen(fixed); memcpy(fin, base, bl); memcpy(fin + bl, "/ns-", 4); memcpy(fin + bl + 4, fixed, fl + 1); }
+    else { memcpy(fin, base, bl); memcpy(fin + bl, "/ns-", 4); memcpy(fin + bl + 4, nm, k + 1); }
     if ((e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)tmp, 0755, 0, 0, 0)) < 0) return e;
     size_t tl = strlen(tmp);
     memcpy(tmp + tl, "/alive", 7);
@@ -564,7 +568,7 @@ static long mntns_new(void) {
         z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
         memcpy(tmp + tl, "/alive", 7); z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0, 0, 0, 0); tmp[tl] = 0;
         z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0x200, 0, 0, 0);
-        return e;
+        return (fixed && (e == -ENOTEMPTY || e == -EEXIST)) ? -EEXIST : e;  // 先にほかのプロセスが作った
     }
     if (fd != NS_MNT_FD) {
         e = z2_raw_svc(SYS_dup3, fd, NS_MNT_FD, 0, 0, 0, 0);
@@ -576,9 +580,70 @@ static long mntns_new(void) {
     g_mnt_gen = g_mnt_sh->gen;
     return 0;
 }
-// 最初の起動: rootfs を使うなら、最初の名前空間を作る (作れなければ mount は今までどおり Android に断られる)
+// 最初の名前空間に、自分の起動引数の bind を反映する (mntns_join_host)。同じ場所の起動のもの (mnt = 0) は今の設定で上書き・
+// 無ければ足す。mount(2) で足した同じ場所のもの (人の mount) は上書きしない
+static void mnt_merge_launch(void) {
+    mnt_lock();
+    struct z2p_ctx *t = &g_mnt_sh->t;
+    const struct z2p_ctx *l = z2p_pub();  // まだ写していないので起動引数の表
+    int changed = 0;
+    for (int i = 0; i < l->nbinds; i++) {
+        const struct z2p_bind *b = &l->binds[i];
+        int j = -1, user = 0;
+        for (int k = 0; k < t->nbinds; k++)
+            if (t->binds[k].glen == b->glen && !memcmp(t->binds[k].guest, b->guest, b->glen)) { if (t->binds[k].mnt) user = 1; else j = k; }
+        if (j >= 0) {
+            if (t->binds[j].hlen != b->hlen || memcmp(t->binds[j].host, b->host, b->hlen) || t->binds[j].raw != b->raw) { t->binds[j] = *b; changed = 1; }
+        } else if (!user && t->nbinds < Z2P_MAX_BINDS) { t->binds[t->nbinds++] = *b; changed = 1; }
+    }
+    if (changed) __atomic_store_n(&g_mnt_sh->gen, g_mnt_sh->gen + 1, __ATOMIC_RELEASE);
+    mnt_pull();
+    mnt_unlock();
+}
+// 同じ OS (rootfs) の最初の名前空間 (ns-host0) に入る。無ければ作る。0 か負の値
+// ⚠ 1.1.28 までは z2k を起こすたびに (タブ・ssh のログインごとに) 新しい名前空間を作っていたので、あるタブで足した mount が
+//   ほかのタブから見えなかった (ssh で起こしたコンテナをタブで podman stop すると、/run/netns/netns-… が中身の無いファイルに
+//   見えて「netavark: setns: IO error: Invalid argument」)。本物のホストの mount はどのシェルからも同じ。
+//   誰も持たなくなった表は mntns_gc が片付ける (アプリが起動し直したときも。本物の再起動と同じく mount は全部消える)
+static long mntns_join_host(void) {
+    char base[Z2P_MAX], p[Z2P_MAX];
+    long e = mnt_base(base);
+    if (e < 0) return e;
+    size_t bl = strlen(base);
+    if (bl + 32 > sizeof(p)) return -ENAMETOOLONG;
+    z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)base, 0700, 0, 0, 0);
+    mntns_gc(base);
+    memcpy(p, base, bl); memcpy(p + bl, "/ns-host0/alive", 16);
+    for (int tries = 0; tries < 4; tries++) {
+        long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR, 0, 0, 0);  // CLOEXEC なし (exec の後も持つ。mntns_new と同じ)
+        if (fd >= 0) {
+            z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
+            unsigned long st[16];
+            if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || ((unsigned int *)st)[5] == 0) {  // 片付けられた後に開いた
+                z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+                continue;
+            }
+            if (fd != NS_MNT_FD) {
+                e = z2_raw_svc(SYS_dup3, fd, NS_MNT_FD, 0, 0, 0, 0);
+                z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+                if (e < 0) return e;
+            }
+            if (mnt_adopt(NS_MNT_FD) < 0) { z2_raw_svc(SYS_close, NS_MNT_FD, 0, 0, 0, 0, 0); g_mnt_dir[0] = 0; g_mnt_sh = 0; return -EIO; }
+            g_mnt_private = 0;
+            mnt_merge_launch();
+            return 0;
+        }
+        e = mntns_new_named("host0");
+        if (e != -EEXIST) return e;  // 作れた (0) か、作れない
+    }
+    return -EAGAIN;
+}
+// 最初の起動: rootfs を使うなら、その OS の最初の名前空間に入る (作れなければ自分だけの表・それも無理なら mount は今までどおり
+// Android に断られる)
 static void mntns_init(void) {
-    if (g_z2p.root_len) mntns_new();
+    if (!g_z2p.root_len) return;
+    if (mntns_join_host() == 0) return;
+    mntns_new();
 }
 // 起動し直し (起動引数の表を読んだ後): "M" があれば NS_MNT_FD を写し、"P" でなければ共有の表を写す
 static void mnt_carry_in(void) {
