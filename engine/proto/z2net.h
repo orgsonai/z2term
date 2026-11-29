@@ -1464,12 +1464,27 @@ static uint32_t vs_sa_out(unsigned char *out, uint32_t cap, int sockfam, const u
     if (out) memcpy(out, b, cap < n ? cap : n);
     return n;
 }
-static int ip_overlap(const uint8_t *a, const uint8_t *b) { return ip_any(a) || ip_any(b) || !memcmp(a, b, 16); }
-// その type・port・IP に bind しているもの (生きているもの)。v は除く
+// bind の重なり (本物の inet6_bind と同じ考え): IPv4 の範囲と IPv6 の範囲ごとに見る。IPv4 のソケットと、IPv6 の
+// IPv4 の形 (::ffff:a.b.c.d) は IPv4 だけ。IPv6 の :: は、IPV6_V6ONLY でなければ両方、V6ONLY なら IPv6 だけ。
+// ほかの IPv6 のアドレスは IPv6 だけ。同じ範囲を持ち、その範囲で片方が何でも受けるか同じアドレスなら重なる
+// ⚠ 1.1.21 までは「どちらかが 0.0.0.0 か :: なら重なる」だけで、nginx (0.0.0.0:80 と V6ONLY の [::]:80 を両方持つ) が
+//   コンテナの中で「bind() to [::]:80 failed (98: Address in use)」で起動しなかった (-p の試しが届かなかった本当の理由)
+static int ip_v6zero(const uint8_t *ip) { for (int k = 0; k < 16; k++) if (ip[k]) return 0; return 1; }
+static int vs_covers4(const uint8_t *ip, int fam, int v6only) { return fam == 2 || ip_v4m(ip) || (ip_v6zero(ip) && !v6only); }
+static int vs_covers6(const uint8_t *ip, int fam) { return fam == 10 && !ip_v4m(ip); }
+static int vs_any4(const uint8_t *ip) { return ip_v6zero(ip) || (ip_v4m(ip) && !ip[12] && !ip[13] && !ip[14] && !ip[15]); }
+static int ip_overlap2(const uint8_t *a, int fa, int oa, const uint8_t *b, int fb, int ob) {
+    if (vs_covers4(a, fa, oa) && vs_covers4(b, fb, ob) && (vs_any4(a) || vs_any4(b) || (ip_v4m(a) && ip_v4m(b) && !memcmp(a + 12, b + 12, 4)))) return 1;
+    if (vs_covers6(a, fa) && vs_covers6(b, fb) && (ip_v6zero(a) || ip_v6zero(b) || !memcmp(a, b, 16))) return 1;
+    return 0;
+}
+// その type・port・IP に bind しているもの (生きているもの)。v は除く (v は bind する側。その種類と V6ONLY で重なりを見る)
 static struct vn_sock *vs_bound_on_t(struct net_ns *N, int type, uint16_t port, const uint8_t *ip, const struct vn_sock *v) {
+    int vf = v ? v->family : (ip_v4m(ip) ? 2 : 10), vo = v ? !!(v->fl & VS_V6ONLY) : 0;
     for (int k = 0; k < VN_MAXSOCK; k++) {
         struct vn_sock *e = &N->socks[k];
-        if (!e->used || e == v || e->type != type || !(e->fl & VS_BOUND) || e->lport != port || !ip_overlap(e->lip, ip)) continue;
+        if (!e->used || e == v || e->type != type || !(e->fl & VS_BOUND) || e->lport != port ||
+            !ip_overlap2(e->lip, e->family, !!(e->fl & VS_V6ONLY), ip, vf, vo)) continue;
         if (!vs_alive_t(N, e->id, e->type)) { e->used = 0; continue; }
         return e;
     }
