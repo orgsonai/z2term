@@ -1929,8 +1929,16 @@ static int sock_name_in(const unsigned char *sa, size_t len, int follow, unsigne
     size_t n = 0;
     while (n < len - 2 && n < sizeof(gp) - 1 && sa[2 + n]) { gp[n] = (char)sa[2 + n]; n++; }
     gp[n] = 0;
-    long e = z2p_resolve_at(AT_FDCWD, gp, follow, h1);
+    char guest[Z2P_MAX];
+    long e = z2p_resolve_at2(AT_FDCWD, gp, follow, h1, follow ? 0 : guest);
     if (e < 0) return (int)e;
+    // bind はソケットのファイルを作る: OverlayFS (§ovl) の中なら、ほかの作る操作と同じく上の層に親フォルダを用意して
+    // そこを指す (1.1.18 まではここを通さず、コンテナの中の bind が全部 ENOENT。Xvnc が /tmp/.X11-unix/X1 を作れない)。
+    // 下の層に同じ名前があれば下の層の場所のまま (本物と同じく EADDRINUSE)
+    if (!follow) {
+        struct ovl_post post;
+        if ((e = ovl_prepare(OV_CREATE, guest, h1, O_CREAT | O_EXCL, &post)) < 0) return (int)e;
+    }
     size_t hl = strlen(h1);
     if (hl + 1 > 108) {  // sun_path は 108 バイト: 親フォルダの fd を通して指す (上の §sock)
         if ((e = sock_short(h1, h2)) < 0) return (int)e;
