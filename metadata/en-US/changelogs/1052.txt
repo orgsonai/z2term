@@ -1,0 +1,7 @@
+1.1.14
+
+- The new execution engine z2k can be chosen in Settings › Linux › Execution engine (z2root stays the default). File operations and starting programs are faster, and Podman / Docker run without root.
+- After the phone restarts, the OS's /run is emptied before it starts.
+- z2-update --apk installs an APK you already have.
+- z2-session new --os opens a tab in a chosen OS.
+- Small fixes for tabs and commands.
