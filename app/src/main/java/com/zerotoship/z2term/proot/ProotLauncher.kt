@@ -863,10 +863,23 @@ class ProotLauncher(private val context: Context) {
             runCatching { mark.parentFile?.mkdirs(); mark.writeText(boot) }
                 .onFailure { Log.w(TAG, "boot_id mark failed: $distroId", it) }
             if (last == null) return
-            why = "スマホの再起動の後"
+            why = "スマホの再起動の後な"
         }
-        val run = File(rootfs, "run").toPath()
-        if (!java.nio.file.Files.isDirectory(run, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return
+        // /dev/shm も (本物は tmpfs で起動のたびに空・1.1.29)。z2k の名前空間・仮想ネットワークの表 (.z2k-*)・Podman の錠
+        // (libpod_lock) がここにあり、アプリが起動し直した後に前の起動の nft の規則と居なくなった名前空間が残って、
+        // 同じ IP を受け取った新しいコンテナへの -p が古い方へ繋がって切れた
+        var removed = 0
+        var kept = 0
+        for (sub in listOf("run", "dev/shm")) {
+            val (r, k) = emptyDirKeepingLinks(File(rootfs, sub).toPath(), distroId)
+            removed += r; kept += k
+        }
+        Log.i(TAG, "${why}ので $distroId の /run と /dev/shm を空にしました ($removed 個消した・$kept 個残した)")
+    }
+
+    /** dir の中身を消す (dir 自身は残す・リンクはたどらない・消せないものは残す)。消した数と残した数 */
+    private fun emptyDirKeepingLinks(run: java.nio.file.Path, distroId: String): Pair<Int, Int> {
+        if (!java.nio.file.Files.isDirectory(run, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return 0 to 0
         var removed = 0
         var kept = 0
         runCatching {
@@ -884,8 +897,8 @@ class ProotLauncher(private val context: Context) {
                     return java.nio.file.FileVisitResult.CONTINUE
                 }
             })
-        }.onFailure { Log.w(TAG, "clear /run failed: $distroId", it) }
-        Log.i(TAG, "${why}なので $distroId の /run を空にしました ($removed 個消した・$kept 個残した)")
+        }.onFailure { Log.w(TAG, "clear $run failed: $distroId", it) }
+        return removed to kept
     }
 
     /**
