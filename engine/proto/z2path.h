@@ -259,6 +259,12 @@ static int z2p_fdg_find(long fd, const char *host, char *g) {
 // マウント先 (ホストの空のフォルダ z2p_vcwd_host) に置き、ゲストの作業フォルダ (正規化した絶対パス) をここに覚える。
 // 本物の作業フォルダがそこから動いたら (捕まえない fchdir など) 捨てる。fork では写り、exec では FUSE の表と一緒に渡す
 static char z2p_vcwd[Z2P_MAX], z2p_vcwd_host[Z2P_MAX];
+// 同じホストを別々のゲストの名前から指せるとき (overlay を別の場所へ bind したもの。buildah の mnt/rootfs) の作業フォルダ。
+// ホストのパスからは名前を 1 つに決められない (z2p_unmap は先に見つけた方に戻す) ので、chdir したゲストの名前を覚える。
+// fchdir は捕まえないので、fd の覚えた名前 (g_fdg) で同じホストのものを探す (新しいものから)。
+// ⚠ 1.1.24 までは無く、buildah の build で crun が mnt/rootfs を開いて fchdir → pivot_root(".", ".") すると、新しい / を
+//   元の overlay の場所と取り違え、mnt/rootfs の下に差し込んだ /etc/resolv.conf・hosts を捨てた (build の中で名前が引けない)
+static char z2p_cwdn[Z2P_MAX], z2p_cwdn_host[Z2P_MAX];
 
 // いまのゲストの作業フォルダ
 static long z2p_guest_cwd(char *g) {
@@ -269,6 +275,13 @@ static long z2p_guest_cwd(char *g) {
         if (streq(host, z2p_vcwd_host)) { size_t l = strlen(z2p_vcwd); memcpy(g, z2p_vcwd, l + 1); return 0; }
         z2p_vcwd[0] = 0;
     }
+    if (z2p_cwdn[0]) {
+        if (streq(host, z2p_cwdn_host)) { size_t l = strlen(z2p_cwdn); memcpy(g, z2p_cwdn, l + 1); return 0; }
+        z2p_cwdn[0] = 0;
+    }
+    if (g_fdg_n && z2p_host_ambiguous(host))
+        for (int i = g_fdg_n - 1; i >= 0; i--)
+            if (streq(g_fdg[i].host, host)) { memcpy(g, g_fdg[i].guest, strlen(g_fdg[i].guest) + 1); return 0; }
     z2p_unmap(host, g);
     return 0;
 }

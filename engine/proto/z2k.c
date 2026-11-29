@@ -2846,6 +2846,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             case SYS_setxattr: case SYS_lsetxattr: case SYS_removexattr: case SYS_lremovexattr: oop = OV_WRITE; break;
             }
         }
+        // chdir: 行き先のゲストの名前を、本物を呼ぶ前に (相対パスは今の作業フォルダが基準) 求めておく (z2path.h の z2p_cwdn)
+        char cwd_g[Z2P_MAX];
+        cwd_g[0] = 0;
+        if (nr == SYS_chdir && r[0]) { char hh[Z2P_MAX]; if (z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, hh, cwd_g) < 0) cwd_g[0] = 0; }
         if ((e = xlat_arg_op(a, ps->dirfd, ps->path, path_follow(ps, a), h1, oop, ofl, &op_post)) < 0) { *ret = e; return 1; }
         if (op_post.kind == 1) { *ret = op_post.ret; return 1; }  // overlay: 本物を呼ばずに答える (下の層だけのものを消した)
         if ((nr == SYS_openat || nr == SYS_newfstatat || nr == SYS_faccessat || nr == 439 || nr == SYS_statx) &&
@@ -2911,6 +2915,16 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         if ((nr == SYS_getxattr || nr == SYS_lgetxattr) && a[1] && streq((const char *)a[1], SELX_NAME)) { *ret = -ENODATA; return 1; }  // §selx
         *ret = z2trap_fwd6(nr, a);
+        if (nr == SYS_chdir && *ret == 0) {  // 名前が 1 つに決まらないホストなら、chdir したゲストの名前を覚える (z2p_cwdn)
+            char ch[Z2P_MAX];
+            z2p_cwdn[0] = 0;
+            long cl = sc(SYS_getcwd, (long)ch, sizeof(ch), 0, 0, 0, 0);
+            size_t gl = strlen(cwd_g);
+            if (cl > 0 && gl && gl < sizeof(z2p_cwdn) && z2p_host_ambiguous(ch)) {
+                memcpy(z2p_cwdn_host, ch, strlen(ch) + 1);
+                memcpy(z2p_cwdn, cwd_g, gl + 1);
+            }
+        }
         if (nr == SYS_listxattr || nr == SYS_llistxattr)  // §selx
             *ret = selx_list_fix(*ret, (char *)a[1], (long)a[2], nr == SYS_listxattr ? SYS_getxattr : SYS_lgetxattr, (long)a[0]);
         if (*ret == -EACCES && g_fakeroot && g_cred.uid[CR_EFF] == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1) {
