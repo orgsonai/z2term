@@ -737,7 +737,7 @@ static void nft_proxy_check(struct nft_store *S, uint32_t *seen, struct nft_map 
     ns_lock(&S->lock);
     int n = nft_maps(S, ms, 64), still = 0;
     ns_unlock(&S->lock);
-    for (int k = 0; k < n; k++) if (ms[k].proto == m->proto && ms[k].hport == m->hport) { still = 1; *m = ms[k]; }
+    for (int k = 0; k < n; k++) if (ms[k].proto == m->proto && ms[k].hport == m->hport && !memcmp(ms[k].hip, m->hip, 4)) { still = 1; *m = ms[k]; }
     if (!still) { nft_plog("end", m, 0); z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0); }
 }
 // UDP の中継: 送り主 (本物の IP:port) ごとに host の表の UDP のソケットの代わりを 1 つ持ち、中へは §vnet の sendto で送り、
@@ -867,6 +867,13 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
                 put_str_raw(lp + o, ".lock");
                 long lf = z2_raw_svc(SYS_openat, AT_FDCWD, (long)lp, O_RDWR | O_CREAT | O_CLOEXEC, 0600, 0, 0);
                 if (lf >= 0 && z2_raw_svc(SYS_flock, lf, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) != 0) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+                if (lf >= 0) {  // 自分の pid を書く (規則が消えたら nft_proxies_sync がすぐ止める)
+                    char pb[48]; size_t pn2 = put_dec(pb, (unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+                    pb[pn2++] = ' ';  // 待ち受ける IP (ip daddr。無ければ 0.0.0.0)
+                    for (int k = 0; k < 4; k++) { pn2 += put_dec(pb + pn2, m.hip[k]); if (k < 3) pb[pn2++] = '.'; }
+                    z2_raw_svc(SYS_ftruncate, lf, 0, 0, 0, 0, 0);
+                    z2_raw_svc(SYS_pwrite64, lf, (long)pb, (long)pn2, 0, 0, 0);
+                }
             }
         }
     }
@@ -955,10 +962,72 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
     }
 }
 // batch を書き戻した後 (最初の名前空間の表だけ): DNAT ごとに中継を起こす (居れば起こした方がすぐ終わる)
+// 規則が消えた (か待ち受ける IP が変わった) 番号の中継を、その場で止めて終わるまで待つ (錠のファイルに pid がある)。
+// ⚠ 1.1.23 までは中継が 1 秒ごとの見直しで自分から終わるのを待っていたので、`podman rm -f` の直後に同じ番号で
+//   `podman run -p` すると、まだ中継が番号を持っていて「address already in use」(コンテナは Created のまま) になった。
+//   錠を取れたら中継はもう居ない (pid の使い回しで別のプロセスを止めない)。止めるのは pidfd で (同じ理由)
+static void nft_proxies_stop_stale(const struct nft_map *ms, int n) {
+    char dir[Z2P_MAX];
+    if (net_base(dir) < 0) return;
+    size_t dl = strlen(dir);
+    if (dl + 64 > sizeof(dir)) return;
+    dl += put_str_raw(dir + dl, "/ns-" VN_HOST);
+    long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (dfd < 0) return;
+    static unsigned char de[4096];
+    long got;
+    while ((got = z2_raw_svc(SYS_getdents64, dfd, (long)de, sizeof(de), 0, 0, 0)) > 0) {
+        for (long o = 0; o < got;) {
+            unsigned short rl = *(unsigned short *)(de + o + 16);
+            const char *nm = (const char *)(de + o + 19);
+            o += rl;
+            int udp;
+            const char *q;
+            if (startswith(nm, "nft-proxy-tcp-")) udp = 0; else if (startswith(nm, "nft-proxy-udp-")) udp = 1; else continue;
+            unsigned long port = 0;
+            for (q = nm + 14; *q >= '0' && *q <= '9'; q++) port = port * 10 + (unsigned long)(*q - '0');
+            if (!streq(q, ".lock") || !port || port > 65535) continue;
+            long lf = z2_raw_svc(SYS_openat, dfd, (long)nm, O_RDWR | O_CLOEXEC, 0, 0, 0);
+            if (lf < 0) continue;
+            if (z2_raw_svc(SYS_flock, lf, 2 /* LOCK_EX */ | 4 /* LOCK_NB */, 0, 0, 0, 0) == 0) { z2_raw_svc(SYS_close, lf, 0, 0, 0, 0, 0); continue; }  // 居ない
+            char pb[48] = { 0 };
+            long rn = z2_raw_svc(SYS_pread64, lf, (long)pb, sizeof(pb) - 1, 0, 0, 0);
+            long pid = 0;
+            for (long k = 0; k < rn && pb[k] >= '0' && pb[k] <= '9'; k++) pid = pid * 10 + (pb[k] - '0');
+            // 規則がまだあって IP も同じなら止めない。IP は中継の記録が無いので、規則に同じ番号が 1 つだけで IP が同じときだけ残す
+            int keep = 0;
+            struct nft_map own;
+            memset(&own, 0, sizeof(own));
+            for (int k = 0; k < n; k++) if (ms[k].proto == (udp ? 17 : 6) && ms[k].hport == port) { keep = 1; own = ms[k]; }
+            if (keep && pid > 0) {  // 中継が待っている IP を /proc/<pid>/net ではなく自分の記録 (pid の後ろの " a.b.c.d") で見る
+                const char *ip = pb; while (*ip >= '0' && *ip <= '9') ip++;
+                if (*ip == ' ') {
+                    uint8_t h[4] = { 0 }; int part = 0; unsigned v = 0; ip++;
+                    for (; *ip && part < 4; ip++) { if (*ip == '.') { h[part++] = (uint8_t)v; v = 0; } else if (*ip >= '0' && *ip <= '9') v = v * 10 + (unsigned)(*ip - '0'); else break; }
+                    if (part == 3) h[3] = (uint8_t)v;
+                    if (memcmp(h, own.hip, 4)) keep = 0;
+                }
+            }
+            if (!keep && pid > 0) {
+                long pfd = z2_raw_svc(434 /* pidfd_open */, pid, 0, 0, 0, 0, 0);
+                if (pfd >= 0) {
+                    z2_raw_svc(424 /* pidfd_send_signal */, pfd, SIGKILL, 0, 0, 0, 0);
+                    struct { int fd; short ev, rev; } pf = { (int)pfd, 1, 0 };
+                    struct { long s, ns; } to = { 2, 0 };
+                    z2_raw_svc(SYS_ppoll, (long)&pf, 1, (long)&to, 0, 8, 0);  // 終わるまで (番号が空くまで)
+                    z2_raw_svc(SYS_close, pfd, 0, 0, 0, 0, 0);
+                }
+            }
+            z2_raw_svc(SYS_close, lf, 0, 0, 0, 0, 0);
+        }
+    }
+    z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
+}
 static void nft_proxies_sync(struct nft_store *S) {
     if (g_net) return;
     struct nft_map ms[64];
     int n = nft_maps(S, ms, 64);
+    nft_proxies_stop_stale(ms, n);
     for (int k = 0; k < n; k++) {
         if (ms[k].proto != 6 && ms[k].proto != 17) continue;
         long c = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
