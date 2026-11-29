@@ -2,6 +2,16 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.15（versionCode 1053）**: z2k の上のコンテナで、普通に使うと止まっていたところを直しました
+- Debian・Ubuntu などのコンテナで `apt-get update` が「Unknown error executing apt-key」「is not signed」で止まっていたのを直しました。apt が署名を確かめるために起こすシェルの子が落ちていました
+- Podman・Docker で Alpine・Ubuntu などのイメージが「resolv.conf: No such file or directory」「creating /etc/mtab symlink: permission denied」で起動しなかったのを直しました
+- runc でコンテナを起こすと「not a cgroup file」で止まっていたのを直しました (Alpine の Podman は既定で runc を使います)
+- `--read-only` や `--tmpfs /run` を付けたコンテナが「stat `run/lock`: No such file or directory」で起動しなかったのを直しました
+- openSUSE などのイメージが「lsetxattr …: operation not permitted」「permission denied」で取り込めなかったのを直しました (ファイルの capability の印とハードリンクを作れませんでした)
+- Go のイメージ (golang など) で `go` が Segmentation fault で落ちていたのを直しました
+- Android がファイルに付けている SELinux の印を、OS の中からは見えないようにしました (SELinux を使わない Linux と同じです)。xattr を写すプログラムがその印で止まらなくなります
+- ハードリンクの代わりに作る写しの権限が、umask で変わっていたのを直しました
+
 **1.1.14（versionCode 1052）**: 新しい実行エンジン **z2k** を ⚙設定 › Linux環境 › 実行エンジン で選べるようにしました。**既定はこれまでどおり z2root** で、更新しただけでは何も変わりません。
 - **z2k とは**: z2root は、プログラムがシステムコールを呼ぶたびに外から止めて見張ります。z2k はプログラムのプロセスの中で処理するので、外と行き来しない分速くなります。新しいエンジンなので、うまく動かないものがあれば z2root に戻してください。選んだエンジンは、新しく開いたタブから使われます
 - **z2k の速さ** (同じ端末で z2root と比べた目安): 作業フォルダを調べる (`getcwd`) が約 25 倍、ファイルを開いて閉じるのが約 3.5 倍、スレッドの待ち合わせ (futex) が約 3.3 倍、Python でフォルダをたどるのが約 2.2 倍、`find` でフォルダをたどるのが約 2 倍、プログラムをたくさん起動するのが約 1.7 倍。fork と wait を短く何度も繰り返す処理だけは 2 割ほど遅くなります

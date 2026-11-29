@@ -1,0 +1,8 @@
+1.1.15
+
+- In containers on z2k, apt-get update no longer stops while checking signatures.
+- Alpine, Ubuntu and other images now start with Podman and Docker.
+- Starting a container with runc no longer stops with "not a cgroup file".
+- Containers with --read-only or --tmpfs /run now start.
+- openSUSE and similar images can now be pulled.
+- go no longer crashes in Go images.

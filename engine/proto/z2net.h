@@ -86,10 +86,15 @@ static int g_nsov_n, g_nsthr_lock, g_nsov_pid;  // g_nsov_pid: 組を作った�
 static inline unsigned long vnet_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
 static int vm_shared_with_parent(void);
 static int vnet_fork_fix(int pid, int tid);
+static void netns_slot_free(int i);
 static int vnet_ov(void) {  // このスレッドの組の番号 (無ければ -1)
     if (!__atomic_load_n(&g_nsov_n, __ATOMIC_ACQUIRE)) return -1;
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    for (int i = 0; i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    for (int i = 0; i < NS_THR_MAX; i++)
+        if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == tid) {
+            if (!g_nsov[i].tp || g_nsov[i].tp == vnet_tp()) return i;
+            netns_slot_free(i);  // 同じ番号の、終わったスレッドの組 (exit は捕まえない・z2path.h の g_z2pov の ⚠)
+        }
     int pid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     if (pid != __atomic_load_n(&g_nsov_pid, __ATOMIC_ACQUIRE) && tid == pid) return vnet_fork_fix(pid, tid);
     return -1;
@@ -271,7 +276,8 @@ static void netns_leave(void) {
     else z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0);
 }
 // 主スレッドでないスレッドが名前空間を変える前に、そのスレッドの組を作る (上の g_nsov)。組には今のプロセスの名前空間を写し、
-// この後の変更 (netns_new・ns_join・netns_leave) は組に効く。そのスレッドの exit (このスレッドにだけ足すフィルタ) で組を消す。
+// この後の変更 (netns_new・ns_join・netns_leave) は組に効く。スレッドの exit は捕まえず (1.1.15・z2path.h の g_z2pov の ⚠)、居なくなった
+// スレッドの組はここで片付け、同じ番号の別のスレッドとは TLS の番地 (tp) で見分ける (vnet_ov)。
 // Go (containers/common の netns.NewNS) はスレッドで unshare して bind した後、戻さずにそのスレッドを捨てる
 static int vnet_multi_thread(void) {  // スレッドが 2 つ以上 (/proc/self/task の中)
     long d = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc/self/task", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
@@ -292,6 +298,10 @@ static void netns_thread_note(void) {
     if (vnet_ov() >= 0) return;
     if (tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) && !vnet_multi_thread()) return;
     ns_lock(&g_nsthr_lock);
+    for (int i = 0; i < NS_THR_MAX; i++) {  // 居なくなったスレッドの組 (tkill(番号, 0) が ESRCH)
+        int t = __atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE);
+        if (t > 0 && z2_raw_svc(130 /* tkill */, t, 0, 0, 0, 0, 0) == -ESRCH) netns_slot_free(i);
+    }
     int fi = -1;
     for (int i = 0; i < NS_THR_MAX && fi < 0; i++) if (!g_nsov[i].tid) fi = i;
     if (fi < 0) { ns_unlock(&g_nsthr_lock); return; }  // ⚠ 溢れたら今までどおりプロセスごと
@@ -314,8 +324,6 @@ static void netns_thread_note(void) {
     __atomic_store_n(&g_nsov[fi].tid, (int)tid, __ATOMIC_RELEASE);
     __atomic_add_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
     ns_unlock(&g_nsthr_lock);
-    static const int nrs[] = { 93 /* exit */ };
-    z2trap_install_filter(nrs, 1, Z2K_TAG);  // このスレッドだけ (フィルタはスレッドごと)
 }
 // fork の子 (1.1.1): 組は親のスレッドのもの (番号が親のスレッド)。本物では子は fork を呼んだスレッドの名前空間を受け継ぎ、子の
 // スレッドはみなそこから生まれるので、その組をプロセスの名前空間 (g_net_p・fd 957) にして、組を全部消す。fork を呼んだスレッドは子の
@@ -356,6 +364,14 @@ static int vnet_fork_fix(int pid, int tid) {
 }
 static void netns_leave(void);
 // スレッドの exit (z2k.c): そのスレッドの組を消す (プロセスの名前空間はもともと変わっていない)。exit そのものは本物を呼ぶ
+static void netns_slot_free(int i) {
+    struct net_ns *old = g_nsov[i].net;
+    z2_raw_svc(SYS_close, g_nsov[i].fd, 0, 0, 0, 0, 0);
+    g_nsov[i].net = 0;
+    __atomic_store_n(&g_nsov[i].tid, 0, __ATOMIC_RELEASE);
+    __atomic_sub_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
+    vn_retire(old);
+}
 static void netns_thread_exit(void) {
     int i = vnet_ov();
     if (i < 0) return;
@@ -425,7 +441,7 @@ static int netns_carry_out(void) {
     }
     if (!g_net) return 0;
     unsigned long st[16];
-    if (z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) return 1;
+    if (z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) return carry_keep(NS_NET_FD);
     return netns_new() == 0;
 }
 

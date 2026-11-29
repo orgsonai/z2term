@@ -115,6 +115,14 @@ static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (ex
 static char g_flags[16];
 static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
 #define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
+// exec の後へ渡す fd から「exec で閉じる」印 (FD_CLOEXEC) を外す。プログラムは開いている fd 全部に印を付けてから
+// exec することがある (apt の子は /proc/self/fd を見て 3 番以上すべてに F_SETFD)。開いているかだけを確かめて渡すと、
+// exec で本物に閉じられ、起動し直した z2k は名前空間の中にいるつもりのまま表を受け取れない (vfork の子が SIGSEGV)
+static int carry_keep(long fd) {
+    long fl = z2_raw_svc(SYS_fcntl, fd, 1 /* F_GETFD */, 0, 0, 0, 0);
+    if (fl >= 0 && (fl & 1 /* FD_CLOEXEC */)) z2_raw_svc(SYS_fcntl, fd, 2 /* F_SETFD */, fl & ~1L, 0, 0, 0);
+    return 1;
+}
 static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static void fz_carry_undo(void);          // exec が失敗したとき (z2fuse.h)
 static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
@@ -641,19 +649,44 @@ static int oom_adj_path(long dfd, const char *p) {
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
 // ---- スレッドごとの fs の情報 (chroot・1.0.314) ---- (z2path.h の g_z2pov)
 static int g_z2pov_lock;
+static void fs_slot_free(int i) {  // 組を手放す (写しのメモリも)
+    struct z2p_ctx *c = g_z2pov[i].c;
+    if (c) {
+        g_z2pov[i].c = 0;
+        __atomic_sub_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
+        z2_raw_svc(SYS_munmap, (long)c, sizeof(struct z2p_ctx), 0, 0, 0, 0);
+    }
+    g_z2pov[i].fsp = 0;
+    __atomic_store_n(&g_z2pov[i].tid, 0, __ATOMIC_RELEASE);
+}
+// 組を作る前に、居なくなったスレッド (tkill(番号, 0) が ESRCH) の組を片付ける (exit を捕まえないため。g_z2pov の ⚠)
+static void fs_slots_reap(void) {
+    for (int i = 0; i < Z2P_OV_MAX; i++) {
+        int t = __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE);
+        if (t > 0 && z2_raw_svc(130 /* tkill */, t, 0, 0, 0, 0, 0) == -ESRCH) fs_slot_free(i);
+    }
+}
 static void fs_thread_mark(void) {  // unshare(CLONE_FS): 主スレッドでなければ、この後の chroot はこのスレッドだけ
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     if (tid == (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return;
     while (__atomic_exchange_n(&g_z2pov_lock, 1, __ATOMIC_ACQUIRE)) {}
+    fs_slots_reap();
     int fi = -1;
-    for (int i = 0; i < Z2P_OV_MAX; i++) { if (g_z2pov[i].tid == tid) { fi = -2; break; } if (!g_z2pov[i].tid && fi == -1) fi = i; }
-    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    unsigned long tp = z2p_tp();
+    for (int i = 0; i < Z2P_OV_MAX; i++) {
+        if (g_z2pov[i].tid == tid) { if (g_z2pov[i].tp == tp) { fi = -2; break; } fs_slot_free(i); }  // 同じ番号の前のスレッドの組は捨てる
+        if (!g_z2pov[i].tid && fi == -1) fi = i;
+    }
+    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; g_z2pov[fi].tp = tp; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
     __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
-    if (fi >= 0) { static const int nrs[] = { 93 /* exit */ }; z2trap_install_filter(nrs, 1, Z2K_TAG); }  // このスレッドだけ
 }
 static int fs_thread_slot(void) {
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
-    for (int i = 0; i < Z2P_OV_MAX; i++) if (__atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return i;
+    for (int i = 0; i < Z2P_OV_MAX; i++)
+        if (__atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) {
+            if (g_z2pov[i].tp == z2p_tp()) return i;
+            fs_slot_free(i);  // 同じ番号の、終わったスレッドの組
+        }
     return -1;
 }
 // chroot の前: CLONE_FS を分けたスレッドなら、そのスレッドの写しを (まだ無ければ) 作って 1。g_z2p はその写しを指すようになる
@@ -687,8 +720,9 @@ static int vm_shared_with_parent(void) {
 static int fs_child_private(void) {
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), fi = -1;
     while (__atomic_exchange_n(&g_z2pov_lock, 1, __ATOMIC_ACQUIRE)) {}
+    fs_slots_reap();
     for (int i = 0; i < Z2P_OV_MAX && fi < 0; i++) if (!g_z2pov[i].tid) fi = i;
-    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; g_z2pov[fi].tp = z2p_tp(); __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
     __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
     return fi >= 0 && fs_thread_private();
 }
@@ -706,15 +740,7 @@ static void fs_thread_detach(void) {  // 組だけ外す (写しのメモリは�
 }
 static void fs_thread_exit(void) {
     int i = fs_thread_slot();
-    if (i < 0) return;
-    if (g_z2pov[i].c) {
-        struct z2p_ctx *c = g_z2pov[i].c;
-        g_z2pov[i].c = 0;
-        __atomic_sub_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
-        z2_raw_svc(SYS_munmap, (long)c, sizeof(struct z2p_ctx), 0, 0, 0, 0);
-    }
-    g_z2pov[i].fsp = 0;
-    __atomic_store_n(&g_z2pov[i].tid, 0, __ATOMIC_RELEASE);
+    if (i >= 0) fs_slot_free(i);
 }
 
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
@@ -1468,6 +1494,8 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
 // (git はオブジェクトを一時ファイルに書き、リンクで正式な名前を付けてから一時ファイルを消す。
 //  new を old へのシンボリックリンクにすると、そこで指す先が無くなり「is not a valid object」になる)。
 // new が既にあれば EEXIST (本物と同じ)。old がシンボリックリンクで、たどらないときはリンクを写す。
+static long dac_mk(long nr, long a0, long a1, long a2, long a3, const char *h);
+static int dac_root(void);
 static long link_copy(const char *hold, const char *hnew, int follow) {
     unsigned long st[16];  // struct stat (aarch64: 128 バイト。st_mode は 16 バイト目)
     long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)hold, (long)st, follow ? 0 : AT_SYMLINK_NOFOLLOW, 0, 0);
@@ -1479,12 +1507,16 @@ static long link_copy(const char *hold, const char *hnew, int follow) {
         long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)hold, (long)lk, sizeof(lk) - 1, 0, 0);
         if (n < 0) return n;
         lk[n] = 0;
-        return z2_raw_svc(SYS_symlinkat, (long)lk, AT_FDCWD, (long)hnew, 0, 0, 0);
+        return dac_root() ? dac_mk(SYS_symlinkat, (long)lk, AT_FDCWD, (long)hnew, 0, hnew) : z2_raw_svc(SYS_symlinkat, (long)lk, AT_FDCWD, (long)hnew, 0, 0, 0);
     }
     long in = z2_raw_svc(SYS_openat, AT_FDCWD, (long)hold, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     if (in < 0) return in;
-    long out = z2_raw_svc(SYS_openat, AT_FDCWD, (long)hnew, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)(mode & 07777), 0, 0);
+    // 先の親フォルダが書けない権限でも、root の見せかけなら作る (プログラム自身の作成は §dac の再試行で通っていたが、この代わりには
+    // 無く、openSUSE の層の展開が最初のハードリンク (pkill → pgrep) で「permission denied」になった・1.1.15)
+    long out = dac_root() ? dac_mk(SYS_openat, AT_FDCWD, (long)hnew, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)(mode & 07777), hnew)
+                          : z2_raw_svc(SYS_openat, AT_FDCWD, (long)hnew, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)(mode & 07777), 0, 0);
     if (out < 0) { z2_raw_svc(SYS_close, in, 0, 0, 0, 0, 0); return out; }
+    z2_raw_svc(SYS_fchmod, out, (long)(mode & 07777), 0, 0, 0, 0);  // ハードリンクは元と同じ権限 (作るときは umask が効く・1.1.15)
     long r = 0;
     for (;;) {
         long k = z2_raw_svc(SYS_sendfile, out, in, 0, 1L << 30, 0, 0);
@@ -1583,6 +1615,23 @@ static int dac_grant(const char *h, unsigned int bits, unsigned int *old) {
     return z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)(*old | bits), 0, 0, 0) == 0;
 }
 static void dac_undo(const char *h, unsigned int old) { z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)h, (long)old, 0, 0, 0); }
+// h (ホストのパス) を作る syscall を呼び、親フォルダが書けない権限で EACCES になったら、親にだけ書く権限を足して
+// 作り直し、元に戻す (root は親の権限によらず作れる)。z2k が代わりに作るもの (ハードリンクの代わり・OverlayFS の写し上げ) に使う
+static long dac_mk(long nr, long a0, long a1, long a2, long a3, const char *h) {
+    long e = z2_raw_svc(nr, a0, a1, a2, a3, 0, 0);
+    if (e != -EACCES) return e;
+    char par[Z2P_MAX];
+    size_t n = strlen(h);
+    while (n > 1 && h[n - 1] != '/') n--;
+    if (n <= 1 || n > sizeof(par)) return e;
+    memcpy(par, h, n - 1); par[n - 1] = 0;
+    unsigned int old;
+    if (!dac_grant(par, 0300, &old)) return e;
+    e = z2_raw_svc(nr, a0, a1, a2, a3, 0, 0);
+    dac_undo(par, old);
+    return e;
+}
+static int dac_root(void) { return g_fakeroot && g_cred.uid[CR_EFF] == 0; }  // 親の権限を見ない (root の見せかけで実効 uid 0)
 
 // 起こすプログラムを z2k が読むために開く (h はホストのパス)。
 // 本物の execve は読みの権限が無くても (0111) 実行できるが、z2k は自分で読んで並べるので、
@@ -1647,6 +1696,17 @@ static long dac_retry(long nr, unsigned long long *a, const char *h, long ret) {
         return ret;
     case SYS_unlinkat: case SYS_mkdirat: case SYS_mknodat: case SYS_symlinkat:
         return dac_retry_parent(nr, a, h, ret);
+    case SYS_setxattr: case SYS_lsetxattr: case SYS_removexattr: case SYS_lremovexattr:
+    case SYS_getxattr: case SYS_lgetxattr: {
+        // user.* の xattr は、書くにも読むにもそのファイルの権限が要る (root は要らない)。user.security.capability (上の
+        // 読み替え) は 0555 の実行ファイルにも付く (openSUSE の層の展開が「permission denied」で止まった・1.1.15)
+        if (!a[1] || !startswith((const char *)a[1], "user.")) return ret;
+        int rd = nr == SYS_getxattr || nr == SYS_lgetxattr;
+        if (!dac_grant(h, rd ? 0400 : 0200, &old)) return ret;
+        ret = z2trap_fwd6(nr, a);
+        dac_undo(h, old);
+        return ret;
+    }
     }
     return ret;
 }
@@ -2547,6 +2607,34 @@ static long empty_path_fake(long nr, const unsigned long long *r, long ret) {
     return dev_fake_fstat_nr(nr, (long)(int)r[0], nr == SYS_statx ? r[4] : r[2]);
 }
 
+// ---- SELinux の印を見せない (§selx・1.1.15) -------------------------------------------------------------
+// Android はどのファイルにも security.selinux (u:object_r:app_data_file:…) を付けていて、そのまま見せると、ゲストは
+// SELinux を使う Linux の上にいると見る。xattr を写すプログラムがその印まで写そうとして断られる (crun は tmpfs を
+// 重ねる前の中身を写すとき (podman の tmpcopyup)、「fsetxattr `security.selinux` to `lock`: Permission denied」で止まった)。
+// SELinux を使わない Linux と同じく、一覧から外し、読み出しは ENODATA にする (書き込みはそのまま)
+#define SELX_NAME "security.selinux"
+static long selx_strip(char *buf, long n) {  // 一覧 (名前\0 の並び) から外した後の長さ
+    long o = 0;
+    for (long i = 0; i < n;) {
+        long l = 0;
+        while (i + l < n && buf[i + l]) l++;
+        l++;  // \0 まで
+        if (!(l == (long)sizeof(SELX_NAME) && !memcmp(buf + i, SELX_NAME, sizeof(SELX_NAME)))) {
+            if (o != i) memmove(buf + o, buf + i, (size_t)l);
+            o += l;
+        }
+        i += l;
+    }
+    return o;
+}
+// listxattr 系の答えを直す。size = 0 (大きさだけ聞く) なら、印があるかを getxattr 系で確かめて引く
+static long selx_list_fix(long ret, char *buf, long size, long gnr, long target) {
+    if (ret <= 0) return ret;
+    if (size > 0 && buf) return selx_strip(buf, ret);
+    long g = z2_raw_svc(gnr, target, (long)SELX_NAME, 0, 0, 0, 0);
+    return g >= 0 ? ret - (long)sizeof(SELX_NAME) : ret;
+}
+
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf);
 static long fdev_open(long flags);
@@ -2586,6 +2674,27 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     char h1[Z2P_MAX], h2[Z2P_MAX];
     long e;
     switch (nr) {
+    case SYS_fgetxattr:  // (fd, name, value, size): §selx
+        if (r[1] && streq((const char *)r[1], SELX_NAME)) { *ret = -ENODATA; return 1; }
+        *ret = z2trap_fwd6(nr, r);
+        return 1;
+    case SYS_flistxattr:  // (fd, list, size): §selx
+        *ret = selx_list_fix(z2trap_fwd6(nr, r), (char *)r[1], (long)r[2], SYS_fgetxattr, (long)(int)r[0]);
+        return 1;
+    case SYS_fstatfs: {  // (fd, buf): §cg の置き場を指す fd も statfs と同じく cgroup2 に見せる
+        // runc は cgroup のファイルを開いてから fstatfs で CGROUP2_SUPER_MAGIC かを確かめ、違うと
+        // 「not a cgroup file」で止まる (crun は確かめない)
+        *ret = z2trap_fwd6(nr, r);
+        if (*ret == 0 && r[1] && (long)(int)r[0] >= 0) {
+            char lnk[40];
+            size_t lo = put_str_raw(lnk, "/proc/self/fd/");
+            lo += put_dec(lnk + lo, (unsigned long)(int)r[0]);
+            lnk[lo] = 0;
+            long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)h1, sizeof(h1) - 1, 0, 0);
+            if (n > 0) { h1[n] = 0; if (cg_is_in(h1)) *(long *)r[1] = 0x63677270; }  // CGROUP2_SUPER_MAGIC (f_type)
+        }
+        return 1;
+    }
     case SYS_getcwd: {  // (buf, size): ホストの作業フォルダをゲストのパスに戻す
         char g[Z2P_MAX];
         e = z2p_guest_cwd(g);
@@ -2726,11 +2835,19 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             vnet_sysctl(h1, nr == SYS_openat, nr == SYS_openat ? (long)a[2] : 0, ret)) return 1;  // 名前空間ごとの値 (§vnet N4)
         // OverlayFS の印は trusted.overlay.* でなく user.overlay.* に置く (アプリは trusted.* を書けない・読めない)
         char xname[300];
-        if ((nr == SYS_setxattr || nr == SYS_lsetxattr || nr == SYS_getxattr || nr == SYS_lgetxattr ||
-             nr == SYS_removexattr || nr == SYS_lremovexattr) && a[1] && startswith((const char *)a[1], "trusted.overlay.") &&
+        int xnr = nr == SYS_setxattr || nr == SYS_lsetxattr || nr == SYS_getxattr || nr == SYS_lgetxattr ||
+                  nr == SYS_removexattr || nr == SYS_lremovexattr;
+        if (xnr && a[1] && startswith((const char *)a[1], "trusted.overlay.") &&
             strlen((const char *)a[1]) < sizeof(xname) - 8) {
             size_t xo = put_str_raw(xname, "user.");
             put_str_raw(xname + xo, (const char *)a[1] + 8);
+            a[1] = (unsigned long long)(uintptr_t)xname;
+        }
+        // ファイルの capability (security.capability) は、root の見せかけなら user.security.capability に置く (1.1.15)。
+        // 本物の root は書けるが、Android はアプリに security.* を書かせない (EPERM)。openSUSE などのイメージは newgidmap に
+        // 付いていて、Podman が層を展開できなかった。カーネルはどちらにしても効かせないので、書いた値を読めれば足りる
+        if (xnr && g_fakeroot && a[1] && streq((const char *)a[1], "security.capability")) {
+            put_str_raw(xname, "user.security.capability");
             a[1] = (unsigned long long)(uintptr_t)xname;
         }
         if (g_fakeroot && nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
@@ -2774,7 +2891,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
                 }
             }
         }
+        if ((nr == SYS_getxattr || nr == SYS_lgetxattr) && a[1] && streq((const char *)a[1], SELX_NAME)) { *ret = -ENODATA; return 1; }  // §selx
         *ret = z2trap_fwd6(nr, a);
+        if (nr == SYS_listxattr || nr == SYS_llistxattr)  // §selx
+            *ret = selx_list_fix(*ret, (char *)a[1], (long)a[2], nr == SYS_listxattr ? SYS_getxattr : SYS_lgetxattr, (long)a[0]);
         if (*ret == -EACCES && g_fakeroot && g_cred.uid[CR_EFF] == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1) {
             if (nr == SYS_faccessat || nr == 439 /* faccessat2 */) {
                 // 読み書きの可否だけを聞かれたら、root は常に可 (実行の可否は本当のビットで答える)
@@ -4149,6 +4269,10 @@ static void install_filter(const char *trap_spec) {
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
         static const int capn[] = { 90 /* capget */, 91 /* capset */ };  // §cap
         if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
+    }
+    if (g_z2p.root_len) {  // §cg の置き場を指す fd の fstatfs を cgroup2 に見せる・§selx (handle_path)。⚠ 上の表は 96 個の上限ちょうどなので別のフィルタで
+        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr };  // §cg・§selx
+        if (z2trap_install_filter(fsn, 3, Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)

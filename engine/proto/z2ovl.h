@@ -347,10 +347,14 @@ static int ovl_unmap(const char *host, char *g, int layers) {
 }
 
 // ---- 書く前の準備 ----------------------------------------------------------------------------
+// 上の層に作る。本物はマウントした root の権限で写し上げる (中のプロセスの uid は関係ない) ので、上の層の親フォルダが
+// 書けない権限 (Podman は上の層の / を下の層の / に合わせる。Alpine の層の / は 0555) で EACCES になったら、親にだけ
+// 書く権限を足して作り直し、元に戻す。up は作るもののホストのパス
+static long ovl_mk(long nr, long a0, long a1, long a2, long a3, const char *up) { return dac_mk(nr, a0, a1, a2, a3, up); }
 // whiteout を置く (空のファイル + user.overlay.whiteout)。⚠ 権限は 0600: user.* の xattr は、書くのにも読むのにも
 // そのファイルの権限が要る (本物の whiteout は権限 0 の装置だが、それを真似ると印を読めない)
 static long ovl_put_whiteout(const char *p) {
-    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600, 0, 0);
+    long f = ovl_mk(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600, p);
     if (f < 0) return f;
     long e = z2_raw_svc(7 /* fsetxattr */, f, (long)"user.overlay.whiteout", (long)"y", 1, 0, 0);
     z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
@@ -374,7 +378,7 @@ static long ovl_parents(const struct ovl_desc *d, const char *tail) {
             unsigned int mode = 0755;
             if (ovl_find(d, t, real, &layer) == 0 && z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)real, (long)st, 0, 0, 0) == 0) mode = ovl_mode(st) & 07777;
             else { t[i] = '/'; return -ENOENT; }  // 見えていないフォルダの中には作れない
-            e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)up, (long)(mode | 0700), 0, 0, 0);
+            e = ovl_mk(SYS_mkdirat, AT_FDCWD, (long)up, (long)(mode | 0700), 0, up);
             if (e < 0 && e != -EEXIST) { t[i] = '/'; return e; }
             if ((mode | 0700) != mode) z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)up, (long)mode, 0, 0, 0);
         } else if (e < 0) { t[i] = '/'; return e; }
@@ -393,7 +397,7 @@ static long ovl_copy_up(const struct ovl_desc *d, const char *tail, const char *
     if ((e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0)) < 0) return e;
     unsigned int m = ovl_mode(st), ty = m & 0170000;
     if (ty == 0040000) {
-        e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)up, (long)((m & 07777) | 0700), 0, 0, 0);
+        e = ovl_mk(SYS_mkdirat, AT_FDCWD, (long)up, (long)((m & 07777) | 0700), 0, up);
         if (e == 0 && (m & 0700) != 0700) z2_raw_svc(SYS_fchmodat, AT_FDCWD, (long)up, (long)(m & 07777), 0, 0, 0);
         return e == -EEXIST ? 0 : e;
     }
@@ -402,17 +406,17 @@ static long ovl_copy_up(const struct ovl_desc *d, const char *tail, const char *
         long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)src, (long)lk, sizeof(lk) - 1, 0, 0);
         if (n < 0) return n;
         lk[n] = 0;
-        e = z2_raw_svc(SYS_symlinkat, (long)lk, AT_FDCWD, (long)up, 0, 0, 0);
+        e = ovl_mk(SYS_symlinkat, (long)lk, AT_FDCWD, (long)up, 0, up);
         return e == -EEXIST ? 0 : e;
     }
     if (ty == 0010000) {  // FIFO
-        e = z2_raw_svc(SYS_mknodat, AT_FDCWD, (long)up, (long)m, 0, 0, 0);
+        e = ovl_mk(SYS_mknodat, AT_FDCWD, (long)up, (long)m, 0, up);
         return e == -EEXIST ? 0 : e;
     }
     // 普通のファイル (装置などは空のファイルで)。途中で失敗したら半端なものを残さない
     long in = ty == 0100000 ? z2_raw_svc(SYS_openat, AT_FDCWD, (long)src, O_RDONLY | O_CLOEXEC, 0, 0, 0) : -1;
     if (ty == 0100000 && in < 0) return in;
-    long out = z2_raw_svc(SYS_openat, AT_FDCWD, (long)up, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)((m & 07777) | 0200), 0, 0);
+    long out = ovl_mk(SYS_openat, AT_FDCWD, (long)up, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, (long)((m & 07777) | 0200), up);
     if (out < 0) { if (in >= 0) z2_raw_svc(SYS_close, in, 0, 0, 0, 0, 0); return out == -EEXIST ? 0 : out; }
     e = 0;
     if (in >= 0) {

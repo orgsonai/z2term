@@ -2,6 +2,16 @@
 
 Changes in each version, newest first.
 
+**1.1.15 (versionCode 1053)**: Fixes places where containers on z2k stopped during ordinary use
+- In Debian, Ubuntu and similar containers, `apt-get update` stopped with "Unknown error executing apt-key" and "is not signed". The shell's child that apt starts to check signatures was crashing
+- With Podman and Docker, Alpine, Ubuntu and other images did not start, failing with "resolv.conf: No such file or directory" or "creating /etc/mtab symlink: permission denied"
+- Starting a container with runc stopped with "not a cgroup file" (Podman on Alpine uses runc by default)
+- Containers with `--read-only` or `--tmpfs /run` did not start, failing with "stat `run/lock`: No such file or directory"
+- openSUSE and similar images could not be pulled, failing with "lsetxattr …: operation not permitted" or "permission denied" (the file-capability mark and hard links could not be made)
+- In Go images (golang and the like), `go` crashed with a segmentation fault
+- The SELinux labels Android puts on files are no longer visible from inside the OS (as on Linux without SELinux), so programs that copy xattrs no longer stop on them
+- Copies made in place of hard links no longer have their permissions changed by the umask
+
 **1.1.14 (versionCode 1052)**: The new execution engine **z2k** can now be chosen in ⚙ Settings › Linux › Execution engine. **The default is still z2root**, so updating alone changes nothing.
 - **What z2k is**: z2root stops a program from outside every time it makes a system call and watches it. z2k handles them inside the program's own process, so it is faster without the round trips. As a new engine, if something does not work on it, switch back to z2root. The chosen engine is used by tabs opened afterwards
 - **z2k's speed** (rough figures against z2root on the same phone): looking up the working folder (`getcwd`) about 25×, opening and closing a file about 3.5×, thread wake-ups (futex) about 3.3×, walking folders in Python about 2.2×, walking folders with `find` about 2×, starting many programs about 1.7×. Only very short, repeated fork-and-wait loops are about 20% slower

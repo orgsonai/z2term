@@ -1,0 +1,8 @@
+1.1.15
+
+- z2k の上のコンテナで、apt-get update が署名の確認で止まっていたのを直しました。
+- Alpine・Ubuntu などのイメージが Podman・Docker で起動しなかったのを直しました。
+- runc でコンテナを起こすと「not a cgroup file」で止まっていたのを直しました。
+- --read-only・--tmpfs /run を付けたコンテナが起動しなかったのを直しました。
+- openSUSE などのイメージを取り込めなかったのを直しました。
+- Go のイメージで go が落ちていたのを直しました。

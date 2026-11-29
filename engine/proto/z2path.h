@@ -60,14 +60,19 @@ static struct z2p_ctx *z2p_spare(void) {
     return 0;
 }
 #define Z2P_OV_MAX 8
-static struct { int tid, fsp; struct z2p_ctx *c; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
+// tp: 組を作ったスレッドの TLS の番地 (tpidr_el0)。スレッドの終わり (exit) は捕まえない (1.1.15。musl はスタックを munmap してから
+// スタック無しで exit を呼ぶので、捕まえると SIGSYS の記録を積めずにプロセスごと SIGSEGV で落ちた: Alpine の Podman)。
+// 終わったスレッドの組は残るので、同じ番号の別のスレッドとは tp で見分け、居なくなった番号は組を作るときに片付ける
+static struct { int tid, fsp; struct z2p_ctx *c; unsigned long tp; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
+static inline unsigned long z2p_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
 static int g_z2pov_n;  // c を持つ組の数
 static struct z2p_ctx *z2p_cur(void) {
     int w = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE), n = __atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE);
     if (!w && !n) return z2p_pub();
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     if (w == tid) return g_z2p_wbuf;
-    for (int i = 0; n && i < Z2P_OV_MAX; i++) if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid) return g_z2pov[i].c;
+    for (int i = 0; n && i < Z2P_OV_MAX; i++)
+        if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid && g_z2pov[i].tp == z2p_tp()) return g_z2pov[i].c;
     return z2p_pub();
 }
 #define g_z2p (*z2p_cur())
@@ -268,20 +273,61 @@ static long z2p_guest_cwd(char *g) {
     return 0;
 }
 
-// fd が指すもののゲストのパス (/proc/self/fd/N を読んで逆向きに読み替える)
-static long z2p_guest_fd_path(long fd, char *g) {
-    char lnk[32], host[Z2P_MAX];
+// fd が指すもののゲストのパス (/proc/self/fd/N を読んで逆向きに読み替える)。hostout (NULL 可) には fd のホストのパス、
+// *fdg には覚えたゲストのパス (z2p_fdg_find) で答えたら 1
+static long z2p_guest_fd_path2(long fd, char *g, char *hostout, int *fdg) {
+    char lnk[32], hbuf[Z2P_MAX], *host = hostout ? hostout : hbuf;
+    if (fdg) *fdg = 0;
     memcpy(lnk, "/proc/self/fd/", 14);
     int i = 14; char d[20]; int k = 0; unsigned long v = (unsigned long)fd;
     do { d[k++] = (char)('0' + v % 10); v /= 10; } while (v);
     while (k) lnk[i++] = d[--k];
     lnk[i] = 0;
-    long n = sc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)host, sizeof(host) - 1, 0, 0);
+    long n = sc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)host, Z2P_MAX - 1, 0, 0);
     if (n < 0) return n;
     host[n] = 0;
     if (host[0] != '/') return -ENOTDIR;  // パイプ・ソケットなど
-    if (g_fdg_n && z2p_fdg_find(fd, host, g)) return 0;
+    if (g_fdg_n && z2p_fdg_find(fd, host, g)) { if (fdg) *fdg = 1; return 0; }
     z2p_unmap(host, g);
+    return 0;
+}
+static long z2p_guest_fd_path(long fd, char *g) { return z2p_guest_fd_path2(fd, g, 0, 0); }
+
+// fd が、開いた後に重なったマウントに隠されているか。本物の fd は開いたときのもの (重なる前のフォルダ) を指し続けるが、
+// ゲストのパスに戻して読み替え直すと、上に重なったマウントの中を探してしまう (crun は tmpfs を重ねる前に開いたフォルダの
+// 中身を、重ねた tmpfs へ写す。podman の tmpcopyup。1.1.15 までは写す元を tmpfs の中に探して「stat `run/lock`: No such
+// file or directory」で止まった)。host は fd のホストのパス、g はそれを戻したゲストのパス。
+// *ub には fd の属するバインド (0 = rootfs)。overlay の見せ用フォルダ・層なら、g を含む一番長い overlay のバインド
+static int z2p_fd_shadowed(const char *host, const char *g, const struct z2p_bind **ub) {
+    const struct z2p_bind *B = z2p_find_bind(g), *U = 0;
+    if (!B) return 0;  // 今の読み替えも rootfs のまま
+    size_t hl = strlen(host), best = 0;
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        const struct z2p_bind *b = &g_z2p.binds[i];
+        if (hl >= b->hlen && prefix_of(host, b->host, b->hlen) && (!U || b->hlen > best)) { U = b; best = b->hlen; }
+    }
+    size_t rl = g_z2p.root_len;
+    if (rl && hl >= rl && prefix_of(host, g_z2p.root, rl) && (!U || rl > best)) U = 0;  // rootfs の中 (z2p_unmap と同じ選び方)
+    if (ovl_any()) {
+        char t[Z2P_MAX];
+        if (ovl_unmap(host, t, 0) || (!U && ovl_unmap(host, t, 1))) {  // overlay の中 (z2p_unmap と同じ順)
+            const struct z2p_bind *o = 0;
+            for (int i = 0; i < g_z2p.nbinds; i++) {
+                const struct z2p_bind *b = &g_z2p.binds[i];
+                if (!b->raw && ovl_is_host(b->host) && prefix_of(g, b->guest, b->glen) && (!o || b->glen >= o->glen)) o = b;
+            }
+            if (o) U = o;
+        }
+    }
+    *ub = U;
+    return B != U;
+}
+static int z2p_has_dotdot(const char *p) {  // ".." の段がある
+    for (const char *q = p; *q;) {
+        if (q[0] == '.' && q[1] == '.' && (q[2] == '/' || q[2] == 0)) return 1;
+        while (*q && *q != '/') q++;
+        while (*q == '/') q++;
+    }
     return 0;
 }
 
@@ -486,9 +532,24 @@ static long z2p_resolve_at2(long dirfd, const char *path, int follow_last, char 
         if (e < 0) return e;
     }
     else {
-        long e = z2p_guest_fd_path(dirfd, base); if (e < 0) return e;
+        char fh[Z2P_MAX];
+        int fdg;
+        long e = z2p_guest_fd_path2(dirfd, base, fh, &fdg); if (e < 0) return e;
         size_t bl = strlen(base);  // 消されたフォルダ: 戻したパスの末尾に " (deleted)" が残る (readlink を増やさずに見分ける)
         if (bl > 10 && !memcmp(base + bl - 10, " (deleted)", 10)) return z2p_deleted_base(dirfd, path, host, guest_out);
+        const struct z2p_bind *u;
+        if (!fdg && !z2p_has_dotdot(path) && z2p_fd_shadowed(fh, base, &u)) {  // 重なる前に開いた fd: その fd の属する場所でたどる
+            if (u && !u->raw && ovl_is_host(u->host)) {  // overlay の中: その overlay の層から探す (見せ用フォルダは中身を持たない)
+                char tl[Z2P_MAX];
+                size_t sk = u->glen == 1 ? 0 : u->glen, pl = strlen(path), t = bl - sk;
+                if (t + 1 + pl + 1 > sizeof(tl)) return -ENAMETOOLONG;
+                memcpy(tl, base + sk, t);
+                if (pl) { tl[t++] = '/'; memcpy(tl + t, path, pl + 1); } else tl[t] = 0;
+                if (guest_out) { size_t gl = bl + 1 + pl < Z2P_MAX ? bl : 0; memcpy(guest_out, base, gl); guest_out[gl] = 0; if (pl && gl) { guest_out[gl] = '/'; memcpy(guest_out + gl + 1, path, pl + 1); } }
+                return ovl_map(u, tl, host);
+            }
+            return z2p_deleted_base(dirfd, path, host, guest_out);  // 本物の fd を基準にカーネルがたどる
+        }
     }
     return z2p_resolve(base, path, follow_last, host, guest_out);
 }

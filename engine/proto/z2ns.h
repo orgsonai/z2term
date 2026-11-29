@@ -175,7 +175,7 @@ static void uts_carry_in(void) {
 static int uts_carry_out(void) {
     if (!g_uts) return 0;
     unsigned long st[16];
-    if (z2_raw_svc(SYS_fstat, NS_UTS_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_uts_ino) return 1;
+    if (z2_raw_svc(SYS_fstat, NS_UTS_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_uts_ino) return carry_keep(NS_UTS_FD);
     return uts_new() == 0;
 }
 
@@ -335,7 +335,7 @@ static void ipcns_carry_in(void) {
 static int ipcns_carry_out(void) {
     if (!g_ipcns_dir[0]) return 0;
     unsigned long st[16];
-    if (z2_raw_svc(SYS_fstat, NS_IPC_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_ipcns_ino) return 1;
+    if (z2_raw_svc(SYS_fstat, NS_IPC_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_ipcns_ino) return carry_keep(NS_IPC_FD);
     char p[Z2P_MAX];
     size_t l = strlen(g_ipcns_dir);
     memcpy(p, g_ipcns_dir, l); memcpy(p + l, "/alive", 7);
@@ -590,7 +590,7 @@ static void mnt_carry_in(void) {
 static int mnt_carry_out(void) {
     if (!g_mnt_dir[0]) return 0;
     unsigned long st[16];
-    if (z2_raw_svc(SYS_fstat, NS_MNT_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_mnt_ino) return 1;
+    if (z2_raw_svc(SYS_fstat, NS_MNT_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_mnt_ino) return carry_keep(NS_MNT_FD);
     char p[Z2P_MAX];
     size_t l = strlen(g_mnt_dir);
     memcpy(p, g_mnt_dir, l); memcpy(p + l, "/alive", 7);
@@ -1137,7 +1137,7 @@ static long pidns_new(struct pidns_ref *ref, long fd_at) {
 static int pid_carry_ref(struct pidns_ref *ref, long fd_at) {
     if (!ref->t) return 0;
     unsigned long st[16];
-    if (z2_raw_svc(SYS_fstat, fd_at, (long)st, 0, 0, 0, 0) == 0 && st[1] == ref->ino) return 1;
+    if (z2_raw_svc(SYS_fstat, fd_at, (long)st, 0, 0, 0, 0) == 0 && st[1] == ref->ino) return carry_keep(fd_at);
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)ref->dir, O_RDWR, 0, 0, 0);
     if (fd < 0) return 0;
     z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
@@ -1158,7 +1158,7 @@ static void pid_carry_in(void) {
 // 名前空間の中のプロセスにだけ足すフィルタ。clone はスレッドの形でないときだけ、ioctl は端末のプロセスグループだけ
 static long pid_filter(void) {
     if (g_pid_filter) return 0;
-    static const int nrs[] = { 172 /* getpid */, 173 /* getppid */, 178 /* gettid */, 129 /* kill */, 130 /* tkill */,
+    static const int nrs[] = { 172 /* getpid */, 173 /* getppid */, 129 /* kill */, 130 /* tkill */,
         131 /* tgkill */, 260 /* wait4 */, 95 /* waitid */, 154 /* setpgid */, 155 /* getpgid */, 156 /* getsid */,
         157 /* setsid */, 138 /* rt_sigqueueinfo */, 240 /* rt_tgsigqueueinfo */, 434 /* pidfd_open */, 61 /* getdents64 */,
         118, 119, 120, 121, 122, 123 /* sched_* */, 140 /* setpriority */, 141 /* getpriority */, 94 /* exit_group */ };
@@ -1167,18 +1167,23 @@ static long pid_filter(void) {
     if ((start >> 32) != (end >> 32)) return -EINVAL;
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), ip_hi = ip_lo + 4;
     const uint32_t a0 = offsetof(struct seccomp_data, args), a1 = a0 + 8;
-    // [0] LD arch [1] != → ALLOW [2] LD nr [3] == clone → CL [4] == ioctl → IO [5..5+N-1] == → TRAPIP [5+N] JA ALLOW
-    // CL=6+N: LD a0 / JSET THREAD → ALLOW : TRAPIP
-    // IO=8+N: LD a1 / == TIOCGPGRP → TRAPIP / == TIOCSPGRP → TRAPIP / == TIOCGSID → TRAPIP / JA ALLOW
-    // ALLOW=13+N / TRAPIP=14+N: ip の確かめ (z2k 自身の呼び出しは通す)
-    struct sock_filter prog[24 + N];
-    const int CL = 6 + N, IO = 8 + N, ALLOW = 13 + N, TRAPIP = 14 + N;
+    // [0] LD arch [1] != → ALLOW [2] LD nr [3] == clone → CL [4] == ioctl → IO [5] == gettid → GT [6..6+N-1] == → TRAPIP [6+N] JA ALLOW
+    // CL=7+N: LD a0 / JSET THREAD → ALLOW : TRAPIP
+    // IO=CL+2: LD a1 / == TIOCGPGRP → TRAPIP / == TIOCSPGRP → TRAPIP / == TIOCGSID → TRAPIP / JA ALLOW
+    // GT=IO+5: x0 が 1234 の gettid は通す (1.1.15)。cgo なしの Go の clone の子は、関数・g・m を sp より下に置いたまま
+    //   x0 = 1234 (自分の子かの印) で gettid を呼び、戻ってからそこを読む。捕まえるとカーネルが SIGSYS の記録をそこへ積んで
+    //   上書きし、戻った子が壊れた g で落ちた (Go のコンテナで go version も SIGSEGV)。新しいスレッドは主スレッドではないので
+    //   本物の番号のままが正しい答え (上の決まり)
+    // ALLOW=GT+4 / TRAPIP=ALLOW+1: ip の確かめ (z2k 自身の呼び出しは通す)
+    struct sock_filter prog[28 + N];
+    const int CL = 7 + N, IO = CL + 2, GT = IO + 5, ALLOW = GT + 4, TRAPIP = ALLOW + 1;
     int p = 0;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
     prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(ALLOW - p - 1)); p++;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
     prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 220, (uint8_t)(CL - p - 1), 0); p++;
     prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 29, (uint8_t)(IO - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 178 /* gettid */, (uint8_t)(GT - p - 1), 0); p++;
     for (int i = 0; i < N; i++) { prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(TRAPIP - p - 1), 0); p++; }
     prog[p] = (struct sock_filter)BPF_STMT(BPF_JMP | BPF_JA, (uint32_t)(ALLOW - p - 1)); p++;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0);                                       // [CL]
@@ -1188,6 +1193,10 @@ static long pid_filter(void) {
     prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x5410, (uint8_t)(TRAPIP - p - 1), 0); p++;
     prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x5429, (uint8_t)(TRAPIP - p - 1), 0); p++;
     prog[p] = (struct sock_filter)BPF_STMT(BPF_JMP | BPF_JA, (uint32_t)(ALLOW - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0);                                       // [GT]
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 1234, 0, (uint8_t)(TRAPIP - p - 1)); p++;
+    prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0 + 4);
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, (uint8_t)(ALLOW - p - 1), (uint8_t)(TRAPIP - p - 1)); p++;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);                                 // [ALLOW]
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ip_hi);                                    // [TRAPIP]
     prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(start >> 32), 0, 4);
