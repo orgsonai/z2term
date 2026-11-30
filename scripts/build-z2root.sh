@@ -256,6 +256,33 @@ chmod 0755 "${ATT_OUT}"
 echo "[ok] wrote ${ATT_OUT}"
 file "${ATT_OUT}" 2>/dev/null || true
 
+# --- USB メモリを扱う z2-disk の中身 (libz2disk.so) ------------------------------
+# USB メモリと自前の Bulk-Only Transport + SCSI で話し、FUSE でファイルとして見せる (z2k が FUSE の役をする)。
+# z2attach と同じく実行ファイルを lib*.so 名で置く (rootfs へは /usr/local/bin/z2disk として配る)。
+# -static: どの rootfs (musl/glibc) でもそのまま動かすため。usbfs の fd は Z2USB_SOCKET から自分で受け取る。
+DISK_SRC="${PROJECT_ROOT}/app/src/main/cpp/z2disk/z2disk.c"
+DISK_OUT="${OUT_DIR}/libz2disk.so"
+echo "[info] building z2disk (aarch64, API ${API}) ..."
+if [[ "${FALLBACK}" == "1" ]]; then
+    "${SYS_CC}" --target=aarch64-linux-android${API} --sysroot="${SYSROOT}" \
+        -std=c11 -O2 -Wall -Wextra -c "${DISK_SRC}" -o "${DISK_OUT}.o"
+    "${SYS_LD}" -EL -static -no-pie --hash-style=gnu -z noexecstack -z max-page-size=16384 \
+        -o "${DISK_OUT}" \
+        "${LIBDIR}/${API}/crtbegin_static.o" \
+        "${DISK_OUT}.o" \
+        -L"${LIBDIR}/${API}" -L"${LIBDIR}" \
+        --start-group -lc -lm -ldl --end-group \
+        "${BUILTINS}" \
+        "${LIBDIR}/${API}/crtend_android.o"
+    rm -f "${DISK_OUT}.o"
+    [[ -n "${STRIP}" ]] && "${STRIP}" "${DISK_OUT}" || true
+else
+    "${CC}" -std=c11 -O2 -Wall -Wextra -static "${PAGE16K}" -o "${DISK_OUT}" "${DISK_SRC}"
+fi
+chmod 0755 "${DISK_OUT}"
+echo "[ok] wrote ${DISK_OUT}"
+file "${DISK_OUT}" 2>/dev/null || true
+
 # Android標準シェルのz2-*入口。APKの実行物から/system/bin/shでスクリプトを読む。
 ANDROID_CMD_SRC="${PROJECT_ROOT}/app/src/main/cpp/z2android/z2android.c"
 ANDROID_CMD_OUT="${OUT_DIR}/libz2android.so"

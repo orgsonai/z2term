@@ -573,6 +573,25 @@ z2-vm check                                        # whether this device can use
 - **Memory**: 1G by default. Asking for much more than the device has free can make Android stop z2term (a warning appears when it starts).
 - Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
 
+### Write a bootable ISO to a USB drive plugged into the phone (z2-disk, 1.1.38)
+
+You can write an ISO that boots a PC to a USB drive plugged into the phone, and format the drive (FAT32 or exFAT). **It works with the z2k engine** (choose z2k in ⚙ › Linux environment › Execution engine, then use a new tab).
+
+When you plug in a USB drive, Android asks "Open Z2Term?"; choose z2term. That also gives the USB permission (if the prompt does not appear, run `z2-usb allow`).
+
+```sh
+z2-disk list                                  # USB drives plugged in, and what is connected
+z2-disk write ~/alpine-x86_64.iso             # write a whole ISO, then compare it (bootable Linux and similar)
+z2-disk make ~/Win11_English_x64.iso          # make a bootable USB drive from a Windows installation ISO (UEFI)
+z2-disk format exfat --label DATA             # format it (fat32 or exfat)
+```
+
+- **Check before erasing**: before writing or formatting, it shows the drive's name, size and partitions and asks you to type `yes`. Make sure it is the right device.
+- **Taken from Android**: while in use, the USB drive is taken from Android and file managers cannot see it. It goes back when done.
+- **Tools**: writing and formatting use packages of your Linux OS (they are not part of the app). On Arch: `pacman -S dosfstools exfatprogs mtools 7zip wimlib`. If one is missing, it stops and names it.
+- **Kinds of ISO**: most Linux ISOs boot when written whole with `write`. A Windows installation ISO does not boot that way, so use `make` (an install.wim over 4GB is split to fit).
+- To use your own tools, `z2-disk attach` shows the drive in `/run/z2disk/usb0/` as `disk` (whole) and `p1`..., and `z2-disk detach` gives it back.
+
 ### Open a Windows desktop (RDP, 0.8.459)
 
 **[RDP]** sits in the same place as VNC. In 📜 → **Connections** → **✎ (Edit)** → "Services via this SSH

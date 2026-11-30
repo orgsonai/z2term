@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">權限</string>
     <string name="permissions_tab_logs">通知與日誌</string>
     <string name="permissions_log_missing">請在「權限」分頁中允許：%1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">隨身碟已可在 z2term 中使用。請在終端機分頁中使用 z2-disk。</string>
 </resources>

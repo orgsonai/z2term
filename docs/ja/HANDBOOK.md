@@ -566,6 +566,25 @@ z2-vm check                                        # この端末で KVM が使�
 - **メモリ**: 既定は 1G です。端末の空きに対して大きくすると、Android が z2term ごと止めることがあります（起動のときに注意を出します）。
 - 置き場は `~/vms/<名前>/` で、設定は `vm.conf` に書かれています（書き換えると次の起動から効きます）。PC 向けの OS は `--arch x86_64`（ISO の名前から推します）。
 
+### スマホに挿した USB メモリにブート用の ISO を書く（z2-disk・1.1.38）
+
+スマホに挿した USB メモリに、PC を起動するための ISO を書けます。初期化 (FAT32・exFAT) もできます。**z2k エンジンで使えます**（⚙ › Linux 環境 › 実行エンジン で z2k を選び、新しいタブで）。
+
+USB メモリを挿すと「Z2Term で開きますか？」が出るので、z2term を選びます。これで USB の許可も済みます（出なければ `z2-usb allow`）。
+
+```sh
+z2-disk list                                  # 挿してある USB メモリと、つないでいるもの
+z2-disk write ~/alpine-x86_64.iso             # ISO を丸ごと書いて、読み比べる (Linux などの起動用)
+z2-disk make ~/Win11_Japanese_x64.iso         # Windows のインストール用 ISO から起動用 USB を作る (UEFI)
+z2-disk format exfat --label DATA             # 初期化する (fat32 か exfat)
+```
+
+- **消す前の確認**: 書く・初期化する前に、USB メモリの名前と大きさと中のパーティションを出して `yes` と打たせます。違う機器でないかをここで確かめてください。
+- **Android から外れる**: 使っている間、その USB メモリは Android から外れ、ファイラーからは見えなくなります。終われば戻ります。
+- **道具**: 書き込みと初期化には Linux の OS のパッケージを使います（アプリには入っていません）。Arch なら `pacman -S dosfstools exfatprogs mtools 7zip wimlib`。足りないときは名前を出して止まります。
+- **ISO の種類**: Linux の多くの ISO は `write` で丸ごと書けば起動します。Windows のインストール用の ISO は丸ごと書いても起動しないので `make` を使います（4GB を超える install.wim は分けて入れます）。
+- 自分の道具で扱いたいときは `z2-disk attach` で `/run/z2disk/usb0/` に `disk`（全体）・`p1`… として見せ、終わったら `z2-disk detach` で返します。
+
 ### Windows などの画面を開く（RDP・0.8.459）
 
 VNC と同じ場所に **[RDP]** があります。📜 → **「接続先」** → **✎（編集）** → 「この SSH ホスト経由のサービス」で

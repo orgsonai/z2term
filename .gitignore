@@ -60,6 +60,8 @@ app/src/main/jniLibs/arm64-v8a/libz2glycin.so
 app/src/main/jniLibs/arm64-v8a/libz2usb.so
 # z2-session attach の繋ぐ側（scripts/build-z2root.sh で生成、含めない）
 app/src/main/jniLibs/arm64-v8a/libz2attach.so
+# z2-disk の中身 (z2disk.c を build-z2root.sh が作る)
+app/src/main/jniLibs/arm64-v8a/libz2disk.so
 app/src/main/jniLibs/arm64-v8a/libz2android.so
 # 新エンジンの試作 z2k (scripts/build-z2k.sh が engine/proto/z2k.c から作る)
 app/src/main/jniLibs/arm64-v8a/libz2k.so

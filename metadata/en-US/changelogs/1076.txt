@@ -1,0 +1,4 @@
+1.1.38
+
+- New command z2-disk: write a bootable ISO to a USB drive plugged into the phone, or format it (z2k engine).
+- z2term now appears in the "Open Z2Term?" prompt when a USB drive is plugged in.

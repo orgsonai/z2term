@@ -59,8 +59,8 @@ android {
         applicationId = "com.zerotoship.z2term"
         minSdk = 29  // Android 10
         targetSdk = 35
-        versionCode = 1075
-        versionName = "1.1.37"
+        versionCode = 1076
+        versionName = "1.1.38"
 
         // ランチャー表示名 (build type で上書き可)。debug は別 applicationId で
         // release と共存できるので、名前を分けて見分けられるようにする。
@@ -258,6 +258,7 @@ val buildZ2rootNative = tasks.register<Exec>("buildZ2rootNative") {
     inputs.file(layout.projectDirectory.file("src/main/cpp/z2glycin/z2glycin.c"))
     inputs.file(layout.projectDirectory.file("src/main/cpp/z2usb/z2usb.c"))
     inputs.file(layout.projectDirectory.file("src/main/cpp/z2attach/z2attach.c"))
+    inputs.file(layout.projectDirectory.file("src/main/cpp/z2disk/z2disk.c"))
     inputs.file(layout.projectDirectory.file("src/main/cpp/z2android/z2android.c"))
     inputs.file(script)
     outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2root.so"))
@@ -265,6 +266,7 @@ val buildZ2rootNative = tasks.register<Exec>("buildZ2rootNative") {
     outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2glycin.so"))
     outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2usb.so"))
     outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2attach.so"))
+    outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2disk.so"))
     outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2android.so"))
     // NDK は AGP が解決したもの (= android.ndkVersion) を明示して渡す (1.0.81)。
     // 渡さないとスクリプトは親の ANDROID_NDK_HOME を最優先で拾い、GitHub のランナーでは

@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">Permissões</string>
     <string name="permissions_tab_logs">Notificações e registros</string>
     <string name="permissions_log_missing">Permita o seguinte na aba Permissões: %1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">Pendrive pronto para o z2term. Use z2-disk em uma aba de terminal.</string>
 </resources>

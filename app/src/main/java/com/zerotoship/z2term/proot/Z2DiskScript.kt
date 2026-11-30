@@ -1,0 +1,596 @@
+package com.zerotoship.z2term.proot
+
+/**
+ * `z2-disk` (1.1.38) — スマホに挿した USB メモリに ISO を書く・初期化する・中身を確かめる。
+ *
+ * USB メモリとのやり取りは同梱の `z2disk` (`cpp/z2disk/z2disk.c`) が行い、FUSE で `/run/z2disk/<名前>/` に
+ * disk・p1… として見せる。書き込み・初期化はそこへ Linux の普通の道具 (dd・sfdisk・mkfs.fat・mkfs.exfat・7z・mcopy・
+ * wimlib) を使う。道具は Linux の OS のパッケージで、アプリには同梱しない (ライセンスの追加なし)。
+ * FUSE は z2k が役をするので **z2k エンジンだけ**で使える (z2root では z2disk が nofuse を返し、案内を出す)。
+ * 仕様は docs/ja/DESIGN-SPEC.md の z2-disk の項。
+ *
+ * ⚠ 文言だけを [CliText] で持ち替え、処理は 1 本 (他の言語の訳は proot/lang/ に名前 `disk.*` で置ける)。
+ *   文言はシェルの "..." の中へそのまま入るので、`"`・バッククォート・`\\` を入れないこと。
+ * ⚠ USB の許可の有無は `z2disk allowed` で聞く (`z2-usb list` の「許可済み」は言語で変わるので見ない)。
+ */
+fun z2DiskScript(lang: String): String {
+    val d = '$'
+    val t = CliText(lang)
+    val help = t("disk.help",
+        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or check what is on it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat] [--label NAME] [TARGET]   format it (one partition)\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nTARGET is a number from z2-usb list, a /dev/bus/usb/... path, a connected name (usb0) or file:DISK-IMAGE.\nWith one USB drive it can be left out. Before erasing, it shows the drive's name and size and asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
+        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・中身を確かめる。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat] [--label 名前] [先]   初期化する (パーティション 1 つ)\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n[先] は z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル>。\nUSB メモリが 1 つだけなら省けます。消す操作の前に機器の名前と大きさを出して yes と打たせます (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
+    )
+    val noUsb = t("disk.noUsb",
+        en = "no USB device is plugged in (z2-usb list)",
+        ja = "USB 機器が挿さっていません (z2-usb list)"
+    )
+    val manyUsb = t("disk.manyUsb",
+        en = "${d}c USB devices are plugged in; give a number (z2-disk list)",
+        ja = "USB 機器が ${d}c 個あります。番号を付けてください (z2-disk list)"
+    )
+    val noFile = t("disk.noFile",
+        en = "file not found: ${d}f",
+        ja = "ファイルがありません: ${d}f"
+    )
+    val notAttached = t("disk.notAttached",
+        en = "${d}t is not connected (z2-disk list)",
+        ja = "つないでいるものに ${d}t はありません (z2-disk list)"
+    )
+    val noNumber = t("disk.noNumber",
+        en = "there is no USB device number ${d}t (z2-disk list)",
+        ja = "番号 ${d}t の USB 機器がありません (z2-disk list)"
+    )
+    val askAllow = t("disk.askAllow",
+        en = "Android will ask for permission. Tap Allow",
+        ja = "Android の許可の画面が出ます。「許可」を押してください"
+    )
+    val notAllowed = t("disk.notAllowed",
+        en = "permission was not given",
+        ja = "許可されませんでした"
+    )
+    val inside = t("disk.inside",
+        en = "inside:",
+        ja = "中:"
+    )
+    val cantConfirm = t("disk.cantConfirm",
+        en = "cannot ask for confirmation (not a terminal); add --yes if this is what you want",
+        ja = "確認できません (端末ではありません)。よければ --yes を付けて"
+    )
+    val typeYes = t("disk.typeYes",
+        en = "Everything on it will be erased. Type yes to continue: ",
+        ja = "中身はすべて消えます。よければ yes と打ってください: "
+    )
+    val cancelled = t("disk.cancelled",
+        en = "cancelled",
+        ja = "やめました"
+    )
+    val comparing = t("disk.comparing",
+        en = "Comparing (${d}sz)...",
+        ja = "読み比べています (${d}sz)…"
+    )
+    val same = t("disk.same",
+        en = "identical",
+        ja = "同じです"
+    )
+    val differ = t("disk.differ",
+        en = "some parts differ. Write it again or use another USB drive",
+        ja = "違うところがあります。書き直すか、別の USB メモリを使ってください"
+    )
+    val noIso = t("disk.noIso",
+        en = "ISO not found: ${d}iso",
+        ja = "ISO がありません: ${d}iso"
+    )
+    val tooBig = t("disk.tooBig",
+        en = "the ISO (${d}isz) is larger than the USB drive (${d}dsz)",
+        ja = "ISO (${d}isz) が USB メモリ (${d}dsz) より大きいので書けません"
+    )
+    val windowsIso = t("disk.windowsIso",
+        en = "this is a Windows installation ISO; written as is it will not boot. Use z2-disk make",
+        ja = "これは Windows のインストール用の ISO で、丸ごと書いても起動しません。z2-disk make を使ってください"
+    )
+    val notHybrid = t("disk.notHybrid",
+        en = "this ISO may not boot when written as is (it is not a hybrid ISO). If it does not boot, try z2-disk make",
+        ja = "この ISO はそのまま起動できる形 (hybrid) ではないかもしれません。起動しなければ z2-disk make を試してください"
+    )
+    val writeConfirm = t("disk.writeConfirm",
+        en = "${d}base will be written to this USB drive as a whole:",
+        ja = "${d}base を次の USB メモリに丸ごと書きます:"
+    )
+    val writeFail = t("disk.writeFail",
+        en = "could not write (if it was unplugged, the USB drive is only partly written)",
+        ja = "書けませんでした (途中で抜いたなら、その USB メモリは中途半端な状態です)"
+    )
+    val wrote = t("disk.wrote",
+        en = "Written (${d}sec s)",
+        ja = "書きました (${d}sec 秒)"
+    )
+    val verifyNotify = t("disk.verifyNotify",
+        en = "The comparison found differences",
+        ja = "読み比べで違いが見つかりました"
+    )
+    val writeDone = t("disk.writeDone",
+        en = "${d}base has been written",
+        ja = "${d}base を書き終わりました"
+    )
+    val noTool = t("disk.noTool",
+        en = "${d}1 not found; install the ${d}2 package of your Linux OS",
+        ja = "${d}1 がありません。Linux の OS の ${d}2 のパッケージを入れてください"
+    )
+    val tableFail = t("disk.tableFail",
+        en = "could not write the partition table: ${d}err",
+        ja = "パーティションの表を書けませんでした: ${d}err"
+    )
+    val noPart = t("disk.noPart",
+        en = "the partition does not appear",
+        ja = "パーティションが見えません"
+    )
+    val fsFail = t("disk.fsFail",
+        en = "could not format it as ${d}1",
+        ja = "${d}1 にできませんでした"
+    )
+    val fsBad = t("disk.fsBad",
+        en = "the format must be fat32 or exfat",
+        ja = "形式は fat32 か exfat"
+    )
+    val formatConfirm = t("disk.formatConfirm",
+        en = "This USB drive will be formatted as ${d}FS:",
+        ja = "次の USB メモリを ${d}FS で初期化します:"
+    )
+    val formatted = t("disk.formatted",
+        en = "Formatted (${d}FS${d}lbl)",
+        ja = "初期化しました (${d}FS${d}lbl)"
+    )
+    val eraseConfirm = t("disk.eraseConfirm",
+        en = "The partition table of this USB drive will be erased:",
+        ja = "次の USB メモリのパーティションの表を消します:"
+    )
+    val eraseFail = t("disk.eraseFail",
+        en = "could not erase it",
+        ja = "消せませんでした"
+    )
+    val erased = t("disk.erased",
+        en = "Erased",
+        ja = "消しました"
+    )
+    val noFit = t("disk.noFit",
+        en = "the ISO (${d}isz) does not fit on the USB drive (${d}dsz)",
+        ja = "ISO (${d}isz) が USB メモリ (${d}dsz) より大きいので入りません"
+    )
+    val noSpace = t("disk.noSpace",
+        en = "not enough room to unpack the ISO (${d}tmp has ${d}fsz free; about ${d}isz is needed)",
+        ja = "一時的に ISO を広げる場所が足りません (${d}tmp の空き ${d}fsz・要る ${d}isz ほど)"
+    )
+    val makeConfirm = t("disk.makeConfirm",
+        en = "The files of ${d}base will be copied to make this USB drive bootable (FAT32, UEFI):",
+        ja = "${d}base の中身をコピーして、次の USB メモリを起動用にします (FAT32・UEFI):"
+    )
+    val unpacking = t("disk.unpacking",
+        en = "Unpacking the ISO...",
+        ja = "ISO を広げています…"
+    )
+    val unpackFail = t("disk.unpackFail",
+        en = "could not unpack the ISO",
+        ja = "ISO を広げられませんでした"
+    )
+    val wimNeed = t("disk.wimNeed",
+        en = "install.wim is over 4GB and has to be split; install the wimlib package of your Linux OS",
+        ja = "install.wim が 4GB を超えるので分ける必要があります。Linux の OS の wimlib のパッケージを入れてください"
+    )
+    val splitting = t("disk.splitting",
+        en = "Splitting install.wim into parts under 4GB...",
+        ja = "install.wim を 4GB 未満に分けています…"
+    )
+    val splitFail = t("disk.splitFail",
+        en = "could not split install.wim",
+        ja = "install.wim を分けられませんでした"
+    )
+    val bigFile = t("disk.bigFile",
+        en = "a file over 4GB does not fit on FAT32: ${d}rel",
+        ja = "4GB を超えるファイルがあり FAT32 に入りません: ${d}rel"
+    )
+    val copying = t("disk.copying",
+        en = "Copying...",
+        ja = "コピーしています…"
+    )
+    val copyFail = t("disk.copyFail",
+        en = "could not copy the files",
+        ja = "コピーできませんでした"
+    )
+    val noEfi = t("disk.noEfi",
+        en = "there is no efi/boot, so it may not boot with UEFI",
+        ja = "efi/boot が無いので、UEFI では起動しないかもしれません"
+    )
+    val made = t("disk.made",
+        en = "Done",
+        ja = "できました"
+    )
+    val makeDone = t("disk.makeDone",
+        en = "The bootable USB drive from ${d}base is ready",
+        ja = "${d}base の起動用 USB ができました"
+    )
+    val listUsb = t("disk.listUsb",
+        en = "USB devices plugged in (z2-usb list):",
+        ja = "挿してある USB 機器 (z2-usb list):"
+    )
+    val none = t("disk.none",
+        en = "none",
+        ja = "なし"
+    )
+    val listAttached = t("disk.listAttached",
+        en = "Connected (${d}RUN):",
+        ja = "つないでいるもの (${d}RUN):"
+    )
+    val showing = t("disk.showing",
+        en = "Shown in ${d}D: disk (whole)${d}parts",
+        ja = "${d}D に見せています: disk (全体)${d}parts"
+    )
+    val detachHint = t("disk.detachHint",
+        en = "When done: z2-disk detach ${d}NAME",
+        ja = "終わったら: z2-disk detach ${d}NAME"
+    )
+    val needName = t("disk.needName",
+        en = "give a name (z2-disk list)",
+        ja = "名前を付けてください (z2-disk list)"
+    )
+    val notConnected = t("disk.notConnected",
+        en = "${d}n is not connected",
+        ja = "${d}n はつないでいません"
+    )
+    val detached = t("disk.detached",
+        en = "${d}n disconnected (the USB drive goes back to Android)",
+        ja = "${d}n を外しました (USB メモリは Android に戻ります)"
+    )
+    val needLabel = t("disk.needLabel",
+        en = "--label needs a name",
+        ja = "--label には名前を"
+    )
+    val unknownOpt = t("disk.unknownOpt",
+        en = "unknown option: ${d}1",
+        ja = "知らない指定: ${d}1"
+    )
+    val tooMany = t("disk.tooMany",
+        en = "too many arguments",
+        ja = "引数が多すぎます"
+    )
+    val usage = t("disk.usage",
+        en = "usage: z2-disk ${d}cmd ISO [TARGET] (z2-disk --help)",
+        ja = "使い方: z2-disk ${d}cmd <ISO> [先] (z2-disk --help)"
+    )
+    val unknownCmd = t("disk.unknownCmd",
+        en = "unknown command: ${d}cmd (z2-disk --help)",
+        ja = "知らないコマンド: ${d}cmd (z2-disk --help)"
+    )
+    val eNoFuse = t("disk.eNoFuse",
+        en = "z2-disk works with the z2k engine. Choose z2k in ⚙ › Linux environment › Execution engine, then use it in a new tab",
+        ja = "z2-disk は z2k エンジンで使えます。⚙ › Linux 環境 › 実行エンジン で z2k を選び、新しいタブで使ってください"
+    )
+    val eOpen = t("disk.eOpen",
+        en = "cannot open the USB device (${d}detail)",
+        ja = "USB の機器を開けません (${d}detail)"
+    )
+    val eNotStorage = t("disk.eNotStorage",
+        en = "this USB device is not a USB drive (mass storage, Bulk-Only)",
+        ja = "この USB 機器は USB メモリ (マスストレージ・Bulk-Only) ではありません"
+    )
+    val eClaim = t("disk.eClaim",
+        en = "cannot take the USB drive over from Android (${d}detail)",
+        ja = "Android から USB メモリを外せません (${d}detail)"
+    )
+    val eNoAnswer = t("disk.eNoAnswer",
+        en = "the USB drive does not answer (${d}code)",
+        ja = "USB メモリが答えません (${d}code)"
+    )
+    val eBlock = t("disk.eBlock",
+        en = "the USB drive uses a block size this cannot handle",
+        ja = "USB メモリのブロックの大きさが扱えません"
+    )
+    val eFileSize = t("disk.eFileSize",
+        en = "the size of the file is not a multiple of 512",
+        ja = "ファイルの大きさが 512 の倍数ではありません"
+    )
+    val eMount = t("disk.eMount",
+        en = "cannot show it as files (${d}detail)",
+        ja = "ファイルとして見せられません (${d}detail)"
+    )
+    val header = help.lines().joinToString("\n") { "# $it" }
+    return "#!/bin/sh\n$header\n" + """
+        |case "${d}1" in
+        |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
+        |esac
+        |
+        |RUN=/run/z2disk
+        |BIN=${d}{Z2DISK_BIN:-z2disk}
+        |YES=0; VERIFY=1; LABEL=; FS=fat32
+        |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
+        |have() { command -v "${d}1" >/dev/null 2>&1; }
+        |need() { have "${d}1" || die "${noTool}"; }
+        |gb() { awk -v b="${d}1" 'BEGIN { printf "%.1f GB", b / 1e9 }'; }
+        |fsize() { stat -c %s "${d}1" 2>/dev/null || wc -c < "${d}1"; }
+        |
+        |# z2disk の失敗 (z2disk: 印[: 詳しく]) を利用者の言語の文に
+        |fail_msg() {
+        |  m=${d}{1#z2disk: }; code=${d}{m%%:*}; detail=${d}{m#"${d}code"}; detail=${d}{detail#: }
+        |  case "${d}code" in
+        |    nofuse) echo "${eNoFuse}" ;;
+        |    open) echo "${eOpen}" ;;
+        |    notstorage) echo "${eNotStorage}" ;;
+        |    claim) echo "${eClaim}" ;;
+        |    inquiry|capacity) echo "${eNoAnswer}" ;;
+        |    blocksize) echo "${eBlock}" ;;
+        |    filesize) echo "${eFileSize}" ;;
+        |    mount) echo "${eMount}" ;;
+        |    *) echo "${d}m" ;;
+        |  esac
+        |}
+        |
+        |# z2-usb list の行 (番号  VID:PID  状態  パス  名前) から
+        |usb_lines() { have z2-usb && z2-usb list 2>/dev/null | grep '/dev/bus/usb/'; }
+        |
+        |# 先 → 元 (usb:/dev/bus/usb/… か file:…) か、つないだ名前
+        |resolve() {
+        |  t=${d}1
+        |  if [ -z "${d}t" ]; then
+        |    n=${d}(ls -d "${d}RUN"/*/ 2>/dev/null | wc -l)
+        |    if [ "${d}n" = 1 ]; then t=${d}(basename "${d}(ls -d "${d}RUN"/*/)"); echo "name:${d}t"; return; fi
+        |    c=${d}(usb_lines | wc -l)
+        |    [ "${d}c" = 0 ] && die "${noUsb}"
+        |    [ "${d}c" = 1 ] || die "${manyUsb}"
+        |    t=1
+        |  fi
+        |  case "${d}t" in
+        |    file:*) f=${d}{t#file:}; [ -f "${d}f" ] || die "${noFile}"; echo "file:${d}(cd "${d}(dirname "${d}f")" && pwd)/${d}(basename "${d}f")" ;;
+        |    /dev/bus/usb/*) echo "usb:${d}t" ;;
+        |    *[!0-9]*) [ -f "${d}RUN/${d}t/info" ] || die "${notAttached}"; echo "name:${d}t" ;;
+        |    *) p=${d}(usb_lines | awk -v n="${d}t" '${d}1 == n { for (i = 1; i <= NF; i++) if (${d}i ~ /^\/dev\/bus\/usb\//) print ${d}i }')
+        |       [ -n "${d}p" ] || die "${noNumber}"
+        |       echo "usb:${d}p" ;;
+        |  esac
+        |}
+        |
+        |# 元をもうつないでいるなら、その名前
+        |attached_name() {
+        |  for i in "${d}RUN"/*/info; do
+        |    [ -f "${d}i" ] || continue
+        |    [ "${d}(sed -n 's/^source=//p' "${d}i")" = "${d}1" ] && { basename "${d}(dirname "${d}i")"; return 0; }
+        |  done
+        |  return 1
+        |}
+        |
+        |# USB の許可が無ければ求めて待つ。許可の有無はアプリに直接聞く (z2-usb list の文言は言語で変わる)
+        |# ⚠ sh に局所変数は無い。呼び出し元 (attach) の r・p を壊さないよう、ここの名前は ap・arc にする
+        |ensure_allowed() {
+        |  ap=${d}1
+        |  "${d}BIN" allowed "${d}ap" 2>/dev/null; arc=${d}?
+        |  [ "${d}arc" = 0 ] && return 0
+        |  [ "${d}arc" = 13 ] || return 0
+        |  echo "${askAllow}"
+        |  z2-usb allow "${d}ap" >/dev/null 2>&1
+        |  i=0
+        |  while [ ${d}i -lt 60 ]; do
+        |    "${d}BIN" allowed "${d}ap" 2>/dev/null && return 0
+        |    sleep 1; i=${d}((i + 1))
+        |  done
+        |  die "${notAllowed}"
+        |}
+        |
+        |NAME=; TEMP=0
+        |# 元をつなぐ → NAME (D=/run/z2disk/NAME)。もともとつないでいなければ TEMP=1 (終わったら外す)
+        |attach() {
+        |  r=${d}(resolve "${d}1") || exit 1
+        |  case "${d}r" in
+        |    name:*) NAME=${d}{r#name:} ;;
+        |    *)
+        |      if NAME=${d}(attached_name "${d}r"); then :; else
+        |        case "${d}r" in usb:*) ensure_allowed "${d}{r#usb:}"; pre=usb ;; *) pre=img ;; esac
+        |        i=0; while [ -e "${d}RUN/${d}pre${d}i" ]; do i=${d}((i + 1)); done
+        |        NAME=${d}pre${d}i
+        |        mkdir -p "${d}RUN/${d}NAME" || exit 1
+        |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 2>&1)
+        |        [ "${d}out" = ready ] || { rmdir "${d}RUN/${d}NAME" 2>/dev/null; die "${d}(fail_msg "${d}out")"; }
+        |        TEMP=1
+        |      fi ;;
+        |  esac
+        |  D=${d}RUN/${d}NAME
+        |}
+        |detach_name() {
+        |  n=${d}1
+        |  sync
+        |  umount "${d}RUN/${d}n" 2>/dev/null || umount -l "${d}RUN/${d}n" 2>/dev/null
+        |  rmdir "${d}RUN/${d}n" 2>/dev/null
+        |}
+        |cleanup() { [ "${d}TEMP" = 1 ] && detach_name "${d}NAME"; TEMP=0; }
+        |trap 'cleanup' EXIT
+        |trap 'exit 130' INT TERM HUP
+        |
+        |info() { sed -n "s/^${d}1=//p" "${d}D/info"; }
+        |describe() {
+        |  printf '  %s %s  %s' "${d}(info vendor | sed 's/ *${d}//')" "${d}(info product | sed 's/ *${d}//')" "${d}(gb "${d}(info size)")"
+        |  parts=${d}(sed -n 's/^\(p[0-9]*\)=.*+\(.*\)${d}/\1 \2/p' "${d}D/info")
+        |  if [ -n "${d}parts" ]; then
+        |    printf '  (%s' "${inside}"
+        |    echo "${d}parts" | while read -r p s; do printf ' %s %s' "${d}p" "${d}(gb "${d}s")"; done
+        |    printf ')'
+        |  fi
+        |  echo
+        |}
+        |confirm() {
+        |  echo "${d}1"
+        |  describe
+        |  [ "${d}YES" = 1 ] && return 0
+        |  [ -t 0 ] || die "${cantConfirm}"
+        |  printf '%s' "${typeYes}"
+        |  read -r a
+        |  [ "${d}a" = yes ] || die "${cancelled}"
+        |}
+        |notify() { have z2-notify && z2-notify "z2-disk" "${d}1" >/dev/null 2>&1; }
+        |
+        |# ISO の中を見る: hybrid (そのまま起動できる) / windows / plain
+        |iso_kind() {
+        |  if [ "${d}(dd if="${d}1" bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' ')" = 55aa ]; then echo hybrid; return; fi
+        |  if have 7z && 7z l "${d}1" 2>/dev/null | grep -qiE 'sources[/\\]install\.(wim|esd)|sources[/\\]boot\.wim'; then echo windows; return; fi
+        |  echo plain
+        |}
+        |
+        |copy_progress() {  # ${d}1 = 元・${d}2 = 先
+        |  if dd --help 2>&1 | grep -q status=; then dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
+        |  else dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc; fi
+        |}
+        |
+        |cmd_verify() {  # ${d}1 = ISO (D はつないだ後)
+        |  size=${d}(fsize "${d}1"); sz=${d}(gb "${d}size")
+        |  echo "${comparing}"
+        |  if cmp -n "${d}size" "${d}1" "${d}D/disk"; then echo "✅ ${same}"; return 0; fi
+        |  echo "❌ ${differ}" >&2
+        |  return 1
+        |}
+        |
+        |cmd_write() {
+        |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  attach "${d}2"
+        |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
+        |  [ "${d}size" -le "${d}dsize" ] || die "${tooBig}"
+        |  k=${d}(iso_kind "${d}iso")
+        |  [ "${d}k" = windows ] && die "${windowsIso}"
+        |  [ "${d}k" = plain ] && echo "⚠ ${notHybrid}"
+        |  confirm "${writeConfirm}"
+        |  start=${d}(date +%s)
+        |  copy_progress "${d}iso" "${d}D/disk" || die "${writeFail}"
+        |  sec=${d}(( ${d}(date +%s) - start ))
+        |  echo "${wrote}"
+        |  if [ "${d}VERIFY" = 1 ]; then cmd_verify "${d}iso" || { notify "${verifyNotify}"; exit 1; }; fi
+        |  notify "${writeDone}"
+        |}
+        |
+        |mk_table() {  # ${d}1 = 種類の番号 (c = FAT32 / 7 = exFAT)
+        |  need sfdisk util-linux
+        |  # 前の表 (ISO を書いた後の GPT など) への注意は出さない。失敗したときだけ出す
+        |  err=${d}(printf 'label: dos\n,,%s,*\n' "${d}1" | sfdisk -q --wipe always "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
+        |  i=0; while [ ! -e "${d}D/p1" ] && [ ${d}i -lt 20 ]; do sleep 0.2; i=${d}((i + 1)); done
+        |  [ -e "${d}D/p1" ] || die "${noPart}"
+        |}
+        |mk_fs() {  # ${d}1 = fat32|exfat・${d}2 = 名前
+        |  case "${d}1" in
+        |    fat32) need mkfs.fat dosfstools
+        |           mk_table c
+        |           mkfs.fat -F 32 ${d}{2:+-n "${d}(printf '%s' "${d}2" | tr 'a-z' 'A-Z' | cut -c1-11)"} "${d}D/p1" >/dev/null || die "${fsFail}" ;;
+        |    exfat) need mkfs.exfat exfatprogs
+        |           mk_table 7
+        |           mkfs.exfat ${d}{2:+-L "${d}(printf '%s' "${d}2" | cut -c1-15)"} "${d}D/p1" >/dev/null || die "${fsFail}" ;;
+        |    *) die "${fsBad}" ;;
+        |  esac
+        |}
+        |
+        |cmd_format() {
+        |  attach "${d}1"
+        |  confirm "${formatConfirm}"
+        |  mk_fs "${d}FS" "${d}LABEL"
+        |  sync
+        |  lbl=${d}{LABEL:+ ${d}LABEL}
+        |  echo "${formatted}"
+        |}
+        |
+        |cmd_erase() {
+        |  attach "${d}1"
+        |  confirm "${eraseConfirm}"
+        |  dsize=${d}(info size)
+        |  dd if=/dev/zero of="${d}D/disk" bs=1M count=1 conv=fsync,notrunc status=none || die "${eraseFail}"
+        |  dd if=/dev/zero of="${d}D/disk" bs=1M count=1 seek=${d}(( dsize / 1048576 - 1 )) conv=fsync,notrunc status=none
+        |  echo "${erased}"
+        |}
+        |
+        |# Windows のインストール用 ISO: FAT32 にして中身を写す。4GB を超える install.wim は分ける (UEFI で起動する)
+        |cmd_make() {
+        |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  need 7z 7zip
+        |  need mcopy mtools
+        |  need mkfs.fat dosfstools
+        |  attach "${d}2"
+        |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
+        |  [ "${d}size" -lt "${d}dsize" ] || die "${noFit}"
+        |  tmp=${d}{Z2DISK_TMP:-${d}HOME/.cache/z2disk-make}
+        |  mkdir -p "${d}tmp" || exit 1
+        |  free=${d}(df -Pk "${d}tmp" | awk 'NR == 2 { print ${d}4 * 1024 }'); fsz=${d}(gb "${d}free")
+        |  [ "${d}free" -gt ${d}(( size + 536870912 )) ] || die "${noSpace}"
+        |  label=${d}(7z l "${d}iso" 2>/dev/null | sed -n 's/^Comment = //p;s/^Volume Label = //p' | head -1)
+        |  confirm "${makeConfirm}"
+        |  rm -rf "${d}tmp/iso"; mkdir -p "${d}tmp/iso"
+        |  echo "${unpacking}"
+        |  7z x -y -bd -o"${d}tmp/iso" "${d}iso" >/dev/null || { rm -rf "${d}tmp/iso"; die "${unpackFail}"; }
+        |  for w in "${d}tmp"/iso/sources/install.wim "${d}tmp"/iso/sources/INSTALL.WIM; do
+        |    [ -f "${d}w" ] || continue
+        |    if [ "${d}(fsize "${d}w")" -ge 4294967295 ]; then
+        |      have wimlib-imagex || { rm -rf "${d}tmp/iso"; die "${wimNeed}"; }
+        |      echo "${splitting}"
+        |      wimlib-imagex split "${d}w" "${d}{w%.*}.swm" 3800 >/dev/null || { rm -rf "${d}tmp/iso"; die "${splitFail}"; }
+        |      rm -f "${d}w"
+        |    fi
+        |  done
+        |  big=${d}(find "${d}tmp/iso" -type f -size +4194303k | head -1); rel=${d}{big#${d}tmp/iso/}
+        |  [ -z "${d}big" ] || { rm -rf "${d}tmp/iso"; die "${bigFile}"; }
+        |  mk_fs fat32 "${d}{label:-BOOT}"
+        |  echo "${copying}"
+        |  MTOOLS_SKIP_CHECK=1 mcopy -s -Q -i "${d}D/p1" "${d}tmp"/iso/* ::/ || { rm -rf "${d}tmp/iso"; die "${copyFail}"; }
+        |  rm -rf "${d}tmp/iso"
+        |  sync
+        |  [ -n "${d}(MTOOLS_SKIP_CHECK=1 mdir -b -i "${d}D/p1" ::/efi/boot 2>/dev/null)" ] || echo "⚠ ${noEfi}"
+        |  echo "${made}"
+        |  notify "${makeDone}"
+        |}
+        |
+        |cmd_list() {
+        |  echo "${listUsb}"
+        |  if [ -n "${d}(usb_lines)" ]; then usb_lines | sed 's/^/  /'; else echo "  ${none}"; fi
+        |  any=0
+        |  for i in "${d}RUN"/*/info; do
+        |    [ -f "${d}i" ] || continue
+        |    [ ${d}any = 0 ] && echo "${listAttached}"; any=1
+        |    D=${d}(dirname "${d}i")
+        |    printf '  %-6s' "${d}(basename "${d}D")"; describe
+        |  done
+        |}
+        |
+        |cmd_attach() {
+        |  attach "${d}1"
+        |  TEMP=0
+        |  parts=${d}(ls "${d}D" | grep '^p[0-9]' | sed 's/^/, /' | tr -d '\n')
+        |  echo "${showing}"
+        |  echo "${detachHint}"
+        |}
+        |cmd_detach() {
+        |  n=${d}1
+        |  if [ -z "${d}n" ]; then
+        |    c=${d}(ls -d "${d}RUN"/*/ 2>/dev/null | wc -l)
+        |    [ "${d}c" = 1 ] || die "${needName}"
+        |    n=${d}(basename "${d}(ls -d "${d}RUN"/*/)")
+        |  fi
+        |  [ -d "${d}RUN/${d}n" ] || die "${notConnected}"
+        |  detach_name "${d}n"
+        |  echo "${detached}"
+        |}
+        |
+        |cmd=${d}1; shift
+        |a1=; a2=; na=0
+        |while [ ${d}# -gt 0 ]; do
+        |  case "${d}1" in
+        |    --yes|-y) YES=1 ;;
+        |    --no-verify) VERIFY=0 ;;
+        |    --label) [ ${d}# -ge 2 ] || die "${needLabel}"; LABEL=${d}2; shift ;;
+        |    -*) die "${unknownOpt}" ;;
+        |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
+        |  esac
+        |  shift
+        |done
+        |mkdir -p "${d}RUN" 2>/dev/null
+        |case "${d}cmd" in
+        |  list) cmd_list ;;
+        |  write)  [ -n "${d}a1" ] || die "${usage}"; cmd_write "${d}a1" "${d}a2" ;;
+        |  make)   [ -n "${d}a1" ] || die "${usage}"; cmd_make "${d}a1" "${d}a2" ;;
+        |  verify) [ -n "${d}a1" ] || die "${usage}"; attach "${d}a2"; cmd_verify "${d}a1" ;;
+        |  format) case "${d}a1" in fat32|exfat) FS=${d}a1; a1=${d}a2 ;; esac; cmd_format "${d}a1" ;;
+        |  erase)  cmd_erase "${d}a1" ;;
+        |  attach) cmd_attach "${d}a1" ;;
+        |  detach) cmd_detach "${d}a1" ;;
+        |  *) die "${unknownCmd}" ;;
+        |esac
+    """.trimMargin() + "\n"
+}

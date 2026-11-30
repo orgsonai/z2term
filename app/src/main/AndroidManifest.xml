@@ -508,6 +508,22 @@
             android:exported="false"
             android:enabled="true" />
 
+        <!-- USB メモリを挿したときの「Z2Term で開きますか？」(1.1.38・z2-disk)。選ぶと Android が
+             その機器の USB の許可も出す。お知らせを出して閉じるだけ (Theme.NoDisplay)。 -->
+        <activity
+            android:name=".usb.UsbStorageAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_storage_filter" />
+        </activity>
+
         <!-- z2-usb allow のシステム許可画面から返る明示 PendingIntent だけを受ける。 -->
         <receiver
             android:name=".usb.UsbPermissionReceiver"

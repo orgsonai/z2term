@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">权限</string>
     <string name="permissions_tab_logs">通知与日志</string>
     <string name="permissions_log_missing">请在“权限”选项卡中允许：%1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">U 盘已可在 z2term 中使用。请在终端标签页中使用 z2-disk。</string>
 </resources>

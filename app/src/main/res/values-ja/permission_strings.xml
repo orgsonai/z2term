@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">権限</string>
     <string name="permissions_tab_logs">通知・ログ</string>
     <string name="permissions_log_missing">「権限」タブで許可してください: %1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">USB メモリを z2term で使えるようにしました。端末のタブで z2-disk を使えます。</string>
 </resources>

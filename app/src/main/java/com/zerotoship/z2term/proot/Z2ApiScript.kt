@@ -1297,6 +1297,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-open" to open,
         "z2-vnc" to vnc,
         "z2-vm" to z2VmScript(lang),
+        "z2-disk" to z2DiskScript(lang),
         "z2-view" to view,
         "z2-edit" to edit,
         "z2-file" to file,

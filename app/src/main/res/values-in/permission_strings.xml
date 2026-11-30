@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">Izin</string>
     <string name="permissions_tab_logs">Notifikasi dan log</string>
     <string name="permissions_log_missing">Izinkan yang berikut di tab Izin: %1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">Flashdisk USB siap untuk z2term. Gunakan z2-disk di tab terminal.</string>
 </resources>

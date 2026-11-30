@@ -331,6 +331,34 @@ class ProotLauncher(private val context: Context) {
     }
 
     /**
+     * `z2-disk` の中身 (1.1.38・`cpp/z2disk/z2disk.c`)。USB メモリと自前で話して FUSE でファイルとして見せる。
+     * z2attach と同じ事情で `libz2disk.so` という名前で運び、rootfs 側では [z2diskGuestPath] に置く。
+     */
+    private val z2diskBin: File
+        get() = File(context.applicationInfo.nativeLibraryDir, "libz2disk.so")
+
+    private val z2diskGuestPath = "/usr/local/bin/z2disk"
+
+    /** z2disk を rootfs 内 [z2diskGuestPath] へ配置する。未同梱なら何もしない (`z2-disk` だけが使えない)。 */
+    private fun ensureDiskTool(rootfs: File) {
+        val src = z2diskBin
+        if (!src.exists()) {
+            Log.w(TAG, "libz2disk.so not in nativeLibraryDir — z2-disk unavailable")
+            return
+        }
+        val dst = File(rootfs, z2diskGuestPath.trimStart('/'))
+        dst.parentFile?.mkdirs()
+        val needsCopy = !dst.exists() || dst.length() != src.length() ||
+            dst.lastModified() < src.lastModified()
+        if (needsCopy) {
+            src.copyTo(dst, overwrite = true)
+            dst.setReadable(true, false)
+            dst.setExecutable(true, false)
+            Log.i(TAG, "Provisioned disk tool at ${dst.absolutePath}")
+        }
+    }
+
+    /**
      * z2root エンジン専用 env: 互換シムを `LD_PRELOAD` し、USB broker の入口を渡す。
      *
      * ⚠ **`LD_PRELOAD` を積むのはこの経路だけ**なので、シムが直す不具合
@@ -465,6 +493,7 @@ class ProotLauncher(private val context: Context) {
         ensureGuiRuntimeCompat(rootfs)
         ensureUsbShim(rootfs)
         ensureAttachClient(rootfs)
+        ensureDiskTool(rootfs)
         // 再起動後もコマンド履歴を辿れるよう、shell rc に履歴設定を流し込む。
         ensureShellHistoryConfig(rootfs)
         // マクロ置き場を PATH に入れる設定を rootfs 側にも置く (env だけでは足りない経路がある)。

@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">권한</string>
     <string name="permissions_tab_logs">알림 및 로그</string>
     <string name="permissions_log_missing">권한 탭에서 다음을 허용하세요: %1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">USB 메모리를 z2term에서 쓸 수 있습니다. 터미널 탭에서 z2-disk를 쓰세요.</string>
 </resources>

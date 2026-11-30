@@ -47,4 +47,6 @@
     <string name="permissions_tab_access">Permisos</string>
     <string name="permissions_tab_logs">Notificaciones y registros</string>
     <string name="permissions_log_missing">Autoriza lo siguiente en la pestaña Permisos: %1$s</string>
+    <!-- USB メモリを挿したときに z2term を選んだ後のお知らせ (1.1.38・z2-disk) -->
+    <string name="usb_storage_ready">Memoria USB lista para z2term. Usa z2-disk en una pestaña de terminal.</string>
 </resources>

@@ -768,6 +768,23 @@ class Z2ApiScriptTest {
         assertTrue("z2-vm が画面を z2-vnc で開かない", body.contains("z2-vnc --no-password"))
     }
 
+    /** USB メモリの helper が同梱され、許可を言語に依らず確かめ、z2disk の失敗を言語の文へ置き換えること (1.1.38)。 */
+    @Test
+    fun diskHelperIsBundled() {
+        for (lang in listOf("en", "ja", "de")) {
+            val body = z2ApiScripts(lang)["z2-disk"]
+            assertTrue("z2-disk が同梱されていない ($lang)", body != null)
+            for (sub in listOf("list)", "write)", "make)", "verify)", "format)", "erase)", "attach)", "detach)")) {
+                assertTrue("z2-disk に $sub が無い ($lang)", body!!.contains(sub))
+            }
+            // z2-usb list の「許可済み」は言語で変わるので、許可は z2disk に聞く
+            assertTrue("z2-disk が z2disk allowed で許可を聞かない ($lang)", body!!.contains("\"${'$'}BIN\" allowed"))
+            // z2root では FUSE が無い: z2disk の nofuse を z2k の案内に置き換える
+            assertTrue("z2-disk が nofuse を置き換えない ($lang)", body.contains("nofuse)"))
+            assertTrue("z2-disk の案内に z2k が無い ($lang)", body.contains("z2k"))
+        }
+    }
+
     /**
      * `z2-icon` が**絵をそのまま届ける**こと。
      *

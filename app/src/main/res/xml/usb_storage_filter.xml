@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB メモリ (マスストレージ・class 8) を挿したとき「Z2Term で開きますか？」に出す (1.1.38・z2-disk)。
+     Android は機器そのものか、どれかのインターフェースの class が合えば候補にする。 -->
+<resources>
+    <usb-device class="8" />
+</resources>
