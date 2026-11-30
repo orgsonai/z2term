@@ -121,7 +121,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 
 为本项目编写的所有内容——包括应用（`app/src/main/java/**`）、原生代码（包括执行引擎 `app/src/main/cpp/**` 以及 z2k 引擎的 `engine/**`），还有本仓库中的脚本和文档——均根据 **GPL-3.0-only** 许可证授权。
 版权所有 (c) 2026 Zero to Ship。对应源码 (GPL v3 §6)：<https://github.com/orgsonai/z2term>（全文见根目录 `LICENSE`）。
-捆绑的第三方声明可从 设置 → OSS 许可证 中获取（许可证全文放置在 `assets/licenses/` 中）
+捆绑的第三方声明可从 设置 → OSS 许可证 中获取。
 
 ## 内置开源软件及对应源码
 
