@@ -95,6 +95,27 @@ Android のターミナルで、いちばん多くのパッケージと実績が
 
 どちらも GPL-3.0 で、どちらも利用状況を集めません。
 
+## 実行エンジンの速さ: z2k と proot
+
+Z2Term の既定の実行エンジン z2k は、ptrace で外から見張る代わりに、プログラム自身の中で seccomp の SIGSYS を受けて処理します。同じ端末・同じ rootfs で proot と比べた結果です（時間は小さいほど速い）。
+
+| 測ったもの | z2k | proot | z2k ÷ proot |
+|---|---|---|---|
+| `getcwd` 1 回 | 5.2 µs | 61.2 µs | 0.08 倍 |
+| ファイルを開いて閉じる 1 回 | 22.1 µs | 103.4 µs | 0.21 倍 |
+| スレッドを作って待つ 1 回 | 335 µs | 740 µs | 0.45 倍 |
+| futex 1 往復 | 5.6 µs | 19.1 µs | 0.29 倍 |
+| Python でディレクトリをたどる | 2142 ms | 5914 ms | 0.36 倍 |
+| `find /usr` | 508 ms | 2289 ms | 0.22 倍 |
+| `git status` | 243 ms | 594 ms | 0.41 倍 |
+| `pacman -Qi` | 323 ms | 663 ms | 0.49 倍 |
+| プロセスを 300 個起動する | 3500 ms | 3565 ms | 0.98 倍 |
+| fork して終わりを待つ 1 回 | 2.10 ms | 1.80 ms | 1.17 倍 |
+
+- fork だけは z2k が少し遅い（名前空間などの後始末のため）。プロセスの起動はほぼ同じ
+- 条件: 2026-11-28・Android 16（カーネル 6.12・aarch64・4KB ページ）・Z2Term 1.0.337・proot 5.1.107（Termux の配布物）。3 つとも同じ Arch Linux ARM の rootfs と同じバインドで、アプリのプロセスとして起動。z2root → z2k → proot を交互に 3 往復し、中央値をとった。proot は測るためだけの版で同梱した（配布していない）
+- 測定プログラム: `engine/bench/`（`run.sh` で同じ測り方ができる）
+
 ## ダウンロードと更新
 
 - **GitHub Releases**: <https://github.com/orgsonai/z2term/releases/latest> から `z2term-<版数>.apk` を落としてタップします（「提供元不明のアプリ」の許可が要ります）。Google Play では配布していません。
@@ -172,5 +193,5 @@ Z2_SSHD_LAN=1 sshd  # env でも可
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - 参考実装
-- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2root。z2k は ⚙設定 › Linux環境 › 実行エンジン で選べる)
+- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2k。z2root は ⚙設定 › Linux環境 › 実行エンジン で選べる)
 - [Alpine Linux](https://alpinelinux.org/) - メインディストロ

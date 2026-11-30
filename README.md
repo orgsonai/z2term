@@ -95,6 +95,27 @@ If you want the largest package repository and the most battle-tested tooling on
 
 Both are GPL-3.0 and neither collects telemetry.
 
+## Execution engine speed: z2k and proot
+
+z2k, Z2Term's default execution engine, does not watch programs from outside with ptrace. It handles seccomp's SIGSYS inside the program itself. Here it is against proot on the same phone and the same rootfs (lower is faster).
+
+| Measured | z2k | proot | z2k ÷ proot |
+|---|---|---|---|
+| One `getcwd` | 5.2 µs | 61.2 µs | 0.08× |
+| Open and close a file once | 22.1 µs | 103.4 µs | 0.21× |
+| Create and join a thread once | 335 µs | 740 µs | 0.45× |
+| One futex round trip | 5.6 µs | 19.1 µs | 0.29× |
+| Walk directories in Python | 2142 ms | 5914 ms | 0.36× |
+| `find /usr` | 508 ms | 2289 ms | 0.22× |
+| `git status` | 243 ms | 594 ms | 0.41× |
+| `pacman -Qi` | 323 ms | 663 ms | 0.49× |
+| Start 300 processes | 3500 ms | 3565 ms | 0.98× |
+| Fork and wait once | 2.10 ms | 1.80 ms | 1.17× |
+
+- Only fork is slightly slower on z2k (it cleans up namespaces and similar state). Starting processes is about the same
+- Conditions: 2026-11-28, Android 16 (kernel 6.12, aarch64, 4 KB pages), Z2Term 1.0.337, proot 5.1.107 (the build Termux distributes). All three used the same Arch Linux ARM rootfs and the same binds, started as the app's process. z2root → z2k → proot were run alternately three rounds and the medians taken. proot was bundled in a build made only for measuring (not distributed)
+- Benchmark program: `engine/bench/` (`run.sh` reproduces the same measurement)
+
 ## Download and updates
 
 - **GitHub Releases**: download `z2term-<version>.apk` from <https://github.com/orgsonai/z2term/releases/latest> and tap it (allow "Install unknown apps"). Not distributed on Google Play.
@@ -172,5 +193,5 @@ Z2_SSHD_LAN=1 sshd  # also works via env
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - reference implementation
-- z2k / z2root — source-built userspace Linux engines included in this repository (z2root by default; z2k can be chosen in ⚙ Settings › Linux › Execution engine)
+- z2k / z2root — source-built userspace Linux engines included in this repository (z2k by default; z2root can be chosen in ⚙ Settings › Linux › Execution engine)
 - [Alpine Linux](https://alpinelinux.org/) - main distro
