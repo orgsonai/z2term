@@ -1,6 +1,6 @@
 # Z2Term — Zero 2 Terminal
 
-**English** ・ [日本語](README.ja.md) ・ **简体中文**
+[English](README.md) ・ [日本語](README.ja.md) ・ **简体中文**
 
 [![Release](https://img.shields.io/github/v/release/orgsonai/z2term?include_prereleases&label=release)](https://github.com/orgsonai/z2term/releases/latest)
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
@@ -31,8 +31,10 @@ z2term
 │   ├── 快捷开关、小组件 . 从快捷设置和主屏幕运行宏
 │   └── 图标 ............. 绘制你自己的通知和快捷开关图标
 └── 日语输入
-     ├── 假名-汉字 ........ 带有预测和学习功能的转换
-     └── 系统键盘 ......... 在所有应用中使用相同的键盘
+    ├── 假名-汉字 ........ 带有预测和学习功能的转换
+    └── 系统键盘 ......... 在所有应用中使用相同的键盘
+
+底层的一切：z2-* 命令，上面的每一项都能用一行 shell 完成
 ```
 
 
@@ -81,7 +83,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 
 ## 与 Termux 的对比
 
-如果你想要最大的软件仓库和 Android 上最久经考验的工具，Termux 是正确的选择。Z2Term 的目标不同：一个作为操作手机方式的终端，全在一个 APK 中。
+如果你想要最大的软件仓库和 Android 上最久经考验的工具，Termux 是正确的选择。Z2Term 的目标不同：**一个作为操作手机方式的终端，全在一个 APK 中。**
 
 | 功能对比 | Z2Term | Termux + 附加组件 |
 |---|---|---|
@@ -99,13 +101,13 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 - **GitHub Releases**：从 <https://github.com/orgsonai/z2term/releases/latest> 下载 `z2term-<version>.apk` 并点击安装（允许“安装未知应用”）。不在 Google Play 上分发。
 - **F-Droid**：<https://f-droid.org/packages/com.zerotoship.z2term/>。F-Droid 从源码构建并使用自己的密钥签名。⚠ 签名与 GitHub APK 不同，因此不能相互覆盖安装（切换前需先卸载；这也会移除 Linux 环境）。
 
-首次启动时，在 设置 › Linux 环境 中选择一个发行版(从官方源获取并通过 SHA-256 验证), 应用更新永远不会再次下载它。
+首次启动时，在 设置 › Linux 环境 中选择一个发行版(从官方源获取并通过 SHA-256 验证)，应用更新永远不会再次下载它。
 
 要更新，请选择适合的方式：
 
 - **在应用内**：设置 → 应用信息 → 检查更新。仅当您点击按钮时才会询问 GitHub。从终端运行：`z2-update`。
 - **F-Droid**：如果您是从 F-Droid 安装的，请在那里更新。
-- **自动更新**：将 <https://github.com/orgsonai/z2term> 添加到 [Obtainium](https://github.com/ImranR98/Obtainium) 以一键安装新版本。
+- **自动更新**：将 `https://github.com/orgsonai/z2term` 添加到 [Obtainium](https://github.com/ImranR98/Obtainium) 以一键安装新版本。
 
 ## 文档
 
