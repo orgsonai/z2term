@@ -194,6 +194,9 @@ static long ns_rmtree(long dfd, int depth) {  // dfd の中身を消す (32 段�
             off += reclen;
             if (streq(dn, ".") || streq(dn, "..")) continue;
             if (type == 4 /* DT_DIR */ && depth < 32) {
+                // 書き込み禁止のフォルダ (コンテナのイメージを展開した dr-xr-xr-x など) は中身を消せない。消すので先に開ける
+                // (1.1.37。それまでは消せずに残り、名前空間のフォルダが片付かないまま溜まっていた)
+                z2_raw_svc(SYS_fchmodat, dfd, (long)dn, 0700, 0, 0, 0);
                 long sub = z2_raw_svc(SYS_openat, dfd, (long)dn, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
                 if (sub >= 0) { ns_rmtree(sub, depth + 1); z2_raw_svc(SYS_close, sub, 0, 0, 0, 0, 0); }
                 z2_raw_svc(SYS_unlinkat, dfd, (long)dn, 0x200 /* AT_REMOVEDIR */, 0, 0, 0);

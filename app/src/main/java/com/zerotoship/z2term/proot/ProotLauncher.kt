@@ -884,6 +884,15 @@ class ProotLauncher(private val context: Context) {
         var kept = 0
         runCatching {
             java.nio.file.Files.walkFileTree(run, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                // 書き込み禁止のフォルダ (コンテナのイメージを展開した dr-xr-xr-x など) は中身を消せない。消すので先に開ける
+                // (1.1.37。それまでは消せないまま残り、起動し直すたびに数万個をたどってプロンプトが出るまで遅かった)
+                override fun preVisitDirectory(dir: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                    runCatching {
+                        val f = dir.toFile()
+                        if (!f.canWrite() || !f.canExecute()) { f.setReadable(true, true); f.setWritable(true, true); f.setExecutable(true, true) }
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
                 override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
                     if (runCatching { java.nio.file.Files.delete(file) }.isSuccess) removed++ else kept++
                     return java.nio.file.FileVisitResult.CONTINUE
