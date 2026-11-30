@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.36 (versionCode 1074)**: The menu that opens when you long-press a tab and let go now has "Copy tab id". It shows the tab's number and id as `z2-session` uses them, and tapping it copies the id. The number changes as tabs open and close, so use the id when closing a tab from a script
+
 **1.1.35 (versionCode 1073)**: Fixed runc containers under Podman on Alpine failing to start with “re-opening handle to …/sys/fs/cgroup: permission denied”. Also fixed Podman's default network on Alpine failing with “Extension MARK revision 0 not supported” (iptables targets such as `-j MARK` now work)
 
 **1.1.34 (versionCode 1072)**: New command `z2-vm` runs a virtual machine on the phone. It boots an OS from an ISO file and opens its screen in a z2term tab (`z2-vm new <name> --iso <ISO>`, then `z2-vm start <name>`). QEMU comes from the Linux OS packages. On devices where `/dev/kvm` can be used, aarch64 systems run fast with KVM; otherwise they run in slow CPU emulation

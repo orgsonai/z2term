@@ -72,4 +72,7 @@
     <string name="pane_log_record">Protokoll dieses Tabs aufzeichnen</string>
     <string name="pane_log_pause">Protokoll dieses Tabs pausieren</string>
     <string name="log_not_created_yet">Noch keine Datei: Sie wird beim ersten Schreiben angelegt.</string>
+    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
+    <string name="tab_id_copy">Tab-ID kopieren</string>
+    <string name="tab_id_line">Nr. %1$d · ID %2$s</string>
 </resources>

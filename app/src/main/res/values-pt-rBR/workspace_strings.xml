@@ -72,4 +72,7 @@
     <string name="pane_log_record">Gravar o log desta aba</string>
     <string name="pane_log_pause">Pausar o log desta aba</string>
     <string name="log_not_created_yet">Ainda não há arquivo: ele é criado quando algo é escrito pela primeira vez.</string>
+    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
+    <string name="tab_id_copy">Copiar o id da aba</string>
+    <string name="tab_id_line">Nº %1$d · id %2$s</string>
 </resources>

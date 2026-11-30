@@ -72,4 +72,7 @@
     <string name="pane_log_record">Rekam log tab ini</string>
     <string name="pane_log_pause">Jeda log tab ini</string>
     <string name="log_not_created_yet">Belum ada berkas: dibuat saat ada isi pertama yang ditulis.</string>
+    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
+    <string name="tab_id_copy">Salin id tab</string>
+    <string name="tab_id_line">No. %1$d · id %2$s</string>
 </resources>

@@ -72,4 +72,7 @@
     <string name="pane_log_record">記錄此分頁的日誌</string>
     <string name="pane_log_pause">暫停此分頁的日誌</string>
     <string name="log_not_created_yet">尚無檔案：第一次寫入內容時才會建立。</string>
+    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
+    <string name="tab_id_copy">複製分頁 id</string>
+    <string name="tab_id_line">編號 %1$d · id %2$s</string>
 </resources>
