@@ -72,7 +72,4 @@
     <string name="pane_log_record">Grabar el registro de esta pestaña</string>
     <string name="pane_log_pause">Pausar el registro de esta pestaña</string>
     <string name="log_not_created_yet">Aún no hay archivo: se crea cuando se escribe algo por primera vez.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Copiar el id de la pestaña</string>
-    <string name="tab_id_line">N.º %1$d · id %2$s</string>
 </resources>

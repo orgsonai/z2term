@@ -72,7 +72,4 @@
     <string name="pane_log_record">Record a log of this tab</string>
     <string name="pane_log_pause">Pause this tab\'s log</string>
     <string name="log_not_created_yet">No file yet: it is created when something is first written.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Copy tab id</string>
-    <string name="tab_id_line">No. %1$d · id %2$s</string>
 </resources>

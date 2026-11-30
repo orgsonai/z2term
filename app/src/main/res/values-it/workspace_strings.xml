@@ -72,7 +72,4 @@
     <string name="pane_log_record">Registra il log di questa scheda</string>
     <string name="pane_log_pause">Metti in pausa il log di questa scheda</string>
     <string name="log_not_created_yet">Ancora nessun file: viene creato alla prima scrittura.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Copia l’id della scheda</string>
-    <string name="tab_id_line">N. %1$d · id %2$s</string>
 </resources>

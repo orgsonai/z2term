@@ -72,7 +72,4 @@
     <string name="pane_log_record">记录此标签页的日志</string>
     <string name="pane_log_pause">暂停此标签页的日志</string>
     <string name="log_not_created_yet">尚无文件：首次写入内容时才会创建。</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">复制标签页 id</string>
-    <string name="tab_id_line">编号 %1$d · id %2$s</string>
 </resources>

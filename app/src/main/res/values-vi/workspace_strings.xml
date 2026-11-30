@@ -72,7 +72,4 @@
     <string name="pane_log_record">Ghi nhật ký thẻ này</string>
     <string name="pane_log_pause">Tạm dừng nhật ký thẻ này</string>
     <string name="log_not_created_yet">Chưa có tệp: tệp được tạo khi lần đầu có nội dung ghi vào.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Sao chép id của thẻ</string>
-    <string name="tab_id_line">Số %1$d · id %2$s</string>
 </resources>

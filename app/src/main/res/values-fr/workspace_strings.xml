@@ -72,7 +72,4 @@
     <string name="pane_log_record">Enregistrer le journal de cet onglet</string>
     <string name="pane_log_pause">Mettre en pause le journal de cet onglet</string>
     <string name="log_not_created_yet">Pas encore de fichier : il est créé à la première écriture.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Copier l’id de l’onglet</string>
-    <string name="tab_id_line">N° %1$d · id %2$s</string>
 </resources>

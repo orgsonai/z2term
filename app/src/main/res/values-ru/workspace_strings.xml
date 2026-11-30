@@ -72,7 +72,4 @@
     <string name="pane_log_record">Записывать журнал этой вкладки</string>
     <string name="pane_log_pause">Приостановить журнал этой вкладки</string>
     <string name="log_not_created_yet">Файла пока нет: он создаётся при первой записи.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">Скопировать id вкладки</string>
-    <string name="tab_id_line">№ %1$d · id %2$s</string>
 </resources>

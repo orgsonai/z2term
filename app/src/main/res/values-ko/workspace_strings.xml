@@ -72,7 +72,4 @@
     <string name="pane_log_record">이 탭의 로그 기록</string>
     <string name="pane_log_pause">이 탭의 로그 일시정지</string>
     <string name="log_not_created_yet">아직 파일이 없습니다. 처음 쓸 내용이 생길 때 만듭니다.</string>
-    <!-- タブの長押し: z2-session に渡す番号と id (1.1.36) -->
-    <string name="tab_id_copy">탭 id 복사</string>
-    <string name="tab_id_line">번호 %1$d · id %2$s</string>
 </resources>

@@ -105,36 +105,6 @@ internal fun middleEllipsis(name: String, max: Int): String {
 @Composable internal fun TabMenu(session: AppSession, onDone: () -> Unit) {
     MenuItem(R.string.group_rename_tab) { onDone(); GroupUiState.dialog = GroupDialog.RenameTab(session.id) }
     NoWrapMenuItem(session, onDone)
-    TabIdMenuItem(session, onDone)
-}
-
-/**
- * Shows the tab's number and id, the two forms `z2-session` takes, and copies the id when tapped (1.1.36).
- * ⚠ The number is the position and shifts as tabs open and close; the id never changes. A script that
- * closed "tab 2" once closed the tab it was running in, so the id is what to hand to `z2-session close`.
- */
-@Composable private fun TabIdMenuItem(session: AppSession, onDone: () -> Unit) {
-    val context = LocalContext.current
-    val sessions by SessionManager.sessions.collectAsState()
-    val number = sessions.indexOfFirst { it.id == session.id } + 1
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(stringResource(R.string.tab_id_copy))
-                Text(
-                    stringResource(R.string.tab_id_line, number, session.id),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = LocalContentColor.current.copy(alpha = 0.7f),
-                )
-            }
-        },
-        onClick = {
-            onDone()
-            context.getSystemService(android.content.ClipboardManager::class.java)
-                ?.setPrimaryClip(android.content.ClipData.newPlainText("z2term", session.id))
-        },
-    )
 }
 
 /** Temporarily switches line wrapping for this terminal tab. The entry names the state it switches to. */
@@ -154,7 +124,6 @@ internal fun middleEllipsis(name: String, max: Int): String {
         if (session.isBusy) GroupUiState.dialog = GroupDialog.CloseTab(session.id) else Workspace.closeTab(session.id)
     }
     MenuItem(R.string.group_edit) { onDone(); Workspace.editorOpen = true }
-    TabIdMenuItem(session, onDone)
 }
 
 /** Menu of a group entry in the tab bar: rename and ungroup only (1.0.162; the direction is chosen in the editor). */
