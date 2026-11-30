@@ -14,12 +14,24 @@ fun z2VmScript(lang: String): String {
     val d = '$'
     val t = CliText(lang)
     val help = t("vm.help",
-        en = "Run a virtual machine on the phone (QEMU). Its screen opens in a z2-vnc tab.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios]\nz2-vm start NAME [--no-iso] [--no-screen]   start it and open its screen (says whether KVM or slow emulation is used)\nz2-vm stop NAME [--force]                   press its power button (--force cuts the power at once)\nz2-vm list                                  virtual machines and whether they are running\nz2-vm console NAME                          connect to its serial console (Ctrl+] to leave)\nz2-vm screen NAME                           open its screen again\nz2-vm check                                 whether this device can use KVM\nFiles live in ~/vms/NAME/ (vm.conf, disk.qcow2, UEFI variables, serial.log).\nKVM speeds up only aarch64 guests (the same CPU type as the phone); x86_64 always uses slow emulation.\nQEMU comes from the Linux OS packages (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).",
-        ja = "スマホの中で仮想マシンを動かす (QEMU)。画面は z2-vnc のタブで開きます。\nz2-vm new <名前> [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios]\nz2-vm start <名前> [--no-iso] [--no-screen]   起動して画面を開く (KVM か、CPU を真似る遅い方式かを 1 行で出す)\nz2-vm stop <名前> [--force]                   電源ボタンを押して止める (--force はすぐ切る)\nz2-vm list                                    作った仮想マシンと動いているか\nz2-vm console <名前>                          シリアルのコンソールにつなぐ (Ctrl+] で抜ける)\nz2-vm screen <名前>                           画面をもう一度開く\nz2-vm check                                   この端末で KVM が使えるか\n置き場は ~/vms/<名前>/ (vm.conf・disk.qcow2・UEFI の変数・serial.log)。\nKVM で速くなるのはスマホと同じ ARM 版 (aarch64) の OS だけです。x86_64 はいつも遅い方式です。\nQEMU は Linux の OS のパッケージを使います (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64)。"
+        en = "Run a virtual machine on the phone (QEMU). Its screen opens in a z2-vnc tab.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   start it and open its screen (says whether KVM or slow emulation is used)\nz2-vm stop NAME [--force]                   press its power button (--force cuts the power at once)\nz2-vm list                                  virtual machines and whether they are running\nz2-vm console NAME                          connect to its serial console (Ctrl+] to leave)\nz2-vm screen NAME                           open its screen again\nz2-vm check                                 whether this device can use KVM\nFiles live in ~/vms/NAME/ (vm.conf, disk.qcow2, UEFI variables, serial.log).\nKVM speeds up only aarch64 guests (the same CPU type as the phone); x86_64 always uses slow emulation.\nQEMU comes from the Linux OS packages (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] makes a USB drive plugged into the phone the VM's disk, to install an OS onto it (z2-disk, z2k engine). Afterwards z2-vm start NAME --no-iso boots from it.",
+        ja = "スマホの中で仮想マシンを動かす (QEMU)。画面は z2-vnc のタブで開きます。\nz2-vm new <名前> [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [番号]]\nz2-vm start <名前> [--no-iso] [--no-screen]   起動して画面を開く (KVM か、CPU を真似る遅い方式かを 1 行で出す)\nz2-vm stop <名前> [--force]                   電源ボタンを押して止める (--force はすぐ切る)\nz2-vm list                                    作った仮想マシンと動いているか\nz2-vm console <名前>                          シリアルのコンソールにつなぐ (Ctrl+] で抜ける)\nz2-vm screen <名前>                           画面をもう一度開く\nz2-vm check                                   この端末で KVM が使えるか\n置き場は ~/vms/<名前>/ (vm.conf・disk.qcow2・UEFI の変数・serial.log)。\nKVM で速くなるのはスマホと同じ ARM 版 (aarch64) の OS だけです。x86_64 はいつも遅い方式です。\nQEMU は Linux の OS のパッケージを使います (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64)。\n--target-usb [番号] は、スマホに挿した USB メモリを仮想マシンのディスクにします (OS を入れる用。z2-disk・z2k エンジン)。入れた後は z2-vm start <名前> --no-iso でそこから起動します。"
     )
     val badName = t("vm.badName",
         en = "names use up to 40 letters, digits, . _ - and cannot start with .: ${d}1",
         ja = "名前は英数字と . _ - だけで 40 文字まで (先頭に . は使えません): ${d}1"
+    )
+    val usbAttached = t("vm.usbAttached",
+        en = "The USB drive is the virtual machine's disk: ${d}upath (z2-vm stop gives it back to Android)",
+        ja = "USB メモリを仮想マシンのディスクにしました: ${d}upath (z2-vm stop で Android に返します)"
+    )
+    val usbFail = t("vm.usbFail",
+        en = "could not connect the USB drive (z2-disk attach)",
+        ja = "USB メモリをつなげませんでした (z2-disk attach)"
+    )
+    val usbBack = t("vm.usbBack",
+        en = "The USB drive went back to Android",
+        ja = "USB メモリを Android に返しました"
     )
     val noVm = t("vm.noVm",
         en = "there is no virtual machine named ${d}1 (z2-vm list)",
@@ -247,7 +259,7 @@ fun z2VmScript(lang: String): String {
         |vm_dir() { valid_name "${d}1"; d=${d}VMS/${d}1; [ -f "${d}d/vm.conf" ] || die "${noVm}"; }
         |# ⚠ UNIX ソケットのパスは 108 バイトまで。~/vms の下だと HOME が長いと QEMU が断るので、短い /tmp に置く
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; . "${d}d/vm.conf"
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; . "${d}d/vm.conf"
         |  run=/tmp/z2vm.${d}(id -u); mkdir -p "${d}run" && chmod 700 "${d}run" || exit 1
         |  mon=${d}run/${d}NAME.mon; ser=${d}run/${d}NAME.ser
         |}
@@ -297,18 +309,20 @@ fun z2VmScript(lang: String): String {
         |cmd_new() {
         |  name=${d}1; shift; valid_name "${d}name"
         |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
-        |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi
+        |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; diskset=0
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
         |      --iso|--disk|--mem|--cpus|--arch) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
         |      --iso) ISO=${d}2; shift 2 ;;
-        |      --disk) DISK=${d}2; shift 2 ;;
+        |      --disk) DISK=${d}2; diskset=1; shift 2 ;;
         |      --mem) MEM=${d}2; shift 2 ;;
         |      --cpus) CPUS=${d}2; shift 2 ;;
         |      --arch) ARCH=${d}2; shift 2 ;;
         |      --bios) FIRMWARE=bios; shift ;;
+        |      --target-usb) USB=auto; shift
+        |        case "${d}{1:-}" in [0-9]*|/dev/bus/usb/*) USB=${d}1; shift ;; esac ;;
         |      *) die "${unknownOpt}" ;;
         |    esac
         |  done
@@ -329,7 +343,10 @@ fun z2VmScript(lang: String): String {
         |  [ "${d}ARCH" = aarch64 ] && [ "${d}FIRMWARE" = bios ] && die "${biosArm}"
         |  [ "${d}(to_mb "${d}MEM")" -gt 0 ] || die "${memBad}"
         |  case "${d}CPUS" in ''|*[!0-9]*) die "${cpusBad}" ;; esac
-        |  case "${d}ISO${d}DISK" in *"'"*) die "${unknownOpt}" ;; esac
+        |  case "${d}ISO${d}DISK${d}USB" in *"'"*) die "${unknownOpt}" ;; esac
+        |  # USB メモリへ入れるときは内蔵のディスクを作らない (インストーラが間違えてそちらへ入れないように)
+        |  [ -n "${d}USB" ] && [ ${d}diskset = 0 ] && DISK=none
+        |  [ -n "${d}USB" ] && need z2-disk
         |  need qemu-img
         |  mkdir -p "${d}d" || exit 1
         |  if [ "${d}DISK" != none ]; then
@@ -348,6 +365,7 @@ fun z2VmScript(lang: String): String {
         |    echo "ISO='${d}ISO'"
         |    echo "DISK='${d}DISK'"
         |    echo "FIRMWARE=${d}FIRMWARE"
+        |    echo "USB='${d}USB'"
         |  } > "${d}d/vm.conf"
         |  echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
         |  echo "${startHint}"
@@ -365,6 +383,29 @@ fun z2VmScript(lang: String): String {
         |  port=${d}(cat "${d}d/vnc.port" 2>/dev/null) || die "${noPort}"
         |  if have z2-vnc; then z2-vnc --no-password "127.0.0.1:${d}port" >/dev/null 2>&1 || echo "${screen}: VNC 127.0.0.1:${d}port"
         |  else echo "${screen}: VNC 127.0.0.1:${d}port"; fi
+        |}
+        |
+        |# --target-usb: z2-disk で USB メモリをつなぎ、そのディスク (/run/z2disk/<名前>/disk) を upath に。
+        |# つないだ名前は d/usb.attached に覚え、z2-vm stop で返す
+        |usb_attach() {
+        |  before=${d}(ls -d /run/z2disk/*/ 2>/dev/null)
+        |  if [ "${d}USB" = auto ]; then z2-disk attach >/dev/null || die "${usbFail}"
+        |  else z2-disk attach "${d}USB" >/dev/null || die "${usbFail}"; fi
+        |  upath=
+        |  for x in /run/z2disk/*/; do
+        |    [ -f "${d}x/disk" ] || continue
+        |    case "${d}before" in *"${d}x"*) ;; *) upath=${d}{x%/} ;; esac
+        |  done
+        |  if [ -z "${d}upath" ] && [ "${d}(ls -d /run/z2disk/*/ 2>/dev/null | wc -l)" = 1 ]; then upath=${d}(ls -d /run/z2disk/*/); upath=${d}{upath%/}; fi
+        |  [ -n "${d}upath" ] && [ -f "${d}upath/disk" ] || die "${usbFail}"
+        |  echo "${d}upath" > "${d}d/usb.attached"
+        |  echo "${usbAttached}"
+        |}
+        |usb_detach() {
+        |  [ -f "${d}d/usb.attached" ] || return 0
+        |  have z2-disk && z2-disk detach "${d}(basename "${d}(cat "${d}d/usb.attached")")" >/dev/null 2>&1
+        |  rm -f "${d}d/usb.attached"
+        |  echo "${usbBack}"
         |}
         |
         |cmd_start() {
@@ -411,6 +452,14 @@ fun z2VmScript(lang: String): String {
         |    set -- "${d}@" -drive "if=pflash,format=raw,readonly=on,file=${d}CODE" -drive "if=pflash,format=raw,file=${d}d/uefi-vars.fd"
         |  fi
         |  [ -f "${d}d/disk.qcow2" ] && set -- "${d}@" -drive "if=none,id=hd,file=${d}d/disk.qcow2,format=qcow2,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=0
+        |  # USB メモリは x86_64 では SATA、aarch64 (virt に SATA が無い) では USB のディスクとして見せる。起動の順は ISO の後
+        |  if [ -n "${d}USB" ]; then
+        |    usb_attach
+        |    case "${d}ARCH" in
+        |      x86_64) set -- "${d}@" -drive "if=none,id=usb,format=raw,file=${d}upath/disk" -device ide-hd,bus=ide.0,drive=usb,bootindex=2 ;;
+        |      aarch64) set -- "${d}@" -drive "if=none,id=usb,format=raw,file=${d}upath/disk" -device usb-storage,drive=usb,bootindex=2 ;;
+        |    esac
+        |  fi
         |  if [ ${d}useiso = 1 ] && [ -n "${d}ISO" ]; then
         |    [ -f "${d}ISO" ] || die "${isoMissing}"
         |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}ISO" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
@@ -424,9 +473,10 @@ fun z2VmScript(lang: String): String {
         |    if err=${d}("${d}q" "${d}@" -vnc "127.0.0.1:${d}n" 2>&1); then break; fi
         |    case "${d}err" in *"in use"*|*"Address already"*) n=${d}((n + 1)); continue ;; esac
         |    [ -n "${d}err" ] && echo "${d}err" >&2
+        |    usb_detach
         |    die "${startFail}"
         |  done
-        |  [ ${d}n -lt 60 ] || die "${noDisplay}"
+        |  [ ${d}n -lt 60 ] || { usb_detach; die "${noDisplay}"; }
         |  port=${d}((5900 + n))
         |  echo "${d}port" > "${d}d/vnc.port"
         |  echo "${started}: ${d}how"
@@ -438,7 +488,7 @@ fun z2VmScript(lang: String): String {
         |
         |cmd_stop() {
         |  load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
-        |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; exit 0; fi
+        |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; usb_detach; exit 0; fi
         |  pid=${d}(cat "${d}d/qemu.pid")
         |  if [ ${d}force = 0 ] && monitor system_powerdown; then
         |    echo "${powerdown}"
@@ -450,6 +500,7 @@ fun z2VmScript(lang: String): String {
         |  sleep 1; kill -0 "${d}pid" 2>/dev/null && kill -9 "${d}pid"
         |  rm -f "${d}d/qemu.pid" "${d}mon" "${d}ser"
         |  echo "${stopped}"
+        |  usb_detach
         |}
         |
         |cmd_list() {

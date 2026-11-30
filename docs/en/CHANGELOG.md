@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.40 (versionCode 1078)**: `z2-vm new` has a new `--target-usb` option. It makes a USB drive plugged into the phone the virtual machine's disk, so an ISO's installer can put an OS onto it (`z2-vm new usb --iso <ISO> --target-usb` → `z2-vm start usb`). A PC can then boot from that USB drive. The drive is connected with z2-disk at `z2-vm start` and given back to Android at `z2-vm stop`. It works with the z2k engine
+
 **1.1.39 (versionCode 1077)**: Fixed runc containers in Alpine's Podman failing to start with "can't set process label: write /proc/thread-self/attr/exec: permission denied" (z2k). Android's SELinux now looks disabled, as it does for Linux inside a container
 
 **1.1.38 (versionCode 1076)**: The new command `z2-disk` writes a bootable ISO to a USB drive plugged into the phone. Linux and similar ISOs are written whole and then compared (`z2-disk write <ISO>`); a Windows installation ISO is made bootable with UEFI by copying its files (`z2-disk make <ISO>`). It can also format a drive as FAT32 or exFAT (`z2-disk format`). The USB drive is taken from Android only while it is in use and goes back afterwards. It works with the z2k engine. Also, z2term now appears in the "Open Z2Term?" prompt when you plug in a USB drive. Choosing it also gives the USB permission, so `z2-disk` works without typing `z2-usb allow`

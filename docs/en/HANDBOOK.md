@@ -572,6 +572,16 @@ z2-vm check                                        # whether this device can use
 - **Black screen**: the screen stays black until the guest OS draws on it. Some systems print their boot messages only to the serial port, so watch the progress with `z2-vm console <name>` (Ctrl+] to leave; needs `socat`).
 - **Memory**: 1G by default. Asking for much more than the device has free can make Android stop z2term (a warning appears when it starts).
 - Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
+- **Install an OS onto a USB drive** (`--target-usb`, 1.1.40): the USB drive plugged into the phone becomes the virtual machine's disk, and the installer puts the OS onto it. A PC can then boot from that drive. It works with the z2k engine (the drive is connected with z2-disk).
+
+  ```sh
+  z2-vm new usb --iso ~/alpine-virt-x86_64.iso --target-usb   # no internal disk is made
+  z2-vm start usb                                             # pick the USB drive (sda) as the target in the installer
+  z2-vm stop usb                                              # stopping gives the drive back to Android
+  z2-vm start usb --no-iso                                    # check that it boots from the USB drive
+  ```
+
+  Boot the PC the same way as the virtual machine (UEFI by default). If the installer offers to also install to the removable path (`EFI/BOOT/BOOTX64.EFI`), choose it. Pick a generic kernel rather than one for virtual machines (on Alpine, `setup-disk -k lts`). On this device, booting and installing x86_64 Alpine took about 10 minutes.
 
 ### Write a bootable ISO to a USB drive plugged into the phone (z2-disk, 1.1.38)
 

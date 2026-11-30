@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.40（versionCode 1078）**: `z2-vm new` に `--target-usb` を足しました。スマホに挿した USB メモリを仮想マシンのディスクにして、ISO のインストーラで OS をそこへ入れられます (`z2-vm new usb --iso <ISO> --target-usb` → `z2-vm start usb`)。入れた USB メモリで PC を起動できます。USB メモリは `z2-vm start` のときに z2-disk でつなぎ、`z2-vm stop` で Android に返します。z2k エンジンで使えます
+
 **1.1.39（versionCode 1077）**: Alpine の Podman で、runc のコンテナが「can't set process label: write /proc/thread-self/attr/exec: permission denied」で起動しなかったのを直しました (z2k)。Android の SELinux を、コンテナの中の Linux と同じく「無効」と見せるようにしました
 
 **1.1.38（versionCode 1076）**: 新しいコマンド `z2-disk` で、スマホに挿した USB メモリにブート用の ISO を書けるようにしました。Linux などの ISO は丸ごと書いて読み比べ (`z2-disk write <ISO>`)、Windows のインストール用の ISO はファイルをコピーして UEFI で起動できる形に作ります (`z2-disk make <ISO>`)。FAT32・exFAT での初期化 (`z2-disk format`) もできます。使っている間だけ USB メモリを Android から外し、終われば戻します。z2k エンジンで使えます。あわせて、USB メモリを挿したときの「Z2Term で開きますか？」に z2term が出るようにしました。選ぶと USB の許可も一緒に済むので、`z2-usb allow` を打たずに `z2-disk` を使えます
