@@ -2635,6 +2635,7 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
   | `z2-toast` | トースト表示 |
   | `z2-share` / `z2-open` | 共有 / URL・ファイルを開く |
   | `z2-vnc` | VNC の画面を新しいタブで開く (1.1.21。受付は "vnc" host port password → `SessionManager.openRemoteDesktop` に `VncTarget` を渡す。画面の [VNC] と同じ道で、保存しない。既定は 127.0.0.1:5901・100 未満は画面の番号。パスワードは端末なら `stty -echo` で聞く) |
+  | `z2-vm` | スマホの中で仮想マシンを動かす (1.1.34。`Z2VmScript.kt` の POSIX sh。z2api は使わず、Linux の OS のパッケージの QEMU (`qemu-system-aarch64` / `qemu-system-x86_64`・`qemu-img`) と UEFI (edk2) を起動するだけで、アプリには同梱しない = ライセンスの追加なし。`new` / `start` / `stop` / `list` / `console` / `screen` / `check`。置き場は `~/vms/<名前>/` (`vm.conf`・`disk.qcow2`・UEFI の変数・`serial.log`。`Z2VM_HOME` で変えられる)。`start` は `-daemonize` で起こし、画面は `-vnc 127.0.0.1:N` (N は 10 から空きを探す) を `z2-vnc` で開く。操作口 (monitor) とシリアルは UNIX ソケットで、パスが 108 バイトを超えないよう `/tmp/z2vm.<uid>/<名前>.mon / .ser` に置く。`stop` は monitor の `system_powerdown` で 60 秒待ち、応えなければ切る。速い方式 (KVM) は aarch64 を `/dev/kvm` を開ける端末で動かすときだけで、ほかは TCG。aarch64 の画面は virtio-gpu-pci、土台の `hw-display-virtio-gpu` が無ければ ramfb (-pci だけだと一覧に出るのに起動で落ちる)。ディスクは virtio-blk (bootindex=0)・ISO は virtio-scsi の CD (bootindex=1) なので、入れ終わればディスクから起動する) |
   | `z2-img` | 端末に画像を描く (kitty graphics・0.8.495) |
   | `z2-clip (set/get)` | クリップボード (**前面のときだけ書ける**。下記) |
   | `z2-battery` | 電池状態 |

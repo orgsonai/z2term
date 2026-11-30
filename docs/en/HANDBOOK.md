@@ -550,6 +550,29 @@ podman run -d --name vncdesk --network host <image>
 z2-vnc
 ```
 
+### Run a virtual machine on the phone (z2-vm, 1.1.34)
+
+You can run a **virtual machine** that boots an OS from an ISO file, inside a z2term tab (it uses QEMU). Its screen opens in a tab, the same way as `z2-vnc`.
+
+Install QEMU in your Linux OS first (it is not part of the app). On Arch:
+
+```sh
+pacman -S qemu-system-aarch64 qemu-img edk2-aarch64
+```
+
+```sh
+z2-vm new alpine --iso ~/alpine-virt-aarch64.iso   # create (32G disk, 1G memory, 4 CPUs by default)
+z2-vm start alpine                                 # start it and open its screen tab
+z2-vm stop alpine                                  # press its power button
+z2-vm list                                         # your virtual machines and whether they run
+z2-vm check                                        # whether this device can use KVM
+```
+
+- **Speed**: an OS for the same CPU type as the phone (aarch64) runs fast with KVM on devices where `/dev/kvm` can be used. On other devices (most of them, and root is needed too), and for PC (x86_64) systems, it runs in slow CPU emulation. Even a small Linux takes a few minutes to boot.
+- **Black screen**: the screen stays black until the guest OS draws on it. Some systems print their boot messages only to the serial port, so watch the progress with `z2-vm console <name>` (Ctrl+] to leave; needs `socat`).
+- **Memory**: 1G by default. Asking for much more than the device has free can make Android stop z2term (a warning appears when it starts).
+- Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
+
 ### Open a Windows desktop (RDP, 0.8.459)
 
 **[RDP]** sits in the same place as VNC. In 📜 → **Connections** → **✎ (Edit)** → "Services via this SSH

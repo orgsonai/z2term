@@ -755,6 +755,19 @@ class Z2ApiScriptTest {
         assertTrue("z2-usb allow が usb API を呼ばない", body.contains(" usb allow"))
     }
 
+    /** 仮想マシンの helper が同梱され、ソケットを短い場所に置き、画面を z2-vnc で開くこと (1.1.34)。 */
+    @Test
+    fun vmHelperIsBundled() {
+        val body = scripts["z2-vm"]
+        assertTrue("z2-vm が同梱されていない", body != null)
+        for (sub in listOf("new)", "start)", "stop)", "list)", "console)", "screen)", "check)")) {
+            assertTrue("z2-vm に $sub が無い", body!!.contains(sub))
+        }
+        // UNIX ソケットのパスは 108 バイトまで。~/vms の下に置くと HOME が長いと QEMU が断る
+        assertTrue("z2-vm のソケットが /tmp にない", body!!.contains("run=/tmp/z2vm."))
+        assertTrue("z2-vm が画面を z2-vnc で開かない", body.contains("z2-vnc --no-password"))
+    }
+
     /**
      * `z2-icon` が**絵をそのまま届ける**こと。
      *

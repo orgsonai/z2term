@@ -1,0 +1,487 @@
+package com.zerotoship.z2term.proot
+
+/**
+ * `z2-vm` (1.1.34) — スマホの中で仮想マシンを動かす (QEMU)。画面は `z2-vnc` のタブで開く。
+ *
+ * QEMU と UEFI は **Linux の OS のパッケージ**を使い、アプリには同梱しない (ライセンスの追加なし)。
+ * `/dev/kvm` を開ける端末で aarch64 を動かすときだけ KVM、それ以外は TCG (CPU を真似る遅い方式)。
+ * 置き場は `~/vms/<名前>/` (`Z2VM_HOME` で変えられる)。仕様は docs/ja/DESIGN-SPEC.md の z2-vm の項。
+ *
+ * ⚠ 文言だけを [CliText] で持ち替え、処理は 1 本 (他の言語の訳は proot/lang/ に名前 `vm.*` で置ける)。
+ *   文言はシェルの "..." の中へそのまま入るので、`"`・バッククォート・`\\` を入れないこと。
+ */
+fun z2VmScript(lang: String): String {
+    val d = '$'
+    val t = CliText(lang)
+    val help = t("vm.help",
+        en = "Run a virtual machine on the phone (QEMU). Its screen opens in a z2-vnc tab.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios]\nz2-vm start NAME [--no-iso] [--no-screen]   start it and open its screen (says whether KVM or slow emulation is used)\nz2-vm stop NAME [--force]                   press its power button (--force cuts the power at once)\nz2-vm list                                  virtual machines and whether they are running\nz2-vm console NAME                          connect to its serial console (Ctrl+] to leave)\nz2-vm screen NAME                           open its screen again\nz2-vm check                                 whether this device can use KVM\nFiles live in ~/vms/NAME/ (vm.conf, disk.qcow2, UEFI variables, serial.log).\nKVM speeds up only aarch64 guests (the same CPU type as the phone); x86_64 always uses slow emulation.\nQEMU comes from the Linux OS packages (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).",
+        ja = "スマホの中で仮想マシンを動かす (QEMU)。画面は z2-vnc のタブで開きます。\nz2-vm new <名前> [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios]\nz2-vm start <名前> [--no-iso] [--no-screen]   起動して画面を開く (KVM か、CPU を真似る遅い方式かを 1 行で出す)\nz2-vm stop <名前> [--force]                   電源ボタンを押して止める (--force はすぐ切る)\nz2-vm list                                    作った仮想マシンと動いているか\nz2-vm console <名前>                          シリアルのコンソールにつなぐ (Ctrl+] で抜ける)\nz2-vm screen <名前>                           画面をもう一度開く\nz2-vm check                                   この端末で KVM が使えるか\n置き場は ~/vms/<名前>/ (vm.conf・disk.qcow2・UEFI の変数・serial.log)。\nKVM で速くなるのはスマホと同じ ARM 版 (aarch64) の OS だけです。x86_64 はいつも遅い方式です。\nQEMU は Linux の OS のパッケージを使います (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64)。"
+    )
+    val badName = t("vm.badName",
+        en = "names use up to 40 letters, digits, . _ - and cannot start with .: ${d}1",
+        ja = "名前は英数字と . _ - だけで 40 文字まで (先頭に . は使えません): ${d}1"
+    )
+    val noVm = t("vm.noVm",
+        en = "there is no virtual machine named ${d}1 (z2-vm list)",
+        ja = "${d}1 という仮想マシンはありません (z2-vm list)"
+    )
+    val kvmArch = t("vm.kvmArch",
+        en = "KVM is not tried on this CPU (${d}(uname -m))",
+        ja = "この端末の CPU (${d}(uname -m)) では KVM を試していません"
+    )
+    val kvmNoDev = t("vm.kvmNoDev",
+        en = "/dev/kvm does not exist (the device or OS has no KVM, or root is needed)",
+        ja = "/dev/kvm がありません (端末と OS の側に KVM が無いか、root が要ります)"
+    )
+    val kvmNoPerm = t("vm.kvmNoPerm",
+        en = "/dev/kvm exists but cannot be opened (root is needed)",
+        ja = "/dev/kvm はありますが開く権限がありません (root が要ります)"
+    )
+    val chkKvmOk = t("vm.chkKvmOk",
+        en = "KVM: available (aarch64 guests run fast)",
+        ja = "KVM: 使えます (ARM 版の OS は速く動きます)"
+    )
+    val chkKvmNo = t("vm.chkKvmNo",
+        en = "KVM: not available",
+        ja = "KVM: 使えません"
+    )
+    val chkTcg = t("vm.chkTcg",
+        en = "     virtual machines run in slow emulation (TCG)",
+        ja = "     CPU を真似る遅い方式 (TCG) で動きます"
+    )
+    val found = t("vm.found",
+        en = "found",
+        ja = "あり"
+    )
+    val missing = t("vm.missing",
+        en = "missing",
+        ja = "なし"
+    )
+    val freeMem = t("vm.freeMem",
+        en = "Available memory",
+        ja = "空きメモリ"
+    )
+    val exists = t("vm.exists",
+        en = "${d}name already exists (${d}d)",
+        ja = "${d}name はもうあります (${d}d)"
+    )
+    val unknownOpt = t("vm.unknownOpt",
+        en = "unknown option: ${d}1",
+        ja = "知らない指定: ${d}1"
+    )
+    val isoNotFound = t("vm.isoNotFound",
+        en = "ISO not found",
+        ja = "ISO が見つかりません"
+    )
+    val archGuess = t("vm.archGuess",
+        en = "cannot tell the CPU type from the ISO name; using aarch64 (use --arch x86_64 if wrong)",
+        ja = "ISO の名前から CPU の種類が分からないので aarch64 にします (違えば --arch x86_64)"
+    )
+    val archBad = t("vm.archBad",
+        en = "--arch must be aarch64 or x86_64",
+        ja = "--arch は aarch64 か x86_64"
+    )
+    val biosArm = t("vm.biosArm",
+        en = "aarch64 supports UEFI only (--bios is for x86_64)",
+        ja = "aarch64 は UEFI だけです (--bios は x86_64 用)"
+    )
+    val memBad = t("vm.memBad",
+        en = "--mem takes a size such as 1G or 768M",
+        ja = "--mem は 1G や 768M の形で"
+    )
+    val cpusBad = t("vm.cpusBad",
+        en = "--cpus takes a number",
+        ja = "--cpus は数で"
+    )
+    val noTool = t("vm.noTool",
+        en = "${d}1 not found; install it from your Linux OS packages",
+        ja = "${d}1 がありません。Linux の OS のパッケージで入れてください"
+    )
+    val diskFail = t("vm.diskFail",
+        en = "could not create the disk",
+        ja = "ディスクを作れませんでした"
+    )
+    val noUefi = t("vm.noUefi",
+        en = "no UEFI firmware for ${d}ARCH (Arch: edk2-aarch64 / edk2-ovmf, Debian/Ubuntu: qemu-efi-aarch64 / ovmf)",
+        ja = "${d}ARCH の UEFI がありません (Arch: edk2-aarch64 / edk2-ovmf・Debian/Ubuntu: qemu-efi-aarch64 / ovmf)"
+    )
+    val created = t("vm.created",
+        en = "Created",
+        ja = "作りました"
+    )
+    val memory = t("vm.memory",
+        en = "memory",
+        ja = "メモリ"
+    )
+    val disk = t("vm.disk",
+        en = "disk",
+        ja = "ディスク"
+    )
+    val startHint = t("vm.startHint",
+        en = "Start it: z2-vm start ${d}name",
+        ja = "起動: z2-vm start ${d}name"
+    )
+    val confHeader = t("vm.confHeader",
+        en = "# z2-vm settings (you may edit them; they take effect at the next start)",
+        ja = "# z2-vm の設定 (書き換えてよい。次の start から効きます)"
+    )
+    val noPort = t("vm.noPort",
+        en = "the screen port is unknown",
+        ja = "画面の番号が分かりません"
+    )
+    val screen = t("vm.screen",
+        en = "Screen",
+        ja = "画面"
+    )
+    val running = t("vm.running",
+        en = "${d}NAME is already running",
+        ja = "${d}NAME はもう動いています"
+    )
+    val howKvm = t("vm.howKvm",
+        en = "KVM (fast)",
+        ja = "KVM (速い方式)"
+    )
+    val howTcg = t("vm.howTcg",
+        en = "TCG (slow emulation; KVM: ${d}(kvm_state))",
+        ja = "TCG (CPU を真似る遅い方式。KVM: ${d}(kvm_state))"
+    )
+    val howX86 = t("vm.howX86",
+        en = "TCG (x86_64 always uses slow emulation)",
+        ja = "TCG (x86_64 はいつも遅い方式)"
+    )
+    val memWarn = t("vm.memWarn",
+        en = "⚠ memory ${d}MEM is large for the free memory (${d}av MB); Android may stop z2term",
+        ja = "⚠ メモリ ${d}MEM は端末の空き (${d}av MB) に対して大きく、Android が z2term ごと止めることがあります"
+    )
+    val isoMissing = t("vm.isoMissing",
+        en = "ISO not found: ${d}ISO (fix ISO in vm.conf or use --no-iso)",
+        ja = "ISO が見つかりません: ${d}ISO (vm.conf の ISO を直すか --no-iso)"
+    )
+    val startFail = t("vm.startFail",
+        en = "could not start",
+        ja = "起動できませんでした"
+    )
+    val noDisplay = t("vm.noDisplay",
+        en = "no free screen number",
+        ja = "空いている画面の番号がありません"
+    )
+    val started = t("vm.started",
+        en = "Started ${d}NAME",
+        ja = "${d}NAME を起動しました"
+    )
+    val console = t("vm.console",
+        en = "Console",
+        ja = "コンソール"
+    )
+    val stopWord = t("vm.stopWord",
+        en = "Stop",
+        ja = "止める"
+    )
+    val blackNote = t("vm.blackNote",
+        en = "The screen stays black until the guest OS draws on it (some OSes print boot messages only to the serial console). Progress: z2-vm console ${d}NAME",
+        ja = "中の OS が画面に描くまでは黒いままです (起動の文字をシリアルにだけ出す OS もあります)。進み具合: z2-vm console ${d}NAME"
+    )
+    val isStopped = t("vm.isStopped",
+        en = "${d}NAME is stopped",
+        ja = "${d}NAME は止まっています"
+    )
+    val powerdown = t("vm.powerdown",
+        en = "Pressed the power button of ${d}NAME; waiting up to 60 seconds for it to stop",
+        ja = "${d}NAME の電源ボタンを押しました。止まるまで待ちます (最長 60 秒)"
+    )
+    val noResp = t("vm.noResp",
+        en = "It did not stop, so the power is cut (the guest OS ignores the power button)",
+        ja = "止まらないので切ります (中の OS が電源ボタンに応えていません)"
+    )
+    val stopped = t("vm.stopped",
+        en = "Stopped ${d}NAME",
+        ja = "${d}NAME を止めました"
+    )
+    val none = t("vm.none",
+        en = "No virtual machines yet (z2-vm new NAME)",
+        ja = "仮想マシンはまだありません (z2-vm new <名前>)"
+    )
+    val stRun = t("vm.stRun",
+        en = "running",
+        ja = "動いている"
+    )
+    val stStop = t("vm.stStop",
+        en = "stopped",
+        ja = "止まっている"
+    )
+    val notRunning = t("vm.notRunning",
+        en = "${d}NAME is stopped (z2-vm start ${d}NAME)",
+        ja = "${d}NAME は止まっています (z2-vm start ${d}NAME)"
+    )
+    val noSocat = t("vm.noSocat",
+        en = "socat not found; install it from your Linux OS packages. For output only: tail -f ${d}d/serial.log",
+        ja = "socat がありません。Linux の OS のパッケージで入れてください。出力だけなら: tail -f ${d}d/serial.log"
+    )
+    val consoleNote = t("vm.consoleNote",
+        en = "Serial console. Press Ctrl+] to leave",
+        ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
+    )
+    val usage = t("vm.usage",
+        en = "usage: z2-vm new|start|stop|list|console|screen|check (z2-vm --help)",
+        ja = "usage: z2-vm new|start|stop|list|console|screen|check (z2-vm --help)"
+    )
+    val unknownCmd = t("vm.unknownCmd",
+        en = "unknown command: ${d}cmd (z2-vm --help)",
+        ja = "知らないコマンド: ${d}cmd (z2-vm --help)"
+    )
+    val header = help.lines().joinToString("\n") { "# $it" }
+    return "#!/bin/sh\n$header\n" + """
+        |case "${d}1" in
+        |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
+        |esac
+        |
+        |VMS=${d}{Z2VM_HOME:-${d}HOME/vms}
+        |die() { echo "z2-vm: ${d}*" >&2; exit 1; }
+        |have() { command -v "${d}1" >/dev/null 2>&1; }
+        |need() { have "${d}1" || die "${noTool}"; }
+        |
+        |valid_name() {
+        |  case "${d}1" in ''|*[!A-Za-z0-9._-]*|.*) die "${badName}" ;; esac
+        |  [ ${d}{#1} -le 40 ] || die "${badName}"
+        |}
+        |vm_dir() { valid_name "${d}1"; d=${d}VMS/${d}1; [ -f "${d}d/vm.conf" ] || die "${noVm}"; }
+        |# ⚠ UNIX ソケットのパスは 108 バイトまで。~/vms の下だと HOME が長いと QEMU が断るので、短い /tmp に置く
+        |load() {
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; . "${d}d/vm.conf"
+        |  run=/tmp/z2vm.${d}(id -u); mkdir -p "${d}run" && chmod 700 "${d}run" || exit 1
+        |  mon=${d}run/${d}NAME.mon; ser=${d}run/${d}NAME.ser
+        |}
+        |running() { [ -f "${d}d/qemu.pid" ] && kill -0 "${d}(cat "${d}d/qemu.pid")" 2>/dev/null; }
+        |
+        |avail_mb() { awk '/^MemAvailable:/ { print int(${d}2 / 1024) }' /proc/meminfo 2>/dev/null; }
+        |to_mb() {
+        |  case "${d}1" in
+        |    *[Gg]) echo ${d}(( ${d}{1%?} * 1024 )) ;;
+        |    *[Mm]) echo "${d}{1%?}" ;;
+        |    *[!0-9]*|'') echo 0 ;;
+        |    *) echo "${d}1" ;;
+        |  esac
+        |}
+        |
+        |kvm_state() {
+        |  [ "${d}(uname -m)" = aarch64 ] || { echo "${kvmArch}"; return; }
+        |  [ -e /dev/kvm ] || { echo "${kvmNoDev}"; return; }
+        |  [ -r /dev/kvm ] && [ -w /dev/kvm ] || { echo "${kvmNoPerm}"; return; }
+        |  echo ok
+        |}
+        |
+        |# UEFI の本体 (CODE) と変数のひな形 (VARS)。ディストロごとに置き場が違う
+        |fw_paths() {
+        |  CODE=; VARS=
+        |  case "${d}ARCH" in
+        |    aarch64) for c in /usr/share/AAVMF/AAVMF_CODE.fd /usr/share/edk2/aarch64/QEMU_EFI.fd /usr/share/qemu-efi-aarch64/QEMU_EFI.fd; do
+        |               [ -f "${d}c" ] && { CODE=${d}c; break; }; done
+        |             for v in /usr/share/AAVMF/AAVMF_VARS.fd /usr/share/edk2/aarch64/QEMU_VARS.fd; do [ -f "${d}v" ] && { VARS=${d}v; break; }; done ;;
+        |    x86_64)  for c in /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/ovmf/OVMF.fd; do
+        |               [ -f "${d}c" ] && { CODE=${d}c; break; }; done
+        |             for v in /usr/share/edk2/x64/OVMF_VARS.4m.fd /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd; do [ -f "${d}v" ] && { VARS=${d}v; break; }; done ;;
+        |  esac
+        |}
+        |
+        |cmd_check() {
+        |  echo "CPU: ${d}(uname -m)"
+        |  s=${d}(kvm_state)
+        |  if [ "${d}s" = ok ]; then echo "${chkKvmOk}"
+        |  else echo "${chkKvmNo}: ${d}s"; echo "${chkTcg}"; fi
+        |  for b in qemu-system-aarch64 qemu-system-x86_64 qemu-img; do
+        |    if have "${d}b"; then echo "${d}b: ${found}"; else echo "${d}b: ${missing}"; fi
+        |  done
+        |  echo "${freeMem}: ${d}(avail_mb) MB"
+        |}
+        |
+        |cmd_new() {
+        |  name=${d}1; shift; valid_name "${d}name"
+        |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
+        |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi
+        |  while [ ${d}# -gt 0 ]; do
+        |    case "${d}1" in
+        |      --iso|--disk|--mem|--cpus|--arch) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |    esac
+        |    case "${d}1" in
+        |      --iso) ISO=${d}2; shift 2 ;;
+        |      --disk) DISK=${d}2; shift 2 ;;
+        |      --mem) MEM=${d}2; shift 2 ;;
+        |      --cpus) CPUS=${d}2; shift 2 ;;
+        |      --arch) ARCH=${d}2; shift 2 ;;
+        |      --bios) FIRMWARE=bios; shift ;;
+        |      *) die "${unknownOpt}" ;;
+        |    esac
+        |  done
+        |  isoname=
+        |  if [ -n "${d}ISO" ]; then
+        |    [ -f "${d}ISO" ] || die "${isoNotFound}: ${d}ISO"
+        |    ISO=${d}(cd "${d}(dirname "${d}ISO")" && pwd)/${d}(basename "${d}ISO")
+        |    isoname=${d}(basename "${d}ISO")
+        |  fi
+        |  if [ -z "${d}ARCH" ]; then
+        |    case "${d}(printf '%s' "${d}isoname" | tr 'A-Z' 'a-z')" in
+        |      *aarch64*|*arm64*) ARCH=aarch64 ;;
+        |      *x86_64*|*amd64*|*x64*|*win*) ARCH=x86_64 ;;
+        |      *) ARCH=aarch64; [ -n "${d}ISO" ] && echo "${archGuess}" ;;
+        |    esac
+        |  fi
+        |  case "${d}ARCH" in aarch64|x86_64) ;; *) die "${archBad}" ;; esac
+        |  [ "${d}ARCH" = aarch64 ] && [ "${d}FIRMWARE" = bios ] && die "${biosArm}"
+        |  [ "${d}(to_mb "${d}MEM")" -gt 0 ] || die "${memBad}"
+        |  case "${d}CPUS" in ''|*[!0-9]*) die "${cpusBad}" ;; esac
+        |  case "${d}ISO${d}DISK" in *"'"*) die "${unknownOpt}" ;; esac
+        |  need qemu-img
+        |  mkdir -p "${d}d" || exit 1
+        |  if [ "${d}DISK" != none ]; then
+        |    qemu-img create -q -f qcow2 "${d}d/disk.qcow2" "${d}DISK" || { rm -rf "${d}d"; die "${diskFail}"; }
+        |  fi
+        |  if [ "${d}FIRMWARE" = uefi ]; then
+        |    fw_paths
+        |    [ -n "${d}CODE" ] && [ -n "${d}VARS" ] || { rm -rf "${d}d"; die "${noUefi}"; }
+        |    cp "${d}VARS" "${d}d/uefi-vars.fd" || { rm -rf "${d}d"; exit 1; }
+        |  fi
+        |  {
+        |    echo "${confHeader}"
+        |    echo "ARCH=${d}ARCH"
+        |    echo "MEM=${d}MEM"
+        |    echo "CPUS=${d}CPUS"
+        |    echo "ISO='${d}ISO'"
+        |    echo "DISK='${d}DISK'"
+        |    echo "FIRMWARE=${d}FIRMWARE"
+        |  } > "${d}d/vm.conf"
+        |  echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
+        |  echo "${startHint}"
+        |}
+        |
+        |# QEMU の操作口 (monitor) へ 1 行送る。socat が無ければ python3
+        |monitor() {
+        |  if have socat; then printf '%s\n' "${d}1" | socat - "UNIX-CONNECT:${d}mon" >/dev/null 2>&1
+        |  elif have python3; then python3 -c 'import socket,sys,time
+        |s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.2); s.sendall((sys.argv[2]+"\n").encode()); time.sleep(0.3)' "${d}mon" "${d}1" 2>/dev/null
+        |  else return 1; fi
+        |}
+        |
+        |open_screen() {
+        |  port=${d}(cat "${d}d/vnc.port" 2>/dev/null) || die "${noPort}"
+        |  if have z2-vnc; then z2-vnc --no-password "127.0.0.1:${d}port" >/dev/null 2>&1 || echo "${screen}: VNC 127.0.0.1:${d}port"
+        |  else echo "${screen}: VNC 127.0.0.1:${d}port"; fi
+        |}
+        |
+        |cmd_start() {
+        |  load "${d}1"; shift
+        |  useiso=1; screen=1
+        |  while [ ${d}# -gt 0 ]; do
+        |    case "${d}1" in --no-iso) useiso=0 ;; --no-screen) screen=0 ;; *) die "${unknownOpt}" ;; esac; shift
+        |  done
+        |  if running; then echo "${running}"; [ ${d}screen = 1 ] && open_screen; exit 0; fi
+        |  q=qemu-system-${d}ARCH
+        |  need "${d}q"
+        |
+        |  # 速い方式 (KVM) は ARM 版を ARM の端末で動かすときだけ
+        |  if [ "${d}ARCH" = x86_64 ]; then accel="-accel tcg,thread=multi -cpu max"; how="${howX86}"
+        |  elif [ "${d}(kvm_state)" = ok ]; then accel="-accel kvm -cpu host"; how="${howKvm}"
+        |  else accel="-accel tcg,thread=multi -cpu max"; how="${howTcg}"; fi
+        |
+        |  mem=${d}(to_mb "${d}MEM"); av=${d}(avail_mb)
+        |  if [ -n "${d}av" ] && [ "${d}mem" -gt ${d}(( av * 3 / 4 )) ]; then echo "${memWarn}"; fi
+        |
+        |  set -- -name "${d}NAME" -m "${d}mem" -smp "${d}CPUS" ${d}accel \
+        |    -pidfile "${d}d/qemu.pid" -daemonize \
+        |    -monitor "unix:${d}mon,server=on,wait=off" \
+        |    -chardev "socket,id=s0,path=${d}ser,server=on,wait=off,logfile=${d}d/serial.log" -serial chardev:s0 \
+        |    -nic user,model=virtio-net-pci \
+        |    -device qemu-xhci -device usb-kbd -device usb-tablet
+        |  case "${d}ARCH" in
+        |    aarch64)
+        |      # ⚠ virtio-gpu-pci は別の部品。-pci だけ入って土台 (hw-display-virtio-gpu) が無いと、
+        |      #   一覧には出るのに起動で落ちる (Arch の分割パッケージで実測)。土台が無ければ組み込みの ramfb
+        |      gpu=ramfb
+        |      if "${d}q" -device help 2>/dev/null | grep -q '"virtio-gpu-pci"'; then
+        |        gpu=virtio-gpu-pci
+        |        for m in /usr/lib/qemu /usr/lib64/qemu /usr/lib/aarch64-linux-gnu/qemu; do
+        |          [ -f "${d}m/hw-display-virtio-gpu-pci.so" ] && ! [ -f "${d}m/hw-display-virtio-gpu.so" ] && gpu=ramfb
+        |        done
+        |      fi
+        |      set -- "${d}@" -machine virt -device ${d}gpu -device virtio-scsi-pci,id=scsi ;;
+        |    x86_64) set -- "${d}@" -machine q35 -vga std -device virtio-scsi-pci,id=scsi ;;
+        |  esac
+        |  if [ "${d}FIRMWARE" = uefi ]; then
+        |    fw_paths
+        |    [ -n "${d}CODE" ] || die "${noUefi}"
+        |    set -- "${d}@" -drive "if=pflash,format=raw,readonly=on,file=${d}CODE" -drive "if=pflash,format=raw,file=${d}d/uefi-vars.fd"
+        |  fi
+        |  [ -f "${d}d/disk.qcow2" ] && set -- "${d}@" -drive "if=none,id=hd,file=${d}d/disk.qcow2,format=qcow2,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=0
+        |  if [ ${d}useiso = 1 ] && [ -n "${d}ISO" ]; then
+        |    [ -f "${d}ISO" ] || die "${isoMissing}"
+        |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}ISO" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
+        |  fi
+        |
+        |  rm -f "${d}mon" "${d}ser"
+        |  : > "${d}d/serial.log"
+        |  # 画面の番号は 10 から空いているものを探す (使用中なら QEMU が断るので次へ)
+        |  n=10
+        |  while [ ${d}n -lt 60 ]; do
+        |    if err=${d}("${d}q" "${d}@" -vnc "127.0.0.1:${d}n" 2>&1); then break; fi
+        |    case "${d}err" in *"in use"*|*"Address already"*) n=${d}((n + 1)); continue ;; esac
+        |    [ -n "${d}err" ] && echo "${d}err" >&2
+        |    die "${startFail}"
+        |  done
+        |  [ ${d}n -lt 60 ] || die "${noDisplay}"
+        |  port=${d}((5900 + n))
+        |  echo "${d}port" > "${d}d/vnc.port"
+        |  echo "${started}: ${d}how"
+        |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
+        |  echo "${blackNote}"
+        |  [ ${d}screen = 1 ] && open_screen
+        |  exit 0
+        |}
+        |
+        |cmd_stop() {
+        |  load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
+        |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; exit 0; fi
+        |  pid=${d}(cat "${d}d/qemu.pid")
+        |  if [ ${d}force = 0 ] && monitor system_powerdown; then
+        |    echo "${powerdown}"
+        |    i=0; while kill -0 "${d}pid" 2>/dev/null && [ ${d}i -lt 60 ]; do sleep 1; i=${d}((i + 1)); done
+        |    if kill -0 "${d}pid" 2>/dev/null; then echo "${noResp}"; kill "${d}pid"; fi
+        |  else
+        |    kill "${d}pid"
+        |  fi
+        |  sleep 1; kill -0 "${d}pid" 2>/dev/null && kill -9 "${d}pid"
+        |  rm -f "${d}d/qemu.pid" "${d}mon" "${d}ser"
+        |  echo "${stopped}"
+        |}
+        |
+        |cmd_list() {
+        |  found=0
+        |  for c in "${d}VMS"/*/vm.conf; do
+        |    [ -f "${d}c" ] || continue; found=1
+        |    d=${d}{c%/vm.conf}; n=${d}{d##*/}
+        |    ARCH=; MEM=; CPUS=; . "${d}c"
+        |    if running; then st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; else st="${stStop}"; fi
+        |    printf '%-16s %-8s %s %-5s CPU %-2s %s\n' "${d}n" "${d}ARCH" "${memory}" "${d}MEM" "${d}CPUS" "${d}st"
+        |  done
+        |  [ ${d}found = 1 ] || echo "${none}"
+        |}
+        |
+        |cmd_console() {
+        |  load "${d}1"
+        |  running || die "${notRunning}"
+        |  have socat || die "${noSocat}"
+        |  echo "${consoleNote}"
+        |  exec socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:${d}ser"
+        |}
+        |
+        |cmd=${d}1; shift
+        |case "${d}cmd" in
+        |  new)     [ -n "${d}1" ] || die "${usage}"; cmd_new "${d}@" ;;
+        |  start)   [ -n "${d}1" ] || die "${usage}"; cmd_start "${d}@" ;;
+        |  stop)    [ -n "${d}1" ] || die "${usage}"; cmd_stop "${d}@" ;;
+        |  list)    cmd_list ;;
+        |  console) [ -n "${d}1" ] || die "${usage}"; cmd_console "${d}1" ;;
+        |  screen)  [ -n "${d}1" ] || die "${usage}"; load "${d}1"; running || die "${notRunning}"; open_screen ;;
+        |  check)   cmd_check ;;
+        |  *) die "${unknownCmd}" ;;
+        |esac
+    """.trimMargin() + "\n"
+}

@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.34（versionCode 1072）**: 新しいコマンド `z2-vm` で、スマホの中で仮想マシンを動かせるようにしました。ISO ファイルから OS を起動し、画面は z2term のタブで開きます (`z2-vm new <名前> --iso <ISO>` → `z2-vm start <名前>`)。QEMU は Linux の OS のパッケージを使います。`/dev/kvm` が使える端末では ARM 版の OS が KVM で速く動き、それ以外は CPU を真似る遅い方式です
+
 **1.1.33（versionCode 1071）**: Alpine の Podman で、runc (Alpine の既定のコンテナのランタイム) のコンテナが「can't get final child's PID from pipe: EOF」で起動しなかったのを直しました。z2k の上で、小さなスタックを渡して子を作る musl のプログラムの子が、作られた直後に落ちていました
 
 **1.1.32（versionCode 1070）**: z2k の上で、runc 1.5 (コンテナのランタイム。Arch の Podman では `--runtime runc` で選べます) でコンテナを起こせるようにしました。今までは起動のたびに Segmentation fault で落ちていました。ネットワーク・`exec`・健康確認 (healthcheck)・`pause`/`unpause`・pod も動きます。あわせて次を直しました

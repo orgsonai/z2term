@@ -34,6 +34,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-share "text"                Hand text to Android's share sheet
         |  z2-open <url|path>             Open a URL/file in the default app
         |  z2-vnc [host][:port]           Open a VNC screen in a new tab (127.0.0.1:5901 if omitted)
+        |  z2-vm new|start|stop|list NAME Virtual machine on the phone (QEMU; screen in a tab)
         |  z2-view <file.html>            Read a page you made here, inside the app
         |  z2-edit <file>                 Edit a text file in the app's own editor
         |  z2-qr                          Scan a QR code with the camera (one button opens it)
@@ -92,6 +93,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-share "テキスト"            Android の共有メニューに渡す
         |  z2-open <URL かパス>           URL/ファイルを既定アプリで開く
         |  z2-vnc [ホスト][:ポート]       VNC の画面を新しいタブで開く(省略時 127.0.0.1:5901)
+        |  z2-vm new|start|stop|list 名前 スマホの中の仮想マシン(QEMU。画面はタブで)
         |  z2-view <ファイル.html>        ここで作った頁をアプリの中で読む
         |  z2-edit <ファイル>             文字ファイルをアプリの編集画面で書き換える
         |  z2-qr                          カメラでQRを読み取る(開くボタンを1つ出す)

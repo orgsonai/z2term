@@ -543,6 +543,29 @@ podman run -d --name vncdesk --network host <イメージ>
 z2-vnc
 ```
 
+### スマホの中で仮想マシンを動かす（z2-vm・1.1.34）
+
+ISO ファイルから OS を起動する**仮想マシン**を、z2term のタブで動かせます（QEMU を使います）。画面は `z2-vnc` と同じタブで開きます。
+
+先に、Linux の OS に QEMU を入れておきます（アプリには入っていません）。Arch なら:
+
+```sh
+pacman -S qemu-system-aarch64 qemu-img edk2-aarch64
+```
+
+```sh
+z2-vm new alpine --iso ~/alpine-virt-aarch64.iso   # 作る (ディスク 32G・メモリ 1G・CPU 4 が既定)
+z2-vm start alpine                                 # 起動して画面のタブを開く
+z2-vm stop alpine                                  # 電源ボタンを押して止める
+z2-vm list                                         # 作った仮想マシンと動いているか
+z2-vm check                                        # この端末で KVM が使えるか
+```
+
+- **速さ**: スマホと同じ ARM 版 (aarch64) の OS は、`/dev/kvm` が使える端末なら KVM で速く動きます。使えない端末（多くの端末がそうで、root も要ります）と、PC 向け (x86_64) の OS は、CPU を真似る遅い方式で動きます。小さな Linux でも起動に数分かかります。
+- **画面が黒いまま**: 中の OS が画面に描くまでは黒いままです。起動の文字をシリアルにだけ出す OS もあるので、進み具合は `z2-vm console <名前>` で見られます（Ctrl+] で抜けます。`socat` が要ります）。
+- **メモリ**: 既定は 1G です。端末の空きに対して大きくすると、Android が z2term ごと止めることがあります（起動のときに注意を出します）。
+- 置き場は `~/vms/<名前>/` で、設定は `vm.conf` に書かれています（書き換えると次の起動から効きます）。PC 向けの OS は `--arch x86_64`（ISO の名前から推します）。
+
 ### Windows などの画面を開く（RDP・0.8.459）
 
 VNC と同じ場所に **[RDP]** があります。📜 → **「接続先」** → **✎（編集）** → 「この SSH ホスト経由のサービス」で
