@@ -4853,6 +4853,15 @@ struct img { unsigned long base, entry, phdr, phent, phnum; char interp[512]; };
 
 static long xpread(int fd, void *buf, size_t n, long off) { return sc(SYS_pread64, fd, (long)buf, (long)n, off, 0, 0); }
 
+// PT_PHDR が無いプログラムの、プログラムヘッダーの番地 (base を足す前)。e_phoff を含む LOAD の区切りから出す。
+// ページの境目からの推測 (lo + e_phoff) は、最初の区切りがページの境目から始まらないとずれる (16KB の機種で起きやすい)
+static unsigned long phdr_from_load(const Elf64_Ehdr *eh, const Elf64_Phdr *ph) {
+    for (int i = 0; i < eh->e_phnum; i++)
+        if (ph[i].p_type == PT_LOAD && eh->e_phoff >= ph[i].p_offset && eh->e_phoff < ph[i].p_offset + ph[i].p_filesz)
+            return ph[i].p_vaddr + (eh->e_phoff - ph[i].p_offset);
+    return 0;  // どの区切りにも入っていない: 番地を知らせられない (ld.so は AT_PHDR 0 を読めない)
+}
+
 // load_img の予備の道: ファイルを写さず、匿名のメモリに読み込んで並べる。ページの権限は、そのページに
 // かかる区切りの権限を合わせたもの (同じページに 2 つの区切りが入るため)。ファイルと共有しないので
 // その分メモリを使うが、こうなるのは 16KB の機種で 4KB 区切りのプログラムを起こすときだけ
@@ -4892,7 +4901,8 @@ static int load_img_copy(long fd, const Elf64_Ehdr *eh, const Elf64_Phdr *ph, un
     for (int i = 0; i < eh->e_phnum; i++) if (ph[i].p_type == PT_PHDR) phdr_va = ph[i].p_vaddr;
     out->base = base;
     out->entry = base + eh->e_entry;
-    out->phdr = phdr_va ? base + phdr_va : base + lo + eh->e_phoff;
+    if (!phdr_va) phdr_va = phdr_from_load(eh, ph);
+    out->phdr = phdr_va ? base + phdr_va : 0;
     out->phent = eh->e_phentsize;
     out->phnum = eh->e_phnum;
     return 0;
@@ -4979,7 +4989,8 @@ static int load_img(const char *path, struct img *out, unsigned long pagesz) {
     sc(SYS_close, fd, 0, 0, 0, 0, 0);
     out->base = base;
     out->entry = base + eh.e_entry;
-    out->phdr = phdr_va ? base + phdr_va : base + lo + eh.e_phoff;  // PT_PHDR が無ければ先頭の LOAD に含まれる前提
+    if (!phdr_va) phdr_va = phdr_from_load(&eh, ph);  // PT_PHDR が無ければ e_phoff を含む LOAD の区切りから
+    out->phdr = phdr_va ? base + phdr_va : 0;
     out->phent = eh.e_phentsize;
     out->phnum = eh.e_phnum;
     return 0;

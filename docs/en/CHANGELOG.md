@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.36 (versionCode 1074)**: Two fixes in z2k for devices with 16 KB pages. Starting a program that has no PT_PHDR could compute the location of its program headers wrongly; this is fixed. The offset check when mapping a FUSE file now uses the device's real page size
+
 **1.1.35 (versionCode 1073)**: Fixed runc containers under Podman on Alpine failing to start with “re-opening handle to …/sys/fs/cgroup: permission denied”. Also fixed Podman's default network on Alpine failing with “Extension MARK revision 0 not supported” (iptables targets such as `-j MARK` now work)
 
 **1.1.34 (versionCode 1072)**: New command `z2-vm` runs a virtual machine on the phone. It boots an OS from an ISO file and opens its screen in a z2term tab (`z2-vm new <name> --iso <ISO>`, then `z2-vm start <name>`). QEMU comes from the Linux OS packages. On devices where `/dev/kvm` can be used, aarch64 systems run fast with KVM; otherwise they run in slow CPU emulation

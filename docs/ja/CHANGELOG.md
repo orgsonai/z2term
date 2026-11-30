@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.36（versionCode 1074）**: 16KB ページの端末に向けて、z2k の 2 か所を直しました。区切りの情報 (PT_PHDR) を持たないプログラムを起動するとき、その場所の計算がずれることがあったのを直しました。FUSE のファイルを写す位置の確かめも、端末の本当のページの大きさで行うようにしました
+
 **1.1.35（versionCode 1073）**: Alpine の Podman で、runc のコンテナが「re-opening handle to …/sys/fs/cgroup: permission denied」で起動しなかったのを直しました。あわせて、Alpine の Podman の既定のネットワークが「Extension MARK revision 0 not supported」で作れなかったのを直しました (iptables の `-j MARK` などが使えるようになります)
 
 **1.1.34（versionCode 1072）**: 新しいコマンド `z2-vm` で、スマホの中で仮想マシンを動かせるようにしました。ISO ファイルから OS を起動し、画面は z2term のタブで開きます (`z2-vm new <名前> --iso <ISO>` → `z2-vm start <名前>`)。QEMU は Linux の OS のパッケージを使います。`/dev/kvm` が使える端末では ARM 版の OS が KVM で速く動き、それ以外は CPU を真似る遅い方式です

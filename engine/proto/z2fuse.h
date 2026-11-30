@@ -1027,7 +1027,7 @@ static long fz_mmap(struct fz_of *o, long fd, const unsigned long long *r) {
     if (o->flags & 010000000 /* O_PATH */) return -EBADF;
     if (o->isdir) return -ENODEV;
     if (acc == O_WRONLY) return -EACCES;
-    if (!len || (off & 4095)) return -EINVAL;
+    if (!len || (off & (g_ipc_pagesz - 1))) return -EINVAL;  // 本物のページの大きさ (16KB の機種で 4096 は不可)
     int shared = type == 1 /* MAP_SHARED */ || type == 3 /* MAP_SHARED_VALIDATE */;
     if (shared && (prot & PROT_WRITE)) return acc == O_RDWR ? -ENODEV : -EACCES;
     unsigned char at[88];
