@@ -782,6 +782,9 @@ class Z2ApiScriptTest {
             // z2root では FUSE が無い: z2disk の nofuse を z2k の案内に置き換える
             assertTrue("z2-disk が nofuse を置き換えない ($lang)", body.contains("nofuse)"))
             assertTrue("z2-disk の案内に z2k が無い ($lang)", body.contains("z2k"))
+            // --persist (1.1.41): archiso の起動の設定に cow_label を足し、同じラベルの ext4 を作る
+            assertTrue("z2-disk に --persist が無い ($lang)", body.contains("--persist) PERSIST=1"))
+            assertTrue("--persist が cow_label を足さない ($lang)", body.contains("cow_label=Z2PERSIST") && body.contains("-L Z2PERSIST"))
         }
     }
 

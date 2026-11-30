@@ -599,6 +599,7 @@ z2-disk format exfat --label DATA             # format it (fat32 or exfat)
 - **Check before erasing**: before writing or formatting, it shows the drive's name, size and partitions and asks you to type `yes`. Make sure it is the right device.
 - **Taken from Android**: while in use, the USB drive is taken from Android and file managers cannot see it. It goes back when done.
 - **Tools**: writing and formatting use packages of your Linux OS (they are not part of the app). On Arch: `pacman -S dosfstools exfatprogs mtools 7zip wimlib`. If one is missing, it stops and names it.
+- **Keep changes (a portable Arch Linux)**: `z2-disk write <Arch ISO> --persist` makes a save area (ext4, label `Z2PERSIST`) in the free space after the ISO and adds `cow_label=Z2PERSIST` to the boot entries. Packages you install and files you create after booting are still there next time. It works when the PC boots the drive in UEFI mode (not with legacy BIOS boot). Only Arch Linux ISOs are supported (needs `e2fsprogs` and `mtools`).
 - **Kinds of ISO**: most Linux ISOs boot when written whole with `write`. A Windows installation ISO does not boot that way, so use `make` (an install.wim over 4GB is split to fit).
 - To use your own tools, `z2-disk attach` shows the drive in `/run/z2disk/usb0/` as `disk` (whole) and `p1`..., and `z2-disk detach` gives it back.
 

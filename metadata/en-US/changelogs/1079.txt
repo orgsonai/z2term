@@ -1,0 +1,3 @@
+1.1.41
+
+- z2-disk write --persist: keep changes on a USB drive written from an Arch Linux ISO (UEFI).

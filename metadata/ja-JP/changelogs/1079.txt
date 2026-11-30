@@ -1,0 +1,3 @@
+1.1.41
+
+- z2-disk write --persist: Arch Linux の ISO を書いた USB メモリに、起動してからの変更を残せるようにしました (UEFI)。

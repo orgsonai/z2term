@@ -592,6 +592,7 @@ z2-disk format exfat --label DATA             # 初期化する (fat32 か exfat
 - **消す前の確認**: 書く・初期化する前に、USB メモリの名前と大きさと中のパーティションを出して `yes` と打たせます。違う機器でないかをここで確かめてください。
 - **Android から外れる**: 使っている間、その USB メモリは Android から外れ、ファイラーからは見えなくなります。終われば戻ります。
 - **道具**: 書き込みと初期化には Linux の OS のパッケージを使います（アプリには入っていません）。Arch なら `pacman -S dosfstools exfatprogs mtools 7zip wimlib`。足りないときは名前を出して止まります。
+- **変更を残す（持ち運び用の Arch Linux）**: `z2-disk write <Arch の ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4・ラベル `Z2PERSIST`）を作り、起動の設定に `cow_label=Z2PERSIST` を足します。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。Arch Linux の ISO だけに対応しています（`e2fsprogs` と `mtools` が要ります）。
 - **ISO の種類**: Linux の多くの ISO は `write` で丸ごと書けば起動します。Windows のインストール用の ISO は丸ごと書いても起動しないので `make` を使います（4GB を超える install.wim は分けて入れます）。
 - 自分の道具で扱いたいときは `z2-disk attach` で `/run/z2disk/usb0/` に `disk`（全体）・`p1`… として見せ、終わったら `z2-disk detach` で返します。
 

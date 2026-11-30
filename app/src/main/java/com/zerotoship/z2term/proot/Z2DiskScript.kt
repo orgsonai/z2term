@@ -17,8 +17,8 @@ fun z2DiskScript(lang: String): String {
     val d = '$'
     val t = CliText(lang)
     val help = t("disk.help",
-        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or check what is on it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat] [--label NAME] [TARGET]   format it (one partition)\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nTARGET is a number from z2-usb list, a /dev/bus/usb/... path, a connected name (usb0) or file:DISK-IMAGE.\nWith one USB drive it can be left out. Before erasing, it shows the drive's name and size and asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
-        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・中身を確かめる。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat] [--label 名前] [先]   初期化する (パーティション 1 つ)\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n[先] は z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル>。\nUSB メモリが 1 つだけなら省けます。消す操作の前に機器の名前と大きさを出して yes と打たせます (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
+        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or check what is on it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, UEFI)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat] [--label NAME] [TARGET]   format it (one partition)\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nTARGET is a number from z2-usb list, a /dev/bus/usb/... path, a connected name (usb0) or file:DISK-IMAGE.\nWith one USB drive it can be left out. Before erasing, it shows the drive's name and size and asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
+        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・中身を確かめる。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・UEFI)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat] [--label 名前] [先]   初期化する (パーティション 1 つ)\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n[先] は z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル>。\nUSB メモリが 1 つだけなら省けます。消す操作の前に機器の名前と大きさを出して yes と打たせます (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
     )
     val noUsb = t("disk.noUsb",
         en = "no USB device is plugged in (z2-usb list)",
@@ -151,6 +151,18 @@ fun z2DiskScript(lang: String): String {
     val erased = t("disk.erased",
         en = "Erased",
         ja = "消しました"
+    )
+    val persistNo = t("disk.persistNo",
+        en = "--persist works with Arch Linux ISOs (archiso, started with UEFI); this ISO is not one",
+        ja = "--persist は Arch Linux の ISO (archiso・UEFI で起動) だけで使えます。この ISO は違います"
+    )
+    val persistSmall = t("disk.persistSmall",
+        en = "no room is left for saving changes after the ISO (${d}fsz; at least 100 MB, preferably several GB)",
+        ja = "ISO の後ろに変更を残す場所がありません (${d}fsz。100MB 以上、できれば数 GB)"
+    )
+    val persistOn = t("disk.persistOn",
+        en = "Saving changes is on: ${d}fsz in ${d}pp (ext4, label Z2PERSIST). Changes are kept when the PC starts the drive in UEFI mode",
+        ja = "変更を残せるようにしました: ${d}pp に ${d}fsz (ext4・ラベル Z2PERSIST)。PC が UEFI で起動したときに残ります"
     )
     val noFit = t("disk.noFit",
         en = "the ISO (${d}isz) does not fit on the USB drive (${d}dsz)",
@@ -300,7 +312,7 @@ fun z2DiskScript(lang: String): String {
         |
         |RUN=/run/z2disk
         |BIN=${d}{Z2DISK_BIN:-z2disk}
-        |YES=0; VERIFY=1; LABEL=; FS=fat32
+        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32
         |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
         |need() { have "${d}1" || die "${noTool}"; }
@@ -452,13 +464,59 @@ fun z2DiskScript(lang: String): String {
         |  k=${d}(iso_kind "${d}iso")
         |  [ "${d}k" = windows ] && die "${windowsIso}"
         |  [ "${d}k" = plain ] && echo "⚠ ${notHybrid}"
+        |  [ "${d}PERSIST" = 1 ] && persist_check "${d}iso"
         |  confirm "${writeConfirm}"
         |  start=${d}(date +%s)
         |  copy_progress "${d}iso" "${d}D/disk" || die "${writeFail}"
         |  sec=${d}(( ${d}(date +%s) - start ))
         |  echo "${wrote}"
         |  if [ "${d}VERIFY" = 1 ]; then cmd_verify "${d}iso" || { notify "${verifyNotify}"; exit 1; }; fi
+        |  [ "${d}PERSIST" = 1 ] && persist_on
         |  notify "${writeDone}"
+        |}
+        |
+        |# --persist (Arch Linux・archiso): ISO の後ろの空きに ext4 (ラベル Z2PERSIST) を足し、EFI の領域 (FAT) の起動の設定
+        |# (loader/entries/*.conf の archisobasedir= のある options) に cow_label=Z2PERSIST を足す。archiso の hooks/archiso は
+        |# cow_label があると /dev/disk/by-label/<ラベル> を変更の置き場にする (cow_persistent の既定が P = 残す)。
+        |# BIOS の起動の設定 (syslinux) は ISO9660 の中なので触らない = 残るのは UEFI で起動したときだけ。
+        |# ⚠ 読み比べ (verify) は足す前に行う。後で z2-disk verify すると、EFI の領域 (ISO の範囲の中) を書き換えた分が違いとして出る
+        |persist_check() {  # $1 = ISO。書く前に archiso か・空きがあるかを見る
+        |  grep -q 'archisobasedir=' "${d}1" 2>/dev/null || die "${persistNo}"
+        |  need sfdisk util-linux; need mkfs.ext4 e2fsprogs; need mcopy mtools
+        |  [ ${d}(( dsize - size )) -ge 104857600 ] || { fsz=${d}(gb "${d}(( dsize - size ))"); die "${persistSmall}"; }
+        |}
+        |persist_on() {
+        |  # 今あるパーティションの終わりの次の 1MiB の境目から最後まで (セクタは 512 バイト)
+        |  last=${d}(sfdisk -d "${d}D/disk" 2>/dev/null | sed -n 's/.*start= *\([0-9]*\), *size= *\([0-9]*\).*/\1 \2/p' | awk '{ e = ${d}1 + ${d}2; if (e > m) m = e } END { print m + 0 }')
+        |  esp=${d}(sfdisk -d "${d}D/disk" 2>/dev/null | grep -E 'type= *(ef|C12A7328-F81F-11D2-BA4B-00A0C93EC93B)' | head -1 | sed -n 's/^[^:]*[^0-9]\([0-9][0-9]*\) *:.*/\1/p')
+        |  [ "${d}last" -gt 0 ] && [ -n "${d}esp" ] || die "${persistNo}"
+        |  start=${d}(( (last + 2047) / 2048 * 2048 ))
+        |  fsz=${d}(gb "${d}(( dsize - start * 512 ))")
+        |  [ ${d}(( dsize - start * 512 )) -ge 104857600 ] || die "${persistSmall}"
+        |  before=${d}(ls "${d}D" | grep '^p[0-9]')
+        |  err=${d}(printf 'start=%s, type=83\n' "${d}start" | sfdisk -q -a --no-reread "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
+        |  # 新しくできた pN (MBR の 1 番目が種類 0 の ISO もあるので、数えずに増えたものを見る)
+        |  pp=; i=0
+        |  while [ -z "${d}pp" ] && [ ${d}i -lt 20 ]; do
+        |    for x in ${d}(ls "${d}D" | grep '^p[0-9]'); do printf '%s\n' "${d}before" | grep -qx "${d}x" || pp=${d}x; done
+        |    [ -n "${d}pp" ] || sleep 0.2; i=${d}((i + 1))
+        |  done
+        |  [ -n "${d}pp" ] || die "${noPart}"
+        |  mkfs.ext4 -q -F -L Z2PERSIST "${d}D/${d}pp" >/dev/null || { set -- ext4; die "${fsFail}"; }
+        |  # 起動の設定 (FAT) の options に足す
+        |  t=${d}{TMPDIR:-/tmp}/z2disk-entry.${d}${d}; k=0
+        |  for e in ${d}(MTOOLS_SKIP_CHECK=1 mdir -b -i "${d}D/p${d}esp" ::/loader/entries 2>/dev/null); do
+        |    case "${d}e" in *.conf) ;; *) continue ;; esac
+        |    MTOOLS_SKIP_CHECK=1 mtype -i "${d}D/p${d}esp" "${d}e" > "${d}t" 2>/dev/null || continue
+        |    grep -q '^options.*archisobasedir=' "${d}t" || continue
+        |    grep -q 'cow_label=' "${d}t" || sed -i 's/^\(options.*[^ ]\) *${d}/\1 cow_label=Z2PERSIST/' "${d}t"
+        |    MTOOLS_SKIP_CHECK=1 mcopy -o -i "${d}D/p${d}esp" "${d}t" "${d}e" || { rm -f "${d}t"; die "${writeFail}"; }
+        |    k=${d}((k + 1))
+        |  done
+        |  rm -f "${d}t"
+        |  [ ${d}k -gt 0 ] || die "${persistNo}"
+        |  sync
+        |  echo "${persistOn}"
         |}
         |
         |mk_table() {  # ${d}1 = 種類の番号 (c = FAT32 / 7 = exFAT)
@@ -574,6 +632,7 @@ fun z2DiskScript(lang: String): String {
         |  case "${d}1" in
         |    --yes|-y) YES=1 ;;
         |    --no-verify) VERIFY=0 ;;
+        |    --persist) PERSIST=1 ;;
         |    --label) [ ${d}# -ge 2 ] || die "${needLabel}"; LABEL=${d}2; shift ;;
         |    -*) die "${unknownOpt}" ;;
         |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
