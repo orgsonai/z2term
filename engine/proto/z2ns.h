@@ -872,7 +872,27 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     if (!type) return -EFAULT;
     if (streq(type, "overlay")) return ovl_mount(tg, g_mnt_data);  // §ovl (z2ovl.h)
     if (streq(type, "proc")) return mnt_add("/proc", tg, 1);
-    if (streq(type, "sysfs")) return mnt_add("/sys", tg, 1);
+    if (streq(type, "sysfs")) {
+        if ((e = mnt_add("/sys", tg, 1)) < 0) return e;
+        // ⚠ /sys は Android の本物へ素通しなので、その下の fs/cgroup も本物になり、Android は開かせない (EACCES)。
+        //   runc 1.2 は cgroup を mount する前に mount 先を O_PATH で開き、/proc/self/fd/N から O_RDONLY で開き直して確かめるので
+        //   「re-opening handle to …/sys/fs/cgroup: permission denied」で止まっていた (1.1.35)。
+        //   ゲストの /sys/fs/cgroup と同じく §cg の置き場を差し込む (後から cgroup2 を mount すれば同じ置き場で上書きされる)
+        const char *cg = cg_host();
+        if (cg) {
+            char ch[sizeof(g_z2p.binds[0].host)], cgg[Z2P_MAX];
+            size_t gl2 = strlen(tg), cl2 = strlen(cg);
+            if (gl2 == 1) gl2 = 0;  // target が "/" のとき
+            if (gl2 + sizeof("/fs/cgroup") <= sizeof(cgg) && cl2 < sizeof(ch)) {
+                memcpy(ch, cg, cl2 + 1);  // 表の中を指すので写してから
+                memcpy(cgg, tg, gl2); memcpy(cgg + gl2, "/fs/cgroup", sizeof("/fs/cgroup"));
+                int have = 0;
+                for (int i = 0; i < g_z2p.nbinds; i++) if (streq(g_z2p.binds[i].guest, cgg)) have = 1;
+                if (!have) mnt_add(ch, cgg, 0);
+            }
+        }
+        return 0;
+    }
     if (streq(type, "devpts")) return mnt_add("/dev/pts", tg, 1);
     if (streq(type, "devtmpfs")) return mnt_add("/dev", tg, 1);
     if (streq(type, "cgroup2") && cg_host()) {  // §cg の置き場 (z2k.c)。表の中を指すので写してから

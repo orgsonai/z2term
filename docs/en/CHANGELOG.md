@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.35 (versionCode 1073)**: Fixed runc containers under Podman on Alpine failing to start with “re-opening handle to …/sys/fs/cgroup: permission denied”. Also fixed Podman's default network on Alpine failing with “Extension MARK revision 0 not supported” (iptables targets such as `-j MARK` now work)
+
 **1.1.34 (versionCode 1072)**: New command `z2-vm` runs a virtual machine on the phone. It boots an OS from an ISO file and opens its screen in a z2term tab (`z2-vm new <name> --iso <ISO>`, then `z2-vm start <name>`). QEMU comes from the Linux OS packages. On devices where `/dev/kvm` can be used, aarch64 systems run fast with KVM; otherwise they run in slow CPU emulation
 
 **1.1.33 (versionCode 1071)**: Fixed runc containers (Alpine's default container runtime) failing to start under Podman on Alpine with "can't get final child's PID from pipe: EOF". On z2k, the child of a musl program that creates it on a small stack crashed right after it was created

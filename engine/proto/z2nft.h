@@ -1051,6 +1051,30 @@ static void nft_proxies_sync(struct nft_store *S) {  // PC の確かめ: 中継�
 }
 #endif
 
+// iptables-nft は -j MARK などの拡張 (xtables の match / target) を使う前に「この版はあるか」を聞く
+// (NFNL_SUBSYS_NFT_COMPAT 11 の NFNL_MSG_COMPAT_GET 0。属性は NAME 1・REV 2・TYPE 3)。答えないと
+// 「Extension MARK revision 0 not supported」で、netavark の iptables のネットワーク (Alpine の Podman の既定) が作れなかった (1.1.35)。
+// z2k の nft は式をそのまま覚えるだけ (中継は DNAT だけ読む) なので、聞かれた版をそのまま「ある」と答える (本物と同じ形の答え)
+static void nft_compat_get(int i, const struct z2_nlmsghdr *q) {
+    const unsigned char *a = (const unsigned char *)q + 20;
+    unsigned long al = q->len - 20;
+    char name[32];
+    uint32_t rev = 0, type = 0;
+    if (!nft_attr_str(a, al, 1, name, sizeof(name)) || !nft_attr_u32(a, al, 2, &rev) || !nft_attr_u32(a, al, 3, &type)) {
+        nl_error(i, q, -EINVAL);
+        return;
+    }
+    unsigned char *o = g_nft_out, be[4];
+    unsigned long n = nl_hdr(o, (uint16_t)((11 << 8) | 0), 0, q->seq, g_nl[i].portid);
+    o[16] = ((const unsigned char *)q)[16]; o[17] = 0; o[18] = 0; o[19] = 0;  // nfgenmsg (family・版 0・res_id 0)
+    n = 20;
+    n += nft_put_attr(o + n, 1, name, strlen(name) + 1);
+    nft_put32(be, rev); n += nft_put_attr(o + n, 2, be, 4);
+    nft_put32(be, type); n += nft_put_attr(o + n, 3, be, 4);
+    nft_msg_end(i, o, n);
+    if (q->flags & 4 /* NLM_F_ACK */) nl_error(i, q, 0);
+}
+
 // NETLINK_NETFILTER の代わりの fd に送られた要求 (g_nl_buf の len バイト) を順に処理する。nl_lock を持って呼ばれる
 static void nft_process(int i, unsigned long len) {
     struct nft_store *S = nft_store_get();
@@ -1083,6 +1107,7 @@ static void nft_process(int i, unsigned long len) {
             }
             continue;
         }
+        if (q->type == ((11 << 8) | 0) && q->len >= 20) { nft_compat_get(i, q); continue; }  // 拡張の版の問い合わせ (上)
         if ((q->type >> 8) != 10 || q->len < 20) { nl_error(i, q, -EOPNOTSUPP); continue; }
         int msg = q->type & 0xff;
         int is_get = msg == 1 || msg == 4 || msg == 7 || msg == 10 || msg == 13 || msg == 16 || msg == 19 || msg == 21 || msg == 23 || msg == 25 || msg == 33;
