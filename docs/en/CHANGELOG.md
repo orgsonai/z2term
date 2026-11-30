@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.39 (versionCode 1077)**: Fixed runc containers in Alpine's Podman failing to start with "can't set process label: write /proc/thread-self/attr/exec: permission denied" (z2k). Android's SELinux now looks disabled, as it does for Linux inside a container
+
 **1.1.38 (versionCode 1076)**: The new command `z2-disk` writes a bootable ISO to a USB drive plugged into the phone. Linux and similar ISOs are written whole and then compared (`z2-disk write <ISO>`); a Windows installation ISO is made bootable with UEFI by copying its files (`z2-disk make <ISO>`). It can also format a drive as FAT32 or exFAT (`z2-disk format`). The USB drive is taken from Android only while it is in use and goes back afterwards. It works with the z2k engine. Also, z2term now appears in the "Open Z2Term?" prompt when you plug in a USB drive. Choosing it also gives the USB permission, so `z2-disk` works without typing `z2-usb allow`
 
 **1.1.37 (versionCode 1075)**: Fixed a long wait for the prompt after restarting the app once containers had been used. Read-only folders from container images were never cleaned up and piled up, and every restart walked tens of thousands of files. The first start of this version cleans them up once

@@ -2846,6 +2846,17 @@ static long selx_list_fix(long ret, char *buf, long size, long gnr, long target)
     long g = z2_raw_svc(gnr, target, (long)SELX_NAME, 0, 0, 0, 0);
     return g >= 0 ? ret - (long)sizeof(SELX_NAME) : ret;
 }
+// selinuxfs を読み取り専用に見せる (§selx の続き・1.1.39)。go-selinux (runc・Podman)・libselinux は /sys/fs/selinux の statfs が
+// selinuxfs (SELINUX_MAGIC) で、かつ読み取り専用でなければ SELinux が有効と見る。有効だとコンテナの init がラベルを
+// /proc/thread-self/attr/exec に書く (go-selinux はラベルが空でも書く) が、Android はアプリにそれを許さない (EACCES)。
+// Alpine の runc 1.2.2 が「can't set process label: write /proc/thread-self/attr/exec: permission denied」で止まった
+// (--security-opt label=disable でも同じ)。コンテナの中の Linux と同じく selinuxfs を読み取り専用に見せて、無効と読ませる
+// (Docker・Podman はコンテナの /sys/fs/selinux を ro で mount し、libselinux・go-selinux はそれを「無効」と読む)。
+// buf は struct statfs (aarch64: f_type が 0 番目・f_flags が 10 番目の long)
+static void selinuxfs_ro(void *buf) {
+    long *st = buf;
+    if ((unsigned long)st[0] == 0xf97cff8cul) st[10] |= 1;  // SELINUX_MAGIC なら f_flags に ST_RDONLY
+}
 
 // rootfs の読み替え。処理したら 1 を返して *ret に戻り値
 static int fz_path(long nr, unsigned long long *r, long *ret, unsigned long long *a, char *buf);
@@ -3008,6 +3019,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             lnk[lo] = 0;
             long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)h1, sizeof(h1) - 1, 0, 0);
             if (n > 0) { h1[n] = 0; if (cg_is_in(h1)) *(long *)r[1] = 0x63677270; }  // CGROUP2_SUPER_MAGIC (f_type)
+            selinuxfs_ro((void *)r[1]);
         }
         return 1;
     }
@@ -3371,6 +3383,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         }
         // bind で取っておいた net の名前空間 (§vnet・z2ns.h の netns_bind_src) は nsfs に見せる (Podman は NSFS_MAGIC かを確かめる)
         if (nr == SYS_statfs && *ret == 0 && a[1] && a[0] == (unsigned long long)(uintptr_t)h1 && netns_is_alive(h1)) *(long *)a[1] = 0x6e736673;
+        if (nr == SYS_statfs && *ret == 0 && a[1]) selinuxfs_ro((void *)a[1]);  // §selx: SELinux を無効と読ませる
         if (*ret == 0 && a[ps->path] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1)) {  // §cg
             if (nr == SYS_mkdirat) cg_populate(h1, 0);
             if (nr == SYS_statfs && a[1]) *(long *)a[1] = 0x63677270;  // CGROUP2_SUPER_MAGIC (f_type)
