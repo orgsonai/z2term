@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.42（versionCode 1080）**: z2k で、crun を使う Podman の `pause` が成功してもコンテナが動き続ける問題を修正しました。`pause` で停止し、`unpause` で再開します。
+
 **1.1.41（versionCode 1079）**: `z2-disk write` に `--persist` を足しました。Arch Linux の ISO を USB メモリに書くとき、空いた所に保存の場所を作り、起動してからの変更（入れたパッケージや作ったファイル）を USB メモリに残せるようにします。PC を UEFI で起動したときに効きます
 
 **1.1.40（versionCode 1078）**: `z2-vm new` に `--target-usb` を足しました。スマホに挿した USB メモリを仮想マシンのディスクにして、ISO のインストーラで OS をそこへ入れられます (`z2-vm new usb --iso <ISO> --target-usb` → `z2-vm start usb`)。入れた USB メモリで PC を起動できます。USB メモリは `z2-vm start` のときに z2-disk でつなぎ、`z2-vm stop` で Android に返します。z2k エンジンで使えます

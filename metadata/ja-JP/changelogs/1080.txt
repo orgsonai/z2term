@@ -1,0 +1,1 @@
+z2k で crun を使う Podman のコンテナが pause で実際に停止し、unpause で再開するよう修正しました。

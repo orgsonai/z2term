@@ -113,6 +113,7 @@ static const char *g_initial_cwd;  // -w: 最初の作業フォルダ (ゲスト
 static int g_debug;                // --debug: 捕まえた syscall と答えを標準エラーへ出す
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
 static char g_flags[16];
+static int g_cg_freeze_filter;
 static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
 #define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
 // exec の後へ渡す fd から「exec で閉じる」印 (FD_CLOEXEC) を外す。プログラムは開いている fd 全部に印を付けてから
@@ -823,6 +824,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
+    if (__atomic_load_n(&g_cg_freeze_filter, __ATOMIC_ACQUIRE)) { reexec[9 + fl++] = 'C'; reexec[9 + fl] = 0; }
     if (uts_carry_out()) { reexec[9 + fl++] = 'U'; reexec[9 + fl] = 0; }  // UTS の名前空間 (§ns)
     if (netns_carry_out()) { reexec[9 + fl++] = 'N'; reexec[9 + fl] = 0; }  // net の名前空間 (§vnet)
     if (ipcns_carry_out()) { reexec[9 + fl++] = 'I'; reexec[9 + fl] = 0; }  // IPC の名前空間 (§ns)
@@ -2303,7 +2305,7 @@ static void cg_kill_note(long target, long why) {
 // pid の子孫を下から SIGKILL してから pid (1.0.332。先に親を消すと子が引き取り役へ付け替わり、ppid で見つからなかった)
 static long cg_ppid(long pid);
 // sig: SIGKILL (cgroup.kill)・SIGSTOP・SIGCONT (cgroup.freeze・1.1.32)・0 (居るかを数えるだけ)。数えた数を返す
-static int cg_sig_tree(long pid, int sig, int depth) {
+static int cg_sig_tree(long pid, int sig, int depth, long self, int *stop_self) {
     int cnt = 0;
     if (pid <= 1) return 0;
     if (depth < 4) {
@@ -2319,17 +2321,18 @@ static int cg_sig_tree(long pid, int sig, int depth) {
                     if (dn[0] < '1' || dn[0] > '9') continue;
                     long c = 0;
                     for (const char *x = dn; *x >= '0' && *x <= '9'; x++) c = c * 10 + (*x - '0');
-                    if (c != pid && cg_ppid(c) == pid) cnt += cg_sig_tree(c, sig, depth + 1);
+                    if (c != pid && cg_ppid(c) == pid) cnt += cg_sig_tree(c, sig, depth + 1, self, stop_self);
                 }
             }
             z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
         }
     }
     if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) { cnt++; if (sig == 9) cg_kill_note(pid, depth); }
-    if (sig) z2_raw_svc(SYS_kill, pid, sig, 0, 0, 0, 0);
+    if (pid == self) *stop_self = 1;
+    else if (sig) z2_raw_svc(SYS_kill, pid, sig, 0, 0, 0, 0);
     return cnt;
 }
-static int cg_sig_dir(const char *dir, int sig, int depth) {  // その cgroup と下の cgroup のプロセスと子孫に sig。数を返す
+static int cg_sig_dir(const char *dir, int sig, int depth, long self, int *stop_self) {  // その cgroup と下の cgroup のプロセスと子孫に sig。数を返す
     char p[Z2P_MAX], b[4096];
     int cnt = 0;
     size_t dl = strlen(dir);
@@ -2346,7 +2349,7 @@ static int cg_sig_dir(const char *dir, int sig, int depth) {  // その cgroup �
                 while (*c && (*c < '0' || *c > '9')) c++;
                 long pid = 0;
                 while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
-                if (pid && cg_member(pid, mt)) cnt += cg_sig_tree(pid, sig, 0);  // 番号を再利用した別のプロセスは消さない (1.0.332)
+                if (pid && cg_member(pid, mt)) cnt += cg_sig_tree(pid, sig, 0, self, stop_self);  // 番号を再利用した別のプロセスは消さない (1.0.332)
             }
         }
     }
@@ -2364,7 +2367,7 @@ static int cg_sig_dir(const char *dir, int sig, int depth) {  // その cgroup �
             size_t nl = strlen(dn);
             if (dl + nl + 2 > sizeof(p)) continue;
             memcpy(p, dir, dl); p[dl] = '/'; memcpy(p + dl + 1, dn, nl + 1);
-            cnt += cg_sig_dir(p, sig, depth + 1);
+            cnt += cg_sig_dir(p, sig, depth + 1, self, stop_self);
         }
     }
     z2_raw_svc(SYS_close, d, 0, 0, 0, 0, 0);
@@ -2375,11 +2378,10 @@ static void cg_kill(const char *killpath) {
     size_t n = strlen(killpath);
     if (n < 12 || n >= sizeof(dir)) return;
     memcpy(dir, killpath, n - 12); dir[n - 12] = 0;  // "/cgroup.kill" を外す
-    cg_sig_dir(dir, 9, 0);
+    cg_sig_dir(dir, 9, 0, 0, 0);
 }
-// cgroup.freeze (1.1.32): 書くのは捕まえないので、cgroup.events を読むときに cgroup.freeze の値と今の状態 (events の frozen) を比べ、
-// 違えばその cgroup のプロセスと子孫を SIGSTOP・SIGCONT して events を書き直す。runc の pause は freeze に 1 を書いてから
-// events が「frozen 1」になるのを待ち、z2k では変わらないので「timeout of 10s reached waiting for the cgroup to freeze」で止まった。
+// cgroup.freeze の書き込みでその cgroup のプロセスと子孫に SIGSTOP・SIGCONT を送り、cgroup.events を更新する。
+// crun は events を読まずに戻る。runc は events の frozen を待つ。
 // ⚠ 本物の凍結と違い、止めたプロセスは親から見ると停止 (T) に見える。populated は居るプロセスの数から
 static void cg_events_write(const char *evpath, int alive, int frozen) {
     char b[48];
@@ -2399,31 +2401,116 @@ static int cg_events_frozen(const char *evpath) {
     for (const char *c = b; *c; c++) if (startswith(c, "frozen 1")) return 1;
     return 0;
 }
-// cgroup.freeze を書き込みで開いたとき: 凍っている間に書く意味があるのは 0 (解く) なので、その場で SIGCONT する
-// (runc の resume は 0 を書いて同じ fd で読み直すだけで、cgroup.events を読まない)。また 1 を書いたなら、次に events を読んだとき止め直す
-static void cg_freeze_open(const char *fzpath) {
-    char dir[Z2P_MAX], ev[Z2P_MAX];
-    size_t n = strlen(fzpath);
-    if (n < 14 || n + 8 >= sizeof(dir)) return;
-    memcpy(dir, fzpath, n - 14); dir[n - 14] = 0;  // "/cgroup.freeze" を外す
-    memcpy(ev, dir, n - 14); memcpy(ev + n - 14, "/cgroup.events", 15);
-    if (!cg_events_frozen(ev)) return;
-    cg_events_write(ev, cg_sig_dir(dir, 18 /* SIGCONT */, 0), 0);
+static long cg_events_update(const char *dir, const char *evpath, int want) {
+    int cur = cg_events_frozen(evpath);
+    int sig = want != cur ? (want ? SIGSTOP : SIGCONT) : 0;
+    long self = sig == SIGSTOP ? z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) : 0;
+    int stop_self = 0;
+    int alive = cg_sig_dir(dir, sig, 0, self, &stop_self);
+    cg_events_write(evpath, alive, want);
+    return stop_self ? self : 0;  // 自分が対象なら、再開を妨げないようロックを放してから止まる
+}
+static void cg_freeze_unlock(long fd, long stop_self) {
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (stop_self) z2_raw_svc(SYS_kill, stop_self, SIGSTOP, 0, 0, 0, 0);
+}
+// 別々の open file description を使い、異なるプロセスの停止・再開と events の読み直しを順に行う。
+static long cg_freeze_lock(const char *path, long flags) {
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path, flags | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;
+    long e;
+    do { e = z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */, 0, 0, 0, 0); } while (e == -EINTR);
+    if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return e; }
+    return fd;
 }
 static void cg_events_sync(const char *evpath) {
-    char dir[Z2P_MAX], p[Z2P_MAX], b[128];
-    size_t n = strlen(evpath);
-    if (n < 14 || n + 8 >= sizeof(dir)) return;
-    memcpy(dir, evpath, n - 14); dir[n - 14] = 0;  // "/cgroup.events" を外す
-    size_t dl = n - 14;
-    memcpy(p, dir, dl); memcpy(p + dl, "/cgroup.freeze", 15);
-    long f = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
-    if (f < 0) return;
-    long r = z2_raw_svc(SYS_read, f, (long)b, sizeof(b) - 1, 0, 0, 0);
-    z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
-    int want = r > 0 && b[0] == '1', cur = cg_events_frozen(evpath);
-    int alive = cg_sig_dir(dir, want != cur ? (want ? 19 /* SIGSTOP */ : 18 /* SIGCONT */) : 0, 0);
-    cg_events_write(evpath, alive, want);
+    char dir[Z2P_MAX], path[Z2P_MAX], value = 0;
+    size_t n = strlen(evpath), suffix = sizeof("/cgroup.events") - 1;
+    if (n <= suffix || n >= sizeof(path)) return;
+    size_t len = n - suffix;
+    memcpy(dir, evpath, len); dir[len] = 0;
+    memcpy(path, dir, len); memcpy(path + len, "/cgroup.freeze", sizeof("/cgroup.freeze"));
+    long fd = cg_freeze_lock(path, O_RDONLY);
+    if (fd < 0) return;
+    long stop_self = 0;
+    if (z2_raw_svc(SYS_read, fd, (long)&value, 1, 0, 0, 0) == 1 && (value == '0' || value == '1'))
+        stop_self = cg_events_update(dir, evpath, value == '1');
+    cg_freeze_unlock(fd, stop_self);
+}
+static int cg_freeze_path(const char *path) {
+    const char *root = cg_host();
+    return root && startswith(path, root) && path[strlen(root)] == '/' &&
+           strlen(path) > strlen(root) + sizeof("/cgroup.freeze") - 1 &&
+           endswith_path(path, "/cgroup.freeze");
+}
+static int cg_freeze_enable(void) {
+    if (__atomic_load_n(&g_cg_freeze_filter, __ATOMIC_ACQUIRE)) return 0;
+    // このファイルを書こうとするプロセスだけで write を捕まえる。dup や別スレッドからの write も通る。
+    static const int nrs[] = { SYS_write, SYS_pwrite64 };
+    if (z2trap_install_filter_tsync(nrs, 2, Z2K_TAG) != 0) return -EOPNOTSUPP;
+    if (!vm_shared_with_parent()) __atomic_store_n(&g_cg_freeze_filter, 1, __ATOMIC_RELEASE);
+    return 0;
+}
+static int cg_freeze_fd(long fd, char *path) {
+    char link[40];
+    size_t n = put_str_raw(link, "/proc/self/fd/");
+    n += put_dec(link + n, (unsigned long)fd);
+    link[n] = 0;
+    long len = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)link, (long)path, Z2P_MAX - 1, 0, 0);
+    if (len <= 0 || len >= Z2P_MAX - 1) return 0;
+    path[len] = 0;
+    return cg_freeze_path(path);
+}
+static long cg_freeze_value(unsigned long addr, unsigned long count, char *value) {
+    char buf[4096];
+    if (count > sizeof(buf)) return -E2BIG;
+    struct { void *base; unsigned long len; } local = { buf, count }, remote = { (void *)addr, count };
+    long pid = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    if (z2_raw_svc(SYS_process_vm_readv, pid, (long)&local, 1, (long)&remote, 1, 0) != (long)count) return -EFAULT;
+    size_t first = 0, end = count;
+    while (first < end && (buf[first] == ' ' || (buf[first] >= '\t' && buf[first] <= '\r'))) first++;
+    while (end > first && (buf[end - 1] == ' ' || (buf[end - 1] >= '\t' && buf[end - 1] <= '\r'))) end--;
+    if (end - first != 1 || (buf[first] != '0' && buf[first] != '1')) return -EINVAL;
+    *value = buf[first];
+    return 0;
+}
+static int cg_freeze_write(long nr, unsigned long long *args) {
+    if ((nr != SYS_write && nr != SYS_pwrite64) || (int)args[0] < 0 || !args[2]) return 0;
+    char path[Z2P_MAX];
+    if (!cg_freeze_fd((int)args[0], path)) return 0;
+    long held = z2_raw_svc(SYS_fcntl, (int)args[0], F_DUPFD_CLOEXEC, 0, 0, 0, 0);
+    if (held < 0) { args[0] = (unsigned long long)held; return 1; }
+    if (!cg_freeze_fd(held, path)) {
+        z2_raw_svc(SYS_close, held, 0, 0, 0, 0, 0);
+        return 0;
+    }
+    long flags = z2_raw_svc(SYS_fcntl, held, F_GETFL, 0, 0, 0, 0);
+    char value[2] = { 0, '\n' };
+    long result = flags < 0 || (flags & O_ACCMODE) == O_RDONLY ? -EBADF :
+                  nr == SYS_pwrite64 && (long)args[3] < 0 ? -EINVAL :
+                  cg_freeze_value(args[1], args[2], value);
+    if (result == 0) {
+        long fd = cg_freeze_lock(path, O_WRONLY);
+        result = fd;
+        if (fd >= 0) {
+            long stop_self = 0;
+            result = z2_raw_svc(SYS_pwrite64, fd, (long)value, sizeof(value), 0, 0, 0);
+            if (result == (long)sizeof(value)) {
+                z2_raw_svc(SYS_ftruncate, fd, sizeof(value), 0, 0, 0, 0);
+                char dir[Z2P_MAX];
+                size_t len = strlen(path) - (sizeof("/cgroup.freeze") - 1);
+                memcpy(dir, path, len); dir[len] = 0;
+                memcpy(path + len, "/cgroup.events", sizeof("/cgroup.events"));
+                stop_self = cg_events_update(dir, path, value[0] == '1');
+                if (nr == SYS_write) z2_raw_svc(SYS_lseek, held, (long)args[2], 1 /* SEEK_CUR */, 0, 0, 0);
+                result = (long)args[2];
+            } else if (result >= 0) result = -EIO;
+            cg_freeze_unlock(fd, stop_self);
+        }
+    }
+    z2_raw_svc(SYS_close, held, 0, 0, 0, 0, 0);
+    args[0] = (unsigned long long)result;
+    return 1;
 }
 static const char *const g_cg_common[][2] = {
     { "cgroup.procs", "" }, { "cgroup.threads", "" }, { "cgroup.subtree_control", "" }, { "cgroup.controllers", CG_CONTROLLERS },
@@ -3271,9 +3358,12 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
             endswith_path(h1, "/cgroup.events") && !cg_is_root(h1))
             cg_events_sync(h1);  // §cg: cgroup.freeze に合わせて止める・動かす (開くのは本物のファイルのまま)
-        if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
-            endswith_path(h1, "/cgroup.freeze") && !cg_is_root(h1))
-            cg_freeze_open(h1);  // §cg: 凍っている間に書き込みで開いたら解く
+        if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 &&
+            cg_freeze_path(h1)) {
+            int e = cg_freeze_enable();
+            if (e < 0) { *ret = e; return 1; }
+            a[2] &= ~(unsigned long long)O_TRUNC;  // 開くだけでは状態を変えない
+        }
         if (nr == SYS_openat && (a[2] & O_ACCMODE) != O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1 && cg_is_in(h1) &&
             endswith_path(h1, "/cgroup.kill"))
             cg_kill(h1);  // §cg: cgroup.kill に書く (書けるのは "1" だけ) = その cgroup のプロセスを全部 SIGKILL。開くのは本物のファイルのまま
@@ -4449,6 +4539,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == 436) { r[0] = (unsigned long long)close_range_do((unsigned int)r[0], (unsigned int)r[1], (unsigned int)r[2]); return; }  // z2k の fd を残す
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
     if (g_fuse_on && (fdev_handle(nr, r) || fz_fd_handle(nr, r))) return;  // FUSE の fd (§fuse)
+    if (cg_freeze_write(nr, r)) return;  // §cg: cgroup.freeze へ書いた時点で停止・再開する
     if ((nr == 40 && (fz_mount(r) || mnt_mount(r))) || (nr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
@@ -5059,7 +5150,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         const char *fl = argv[1] + 9;
         for (const char *p = fl; *p && *p != ':'; p++) { if (*p == 'e') g_emu_ppid = 1; if (*p == 'd') g_debug = 1; if (*p == 'f') g_fakeroot = 1; if (*p == 'l') g_l2s = 1; if (*p == 'n') g_nl_on = 1; if (*p == 'F') g_fuse_on = 1; if (*p == 'u') g_fuse_carry = 1; if (*p == 'U') g_uts_carry = 1; if (*p == 'N') g_net_carry = 1; if (*p == 'I') g_ipcns_carry = 1; if (*p == 'M') g_mnt_carry = 1; if (*p == 'P') g_mnt_private = 1; if (*p == 'X') g_pid_carry = 1; if (*p == 'Y') g_pidc_carry = 1; }
         size_t n = 0;
-        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) if (*p != 'u' && *p != 'U' && *p != 'N' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y') g_flags[n++] = *p;  // "u"・"U"・"N"・"I"・"M"・"P"・"X"・"Y" はこの起動だけ
+        for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) {
+            if (*p == 'C') { g_cg_freeze_filter = 1; continue; }
+            if (*p != 'u' && *p != 'U' && *p != 'N' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y')
+                g_flags[n++] = *p;  // 名前空間や FUSE の引き継ぎは起動ごとに組み直す
+        }
         g_flags[n] = 0;
         for (const char *p = fl; *p; p++) if (*p == ':') { nofile_from_arg(p + 1); break; }  // §nofile
         uts_carry_in();  // UTS・IPC・pid・net の名前空間 (§ns・§vnet)

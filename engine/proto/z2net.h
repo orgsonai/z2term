@@ -1798,9 +1798,7 @@ static int g_vhost_tcpf;  // 上の listen・accept のフィルタを入れた 
 static int vnet_host_tcp_filter(void) {
     if (g_vhost_tcpf) return 0;
     static const int nrs[] = { 201 /* listen */, 202 /* accept */, 242 /* accept4 */ };
-    z2trap_tsync = 1;
-    int e = z2trap_install_filter(nrs, 3, Z2K_TAG);
-    z2trap_tsync = 0;
+    int e = z2trap_install_filter_tsync(nrs, 3, Z2K_TAG);
     if (e == 0) g_vhost_tcpf = 1;
     return e;
 }

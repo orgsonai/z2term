@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.42 (versionCode 1080)**: Fixed Podman with crun under z2k reporting a successful `pause` while the container kept running. `pause` stops the container and `unpause` resumes it.
+
 **1.1.41 (versionCode 1079)**: `z2-disk write` has a new `--persist` option. When writing an Arch Linux ISO to a USB drive, it makes a save area in the free space so that changes made after booting (installed packages, files you create) stay on the drive. It works when the PC boots the drive in UEFI mode
 
 **1.1.40 (versionCode 1078)**: `z2-vm new` has a new `--target-usb` option. It makes a USB drive plugged into the phone the virtual machine's disk, so an ISO's installer can put an OS onto it (`z2-vm new usb --iso <ISO> --target-usb` → `z2-vm start usb`). A PC can then boot from that USB drive. The drive is connected with z2-disk at `z2-vm start` and given back to Android at `z2-vm stop`. It works with the z2k engine
