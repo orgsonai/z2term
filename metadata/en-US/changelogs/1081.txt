@@ -1,0 +1,2 @@
+Fixed z2k sometimes mixing up arguments when multiple programs start at the same time.
+Improved the fallback when Android blocks faccessat2.

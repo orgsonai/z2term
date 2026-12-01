@@ -391,6 +391,17 @@ static void mnt_sync(void) {
     if (!mnt_shared_on() || __atomic_load_n(&g_mnt_sh->gen, __ATOMIC_ACQUIRE) == g_mnt_gen) return;
     mnt_lock(); mnt_pull(); mnt_unlock();
 }
+// exec の引数を組む間に表が指し替わっても、件数・パス・属性は同じ写しから渡す。
+static void mnt_exec_snapshot(struct z2p_ctx *snapshot) {
+    int shared = mnt_shared_on();
+    if (shared) mnt_lock();
+    const struct z2p_ctx *current = z2p_cur();
+    snapshot->root_len = current->root_len;
+    memcpy(snapshot->root, current->root, snapshot->root_len + 1);
+    snapshot->nbinds = current->nbinds;
+    memcpy(snapshot->binds, current->binds, (size_t)snapshot->nbinds * sizeof(snapshot->binds[0]));
+    if (shared) mnt_unlock();
+}
 // mount の間: 共有の表を使っていない置き場へ写し、このスレッドだけがそこを見て書き換える。終わったら共有の表へ出してから指し替える
 static int g_mnt_began;  // mnt_begin で共有の表のロックを取ったスレッド (mnt_end が対で外す。ロックの中でだけ変わる)
 static void mnt_begin(void) {
@@ -1012,7 +1023,6 @@ static long mnt_pivot_do(const char *newp, const char *oldp) {
     // 前の / は上に積む (置き換えると、umount で「前の / より後に足したもの」としてコンテナの /dev などまで外れた。
     // crun は rootfs を自分へ bind してから pivot するので、新しい / にもバインドがある)
     if (old_root[0] && z2p_add_bind2(old_root, rel, 0, 1) != 0) return -ENOMEM;
-    memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // exec し直しへ
     return 0;
 }
 // pivot_root(new_root, put_old): new_root を / にし、前の / を put_old に差し込む (同じ名前空間の仲間にも効く)
@@ -2270,7 +2280,6 @@ static long ns_join(int k, long fd, int init) {
         if (mnt_adopt(NS_MNT_FD) < 0) { e = -EINVAL; break; }
         g_mnt_private = 0;
         mnt_lock(); mnt_pull(); mnt_unlock();
-        memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
         z2_raw_svc(SYS_chdir, (long)g_z2p.root, 0, 0, 0, 0, 0);  // 本物も setns(mnt) で / と作業フォルダが名前空間の / になる
         break;
     case NSK_PID:  // 子の行き先だけ変わる (本物と同じ)

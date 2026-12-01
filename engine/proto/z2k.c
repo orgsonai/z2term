@@ -114,6 +114,7 @@ static int g_debug;                // --debug: 捕まえた syscall と答えを
 static int g_emu_ppid;             // --emu-ppid: getppid に 4242 を返す (exec を越えて続くかの確認用)
 static char g_flags[16];
 static int g_cg_freeze_filter;
+static int g_no_faccessat2;
 static int g_fuse_on;              // FUSE (§fuse・z2fuse.h) の fd の範囲のフィルタが入っている ("F")
 #define FUSE_CARRY_FD 899          // exec のときに FUSE の fd の表を渡す番号 (z2fuse.h)
 // exec の後へ渡す fd から「exec で閉じる」印 (FD_CLOEXEC) を外す。プログラムは開いている fd 全部に印を付けてから
@@ -139,7 +140,7 @@ static int g_ipcns_carry;
 static int mnt_carry_out(void);
 static void mnt_carry_in(void);
 static int g_mnt_carry;
-static int mnt_shared_on(void);           // mount の名前空間の表を共有しているか (z2ns.h)
+static void mnt_exec_snapshot(struct z2p_ctx *snapshot);
 static int mnt_is_private(void);          // 共有から外れているか ("P")
 static int g_pid_carry, g_pidc_carry;     // pid の名前空間 (z2ns.h)。起動し直しの "X"・"Y"
 static void pid_carry_flags(char *fl, size_t *n);
@@ -149,12 +150,11 @@ static long pid_wait_arg(long p);
 static long pid_wait_ret(long w, int st);
 static int mnt_mount(unsigned long long *r);
 static int mnt_umount(unsigned long long *r);
-static long g_args_buf[8192];      // 起動し直しの argv を組む場所 (exec の瞬間だけ使う)
-static char g_root_arg[Z2P_MAX];   // 起動し直しへ引き継ぐ rootfs ("-" = 使わない)
 static char g_default_root[Z2P_MAX]; // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先。起動し直しへ引き継ぐ)
-static char g_nbinds_arg[8];       // 起動し直しへ引き継ぐバインドの数
 static size_t put_dec(char *o, unsigned long v);
-static const char *cred_to_arg(int setid);
+#define CRED_NGROUPS 64
+#define CRED_ARG_SIZE (16 * 11 + CRED_NGROUPS * 11 + 3 * 21 + 40 + 2 * 96)  // 末尾は §userns
+static void cred_to_arg(char *out, int setid);
 static void userns_from_arg(const char *s);    // §userns (cred の後ろ)
 static size_t userns_to_arg(char *o);
 static void userns_apply(void);
@@ -474,7 +474,6 @@ static int apply_rootfs_env(char *const *envp, char *old) {
         if (!hl) return 0;
         memcpy(old, g_z2p.root, g_z2p.root_len + 1);
         memcpy(g_z2p.root, h, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
-        memcpy(g_root_arg, g_z2p.root, hl + 1);
         return 1;
     }
     return 0;
@@ -482,7 +481,6 @@ static int apply_rootfs_env(char *const *envp, char *old) {
 static void restore_rootfs(const char *old) {
     size_t l = strlen(old);
     memcpy(g_z2p.root, old, l + 1); g_z2p.root_len = l;
-    memcpy(g_root_arg, old, l + 1);
 }
 
 // vfork の子の ptrace(PTRACE_TRACEME) は覚えておくだけにして、本物の execve の直前に呼ぶ。
@@ -819,8 +817,21 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
             if ((m & 02010) == 02010) setid |= 2;
         }
     }
+    // vfork の子は親や別の vfork の子とメモリを共有する。argv とバインドの写しは exec ごとの領域に組む。
+    // 引数の数は固定しない。本物の上限は引数と環境の合計の大きさ (ARG_MAX)。
+    size_t ac = 0;
+    while (argv && argv[ac]) ac++;
+    size_t args_size = (ac + 3 * Z2P_MAX_BINDS + 9) * sizeof(long);
+    size_t mapped_size = sizeof(struct z2p_ctx) + args_size;
+    long mapped = sc(SYS_mmap, 0, mapped_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mapped < 0) { if (switched) restore_rootfs(old_root); return mapped; }
+    struct z2p_ctx *snapshot = (struct z2p_ctx *)mapped;
+    mnt_exec_snapshot(snapshot);
+    int nb = snapshot->nbinds;
+    long *ab = (long *)(snapshot + 1);
+
     // [z2k, --reexec=<flags>, <rootfs か ->, <最初の rootfs か ->, <見かけの uid・gid か ->, <バインドの数>, (ホスト, ゲスト, 素通し)..., path (ゲスト), argv[0], argv[1], ...]
-    static char reexec[96];
+    char reexec[96], cred_arg[CRED_ARG_SIZE], nbinds_arg[8];
     memcpy(reexec, "--reexec=", 9);
     size_t fl = strlen(g_flags);
     memcpy(reexec + 9, g_flags, fl + 1);
@@ -833,54 +844,28 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
         if (switched || mnt_is_private()) reexec[9 + fl++] = 'P';
         reexec[9 + fl] = 0;
     }
-    if (!switched && mnt_shared_on()) memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);  // pivot_root した仲間の後
-
     pid_carry_flags(reexec + 9, &fl);  // pid の名前空間 (§ns): "X"・"Y"
     nofile_to_arg(reexec + 9 + fl);  // 見せかけの fd の上限 (§nofile)
-    long n = 0, cap = (long)(sizeof(g_args_buf) / sizeof(g_args_buf[0]));
-    // ⚠ 引数が多いときは数に合わせた入れ物をその場で取る (1.1.7)。本物の上限は個数ではなく合計の大きさ (ARG_MAX) で、
-    //   8192 個の決まった入れ物だと 1 万個の引数 (`echo $(seq 1 10000)`) が E2BIG になった (z2root は 0.8.84 で撤廃済み)
-    long *ab = g_args_buf, abm = 0;
-    {
-        long ac = 0;
-        while (argv && argv[ac]) ac++;
-        long need = ac + 3L * g_z2p.nbinds + 16;
-        if (need > cap) {
-            abm = (need * (long)sizeof(long) + 4095) & ~4095L;
-            long a = sc(SYS_mmap, 0, abm, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-            if (a < 0 && a > -4096) return -E2BIG;
-            ab = (long *)a; cap = need;
-        }
-    }
+    size_t n = 0;
     ab[n++] = (long)g_self;
     ab[n++] = (long)reexec;
-    // chroot したスレッド・vfork の子の exec: そのスレッドの / を渡す。g_root_arg は親と共有なので書かず、このスタックに写す
-    char rootbuf[Z2P_MAX];
     int thr_root = fs_thread_has_root();
-    if (thr_root) memcpy(rootbuf, g_z2p.root, g_z2p.root_len + 1);
-    ab[n++] = thr_root ? (long)rootbuf : (long)g_root_arg;
+    ab[n++] = (long)(snapshot->root_len ? snapshot->root : "-");
     ab[n++] = (long)(g_default_root[0] ? g_default_root : "-");
-    ab[n++] = (long)(g_fakeroot ? cred_to_arg(setid) : "-");
-    {
-        int nb = g_z2p.nbinds, k = 0;
-        char d[8]; int dl = 0;
-        do { d[dl++] = (char)('0' + nb % 10); nb /= 10; } while (nb);
-        while (dl) g_nbinds_arg[k++] = d[--dl];
-        g_nbinds_arg[k] = 0;
-        ab[n++] = (long)g_nbinds_arg;
-        for (int i = 0; i < g_z2p.nbinds; i++) {
-            ab[n++] = (long)g_z2p.binds[i].host;
-            ab[n++] = (long)g_z2p.binds[i].guest;
-            static const char *const kBindFl[4] = { "0", "1", "2", "3" };  // 1 = 素通し・2 = 読み専用 (1.1.26)
-            ab[n++] = (long)kBindFl[(g_z2p.binds[i].raw ? 1 : 0) | (g_z2p.binds[i].ro ? 2 : 0)];
-        }
+    if (g_fakeroot) cred_to_arg(cred_arg, setid);
+    ab[n++] = (long)(g_fakeroot ? cred_arg : "-");
+    nbinds_arg[put_dec(nbinds_arg, (unsigned long)nb)] = 0;
+    ab[n++] = (long)nbinds_arg;
+    static const char *const kBindFl[] = { "0", "1", "2", "3" };  // 1 = 素通し・2 = 読み専用
+    for (int i = 0; i < nb; i++) {
+        const struct z2p_bind *bind = &snapshot->binds[i];
+        ab[n++] = (long)bind->host;
+        ab[n++] = (long)bind->guest;
+        ab[n++] = (long)kBindFl[(bind->raw ? 1 : 0) | (bind->ro ? 2 : 0)];
     }
     ab[n++] = (long)path;
-    for (long i = 0; argv && argv[i]; i++) {
-        if (n >= cap - 1) return -E2BIG;
-        ab[n++] = (long)argv[i];
-    }
-    if (!argv || !argv[0]) ab[n++] = (long)path;  // argv が空なら argv[0] を補う
+    for (size_t i = 0; i < ac; i++) ab[n++] = (long)argv[i];
+    if (!ac) ab[n++] = (long)path;  // argv が空なら argv[0] を補う
     ab[n] = 0;
     if (g_traceme) { sc(SYS_ptrace, 0 /* PTRACE_TRACEME */, 0, 0, 0, 0, 0); g_traceme = 0; }
     int carried = g_fuse_on && fz_carry_out();  // FUSE の fd の表を新しい z2k へ (§fuse)
@@ -889,8 +874,8 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     rob_exit_all();  // 本物も exec で robust list を片付ける (§robust)
     if (thr_root) fs_thread_detach();  // 組を外す (vfork の子が親の表に組を残さないように)。⚠ args は写しの中を指すので写し自体は外さない
     long er = sc(SYS_execve, (long)g_self, (long)ab, (long)envp, 0, 0, 0);
-    if (abm) sc(SYS_munmap, (long)ab, abm, 0, 0, 0, 0);  // ここに戻るのは失敗したときだけ
-    if (carried) { sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0); reexec[strlen(reexec) - 1] = 0; }
+    sc(SYS_munmap, mapped, mapped_size, 0, 0, 0, 0);  // ここに戻るのは失敗したときだけ
+    if (carried) sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0);
     if (g_fuse_on) fz_carry_undo();
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
     return er;
@@ -982,7 +967,6 @@ static long xlat_arg_op(unsigned long long *a, int dirfd_i, int path_i, int foll
 // プロセスで 1 つ持つ (libc は全スレッドに同じ set*id を呼ばせるので、2 回目以降は同じ値への変更になる)。
 // fork ではメモリごと写り、exec では起動し直しの引数で引き継ぐ。
 // ⚠ z2root と違い、ほかのプロセスの値は分からない (/proc/<pid>/status の Uid は自分の分だけ正しい)
-#define CRED_NGROUPS 64
 #define CRED_KEEP 0xffffffffu  // set*id の引数 -1 (= その欄は変えない)
 enum { CR_REAL, CR_EFF, CR_SAVED, CR_FS };
 // capprm・capeff: 見かけの capability (全部あるか無いか)。カーネルの規則 (capabilities(7) の
@@ -1179,8 +1163,7 @@ static int cap_prctl(const unsigned long long *r, long *ret) {
 
 // 起動し直しの引数: "u0,u1,u2,u3,g0,g1,g2,g3,<グループの数>,<グループ>..." (setid は exec するファイルの
 // setuid(1)・setgid(2) ビット。成功した exec と同じく、saved・fs を実効の値にそろえる)
-static char g_cred_arg[16 * 11 + CRED_NGROUPS * 11 + 3 * 21 + 40 + 2 * 96];  // 後ろは §userns
-static const char *cred_to_arg(int setid) {
+static void cred_to_arg(char *out, int setid) {
     unsigned int u[4], g[4];
     memcpy(u, g_cred.uid, sizeof(u)); memcpy(g, g_cred.gid, sizeof(g));
     if (setid & 1) u[CR_EFF] = 0;  // ファイルの持ち主はすべて root に見せているので 0
@@ -1188,17 +1171,17 @@ static const char *cred_to_arg(int setid) {
     u[CR_SAVED] = u[CR_FS] = u[CR_EFF];
     g[CR_SAVED] = g[CR_FS] = g[CR_EFF];
     size_t o = 0;
-    for (int i = 0; i < 4; i++) { o += put_dec(g_cred_arg + o, u[i]); g_cred_arg[o++] = ','; }
-    for (int i = 0; i < 4; i++) { o += put_dec(g_cred_arg + o, g[i]); g_cred_arg[o++] = ','; }
-    o += put_dec(g_cred_arg + o, (unsigned long)g_cred.ngroups);
-    for (int i = 0; i < g_cred.ngroups; i++) { g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.groups[i]); }
+    for (int i = 0; i < 4; i++) { o += put_dec(out + o, u[i]); out[o++] = ','; }
+    for (int i = 0; i < 4; i++) { o += put_dec(out + o, g[i]); out[o++] = ','; }
+    int ngroups = g_cred.ngroups;
+    o += put_dec(out + o, (unsigned long)ngroups);
+    for (int i = 0; i < ngroups; i++) { out[o++] = ','; o += put_dec(out + o, g_cred.groups[i]); }
     // capability の bounding・継承・ambient (§cap。exec の後の組はこれと uid から決め直す)
-    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_bnd);
-    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_inh);
-    g_cred_arg[o++] = ','; o += put_dec(g_cred_arg + o, g_cred.cap_amb);
-    g_cred_arg[o] = 0;
-    o += userns_to_arg(g_cred_arg + o);  // user 名前空間 (§userns)
-    return g_cred_arg;
+    out[o++] = ','; o += put_dec(out + o, g_cred.cap_bnd);
+    out[o++] = ','; o += put_dec(out + o, g_cred.cap_inh);
+    out[o++] = ','; o += put_dec(out + o, g_cred.cap_amb);
+    out[o] = 0;
+    userns_to_arg(out + o);  // user 名前空間 (§userns)
 }
 static void cred_from_arg(const char *s) {
     unsigned long v[8 + 1 + CRED_NGROUPS + 3];
@@ -3390,8 +3373,13 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             }
         }
         if ((nr == SYS_getxattr || nr == SYS_lgetxattr) && a[1] && streq((const char *)a[1], SELX_NAME)) { *ret = -ENODATA; return 1; }  // §selx
-        *ret = z2trap_fwd6(nr, a);
-        if (nr == 439 && *ret == -ENOSYS) *ret = faccessat2_emul(a);  // Android が通さない
+        if (nr == 439) {
+            // Android が拒む環境では、毎回試すと SIGSYS の処理中に再び SIGSYS が届く。
+            *ret = g_no_faccessat2 ? -ENOSYS : z2trap_fwd6(nr, a);
+            if (*ret == -ENOSYS) *ret = faccessat2_emul(a);
+        } else {
+            *ret = z2trap_fwd6(nr, a);
+        }
         if (nr == SYS_chdir && *ret == 0) {  // 名前が 1 つに決まらないホストなら、chdir したゲストの名前を覚える (z2p_cwdn)
             char ch[Z2P_MAX];
             z2p_cwdn[0] = 0;
@@ -4408,7 +4396,6 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
                 z2p_chroot2(guest, host, 0);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ。/proc なども本物と同じく外す)
                 if (!thr) {
                     mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
-                    memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
                 }
             }
             r[0] = (unsigned long long)e;
@@ -4716,10 +4703,18 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
                 if (src < 0) { ret = src; break; }
                 long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-exec", 1 /* MFD_CLOEXEC */ | 2 /* MFD_ALLOW_SEALING */, 0, 0, 0, 0);
                 if (mfd < 0) { z2_raw_svc(SYS_close, src, 0, 0, 0, 0, 0); ret = mfd; break; }
-                static char cbuf[65536];  // 処理役のスタックには大きすぎる。exec の瞬間だけ使う (g_args_buf と同じ扱い)
+                const size_t copy_size = 65536;
+                long cbuf = sc(SYS_mmap, 0, copy_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+                if (cbuf < 0) {
+                    sc(SYS_close, src, 0, 0, 0, 0, 0);
+                    sc(SYS_close, mfd, 0, 0, 0, 0, 0);
+                    ret = cbuf;
+                    break;
+                }
                 long k;
-                while ((k = z2_raw_svc(SYS_read, src, (long)cbuf, sizeof(cbuf), 0, 0, 0)) > 0)
-                    if (z2_raw_svc(SYS_write, mfd, (long)cbuf, k, 0, 0, 0) != k) { k = -EIO; break; }
+                while ((k = z2_raw_svc(SYS_read, src, cbuf, copy_size, 0, 0, 0)) > 0)
+                    if (z2_raw_svc(SYS_write, mfd, cbuf, k, 0, 0, 0) != k) { k = -EIO; break; }
+                sc(SYS_munmap, cbuf, copy_size, 0, 0, 0, 0);
                 z2_raw_svc(SYS_close, src, 0, 0, 0, 0, 0);
                 if (k < 0) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); ret = k; break; }
                 z2_raw_svc(SYS_fcntl, mfd, 1033 /* F_ADD_SEALS */, 1 | 2 | 4 | 8 /* SEAL・SHRINK・GROW・WRITE */, 0, 0, 0);
@@ -5144,7 +5139,6 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
 
     int ai = 1;
     const char *prog;
-    g_root_arg[0] = '-'; g_root_arg[1] = 0;
     if (argc >= 7 && startswith(argv[1], "--reexec=")) {
         // 起動し直し: フィルタは exec を越えて残っているので入れ直さない
         const char *fl = argv[1] + 9;
@@ -5152,6 +5146,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         size_t n = 0;
         for (const char *p = fl; *p && *p != ':' && n + 1 < sizeof(g_flags); p++) {
             if (*p == 'C') { g_cg_freeze_filter = 1; continue; }
+            if (*p == 'A') g_no_faccessat2 = 1;
             if (*p != 'u' && *p != 'U' && *p != 'N' && *p != 'I' && *p != 'M' && *p != 'P' && *p != 'X' && *p != 'Y')
                 g_flags[n++] = *p;  // 名前空間や FUSE の引き継ぎは起動ごとに組み直す
         }
@@ -5166,7 +5161,6 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             size_t rl = strlen(argv[2]);
             if (rl >= Z2P_MAX) die("rootfs のパスが長すぎる", 0, 0);
             memcpy(g_z2p.root, argv[2], rl + 1); g_z2p.root_len = rl;
-            memcpy(g_root_arg, argv[2], rl + 1);
         }
         if (!streq(argv[3], "-")) {  // 最初の rootfs (Z2ROOT_ROOTFS= の空の値で戻る先)
             size_t dl = strlen(argv[3]);
@@ -5230,7 +5224,6 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
                 while (rl > 1 && rt[rl - 1] == '/') rl--;
                 if (rt[0] != '/' || rl >= Z2P_MAX) die("--root= には絶対パスを", rt, 0);
                 memcpy(g_z2p.root, rt, rl); g_z2p.root[rl] = 0; g_z2p.root_len = rl;
-                memcpy(g_root_arg, g_z2p.root, rl + 1);
             }
             else die("知らない指定", argv[ai], 0);
             ai++;
@@ -5240,7 +5233,6 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
             // rootfs をカーネルが返す形に直してから、作業フォルダと比べる (z2p_canon)
             z2p_canon(g_z2p.root, sizeof(g_z2p.root));
             g_z2p.root_len = strlen(g_z2p.root);
-            memcpy(g_root_arg, g_z2p.root, g_z2p.root_len + 1);
             memcpy(g_default_root, g_z2p.root, g_z2p.root_len + 1);
             // 作業フォルダが rootfs の外なら、rootfs の / へ移る (chroot と同じ)
             char cw[Z2P_MAX];
@@ -5268,6 +5260,11 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         }
         static char found[4096];
         prog = find_in_path(argv[ai], envp, found, sizeof(found));
+        if (sc(439 /* faccessat2 */, AT_FDCWD, (long)"/", 0 /* F_OK */, 0, 0, 0) == -ENOSYS) {
+            g_no_faccessat2 = 1;
+            size_t k = strlen(g_flags);
+            g_flags[k] = 'A'; g_flags[k + 1] = 0;  // 同じ実行環境の子へ引き継ぐ
+        }
         install_filter(trap);
     }
 
