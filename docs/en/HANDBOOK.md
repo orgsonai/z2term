@@ -572,6 +572,18 @@ z2-vm check                                        # whether this device can use
 - **Black screen**: the screen stays black until the guest OS draws on it. Some systems print their boot messages only to the serial port, so watch the progress with `z2-vm console <name>` (Ctrl+] to leave; needs `socat`).
 - **Memory**: 1G by default. Asking for much more than the device has free can make Android stop z2term (a warning appears when it starts).
 - Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
+- **Change settings and forward ports** (1.1.46). Run `z2-vm set alpine --mem 2G --cpus 2 --iso ~/installer.iso` to apply these settings at the next start. Use `z2-vm set alpine --no-iso` to eject the ISO. For example, `z2-vm set alpine --forward 2222:22 --forward udp:5353:53` forwards TCP on the phone’s `127.0.0.1:2222` to guest port 22 and UDP on `127.0.0.1:5353` to guest port 53. Each invocation with `--forward` replaces the stored forwarding rules. Use `--clear-forwards` to remove them all.
+- **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings and managing snapshots require `flock` in the Linux environment to prevent concurrent operations on a VM.
+
+  ```sh
+  z2-vm snapshot alpine create before-update
+  z2-vm snapshot alpine list
+  z2-vm snapshot alpine restore before-update
+  z2-vm snapshot alpine delete before-update
+  ```
+
+  Restore rewinds the disk to the saved point. Save any newer data you need first. The snapshot covers only the internal disk.
+
 - **Install an OS onto a USB drive** (`--target-usb`, 1.1.40): the USB drive plugged into the phone becomes the virtual machine's disk, and the installer puts the OS onto it. A PC can then boot from that drive. It works with the z2k engine (the drive is connected with z2-disk).
 
   ```sh

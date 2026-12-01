@@ -1,0 +1,5 @@
+1.1.46
+
+- z2-vm set changes memory, CPU count, ISO and local TCP/UDP port forwarding.
+- z2-vm snapshot saves and restores a stopped VM’s internal disk.
+- z2-disk 1.1.45 adds NTFS, ext4, Btrfs, XFS and F2FS formatting, GPT support, and full-disk backup and cloning.

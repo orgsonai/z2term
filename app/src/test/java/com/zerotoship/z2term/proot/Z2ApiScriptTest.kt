@@ -760,12 +760,55 @@ class Z2ApiScriptTest {
     fun vmHelperIsBundled() {
         val body = scripts["z2-vm"]
         assertTrue("z2-vm が同梱されていない", body != null)
-        for (sub in listOf("new)", "start)", "stop)", "list)", "console)", "screen)", "check)")) {
+        for (sub in listOf("new)", "set)", "start)", "stop)", "list)", "snapshot)", "console)", "screen)", "check)")) {
             assertTrue("z2-vm に $sub が無い", body!!.contains(sub))
         }
         // UNIX ソケットのパスは 108 バイトまで。~/vms の下に置くと HOME が長いと QEMU が断る
         assertTrue("z2-vm のソケットが /tmp にない", body!!.contains("run=/tmp/z2vm."))
         assertTrue("z2-vm が画面を z2-vnc で開かない", body.contains("z2-vnc --no-password"))
+    }
+
+    @Test
+    fun vmRejectsDuplicatePortsAndSnapshotTags() {
+        val sh = listOf("/bin/sh", "/usr/bin/sh").firstOrNull { File(it).canExecute() }
+        assumeTrue("sh が無い環境なのでスキップ", sh != null)
+        val dir = Files.createTempDirectory("z2vm").toFile()
+        try {
+            val script = File(dir, "z2-vm").apply { writeText(scriptsEn.getValue("z2-vm")) }
+            val vm = File(dir, "guest").apply { mkdir() }
+            val conf = File(vm, "vm.conf").apply {
+                writeText("ARCH=x86_64\nMEM=1G\nCPUS=4\nISO=''\nDISK=32G\nFIRMWARE=bios\n")
+            }
+            File(vm, "disk.qcow2").createNewFile()
+            File(dir, "flock").apply {
+                writeText("#!/bin/sh\nexit 0\n")
+                setExecutable(true)
+            }
+            File(dir, "qemu-img").apply {
+                writeText("#!/bin/sh\n[ \"\$4\" = -l ] && echo '1 before-update 0 B'\n")
+                setExecutable(true)
+            }
+            fun run(status: Int, vararg args: String): String {
+                val process = ProcessBuilder(listOf(sh!!, script.absolutePath) + args)
+                    .redirectErrorStream(true).apply {
+                        environment()["Z2VM_HOME"] = dir.absolutePath
+                        environment()["PATH"] = "${dir.absolutePath}:${environment()["PATH"]}"
+                    }.start()
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                assertEquals(output, status, process.waitFor())
+                return output
+            }
+            run(0, "set", "guest", "--forward", "2222:22", "--forward", "udp:2222:53")
+            val saved = conf.readText()
+            assertTrue(saved.contains("FORWARDS='tcp:2222:22 udp:2222:53'"))
+            val duplicate = run(1, "set", "guest", "--mem", "2G", "--forward", "2222:22", "--forward", "02222:23")
+            assertTrue(duplicate.contains("the host port is already used"))
+            assertEquals(saved, conf.readText())
+            val snapshot = run(1, "snapshot", "guest", "create", "before-update")
+            assertTrue(snapshot.contains("a snapshot with this tag already exists"))
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     /** USB メモリの helper が同梱され、許可を言語に依らず確かめ、z2disk の失敗を言語の文へ置き換えること (1.1.38)。 */

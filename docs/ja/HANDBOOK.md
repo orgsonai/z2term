@@ -565,6 +565,18 @@ z2-vm check                                        # この端末で KVM が使�
 - **画面が黒いまま**: 中の OS が画面に描くまでは黒いままです。起動の文字をシリアルにだけ出す OS もあるので、進み具合は `z2-vm console <名前>` で見られます（Ctrl+] で抜けます。`socat` が要ります）。
 - **メモリ**: 既定は 1G です。端末の空きに対して大きくすると、Android が z2term ごと止めることがあります（起動のときに注意を出します）。
 - 置き場は `~/vms/<名前>/` で、設定は `vm.conf` に書かれています（書き換えると次の起動から効きます）。PC 向けの OS は `--arch x86_64`（ISO の名前から推します）。
+- **作成後の設定変更とポート転送**（1.1.46）: `z2-vm set alpine --mem 2G --cpus 2 --iso ~/installer.iso` で変更し、次の起動から適用します。`z2-vm set alpine --no-iso` で ISO の指定を外せます。`z2-vm set alpine --forward 2222:22 --forward udp:5353:53` なら、端末の `127.0.0.1:2222` (TCP) からゲストの 22 番、`127.0.0.1:5353` (UDP) からゲストの 53 番へ転送します。`--forward` を付けた回の指定で転送設定を置き換え、`--clear-forwards` で全件を外します。
+- **内蔵ディスクのスナップショット**（1.1.46）: 仮想マシンの停止中に `disk.qcow2` の内容を保存できます。起動・停止・設定変更・スナップショットの同時操作を防ぐため、Linux 環境に `flock` が必要です。
+
+  ```sh
+  z2-vm snapshot alpine create before-update
+  z2-vm snapshot alpine list
+  z2-vm snapshot alpine restore before-update
+  z2-vm snapshot alpine delete before-update
+  ```
+
+  `restore` はディスクを保存時点に戻します。保存後に書いたデータが必要なら先に保存してください。対象は内蔵ディスクだけです。
+
 - **USB メモリに OS を入れる**（`--target-usb`・1.1.40）: スマホに挿した USB メモリを仮想マシンのディスクにして、インストーラで OS をそこへ入れます。入れた USB メモリで PC を起動できます。z2k エンジンで使えます（USB メモリは z2-disk でつなぎます）。
 
   ```sh

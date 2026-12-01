@@ -234,20 +234,57 @@ fun z2VmScript(lang: String): String {
         ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
     )
     val usage = t("vm.usage",
-        en = "usage: z2-vm new|start|stop|list|console|screen|check (z2-vm --help)",
-        ja = "usage: z2-vm new|start|stop|list|console|screen|check (z2-vm --help)"
+        en = "usage: z2-vm new|set|start|stop|list|snapshot|console|screen|check (z2-vm --help)",
+        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|console|screen|check (z2-vm --help)"
     )
     val unknownCmd = t("vm.unknownCmd",
         en = "unknown command: ${d}cmd (z2-vm --help)",
         ja = "知らないコマンド: ${d}cmd (z2-vm --help)"
     )
-    val header = help.lines().joinToString("\n") { "# $it" }
+    val manageHelp = t("vm.manageHelp",
+        en = "z2-vm set NAME [--mem SIZE] [--cpus N] [--iso ISO | --no-iso] [--forward [tcp:|udp:]HOST:GUEST ... | --clear-forwards]\nChanges apply at the next start. --forward replaces the rules and listens only on 127.0.0.1 (TCP by default).\nz2-vm snapshot NAME list | create TAG | restore TAG | delete TAG\nSnapshots save only the internal disk. Stop the VM first.",
+        ja = "z2-vm set <名前> [--mem サイズ] [--cpus 数] [--iso ISO | --no-iso] [--forward [tcp:|udp:]端末ポート:ゲストポート ... | --clear-forwards]\n設定は次の起動から有効です。--forward は転送設定を置き換え、127.0.0.1 だけで待ち受けます (既定は TCP)。\nz2-vm snapshot <名前> list | create <タグ> | restore <タグ> | delete <タグ>\nスナップショットは内蔵ディスクだけを保存します。先に仮想マシンを止めてください。"
+    )
+    val busy = t("vm.busy",
+        en = "another operation is in progress for ${d}1",
+        ja = "${d}1 は別の操作を実行中です"
+    )
+    val badForward = t("vm.badForward",
+        en = "use --forward [tcp:|udp:]HOST:GUEST with ports from 1 to 65535: ${d}1",
+        ja = "--forward [tcp:|udp:]端末ポート:ゲストポート の形で、ポートは 1〜65535 を指定してください: ${d}1"
+    )
+    val duplicateForward = t("vm.duplicateForward",
+        en = "the host port is already used in another rule: ${d}proto:${d}hostPort",
+        ja = "同じ端末ポートの転送がすでにあります: ${d}proto:${d}hostPort"
+    )
+    val settingsSaved = t("vm.settingsSaved",
+        en = "Updated ${d}NAME. The settings apply at the next start.",
+        ja = "${d}NAME の設定を更新しました。次の起動から有効です。"
+    )
+    val snapshotRunning = t("vm.snapshotRunning",
+        en = "stop ${d}NAME before using disk snapshots (z2-vm stop ${d}NAME)",
+        ja = "ディスクのスナップショットを操作する前に ${d}NAME を止めてください (z2-vm stop ${d}NAME)"
+    )
+    val snapshotNoDisk = t("vm.snapshotNoDisk",
+        en = "${d}NAME has no internal disk (disk.qcow2)",
+        ja = "${d}NAME に内蔵ディスク (disk.qcow2) がありません"
+    )
+    val snapshotTag = t("vm.snapshotTag",
+        en = "snapshot tags start with a letter or _ and use up to 40 letters, digits, . _ -",
+        ja = "タグは英字か _ で始め、英数字と . _ - だけで 40 文字まで指定してください"
+    )
+    val snapshotExists = t("vm.snapshotExists",
+        en = "a snapshot with this tag already exists: ${d}2",
+        ja = "同じタグのスナップショットがすでにあります: ${d}2"
+    )
+    val header = (help + "\n\n" + manageHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
         |esac
         |
         |VMS=${d}{Z2VM_HOME:-${d}HOME/vms}
+        |case "${d}VMS" in /*) ;; *) VMS=${d}PWD/${d}VMS ;; esac
         |die() { echo "z2-vm: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
         |need() { have "${d}1" || die "${noTool}"; }
@@ -257,22 +294,105 @@ fun z2VmScript(lang: String): String {
         |  [ ${d}{#1} -le 40 ] || die "${badName}"
         |}
         |vm_dir() { valid_name "${d}1"; d=${d}VMS/${d}1; [ -f "${d}d/vm.conf" ] || die "${noVm}"; }
-        |# ⚠ UNIX ソケットのパスは 108 バイトまで。~/vms の下だと HOME が長いと QEMU が断るので、短い /tmp に置く
+        |lock_vm() {
+        |  vm_dir "${d}1"
+        |  need flock
+        |  exec 9>"${d}d/.lock"
+        |  flock -n 9 || die "${busy}"
+        |}
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; . "${d}d/vm.conf"
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; . "${d}d/vm.conf" || exit 1
+        |}
+        |# UNIX ソケットのパスが 108 バイトに収まるよう、短い /tmp に置く
+        |runtime_paths() {
         |  run=/tmp/z2vm.${d}(id -u); mkdir -p "${d}run" && chmod 700 "${d}run" || exit 1
         |  mon=${d}run/${d}NAME.mon; ser=${d}run/${d}NAME.ser
         |}
-        |running() { [ -f "${d}d/qemu.pid" ] && kill -0 "${d}(cat "${d}d/qemu.pid")" 2>/dev/null; }
+        |running() {
+        |  pid=${d}(cat "${d}d/qemu.pid" 2>/dev/null) || return 1
+        |  case "${d}pid" in ''|*[!0-9]*) return 1 ;; esac
+        |  [ "${d}pid" -gt 0 ] 2>/dev/null && kill -0 "${d}pid" 2>/dev/null
+        |}
         |
         |avail_mb() { awk '/^MemAvailable:/ { print int(${d}2 / 1024) }' /proc/meminfo 2>/dev/null; }
         |to_mb() {
+        |  case "${d}1" in *[GgMm]) number=${d}{1%?} ;; *) number=${d}1 ;; esac
+        |  case "${d}number" in ''|*[!0-9]*) return 1 ;; esac
+        |  awk -v size="${d}1" 'BEGIN {
+        |    mb = size + 0
+        |    if (size ~ /[Gg]${d}/) mb *= 1024
+        |    if (mb < 1 || mb > 2147483647) exit 1
+        |    printf "%.0f\n", mb
+        |  }'
+        |}
+        |
+        |validate_cpus() {
+        |  case "${d}CPUS" in ''|*[!0-9]*) die "${cpusBad}" ;; esac
+        |  CPUS=${d}{CPUS#"${d}{CPUS%%[!0]*}"}
+        |  [ -n "${d}CPUS" ] && [ "${d}CPUS" -le 2147483647 ] 2>/dev/null || die "${cpusBad}"
+        |}
+        |
+        |resolve_iso() {
+        |  [ -f "${d}ISO" ] || die "${isoNotFound}: ${d}ISO"
+        |  case "${d}ISO" in /*) ;; *) ISO=${d}PWD/${d}ISO ;; esac
+        |}
+        |
+        |conf_setting() {
+        |  value=${d}(printf '%s.' "${d}2" | sed "s/'/'\\\\''/g") || return 1
+        |  printf "%s='%s'\n" "${d}1" "${d}{value%.}"
+        |}
+        |write_config() {
+        |  conf=${d}(mktemp "${d}d/.vm.conf.XXXXXX") || return 1
+        |  if {
+        |    printf '%s\n' "${confHeader}" &&
+        |    conf_setting ARCH "${d}ARCH" &&
+        |    conf_setting MEM "${d}MEM" &&
+        |    conf_setting CPUS "${d}CPUS" &&
+        |    conf_setting ISO "${d}ISO" &&
+        |    conf_setting DISK "${d}DISK" &&
+        |    conf_setting FIRMWARE "${d}FIRMWARE" &&
+        |    conf_setting USB "${d}USB" &&
+        |    conf_setting FORWARDS "${d}FORWARDS"
+        |  } > "${d}conf" && mv -f "${d}conf" "${d}d/vm.conf"; then return 0; fi
+        |  rm -f "${d}conf"
+        |  return 1
+        |}
+        |
+        |add_forward() {
         |  case "${d}1" in
-        |    *[Gg]) echo ${d}(( ${d}{1%?} * 1024 )) ;;
-        |    *[Mm]) echo "${d}{1%?}" ;;
-        |    *[!0-9]*|'') echo 0 ;;
-        |    *) echo "${d}1" ;;
+        |    tcp:*|udp:*) proto=${d}{1%%:*}; ports=${d}{1#*:} ;;
+        |    *) proto=tcp; ports=${d}1 ;;
         |  esac
+        |  case "${d}ports" in *:*) ;; *) die "${badForward}" ;; esac
+        |  hostPort=${d}{ports%:*}; guestPort=${d}{ports#*:}
+        |  for number in "${d}hostPort" "${d}guestPort"; do
+        |    case "${d}number" in ''|*[!0-9]*) die "${badForward}" ;; esac
+        |  done
+        |  hostPort=${d}{hostPort#"${d}{hostPort%%[!0]*}"}
+        |  guestPort=${d}{guestPort#"${d}{guestPort%%[!0]*}"}
+        |  for number in "${d}hostPort" "${d}guestPort"; do
+        |    [ -n "${d}number" ] && [ ${d}{#number} -le 5 ] && [ "${d}number" -le 65535 ] || die "${badForward}"
+        |  done
+        |  case " ${d}forwards " in *" ${d}proto:${d}hostPort:"*) die "${duplicateForward}" ;; esac
+        |  forwards=${d}{forwards:+"${d}forwards "}${d}proto:${d}hostPort:${d}guestPort
+        |}
+        |
+        |network_options() (
+        |  set -f
+        |  forwards=
+        |  for rule in ${d}FORWARDS; do add_forward "${d}rule"; done
+        |  net=user,model=virtio-net-pci
+        |  for rule in ${d}forwards; do
+        |    proto=${d}{rule%%:*}; ports=${d}{rule#*:}
+        |    net=${d}net,hostfwd=${d}proto:127.0.0.1:${d}{ports%:*}-:${d}{ports#*:}
+        |  done
+        |  printf '%s\n' "${d}net"
+        |)
+        |
+        |# QEMU のカンマ区切りのオプションではファイル名のカンマを重ねる
+        |qemu_escape() {
+        |  escaped=${d}(printf '%s.' "${d}1" | sed 's/,/,,/g') || exit 1
+        |  escaped=${d}{escaped%.}
         |}
         |
         |kvm_state() {
@@ -309,7 +429,7 @@ fun z2VmScript(lang: String): String {
         |cmd_new() {
         |  name=${d}1; shift; valid_name "${d}name"
         |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
-        |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; diskset=0
+        |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; FORWARDS=; diskset=0
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
         |      --iso|--disk|--mem|--cpus|--arch) [ ${d}# -ge 2 ] || die "${usage}" ;;
@@ -328,9 +448,8 @@ fun z2VmScript(lang: String): String {
         |  done
         |  isoname=
         |  if [ -n "${d}ISO" ]; then
-        |    [ -f "${d}ISO" ] || die "${isoNotFound}: ${d}ISO"
-        |    ISO=${d}(cd "${d}(dirname "${d}ISO")" && pwd)/${d}(basename "${d}ISO")
-        |    isoname=${d}(basename "${d}ISO")
+        |    resolve_iso
+        |    isoname=${d}{ISO##*/}
         |  fi
         |  if [ -z "${d}ARCH" ]; then
         |    case "${d}(printf '%s' "${d}isoname" | tr 'A-Z' 'a-z')" in
@@ -341,34 +460,75 @@ fun z2VmScript(lang: String): String {
         |  fi
         |  case "${d}ARCH" in aarch64|x86_64) ;; *) die "${archBad}" ;; esac
         |  [ "${d}ARCH" = aarch64 ] && [ "${d}FIRMWARE" = bios ] && die "${biosArm}"
-        |  [ "${d}(to_mb "${d}MEM")" -gt 0 ] || die "${memBad}"
-        |  case "${d}CPUS" in ''|*[!0-9]*) die "${cpusBad}" ;; esac
-        |  case "${d}ISO${d}DISK${d}USB" in *"'"*) die "${unknownOpt}" ;; esac
+        |  to_mb "${d}MEM" >/dev/null || die "${memBad}"
+        |  validate_cpus
         |  # USB メモリへ入れるときは内蔵のディスクを作らない (インストーラが間違えてそちらへ入れないように)
         |  [ -n "${d}USB" ] && [ ${d}diskset = 0 ] && DISK=none
         |  [ -n "${d}USB" ] && need z2-disk
         |  need qemu-img
-        |  mkdir -p "${d}d" || exit 1
+        |  mkdir -p "${d}VMS" || exit 1
+        |  mkdir "${d}d" || exit 1
         |  if [ "${d}DISK" != none ]; then
-        |    qemu-img create -q -f qcow2 "${d}d/disk.qcow2" "${d}DISK" || { rm -rf "${d}d"; die "${diskFail}"; }
+        |    qemu-img create -q -f qcow2 -- "${d}d/disk.qcow2" "${d}DISK" || { rm -rf "${d}d"; die "${diskFail}"; }
         |  fi
         |  if [ "${d}FIRMWARE" = uefi ]; then
         |    fw_paths
         |    [ -n "${d}CODE" ] && [ -n "${d}VARS" ] || { rm -rf "${d}d"; die "${noUefi}"; }
         |    cp "${d}VARS" "${d}d/uefi-vars.fd" || { rm -rf "${d}d"; exit 1; }
         |  fi
-        |  {
-        |    echo "${confHeader}"
-        |    echo "ARCH=${d}ARCH"
-        |    echo "MEM=${d}MEM"
-        |    echo "CPUS=${d}CPUS"
-        |    echo "ISO='${d}ISO'"
-        |    echo "DISK='${d}DISK'"
-        |    echo "FIRMWARE=${d}FIRMWARE"
-        |    echo "USB='${d}USB'"
-        |  } > "${d}d/vm.conf"
+        |  write_config || { rm -rf "${d}d"; exit 1; }
         |  echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
         |  echo "${startHint}"
+        |}
+        |
+        |cmd_set() {
+        |  lock_vm "${d}1"; load "${d}1"; shift
+        |  [ ${d}# -gt 0 ] || die "${usage}"
+        |  update_forwards=0; forwards=
+        |  while [ ${d}# -gt 0 ]; do
+        |    case "${d}1" in
+        |      --mem|--cpus|--iso|--forward) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |    esac
+        |    case "${d}1" in
+        |      --mem) MEM=${d}2; to_mb "${d}MEM" >/dev/null || die "${memBad}"; shift 2 ;;
+        |      --cpus) CPUS=${d}2; validate_cpus; shift 2 ;;
+        |      --iso) ISO=${d}2; resolve_iso; shift 2 ;;
+        |      --no-iso) ISO=; shift ;;
+        |      --forward) add_forward "${d}2"; update_forwards=1; shift 2 ;;
+        |      --clear-forwards) update_forwards=1; shift ;;
+        |      *) die "${unknownOpt}" ;;
+        |    esac
+        |  done
+        |  [ "${d}update_forwards" = 0 ] || FORWARDS=${d}forwards
+        |  write_config || exit 1
+        |  echo "${settingsSaved}"
+        |}
+        |
+        |cmd_snapshot() {
+        |  lock_vm "${d}1"; load "${d}1"; shift
+        |  case "${d}1" in
+        |    list) [ ${d}# -eq 1 ] || die "${usage}"; op=-l ;;
+        |    create|restore|delete)
+        |      [ ${d}# -eq 2 ] || die "${usage}"
+        |      case "${d}2" in
+        |        [A-Za-z_]*) case "${d}2" in *[!A-Za-z0-9._-]*) die "${snapshotTag}" ;; esac ;;
+        |        *) die "${snapshotTag}" ;;
+        |      esac
+        |      [ ${d}{#2} -le 40 ] || die "${snapshotTag}"
+        |      case "${d}1" in create) op=-c ;; restore) op=-a ;; delete) op=-d ;; esac ;;
+        |    *) die "${usage}" ;;
+        |  esac
+        |  running && die "${snapshotRunning}"
+        |  [ -f "${d}d/disk.qcow2" ] || die "${snapshotNoDisk}"
+        |  need qemu-img
+        |  if [ "${d}op" = -c ]; then
+        |    snapshots=${d}(LC_ALL=C qemu-img snapshot -f qcow2 -l "${d}d/disk.qcow2") || exit 1
+        |    if printf '%s\n' "${d}snapshots" | awk -v tag="${d}2" '${d}1 ~ /^[0-9]+${d}/ && ${d}2 == tag { found = 1 } END { exit !found }'; then
+        |      die "${snapshotExists}"
+        |    fi
+        |  fi
+        |  shift
+        |  qemu-img snapshot -f qcow2 "${d}op" "${d}@" "${d}d/disk.qcow2"
         |}
         |
         |# QEMU の操作口 (monitor) へ 1 行送る。socat が無ければ python3
@@ -381,7 +541,7 @@ fun z2VmScript(lang: String): String {
         |
         |open_screen() {
         |  port=${d}(cat "${d}d/vnc.port" 2>/dev/null) || die "${noPort}"
-        |  if have z2-vnc; then z2-vnc --no-password "127.0.0.1:${d}port" >/dev/null 2>&1 || echo "${screen}: VNC 127.0.0.1:${d}port"
+        |  if have z2-vnc; then z2-vnc --no-password "127.0.0.1:${d}port" 9>&- >/dev/null 2>&1 || echo "${screen}: VNC 127.0.0.1:${d}port"
         |  else echo "${screen}: VNC 127.0.0.1:${d}port"; fi
         |}
         |
@@ -389,8 +549,8 @@ fun z2VmScript(lang: String): String {
         |# つないだ名前は d/usb.attached に覚え、z2-vm stop で返す
         |usb_attach() {
         |  before=${d}(ls -d /run/z2disk/*/ 2>/dev/null)
-        |  if [ "${d}USB" = auto ]; then z2-disk attach >/dev/null || die "${usbFail}"
-        |  else z2-disk attach "${d}USB" >/dev/null || die "${usbFail}"; fi
+        |  if [ "${d}USB" = auto ]; then z2-disk attach 9>&- >/dev/null || die "${usbFail}"
+        |  else z2-disk attach "${d}USB" 9>&- >/dev/null || die "${usbFail}"; fi
         |  upath=
         |  for x in /run/z2disk/*/; do
         |    [ -f "${d}x/disk" ] || continue
@@ -403,18 +563,19 @@ fun z2VmScript(lang: String): String {
         |}
         |usb_detach() {
         |  [ -f "${d}d/usb.attached" ] || return 0
-        |  have z2-disk && z2-disk detach "${d}(basename "${d}(cat "${d}d/usb.attached")")" >/dev/null 2>&1
+        |  have z2-disk && z2-disk detach "${d}(basename "${d}(cat "${d}d/usb.attached")")" 9>&- >/dev/null 2>&1
         |  rm -f "${d}d/usb.attached"
         |  echo "${usbBack}"
         |}
         |
         |cmd_start() {
-        |  load "${d}1"; shift
+        |  lock_vm "${d}1"; load "${d}1"; shift
         |  useiso=1; screen=1
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in --no-iso) useiso=0 ;; --no-screen) screen=0 ;; *) die "${unknownOpt}" ;; esac; shift
         |  done
         |  if running; then echo "${running}"; [ ${d}screen = 1 ] && open_screen; exit 0; fi
+        |  runtime_paths
         |  q=qemu-system-${d}ARCH
         |  need "${d}q"
         |
@@ -423,14 +584,18 @@ fun z2VmScript(lang: String): String {
         |  elif [ "${d}(kvm_state)" = ok ]; then accel="-accel kvm -cpu host"; how="${howKvm}"
         |  else accel="-accel tcg,thread=multi -cpu max"; how="${howTcg}"; fi
         |
-        |  mem=${d}(to_mb "${d}MEM"); av=${d}(avail_mb)
+        |  mem=${d}(to_mb "${d}MEM") || die "${memBad}"
+        |  validate_cpus
+        |  net=${d}(network_options) || exit 1
+        |  av=${d}(avail_mb)
         |  if [ -n "${d}av" ] && [ "${d}mem" -gt ${d}(( av * 3 / 4 )) ]; then echo "${memWarn}"; fi
         |
+        |  qemu_escape "${d}d/serial.log"
         |  set -- -name "${d}NAME" -m "${d}mem" -smp "${d}CPUS" ${d}accel \
         |    -pidfile "${d}d/qemu.pid" -daemonize \
         |    -monitor "unix:${d}mon,server=on,wait=off" \
-        |    -chardev "socket,id=s0,path=${d}ser,server=on,wait=off,logfile=${d}d/serial.log" -serial chardev:s0 \
-        |    -nic user,model=virtio-net-pci \
+        |    -chardev "socket,id=s0,path=${d}ser,server=on,wait=off,logfile=${d}escaped" -serial chardev:s0 \
+        |    -nic "${d}net" \
         |    -device qemu-xhci -device usb-kbd -device usb-tablet
         |  case "${d}ARCH" in
         |    aarch64)
@@ -449,9 +614,18 @@ fun z2VmScript(lang: String): String {
         |  if [ "${d}FIRMWARE" = uefi ]; then
         |    fw_paths
         |    [ -n "${d}CODE" ] || die "${noUefi}"
-        |    set -- "${d}@" -drive "if=pflash,format=raw,readonly=on,file=${d}CODE" -drive "if=pflash,format=raw,file=${d}d/uefi-vars.fd"
+        |    qemu_escape "${d}d/uefi-vars.fd"
+        |    set -- "${d}@" -drive "if=pflash,format=raw,readonly=on,file=${d}CODE" -drive "if=pflash,format=raw,file=${d}escaped"
         |  fi
-        |  [ -f "${d}d/disk.qcow2" ] && set -- "${d}@" -drive "if=none,id=hd,file=${d}d/disk.qcow2,format=qcow2,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=0
+        |  if [ -f "${d}d/disk.qcow2" ]; then
+        |    qemu_escape "${d}d/disk.qcow2"
+        |    set -- "${d}@" -drive "if=none,id=hd,file=${d}escaped,format=qcow2,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=0
+        |  fi
+        |  if [ ${d}useiso = 1 ] && [ -n "${d}ISO" ]; then
+        |    [ -f "${d}ISO" ] || die "${isoMissing}"
+        |    qemu_escape "${d}ISO"
+        |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}escaped" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
+        |  fi
         |  # USB メモリは x86_64 では SATA、aarch64 (virt に SATA が無い) では USB のディスクとして見せる。起動の順は ISO の後
         |  if [ -n "${d}USB" ]; then
         |    usb_attach
@@ -460,24 +634,24 @@ fun z2VmScript(lang: String): String {
         |      aarch64) set -- "${d}@" -drive "if=none,id=usb,format=raw,file=${d}upath/disk" -device usb-storage,drive=usb,bootindex=2 ;;
         |    esac
         |  fi
-        |  if [ ${d}useiso = 1 ] && [ -n "${d}ISO" ]; then
-        |    [ -f "${d}ISO" ] || die "${isoMissing}"
-        |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}ISO" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
-        |  fi
         |
         |  rm -f "${d}mon" "${d}ser"
         |  : > "${d}d/serial.log"
         |  # 画面の番号は 10 から空いているものを探す (使用中なら QEMU が断るので次へ)
         |  n=10
         |  while [ ${d}n -lt 60 ]; do
-        |    if err=${d}("${d}q" "${d}@" -vnc "127.0.0.1:${d}n" 2>&1); then break; fi
-        |    case "${d}err" in *"in use"*|*"Address already"*) n=${d}((n + 1)); continue ;; esac
+        |    port=${d}((5900 + n))
+        |    case "${d}net" in *,hostfwd=tcp:127.0.0.1:"${d}port"-:*) n=${d}((n + 1)); continue ;; esac
+        |    if err=${d}("${d}q" "${d}@" -vnc "127.0.0.1:${d}n" 9>&- 2>&1); then break; fi
+        |    case "${d}err" in
+        |      *"host forwarding rule"*) ;;
+        |      *"in use"*|*"Address already"*) n=${d}((n + 1)); continue ;;
+        |    esac
         |    [ -n "${d}err" ] && echo "${d}err" >&2
         |    usb_detach
         |    die "${startFail}"
         |  done
         |  [ ${d}n -lt 60 ] || { usb_detach; die "${noDisplay}"; }
-        |  port=${d}((5900 + n))
         |  echo "${d}port" > "${d}d/vnc.port"
         |  echo "${started}: ${d}how"
         |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
@@ -487,9 +661,9 @@ fun z2VmScript(lang: String): String {
         |}
         |
         |cmd_stop() {
-        |  load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
+        |  lock_vm "${d}1"; load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
+        |  runtime_paths
         |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; usb_detach; exit 0; fi
-        |  pid=${d}(cat "${d}d/qemu.pid")
         |  if [ ${d}force = 0 ] && monitor system_powerdown; then
         |    echo "${powerdown}"
         |    i=0; while kill -0 "${d}pid" 2>/dev/null && [ ${d}i -lt 60 ]; do sleep 1; i=${d}((i + 1)); done
@@ -518,6 +692,7 @@ fun z2VmScript(lang: String): String {
         |cmd_console() {
         |  load "${d}1"
         |  running || die "${notRunning}"
+        |  runtime_paths
         |  have socat || die "${noSocat}"
         |  echo "${consoleNote}"
         |  exec socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:${d}ser"
@@ -526,6 +701,8 @@ fun z2VmScript(lang: String): String {
         |cmd=${d}1; shift
         |case "${d}cmd" in
         |  new)     [ -n "${d}1" ] || die "${usage}"; cmd_new "${d}@" ;;
+        |  set)     [ ${d}# -ge 2 ] || die "${usage}"; cmd_set "${d}@" ;;
+        |  snapshot) [ ${d}# -ge 2 ] || die "${usage}"; cmd_snapshot "${d}@" ;;
         |  start)   [ -n "${d}1" ] || die "${usage}"; cmd_start "${d}@" ;;
         |  stop)    [ -n "${d}1" ] || die "${usage}"; cmd_stop "${d}@" ;;
         |  list)    cmd_list ;;
