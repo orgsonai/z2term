@@ -585,7 +585,7 @@ z2-vm check                                        # whether this device can use
 
 ### Write a bootable ISO to a USB drive plugged into the phone (z2-disk, 1.1.38)
 
-You can write an ISO that boots a PC to a USB drive plugged into the phone, and format the drive (FAT32 or exFAT). **It works with the z2k engine** (choose z2k in ⚙ › Linux environment › Execution engine, then use a new tab).
+You can write an ISO that boots a PC to a USB drive plugged into the phone, format the drive, or back up or clone the entire disk. **It works with the z2k engine** (choose z2k in ⚙ › Linux environment › Execution engine, then use a new tab).
 
 When you plug in a USB drive, Android asks "Open Z2Term?"; choose z2term. That also gives the USB permission (if the prompt does not appear, run `z2-usb allow`).
 
@@ -593,12 +593,16 @@ When you plug in a USB drive, Android asks "Open Z2Term?"; choose z2term. That a
 z2-disk list                                  # USB drives plugged in, and what is connected
 z2-disk write ~/alpine-x86_64.iso             # write a whole ISO, then compare it (bootable Linux and similar)
 z2-disk make ~/Win11_English_x64.iso          # make a bootable USB drive from a Windows installation ISO (UEFI)
-z2-disk format exfat --label DATA             # format it (fat32 or exfat)
+z2-disk format exfat --gpt --label DATA       # format as exFAT with GPT
+z2-disk backup ~/usb.img 1                    # back up all of disk 1 to a new image
+z2-disk clone 1 2                             # clone disk 1 to disk 2
 ```
 
-- **Check before erasing**: before writing or formatting, it shows the drive's name, size and partitions and asks you to type `yes`. Make sure it is the right device.
+- **Check before erasing**. Before writing, formatting, or cloning, the command shows the target drive's name, size, and partitions and asks you to type `yes`.
+- **Formatting**. `format` creates one partition as FAT32, exFAT, NTFS, ext4, Btrfs, XFS, or F2FS. The default is FAT32 with MBR. Use `--gpt` to use capacity beyond 2 TiB on a disk with 512-byte sectors. The filesystems Android's file manager can read depend on the phone.
+- **Backup and cloning**. `backup` saves the whole disk, including its partition table and unused space, to a new file. The destination needs as much free space as the capacity of the source disk. For `clone`, specify both source and target. To restore a backup of a disk with 512-byte logical sectors, use the image path prefixed by `file:` as the source. The target must have the same capacity and logical sector size as the source. Both commands compare SHA-256 hashes of the source and copy by default. Use `--no-verify` to skip the comparison.
 - **Taken from Android**: while in use, the USB drive is taken from Android and file managers cannot see it. It goes back when done.
-- **Tools**: writing and formatting use packages of your Linux OS (they are not part of the app). On Arch: `pacman -S dosfstools exfatprogs mtools 7zip wimlib`. If one is missing, it stops and names it.
+- **Tools**. Formatting requires `sfdisk` (util-linux) and the Linux package for your chosen format. Use dosfstools for FAT32, exfatprogs for exFAT, ntfs-3g or ntfsprogs for NTFS, e2fsprogs for ext4, btrfs-progs for Btrfs, xfsprogs for XFS, and f2fs-tools for F2FS. The `make` command uses 7zip and mtools, plus wimlib when needed. The command names missing packages.
 - **Keep changes (a portable Arch Linux)**: `z2-disk write <Arch ISO> --persist` makes a save area (ext4, label `Z2PERSIST`) in the free space after the ISO and adds `cow_label=Z2PERSIST` to the boot entries. Packages you install and files you create after booting are still there next time. It works when the PC boots the drive in UEFI mode (not with legacy BIOS boot). Only Arch Linux ISOs are supported (needs `e2fsprogs` and `mtools`).
 - **Kinds of ISO**: most Linux ISOs boot when written whole with `write`. A Windows installation ISO does not boot that way, so use `make` (an install.wim over 4GB is split to fit).
 - To use your own tools, `z2-disk attach` shows the drive in `/run/z2disk/usb0/` as `disk` (whole) and `p1`..., and `z2-disk detach` gives it back.

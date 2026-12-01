@@ -578,7 +578,7 @@ z2-vm check                                        # この端末で KVM が使�
 
 ### スマホに挿した USB メモリにブート用の ISO を書く（z2-disk・1.1.38）
 
-スマホに挿した USB メモリに、PC を起動するための ISO を書けます。初期化 (FAT32・exFAT) もできます。**z2k エンジンで使えます**（⚙ › Linux 環境 › 実行エンジン で z2k を選び、新しいタブで）。
+スマホに挿した USB メモリに、PC を起動するための ISO を書けます。初期化やディスク全体のバックアップ・複製もできます。**z2k エンジンで使えます**（⚙ › Linux 環境 › 実行エンジン で z2k を選び、新しいタブで）。
 
 USB メモリを挿すと「Z2Term で開きますか？」が出るので、z2term を選びます。これで USB の許可も済みます（出なければ `z2-usb allow`）。
 
@@ -586,12 +586,16 @@ USB メモリを挿すと「Z2Term で開きますか？」が出るので、z2t
 z2-disk list                                  # 挿してある USB メモリと、つないでいるもの
 z2-disk write ~/alpine-x86_64.iso             # ISO を丸ごと書いて、読み比べる (Linux などの起動用)
 z2-disk make ~/Win11_Japanese_x64.iso         # Windows のインストール用 ISO から起動用 USB を作る (UEFI)
-z2-disk format exfat --label DATA             # 初期化する (fat32 か exfat)
+z2-disk format exfat --gpt --label DATA       # GPT と exFAT で初期化
+z2-disk backup ~/usb.img 1                    # 1 番のディスク全体をイメージに保存
+z2-disk clone 1 2                             # 1 番から 2 番へディスク全体を複製
 ```
 
-- **消す前の確認**: 書く・初期化する前に、USB メモリの名前と大きさと中のパーティションを出して `yes` と打たせます。違う機器でないかをここで確かめてください。
+- **消す前の確認**: 書き込み・初期化・複製の前に、書き込み先の名前・大きさ・パーティションを表示し、`yes` の入力を求めます。
+- **初期化**: `format` は FAT32、exFAT、NTFS、ext4、Btrfs、XFS、F2FS に対応し、パーティションを 1 つ作ります。既定は FAT32 と MBR です。論理セクターが 512 バイトで 2 TiB を超える容量を使う場合などは `--gpt` を指定します。Android のファイラーで読める形式は機種によります。
+- **バックアップと複製**: `backup` は未使用領域やパーティションテーブルも含め、ディスク全体を新しいファイルに保存します。保存先にはディスク容量分の空きが必要です。`clone` には元と先を明示します。バックアップを戻すときは `file:` に続けてイメージのパスを元に指定できます（論理セクターサイズが 512 バイトのディスク）。複製先には元と同じ容量・論理セクターサイズが必要です。どちらも書き込み後に元とコピーの SHA-256 を照合します（`--no-verify` で省略）。
 - **Android から外れる**: 使っている間、その USB メモリは Android から外れ、ファイラーからは見えなくなります。終われば戻ります。
-- **道具**: 書き込みと初期化には Linux の OS のパッケージを使います（アプリには入っていません）。Arch なら `pacman -S dosfstools exfatprogs mtools 7zip wimlib`。足りないときは名前を出して止まります。
+- **道具**: 初期化には `sfdisk`（util-linux）と、選んだ形式の Linux パッケージが必要です。FAT32 は dosfstools、exFAT は exfatprogs、NTFS は ntfs-3g または ntfsprogs、ext4 は e2fsprogs、Btrfs は btrfs-progs、XFS は xfsprogs、F2FS は f2fs-tools です。`make` は 7zip・mtools を使い、必要に応じて wimlib も使います。道具が足りない場合はパッケージ名を表示します。
 - **変更を残す（持ち運び用の Arch Linux）**: `z2-disk write <Arch の ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4・ラベル `Z2PERSIST`）を作り、起動の設定に `cow_label=Z2PERSIST` を足します。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。Arch Linux の ISO だけに対応しています（`e2fsprogs` と `mtools` が要ります）。
 - **ISO の種類**: Linux の多くの ISO は `write` で丸ごと書けば起動します。Windows のインストール用の ISO は丸ごと書いても起動しないので `make` を使います（4GB を超える install.wim は分けて入れます）。
 - 自分の道具で扱いたいときは `z2-disk attach` で `/run/z2disk/usb0/` に `disk`（全体）・`p1`… として見せ、終わったら `z2-disk detach` で返します。

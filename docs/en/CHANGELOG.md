@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.45 (versionCode 1083)**: `z2-disk format` now supports NTFS, ext4, Btrfs, XFS, F2FS, and the `--gpt` option. Use `z2-disk backup` to save an entire disk to an image and `z2-disk clone` to copy it to another disk.
+
 **1.1.44 (versionCode 1082)**: Fixed z2k making programs that keep starting child processes, such as Podman and Docker, use a little more memory with each start (introduced in 1.1.43).
 
 **1.1.43 (versionCode 1081)**: Fixed z2k mixing up arguments or mount information when several programs start at the same time. z2k now detects at startup whether Android blocks `faccessat2` and uses its fallback directly on those devices.

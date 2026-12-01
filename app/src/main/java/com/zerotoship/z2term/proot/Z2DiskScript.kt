@@ -4,8 +4,8 @@ package com.zerotoship.z2term.proot
  * `z2-disk` (1.1.38) — スマホに挿した USB メモリに ISO を書く・初期化する・中身を確かめる。
  *
  * USB メモリとのやり取りは同梱の `z2disk` (`cpp/z2disk/z2disk.c`) が行い、FUSE で `/run/z2disk/<名前>/` に
- * disk・p1… として見せる。書き込み・初期化はそこへ Linux の普通の道具 (dd・sfdisk・mkfs.fat・mkfs.exfat・7z・mcopy・
- * wimlib) を使う。道具は Linux の OS のパッケージで、アプリには同梱しない (ライセンスの追加なし)。
+ * disk・p1… として見せる。書き込み・初期化・複製には Linux の道具 (dd・sfdisk・mkfs.*・7z・mcopy・wimlib) を使う。
+ * 道具は Linux の OS のパッケージで、アプリには同梱しない。
  * FUSE は z2k が役をするので **z2k エンジンだけ**で使える (z2root では z2disk が nofuse を返し、案内を出す)。
  * 仕様は docs/ja/DESIGN-SPEC.md の z2-disk の項。
  *
@@ -17,8 +17,8 @@ fun z2DiskScript(lang: String): String {
     val d = '$'
     val t = CliText(lang)
     val help = t("disk.help",
-        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or check what is on it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, UEFI)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat] [--label NAME] [TARGET]   format it (one partition)\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nTARGET is a number from z2-usb list, a /dev/bus/usb/... path, a connected name (usb0) or file:DISK-IMAGE.\nWith one USB drive it can be left out. Before erasing, it shows the drive's name and size and asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
-        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・中身を確かめる。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・UEFI)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat] [--label 名前] [先]   初期化する (パーティション 1 つ)\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n[先] は z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル>。\nUSB メモリが 1 つだけなら省けます。消す操作の前に機器の名前と大きさを出して yes と打たせます (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
+        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, UEFI)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE] [--no-verify] copy the whole disk to a new image file\nz2-disk clone SOURCE TARGET [--no-verify]   overwrite a disk of the same size and logical sector size\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
+        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・UEFI)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元] [--no-verify] ディスク全体を新規イメージファイルに保存\nz2-disk clone <元> <先> [--no-verify]     容量と論理セクターサイズが同じディスクを上書き\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
     )
     val noUsb = t("disk.noUsb",
         en = "no USB device is plugged in (z2-usb list)",
@@ -129,8 +129,8 @@ fun z2DiskScript(lang: String): String {
         ja = "${d}1 にできませんでした"
     )
     val fsBad = t("disk.fsBad",
-        en = "the format must be fat32 or exfat",
-        ja = "形式は fat32 か exfat"
+        en = "choose one of these formats: ${d}FORMATS",
+        ja = "形式は ${d}FORMATS から選んでください"
     )
     val formatConfirm = t("disk.formatConfirm",
         en = "This USB drive will be formatted as ${d}FS:",
@@ -139,6 +139,38 @@ fun z2DiskScript(lang: String): String {
     val formatted = t("disk.formatted",
         en = "Formatted (${d}FS${d}lbl)",
         ja = "初期化しました (${d}FS${d}lbl)"
+    )
+    val backupExists = t("disk.backupExists",
+        en = "the backup path already exists: ${d}image",
+        ja = "バックアップ先はすでにあります: ${d}image"
+    )
+    val backupFail = t("disk.backupFail",
+        en = "could not save a complete backup to ${d}image",
+        ja = "${d}image にバックアップを保存できませんでした"
+    )
+    val backupDone = t("disk.backupDone",
+        en = "Backup saved: ${d}image",
+        ja = "バックアップを保存しました: ${d}image"
+    )
+    val cloneSame = t("disk.cloneSame",
+        en = "source and target are the same disk",
+        ja = "コピー元とコピー先が同じディスクです"
+    )
+    val cloneSize = t("disk.cloneSize",
+        en = "the target must have the same capacity and logical sector size as the source",
+        ja = "コピー先はコピー元と同じ容量・論理セクターサイズが必要です"
+    )
+    val cloneConfirm = t("disk.cloneConfirm",
+        en = "This disk will be overwritten with the contents of ${d}srcName:",
+        ja = "${d}srcName の内容で次のディスクを上書きします:"
+    )
+    val cloned = t("disk.cloned",
+        en = "Disk cloned",
+        ja = "ディスクを複製しました"
+    )
+    val copyUsage = t("disk.copyUsage",
+        en = "missing arguments for ${d}cmd (z2-disk --help)",
+        ja = "${d}cmd の引数が足りません (z2-disk --help)"
     )
     val eraseConfirm = t("disk.eraseConfirm",
         en = "The partition table of this USB drive will be erased:",
@@ -312,7 +344,8 @@ fun z2DiskScript(lang: String): String {
         |
         |RUN=/run/z2disk
         |BIN=${d}{Z2DISK_BIN:-z2disk}
-        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32
+        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0
+        |FORMATS='fat32, exfat, ntfs, ext4, btrfs, xfs, f2fs'
         |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
         |need() { have "${d}1" || die "${noTool}"; }
@@ -385,18 +418,25 @@ fun z2DiskScript(lang: String): String {
         |  die "${notAllowed}"
         |}
         |
-        |NAME=; TEMP=0
+        |NAME=; TEMP=0; srcTemp=0; backupTemp=
         |# 元をつなぐ → NAME (D=/run/z2disk/NAME)。もともとつないでいなければ TEMP=1 (終わったら外す)
         |attach() {
-        |  r=${d}(resolve "${d}1") || exit 1
+        |  resolved=${d}(resolve "${d}1") || exit 1
+        |  attach_resolved "${d}resolved"
+        |}
+        |attach_resolved() {
+        |  r=${d}1
         |  case "${d}r" in
         |    name:*) NAME=${d}{r#name:} ;;
         |    *)
         |      if NAME=${d}(attached_name "${d}r"); then :; else
         |        case "${d}r" in usb:*) ensure_allowed "${d}{r#usb:}"; pre=usb ;; *) pre=img ;; esac
-        |        i=0; while [ -e "${d}RUN/${d}pre${d}i" ]; do i=${d}((i + 1)); done
+        |        i=0
+        |        while ! mkdir "${d}RUN/${d}pre${d}i" 2>/dev/null; do
+        |          [ -d "${d}RUN/${d}pre${d}i" ] || exit 1
+        |          i=${d}((i + 1))
+        |        done
         |        NAME=${d}pre${d}i
-        |        mkdir -p "${d}RUN/${d}NAME" || exit 1
         |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 2>&1)
         |        [ "${d}out" = ready ] || { rmdir "${d}RUN/${d}NAME" 2>/dev/null; die "${d}(fail_msg "${d}out")"; }
         |        TEMP=1
@@ -410,7 +450,12 @@ fun z2DiskScript(lang: String): String {
         |  umount "${d}RUN/${d}n" 2>/dev/null || umount -l "${d}RUN/${d}n" 2>/dev/null
         |  rmdir "${d}RUN/${d}n" 2>/dev/null
         |}
-        |cleanup() { [ "${d}TEMP" = 1 ] && detach_name "${d}NAME"; TEMP=0; }
+        |cleanup() {
+        |  [ -z "${d}backupTemp" ] || rm -f -- "${d}backupTemp"
+        |  [ "${d}TEMP" != 1 ] || detach_name "${d}NAME"
+        |  [ "${d}srcTemp" != 1 ] || detach_name "${d}srcName"
+        |  TEMP=0; srcTemp=0
+        |}
         |trap 'cleanup' EXIT
         |trap 'exit 130' INT TERM HUP
         |
@@ -454,6 +499,68 @@ fun z2DiskScript(lang: String): String {
         |  if cmp -n "${d}size" "${d}1" "${d}D/disk"; then echo "✅ ${same}"; return 0; fi
         |  echo "❌ ${differ}" >&2
         |  return 1
+        |}
+
+        |same_disk_data() {
+        |  sz=${d}(gb "${d}3")
+        |  echo "${comparing}"
+        |  # cmp は FUSE ファイル同士を短いブロックで読むので、ディスク全体では SHA-256 を比較する。
+        |  sourceHash=${d}(sha256sum < "${d}1") && targetHash=${d}(sha256sum < "${d}2") &&
+        |    [ "${d}sourceHash" = "${d}targetHash" ]
+        |}
+
+        |cmd_backup() {
+        |  case "${d}1" in /*) image=${d}1 ;; *) image=${d}PWD/${d}1 ;; esac
+        |  [ ! -e "${d}image" ] && [ ! -L "${d}image" ] || die "${backupExists}"
+        |  [ "${d}VERIFY" != 1 ] || need sha256sum coreutils
+        |  backupTemp=${d}(mktemp "${d}{image%/*}/.z2disk.XXXXXXXX") || die "${backupFail}"
+        |  attach "${d}2"
+        |  backupSize=${d}(info size)
+        |  copy_progress "${d}D/disk" "${d}backupTemp" || die "${backupFail}"
+        |  [ "${d}(fsize "${d}backupTemp")" -eq "${d}backupSize" ] || die "${backupFail}"
+        |  if [ "${d}VERIFY" = 1 ]; then
+        |    same_disk_data "${d}D/disk" "${d}backupTemp" "${d}backupSize" || die "${backupFail}"
+        |  fi
+        |  # 同じフォルダで付け替え、先に同じ名前を使った処理や既存ファイルを上書きしない。
+        |  mv -nT -- "${d}backupTemp" "${d}image" || die "${backupFail}"
+        |  [ ! -e "${d}backupTemp" ] || die "${backupExists}"
+        |  backupTemp=
+        |  echo "${backupDone}"
+        |}
+
+        |disk_source() {
+        |  case "${d}1" in
+        |    name:*) sed -n 's/^source=//p' "${d}RUN/${d}{1#name:}/info" ;;
+        |    *) printf '%s\n' "${d}1" ;;
+        |  esac
+        |}
+        |cmd_clone() {
+        |  [ "${d}VERIFY" != 1 ] || need sha256sum coreutils
+        |  # どちらの番号も、USB を Android から外す前に解決する。
+        |  srcResolved=${d}(resolve "${d}1") && dstResolved=${d}(resolve "${d}2") || exit 1
+        |  srcSource=${d}(disk_source "${d}srcResolved") && dstSource=${d}(disk_source "${d}dstResolved") || exit 1
+        |  [ -n "${d}srcSource" ] && [ -n "${d}dstSource" ] || exit 1
+        |  [ "${d}srcSource" != "${d}dstSource" ] || die "${cloneSame}"
+        |  case "${d}srcSource" in
+        |    file:*) case "${d}dstSource" in
+        |      file:*) [ ! "${d}{srcSource#file:}" -ef "${d}{dstSource#file:}" ] || die "${cloneSame}" ;;
+        |    esac ;;
+        |  esac
+        |  attach_resolved "${d}srcResolved"
+        |  srcName=${d}NAME; srcTemp=${d}TEMP; srcDisk=${d}D/disk
+        |  TEMP=0
+        |  cloneSize=${d}(info size); cloneBlock=${d}(info block)
+        |  attach_resolved "${d}dstResolved"
+        |  [ "${d}cloneSize" -gt 0 ] && [ "${d}(info size)" = "${d}cloneSize" ] &&
+        |    [ -n "${d}cloneBlock" ] && [ "${d}(info block)" = "${d}cloneBlock" ] || die "${cloneSize}"
+        |  printf '  %s → %s\n' "${d}1" "${d}2"
+        |  confirm "${cloneConfirm}"
+        |  copy_progress "${d}srcDisk" "${d}D/disk" || die "${writeFail}"
+        |  if [ "${d}VERIFY" = 1 ]; then
+        |    same_disk_data "${d}srcDisk" "${d}D/disk" "${d}cloneSize" || die "${differ}"
+        |    echo "✅ ${same}"
+        |  fi
+        |  echo "${cloned}"
         |}
         |
         |cmd_write() {
@@ -519,26 +626,60 @@ fun z2DiskScript(lang: String): String {
         |  echo "${persistOn}"
         |}
         |
-        |mk_table() {  # ${d}1 = 種類の番号 (c = FAT32 / 7 = exFAT)
-        |  need sfdisk util-linux
+        |mk_table() {  # ${d}1 = MBR の種類、${d}2 = GPT の種類、${d}3 = 論理セクターサイズ
+        |  if [ "${d}GPT" = 1 ]; then
+        |    tableInput=${d}(printf 'label: gpt\n,,%s\n' "${d}2")
+        |  else
+        |    tableInput=${d}(printf 'label: dos\n,,%s,*\n' "${d}1")
+        |  fi
+        |  if [ "${d}3" = 512 ]; then set --; else set -- --sector-size "${d}3"; fi
         |  # 前の表 (ISO を書いた後の GPT など) への注意は出さない。失敗したときだけ出す
-        |  err=${d}(printf 'label: dos\n,,%s,*\n' "${d}1" | sfdisk -q --wipe always "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
+        |  err=${d}(printf '%s\n' "${d}tableInput" | sfdisk -q --wipe always --wipe-partitions always "${d}@" "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
         |  i=0; while [ ! -e "${d}D/p1" ] && [ ${d}i -lt 20 ]; do sleep 0.2; i=${d}((i + 1)); done
         |  [ -e "${d}D/p1" ] || die "${noPart}"
         |}
-        |mk_fs() {  # ${d}1 = fat32|exfat・${d}2 = 名前
+        |format_tools() {
+        |  need sfdisk util-linux
         |  case "${d}1" in
-        |    fat32) need mkfs.fat dosfstools
-        |           mk_table c
-        |           mkfs.fat -F 32 ${d}{2:+-n "${d}(printf '%s' "${d}2" | tr 'a-z' 'A-Z' | cut -c1-11)"} "${d}D/p1" >/dev/null || die "${fsFail}" ;;
-        |    exfat) need mkfs.exfat exfatprogs
-        |           mk_table 7
-        |           mkfs.exfat ${d}{2:+-L "${d}(printf '%s' "${d}2" | cut -c1-15)"} "${d}D/p1" >/dev/null || die "${fsFail}" ;;
+        |    fat32) need mkfs.fat dosfstools ;;
+        |    exfat) need mkfs.exfat exfatprogs ;;
+        |    ntfs)  need mkfs.ntfs 'ntfs-3g / ntfsprogs' ;;
+        |    ext4)  need mkfs.ext4 e2fsprogs ;;
+        |    btrfs) need mkfs.btrfs btrfs-progs ;;
+        |    xfs)   need mkfs.xfs xfsprogs ;;
+        |    f2fs)  need mkfs.f2fs f2fs-tools ;;
         |    *) die "${fsBad}" ;;
         |  esac
         |}
+        |mk_fs() {  # ${d}1 = 形式、${d}2 = 名前
+        |  fsBlock=${d}(info block)
+        |  [ -n "${d}fsBlock" ] || die "${eBlock}"
+        |  sectorOverride=
+        |  [ "${d}fsBlock" = 512 ] || sectorOverride=${d}fsBlock
+        |  case "${d}1" in
+        |    fat32) mbrType=c ;;
+        |    exfat|ntfs) mbrType=7 ;;
+        |    *) mbrType=83 ;;
+        |  esac
+        |  case "${d}mbrType" in
+        |    c|7) gptType=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ;;  # Microsoft Basic Data
+        |    *) gptType=0FC63DAF-8483-4772-8E79-3D69D8477DE4 ;;  # Linux filesystem
+        |  esac
+        |  mk_table "${d}mbrType" "${d}gptType" "${d}fsBlock"
+        |  part=${d}D/p1
+        |  case "${d}1" in
+        |    fat32) mkfs.fat -F 32 -S "${d}fsBlock" ${d}{2:+-n "${d}(printf '%s' "${d}2" | tr 'a-z' 'A-Z' | cut -c1-11)"} "${d}part" ;;
+        |    exfat) mkfs.exfat ${d}{sectorOverride:+-s "${d}sectorOverride"} ${d}{2:+-L "${d}(printf '%s' "${d}2" | cut -c1-15)"} "${d}part" ;;
+        |    ntfs)  mkfs.ntfs -Q -F -s "${d}fsBlock" ${d}{2:+-L "${d}2"} "${d}part" ;;
+        |    ext4)  mkfs.ext4 -q -F -E nodiscard ${d}{sectorOverride:+-b "${d}sectorOverride"} ${d}{2:+-L "${d}2"} "${d}part" ;;
+        |    btrfs) mkfs.btrfs -f -K ${d}{2:+-L "${d}2"} "${d}part" ;;
+        |    xfs)   mkfs.xfs -f -K -s size="${d}fsBlock" ${d}{2:+-L "${d}2"} "${d}part" ;;
+        |    f2fs)  mkfs.f2fs -f -t 0 ${d}{sectorOverride:+-w "${d}sectorOverride"} ${d}{2:+-l "${d}2"} "${d}part" ;;
+        |  esac >/dev/null || die "${fsFail}"
+        |}
         |
         |cmd_format() {
+        |  format_tools "${d}FS"
         |  attach "${d}1"
         |  confirm "${formatConfirm}"
         |  mk_fs "${d}FS" "${d}LABEL"
@@ -561,7 +702,7 @@ fun z2DiskScript(lang: String): String {
         |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
         |  need 7z 7zip
         |  need mcopy mtools
-        |  need mkfs.fat dosfstools
+        |  format_tools fat32
         |  attach "${d}2"
         |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
         |  [ "${d}size" -lt "${d}dsize" ] || die "${noFit}"
@@ -633,6 +774,7 @@ fun z2DiskScript(lang: String): String {
         |    --yes|-y) YES=1 ;;
         |    --no-verify) VERIFY=0 ;;
         |    --persist) PERSIST=1 ;;
+        |    --gpt) [ "${d}cmd" = format ] || die "${unknownOpt}"; GPT=1 ;;
         |    --label) [ ${d}# -ge 2 ] || die "${needLabel}"; LABEL=${d}2; shift ;;
         |    -*) die "${unknownOpt}" ;;
         |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
@@ -645,7 +787,13 @@ fun z2DiskScript(lang: String): String {
         |  write)  [ -n "${d}a1" ] || die "${usage}"; cmd_write "${d}a1" "${d}a2" ;;
         |  make)   [ -n "${d}a1" ] || die "${usage}"; cmd_make "${d}a1" "${d}a2" ;;
         |  verify) [ -n "${d}a1" ] || die "${usage}"; attach "${d}a2"; cmd_verify "${d}a1" ;;
-        |  format) case "${d}a1" in fat32|exfat) FS=${d}a1; a1=${d}a2 ;; esac; cmd_format "${d}a1" ;;
+        |  backup) [ -n "${d}a1" ] || die "${copyUsage}"; cmd_backup "${d}a1" "${d}a2" ;;
+        |  clone)  [ -n "${d}a1" ] && [ -n "${d}a2" ] || die "${copyUsage}"; cmd_clone "${d}a1" "${d}a2" ;;
+        |  format) case "${d}a1" in
+        |            fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs) FS=${d}a1; a1=${d}a2 ;;
+        |            *) [ "${d}na" -lt 2 ] || die "${fsBad}" ;;
+        |          esac
+        |          cmd_format "${d}a1" ;;
         |  erase)  cmd_erase "${d}a1" ;;
         |  attach) cmd_attach "${d}a1" ;;
         |  detach) cmd_detach "${d}a1" ;;
