@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.44 (versionCode 1082)**: Fixed z2k making programs that keep starting child processes, such as Podman and Docker, use a little more memory with each start (introduced in 1.1.43).
+
 **1.1.43 (versionCode 1081)**: Fixed z2k mixing up arguments or mount information when several programs start at the same time. z2k now detects at startup whether Android blocks `faccessat2` and uses its fallback directly on those devices.
 
 **1.1.42 (versionCode 1080)**: Fixed Podman with crun under z2k reporting a successful `pause` while the container kept running. `pause` stops the container and `unpause` resumes it.

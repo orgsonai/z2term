@@ -795,6 +795,48 @@ static void fs_thread_exit(void) {
     if (i >= 0) fs_slot_free(i);
 }
 
+// exec の引数の写し (exec_via_self) の持ち主 (1.1.44)。vfork の子 (CLONE_VM) が取った領域は、子が exec した後も親のメモリに
+// 残る (1.1.43 は起動のたびに約 200KB の領域が親に積もった)。持ち主のプロセス (tgid・tid) を覚え、居なくなったら
+// (tgkill が ESRCH) 次の exec が返す (hstack_take_dead と同じ見分け方)。普通の fork の子は exec で表ごと消えるので害は無い
+// ⚠ 錠は使わない (fork した子が錠を持ったまま写すと止まる)。tid の CAS だけで動かす (0 = 空き・XB_BUSY = 書き換え中)
+#define XBUF_SLOTS 1024
+#define XB_BUSY (-1)
+static struct { int tid; int tgid; unsigned long base, size; } g_xbuf[XBUF_SLOTS];
+static int g_xbuf_hi;  // 使ったことのある組の数 (探すのはここまで)
+static void xbuf_reap(void) {
+    int hi = __atomic_load_n(&g_xbuf_hi, __ATOMIC_ACQUIRE);
+    for (int k = 0; k < hi; k++) {
+        int t = __atomic_load_n(&g_xbuf[k].tid, __ATOMIC_ACQUIRE);
+        if (t <= 0) continue;
+        int g = g_xbuf[k].tgid;
+        if (g <= 0 || sc(131 /* tgkill */, g, t, 0, 0, 0, 0) != -ESRCH) continue;
+        if (!__atomic_compare_exchange_n(&g_xbuf[k].tid, &t, XB_BUSY, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
+        sc(SYS_munmap, (long)g_xbuf[k].base, (long)g_xbuf[k].size, 0, 0, 0, 0);
+        g_xbuf[k].base = 0;
+        __atomic_store_n(&g_xbuf[k].tid, 0, __ATOMIC_RELEASE);
+    }
+}
+// 領域を自分の持ち物として覚える。組の番号 (表が生きている組で一杯なら -1)
+static int xbuf_hold(unsigned long base, unsigned long size) {
+    int tid = (int)sc(SYS_gettid, 0, 0, 0, 0, 0, 0), tgid = (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+    for (int k = 0; k < XBUF_SLOTS; k++) {
+        int cur = 0;
+        if (!__atomic_compare_exchange_n(&g_xbuf[k].tid, &cur, XB_BUSY, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
+        g_xbuf[k].tgid = tgid; g_xbuf[k].base = base; g_xbuf[k].size = size;
+        __atomic_store_n(&g_xbuf[k].tid, tid, __ATOMIC_RELEASE);
+        int hi = __atomic_load_n(&g_xbuf_hi, __ATOMIC_ACQUIRE);
+        while (hi < k + 1 && !__atomic_compare_exchange_n(&g_xbuf_hi, &hi, k + 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {}
+        return k;
+    }
+    return -1;
+}
+// exec が失敗して戻ったとき: 自分で返して組を空ける
+static void xbuf_drop(int k) {
+    sc(SYS_munmap, (long)g_xbuf[k].base, (long)g_xbuf[k].size, 0, 0, 0, 0);
+    g_xbuf[k].base = 0;
+    __atomic_store_n(&g_xbuf[k].tid, 0, __ATOMIC_RELEASE);
+}
+
 static long exec_via_self(const char *path, char *const *argv, char *const *envp) {
     if (g_rlpend_mask) rlpend_apply();  // ほかのプロセスから頼まれた上限 (rlimit_other)
     if (is_self_exe(path)) path = g_prog;  // 自分自身を exec し直すプログラム向け
@@ -823,8 +865,15 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     while (argv && argv[ac]) ac++;
     size_t args_size = (ac + 3 * Z2P_MAX_BINDS + 9) * sizeof(long);
     size_t mapped_size = sizeof(struct z2p_ctx) + args_size;
+    xbuf_reap();  // 先に起動した vfork の子が残した写しを返す
     long mapped = sc(SYS_mmap, 0, mapped_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mapped < 0) { if (switched) restore_rootfs(old_root); return mapped; }
+    int xslot = xbuf_hold((unsigned long)mapped, mapped_size);
+    if (xslot < 0) {  // 持ち主を覚えられない領域は親に残り続けるので使わない
+        sc(SYS_munmap, mapped, mapped_size, 0, 0, 0, 0);
+        if (switched) restore_rootfs(old_root);
+        return -ENOMEM;
+    }
     struct z2p_ctx *snapshot = (struct z2p_ctx *)mapped;
     mnt_exec_snapshot(snapshot);
     int nb = snapshot->nbinds;
@@ -874,7 +923,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     rob_exit_all();  // 本物も exec で robust list を片付ける (§robust)
     if (thr_root) fs_thread_detach();  // 組を外す (vfork の子が親の表に組を残さないように)。⚠ args は写しの中を指すので写し自体は外さない
     long er = sc(SYS_execve, (long)g_self, (long)ab, (long)envp, 0, 0, 0);
-    sc(SYS_munmap, mapped, mapped_size, 0, 0, 0, 0);  // ここに戻るのは失敗したときだけ
+    xbuf_drop(xslot);  // ここに戻るのは失敗したときだけ
     if (carried) sc(SYS_close, FUSE_CARRY_FD, 0, 0, 0, 0, 0);
     if (g_fuse_on) fz_carry_undo();
     if (switched) restore_rootfs(old_root);  // ここに戻るのは失敗したときだけ
