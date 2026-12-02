@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.59 (versionCode 1097)** Human-like input no longer makes the speed of recorded touches jagged either (speed variation and hand tremor are now smooth).
+
 **1.1.58 (versionCode 1096)** Human-like input no longer makes the speed of swipes and drags jagged (the hand tremor is now a smooth wobble like a real hand). Long-press "～" on the stop bar or the bar to choose and run to change the wobble strength (1–20) without opening the settings; the new strength is saved to the macro.
 
 **1.1.57 (versionCode 1095)** The action macro step editor now has a "Fling (lift without stopping)" switch for `swipe` and `drag`.

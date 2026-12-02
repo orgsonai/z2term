@@ -526,32 +526,52 @@ internal object ActionHumanize {
         val tremor = 0.25 * f
         val px = 300 + random.nextDouble() * 600; val py = 300 + random.nextDouble() * 600
         val ax = random.nextDouble() * 2 * PI; val ay = random.nextDouble() * 2 * PI
-        val waves = List(2) {
-            doubleArrayOf(80 + random.nextDouble() * 60, 140 + random.nextDouble() * 80,
-                random.nextDouble() * 2 * PI, random.nextDouble() * 2 * PI)
-        }
-        fun tremble(axis: Int, t: Double): Double {
-            val w = waves[axis]
-            return 0.6 * sin(2 * PI * t / w[0] + w[2]) + 0.4 * sin(2 * PI * t / w[1] + w[3])
-        }
+        val shakeX = handTremor(random)
+        val shakeY = handTremor(random)
         val start = points.first().ms; val span = (points.last().ms - start).coerceAtLeast(1)
         return points.mapIndexed { i, p ->
             if (i == 0 || i == points.lastIndex) return@mapIndexed p
             val t = (p.ms - start).toDouble()
             val taper = sin(PI * t / span)
-            p.copy(x = p.x + (taper * (drift * sin(2 * PI * t / px + ax) + tremor * tremble(0, t))).toFloat(),
-                y = p.y + (taper * (drift * sin(2 * PI * t / py + ay) + tremor * tremble(1, t))).toFloat())
+            p.copy(x = p.x + (taper * (drift * sin(2 * PI * t / px + ax) + tremor * shakeX.at(t))).toFloat(),
+                y = p.y + (taper * (drift * sin(2 * PI * t / py + ay) + tremor * shakeY.at(t))).toFloat())
         }
     }
 
-    /** 1 本指の記録した軌跡の区間ごとの時間を ±20%×倍率 揺らす (速さ)。始まりと終わりの時刻は同じ。途中の点を少し震わせる (線)。 */
+    /**
+     * なめらかな揺れ (-1〜1): 周期 [fast]（ms の範囲）と [slow] の 2 つの正弦の和 (0.6 : 0.4)、周期と位相は乱数。
+     * 点ごとの乱数の代わりに使う。点ごとの乱数だと、隣の点との差が速さになって速さがぎざぎざになる (1.1.58〜59)。
+     */
+    private class Smooth(random: Random, fast: ClosedFloatingPointRange<Double>, slow: ClosedFloatingPointRange<Double>) {
+        private val p1 = fast.start + random.nextDouble() * (fast.endInclusive - fast.start)
+        private val p2 = slow.start + random.nextDouble() * (slow.endInclusive - slow.start)
+        private val a1 = random.nextDouble() * 2 * PI
+        private val a2 = random.nextDouble() * 2 * PI
+        fun at(t: Double): Double = 0.6 * sin(2 * PI * t / p1 + a1) + 0.4 * sin(2 * PI * t / p2 + a2)
+    }
+
+    /** 手の震え: 人の手と同じ毎秒 8〜12 回ほど (周期 80〜140 ms と 140〜220 ms)。 */
+    private fun handTremor(random: Random) = Smooth(random, 80.0..140.0, 140.0..220.0)
+
+    /**
+     * 1 本指の記録した軌跡の速さを ±20%×倍率 (0.9 まで) ゆっくり揺らし (速さ)、途中の点をなめらかに震わせる (線)。
+     * 始まりと終わりの時刻は同じ。1.1.59 から区間ごと・点ごとの乱数をやめ、時刻のなめらかな波にした
+     * (記録した軌跡は点が細かいので、区間ごとに ±5 割変わると速さがぎざぎざだった)。震えは始点と終点で 0。
+     */
     private fun retime(track: List<ActionGesture.Point>, radius: Float, f: Double, parts: Parts, random: Random): List<ActionGesture.Point> {
         if (track.size < 3 || (!parts.speed && !parts.path)) return track
         val total = track.last().ms - track.first().ms
         val jitter = if (parts.speed) minOf(0.2 * f, 0.9) else 0.0
-        val gaps = track.zipWithNext { a, b -> (b.ms - a.ms).toDouble() * (1 + (random.nextDouble() * 2 - 1) * jitter) }
+        val start = track.first().ms
+        val pace = Smooth(random, 150.0..400.0, 400.0..900.0)
+        val gaps = track.zipWithNext { a, b ->
+            (b.ms - a.ms).toDouble() * (1 + jitter * pace.at((a.ms + b.ms) / 2.0 - start)).coerceAtLeast(0.1)
+        }
         val sum = gaps.sum().takeIf { it > 0 } ?: return track
-        val tremor = if (parts.path) minOf((1.5 * f).toFloat(), radius / 4) else 0f
+        val tremor = if (parts.path) minOf(1.5 * f, radius / 4.0) else 0.0
+        val shakeX = handTremor(random)
+        val shakeY = handTremor(random)
+        val span = total.coerceAtLeast(1).toDouble()
         var elapsed = 0.0
         var previous = track.first().ms
         return track.mapIndexed { i, point ->
@@ -562,8 +582,10 @@ internal object ActionHumanize {
             val time = if (last) track.last().ms
                 else (track.first().ms + elapsed / sum * total).roundToLong().coerceIn(previous + 1, track.last().ms - (track.lastIndex - i))
             previous = time
+            val t = (point.ms - start).toDouble()
+            val taper = sin(PI * t / span)
             if (last) point.copy(ms = time) else point.copy(ms = time,
-                x = point.x + ((random.nextDouble() * 2 - 1) * tremor).toFloat(), y = point.y + ((random.nextDouble() * 2 - 1) * tremor).toFloat())
+                x = point.x + (taper * tremor * shakeX.at(t)).toFloat(), y = point.y + (taper * tremor * shakeY.at(t)).toFloat())
         }
     }
 }

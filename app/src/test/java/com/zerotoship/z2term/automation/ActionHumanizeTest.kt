@@ -329,4 +329,18 @@ class ActionHumanizeTest {
         }.average()
         assertTrue("roughness $rough", rough < 0.035)
     }
+
+    /** 記録した軌跡も、速さの揺れと震えはなめらかな波 (1.1.59。区間ごと・点ごとの乱数だった頃は約 0.3)。 */
+    @Test fun recordedTouchesStaySmooth() {
+        val points = (0 until 38).joinToString(" ") { i ->
+            val s = (1 - kotlin.math.cos(Math.PI * i / 37)) / 2
+            "${(200 + 600 * s).toInt()},${(1200 - 200 * kotlin.math.sin(Math.PI * s)).toInt()},${i * 16}"
+        }
+        val touch = steps("touch px $points").single()
+        val rough = (1..20).map { seed ->
+            val v = speeds(ActionHumanize.stroke(touch, screen, area, Random(seed), level = 5).path)
+            (1 until v.size - 1).sumOf { abs(v[it + 1] - 2 * v[it] + v[it - 1]).toDouble() } / (v.size - 2) / v.max()
+        }.average()
+        assertTrue("roughness $rough", rough < 0.15)
+    }
 }
