@@ -366,7 +366,9 @@ static int ipcns_carry_out(void) {
 // ⚠ スレッドどうし: 写し直しの最中に同じプロセスの別のスレッドがパスを読み替えると、半端な表を見ることがある (chroot と同じ)
 #define NS_MNT_MAGIC 0x025a326d6e74ul // "Z2mnt" + 版 2 (1.1.28 で表の大きさが変わった。古い大きさの表を写さない)
 #define NS_MNT_MAP 262144ul           // 共有の表の大きさ (16KB ページでも割り切れる。1.1.28 で 128 組にしたので 256KB)
-struct mnt_shared { unsigned long magic; int lock; unsigned int gen; struct z2p_ctx t; };
+// procpid: この名前空間の /proc を mount した pid の名前空間の alive のパス (空 = 最初の名前空間の /proc)。setns(mnt) で入った
+// 外のプロセスの /proc の見え方に使う (1.1.47・podman top)。表の後ろに足したので、前の版が作った表では 0 (= 空) のまま
+struct mnt_shared { unsigned long magic; int lock; unsigned int gen; struct z2p_ctx t; char procpid[512]; };
 _Static_assert(sizeof(struct mnt_shared) <= NS_MNT_MAP, "mount の表が大きすぎる");
 static struct mnt_shared *g_mnt_sh;   // 0 = 共有の表が無い (rootfs を使わない・作れなかった)
 static unsigned int g_mnt_gen;        // 写した表の世代
@@ -597,6 +599,10 @@ static long mntns_new_named(const char *fixed) {
         z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
         if ((e = z2_raw_svc(SYS_ftruncate, fd, (long)NS_MNT_MAP, 0, 0, 0, 0)) == 0 &&
             z2_raw_svc(SYS_pwrite64, fd, (long)&g_z2p, sizeof(g_z2p), (long)offsetof(struct mnt_shared, t), 0, 0) != (long)sizeof(g_z2p)) e = -EIO;
+        // /proc は写した mount と同じ pid の名前空間のまま (本物も新しい名前空間は元の mount を写す)
+        if (e == 0 && g_mnt_sh && g_mnt_sh->procpid[0] &&
+            z2_raw_svc(SYS_pwrite64, fd, (long)g_mnt_sh->procpid, sizeof(g_mnt_sh->procpid), (long)offsetof(struct mnt_shared, procpid), 0, 0) !=
+                (long)sizeof(g_mnt_sh->procpid)) e = -EIO;
         if (e == 0 && z2_raw_svc(SYS_pwrite64, fd, (long)&h, sizeof(h), 0, 0, 0) != (long)sizeof(h)) e = -EIO;
         if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); fd = e; z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)tmp, 0, 0, 0, 0); }
     }
@@ -821,6 +827,7 @@ static long ovl_mount(const char *tg, const char *data);  // mount -t overlay (z
 static int netns_bind_src(const char *src, char *host, long *e);  // z2net.h
 static void netns_unbind(const char *host);
 static const char *g_mnt_data;  // mount の data (mnt_mount が mnt_mount_do の間だけ置く)
+static void mnt_note_proc(void);  // mount -t proc の pid の名前空間を表に書く (pid の節)
 #define OVL_STASH "/\001ovl"   // pivot_root . . で古い / に隠れた、/ の overlay の控え (どのパスにも当たらない名前)
 // mount の中身 (表をロックした中で呼ぶ)。答えの errno (0 = 成功。表を書き換えた)
 static long mnt_mount_do(const char *src, const char *tgt, const char *type, unsigned long fl) {
@@ -885,7 +892,7 @@ static long mnt_mount_do(const char *src, const char *tgt, const char *type, uns
     }
     if (!type) return -EFAULT;
     if (streq(type, "overlay")) return ovl_mount(tg, g_mnt_data);  // §ovl (z2ovl.h)
-    if (streq(type, "proc")) return mnt_add("/proc", tg, 1);
+    if (streq(type, "proc")) { mnt_note_proc(); return mnt_add("/proc", tg, 1); }
     if (streq(type, "sysfs")) {
         if ((e = mnt_add("/sys", tg, 1)) < 0) return e;
         // ⚠ /sys は Android の本物へ素通しなので、その下の fs/cgroup も本物になり、Android は開かせない (EACCES)。
@@ -1067,6 +1074,11 @@ _Static_assert(sizeof(struct pidns) <= PIDNS_MAP, "pid の表が大きすぎる"
 struct pidns_ref { struct pidns *t; unsigned long ino; char dir[Z2P_MAX]; };
 static struct pidns_ref g_pid;        // 自分の名前空間 (t == 0 = 最初の名前空間)
 static struct pidns_ref g_pidc;       // 子が入る名前空間 (t == 0 = 自分と同じ)
+// /proc の見え方だけの名前空間 (1.1.47)。本物の /proc の中身は mount した側の pid の名前空間で決まるので、外のプロセスが
+// setns(mnt) でコンテナの mount の名前空間に入ると、/proc にはコンテナの中のプロセスだけが中の番号で見える。podman top
+// (psgo) はそうして /proc を読むが、z2k は名前空間の外のプロセスの /proc を読み替えていなかったので、端末の全プロセスが出ていた。
+// 自分が pid の名前空間の中なら g_pid が優先 (入れ子はまだ)。exec では引き継がない (setns した本人だけ)
+static struct pidns_ref g_pidp;
 static int g_pid_filter;              // pid_filter を入れた
 // g_pid_carry・g_pidc_carry (z2k.c): 起動し直し: "X"・"Y" で NS_PID_FD・NS_PIDC_FD を受け取った
 
@@ -1166,6 +1178,24 @@ static long pid_r_of(long v) {
     if (!r && pid_find_real(g_pid.t, (int)v)) r = v;
     pid_unlock(g_pid.t);
     if (!r && pid_is_own_thread(v)) r = v;
+    return r ? r : -ESRCH;
+}
+// /proc の読み替えに使う名前空間 (自分の名前空間か、setns(mnt) で入った先の /proc の名前空間。どちらも無ければ 0)
+static struct pidns *pid_proc_t(void) { return g_pid.t ? g_pid.t : g_pidp.t; }
+static int pidp_v_of(int real) {  // /proc で見せる番号 (外のプロセスなら 0)
+    struct pidns *t = g_pidp.t;
+    if (g_pid.t || !t || real <= 0) return pid_v_of(real);
+    pid_lock(t);
+    int v = pid_find_real(t, real);
+    pid_unlock(t);
+    return v;
+}
+static long pidp_r_of(long v) {  // /proc の番号を本物へ (無ければ -ESRCH)
+    struct pidns *t = g_pidp.t;
+    if (g_pid.t || !t || v <= 0) return pid_r_of(v);
+    pid_lock(t);
+    long r = pid_find_v(t, (int)v);
+    pid_unlock(t);
     return r ? r : -ESRCH;
 }
 // ---- 名前空間の init のシグナルの守り (1.0.327・本物の SIGNAL_UNKILLABLE) ----
@@ -1389,6 +1419,33 @@ static long pid_filter(void) {
     return 0;
 }
 
+// mount -t proc (mnt_mount_do・共有の表のロックの中): 自分の pid の名前空間 (外なら空) を表に書く (1.1.47)
+static void mnt_note_proc(void) {
+    if (!mnt_shared_on()) return;  // 共有しない表 (chroot・スレッドの写し) は書かない
+    char *d = g_mnt_sh->procpid;
+    size_t l = g_pid.t ? strlen(g_pid.dir) : 0;
+    if (l >= sizeof(g_mnt_sh->procpid)) l = 0;  // 長すぎるパス: 外の /proc と同じ扱い
+    memcpy(d, g_pid.dir, l);
+    d[l] = 0;
+}
+// setns(mnt) の後 (プロセスごと入ったとき): 入った名前空間の /proc が別の pid の名前空間のものなら、/proc をそれで見せる。
+// 一覧 (getdents64) を捕まえるフィルタも足す (ほかの捕まえた syscall は pid_handle が本物へ通す)
+static void pid_view_join(void) {
+    if (g_pid.t || !g_mnt_sh) return;  // 自分が名前空間の中: 自分の名前空間のまま
+    char p[sizeof(g_mnt_sh->procpid)];
+    mnt_lock();
+    memcpy(p, g_mnt_sh->procpid, sizeof(p));
+    mnt_unlock();
+    p[sizeof(p) - 1] = 0;
+    if (!p[0]) { if (g_pidp.t) pid_drop(&g_pidp, -1); return; }
+    if (g_pidp.t && streq(g_pidp.dir, p)) return;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) { if (g_pidp.t) pid_drop(&g_pidp, -1); return; }  // 名前空間がもう無い
+    // 写しは fd を閉じても残る (仲間の共有ロックは持たない: 見るだけなので、名前空間を生かしておかない)
+    if (pid_adopt(fd, &g_pidp) == 0 && pid_filter() < 0) pid_drop(&g_pidp, -1);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+}
+
 // unshare(CLONE_NEWPID): 自分はそのまま、次に作る子から新しい名前空間に入れる
 static long pidns_unshare(void) {
     if (g_pid.t) return -EPERM;  // ⚠ 入れ子はまだ
@@ -1536,7 +1593,7 @@ static long pid_proc_rewrite(const char *h, int status, long flags) {
         if (!rp) return -EIO;
         long v = 0; const char *q = in;
         while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
-        o += put_dec(out, (unsigned long)pid_v_of((int)v));
+        o += put_dec(out, (unsigned long)pidp_v_of((int)v));
         size_t ml = (size_t)(rp + 1 - q);
         memcpy(out + o, q, ml); o += ml;
         q = rp + 1;
@@ -1550,7 +1607,7 @@ static long pid_proc_rewrite(const char *h, int status, long flags) {
                 if (*t == '-') { neg = 1; t++; }
                 while (t < q && *t >= '0' && *t <= '9') x = x * 10 + (*t++ - '0');
                 if (neg) { memcpy(out + o, s, (size_t)(q - s)); o += (size_t)(q - s); }
-                else o += put_dec(out + o, (unsigned long)pid_v_of((int)x));
+                else o += put_dec(out + o, (unsigned long)pidp_v_of((int)x));
             } else { memcpy(out + o, s, (size_t)(q - s)); o += (size_t)(q - s); }
         }
     } else {  // "Tgid:\t…" "Pid:\t…" "PPid:\t…" "NStgid:\t…" "NSpid:\t…" "NSpgid:\t…" "NSsid:\t…"
@@ -1571,7 +1628,7 @@ static long pid_proc_rewrite(const char *h, int status, long flags) {
                 for (const char *u = t; u < e; u++) if (*u == '\t' || *u == ' ') last = u + 1;
                 long x = 0;
                 for (const char *u = hit >= 3 ? last : t; u < e && *u >= '0' && *u <= '9'; u++) x = x * 10 + (*u - '0');
-                o += put_dec(out + o, (unsigned long)pid_v_of((int)x));
+                o += put_dec(out + o, (unsigned long)pidp_v_of((int)x));
             } else { memcpy(out + o, q, (size_t)(e - q)); o += (size_t)(e - q); }
             if (*e == '\n') { out[o++] = '\n'; e++; }
             q = e;
@@ -1594,12 +1651,12 @@ static long pid_proc_num(const char **p) {
     while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
     if (*q && *q != '/') return 0;
     *p = q;
-    v = pid_r_of(v);
+    v = pidp_r_of(v);
     return v > 0 ? v : -1;  // -1 = 名前空間の外
 }
 // 開く /proc/<pid>/stat・status (dirfd からの相対パスも。ps は /proc/<pid> を開いてから "stat" を読む)。受け持ったら 1
 static int pid_proc_open(long dirfd, const char *path, long flags, long *ret) {
-    if (!g_pid.t || (flags & O_ACCMODE) != O_RDONLY) return 0;
+    if (!pid_proc_t() || (flags & O_ACCMODE) != O_RDONLY) return 0;
     char h[Z2P_MAX], g[Z2P_MAX];
     if (path[0] == '/' && !startswith(path, "/proc/")) return 0;
     if (z2p_resolve_at2(dirfd, path, 1, h, g) < 0 || !startswith(g, "/proc/") || !startswith(h, "/proc/")) return 0;
@@ -1619,7 +1676,7 @@ static int pid_proc_open(long dirfd, const char *path, long flags, long *ret) {
 }
 // 読み替えた後のホストのパスの /proc/<見せる pid>/… を本物の番号へ (z2path.h の z2p_resolve の最後)
 static void pidns_fix_host(char *host) {
-    if (!g_pid.t || !startswith(host, "/proc/")) return;
+    if (!pid_proc_t() || !startswith(host, "/proc/")) return;
     const char *q = host + 6;
     if (*q < '0' || *q > '9') return;
     const char *s = q;
@@ -1668,7 +1725,7 @@ static long pid_dents(long fd, unsigned char *buf, long n) {
             long v = 0; const char *q = dn;
             while (*q >= '0' && *q <= '9') v = v * 10 + (*q++ - '0');
             if (!*q) {
-                int pv = pid_v_of((int)v);
+                int pv = pidp_v_of((int)v);
                 char d[24];
                 size_t dl = pv ? put_dec(d, (unsigned long)pv) : 0;
                 if (!pv || dl > strlen(dn)) keep = 0;
@@ -1684,7 +1741,7 @@ static long pid_dents(long fd, unsigned char *buf, long n) {
 
 // pid の名前空間に関わる syscall。受け持ったら 1 (r[0] に答え)。引数だけ読み替えて、続きを呼んだ側に任せるときは 0
 static int pid_handle(long nr, unsigned long long *r) {
-    if (!g_pid.t) return 0;  // 最初の名前空間 (unshare -p した親など) は本物のまま
+    if (!g_pid.t && !(nr == 61 && g_pidp.t)) return 0;  // 最初の名前空間 (unshare -p した親など) は本物のまま。/proc の一覧だけ見え方に従う
     switch (nr) {
     case 172: r[0] = (unsigned long long)pid_self_v(); return 1;  // getpid
     case 178: {  // gettid: 主スレッドだけ見せる pid
@@ -2281,6 +2338,7 @@ static long ns_join(int k, long fd, int init) {
         g_mnt_private = 0;
         mnt_lock(); mnt_pull(); mnt_unlock();
         z2_raw_svc(SYS_chdir, (long)g_z2p.root, 0, 0, 0, 0, 0);  // 本物も setns(mnt) で / と作業フォルダが名前空間の / になる
+        pid_view_join();  // /proc はその名前空間の /proc の pid の名前空間で見せる
         break;
     case NSK_PID:  // 子の行き先だけ変わる (本物と同じ)
         if (init) {

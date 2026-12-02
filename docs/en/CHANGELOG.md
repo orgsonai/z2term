@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.47 (versionCode 1085)**: Fixed z2k so that ports published with Podman’s `-p` are reachable from the phone when the firewall uses iptables, as on Alpine. `podman top` now shows only the container’s processes, with their numbers inside the container, instead of every process on the phone.
+
 **1.1.46 (versionCode 1084)**: Use `z2-vm set` to change an existing VM’s memory, CPU count, ISO and local TCP/UDP port forwarding. Use `z2-vm snapshot` to create, list, restore or delete snapshots of its internal disk while the VM is stopped.
 
 **1.1.45 (versionCode 1083)**: `z2-disk format` now supports NTFS, ext4, Btrfs, XFS, F2FS, and the `--gpt` option. Use `z2-disk backup` to save an entire disk to an image and `z2-disk clone` to copy it to another disk.

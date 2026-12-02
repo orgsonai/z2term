@@ -650,6 +650,34 @@ static void nft_get(int i, const struct z2_nlmsghdr *q, struct nft_store *s) {
 // §vnet の名前空間の中の待ち受けへ繋いで両方向に流す。規則が消えたら (世代が変わるたびに 1 秒ごとに見る) 終わる。
 // 同じ番号で待てなければ (もう中継が居る) すぐ終わるので、batch のたびに起こしても重ならない。TCP と UDP
 struct nft_map { uint8_t proto, pad; uint16_t hport, cport; uint8_t hip[4], cip[4]; };
+// iptables (nf_tables 版) の -j DNAT は nft の nat の式ではなく、iptables の拡張を包んだ式 (xt target "DNAT") で入る
+// (Alpine の netavark は firewall_driver が iptables・1.1.47)。属性は NAME 1・REV 2・INFO 3 で、INFO は nf_nat_* の構造体そのまま
+// (flags と rangesize はこの機械の並び、IP と port はネットワークの並び)。IPv4 の表だけ
+static int nft_xt_dnat(const struct nft_rec *r, const unsigned char *d, unsigned long dl, int have_port, int l4, struct nft_map *m) {
+    char tn[16] = { 0 };
+    uint32_t rev = 0, flags = 0;
+    unsigned long il;
+    nft_attr_str(d, dl, 1, tn, sizeof(tn));
+    nft_attr_u32(d, dl, 2, &rev);
+    const unsigned char *in = nft_attr(d, dl, 3, &il), *ip, *pt;
+    if (!streq(tn, "DNAT") || r->family != 2 /* NFPROTO_IPV4 */ || !have_port || !in) return 0;
+    if (rev == 0) {  // nf_nat_ipv4_multi_range_compat: rangesize・flags・min_ip・max_ip・min・max
+        uint32_t rs;
+        if (il < 20) return 0;
+        memcpy(&rs, in, 4); memcpy(&flags, in + 4, 4);
+        if (rs != 1) return 0;
+        ip = in + 8; pt = in + 16;
+    } else if (rev == 1 || rev == 2) {  // nf_nat_range・nf_nat_range2: flags・min_addr (16)・max_addr (16)・min_proto・max_proto (・base_proto)
+        if (il < 40) return 0;
+        memcpy(&flags, in, 4);
+        ip = in + 4; pt = in + 36;
+    } else return 0;
+    if (!(flags & 1 /* NF_NAT_RANGE_MAP_IPS */)) return 0;
+    memcpy(m->cip, ip, 4);
+    m->cport = flags & 2 /* NF_NAT_RANGE_PROTO_SPECIFIED */ ? (uint16_t)((pt[0] << 8) | pt[1]) : m->hport;
+    m->proto = (uint8_t)l4;
+    return 1;
+}
 // 規則の式から DNAT を 1 つ読む。見つかれば 1
 static int nft_rule_dnat(const struct nft_rec *r, struct nft_map *m) {
     unsigned long el;
@@ -675,7 +703,9 @@ static int nft_rule_dnat(const struct nft_rec *r, struct nft_map *m) {
         else if (d && streq(nm, "payload") && nft_attr_u32(d, dl, 1, &reg) && reg < 32) {
             uint32_t base = 0, off = 0, len = 0;
             nft_attr_u32(d, dl, 2, &base); nft_attr_u32(d, dl, 3, &off); nft_attr_u32(d, dl, 4, &len);
-            rk[reg] = base == 2 && off == 2 && len == 2 ? RK_DPORT : base == 1 && off == 16 && len == 4 ? RK_DADDR : RK_NONE;
+            // IPv4 の protocol (network header + 9) は iptables の -p の形 (nft は meta l4proto)
+            rk[reg] = base == 2 && off == 2 && len == 2 ? RK_DPORT : base == 1 && off == 16 && len == 4 ? RK_DADDR
+                    : base == 1 && off == 9 && len == 1 ? RK_L4 : RK_NONE;
         } else if (d && streq(nm, "cmp") && nft_attr_u32(d, dl, 1, &reg) && reg < 32) {
             uint32_t op = 1; unsigned long vl, xl;
             nft_attr_u32(d, dl, 2, &op);
@@ -697,6 +727,8 @@ static int nft_rule_dnat(const struct nft_rec *r, struct nft_map *m) {
             m->cport = rp && rvl[rp] == 2 ? (uint16_t)((rv[rp][0] << 8) | rv[rp][1]) : m->hport;
             m->proto = (uint8_t)l4;
             return 1;
+        } else if (d && streq(nm, "target")) {  // iptables の -j (規則の最後の式)
+            return nft_xt_dnat(r, d, dl, have_port, l4, m);
         }
         o += NLM_ALIGN(al);
     }

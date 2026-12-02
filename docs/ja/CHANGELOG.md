@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.47（versionCode 1085）**: z2k で、Alpine などのファイアウォールに iptables を使う Podman の `-p` でポートを公開しても、端末側から届かなかった問題を修正しました。`podman top` にコンテナの外のプロセスまで出ていた問題も修正し、コンテナの中のプロセスだけを中の番号で表示します。
+
 **1.1.46（versionCode 1084）**: `z2-vm set` で作成済みの仮想マシンのメモリ・CPU 数・ISO と端末内の TCP/UDP ポート転送を設定できます。`z2-vm snapshot` で停止中の内蔵ディスクのスナップショットを作成・一覧表示・復元・削除できます。
 
 **1.1.45（versionCode 1083）**: `z2-disk format` に NTFS、ext4、Btrfs、XFS、F2FS と GPT を選べる `--gpt` を追加しました。`z2-disk backup` でディスク全体をイメージに保存し、`z2-disk clone` で別のディスクへ複製できます。
