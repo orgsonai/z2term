@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.50 (versionCode 1088)**: z2k preserves permitted capabilities across threads when switching to a non-root UID. Descriptors used to read container process lists report cgroup2. User-defined networks handle UDP forwarding for embedded DNS, and root changes made by worker threads during file copies stay local to those threads.
+
 **1.1.49 (versionCode 1087)**: The z2k port relay can share a listening socket reserved for `-p` before the container engine hands it to the monitor process.
 
 **1.1.48 (versionCode 1086)**: The z2k port relay gained support for sharing reserved listening sockets held by the container monitor.

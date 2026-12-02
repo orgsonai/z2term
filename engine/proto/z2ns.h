@@ -1929,20 +1929,20 @@ static int ns_handle(long nr, unsigned long long *r) {
             if (!fl) { r[0] = 0; return 1; }
             r[0] = fl;  // 残りを本物へ回すときも外した形で
         }
-        if (fl & 0x200 /* CLONE_FS */) fs_thread_mark();  // この後の chroot はこのスレッドだけ (z2k.c)。分けること自体は本物へ
-        // fs を分けた主スレッドでないスレッドの CLONE_NEWNS (Docker の chrootarchive: unshare(CLONE_FS|CLONE_NEWNS) → 自分に bind →
-        // pivot_root): mount の表もこのスレッドの写しにする (プロセスの mount の名前空間は変えない。1.0.314)
-        if ((fl & CLONE_NEWNS_) && fs_thread_private()) {
-            fl &= ~CLONE_NEWNS_;
-            if (!(fl & NS_SUP4_)) { r[0] = (unsigned long long)(fl ? z2_raw_svc(97, (long)fl, 0, 0, 0, 0, 0) : 0); return 1; }
-        }
-        if (!(fl & NS_SUP4_) || (fl & NS_ALL_ & ~NS_SUP4_)) return 0;  // まだ無い名前空間もあるならカーネルに (EPERM)
+        if (fl & NS_ALL_ & ~NS_SUP4_) return 0;  // まだ無い名前空間はカーネルに
         if ((fl & CLONE_NEWUSER_) && !g_fakeroot) return 0;  // user 名前空間は root の見せかけのときだけ (§userns)
-        if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }  // user と一緒なら権限は要らない
+        if ((fl & NS_SUP4_) && !(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
         if ((fl & CLONE_NEWPID_) && g_pid.t) { r[0] = (unsigned long long)-EPERM; return 1; }  // ⚠ pid の入れ子はまだ
+        if (fl & CLONE_NEWNS_) fl |= 0x200 /* CLONE_FS */;  // Linux は unshare(CLONE_NEWNS) に CLONE_FS を足す
         if (fl & ~NS_SUP4_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
             long e = z2_raw_svc(97, (long)(fl & ~NS_SUP4_), 0, 0, 0, 0, 0);
             if (e < 0) { r[0] = (unsigned long long)e; return 1; }
+            if (fl & 0x200 /* CLONE_FS */) fs_thread_mark();
+        }
+        // 他のスレッドからは元のルートを引き続き使えるよう、mount と pivot_root はこのスレッドの表に当てる。
+        if ((fl & CLONE_NEWNS_) && z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0) != z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) {
+            if (!fs_thread_private()) { r[0] = (unsigned long long)-ENOMEM; return 1; }
+            fl &= ~CLONE_NEWNS_;
         }
         long e = ns_enter(fl);
         if (e == 0 && (fl & CLONE_NEWPID_)) e = pidns_unshare();  // 自分はそのまま、次の子から

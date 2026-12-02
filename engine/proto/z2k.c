@@ -1030,6 +1030,7 @@ static struct { unsigned int uid[4], gid[4]; int ngroups; unsigned int groups[CR
 static int nofile_may_raise(void) { return g_fakeroot && (g_cred.cap_eff & (1ull << 24 /* CAP_SYS_RESOURCE */)); }
 static void cap_bools(void) { g_cred.capprm = g_cred.cap_prm != 0; g_cred.capeff = g_cred.cap_eff != 0; }
 static int g_cred_lock;
+static int g_cred_keepcaps;  // 見かけの uid と同じくプロセスで共有する。exec で初期値に戻る
 
 static int cred_has(const unsigned int *id, unsigned int v, int n) {
     for (int i = 0; i < n; i++) if (id[i] == v) return 1;
@@ -1043,11 +1044,11 @@ static long cred_apply(long nr, const unsigned long long *r, unsigned int a, uns
 static unsigned int g_cred_old_uid[3];
 // uid を変えた後の capability (capabilities(7)): real・effective・saved のどれかが 0 だったのが全部 0 以外に
 // なれば、KEEPCAPS が無ければ控えも今使える分も失う。実効 uid が 0 から 0 以外になれば今使える分を失い、
-// 0 以外から 0 になれば控えから戻す。KEEPCAPS はカーネルが本物のプロセスについて覚えているので読むだけ
+// 0 以外から 0 になれば控えから戻す。libc の setuid は別のスレッドでも走るので、KEEPCAPS も共有する
 static void cred_caps_after_uid(void) {
     const unsigned int *o = g_cred_old_uid, *u = g_cred.uid;
     if (cred_has(o, 0, 3) && !cred_has(u, 0, 3)) {
-        if (z2_raw_svc(SYS_prctl, 7 /* PR_GET_KEEPCAPS */, 0, 0, 0, 0, 0) != 1) g_cred.cap_prm = 0;
+        if (!__atomic_load_n(&g_cred_keepcaps, __ATOMIC_RELAXED)) g_cred.cap_prm = 0;
         g_cred.cap_eff = 0;
         g_cred.cap_amb = 0;
     }
@@ -1190,6 +1191,14 @@ static int cap_prctl(const unsigned long long *r, long *ret) {
     case 4:  // PR_SET_DUMPABLE
         if (a > 1) { *ret = -EINVAL; return 1; }
         g_dumpable = (int)a; *ret = 0; return 1;
+    case 7:  // PR_GET_KEEPCAPS
+        *ret = __atomic_load_n(&g_cred_keepcaps, __ATOMIC_RELAXED);
+        return 1;
+    case 8:  // PR_SET_KEEPCAPS
+        if (a > 1) { *ret = -EINVAL; return 1; }
+        __atomic_store_n(&g_cred_keepcaps, (int)a, __ATOMIC_RELAXED);
+        *ret = 0;
+        return 1;
     case 23: *ret = a > 40 ? -EINVAL : (long)((g_cred.cap_bnd >> a) & 1); return 1;  // PR_CAPBSET_READ
     case 24:  // PR_CAPBSET_DROP
         if (a > 40) { *ret = -EINVAL; return 1; }
@@ -2215,6 +2224,7 @@ static long sock_msg(long nr, unsigned long long *r) {
 // ⚠ 見えるだけ: 書いた値はファイルに残るだけで、メモリ・プロセス数・CPU の上限は効かない。cgroup.procs に
 //   書いてもプロセスは動かない (読むと書いた内容)。cgroup.subtree_control は書いたまま残る ("+memory" の形)
 #define CG_DIRNAME "/.z2k-cgroup"
+#define CG_PROCS_MEMFD "z2k-cgroup.procs"
 static int cg_is_in(const char *h) {  // ホストのパスが置き場 (かその中) か
     size_t n = strlen(h), dl = sizeof(CG_DIRNAME) - 1;
     for (size_t i = 0; i + dl <= n; i++)
@@ -2773,7 +2783,7 @@ static long cg_procs_open(const char *h, long flags) {
         while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
         if (pid && cg_member(pid, mt) && ol + 24 < sizeof(o)) { ol += put_dec(o + ol, (unsigned long)pid); o[ol++] = '\n'; }
     }
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cgroup.procs", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(279 /* memfd_create */, (long)CG_PROCS_MEMFD, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     if (ol) z2_raw_svc(SYS_write, mfd, (long)o, (long)ol, 0, 0, 0);
     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
@@ -3137,7 +3147,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             lo += put_dec(lnk + lo, (unsigned long)(int)r[0]);
             lnk[lo] = 0;
             long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)h1, sizeof(h1) - 1, 0, 0);
-            if (n > 0) { h1[n] = 0; if (cg_is_in(h1)) *(long *)r[1] = 0x63677270; }  // CGROUP2_SUPER_MAGIC (f_type)
+            if (n > 0) {
+                h1[n] = 0;
+                if (cg_is_in(h1) || streq(h1, "/memfd:" CG_PROCS_MEMFD " (deleted)"))
+                    *(long *)r[1] = 0x63677270;  // CGROUP2_SUPER_MAGIC (f_type)
+            }
             selinuxfs_ro((void *)r[1]);
         }
         return 1;
@@ -4504,6 +4518,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == 93) { netns_thread_exit(); fs_thread_exit(); }  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
+    if (vnet_loop_dns_io(nr, r)) return;  // 名前空間から戻った内蔵 DNS の UDP
     if (!g_net && nr == SYS_bind && vnet_host_bind(r)) return;  // 最初の名前空間から重ねた表の IP への bind (§vnet N5)
     if (!g_net && nr == SYS_connect && vnet_host_connect(r)) return;  // 最初の名前空間から bridge の向こうの IP への connect (§vnet・1.0.321)
     if (vnet_host_vs(nr, r)) return;  // その差し替えたソケット
@@ -4922,12 +4937,12 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_deny(deny, 4) != 0) die("clone3 と io_uring を止められない", 0, 0);
     // 監査のソケット (AF_NETLINK のときだけ) と、プログラム自身が入れる seccomp の守り (PR_SET_SECCOMP)
     static const uint32_t netlink[] = { 16 /* AF_NETLINK */ }, traceme[] = { 0 };
-    // PR_SET_SECCOMP と、capability の PR_CAPBSET_READ・PR_CAPBSET_DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT (§cap)・
+    // PR_SET_SECCOMP と、capability の PR_CAPBSET_READ・PR_CAPBSET_DROP・PR_SET_SECUREBITS・PR_CAP_AMBIENT・KEEPCAPS (§cap)・
     // PR_GET_DUMPABLE・PR_SET_DUMPABLE (g_dumpable)
-    static const uint32_t setsec[] = { 22, 23, 24, 28, 47, 3, 4 };
+    static const uint32_t setsec[] = { 22, 23, 24, 28, 47, 3, 4, 7, 8 };
     if (z2trap_install_argtrap(SYS_ptrace, 0, traceme, 1, Z2K_TAG) != 0) die("ptrace のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
-    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? 7 : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
+    if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? (int)(sizeof(setsec) / sizeof(setsec[0])) : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // bpf の cgroup の装置の制限の操作だけ (crun が cgroup を使うとき。上の処理役の bpf)
         static const uint32_t bpfc[] = { 5 /* PROG_LOAD */, 6 /* OBJ_PIN */, 8 /* PROG_ATTACH */, 9 /* PROG_DETACH */, 16 /* PROG_QUERY */ };
         if (z2trap_install_argtrap(280, 0, bpfc, 5, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);

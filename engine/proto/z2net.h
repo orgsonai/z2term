@@ -58,6 +58,11 @@ struct vn_sock {
 #define VS_LISTEN 2
 #define VS_CONN 4
 #define VS_V6ONLY 8
+#define VN_DNS_PORT 53
+struct vn_dns_redirect {
+    uint8_t ip[4];
+    uint16_t port;  // 0 = 規則なし
+};
 struct net_ns {
     unsigned long magic;
     int lock, next_idx;
@@ -67,6 +72,7 @@ struct net_ns {
     struct vn_addr addrs[VN_MAXADDR];
     struct vn_rt rts[VN_MAXRT];
     struct vn_sock socks[VN_MAXSOCK];
+    struct vn_dns_redirect dns_redirects[2];  // TCP・UDP の順。既存の共有表の末尾に追加
 };
 _Static_assert(sizeof(struct net_ns) <= VN_MAP, "net の表が大きすぎる");
 
@@ -84,7 +90,12 @@ static char g_net_path[Z2P_MAX];
 //   プロセスの表 (g_net_p) を付け替えて古い写しを外し、読んでいたほかのスレッドが SIGSEGV (docker run の 67・145・178 回目)
 #define NS_THR_MAX 64
 // tp: そのスレッドの TLS (tpidr_el0)。fork の子で、fork を呼んだスレッドの組を見分ける (下の vnet_fork_fix)
-static struct { int tid; long fd; struct net_ns *net; unsigned long ino; unsigned long tp; } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
+static struct {
+    int tid, socket_filter;
+    long fd;
+    struct net_ns *net;
+    unsigned long ino, tp;
+} g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
 static int g_nsov_n, g_nsthr_lock, g_nsov_pid;  // g_nsov_pid: 組を作ったプロセス (fork の子では違う)
 static inline unsigned long vnet_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
 static int vm_shared_with_parent(void);
@@ -330,6 +341,7 @@ static void netns_thread_note(void) {
         n = (struct net_ns *)a;
     }
     g_nsov[fi].fd = fd; g_nsov[fi].net = n; g_nsov[fi].ino = g_net_ino_p; g_nsov[fi].tp = vnet_tp();
+    g_nsov[fi].socket_filter = 0;
     __atomic_store_n(&g_nsov_pid, (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), __ATOMIC_RELEASE);
     __atomic_store_n(&g_nsov[fi].tid, (int)tid, __ATOMIC_RELEASE);
     __atomic_add_fetch(&g_nsov_n, 1, __ATOMIC_ACQ_REL);
@@ -1551,6 +1563,13 @@ static struct vn_sock *vs_dgram_on_t(struct net_ns *N, const uint8_t *ip, uint16
     return 0;
 }
 static struct vn_sock *vs_dgram_on(const uint8_t *ip, uint16_t port) { return vs_dgram_on_t(g_net, ip, port); }
+// 同じ名前空間の IPv4 ループバックで DNS のポートだけを読み替える。net_lock を持って呼ぶ
+static uint16_t vs_dns_port(const uint8_t *ip, uint16_t port, int type, int reply) {
+    const struct vn_dns_redirect *d = &g_net->dns_redirects[type - 1];
+    if (!d->port || port != (reply ? d->port : VN_DNS_PORT) || !ip_v4m(ip) || memcmp(ip + 12, d->ip, 4))
+        return port;
+    return reply ? VN_DNS_PORT : d->port;
+}
 // 足した経路のうち ip に当たるもの (既定の経路も) があるか。動いているインターフェースのものだけ
 static int vn_route_out_t(struct net_ns *N, const uint8_t *ip) {
     if (vn_is_host(N)) return 1;  // 最初の名前空間に重ねた表: その先は本物のネットワーク (§vnet N4)
@@ -1784,6 +1803,7 @@ static long vs_mksock(int dom, int base, long tf) {
     return fd;
 }
 static int vs_handle(long nr, unsigned long long *r);
+static int g_loop_udp_bound;  // このプロセスで仮想の IPv4 ループバックに UDP を bind した
 // ---- 最初の名前空間のプロセスが、重ねた表 host の IP に bind する (§vnet N5・1.0.307) ----
 // aardvark-dns は bridge の入口の IP (172.30.99.1:53 など) で待つが、その IP は本物の Android には無い (EADDRNOTAVAIL)。
 // その IP への bind は、そのソケットを host の表のソケットの代わり (AF_UNIX) に差し替えてから表に載せる
@@ -1897,14 +1917,42 @@ static int vnet_host_vs(long nr, unsigned long long *r) {
     return h;
 }
 
+// 内蔵 DNS は名前空間内で UDP を bind し、最初の名前空間に戻ってから別スレッドで送受信する。
+// 既存の送受信の捕捉を使い、DNS 規則が指す仮想ループバックのソケットにだけ、その名前空間の表を使う。
+static int vnet_loop_dns_io(long nr, unsigned long long *r) {
+    if (g_net || !__atomic_load_n(&g_loop_udp_bound, __ATOMIC_RELAXED)) return 0;
+    if (nr != SYS_recvmsg && nr != SYS_sendmsg && nr != SYS_recvfrom && nr != SYS_sendto) return 0;
+    struct vs_un u;
+    uint32_t len = sizeof(u), id;
+    char name[48];
+    if (z2_raw_svc(SYS_getsockname, (long)(int)r[0], (long)&u, (long)&len, 0, 0, 0) < 0 ||
+        !vs_parse(&u, len, name, &id)) return 0;
+    struct net_ns *N = vn_ns_get(name);
+    if (!N || vn_is_host(N)) return 0;
+    ns_lock(&N->lock);
+    const struct vn_sock *v = vs_get_t(N, id);
+    const struct vn_dns_redirect *d = &N->dns_redirects[1];
+    int dns = v && v->type == 2 && (v->fl & VS_BOUND) && d->port && v->lport == d->port &&
+              ip_v4m(v->lip) && !memcmp(v->lip + 12, d->ip, 4);
+    ns_unlock(&N->lock);
+    if (!dns) return 0;
+    void *t = vnet_tmp_push(N);
+    int handled = g_net == N && vs_handle(nr, r);
+    vnet_tmp_pop(t);
+    return handled;
+}
+
 static long vs_filter(void) {  // 名前空間の中のプロセス (と子孫) のソケットを捕まえる
-    if (g_vs_filter) return 0;
+    int slot = vnet_ov();
+    if (g_vs_filter || (slot >= 0 && g_nsov[slot].socket_filter)) return 0;
     // bind・connect・getsockname・getpeername・sendmsg・recvmsg・宛先付きの sendto/recvfrom は rootfs のときもう捕まえている
     static const int nrs[] = { 198 /* socket */, 201 /* listen */, 202 /* accept */, 242 /* accept4 */, 208 /* setsockopt */, 209 /* getsockopt */ };
     if (z2trap_install_filter(nrs, 6, Z2K_TAG) != 0) return -ENOMEM;
     // インターフェースの ioctl (vn_ioctl)。crun は新しい名前空間の lo を SIOCSIFFLAGS で上げる (Podman の --network none)
     if (z2trap_install_argtrap(SYS_ioctl, 1, vn_ioctl_reqs, VN_IOCTL_N, Z2K_TAG) != 0) return -ENOMEM;
-    g_vs_filter = 1;
+    // seccomp は呼び出したスレッドに入る。別のスレッドが名前空間に入るときも、そのスレッドに入れる。
+    if (slot >= 0) g_nsov[slot].socket_filter = 1;
+    else g_vs_filter = 1;
     return 0;
 }
 
@@ -1939,6 +1987,8 @@ static int vs_handle(long nr, unsigned long long *r) {
         else if (e == 0 && port == 0) e = vs_autobind(v, ip);
         else if (e == 0 && vs_bound_on(v->type, port, ip, v)) e = -EADDRINUSE;
         else if (e == 0) { memcpy(v->lip, ip, 16); v->lport = port; v->fl |= VS_BOUND; }
+        if (e == 0 && v->type == 2 && ip_v4m(ip) && ip[12] == 127)
+            __atomic_store_n(&g_loop_udp_bound, 1, __ATOMIC_RELAXED);
         net_unlock();
         r[0] = (unsigned long long)e;
         return 1;
@@ -2014,7 +2064,8 @@ static int vs_handle(long nr, unsigned long long *r) {
         }
         struct vn_sock *t = 0;
         if (e == 0) {
-            t = v->type == 1 ? vs_listener(ip, port, v->family) : vs_dgram_on(ip, port);
+            uint16_t dst_port = vs_dns_port(ip, port, v->type, 0);
+            t = v->type == 1 ? vs_listener(ip, dst_port, v->family) : vs_dgram_on(ip, dst_port);
             if (!t && v->type == 1) e = -ECONNREFUSED;
         }
         if (e == 0 && !(v->fl & VS_BOUND)) { vs_src_for(ip, src); e = vs_autobind(v, src); }
@@ -2067,7 +2118,7 @@ static int vs_handle(long nr, unsigned long long *r) {
         else if ((v->fl & VS_LISTEN) && haspeer) {  // accept で受けた側: 自分は相手の繋いだ先・相手は相手のソケット
             struct vn_sock *c = vs_peer_ent(&pu, pl);
             (void)cid;
-            if (nr == SYS_getsockname) { if (c) { memcpy(ip, c->rip, 16); port = c->rport; } else { memcpy(ip, v->lip, 16); port = v->lport; } }
+            if (nr == SYS_getsockname) { memcpy(ip, c ? c->rip : v->lip, 16); port = v->lport; }
             else if (c) { memcpy(ip, c->lip, 16); port = c->lport; vs_fix_any_src(&pu, pl, c->rip, ip); }
             else e = -ENOTCONN;
         } else if (nr == SYS_getsockname) {
@@ -2131,7 +2182,7 @@ static int vs_handle(long nr, unsigned long long *r) {
                 return 1;
             }
             if (e == 0 && !(v->fl & VS_BOUND)) { vs_src_for(ip, src); e = vs_autobind(v, src); }
-            struct vn_sock *t = e == 0 && !T ? vs_dgram_on(ip, port) : 0;
+            struct vn_sock *t = e == 0 && !T ? vs_dgram_on(ip, vs_dns_port(ip, port, 2, 0)) : 0;
             if (t) tl = vs_mkname(&tu, g_net->name, t->id);
         }
         net_unlock();
@@ -2185,6 +2236,7 @@ static int vs_handle(long nr, unsigned long long *r) {
             if (s) {
                 memcpy(ip, s->lip, 16); port = s->lport;
                 vs_fix_any_src(&pu, pl, v ? v->lip : 0, ip);  // nslookup は答えの送り主が問い合わせ先と同じか確かめる
+                port = vs_dns_port(ip, port, 2, 1);
             }
             else if (v && (v->fl & VS_CONN)) { memcpy(ip, v->rip, 16); port = v->rport; }
             net_unlock();

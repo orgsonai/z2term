@@ -1,0 +1,5 @@
+1.1.50
+
+- z2k preserves permitted capabilities when switching to a non-root UID. Descriptors for container process lists report cgroup2.
+- User-defined networks handle UDP forwarding for embedded DNS.
+- Root changes during container file copies stay local to the worker thread.

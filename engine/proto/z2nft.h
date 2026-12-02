@@ -740,6 +740,24 @@ static int nft_maps(struct nft_store *s, struct nft_map *out, int cap) {  // 表
     return n;
 }
 #ifndef Z2NFT_SHIM
+// 名前空間内の内蔵 DNS はループバックの 53 番を、同じ IP の空きポートへ DNAT する。
+// 規則を書き戻したときだけ表を差し替える。削除された規則の転送もここで消える。
+static void nft_dns_sync(struct nft_store *S) {
+    struct vn_dns_redirect redirects[2] = { 0 };
+    NFT_FOR(S, r) {
+        struct nft_map m;
+        if (r->kind != NFTK_RULE || !nft_rule_dnat(r, &m) || m.hport != VN_DNS_PORT ||
+            m.hip[0] != 127 || memcmp(m.hip, m.cip, 4) || !m.cport || m.cport == m.hport ||
+            (m.proto != 6 && m.proto != 17)) continue;
+        struct vn_dns_redirect *d = &redirects[m.proto == 17];
+        memcpy(d->ip, m.hip, sizeof(d->ip));
+        d->port = m.cport;
+    }
+    net_lock();
+    memcpy(g_net->dns_redirects, redirects, sizeof(redirects));
+    net_unlock();
+}
+
 // 中継の始まり・終わりの記録 (<置き場>/ns-host/nft-proxy.log。中継は fd を全部閉じるので、ここだけが様子を知る手がかり)
 static void nft_plog(const char *what, const struct nft_map *m, long v) {
     char p[Z2P_MAX], b[160];
@@ -1146,6 +1164,9 @@ static void nft_process(int i, unsigned long len) {
                     c->lock = S->lock;  // 鍵の値は本物のもの (いま持っている)
                     memcpy((unsigned char *)S + sizeof(unsigned long) + sizeof(int), (unsigned char *)c + sizeof(unsigned long) + sizeof(int),
                            sizeof(struct nft_store) - sizeof(unsigned long) - sizeof(int) + c->used);
+#ifndef Z2NFT_SHIM
+                    if (g_net) nft_dns_sync(S);
+#endif
                 }
                 g_nft_inbatch = 0;
                 int ok = !g_nft_bad;
