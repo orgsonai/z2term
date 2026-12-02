@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">от 0 до 20 (0 — выкл., on — 5; больше — сильнее)</string>
     <string name="action_macro_human_on">Живой ввод: вкл.</string>
     <string name="action_macro_human_off">Живой ввод: выкл.</string>
+    <string name="action_overlay_human_level">Дрожание</string>
+    <string name="action_overlay_human_less">Меньше дрожания</string>
+    <string name="action_overlay_human_more">Больше дрожания</string>
     <string name="action_trail_setting">Показывать след действий</string>
     <string name="action_trail_setting_desc">Во время макроса рисует, куда он нажимает и какие линии проводит, включая живое движение. Рисунок не принимает касаний и не мешает, а перед чтением условия по цвету убирается.</string>
     <string name="action_edit_blocks_hint">Добавляйте шаги внутрь каждого блока. Через ⋮ можно перемещать, дублировать или удалять целые шаги и блоки.</string>

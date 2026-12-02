@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">0 bis 20 (0 = aus, on = 5; größer bewegt mehr)</string>
     <string name="action_macro_human_on">Menschliche Eingabe: an</string>
     <string name="action_macro_human_off">Menschliche Eingabe: aus</string>
+    <string name="action_overlay_human_level">Zittern</string>
+    <string name="action_overlay_human_less">Weniger Zittern</string>
+    <string name="action_overlay_human_more">Mehr Zittern</string>
     <string name="action_trail_setting">Spur der Bedienung anzeigen</string>
     <string name="action_trail_setting_desc">Zeichnet während eines Makros, wo es tippt und welche Linien es zieht, auch mit menschlicher Bewegung. Die Zeichnung ist nicht berührbar, stört also nicht, und wird vor dem Lesen einer Farbbedingung entfernt.</string>
     <string name="action_edit_blocks_hint">Füge Schritte in jeden Block ein. Mit ⋮ verschiebst, duplizierst oder entfernst du ganze Schritte und Blöcke.</string>

@@ -100,13 +100,28 @@ internal object ActionRuntime {
     }
     /** 選んで実行する帯。～ の初めの状態は、選んだマクロの見出しの `human=` (読めなければ切り)。 */
     private fun showPicker(app: Context, host: android.accessibilityservice.AccessibilityService, names: List<String>, first: String?) {
-        ActionRunOverlay.showPicker(host, names, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) }) { name, human ->
+        ActionRunOverlay.showPicker(host, names, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) },
+            level = { name -> runCatching { store(app).read(name).humanLevel }.getOrDefault(0).takeIf { it > 0 } ?: ActionHumanize.DEFAULT_LEVEL },
+            setLevel = { name, level -> saveHumanLevel(app, name, level) }) { name, human ->
             try { start(app, name, waitForForeground = true, bar = true, human = human); true } catch (e: Exception) {
                 android.widget.Toast.makeText(app, e.message, android.widget.Toast.LENGTH_LONG).show()
                 false
             }
         }
     }
+    /**
+     * 帯の ～ の長押しで変えた揺れの強さを、マクロの見出し `human=` に書く (1.1.58)。設定画面で変えたのと同じ。
+     * 書けなければ理由を短く知らせて false。
+     */
+    private fun saveHumanLevel(app: Context, name: String, level: Int): Boolean = try {
+        val text = ActionEditorDocument(store(app).readText(name)).withHeader("human", level.toString())
+        store(app).save(name, text, screen(app))
+        true
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(app, e.message, android.widget.Toast.LENGTH_LONG).show()
+        false
+    }
+
     fun start(context: Context, name: String, background: (() -> Unit)? = null, waitForForeground: Boolean = false,
         bar: Boolean = false, args: List<String> = emptyList(), human: Boolean? = null): String {
         val program = store(context).snapshot(name, args)
@@ -166,7 +181,16 @@ internal object ActionRuntime {
                     if (run.human) { run.humanRestore = run.humanLevel; run.humanLevel = 0 } else run.humanLevel = run.humanRestore
                 }
                 run.human
-            }, humanOn = run.human)
+            }, humanOn = run.human,
+            // ～ の長押し (1.1.58): 変えた強さはこの実行に次の手順から効かせ、最初のマクロの human= にも書く。
+            level = { if (run.human) run.humanLevel else run.humanRestore },
+            setLevel = { level ->
+                if (current === run) {
+                    run.humanLevel = level; run.humanRestore = level
+                    saveHumanLevel(run.context, run.name, level)
+                }
+                run.human
+            })
         if (run.awaitBackground) {
             run.cancelStart = ActionForegroundWait(::schedule).start(if (run.allowOwnForeground) "" else run.context.packageName, {
                 checkDevice(run)

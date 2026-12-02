@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">0 đến 20 (0 = tắt, on = 5; càng lớn càng rung)</string>
     <string name="action_macro_human_on">Thao tác tự nhiên: bật</string>
     <string name="action_macro_human_off">Thao tác tự nhiên: tắt</string>
+    <string name="action_overlay_human_level">Độ rung</string>
+    <string name="action_overlay_human_less">Giảm rung</string>
+    <string name="action_overlay_human_more">Tăng rung</string>
     <string name="action_trail_setting">Hiện vết thao tác</string>
     <string name="action_trail_setting_desc">Khi macro chạy, vẽ chỗ nó chạm và đường nó kéo, kể cả chuyển động tự nhiên. Hình vẽ không nhận chạm nên không cản trở, và được xóa trước khi đọc điều kiện màu.</string>
     <string name="action_edit_blocks_hint">Thêm bước vào trong từng khối. Dùng ⋮ để di chuyển, nhân bản hoặc gỡ trọn bước và khối.</string>

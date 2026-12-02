@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">0 sampai 20 (0 = nonaktif, on = 5; makin besar makin goyang)</string>
     <string name="action_macro_human_on">Masukan alami: aktif</string>
     <string name="action_macro_human_off">Masukan alami: nonaktif</string>
+    <string name="action_overlay_human_level">Goyangan</string>
+    <string name="action_overlay_human_less">Kurangi goyangan</string>
+    <string name="action_overlay_human_more">Tambah goyangan</string>
     <string name="action_trail_setting">Tampilkan jejak operasi</string>
     <string name="action_trail_setting_desc">Saat makro berjalan, menggambar titik yang ditekan dan garis yang ditelusuri, termasuk gerakan alami. Gambar tidak dapat disentuh sehingga tidak mengganggu, dan dihapus sebelum kondisi warna dibaca.</string>
     <string name="action_edit_blocks_hint">Tambahkan langkah di dalam setiap blok. Pakai ⋮ untuk memindahkan, menduplikat, atau menghapus langkah dan blok utuh.</string>

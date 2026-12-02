@@ -516,21 +516,31 @@ internal object ActionHumanize {
 
     /**
      * 手のふらつき: ゆっくりした揺れ (0.5 px×倍率、周期 0.3〜0.9 秒) と細かい震え (0.25 px×倍率)。
+     * 震えは人の手と同じ毎秒 8〜12 回ほどのなめらかな波 (周期 80〜140 ms と 140〜220 ms の和) で、
+     * 細かい点ごとの乱数にはしない (点ごとにばらばらだと、速さが点ごとにぎざぎざになる。1.1.58)。
      * 始点と終点では 0 になるよう、時間の進み具合で弱める。
      */
     private fun shake(points: List<ActionGesture.Point>, f: Double, random: Random): List<ActionGesture.Point> {
         if (points.size < 3) return points
-        val drift = (0.5 * f).toFloat()
-        val tremor = (0.25 * f).toFloat()
+        val drift = 0.5 * f
+        val tremor = 0.25 * f
         val px = 300 + random.nextDouble() * 600; val py = 300 + random.nextDouble() * 600
         val ax = random.nextDouble() * 2 * PI; val ay = random.nextDouble() * 2 * PI
+        val waves = List(2) {
+            doubleArrayOf(80 + random.nextDouble() * 60, 140 + random.nextDouble() * 80,
+                random.nextDouble() * 2 * PI, random.nextDouble() * 2 * PI)
+        }
+        fun tremble(axis: Int, t: Double): Double {
+            val w = waves[axis]
+            return 0.6 * sin(2 * PI * t / w[0] + w[2]) + 0.4 * sin(2 * PI * t / w[1] + w[3])
+        }
         val start = points.first().ms; val span = (points.last().ms - start).coerceAtLeast(1)
         return points.mapIndexed { i, p ->
             if (i == 0 || i == points.lastIndex) return@mapIndexed p
             val t = (p.ms - start).toDouble()
-            val taper = sin(PI * t / span).toFloat()
-            p.copy(x = p.x + taper * (drift * sin(2 * PI * t / px + ax).toFloat() + tremor * (random.nextFloat() * 2 - 1)),
-                y = p.y + taper * (drift * sin(2 * PI * t / py + ay).toFloat() + tremor * (random.nextFloat() * 2 - 1)))
+            val taper = sin(PI * t / span)
+            p.copy(x = p.x + (taper * (drift * sin(2 * PI * t / px + ax) + tremor * tremble(0, t))).toFloat(),
+                y = p.y + (taper * (drift * sin(2 * PI * t / py + ay) + tremor * tremble(1, t))).toFloat())
         }
     }
 

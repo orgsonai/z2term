@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">0 a 20 (0 = desactivado, on = 5; más alto se mueve más)</string>
     <string name="action_macro_human_on">Entrada humana: activada</string>
     <string name="action_macro_human_off">Entrada humana: desactivada</string>
+    <string name="action_overlay_human_level">Temblor</string>
+    <string name="action_overlay_human_less">Menos temblor</string>
+    <string name="action_overlay_human_more">Más temblor</string>
     <string name="action_trail_setting">Mostrar el rastro de las acciones</string>
     <string name="action_trail_setting_desc">Mientras se ejecuta una macro, dibuja dónde toca y las líneas que traza, incluido el movimiento humano. El dibujo no se puede tocar, así que no estorba, y se quita antes de leer una condición de color.</string>
     <string name="action_edit_blocks_hint">Añade pasos dentro de cada bloque. Usa ⋮ para mover, duplicar o eliminar pasos y bloques completos.</string>

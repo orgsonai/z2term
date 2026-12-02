@@ -99,6 +99,9 @@
     <string name="action_edit_human_hint">0 à 20 (0 = désactivé, on = 5 ; plus grand bouge davantage)</string>
     <string name="action_macro_human_on">Saisie naturelle : activée</string>
     <string name="action_macro_human_off">Saisie naturelle : désactivée</string>
+    <string name="action_overlay_human_level">Tremblement</string>
+    <string name="action_overlay_human_less">Moins de tremblement</string>
+    <string name="action_overlay_human_more">Plus de tremblement</string>
     <string name="action_trail_setting">Afficher la trace des actions</string>
     <string name="action_trail_setting_desc">Pendant une macro, dessine où elle appuie et les lignes qu’elle trace, mouvement naturel compris. Le dessin ne capte pas le toucher, il ne gêne donc pas, et il est retiré avant la lecture d’une condition de couleur.</string>
     <string name="action_edit_blocks_hint">Ajoutez des étapes dans chaque bloc. Utilisez ⋮ pour déplacer, dupliquer ou retirer des étapes et des blocs entiers.</string>

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyCharacterMap
 import android.view.MotionEvent
 import android.view.View
@@ -114,7 +115,8 @@ internal object ActionRunOverlay {
      */
     fun show(host: AccessibilityService?, name: String, stop: () -> Unit, toggle: () -> Unit,
         force: Boolean = false, owner: Owner = Owner.MACRO, stopLabel: String? = null,
-        human: (() -> Boolean)? = null, humanOn: Boolean = false): Boolean {
+        human: (() -> Boolean)? = null, humanOn: Boolean = false,
+        level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null): Boolean {
         dismiss()
         if (host == null || !(force || enabled(host))) return false
         fun dp(value: Int) = ActionUi.dp(host, value)
@@ -141,6 +143,8 @@ internal object ActionRunOverlay {
             humanText = control(host, "～", ActionUi.faintColor, "") { paintHuman(human()) }
             paintHuman(humanOn)
         }
+        // ～ の長押しで揺れの強さの行を開く (1.1.58)。変えるとこの実行にすぐ効き、マクロの human= にも書く。
+        val levelRow = if (human != null && level != null && setLevel != null) LevelRow(host) { paintHuman(setLevel(it)) } else null
         val stopText = control(host, "■", ActionUi.dangerColor, stopLabel ?: host.getString(R.string.action_macro_stop), stop)
         val bar = handle(host).apply {
             setPadding(dp(12), dp(4), dp(4), dp(4))
@@ -152,7 +156,20 @@ internal object ActionRunOverlay {
             addView(toggleText, LinearLayout.LayoutParams(-2, -2).apply { if (humanText == null) leftMargin = dp(4) })
             addView(stopText, LinearLayout.LayoutParams(-2, -2))
         }
-        val shown = attach(host, bar, bar, owner, nameView, progressView) { x ->
+        val window = levelRow?.let { row ->
+            LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(bar, LinearLayout.LayoutParams(-2, -2))
+                addView(row.view, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+            }
+        } ?: bar
+        val shown = attach(host, window, bar, owner, nameView, progressView, longPress = { x ->
+            val humanView = humanText
+            val onHuman = levelRow != null && level != null && humanView != null &&
+                x >= humanView.left - dp(4) && x < toggleText.left
+            if (onHuman && levelRow != null && level != null) { levelRow.toggle(level()); refit() }
+            onHuman
+        }) { x ->
             val humanView = humanText
             if (x >= stopText.left) stopText.performClick()
             else if (x >= toggleText.left - (if (humanView == null) dp(4) else 0)) toggleText.performClick()
@@ -170,6 +187,7 @@ internal object ActionRunOverlay {
      * [run] が true を返したら (実行が始まったら) 閉じる。
      */
     fun showPicker(host: AccessibilityService, names: List<String>, first: String? = null, human: (String) -> Boolean = { false },
+        level: ((String) -> Int)? = null, setLevel: ((String, Int) -> Boolean)? = null,
         run: (String, Boolean) -> Boolean) {
         dismiss()
         require(names.isNotEmpty())
@@ -201,6 +219,10 @@ internal object ActionRunOverlay {
         }
         humanText = control(host, "～", ActionUi.faintColor, "") { humanOn = !humanOn; paintHuman() }
         paintHuman()
+        // ～ の長押しで、選んでいるマクロの揺れの強さを変える (1.1.58)。書けたら ～ も入れる。
+        val levelRow = if (level != null && setLevel != null) LevelRow(host) {
+            if (setLevel(picked, it)) { humanOn = true; paintHuman() }
+        } else null
         val runText = control(host, "▶", ActionUi.accentColor, host.getString(R.string.action_chooser_run)) {
             if (run(picked, humanOn)) dismiss()
         }
@@ -221,6 +243,7 @@ internal object ActionRunOverlay {
                 setColor(ActionUi.cardColor); setStroke(dp(1), ActionUi.lineColor); cornerRadius = dp(8).toFloat()
             }
             addView(header, LinearLayout.LayoutParams(-2, -2))
+            levelRow?.let { addView(it.view, LinearLayout.LayoutParams(-2, -2)) }
             addView(scroll, LinearLayout.LayoutParams(-1, minOf(names.size * dp(44), dp(264))))
         }
         // 一覧の開け閉めで窓の大きさが変わる。画面の下からはみ出さないよう収め直す。
@@ -241,6 +264,7 @@ internal object ActionRunOverlay {
                     picked = name
                     prefs(host).edit().putString(KEY_PICKED, name).apply()
                     humanOn = human(name); paintHuman()
+                    if (levelRow != null && level != null) levelRow.show(level(name))
                     render()
                     toggleList()
                 }
@@ -248,12 +272,60 @@ internal object ActionRunOverlay {
             }, LinearLayout.LayoutParams(-1, -2))
         }
         render()
-        attach(host, window, header, Owner.PICKER, choice) { x ->
+        attach(host, window, header, Owner.PICKER, choice, longPress = { x ->
+            val onHuman = levelRow != null && level != null && x >= humanText.left - dp(4) && x < runText.left
+            if (onHuman && levelRow != null && level != null) { levelRow.toggle(level(picked)); refit() }
+            onHuman
+        }) { x ->
             if (x >= closeText.left) closeText.performClick()
             else if (x >= runText.left) runText.performClick()
             else if (x >= humanText.left - dp(4)) humanText.performClick()
             else choice.performClick()
         }
+    }
+
+    /**
+     * ～ の長押しで出す揺れの強さの行 (1.1.58)。「揺れ − 5 +」。− と + で 1〜[ActionHumanize.MAX_LEVEL]、
+     * 押すたびに [change] へ渡す。押せるのは本物の指だけ ([genuineTaps])。
+     */
+    private class LevelRow(host: Context, private val change: (Int) -> Unit) {
+        private var level = ActionHumanize.DEFAULT_LEVEL
+        private val value = ActionUi.label(host, "", 15f, ActionUi.textColor, ActionUi.medium).apply {
+            gravity = Gravity.CENTER; minWidth = ActionUi.dp(host, 32)
+        }
+        private val minus = control(host, "−", ActionUi.textColor, host.getString(R.string.action_overlay_human_less)) { step(-1) }
+        private val plus = control(host, "+", ActionUi.textColor, host.getString(R.string.action_overlay_human_more)) { step(1) }
+        val view = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(ActionUi.dp(host, 12), 0, ActionUi.dp(host, 4), 0)
+            background = GradientDrawable().apply {
+                setColor(ActionUi.cardColor); setStroke(ActionUi.dp(host, 1), ActionUi.lineColor)
+                cornerRadius = ActionUi.dp(host, 8).toFloat()
+            }
+            addView(ActionUi.label(host, host.getString(R.string.action_overlay_human_level), 11f, ActionUi.mutedColor))
+            addView(minus, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ActionUi.dp(host, 4) })
+            addView(value); addView(plus)
+        }
+        init { genuineTaps(minus); genuineTaps(plus) }
+        private fun step(delta: Int) {
+            val next = (level + delta).coerceIn(1, ActionHumanize.MAX_LEVEL)
+            if (next == level) return
+            paint(next); change(next)
+        }
+        private fun paint(next: Int) {
+            level = next.coerceIn(1, ActionHumanize.MAX_LEVEL)
+            value.text = level.toString()
+            minus.isEnabled = level > 1; minus.alpha = if (level > 1) 1f else 0.4f
+            plus.isEnabled = level < ActionHumanize.MAX_LEVEL; plus.alpha = if (level < ActionHumanize.MAX_LEVEL) 1f else 0.4f
+        }
+        /** 開いていれば閉じ、閉じていれば [current] を出して開く。 */
+        fun toggle(current: Int) {
+            if (view.visibility == View.VISIBLE) view.visibility = View.GONE else { paint(current); view.visibility = View.VISIBLE }
+        }
+        /** 開いているときだけ数を出し直す (選ぶ帯でマクロを選び直したとき)。 */
+        fun show(current: Int) { if (view.visibility == View.VISIBLE) paint(current) }
     }
 
     /** 押すのは指 (帯の onTouch) で判定する。読み上げからは各ボタンを直接押せる。 */
@@ -302,7 +374,7 @@ internal object ActionRunOverlay {
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attach(host: AccessibilityService, window: View, handle: View, owner: Owner,
-        vararg texts: TextView, tap: (Float) -> Unit): Boolean {
+        vararg texts: TextView, longPress: ((Float) -> Boolean)? = null, tap: (Float) -> Unit): Boolean {
         val wm = host.getSystemService(WindowManager::class.java)
         val saved = prefs(host)
         val lp = WindowManager.LayoutParams(
@@ -318,16 +390,31 @@ internal object ActionRunOverlay {
         val slop = ViewConfiguration.get(host).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
         var dragging = false; var tracking = false
+        // 長押し (1.1.58): 動かさずに押し続けたら [longPress] に x を渡す。受け取ったら離しても押したことにしない。
+        var longPressed = false
+        var cancelLong: (() -> Unit)? = null
         handle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // マクロや AI の指 (合成の入力) では動かさず、押しもしない。
                     tracking = !synthetic(event)
                     downX = event.rawX; downY = event.rawY; startX = lp.x; startY = lp.y; dragging = false
+                    longPressed = false
+                    cancelLong?.invoke(); cancelLong = null
+                    if (tracking && longPress != null) {
+                        val x = event.x
+                        cancelLong = post(ViewConfiguration.getLongPressTimeout().toLong()) {
+                            cancelLong = null
+                            if (tracking && !dragging && longPress(x)) {
+                                longPressed = true
+                                handle.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            }
+                        }
+                    }
                 }
                 MotionEvent.ACTION_MOVE -> if (tracking) {
                     val dx = event.rawX - downX; val dy = event.rawY - downY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
+                    if (!dragging && !longPressed && (abs(dx) > slop || abs(dy) > slop)) { dragging = true; cancelLong?.invoke(); cancelLong = null }
                     if (dragging) {
                         homeX = startX + dx.toInt(); homeY = startY + dy.toInt()
                         clamp(host, window, lp)
@@ -336,14 +423,15 @@ internal object ActionRunOverlay {
                 }
                 MotionEvent.ACTION_UP -> if (tracking) {
                     tracking = false
+                    cancelLong?.invoke(); cancelLong = null
                     if (dragging) {
                         // 画面に収めた位置を新しい元の位置にする。
                         homeX = lp.x; homeY = lp.y
                         prefs(host).edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y).apply()
                     }
-                    else tap(event.x)
+                    else if (!longPressed) tap(event.x)
                 }
-                MotionEvent.ACTION_CANCEL -> tracking = false
+                MotionEvent.ACTION_CANCEL -> { tracking = false; cancelLong?.invoke(); cancelLong = null }
             }
             true
         }

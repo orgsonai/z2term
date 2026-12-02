@@ -1,0 +1,4 @@
+1.1.58
+
+- Action macros: human-like swipes and drags no longer have jagged speed.
+- Long-press ～ on the bar to change the wobble strength (saved to the macro).

@@ -317,4 +317,16 @@ class ActionHumanizeTest {
         }
         assertTrue((1..500).map { ActionHumanize.centred(random) }.all { it in -1.0..1.0 })
     }
+
+    /** 震えはなめらかな波なので、速さが細かい点ごとにぎざぎざにならない (1.1.58。点ごとの乱数だった頃は平均で約 0.05)。 */
+    @Test fun tremorDoesNotMakeTheSpeedJagged() {
+        val swipe = steps("swipe px 216 1200 864 1200 800").single()
+        val rough = (1..20).map { seed ->
+            val random = Random(seed)
+            val path = ActionHumanize.stroke(swipe, screen, area, random, level = 5, persona = ActionHumanize.Persona.draw(random)).path
+            val v = speeds(path)
+            (1 until v.size - 1).sumOf { abs(v[it + 1] - 2 * v[it] + v[it - 1]).toDouble() } / (v.size - 2) / v.max()
+        }.average()
+        assertTrue("roughness $rough", rough < 0.035)
+    }
 }

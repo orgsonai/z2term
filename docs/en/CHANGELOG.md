@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.58 (versionCode 1096)** Human-like input no longer makes the speed of swipes and drags jagged (the hand tremor is now a smooth wobble like a real hand). Long-press "～" on the stop bar or the bar to choose and run to change the wobble strength (1–20) without opening the settings; the new strength is saved to the macro.
+
 **1.1.57 (versionCode 1095)** The action macro step editor now has a "Fling (lift without stopping)" switch for `swipe` and `drag`.
 
 **1.1.56 (versionCode 1094)** Rebuilt human-like input in action macros (`human=`). Swipes and drags now decide the path first and then the speed and timing, so the movement no longer changes abruptly at a drag point. They slow on tight curves but not at points passed straight, and at an end where the finger stops they now and then go slightly past and come back. Each run of a macro decides its habits (pace, how moves stop, and so on) once, and every operation in that run varies around them. A trailing `fling` on `swipe` and `drag` lifts the finger at full speed instead of stopping (`swipe … accelerate` does the same, and stays a fling with human-like input).
