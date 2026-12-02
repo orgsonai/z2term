@@ -230,6 +230,7 @@
     <string name="action_jitter_none">Rien (accélère et ralentit quand même)</string>
     <string name="action_jitter_hint">Quel que soit le choix, un geste accélère toujours depuis l’arrêt et ralentit jusqu’à s’arrêter. Ajoutez exact en fin d’étape pour garder exacts les points de cette étape seulement.</string>
     <string name="action_edit_exact">Points d’arrivée exacts</string>
+    <string name="action_edit_fling">Lancer (relâcher sans s’arrêter)</string>
     <string name="action_edit_routine">Routine (appel seulement)</string>
     <string name="action_edit_routine_desc">N’apparaît ni dans la barre d’exécution ni dans le panneau latéral. Les autres macros la lancent avec call.</string>
     <string name="action_routines">Routines (%1$d)</string>

@@ -231,6 +231,7 @@
     <string name="action_jitter_none">Hiçbiri (yine hızlanır ve yavaşlar)</string>
     <string name="action_jitter_hint">Ne seçilirse seçilsin hareket her zaman duruştan hızlanır ve durana kadar yavaşlar. Yalnızca o adımın noktalarını tam tutmak için adımın sonuna exact ekleyin.</string>
     <string name="action_edit_exact">Tam varış noktaları</string>
+    <string name="action_edit_fling">Fırlat (durmadan bırak)</string>
     <string name="action_edit_routine">Rutin (yalnızca çağrı)</string>
     <string name="action_edit_routine_desc">Çalıştırma çubuğunda ve kenar panelinde sunulmaz. Diğer makrolar onu call ile çalıştırır.</string>
     <string name="action_routines">Rutinler (%1$d)</string>

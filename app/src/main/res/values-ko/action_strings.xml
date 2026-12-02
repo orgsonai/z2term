@@ -231,6 +231,7 @@
     <string name="action_jitter_none">없음(가속과 감속만)</string>
     <string name="action_jitter_hint">무엇을 골라도 움직임은 멈춘 상태에서 가속하고 멈출 때 감속합니다. 단계 끝에 exact를 붙이면 그 단계만 도착점을 흔들지 않습니다.</string>
     <string name="action_edit_exact">도착점 흔들지 않기</string>
+    <string name="action_edit_fling">튕기기 (멈추지 않고 손을 뗌)</string>
     <string name="action_edit_routine">루틴(호출 전용)</string>
     <string name="action_edit_routine_desc">실행 바와 엣지 패널의 선택지에 나오지 않습니다. 다른 매크로에서 call로 실행합니다.</string>
     <string name="action_routines">루틴(%1$d)</string>

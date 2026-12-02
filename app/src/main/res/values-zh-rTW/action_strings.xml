@@ -231,6 +231,7 @@
     <string name="action_jitter_none">無（仍會加速與減速）</string>
     <string name="action_jitter_hint">無論這裡怎麼選，動作一定從靜止加速、減速到停止。在步驟行尾加上 exact，只讓該步驟的落點保持精確。</string>
     <string name="action_edit_exact">落點不晃動</string>
+    <string name="action_edit_fling">甩動（不停下直接放開）</string>
     <string name="action_edit_routine">常式（僅供呼叫）</string>
     <string name="action_edit_routine_desc">不會出現在執行列與邊緣面板的選項中。其他巨集用 call 執行它。</string>
     <string name="action_routines">常式（%1$d）</string>

@@ -230,6 +230,7 @@
     <string name="action_jitter_none">Nichts (beschleunigt und bremst trotzdem)</string>
     <string name="action_jitter_hint">Egal was hier gewählt ist: Eine Bewegung beschleunigt immer aus dem Stand und bremst bis zum Halt. Hänge exact an das Ende eines Schritts, um nur dessen Punkte genau zu halten.</string>
     <string name="action_edit_exact">Genaue Zielpunkte</string>
+    <string name="action_edit_fling">Wischen (ohne Anhalten loslassen)</string>
     <string name="action_edit_routine">Routine (nur Aufruf)</string>
     <string name="action_edit_routine_desc">Erscheint nicht in der Ausführungsleiste oder im Randpanel. Andere Makros starten sie mit call.</string>
     <string name="action_routines">Routinen (%1$d)</string>

@@ -231,6 +231,7 @@
     <string name="action_jitter_none">无（仍会加速和减速）</string>
     <string name="action_jitter_hint">无论这里怎么选，动作总是从静止加速、减速到停止。在步骤行末加上 exact，只让该步骤的落点保持精确。</string>
     <string name="action_edit_exact">落点不抖动</string>
+    <string name="action_edit_fling">甩动（不停下直接松手）</string>
     <string name="action_edit_routine">例程（仅供调用）</string>
     <string name="action_edit_routine_desc">不会出现在运行栏和边缘面板的选项中。其他宏用 call 运行它。</string>
     <string name="action_routines">例程（%1$d）</string>

@@ -230,6 +230,7 @@
     <string name="action_jitter_none">Tidak ada (tetap mempercepat dan melambat)</string>
     <string name="action_jitter_hint">Apa pun pilihannya, gerakan selalu mempercepat dari diam dan melambat sampai berhenti. Tambahkan exact di akhir langkah agar hanya titik langkah itu yang tepat.</string>
     <string name="action_edit_exact">Titik tujuan tepat</string>
+    <string name="action_edit_fling">Lempar (lepas tanpa berhenti)</string>
     <string name="action_edit_routine">Rutin (hanya dipanggil)</string>
     <string name="action_edit_routine_desc">Tidak ditawarkan di bilah jalankan atau panel tepi. Makro lain menjalankannya dengan call.</string>
     <string name="action_routines">Rutin (%1$d)</string>

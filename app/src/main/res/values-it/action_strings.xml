@@ -230,6 +230,7 @@
     <string name="action_jitter_none">Niente (accelera e frena comunque)</string>
     <string name="action_jitter_hint">Qualunque scelta, il movimento accelera sempre da fermo e rallenta fino a fermarsi. Aggiungi exact alla fine di un passo per tenere esatti solo i suoi punti.</string>
     <string name="action_edit_exact">Punti di arrivo esatti</string>
+    <string name="action_edit_fling">Lancio (rilascia senza fermarti)</string>
     <string name="action_edit_routine">Routine (solo chiamata)</string>
     <string name="action_edit_routine_desc">Non compare nella barra di esecuzione né nel pannello laterale. Le altre macro la eseguono con call.</string>
     <string name="action_routines">Routine (%1$d)</string>

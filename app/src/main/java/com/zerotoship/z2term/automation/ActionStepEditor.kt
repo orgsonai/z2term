@@ -73,10 +73,10 @@ internal object ActionStepEditor {
         val fields = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val error = ActionUi.label(context, "", 11f, ActionUi.dangerColor)
         // 行末の `exact` (1.0.203) は欄ではなく下の切り替えで持つ。
-        // 行末の `fling` (払い、1.1.56) は、編集しても書いたまま残す。
+        // 行末の `fling` (払い、1.1.56) も同じく下の切り替えで持つ (swipe と drag)。
         val trailing = ActionDefinition.splitTrailing(initial.trim().split(Regex("\\s+")))
         var exact = trailing.exact
-        val fling = trailing.fling
+        var fling = trailing.fling
         val trimmed = if (exact || fling) trailing.words.joinToString(" ") else initial.trim()
         val initialVerb = verbOf(trimmed)
         val available = if (initialVerb in listOf("repeat", "if", "try")) kinds.filter { it.verb == initialVerb }
@@ -265,6 +265,10 @@ internal object ActionStepEditor {
                     catch (e: Exception) { error.text = e.message }
                 })
             }
+            if (kind.verb in ActionDefinition.FLING_VERBS) ActionUi.add(fields,
+                com.zerotoship.z2term.edge.EdgeSettingsUi.toggleRow(context, context.getString(R.string.action_edit_fling), fling) {
+                    fling = it; publish()
+                })
             if (kind.verb in ActionDefinition.EXACT_VERBS) ActionUi.add(fields,
                 com.zerotoship.z2term.edge.EdgeSettingsUi.toggleRow(context, context.getString(R.string.action_edit_exact), exact) {
                     exact = it; publish()

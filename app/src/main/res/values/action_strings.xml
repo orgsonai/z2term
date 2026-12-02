@@ -232,6 +232,7 @@
     <string name="action_jitter_none">None (still speeds up and slows down)</string>
     <string name="action_jitter_hint">Whatever you choose here, a move always speeds up from rest and slows to a stop. Add exact to the end of a step to keep only that step\'s points exact.</string>
     <string name="action_edit_exact">Exact landing points</string>
+    <string name="action_edit_fling">Fling (lift without stopping)</string>
     <string name="action_edit_routine">Routine (call only)</string>
     <string name="action_edit_routine_desc">Not offered in the run bar or the edge panel. Other macros run it with call.</string>
     <string name="action_routines">Routines (%1$d)</string>

@@ -231,6 +231,7 @@
     <string name="action_jitter_none">Không (vẫn tăng tốc và giảm tốc)</string>
     <string name="action_jitter_hint">Dù chọn gì, chuyển động luôn tăng tốc từ lúc đứng yên và giảm tốc đến khi dừng. Thêm exact vào cuối một bước để giữ chính xác chỉ các điểm của bước đó.</string>
     <string name="action_edit_exact">Điểm đến chính xác</string>
+    <string name="action_edit_fling">Vuốt nhanh (thả tay không dừng)</string>
     <string name="action_edit_routine">Thủ tục (chỉ gọi)</string>
     <string name="action_edit_routine_desc">Không có trong thanh chạy hay bảng cạnh. Macro khác chạy nó bằng call.</string>
     <string name="action_routines">Thủ tục (%1$d)</string>
