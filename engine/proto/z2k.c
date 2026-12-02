@@ -731,7 +731,13 @@ static void fs_thread_mark(void) {  // unshare(CLONE_FS): 主スレッドでな�
         if (g_z2pov[i].tid == tid) { if (g_z2pov[i].tp == tp) { fi = -2; break; } fs_slot_free(i); }  // 同じ番号の前のスレッドの組は捨てる
         if (!g_z2pov[i].tid && fi == -1) fi = i;
     }
-    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; g_z2pov[fi].tp = tp; __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    if (fi >= 0) {
+        g_z2pov[fi].c = 0;
+        g_z2pov[fi].pid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+        g_z2pov[fi].fsp = 1;
+        g_z2pov[fi].tp = tp;
+        __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE);
+    }
     __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
 }
 static int fs_thread_slot(void) {
@@ -750,7 +756,7 @@ static int fs_thread_private(void) {
     if (g_z2pov[i].c) return 1;
     long a = z2_raw_svc(SYS_mmap, 0, sizeof(struct z2p_ctx), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (a < 0 && a > -4096) return 0;
-    memcpy((void *)a, z2p_pub(), sizeof(struct z2p_ctx));  // プロセスの今の表 (z2path.h の指し替え)
+    memcpy((void *)a, z2p_cur(), sizeof(struct z2p_ctx));
     g_z2pov[i].c = (struct z2p_ctx *)a;
     __atomic_add_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL);
     return 1;
@@ -776,14 +782,20 @@ static int fs_child_private(void) {
     while (__atomic_exchange_n(&g_z2pov_lock, 1, __ATOMIC_ACQUIRE)) {}
     fs_slots_reap();
     for (int i = 0; i < Z2P_OV_MAX && fi < 0; i++) if (!g_z2pov[i].tid) fi = i;
-    if (fi >= 0) { g_z2pov[fi].c = 0; g_z2pov[fi].fsp = 1; g_z2pov[fi].tp = z2p_tp(); __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE); }
+    if (fi >= 0) {
+        g_z2pov[fi].c = 0;
+        g_z2pov[fi].pid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
+        g_z2pov[fi].fsp = 1;
+        g_z2pov[fi].tp = z2p_tp();
+        __atomic_store_n(&g_z2pov[fi].tid, tid, __ATOMIC_RELEASE);
+    }
     __atomic_store_n(&g_z2pov_lock, 0, __ATOMIC_RELEASE);
     return fi >= 0 && fs_thread_private();
 }
 static int fs_thread_has_root(void) {
     if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return 0;
-    int i = fs_thread_slot();
-    return i >= 0 && g_z2pov[i].c;
+    int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    return z2p_view_slot(tid) >= 0;
 }
 static void fs_thread_detach(void) {  // 組だけ外す (写しのメモリは残す)
     int i = fs_thread_slot();
@@ -891,9 +903,10 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (uts_carry_out()) { reexec[9 + fl++] = 'U'; reexec[9 + fl] = 0; }  // UTS の名前空間 (§ns)
     if (netns_carry_out()) { reexec[9 + fl++] = 'N'; reexec[9 + fl] = 0; }  // net の名前空間 (§vnet)
     if (ipcns_carry_out()) { reexec[9 + fl++] = 'I'; reexec[9 + fl] = 0; }  // IPC の名前空間 (§ns)
-    if (mnt_carry_out()) {  // mount の名前空間 (§ns)。"P" = 表を共有しない (chroot・Z2ROOT_ROOTFS= の後)
+    int thr_root = fs_thread_has_root();
+    if (mnt_carry_out()) {  // スレッド別の表も exec の引数から復元し、共有の表で上書きしない
         reexec[9 + fl++] = 'M';
-        if (switched || mnt_is_private()) reexec[9 + fl++] = 'P';
+        if (switched || thr_root || mnt_is_private()) reexec[9 + fl++] = 'P';
         reexec[9 + fl] = 0;
     }
     pid_carry_flags(reexec + 9, &fl);  // pid の名前空間 (§ns): "X"・"Y"
@@ -901,19 +914,18 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     size_t n = 0;
     ab[n++] = (long)g_self;
     ab[n++] = (long)reexec;
-    int thr_root = fs_thread_has_root();
     ab[n++] = (long)(snapshot->root_len ? snapshot->root : "-");
     ab[n++] = (long)(g_default_root[0] ? g_default_root : "-");
     if (g_fakeroot) cred_to_arg(cred_arg, setid);
     ab[n++] = (long)(g_fakeroot ? cred_arg : "-");
     nbinds_arg[put_dec(nbinds_arg, (unsigned long)nb)] = 0;
     ab[n++] = (long)nbinds_arg;
-    static const char *const kBindFl[] = { "0", "1", "2", "3" };  // 1 = 素通し・2 = 読み専用
+    static const char *const kBindFl[] = { "0", "1", "2", "3", "4", "5", "6", "7" };  // 1 = 素通し・2 = 読み専用・4 = mount
     for (int i = 0; i < nb; i++) {
         const struct z2p_bind *bind = &snapshot->binds[i];
         ab[n++] = (long)bind->host;
         ab[n++] = (long)bind->guest;
-        ab[n++] = (long)kBindFl[(bind->raw ? 1 : 0) | (bind->ro ? 2 : 0)];
+        ab[n++] = (long)kBindFl[(bind->raw ? 1 : 0) | (bind->ro ? 2 : 0) | (bind->mnt ? 4 : 0)];
     }
     ab[n++] = (long)path;
     for (size_t i = 0; i < ac; i++) ab[n++] = (long)argv[i];
@@ -5244,12 +5256,9 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         if (argc < 7 + nb * 3) die("起動し直しの引数が足りない", 0, 0);
         for (long i = 0; i < nb; i++) {
             int fl = argv[8 + i * 3][0] - '0';
-            if (fl < 0 || fl > 3) fl = 0;
-            z2p_add_bind(argv[6 + i * 3], argv[7 + i * 3], fl & 1);
-            if ((fl & 2) && g_z2p.nbinds) {  // 読み専用 (足した組は同じゲストの名前の最後のもの)
-                for (int j = g_z2p.nbinds - 1; j >= 0; j--)
-                    if (streq(g_z2p.binds[j].guest, argv[7 + i * 3])) { g_z2p.binds[j].ro = 1; break; }
-            }
+            if (fl < 0 || fl > 7) fl = 0;
+            if (z2p_add_bind_m(argv[6 + i * 3], argv[7 + i * 3], fl & 1, 1, (fl & 4) != 0) == 0)
+                g_z2p.binds[g_z2p.nbinds - 1].ro = (fl & 2) != 0;
         }
         mnt_carry_in();  // mount の名前空間 (§ns): 共有の表があれば、起動引数の表よりそちらが正しい
         prog = argv[6 + nb * 3];

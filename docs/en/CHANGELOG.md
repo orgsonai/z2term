@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.53 (versionCode 1091)** z2k preserves a worker thread’s bind mounts when it starts a child process. This fixes permission errors while building container images on Alpine.
+
 **1.1.52 (versionCode 1090)**: z2k handles the IPv4 socket option that embedded DNS needs to start receiving UDP queries on its virtual loopback listener in user-defined networks.
 
 **1.1.51 (versionCode 1089)**: When a worker thread joins a container's mount namespace to list its processes, z2k shows only the container's processes, with their PIDs inside the container.

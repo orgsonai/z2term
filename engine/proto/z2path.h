@@ -66,17 +66,31 @@ static struct z2p_ctx *z2p_spare(void) {
 // tp: 組を作ったスレッドの TLS の番地 (tpidr_el0)。スレッドの終わり (exit) は捕まえない (1.1.15。musl はスタックを munmap してから
 // スタック無しで exit を呼ぶので、捕まえると SIGSYS の記録を積めずにプロセスごと SIGSEGV で落ちた: Alpine の Podman)。
 // 終わったスレッドの組は残るので、同じ番号の別のスレッドとは tp で見分け、居なくなった番号は組を作るときに片付ける
-static struct { int tid, fsp; struct z2p_ctx *c; unsigned long tp; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
+static struct { int tid, pid, fsp; struct z2p_ctx *c; unsigned long tp; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
 static inline unsigned long z2p_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
 static int g_z2pov_n;  // c を持つ組の数
+// fork/vfork の子の主スレッドは、作成元のスレッドと同じ TLS を持つ。
+static int z2p_view_slot(int tid) {
+    if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return -1;
+    unsigned long tp = z2p_tp();
+    int inherited = -1;
+    for (int i = 0; i < Z2P_OV_MAX; i++) {
+        int owner = __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE);
+        if (!owner || !g_z2pov[i].c || g_z2pov[i].tp != tp) continue;
+        if (owner == tid) return i;
+        if (tp) inherited = inherited == -1 ? i : -2;
+    }
+    if (inherited >= 0 && g_z2pov[inherited].pid != tid &&
+        (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) == tid) return inherited;
+    return -1;
+}
 static struct z2p_ctx *z2p_cur(void) {
-    int w = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE), n = __atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE);
-    if (!w && !n) return z2p_pub();
+    int w = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE);
+    if (!w && !__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return z2p_pub();
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     if (w == tid) return g_z2p_wbuf;
-    for (int i = 0; n && i < Z2P_OV_MAX; i++)
-        if (g_z2pov[i].c && __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) == tid && g_z2pov[i].tp == z2p_tp()) return g_z2pov[i].c;
-    return z2p_pub();
+    int i = z2p_view_slot(tid);
+    return i >= 0 ? g_z2pov[i].c : z2p_pub();
 }
 #define g_z2p (*z2p_cur())
 
