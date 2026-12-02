@@ -539,6 +539,8 @@ class ProotLauncher(private val context: Context) {
         ensureSmplayerConfig(rootfs, distroId)
         // D-Bus セッションバスに必要な machine-id を用意 (空だと「Invalid machine ID」で bus が起動不可)。
         ensureMachineId(rootfs)
+        // journald の無い OS で Podman のログが捨てられないよう、ログの置き場をファイルにする。
+        ensurePodmanLogDriver(rootfs)
         // POSIX 共有メモリ (/dev/shm) の置き場。Android の /dev には shm が無く、ホスト /dev を
         // bind するだけではゲストからも作れない (SELinux で mkdir が EACCES)。
         // 用意しないと shm_open が ENOENT になり、共有メモリ前提の GUI アプリが起動時に自ら中断する。
@@ -788,6 +790,7 @@ class ProotLauncher(private val context: Context) {
         drainPacmanKeyringDiag(rootfs)
         ensureMpvConfig(rootfs)
         ensureSmplayerConfig(rootfs, distroId)
+        ensurePodmanLogDriver(rootfs)
         File(rootfs, "sdcard").mkdirs()
         File(rootfs, "storage/app").mkdirs()
         val externalEnabled = isExternalStorageEnabled()
@@ -1968,6 +1971,68 @@ class ProotLauncher(private val context: Context) {
     }
 
     /**
+     * Podman のログの置き場を、journald が無いときは `k8s-file` にする (1.1.55)。
+     *
+     * Arch の `containers-common` は `/usr/share/containers/containers.conf.d/00-containers-arch.conf` で
+     * `log_driver = "journald"` を決め打ちし、Podman 本体の「journald が動いているときだけ journald」の判定を
+     * 上書きする。z2term の OS では journald が動いていないので、既定のままだと `podman logs` が黙って空になる。
+     *
+     * そこで、**パッケージの側 (`/usr/share`) が journald にしていて、journald の入口
+     * (`/run/systemd/journal/socket`) が無いときだけ** `/etc/containers/containers.conf.d/` に 1 ファイル置く。
+     * `/etc` の設定は `/usr/share` より優先され、パッケージのファイルを書き換えないので更新でも消えない。
+     *  - 利用者が `/etc` 側で `log_driver` を自分で決めていれば触らない
+     *  - 置いたファイルが既にあれば触らない (中身を書き換えて journald に戻すこともできる)
+     *  - OS 名では判定しない (今該当するのは Arch だけ)
+     */
+    private fun ensurePodmanLogDriver(rootfs: File) {
+        runCatching {
+            val etcD = File(rootfs, "etc/containers/containers.conf.d")
+            val ours = File(etcD, PODMAN_LOG_CONF)
+            if (ours.exists()) return
+            if (File(rootfs, "run/systemd/journal/socket").exists()) return
+
+            fun confFiles(dir: File): List<File> =
+                dir.listFiles { f -> f.isFile && f.name.endsWith(".conf") }?.sortedBy { it.name }.orEmpty()
+
+            // 利用者が /etc 側で決めていれば、journald でも他でも尊重する。
+            val etcFiles = listOf(File(rootfs, "etc/containers/containers.conf")) + confFiles(etcD)
+            if (etcFiles.any { it.isFile && containersLogDriver(it) != null }) return
+
+            // /usr/share 側の最後の値 (本体 → conf.d の名前順) が journald のときだけ置く。
+            val usrFiles = listOf(File(rootfs, "usr/share/containers/containers.conf")) +
+                confFiles(File(rootfs, "usr/share/containers/containers.conf.d"))
+            val effective = usrFiles.filter { it.isFile }.mapNotNull { containersLogDriver(it) }.lastOrNull()
+            if (effective != "journald") return
+
+            etcD.mkdirs()
+            ours.writeText(
+                """
+                # z2term: journald が動いていないので、Podman のログをファイル (k8s-file) に書く。
+                # journald を自分で動かすなら、下の値を "journald" に書き換える (z2term はこのファイルを上書きしない)。
+                [containers]
+                log_driver = "k8s-file"
+                """.trimIndent() + "\n"
+            )
+            ours.setReadable(true, false)
+        }.onFailure { Log.w(TAG, "Podman の log_driver 配置失敗", it) }
+    }
+
+    /** containers.conf の `[containers]` 表にある `log_driver` の値。無ければ null。 */
+    private fun containersLogDriver(file: File): String? {
+        var table = ""
+        var value: String? = null
+        file.forEachLine { raw ->
+            val line = raw.substringBefore('#').trim()
+            if (line.startsWith("[")) {
+                table = line.trim('[', ']', ' ')
+            } else if (table == "containers") {
+                Regex("^log_driver\\s*=\\s*[\"']([^\"']*)[\"']").find(line)?.let { value = it.groupValues[1] }
+            }
+        }
+        return value
+    }
+
+    /**
      * `/etc/machine-id` を用意する (D-Bus セッションバスの前提)。
      *
      * ディストリの rootfs には空の `/etc/machine-id` が入っていることがあり、その状態だと
@@ -2112,6 +2177,8 @@ class ProotLauncher(private val context: Context) {
         /** このアプリのプロセスで一度でも起こした OS ([clearRunAfterBoot])。プロセスが変われば空から */
         private val launchedInThisProcess: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         private const val TAG = "ProotLauncher"
+        /** [ensurePodmanLogDriver] が置く Podman の設定 (`/etc/containers/containers.conf.d/` の下) */
+        private const val PODMAN_LOG_CONF = "50-z2term-log-driver.conf"
 
         /**
          * マクロ置き場 (`z2-macro install` の展開先)。**PATH の末尾**に足して、入れたマクロを

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.55 (versionCode 1093)** Fixed `podman logs` printing nothing by default with Podman on Arch. When journald is not running, z2term now adds a setting (`/etc/containers/containers.conf.d/50-z2term-log-driver.conf`) that makes Podman write logs to files.
+
 **1.1.54 (versionCode 1092)** Fixed z2k so that a container started after Docker’s `docker cp` no longer occasionally fails while setting up its network (introduced in 1.1.53).
 
 **1.1.53 (versionCode 1091)** z2k preserves a worker thread’s bind mounts when it starts a child process. This fixes permission errors while building container images on Alpine.

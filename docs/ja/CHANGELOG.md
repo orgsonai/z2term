@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.55（versionCode 1093）**　Arch の Podman で、既定のままだと `podman logs` が何も表示しない問題を修正しました。journald が動いていないときは、ログをファイルに書く設定（`/etc/containers/containers.conf.d/50-z2term-log-driver.conf`）を置きます。
+
 **1.1.54（versionCode 1092）**　z2k で、Docker の `docker cp` の後に起動するコンテナが、ネットワークの設定でまれに失敗する問題を修正しました（1.1.53 で入った問題です）。
 
 **1.1.53（versionCode 1091）**　z2k で作業スレッドのバインドマウントを子プロセスへ引き継ぎ、Alpine のコンテナイメージのビルドが権限エラーで止まる問題を修正しました。
