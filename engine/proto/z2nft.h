@@ -823,11 +823,10 @@ static void nft_proxy_udp(struct nft_store *S, struct nft_map m, long us) {
         for (int k = ns2 - 1; k >= 0; k--) if (now.s - ss[k].last > 60) { z2_raw_svc(SYS_close, ss[k].v, 0, 0, 0, 0, 0); ss[k] = ss[--ns2]; }
     }
 }
-// 公開する番号を、ほかのプロセスが bind だけして持っている (Podman は rootful の -p で番号を取り置き、conmon が持ち続ける。
-// 本物では DNAT がソケットを探す前に行き先を変えるので邪魔にならない)。その取り置きのソケットを pidfd_getfd で分けてもらう。
-// 待ち受けている (SO_ACCEPTCONN) ものは本当の衝突なので取らない。ただし conmon のものは取る (1.1.48): Podman 5.3 (Alpine 3.21) は
-// 取り置きを listen までして持つ (Podman 6 は bind だけ)。conmon は受けないので、中継が同じソケットで受けても取り合わない。
-// 本物では DNAT が先に行き先を変えるので、この待ち受けには何も届かない。見つからなければ -1
+// rootful の -p で取り置いたソケットを pidfd_getfd で分けてもらう。見つからなければ -1。
+// 待ち受けている (SO_ACCEPTCONN) ものは、コンテナエンジンと監視プロセスの取り置きだけを候補にする。
+// DNAT 規則を設定する時点では、エンジンがまだ監視プロセスへソケットを渡していないことがある。
+// この取り置きは accept に使われない。Linux では DNAT がソケットを探す前に行き先を変える。
 static long nft_steal_port(const struct nft_map *m, int udp) {
     long self = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     long pd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
@@ -849,7 +848,7 @@ static long nft_steal_port(const struct nft_map *m, int udp) {
             long fdd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)fp, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
             if (fdd < 0) continue;
             long pfd = z2_raw_svc(434 /* pidfd_open */, pid, 0, 0, 0, 0, 0);
-            int conmon = 0;  // conmon の取り置きは待ち受けていても取る (下)
+            int port_reserver = 0;
             {
                 char cp[48], cm[16] = { 0 };
                 size_t ck = put_str_raw(cp, "/proc/");
@@ -859,7 +858,8 @@ static long nft_steal_port(const struct nft_map *m, int udp) {
                 if (cf >= 0) {
                     long cn = z2_raw_svc(SYS_read, cf, (long)cm, sizeof(cm) - 1, 0, 0, 0);
                     z2_raw_svc(SYS_close, cf, 0, 0, 0, 0, 0);
-                    conmon = cn >= 7 && !memcmp(cm, "conmon", 6) && (cm[6] == '\n' || cm[6] == 0);
+                    port_reserver = cn == 7 && cm[6] == '\n' &&
+                                    (!memcmp(cm, "podman", 6) || !memcmp(cm, "conmon", 6));
                 }
             }
             long n2;
@@ -880,7 +880,7 @@ static long nft_steal_port(const struct nft_map *m, int udp) {
                     unsigned char sa[28]; uint32_t sl = sizeof(sa);
                     int hit = z2_raw_svc(SYS_getsockopt, f, 1, 39 /* SO_DOMAIN */, (long)&dom, (long)&l1, 0) == 0 && (dom == 2 || dom == 10) &&
                               z2_raw_svc(SYS_getsockopt, f, 1, 3 /* SO_TYPE */, (long)&ty, (long)&l2, 0) == 0 && ty == (udp ? 2 : 1) &&
-                              z2_raw_svc(SYS_getsockopt, f, 1, 30 /* SO_ACCEPTCONN */, (long)&acc, (long)&l3, 0) == 0 && (!acc || conmon) &&
+                              z2_raw_svc(SYS_getsockopt, f, 1, 30 /* SO_ACCEPTCONN */, (long)&acc, (long)&l3, 0) == 0 && (!acc || port_reserver) &&
                               z2_raw_svc(SYS_getsockname, f, (long)sa, (long)&sl, 0, 0, 0) == 0 &&
                               ((sa[2] << 8) | sa[3]) == m->hport;
                     if (hit && dom == 2) hit = !memcmp(sa + 4, m->hip, 4);

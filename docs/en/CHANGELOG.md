@@ -2,7 +2,9 @@
 
 Changes in each version, newest first.
 
-**1.1.48 (versionCode 1086)**: Fixed z2k so that ports published with Podman’s `-p` on Alpine are reachable from the phone (the 1.1.47 fix was not enough on its own).
+**1.1.49 (versionCode 1087)**: The z2k port relay can share a listening socket reserved for `-p` before the container engine hands it to the monitor process.
+
+**1.1.48 (versionCode 1086)**: The z2k port relay gained support for sharing reserved listening sockets held by the container monitor.
 
 **1.1.47 (versionCode 1085)**: Fixed z2k so that ports published with Podman’s `-p` are reachable from the phone when the firewall uses iptables, as on Alpine. `podman top` now shows only the container’s processes, with their numbers inside the container, instead of every process on the phone.
 
