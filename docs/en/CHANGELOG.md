@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.48 (versionCode 1086)**: Fixed z2k so that ports published with Podman’s `-p` on Alpine are reachable from the phone (the 1.1.47 fix was not enough on its own).
+
 **1.1.47 (versionCode 1085)**: Fixed z2k so that ports published with Podman’s `-p` are reachable from the phone when the firewall uses iptables, as on Alpine. `podman top` now shows only the container’s processes, with their numbers inside the container, instead of every process on the phone.
 
 **1.1.46 (versionCode 1084)**: Use `z2-vm set` to change an existing VM’s memory, CPU count, ISO and local TCP/UDP port forwarding. Use `z2-vm snapshot` to create, list, restore or delete snapshots of its internal disk while the VM is stopped.
