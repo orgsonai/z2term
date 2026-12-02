@@ -595,6 +595,9 @@ z2-vm check                                        # whether this device can use
 
   Boot the PC the same way as the virtual machine (UEFI by default). If the installer offers to also install to the removable path (`EFI/BOOT/BOOTX64.EFI`), choose it. Pick a generic kernel rather than one for virtual machines (on Alpine, `setup-disk -k lts`). On this device, booting and installing x86_64 Alpine took about 10 minutes.
 
+  If the PC seems to stop at "Loading initial ramdisk", the kernel arguments contain `console=ttyS0` (installing over the serial line of `z2-vm console` makes the installer copy it). The PC screen then shows no boot messages: on the OS on the USB drive, remove `console=ttyS0,…` from `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and run `grub-mkconfig -o /boot/grub/grub.cfg` (to try it once, press `e` on the GRUB screen and delete it there). Installing on the `z2-vm screen` display avoids this.
+  An installed Alpine waits only 5 seconds for its root disk while booting. A slow USB drive that takes longer to get ready stops at "Mounting root failed" (`usbdelay` does not help). Use a faster drive, or type `mount -t ext4 /dev/sdb3 /sysroot; exit` in the shell it stops at to carry on (`sdb3` being the root partition).
+
 ### Write a bootable ISO to a USB drive plugged into the phone (z2-disk, 1.1.38)
 
 You can write an ISO that boots a PC to a USB drive plugged into the phone, format the drive, or back up or clone the entire disk. **It works with the z2k engine** (choose z2k in ⚙ › Linux environment › Execution engine, then use a new tab).

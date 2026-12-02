@@ -588,6 +588,9 @@ z2-vm check                                        # この端末で KVM が使�
 
   PC で起動するときは、仮想マシンと同じ方式（既定は UEFI）にしてください。インストーラに「リムーバブルの場所にも置く」（`EFI/BOOT/BOOTX64.EFI`）の選択があれば選びます。カーネルは仮想マシン向けではなく汎用のものを選びます（Alpine なら `setup-disk -k lts`）。この端末では、x86_64 の Alpine の起動からインストールまでがおよそ 10 分でした。
 
+  PC で起動して画面が「Loading initial ramdisk」のまま進まないように見えるときは、カーネルの引数に `console=ttyS0` が入っています（`z2-vm console` のシリアルでインストールすると、インストーラがその設定を写します）。PC の画面に起動の文字が出なくなるので、USB メモリの OS で `/etc/default/grub` の `GRUB_CMDLINE_LINUX_DEFAULT` から `console=ttyS0,…` を消して `grub-mkconfig -o /boot/grub/grub.cfg` を打ちます（その場で試すなら GRUB の画面で `e` を押して消す）。`z2-vm screen` の画面でインストールすれば起きません。
+  インストールした Alpine は、起動の途中でルートのディスクを 5 秒しか待ちません。準備に時間がかかる遅い USB メモリだと「Mounting root failed」で止まります（`usbdelay` は効きません）。速い USB メモリを使うか、止まった所のシェルで `mount -t ext4 /dev/sdb3 /sysroot; exit` と打つと続きます（`sdb3` はルートのパーティション）。
+
 ### スマホに挿した USB メモリにブート用の ISO を書く（z2-disk・1.1.38）
 
 スマホに挿した USB メモリに、PC を起動するための ISO を書けます。初期化やディスク全体のバックアップ・複製もできます。**z2k エンジンで使えます**（⚙ › Linux 環境 › 実行エンジン で z2k を選び、新しいタブで）。
