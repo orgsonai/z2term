@@ -70,18 +70,23 @@ static struct { int tid, pid, fsp; struct z2p_ctx *c; unsigned long tp; } g_z2po
 static inline unsigned long z2p_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
 static int g_z2pov_n;  // c を持つ組の数
 // fork/vfork の子の主スレッドは、作成元のスレッドと同じ TLS を持つ。
+// ⚠ 終わったスレッドの組は残る (上) ので、TLS の番地を使い回した別のスレッド (Go は終わった M の領域を再利用する) から起動した
+// 子が、古い組 (docker cp が chroot した写し) を引き継いで「/usr/sbin/iptables が無い」になった (1.1.53・たまに)。
+// 子を起動したスレッドは子が exec するまで生きているので、持ち主が親の中でまだ生きているときだけ引き継ぐ (1.1.54)。
+// 組は書き換えない (vfork の子は親とメモリを共有する)
 static int z2p_view_slot(int tid) {
     if (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return -1;
     unsigned long tp = z2p_tp();
-    int inherited = -1;
+    int inherited = -1, inh_owner = 0;
     for (int i = 0; i < Z2P_OV_MAX; i++) {
         int owner = __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE);
         if (!owner || !g_z2pov[i].c || g_z2pov[i].tp != tp) continue;
         if (owner == tid) return i;
-        if (tp) inherited = inherited == -1 ? i : -2;
+        if (tp) { inherited = inherited == -1 ? i : -2; inh_owner = owner; }
     }
     if (inherited >= 0 && g_z2pov[inherited].pid != tid &&
-        (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) == tid) return inherited;
+        (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) == tid &&
+        z2_raw_svc(131 /* tgkill */, g_z2pov[inherited].pid, inh_owner, 0, 0, 0, 0) == 0) return inherited;
     return -1;
 }
 static struct z2p_ctx *z2p_cur(void) {

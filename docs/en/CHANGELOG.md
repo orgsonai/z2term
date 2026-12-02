@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.54 (versionCode 1092)** Fixed z2k so that a container started after Docker’s `docker cp` no longer occasionally fails while setting up its network (introduced in 1.1.53).
+
 **1.1.53 (versionCode 1091)** z2k preserves a worker thread’s bind mounts when it starts a child process. This fixes permission errors while building container images on Alpine.
 
 **1.1.52 (versionCode 1090)**: z2k handles the IPv4 socket option that embedded DNS needs to start receiving UDP queries on its virtual loopback listener in user-defined networks.
