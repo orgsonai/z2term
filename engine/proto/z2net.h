@@ -59,6 +59,7 @@ struct vn_sock {
 #define VS_CONN 4
 #define VS_V6ONLY 8
 #define VN_DNS_PORT 53
+#define VN_IP_PKTINFO 8
 struct vn_dns_redirect {
     uint8_t ip[4];
     uint16_t port;  // 0 = 規則なし
@@ -1917,18 +1918,25 @@ static int vnet_host_vs(long nr, unsigned long long *r) {
     return h;
 }
 
-// 内蔵 DNS は名前空間内で UDP を bind し、最初の名前空間に戻ってから別スレッドで送受信する。
-// 既存の送受信の捕捉を使い、DNS 規則が指す仮想ループバックのソケットにだけ、その名前空間の表を使う。
-static int vnet_loop_dns_io(long nr, unsigned long long *r) {
-    if (g_net || !__atomic_load_n(&g_loop_udp_bound, __ATOMIC_RELAXED)) return 0;
-    if (nr != SYS_recvmsg && nr != SYS_sendmsg && nr != SYS_recvfrom && nr != SYS_sendto) return 0;
+// 内蔵 DNS は名前空間内で UDP を bind し、そこを出てから IP_PKTINFO を設定して送受信する。
+// DNS 規則が指す仮想ループバックのソケットにだけ、bind した名前空間の表を使う。
+static int vnet_loop_dns(long nr, unsigned long long *r) {
+    switch (nr) {
+    case SYS_recvmsg: case SYS_sendmsg: case SYS_recvfrom: case SYS_sendto: break;
+    case SYS_setsockopt:
+        if ((int)r[1] != 0 /* IPPROTO_IP */ || (int)r[2] != VN_IP_PKTINFO ||
+            !r[3] || (uint32_t)r[4] < sizeof(int)) return 0;
+        break;
+    default: return 0;
+    }
+    if (!__atomic_load_n(&g_loop_udp_bound, __ATOMIC_RELAXED)) return 0;
     struct vs_un u;
     uint32_t len = sizeof(u), id;
     char name[48];
     if (z2_raw_svc(SYS_getsockname, (long)(int)r[0], (long)&u, (long)&len, 0, 0, 0) < 0 ||
         !vs_parse(&u, len, name, &id)) return 0;
     struct net_ns *N = vn_ns_get(name);
-    if (!N || vn_is_host(N)) return 0;
+    if (!N || N == g_net || vn_is_host(N)) return 0;
     ns_lock(&N->lock);
     const struct vn_sock *v = vs_get_t(N, id);
     const struct vn_dns_redirect *d = &N->dns_redirects[1];
@@ -1936,6 +1944,7 @@ static int vnet_loop_dns_io(long nr, unsigned long long *r) {
               ip_v4m(v->lip) && !memcmp(v->lip + 12, d->ip, 4);
     ns_unlock(&N->lock);
     if (!dns) return 0;
+    // 返信に使う送信元はこのソケットの bind 先で決まる。AF_UNIX 側に IP_PKTINFO の設定は要らない。
     void *t = vnet_tmp_push(N);
     int handled = g_net == N && vs_handle(nr, r);
     vnet_tmp_pop(t);

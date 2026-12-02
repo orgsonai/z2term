@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.52 (versionCode 1090)**: z2k handles the IPv4 socket option that embedded DNS needs to start receiving UDP queries on its virtual loopback listener in user-defined networks.
+
 **1.1.51 (versionCode 1089)**: When a worker thread joins a container's mount namespace to list its processes, z2k shows only the container's processes, with their PIDs inside the container.
 
 **1.1.50 (versionCode 1088)**: z2k preserves permitted capabilities across threads when switching to a non-root UID. Descriptors used to read container process lists report cgroup2. User-defined networks handle UDP forwarding for embedded DNS, and root changes made by worker threads during file copies stay local to those threads.

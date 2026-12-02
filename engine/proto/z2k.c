@@ -4521,7 +4521,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (nr == 93) { netns_thread_exit(); fs_thread_exit(); }  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
-    if (vnet_loop_dns_io(nr, r)) return;  // 名前空間から戻った内蔵 DNS の UDP
+    if (vnet_loop_dns(nr, r)) return;  // 名前空間から戻った内蔵 DNS の UDP
     if (!g_net && nr == SYS_bind && vnet_host_bind(r)) return;  // 最初の名前空間から重ねた表の IP への bind (§vnet N5)
     if (!g_net && nr == SYS_connect && vnet_host_connect(r)) return;  // 最初の名前空間から bridge の向こうの IP への connect (§vnet・1.0.321)
     if (vnet_host_vs(nr, r)) return;  // その差し替えたソケット
@@ -5005,6 +5005,10 @@ static void install_filter(const char *trap_spec) {
     if (g_z2p.root_len) {
         static const int named[] = { SYS_sendto, SYS_recvfrom };
         if (z2trap_install_nonnull(named, 2, 4, Z2K_TAG) != 0) die("sendto のフィルタを入れられない", 0, 0);
+        // 名前空間から戻った後に別スレッドで行う内蔵 DNS の IPv4 IP_PKTINFO の設定。
+        static const uint32_t pktinfo[] = { VN_IP_PKTINFO };
+        if (z2trap_install_argtrap_when(SYS_setsockopt, 2, pktinfo, 1, 1, 0 /* IPPROTO_IP */, Z2K_TAG) != 0)
+            die("IP_PKTINFO のフィルタを入れられない", 0, 0);
     }
     // glibc 2.42 以降の tcgetattr / tcsetattr は termios2 の ioctl (TCGETS2 など) を使うが、Android は
     // pty へのそれを拒否する (EACCES)。isatty が失敗して bash や zsh が対話にならない (プロンプトが出ない)。

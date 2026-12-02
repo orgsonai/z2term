@@ -1,0 +1,3 @@
+1.1.52
+
+- Embedded DNS can start receiving UDP queries in user-defined networks under z2k.
