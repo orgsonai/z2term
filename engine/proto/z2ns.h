@@ -462,7 +462,8 @@ static int mnt_adopt(long fd) {
     return 0;
 }
 
-// CLONE_FS を分けたスレッドの setns(mnt) (1.1.32): 相手の名前空間の表をそのスレッドの写し (z2k.c の g_z2pov) にだけ写す。
+static long pid_thread_view_join(int i, const char *path);  // §pid
+// CLONE_FS を分けたスレッドの setns(mnt) (1.1.32): 相手のマウントと /proc の見え方をそのスレッドに写す。
 // 本物でも CLONE_FS を分けたスレッドの setns(CLONE_NEWNS) はそのスレッドだけを動かす。runc 1.5 は mount の元を作るスレッドで
 // unshare(CLONE_FS) → setns(コンテナの mnt) をするので、プロセスの表まで替えると、主スレッドが状態のフォルダ
 // (/run/runc/<id>) をコンテナの中で探して「unable to store init state: … no such file or directory」で止まっていた
@@ -478,9 +479,13 @@ static long mnt_thread_join(long fd) {
     if (m->magic != NS_MNT_MAGIC) e = -EINVAL;
     else {
         ns_lock(&m->lock);
-        memcpy(g_z2pov[i].c, &m->t, sizeof(struct z2p_ctx));
+        char path[sizeof(m->procpid)];
+        memcpy(path, m->procpid, sizeof(path));
+        path[sizeof(path) - 1] = 0;
+        e = pid_thread_view_join(i, path);
+        if (e == 0) memcpy(g_z2pov[i].c, &m->t, sizeof(struct z2p_ctx));
         ns_unlock(&m->lock);
-        z2_raw_svc(SYS_chdir, (long)g_z2pov[i].c->root, 0, 0, 0, 0, 0);  // そのスレッドの / と作業フォルダが名前空間の / に
+        if (e == 0) z2_raw_svc(SYS_chdir, (long)g_z2pov[i].c->root, 0, 0, 0, 0, 0);
     }
     z2_raw_svc(SYS_munmap, a, (long)NS_MNT_MAP, 0, 0, 0, 0);
     return e;
@@ -1079,6 +1084,8 @@ static struct pidns_ref g_pidc;       // 子が入る名前空間 (t == 0 = 自�
 // (psgo) はそうして /proc を読むが、z2k は名前空間の外のプロセスの /proc を読み替えていなかったので、端末の全プロセスが出ていた。
 // 自分が pid の名前空間の中なら g_pid が優先 (入れ子はまだ)。exec では引き継がない (setns した本人だけ)
 static struct pidns_ref g_pidp;
+// スレッド別の mount の写しに対応する /proc。joined は、入った先が最初の /proc (ref.t == 0) の場合にも立つ。
+static struct { struct pidns_ref ref; int joined, filter; } g_thread_proc[Z2P_OV_MAX];
 static int g_pid_filter;              // pid_filter を入れた
 // g_pid_carry・g_pidc_carry (z2k.c): 起動し直し: "X"・"Y" で NS_PID_FD・NS_PIDC_FD を受け取った
 
@@ -1181,18 +1188,27 @@ static long pid_r_of(long v) {
     return r ? r : -ESRCH;
 }
 // /proc の読み替えに使う名前空間 (自分の名前空間か、setns(mnt) で入った先の /proc の名前空間。どちらも無ければ 0)
-static struct pidns *pid_proc_t(void) { return g_pid.t ? g_pid.t : g_pidp.t; }
+static struct pidns *pid_proc_t(void) {
+    if (g_pid.t) return g_pid.t;
+    if (__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) {
+        int i = fs_thread_slot();
+        if (i >= 0 && g_thread_proc[i].joined) return g_thread_proc[i].ref.t;
+    }
+    return g_pidp.t;
+}
 static int pidp_v_of(int real) {  // /proc で見せる番号 (外のプロセスなら 0)
-    struct pidns *t = g_pidp.t;
-    if (g_pid.t || !t || real <= 0) return pid_v_of(real);
+    if (g_pid.t || real <= 0) return pid_v_of(real);
+    struct pidns *t = pid_proc_t();
+    if (!t) return real;
     pid_lock(t);
     int v = pid_find_real(t, real);
     pid_unlock(t);
     return v;
 }
 static long pidp_r_of(long v) {  // /proc の番号を本物へ (無ければ -ESRCH)
-    struct pidns *t = g_pidp.t;
-    if (g_pid.t || !t || v <= 0) return pid_r_of(v);
+    if (g_pid.t || v <= 0) return pid_r_of(v);
+    struct pidns *t = pid_proc_t();
+    if (!t) return v;
     pid_lock(t);
     long r = pid_find_v(t, (int)v);
     pid_unlock(t);
@@ -1428,6 +1444,31 @@ static void mnt_note_proc(void) {
     memcpy(d, g_pid.dir, l);
     d[l] = 0;
 }
+// /proc の見え方を読むだけなので、fd は閉じ、名前空間を生かす共有ロックは取らない。
+static long pid_view_load(struct pidns_ref *ref, const char *path) {
+    if (!path[0]) { pid_drop(ref, -1); return 0; }
+    if (ref->t && streq(ref->dir, path)) return 0;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path, O_RDWR | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return fd;
+    int e = pid_adopt(fd, ref);
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    return e < 0 ? -EINVAL : 0;
+}
+static void pid_thread_view_reset(int i) {
+    pid_drop(&g_thread_proc[i].ref, -1);
+    g_thread_proc[i].joined = g_thread_proc[i].filter = 0;
+}
+static long pid_thread_view_join(int i, const char *path) {
+    if (g_pid.t) return 0;  // 自分が pid の名前空間の中なら従来どおりそちらを使う
+    if (path[0] && !g_thread_proc[i].filter) {
+        static const int nrs[] = { SYS_getdents64 };
+        if (z2trap_install_filter(nrs, 1, Z2K_TAG) != 0) return -ENOMEM;
+        g_thread_proc[i].filter = 1;
+    }
+    long e = pid_view_load(&g_thread_proc[i].ref, path);
+    if (e == 0) g_thread_proc[i].joined = 1;
+    return e;
+}
 // setns(mnt) の後 (プロセスごと入ったとき): 入った名前空間の /proc が別の pid の名前空間のものなら、/proc をそれで見せる。
 // 一覧 (getdents64) を捕まえるフィルタも足す (ほかの捕まえた syscall は pid_handle が本物へ通す)
 static void pid_view_join(void) {
@@ -1437,13 +1478,7 @@ static void pid_view_join(void) {
     memcpy(p, g_mnt_sh->procpid, sizeof(p));
     mnt_unlock();
     p[sizeof(p) - 1] = 0;
-    if (!p[0]) { if (g_pidp.t) pid_drop(&g_pidp, -1); return; }
-    if (g_pidp.t && streq(g_pidp.dir, p)) return;
-    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CLOEXEC, 0, 0, 0);
-    if (fd < 0) { if (g_pidp.t) pid_drop(&g_pidp, -1); return; }  // 名前空間がもう無い
-    // 写しは fd を閉じても残る (仲間の共有ロックは持たない: 見るだけなので、名前空間を生かしておかない)
-    if (pid_adopt(fd, &g_pidp) == 0 && pid_filter() < 0) pid_drop(&g_pidp, -1);
-    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (pid_view_load(&g_pidp, p) < 0 || (g_pidp.t && pid_filter() < 0)) pid_drop(&g_pidp, -1);
 }
 
 // unshare(CLONE_NEWPID): 自分はそのまま、次に作る子から新しい名前空間に入れる
@@ -1741,7 +1776,7 @@ static long pid_dents(long fd, unsigned char *buf, long n) {
 
 // pid の名前空間に関わる syscall。受け持ったら 1 (r[0] に答え)。引数だけ読み替えて、続きを呼んだ側に任せるときは 0
 static int pid_handle(long nr, unsigned long long *r) {
-    if (!g_pid.t && !(nr == 61 && g_pidp.t)) return 0;  // 最初の名前空間 (unshare -p した親など) は本物のまま。/proc の一覧だけ見え方に従う
+    if (!g_pid.t && !(nr == SYS_getdents64 && pid_proc_t())) return 0;  // /proc の一覧だけ見え方に従う
     switch (nr) {
     case 172: r[0] = (unsigned long long)pid_self_v(); return 1;  // getpid
     case 178: {  // gettid: 主スレッドだけ見せる pid

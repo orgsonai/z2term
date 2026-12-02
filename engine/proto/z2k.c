@@ -699,9 +699,11 @@ static int oom_adj_path(long dfd, const char *p) {
     return streq(t, "/proc") || startswith(t, "/proc/");
 }
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
+static void pid_thread_view_reset(int i);  // §ns の /proc の見え方
 // ---- スレッドごとの fs の情報 (chroot・1.0.314) ---- (z2path.h の g_z2pov)
 static int g_z2pov_lock;
 static void fs_slot_free(int i) {  // 組を手放す (写しのメモリも)
+    pid_thread_view_reset(i);
     struct z2p_ctx *c = g_z2pov[i].c;
     if (c) {
         g_z2pov[i].c = 0;
@@ -786,6 +788,7 @@ static int fs_thread_has_root(void) {
 static void fs_thread_detach(void) {  // 組だけ外す (写しのメモリは残す)
     int i = fs_thread_slot();
     if (i < 0) return;
+    pid_thread_view_reset(i);
     if (g_z2pov[i].c) { g_z2pov[i].c = 0; __atomic_sub_fetch(&g_z2pov_n, 1, __ATOMIC_ACQ_REL); }
     g_z2pov[i].fsp = 0;
     __atomic_store_n(&g_z2pov[i].tid, 0, __ATOMIC_RELEASE);
