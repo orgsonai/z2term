@@ -50,6 +50,8 @@ internal object ActionRuntime {
         /** 揺らすもの (`jitter=`、1.0.203)。最初のマクロの見出しで決まる (呼び先の見出しは見ない。強さと同じ)。 */
         val jitter: ActionHumanize.Parts = program.root.jitter
         val random = kotlin.random.Random(System.nanoTime())
+        /** この回の人 (1.1.56): 速さ・膨らむ向き・震え・止まり方・待ちの傾向。実行ごとに 1 度だけ決める。 */
+        val persona = ActionHumanize.Persona.draw(random)
     }
     private var current: Run? = null
     private var retiringService: ActionService? = null
@@ -399,7 +401,7 @@ internal object ActionRuntime {
                 checkDevice(run)
                 return AndroidActions.queryUi(resolved) { found, error -> done(error ?: if (found) null else "UI element not found") }
             }
-            is ActionDefinition.Step.Wait -> return schedule(if (run.human) ActionHumanize.waitMs(step.ms, run.random, run.humanLevel, run.jitter) else step.ms) { done(null) }
+            is ActionDefinition.Step.Wait -> return schedule(if (run.human) ActionHumanize.waitMs(step.ms, run.random, run.humanLevel, run.jitter, run.persona) else step.ms) { done(null) }
             is ActionDefinition.Step.WaitFor -> {
                 val label = if (step.until) "wait-until" else "wait-while"
                 return ActionUiWait(::schedule).start(step.ms, { callback ->
@@ -488,7 +490,7 @@ internal object ActionRuntime {
                         index++
                         if (index == typed.size) { done(null); return }
                         val last = typed[index - 1].codePointBefore(typed[index - 1].length)
-                        cancel = schedule(ActionHumanize.keyMs(last, run.random, run.humanLevel, run.jitter)) { next() }
+                        cancel = schedule(ActionHumanize.keyMs(last, run.random, run.humanLevel, run.jitter, run.persona)) { next() }
                     }
                     next()
                     return { cancel?.invoke(); cancel = null }
@@ -509,7 +511,7 @@ internal object ActionRuntime {
         return ActionRunOverlay.clear({ box -> points.any { box.contains(it.x.toInt(), it.y.toInt()) } }, ::schedule, done) { finished ->
             check(current === run) { "Stopped" }
             AndroidActions.stroke(stroke, run.screen, finished,
-                human = if (run.human) { s, area -> ActionHumanize.stroke(s, run.screen, area, run.random, run.humanLevel, run.jitter) } else null,
+                human = if (run.human) { s, area -> ActionHumanize.stroke(s, run.screen, area, run.random, run.humanLevel, run.jitter, run.persona) } else null,
                 trail = ActionRunOverlay.trailEnabled(run.context))
         }
     }

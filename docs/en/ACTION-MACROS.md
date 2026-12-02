@@ -315,9 +315,13 @@ With `human=on` in the headers, finger operations and waits come closer to a per
 **Strength (1.0.186; up to 20 since 1.0.187)**: `human=1`..`human=20` chooses how much it varies. Larger numbers give larger offsets, more bending, rounder corners, more hand drift and more variation in speed and timing (proportional to the number). `human=on` is 5; `off` and `0` mean none. The figures below are for strength 2; at 10 they are about five times larger, at 20 ten times. At high strength a drag passes off its points (about 20 px at 10, 40 px at 20). Strength 11 and above is large movement that may miss its targets (time order and staying on screen are still kept).
 
 - Taps, long presses and double taps: the point moves a little each time (within 0.3% of the screen's short side, about 3 px at 1080 px wide; about 8 px at strength 5 and 32 px at 20). Taps last 60–110 ms, long presses vary by ±8% and the double-tap gap by ±15%.
-- Swipes: the line bows slightly (up to 5% of its length, 48 px at most), starts and stops slowly with a little variation on the way. The start and the end each move separately, within the same radius as taps; the whole duration varies by ±8%. This takes precedence over accelerate/decelerate.
-- Drags (`drag`, 1.0.185): the finger passes close to every given point. Each point moves separately, within the same radius as taps (1.0.203; before, the whole shape moved together, so every point was reached exactly). **The finger speeds up from rest and slows to a stop at the end** (1.0.203). Each segment bows (6% of its length, 12 px at most), eases a little near the points (55–75% of the segment's average speed, never stopping) and varies its speed within the segment. Corners are rounded by averaging 4 px of path on either side. Segment times vary by ±20% with the same total.
+- How swipes and drags (`drag`) move (rebuilt in 1.1.56): **the path is decided first, then the speed, then the timing.**
+  - Path: the start, the end and each drag point (the fixed points) move separately, within the same radius as taps. Between fixed points, 1–3 checkpoints (by segment length) are moved sideways (up to 5% of the length, 24 px at most; zero at the fixed points, largest mid-segment). The sideways drift flows smoothly from one segment into the next, and every point is joined by one curve without kinks, so the movement does not change abruptly at a fixed point. Only points that turn back by more than 100° become a small rounded corner.
+  - Speed: the tighter the curve, the slower; straight stretches are fast. A fixed point passed in a straight line does not slow the finger. The pace varies a little on the way. **The finger speeds up from rest (about 130 ms) and slows to a stop at the end (about 190 ms).** However the pace varies, it always comes down to a speed that can stop at the end.
+  - Timing: finally the whole move is stretched or shrunk evenly to the written duration (swipes vary by ±8%; drags keep the sum of their segment times). Where a drag repeats the same point, the finger stays there for that time (as in steps saved with z2-ui's `--hold`).
+  - At an end where the finger stops, it now and then goes a little past and comes back. The furthest point stays inside the radius by which the end is moved (no overshoot with `exact`, or when `jitter=` leaves out `aim`).
 - Swipes and drags also get slow hand drift (1 px) and fine tremor (0.5 px).
+- **This run's person (1.1.56)**: each time a macro runs, "this run's person" is decided once at the start: a tendency in speed, which way lines bulge, how strong the tremor is, how moves start and stop, and how long waits tend to be. Every operation in that run varies around these tendencies, so within one run the habits stay consistent, and the next run moves like someone else. Variation clusters around the middle; large deviations are rare.
 - Recorded touches: the shape stays, the position moves slightly, and with one finger each segment's time varies by ±20% (same total). Two-finger gestures move together.
 - `type` (1.0.193): the text grows one character at a time with a gap between characters (about 110 ms, about 220 ms after a space or punctuation; ±37% at strength 5, growing with strength up to ±90%). Text longer than 256 characters goes in at once. After a pause it is typed again from the start (it replaces the content, so nothing doubles).
 - `wait`: ±10% (up to ±300 ms).
@@ -329,12 +333,14 @@ With `human=on` in the headers, finger operations and waits come closer to a per
 
 | Value | What varies |
 |---|---|
-| `speed` | Speed: press length, double-tap gap, `wait`, typing gaps, and the duration and pace of swipes and drags |
-| `path` | Line: the bow of swipes and drags, rounded corners, hand drift and tremor |
-| `aim` | Landing point: where each tap, start, end and drag point lands (the radius grows with the strength above) |
+| `speed` | Speed: press length, double-tap gap, `wait`, typing gaps, the duration and pace of swipes and drags, and a fling's release speed |
+| `path` | Line: the sideways drift of swipe and drag checkpoints, rounded corners, hand drift and tremor, and a fling's release direction |
+| `aim` | Landing point: where each tap, start, end and drag point lands (the radius grows with the strength above), and overshooting the end |
 | `none` | Nothing varies |
 
 List them with commas, as in `jitter=speed,path`. **Whatever is chosen, a move speeds up from rest and slows to a stop** (a finger never starts or stops at full speed). In the form editor a "What to vary" row appears while human-like input is on, with a switch for each of the three.
+
+**Fling (`fling`, 1.1.56)**: add `fling` to the end of a `swipe` or `drag` and the finger does not stop at the end; it lifts at its fastest (on a scrollable screen the list keeps gliding). Examples: `swipe percent 50 75 50 25 300 fling`, `drag percent 120 20,80 50,70 80,30 fling`. The last segment speeds up, and the release speed is about twice the average speed implied by the written duration. With human-like input it stays a fling, varying the release speed (±) and the direction just before release (a few degrees). `swipe … accelerate` is treated as a fling too. It cannot be combined with `decelerate`. With `exact` as well, either order works. Without human-like input, `drag … fling` speeds up through the last segment as `accelerate` does.
 
 **Keep one step exact (1.0.203)**: add `exact` to the end of a coordinate step (`tap`, `long-press`, `double-tap`, `swipe`, `drag`, `pinch-in` / `pinch-out`, `swipe-two`, `touch`, `swipe-path`) and only that step's landing points stay exact (speed and line still vary). Example: `tap px 540 1200 exact`. Use it for places that must not be missed, such as a confirm button. In the form it is "Exact landing points" in the step editor.
 
@@ -510,13 +516,13 @@ end
 | `key NAME` | back/home/recents/shade/quicksettings/screenshot/split |
 | `tap UNIT X Y` | An 80ms tap |
 | `long-press UNIT X Y MS` | Hold for 500–3000ms |
-| `swipe UNIT X1 Y1 X2 Y2 MS [EASING]` | Straight swipe lasting 1–3000 ms, constant speed by default |
+| `swipe UNIT X1 Y1 X2 Y2 MS [EASING] [fling]` | Straight swipe lasting 1–3000 ms, constant speed by default; `fling` flings (1.1.56) |
 | `double-tap UNIT X Y GAP` | Two 80 ms taps; release-to-next-touch gap is 40–300 ms |
 | `pinch-in` / `pinch-out UNIT CX CY START END MS [EASING]` | Center and initial/final horizontal finger spacing |
 | `swipe-two UNIT X1 Y1 X2 Y2 DX DY MS [EASING]` | Simultaneous swipe; second finger is offset by DX/DY |
 | `touch UNIT X,Y,MS ...` | Recorded touch; optional second track separated by `\|`, with its own down/up times; version 2 |
 | `swipe-path` / `swipe-two-path UNIT X,Y,MS ...` | Recorded paths; two tracks require matching timestamps; version 2 |
-| `drag UNIT MS X,Y X,Y ...` | Move through the points in order without lifting; MS (20–1000) per segment, 2–256 points, 30 s at most (1.0.35) |
+| `drag UNIT MS X,Y X,Y ... [fling]` | Move through the points in order without lifting; MS (20–1000) per segment, 2–256 points, 30 s at most (1.0.35); `fling` flings (1.1.56) |
 | `scroll SPEED MS X Y` | Timed auto-scroll: signed 50–40000dp/s for 1–30000ms, X/Y at 10–90% of the target window |
 | `command SHELL_TEXT` | Run through the existing Linux execution path and wait for exit |
 

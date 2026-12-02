@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.56 (versionCode 1094)** Rebuilt human-like input in action macros (`human=`). Swipes and drags now decide the path first and then the speed and timing, so the movement no longer changes abruptly at a drag point. They slow on tight curves but not at points passed straight, and at an end where the finger stops they now and then go slightly past and come back. Each run of a macro decides its habits (pace, how moves stop, and so on) once, and every operation in that run varies around them. A trailing `fling` on `swipe` and `drag` lifts the finger at full speed instead of stopping (`swipe … accelerate` does the same, and stays a fling with human-like input).
+
 **1.1.55 (versionCode 1093)** Fixed `podman logs` printing nothing by default with Podman on Arch. When journald is not running, z2term now adds a setting (`/etc/containers/containers.conf.d/50-z2term-log-driver.conf`) that makes Podman write logs to files.
 
 **1.1.54 (versionCode 1092)** Fixed z2k so that a container started after Docker’s `docker cp` no longer occasionally fails while setting up its network (introduced in 1.1.53).

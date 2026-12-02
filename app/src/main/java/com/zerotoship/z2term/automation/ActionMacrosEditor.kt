@@ -177,7 +177,10 @@ internal class ActionMacrosEditor(
                 val points = result.points.chunked(2).joinToString(" ") { (x, y) ->
                     coordinate(x, result.screen.width) + "," + coordinate(y, result.screen.height)
                 }
-                stepDraft = "drag $unit ${words.getOrNull(2) ?: "100"} $points"; pickedScreen = result.screen.toString()
+                // 行末の fling / exact は取り直しても残す。
+                val trailing = ActionDefinition.splitTrailing(words)
+                val flags = (if (trailing.fling) " fling" else "") + (if (trailing.exact) " exact" else "")
+                stepDraft = "drag $unit ${words.getOrNull(2) ?: "100"} $points$flags"; pickedScreen = result.screen.toString()
             } else if (result?.points != null) {
                 val words = stepDraft.orEmpty().trim().split(Regex("\\s+")).toMutableList()
                 if (words.size >= 2 && (words[0] in listOf("touch", "swipe-path", "swipe-two-path", "pinch-in", "pinch-out", "swipe-two")) && result.paths != null) {
@@ -193,7 +196,7 @@ internal class ActionMacrosEditor(
                         return java.math.BigDecimal(converted.toString()).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
                     }
                     words[2] = coordinate(p[0], result.screen.width); words[3] = coordinate(p[1], result.screen.height)
-                    if (words[0] == "swipe" && words.size in 7..8) {
+                    if (words[0] == "swipe" && ActionDefinition.splitTrailing(words).words.size in 7..8) {
                         words[4] = coordinate(p[2], result.screen.width); words[5] = coordinate(p[3], result.screen.height)
                         result.durationMs?.let { words[6] = it.toString() }
                     }

@@ -1,0 +1,3 @@
+1.1.56
+
+- Action macros: rebuilt human-like swipes and drags (path, then speed, then timing; habits decided once per run). New trailing fling on swipe and drag lifts the finger at full speed.

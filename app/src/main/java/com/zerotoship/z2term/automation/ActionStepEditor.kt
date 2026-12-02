@@ -73,8 +73,11 @@ internal object ActionStepEditor {
         val fields = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val error = ActionUi.label(context, "", 11f, ActionUi.dangerColor)
         // 行末の `exact` (1.0.203) は欄ではなく下の切り替えで持つ。
-        var exact = ActionDefinition.splitExact(initial.trim().split(Regex("\\s+"))).second
-        val trimmed = initial.trim().let { if (exact) it.removeSuffix("exact").trimEnd() else it }
+        // 行末の `fling` (払い、1.1.56) は、編集しても書いたまま残す。
+        val trailing = ActionDefinition.splitTrailing(initial.trim().split(Regex("\\s+")))
+        var exact = trailing.exact
+        val fling = trailing.fling
+        val trimmed = if (exact || fling) trailing.words.joinToString(" ") else initial.trim()
         val initialVerb = verbOf(trimmed)
         val available = if (initialVerb in listOf("repeat", "if", "try")) kinds.filter { it.verb == initialVerb }
             else kinds.filterNot { it.verb in listOf("repeat", "if", "try", "touch", "swipe-path", "swipe-two-path") && it.verb != initialVerb }
@@ -107,6 +110,7 @@ internal object ActionStepEditor {
         fun publish() {
             if (rendering) return
             current = (kind.verb + " " + values.joinToString(" ")).trimEnd() +
+                (if (fling && kind.verb in ActionDefinition.FLING_VERBS) " fling" else "") +
                 if (exact && kind.verb in ActionDefinition.EXACT_VERBS) " exact" else ""
             draft(current); error.text = ""
         }

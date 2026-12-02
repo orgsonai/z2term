@@ -230,4 +230,91 @@ class ActionHumanizeTest {
         assertTrue((1..50).map { ActionHumanize.keyMs(' '.code, random, 5) }.average() > letters.average())
         assertTrue((1..50).map { ActionHumanize.keyMs('a'.code, random, 1) }.all { it in 90L..130L })
     }
+    private fun speeds(path: List<ActionGesture.Point>) =
+        path.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) / (b.ms - a.ms) }
+
+    @Test fun flingIsReadAfterSwipeAndDragInAnyOrderWithExact() {
+        val marked = steps("swipe percent 50 75 50 25 300 fling\ndrag percent 120 20,80 50,70 80,30 fling exact\n" +
+            "drag px 100 10,10 20,20 exact fling\nswipe px 1 2 3 4 100 accelerate\nswipe px 1 2 3 4 100\ntap px 5 5")
+        assertEquals(listOf(true, true, true, true, false, false), marked.map { it.fling })
+        assertEquals(listOf(false, true, true, false, false, false), marked.map { it.exact })
+        assertEquals("accelerate", marked[0].easing)
+        assertThrows(IllegalArgumentException::class.java) { steps("swipe px 1 2 3 4 100 decelerate fling") }
+        assertThrows(IllegalArgumentException::class.java) { steps("tap px 5 5 fling") }
+    }
+
+    @Test fun flingReleasesAtTheFastestPointWithAndWithoutHuman() {
+        // human なし: drag の最後の区間は加速 (t²) で、離す直前がいちばん速い
+        val drag = steps("drag px 150 200,1800 300,1400 500,600 fling").single()
+        val plain = speeds(drag.tracks(screen)[0])
+        assertTrue(plain.last() >= plain.max() - 1e-3f)
+        val swipe = steps("swipe px 540 1800 540 600 300 fling").single()
+        for (seed in 1..30) for (level in listOf(2, 5, 10)) for (step in listOf(swipe, drag)) {
+            val path = ActionHumanize.stroke(step, screen, area, Random(seed), level = level).path
+            val v = speeds(path)
+            assertTrue("$level $seed", v.takeLast(3).max() >= v.max() - 1e-3f)
+            // 離す速さは平均の速さより十分大きい (0 に近づかない)
+            val mean = path.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum() / path.last().ms
+            assertTrue("$level $seed", v.last() > mean * 1.2f)
+            assertTrue(path.zipWithNext().all { (a, b) -> a.ms < b.ms })
+        }
+    }
+
+    @Test fun speedDoesNotJumpAtAPointPassedStraightAndSharpCornersAreSlower() {
+        val straight = steps("drag px 250 200,1600 540,1200 880,800").single()
+        for (seed in 1..30) {
+            val path = ActionHumanize.stroke(straight, screen, area, Random(seed), level = 5).path
+            val v = speeds(path)
+            val i = (1 until v.lastIndex).minBy { hypot(path[it].x - 540, path[it].y - 1200) }
+            val near = listOf(v[i - 1], v[i], v[i + 1])
+            assertTrue("$seed", near.max() / near.min() < 1.6f)
+            assertTrue("$seed", v[i] > v.max() * 0.6f)
+        }
+        val pathOnly = ActionHumanize.Parts(speed = false, path = true, aim = false)
+        fun relative(body: String): Double = (1..20).map { seed ->
+            val path = ActionHumanize.stroke(steps(body).single(), screen, area, Random(seed), level = 5, parts = pathOnly).path
+            val v = speeds(path)
+            val i = (0 until v.size).minBy { hypot(path[it].x - 540, path[it].y - 1000) }
+            (v[i] / v.max()).toDouble()
+        }.average()
+        assertTrue(relative("drag px 400 200,1600 540,1000 240,600") < relative("drag px 400 200,1600 540,1000 700,400"))
+    }
+
+    @Test fun overshootStaysInsideTheAimRadiusAndEndsAtTheEnd() {
+        val drag = steps("drag px 300 200,1600 800,1600").single()
+        val persona = ActionHumanize.Persona(overshoot = 1.0)
+        val r = maxOf(2f, 1080 * 0.003f * 2.5f)
+        var went = 0
+        for (seed in 1..100) {
+            val path = ActionHumanize.stroke(drag, screen, area, Random(seed), level = 5, persona = persona).path
+            val end = path.last()
+            assertTrue(hypot(end.x - 800, end.y - 1600) <= r + 0.01f)
+            val beyond = path.filter { it.x > end.x + 0.5f }
+            if (beyond.isNotEmpty()) went++
+            assertTrue("$seed", beyond.all { hypot(it.x - 800, it.y - 1600) <= r + 1f })
+            assertTrue(path.zipWithNext().all { (a, b) -> a.ms < b.ms })
+            assertEquals(300L, end.ms)
+        }
+        assertTrue(went > 50)
+        // exact・払いでは行き過ぎない
+        for (body in listOf("drag px 300 200,1600 800,1600 exact", "drag px 300 200,1600 800,1600 fling")) for (seed in 1..30) {
+            val path = ActionHumanize.stroke(steps(body).single(), screen, area, Random(seed), level = 5, persona = persona).path
+            assertTrue(path.none { it.x > path.last().x + 0.5f })
+        }
+    }
+
+    @Test fun repeatedPointsHoldStillAndPersonaIsDrawnWithinItsRanges() {
+        // z2-ui の --hold は始点を重ねる。重ねた分だけ始点で止まり、全体の長さは同じ
+        val hold = steps("drag px 100 300,300 300,300 300,300 800,300").single()
+        val path = ActionHumanize.stroke(hold, screen, area, Random(3), level = 5).path
+        assertEquals(300L, path.last().ms)
+        assertTrue(path.filter { it.ms <= 190 }.all { hypot(it.x - path[0].x, it.y - path[0].y) < 3f })
+        val random = Random(1)
+        repeat(200) {
+            val p = ActionHumanize.Persona.draw(random)
+            assertTrue(p.tempo in -1.0..1.0 && p.side in -1.0..1.0 && p.pause in -1.0..1.0)
+            assertTrue(p.tremor in 0.6..1.4 && p.start in 0.0..1.0 && p.stop in 0.0..1.0 && p.overshoot in 0.0..0.4)
+        }
+        assertTrue((1..500).map { ActionHumanize.centred(random) }.all { it in -1.0..1.0 })
+    }
 }

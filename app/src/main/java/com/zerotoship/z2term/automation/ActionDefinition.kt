@@ -96,7 +96,12 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             /** `drag`: [path] is points the finger must pass through (not a recorded trace). */
             val waypoints: Boolean = false,
             /** 行末の `exact` (1.0.203): 人らしい操作でも到達点を揺らさない (速さと線は揺らす)。 */
-            val exact: Boolean = false) : Step {
+            val exact: Boolean = false,
+            /**
+             * 払い (1.1.56): 終点で止まらず、いちばん速い所で指を離す。`swipe` / `drag` の行末の `fling` と、
+             * `swipe … accelerate`。人らしい操作を入れても払いのまま。`drag` は最後の区間を加速にする。
+             */
+            val fling: Boolean = false) : Step {
             val durationMs get() = ms * taps + gapMs * (taps - 1)
             fun tracks(screen: Screen): List<List<ActionGesture.Point>> {
                 val tracks = listOf(timedPoints(screen)) + if (secondPath.isEmpty()) emptyList()
@@ -111,7 +116,15 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                 return tracks
             }
             fun timedPoints(screen: Screen): List<ActionGesture.Point> {
-                val source = path.ifEmpty { ActionGesture.line(x1, y1, x2, y2, ms, easing) }
+                val source = when {
+                    path.isEmpty() -> ActionGesture.line(x1, y1, x2, y2, ms, easing)
+                    // 払いの drag は、最後の区間を加速 (`accelerate` と同じ t²) にして、離す瞬間をいちばん速くする。
+                    waypoints && fling && path.size >= 2 -> path.dropLast(1) + path[path.lastIndex - 1].let { a ->
+                        val b = path.last()
+                        ActionGesture.line(a.x, a.y, b.x, b.y, b.ms - a.ms, "accelerate").drop(1).map { it.copy(ms = it.ms + a.ms) }
+                    }
+                    else -> path
+                }
                 val pixels = ActionGesture.convert(source, unit, "px", screen)
                 require(pixels.all { it.x.isFinite() && it.y.isFinite() && it.x >= 0 && it.y >= 0 &&
                     it.x < screen.width && it.y < screen.height }) { "Coordinates are outside the saved screen" }
@@ -210,11 +223,24 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         /** 行末に `exact` を付けられる座標の手順 (1.0.203)。 */
         val EXACT_VERBS = setOf("tap", "long-press", "swipe", "double-tap", "pinch-in", "pinch-out", "swipe-two", "drag",
             "touch", "swipe-path", "swipe-two-path")
-        /** 行末の `exact` を除いた語の並びと、付いていたか。`tap ui` は座標ではないので対象外。 */
-        fun splitExact(words: List<String>): Pair<List<String>, Boolean> {
-            val exact = words.size > 2 && words.last() == "exact" && words[0] in EXACT_VERBS && !(words[0] == "tap" && words[1] == "ui")
-            return (if (exact) words.dropLast(1) else words) to exact
+        /** 行末に `fling` (払い、1.1.56) を付けられる手順。 */
+        val FLING_VERBS = setOf("swipe", "drag")
+        /** 行末の語 (`exact` と `fling`。両方なら順不同) を除いた語の並びと、それぞれ付いていたか。 */
+        data class Trailing(val words: List<String>, val exact: Boolean, val fling: Boolean)
+        fun splitTrailing(words: List<String>): Trailing {
+            var rest = words; var exact = false; var fling = false
+            repeat(2) {
+                val last = rest.lastOrNull()
+                if (!exact && rest.size > 2 && last == "exact" && rest[0] in EXACT_VERBS && !(rest[0] == "tap" && rest[1] == "ui")) {
+                    exact = true; rest = rest.dropLast(1)
+                } else if (!fling && rest.size > 2 && last == "fling" && rest[0] in FLING_VERBS) {
+                    fling = true; rest = rest.dropLast(1)
+                }
+            }
+            return Trailing(rest, exact, fling)
         }
+        /** 行末の `exact` (と `fling`) を除いた語の並びと、`exact` が付いていたか。`tap ui` は座標ではないので対象外。 */
+        fun splitExact(words: List<String>): Pair<List<String>, Boolean> = splitTrailing(words).let { it.words to it.exact }
         /** 後ろをそのままシェルに渡す命令。行末の `#` もシェルのもの。 */
         /** `type` の文字もそのまま入れる (1.0.189)。 */
         val SHELL_VERBS = setOf("command", "run-output", "type")
@@ -296,7 +322,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                 val shell = shellStart(line) ?: line.length
                 val bound = placeholder.containsMatchIn(line.substring(0, shell))
                 if (bound) { templated = true; line = substitute(line, args) }
-                val (words, exact) = splitExact(line.split(Regex("\\s+")))
+                val (words, exact, fling) = splitTrailing(line.split(Regex("\\s+")))
                 fun count(n: Int) { require(words.size == n) { "Wrong arguments: ${words[0]}" } }
                 fun number(i: Int, low: Float, high: Float): Float = words[i].toFloatOrNull()?.also {
                     require(it.isFinite() && it in low..high) { "Invalid number: ${words[i]}" }
@@ -465,8 +491,11 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                         val swipe = words[0] == "swipe"
                         if (swipe) require(words.size in 7..8) { "Wrong arguments: swipe" }
                         else count(if (words[0] == "tap") 4 else 5)
-                        val easing = if (swipe && words.size == 8) words[7] else "linear"
-                        require(easing in setOf("linear", "accelerate", "decelerate")) { "Swipe speed must be linear, accelerate or decelerate" }
+                        val written = if (swipe && words.size == 8) words[7] else "linear"
+                        require(written in setOf("linear", "accelerate", "decelerate")) { "Swipe speed must be linear, accelerate or decelerate" }
+                        require(!(fling && written == "decelerate")) { "fling cannot be used with decelerate" }
+                        // 払いは離す瞬間がいちばん速い。人らしい操作を切っているときは accelerate (t²) で送る。
+                        val easing = if (fling) "accelerate" else written
                         require(words[1] in setOf("px", "percent")) { "Coordinate unit must be px or percent" }
                         val maximum = if (words[1] == "percent") 100f else 32767f
                         val x1 = number(2, 0f, maximum); val y1 = number(3, 0f, maximum)
@@ -474,7 +503,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                             if (swipe) number(4, 0f, maximum) else x1,
                             if (swipe) number(5, 0f, maximum) else y1,
                             if (swipe) millis(6, 1, 3000) else if (words[0] == "tap") 80 else millis(4, 500, 3000),
-                            easing = easing)
+                            easing = easing, fling = swipe && easing == "accelerate")
                     }
                     "double-tap" -> {
                         count(5)
@@ -533,7 +562,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                         require(total <= ActionGesture.MAX_MS) { "The whole drag must finish within ${ActionGesture.MAX_MS} ms" }
                         val path = coordinates.mapIndexed { i, (x, y) -> ActionGesture.Point(x, y, i * step) }
                         steps += Step.Stroke(destination(), words[1], path.first().x, path.first().y,
-                            path.last().x, path.last().y, total, path, waypoints = true)
+                            path.last().x, path.last().y, total, path, waypoints = true, fling = fling)
                     }
                     "swipe-path", "swipe-two-path", "touch" -> {
                         require(headers["version"] == "2") { "Freehand swipes require version=2" }
