@@ -301,9 +301,28 @@ internal class ActionMacrosEditor(
             scrollView = this
         }
         view.removeAllViews()
-        view.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        if (renderedEditing) {
+            // 編集中は「やめる / 保存」をスクロールの外 (いちばん下) に固定する。接続先・サーバー・
+            // 自動化ルールの編集 (StickyFooter) と同じ並び。保存が上の行に紛れて見つからなかった (1.1.60)。
+            view.addView(column().apply {
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(editorFooter(), LinearLayout.LayoutParams(-1, -2))
+            }, FrameLayout.LayoutParams(-1, -1))
+        } else view.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         renderBody(unlocked)
         if (renderedEditing) scrollView?.post { scrollView?.scrollTo(0, editorScrollY) }
+    }
+    /** 編集画面の下端の固定欄 (`StickyFooterSlot` と同じ: 上に区切り線、左にやめる、右に保存)。 */
+    private fun editorFooter(): View = column().apply {
+        setBackgroundColor(ActionUi.groundColor)
+        addView(View(this@ActionMacrosEditor).apply { setBackgroundColor(ActionUi.lineColor) }, LinearLayout.LayoutParams(-1, dp(1)))
+        addView(LinearLayout(this@ActionMacrosEditor).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(ActionUi.GUTTER), dp(8), dp(ActionUi.GUTTER), dp(8))
+            addView(pill(R.string.action_cancel) { leave() })
+            addView(View(this@ActionMacrosEditor), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(pill(R.string.action_edit_save, accent = true) { save() })
+        }, LinearLayout.LayoutParams(-1, -2))
     }
     /** 枠の中身 (見出しと、一覧・編集画面・鍵の案内のどれか)。 */
     private fun renderBody(unlocked: Boolean) {
@@ -324,7 +343,8 @@ internal class ActionMacrosEditor(
             if (editing) 16f else 18f), LinearLayout.LayoutParams(0, -2, 1f))
         fun action(control: View) = row.addView(control, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         if (unlocked && !editing) action(pill(R.string.action_edit_new, accent = true) { openEditor("", null) })
-        if (!embedded || editing) action(pill(R.string.action_edit_close) { leave() })
+        // 編集中は下端の「やめる」が閉じる役 (1.1.60)。
+        if (!embedded && !editing) action(pill(R.string.action_edit_close) { leave() })
         add(row)
     }
     private fun refresh() = io({ Triple(store.names(), store.routines(), store.calls()) }) { (n, r, c) ->
@@ -543,8 +563,7 @@ internal class ActionMacrosEditor(
             contentDescription = getString(R.string.action_edit_name); setText(name)
             doAfterTextChanged { name = it.toString() }
         })
-        pills(act(R.string.action_edit_save, accent = true) { save() },
-            act(if (textMode) R.string.action_edit_form else R.string.action_edit_text) { textMode = !textMode; render() },
+        pills(act(if (textMode) R.string.action_edit_form else R.string.action_edit_text) { textMode = !textMode; render() },
             act(R.string.action_edit_copy_text) {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(name, raw))
                 message(getString(R.string.action_edit_copied))

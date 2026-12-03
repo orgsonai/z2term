@@ -74,6 +74,7 @@ import com.zerotoship.z2term.snippets.SnippetTemplate
 import com.zerotoship.z2term.snippets.SnippetStore
 import com.zerotoship.z2term.ui.components.REORDER_SETTLE_MS
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
+import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
 import com.zerotoship.z2term.ui.components.ProvideStickyFooter
 import com.zerotoship.z2term.ui.components.rememberStickyFooterHost
@@ -895,8 +896,9 @@ private fun GroupEditForm(
             fontFamily = FontFamily.Monospace
         )
     }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    // 「やめる / 保存」はシートの下端に固定する (接続先・サーバー・自動化ルールと同じ、1.1.60)。
+    StickyFooter { Row(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -914,7 +916,7 @@ private fun GroupEditForm(
             accent = true,
             onClick = { if (name.isNotBlank()) onSave(initial.copy(name = name.trim())) }
         )
-    }
+    } }
 }
 
 /**
@@ -1140,8 +1142,8 @@ private fun EditForm(
         }
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    StickyFooter { Row(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SmallButton(label = stringResource(R.string.action_cancel), onClick = onCancel)
@@ -1155,7 +1157,7 @@ private fun EditForm(
                 }
             }
         )
-    }
+    } }
 }
 
 @Composable
