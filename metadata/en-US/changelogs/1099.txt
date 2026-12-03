@@ -1,0 +1,3 @@
+1.1.61
+
+- Action macro bars: long-press the macro name to open the macro list (the stop bar pauses first).

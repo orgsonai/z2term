@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.61 (versionCode 1099)** Long-press the macro name on the action macro bars to open z2term's macro list. The bar to choose and run stays; the stop bar pauses the macro first.
+
 **1.1.60 (versionCode 1098)** The action macro editor and the snippet editor now keep Cancel and Save pinned to the bottom of the screen, like the automation rule, connection and server editors (Cancel on the left, Save on the right).
 
 **1.1.59 (versionCode 1097)** Human-like input no longer makes the speed of recorded touches jagged either (speed variation and hand tremor are now smooth).

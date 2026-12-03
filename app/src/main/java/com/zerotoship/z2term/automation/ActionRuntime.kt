@@ -102,12 +102,20 @@ internal object ActionRuntime {
     private fun showPicker(app: Context, host: android.accessibilityservice.AccessibilityService, names: List<String>, first: String?) {
         ActionRunOverlay.showPicker(host, names, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) },
             level = { name -> runCatching { store(app).read(name).humanLevel }.getOrDefault(0).takeIf { it > 0 } ?: ActionHumanize.DEFAULT_LEVEL },
-            setLevel = { name, level -> saveHumanLevel(app, name, level) }) { name, human ->
+            setLevel = { name, level -> saveHumanLevel(app, name, level) },
+            openList = { openList(app) }) { name, human ->
             try { start(app, name, waitForForeground = true, bar = true, human = human); true } catch (e: Exception) {
                 android.widget.Toast.makeText(app, e.message, android.widget.Toast.LENGTH_LONG).show()
                 false
             }
         }
+    }
+    /** 帯の名前の長押しで、z2term の操作マクロの一覧 ([ActionMacrosActivity]) を前に出す (1.1.61)。 */
+    private fun openList(app: Context) {
+        runCatching {
+            app.startActivity(android.content.Intent(app, ActionMacrosActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }.onFailure { android.widget.Toast.makeText(app, it.message, android.widget.Toast.LENGTH_LONG).show() }
     }
     /**
      * 帯の ～ の長押しで変えた揺れの強さを、マクロの見出し `human=` に書く (1.1.58)。設定画面で変えたのと同じ。
@@ -190,6 +198,11 @@ internal object ActionRuntime {
                     saveHumanLevel(run.context, run.name, level)
                 }
                 run.human
+            },
+            // 名前の長押し (1.1.61): z2term が前に出るとマクロの指が z2term を押すので、先に一時停止する。
+            openList = {
+                if (current === run && !run.engine.paused) pause(run, "Opened the macro list")
+                openList(run.context)
             })
         if (run.awaitBackground) {
             run.cancelStart = ActionForegroundWait(::schedule).start(if (run.allowOwnForeground) "" else run.context.packageName, {

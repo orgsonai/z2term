@@ -116,7 +116,7 @@ internal object ActionRunOverlay {
     fun show(host: AccessibilityService?, name: String, stop: () -> Unit, toggle: () -> Unit,
         force: Boolean = false, owner: Owner = Owner.MACRO, stopLabel: String? = null,
         human: (() -> Boolean)? = null, humanOn: Boolean = false,
-        level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null): Boolean {
+        level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null, openList: (() -> Unit)? = null): Boolean {
         dismiss()
         if (host == null || !(force || enabled(host))) return false
         fun dp(value: Int) = ActionUi.dp(host, value)
@@ -165,10 +165,13 @@ internal object ActionRunOverlay {
         } ?: bar
         val shown = attach(host, window, bar, owner, nameView, progressView, longPress = { x ->
             val humanView = humanText
+            // 名前の長押しで z2term の操作マクロの一覧を開く (1.1.61)。開く前の一時停止は [openList] がする。
+            val onName = openList != null && x < (humanView?.left ?: toggleText.left) - dp(4)
             val onHuman = levelRow != null && level != null && humanView != null &&
                 x >= humanView.left - dp(4) && x < toggleText.left
-            if (onHuman && levelRow != null && level != null) { levelRow.toggle(level()); refit() }
-            onHuman
+            if (onName) openList?.invoke()
+            else if (onHuman && levelRow != null && level != null) { levelRow.toggle(level()); refit() }
+            onName || onHuman
         }) { x ->
             val humanView = humanText
             if (x >= stopText.left) stopText.performClick()
@@ -185,10 +188,11 @@ internal object ActionRunOverlay {
      * × で閉じる。最後に選んだマクロを覚えておく ([first] があればそれを選んだ状態で出す)。
      * ～ (1.0.196) は人らしい操作の入り切り。選んだマクロの `human=` ([human]) から始まり、その 1 回の実行にだけ効く。
      * [run] が true を返したら (実行が始まったら) 閉じる。
+     * 「名前 ▾」の長押しは [openList] (1.1.61。z2term の操作マクロの一覧を開く)。
      */
     fun showPicker(host: AccessibilityService, names: List<String>, first: String? = null, human: (String) -> Boolean = { false },
         level: ((String) -> Int)? = null, setLevel: ((String, Int) -> Boolean)? = null,
-        run: (String, Boolean) -> Boolean) {
+        openList: (() -> Unit)? = null, run: (String, Boolean) -> Boolean) {
         dismiss()
         require(names.isNotEmpty())
         fun dp(value: Int) = ActionUi.dp(host, value)
@@ -273,9 +277,12 @@ internal object ActionRunOverlay {
         }
         render()
         attach(host, window, header, Owner.PICKER, choice, longPress = { x ->
+            // 「名前 ▾」の長押しで z2term の操作マクロの一覧を開く (1.1.61)。帯はそのまま残す。
+            val onName = openList != null && x < humanText.left - dp(4)
             val onHuman = levelRow != null && level != null && x >= humanText.left - dp(4) && x < runText.left
-            if (onHuman && levelRow != null && level != null) { levelRow.toggle(level(picked)); refit() }
-            onHuman
+            if (onName) openList?.invoke()
+            else if (onHuman && levelRow != null && level != null) { levelRow.toggle(level(picked)); refit() }
+            onName || onHuman
         }) { x ->
             if (x >= closeText.left) closeText.performClick()
             else if (x >= runText.left) runText.performClick()
