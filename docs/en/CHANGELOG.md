@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.68 (versionCode 1106)** A group can be popped up as a group: long-press the group in the tab bar, let go without moving and choose "Pop up". The panes keep the group's split and ratios, you can drag the dividers to change them, and you type in the pane you touched.
+
 **1.1.67 (versionCode 1105)** While a tab was popped up, its scrollbar stayed in the original tab and did not appear in the window. The scrollbar and the "latest" and "copy" buttons now appear in the window.
 
 **1.1.66 (versionCode 1104)** Tab pop-ups can be resized from any of the four corners (the opposite corner stays put). The mark in the bottom-right corner is gone. A corner is taken only once your finger moves, so a plain tap on a button or extra key in a corner still works.

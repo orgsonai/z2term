@@ -112,7 +112,7 @@ internal fun middleEllipsis(name: String, max: Int): String {
 @Composable private fun PopupMenuItem(session: AppSession, onDone: () -> Unit) {
     val terminal = session as? com.zerotoship.z2term.core.TerminalSession ?: return
     val context = LocalContext.current
-    if (TabPopups.isOut(terminal.id)) MenuItem(R.string.tab_popup_return) { onDone(); TabPopups.close(terminal.id) }
+    if (TabPopups.isOut(terminal.id)) MenuItem(R.string.tab_popup_return) { onDone(); TabPopups.closeFor(terminal.id) }
     else MenuItem(R.string.tab_popup) { onDone(); TabPopups.open(context, terminal) }
 }
 
@@ -135,10 +135,17 @@ internal fun middleEllipsis(name: String, max: Int): String {
     MenuItem(R.string.group_edit) { onDone(); Workspace.editorOpen = true }
 }
 
-/** Menu of a group entry in the tab bar: rename and ungroup only (1.0.162; the direction is chosen in the editor). */
+/**
+ * Menu of a group entry in the tab bar: rename and ungroup (1.0.162; the direction is chosen in the editor),
+ * and pop the whole group up (1.1.68, [TabPopups.openGroup]; only when every member is a terminal tab).
+ * Pane titles inside a group get no pop-up entry: the group goes out as one (the user's choice).
+ */
 @Composable internal fun GroupMenu(group: TabGroup, onDone: () -> Unit) {
+    val context = LocalContext.current
     MenuItem(R.string.group_rename_group) { onDone(); GroupUiState.dialog = GroupDialog.RenameGroup(group.id) }
     MenuItem(R.string.group_ungroup) { onDone(); Workspace.update { it.delete(group.id) } }
+    if (TabPopups.isGroupOut(group.id)) MenuItem(R.string.tab_popup_return) { onDone(); TabPopups.closeGroup(group.id) }
+    else if (TabPopups.canPopGroup(group)) MenuItem(R.string.tab_popup) { onDone(); TabPopups.openGroup(context, group) }
 }
 
 /** Hosts the dialogs opened from the menus and the group editor. Placed once, next to the tab bar. */

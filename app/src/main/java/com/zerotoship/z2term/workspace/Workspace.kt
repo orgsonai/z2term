@@ -316,6 +316,8 @@ internal object Workspace {
         Box(modifier.paneBounds(active.id)) { content(); DockPreview(active.id) }
         return
     }
+    // グループごとポップアップに出している間は、枠を並べず案内だけ (1.1.68)。
+    if (TabPopups.isGroupOut(group.id)) { Box(modifier) { PoppedOutNotice(active.id) }; return }
     val panes = group.panes(active.id)
     // Gesture handlers outlive a composition; read the group through this so they never act on a stale one.
     val groupId by rememberUpdatedState(group.id)
@@ -467,7 +469,7 @@ internal object Workspace {
  * [path] is the child indexes from the outermost split, passed to [onResize] with the divider and
  * the drag as a fraction of this split's extent.
  */
-@Composable private fun PaneTree(node: PaneNode, path: List<Int>, modifier: Modifier,
+@Composable internal fun PaneTree(node: PaneNode, path: List<Int>, modifier: Modifier,
         pane: @Composable (String, Modifier) -> Unit, onResize: (List<Int>, Int, Float) -> Unit) {
     when (node) {
         is PaneNode.Leaf -> pane(node.id, modifier)

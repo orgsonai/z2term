@@ -64,6 +64,7 @@ import com.zerotoship.z2term.ui.terminal.keyboard.ComposingState
 import com.zerotoship.z2term.ui.theme.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -77,6 +78,9 @@ import kotlin.math.abs
  *   シェルはタブのまま動き続け、表示の場所だけが移る。元のタブは一覧に残り、中には「ポップアップで表示中」と
  *   「タブに戻す」だけを出す ([PoppedOutNotice])。⚠ 両方に映さない — 端末の行数・桁数はシェルに 1 組しか
  *   無いので、大きさの違う 2 か所に映すと片方が崩れる ([TerminalRenderer] が自分の大きさで resize する)。
+ * - グループごと (1.1.68): タブ欄のグループの長押しメニューから。グループと同じ分け方・比率で枠を並べ、境目を
+ *   動かせる (グループそのものの比率が変わる)。触れた枠が打つ先 (z2term の画面で選んでいるタブとは別)。
+ *   枠の並べ替え・ブロードキャストの印・枠ごとのログは窓に出さない。GUI タブを含むグループは出さない。
  * - 上の帯: タブ名・— (小さくする)・↩ (タブに戻す)。帯をつかんで動かし、四隅のどれかをつかんで大きさを変える。
  *   小さくするとタブ名だけの細い帯になり、押すと元の大きさに戻る。
  * - 文字入力: 窓は普段フォーカスを取らない (下のアプリを押せる)。窓の中に触れたら取り、端末を押すと
@@ -86,59 +90,93 @@ import kotlin.math.abs
  *   キーボードのすぐ上へ寄せ、補助キーとキーボードを続けて並べる (1.1.65。閉じたら元の位置へ)。
  */
 object TabPopups {
-    private val out = mutableStateListOf<String>()
+    /** 1 枚で出しているタブの ID。 */
+    private val singles = mutableStateListOf<String>()
+    /** グループごと出しているグループの ID (1.1.68)。メンバーは [Workspace.groups] をその都度見る。 */
+    private val groupsOut = mutableStateListOf<String>()
+    /** 窓。キーはタブの ID か、グループなら [GROUP_KEY] + グループの ID。 */
     private val windows = LinkedHashMap<String, Popup>()
     private val places = HashMap<String, Place>()
     private val scope = MainScope()
     private var watch: Job? = null
     /** いちばん手前のポップアップ (最後に出した・前へ出した窓)。 */
     private var top: Popup? = null
+    private const val GROUP_KEY = "group:"
 
-    /** そのタブがいまポップアップに出ているか (Compose から読むと変化に追従する)。 */
-    fun isOut(id: String): Boolean = id in out
+    /** そのタブがいまポップアップに出ているか (1 枚でも、グループごとでも)。Compose から読むと変化に追従する。 */
+    fun isOut(id: String): Boolean =
+        id in singles || groupsOut.any { g -> Workspace.groups.group(g)?.members?.contains(id) == true }
+
+    /** そのグループがいまグループごとポップアップに出ているか。 */
+    fun isGroupOut(groupId: String): Boolean = groupId in groupsOut
+
+    /** グループごと出せるか: 端末のタブだけのグループ (GUI タブは窓に映さない)。 */
+    internal fun canPopGroup(group: TabGroup): Boolean {
+        val sessions = SessionManager.sessions.value
+        return group.members.isNotEmpty() && group.members.all { id -> sessions.any { it.id == id && it is TerminalSession } }
+    }
 
     private class Place(var x: Int, var y: Int, var w: Int, var h: Int, var small: Boolean = false)
 
     /** メインスレッドから。許可が無ければ理由を伝えて許可の画面を開く。 */
     fun open(context: Context, session: TerminalSession) {
+        if (show(context, session.id, sessionId = session.id, groupId = null)) singles += session.id
+    }
+
+    /** グループをグループごと出す (1.1.68)。メンバーを 1 枚で出していたら、その窓は閉じてこちらへまとめる。 */
+    internal fun openGroup(context: Context, group: TabGroup) {
+        if (!canPopGroup(group)) return
+        group.members.filter { it in singles }.forEach { close(it) }
+        if (show(context, GROUP_KEY + group.id, sessionId = null, groupId = group.id)) groupsOut += group.id
+    }
+
+    private fun show(context: Context, key: String, sessionId: String?, groupId: String?): Boolean {
         val app = context.applicationContext
-        if (windows.containsKey(session.id)) return
+        if (windows.containsKey(key)) return false
         if (!Settings.canDrawOverlays(app)) {
             Toast.makeText(app, R.string.tab_popup_need_overlay, Toast.LENGTH_LONG).show()
             runCatching {
                 app.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.packageName))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            return
+            return false
         }
-        val popup = Popup(app, session, places.getOrPut(session.id) { defaultPlace(app) })
+        val popup = Popup(app, key, sessionId, groupId, places.getOrPut(key) { defaultPlace(app) })
         try { popup.show() } catch (e: Exception) {
             popup.hide()
             Toast.makeText(app, e.message ?: app.getString(R.string.tab_popup_need_overlay), Toast.LENGTH_LONG).show()
-            return
+            return false
         }
-        windows[session.id] = popup
+        windows[key] = popup
         top = popup
-        out += session.id
-        // タブが閉じられたら、そのポップアップも閉じる。
+        // タブが閉じられた・グループが解かれて、映すものが無くなった窓は閉じる。
         if (watch == null) watch = scope.launch {
-            SessionManager.sessions.collect { list ->
-                val ids = list.mapTo(HashSet()) { it.id }
-                windows.keys.filter { it !in ids }.forEach { close(it) }
+            combine(SessionManager.sessions, snapshotFlow { Workspace.groups }) { _, _ -> }.collect {
+                windows.filterValues { it.members().isEmpty() }.keys.toList().forEach { close(it) }
             }
         }
+        return true
     }
 
-    fun close(id: String) {
-        windows.remove(id)?.let { if (top === it) top = null; it.hide() }
-        out.remove(id)
+    /** 窓を閉じる。[key] はタブの ID (1 枚のとき) か [GROUP_KEY] + グループの ID。 */
+    private fun close(key: String) {
+        windows.remove(key)?.let { if (top === it) top = null; it.hide() }
+        singles.remove(key)
+        if (key.startsWith(GROUP_KEY)) groupsOut.remove(key.removePrefix(GROUP_KEY))
         if (windows.isEmpty()) { watch?.cancel(); watch = null }
     }
 
-    /** ポップアップを閉じて、z2term をそのタブで前に出す。 */
-    fun returnToTab(context: Context, id: String) {
-        close(id)
-        SessionManager.setActive(id)
+    /** タブ [id] を映している窓 (1 枚でもグループでも) を閉じて、タブに戻す。 */
+    fun closeFor(id: String) {
+        windows.entries.firstOrNull { e -> e.value.members().any { it.id == id } }?.key?.let { close(it) }
+    }
+
+    fun closeGroup(groupId: String) = close(GROUP_KEY + groupId)
+
+    /** ポップアップを閉じて、z2term をそのタブ (グループなら最後に打っていた枠) で前に出す。 */
+    private fun returnToTab(context: Context, key: String, focus: String?) {
+        close(key)
+        focus?.let { SessionManager.setActive(it) }
         val app = context.applicationContext
         app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
             runCatching { app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
@@ -160,9 +198,17 @@ object TabPopups {
 
     private fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
-    /** 1 枚の窓。ComposeView が要る 3 つのオーナーは自分で持つ (サービスの中の窓なので Activity が無い)。 */
-    private class Popup(val app: Context, val session: TerminalSession, val place: Place) :
-        LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+    /**
+     * 1 枚の窓。タブ 1 枚 ([sessionId]) か、グループ ([groupId]、1.1.68) を映す。ComposeView が要る 3 つの
+     * オーナーは自分で持つ (サービスの中の窓なので Activity が無い)。
+     */
+    private class Popup(
+        private val app: Context,
+        private val key: String,
+        private val sessionId: String?,
+        private val groupId: String?,
+        private val place: Place,
+    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
         private val registry = LifecycleRegistry(this)
         private val store = ViewModelStore()
         private val saved = SavedStateRegistryController.create(this)
@@ -179,7 +225,24 @@ object TabPopups {
         private val small = mutableStateOf(place.small)
         private var root: Root? = null
         private var compose: ComposeView? = null
-        private var input: TerminalInputView? = null
+        /** 枠ごとの入力の受け口。打つ先は [activeId] の枠。 */
+        private val inputs = HashMap<String, TerminalInputView>()
+        private val input: TerminalInputView? get() = activeId.value?.let { inputs[it] }
+        /** 窓の中で打つ先の枠 (z2term の画面で選んでいるタブとは別)。 */
+        private val activeId = mutableStateOf(sessionId ?: groupId?.let { Workspace.groups.group(it)?.entry() })
+
+        /** いま映しているタブ (端末だけ)。グループならそのときのメンバー。 */
+        fun members(): List<TerminalSession> {
+            val sessions = SessionManager.sessions.value
+            val ids = if (groupId != null) Workspace.groups.group(groupId)?.members.orEmpty() else listOfNotNull(sessionId)
+            return ids.mapNotNull { id -> sessions.firstOrNull { it.id == id } as? TerminalSession }
+        }
+
+        /** 打つ先。消えていたら最初の枠へ。 */
+        private fun activeSession(): TerminalSession? {
+            val list = members()
+            return list.firstOrNull { it.id == activeId.value } ?: list.firstOrNull()?.also { activeId.value = it.id }
+        }
         private var focused = false
         /** フォーカスを取った直後の端末のタップ。窓がフォーカスを得たらキーボードを出す。 */
         private var keyboardPending = false
@@ -229,7 +292,7 @@ object TabPopups {
             focus(false)
             root?.let { runCatching { wm.removeViewImmediate(it) } }
             compose?.disposeComposition()
-            root = null; compose = null; input = null
+            root = null; compose = null; inputs.clear()
             if (registry.currentState.isAtLeast(Lifecycle.State.CREATED)) registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
             store.clear()
         }
@@ -349,7 +412,13 @@ object TabPopups {
         }
 
         @Composable fun PopupContent() {
-            val label by session.label.collectAsState()
+            val sessions by SessionManager.sessions.collectAsState()
+            val group = groupId?.let { Workspace.groups.group(it) }
+            val single = sessionId?.let { id -> sessions.firstOrNull { it.id == id } as? TerminalSession }
+            val label = if (group != null) group.name else single?.label?.collectAsState()?.value.orEmpty()
+            // 打つ先が閉じた・グループを抜けたときは、最初の枠を打つ先として描く (書き換えは触れたときに行う)。
+            val shown = members()
+            val active = shown.firstOrNull { it.id == activeId.value } ?: shown.firstOrNull() ?: return
             if (small.value) {
                 Box(Modifier
                     .onGloballyPositioned { root?.dragArea = it.boundsInRoot().let { r -> RectF(r.left, r.top, r.right, r.bottom) } }
@@ -363,17 +432,18 @@ object TabPopups {
                 }
                 return
             }
-            val settings by session.settingsFlow.collectAsState()
+            val settings by active.settingsFlow.collectAsState()
             val lock by AppLock.state.collectAsState()
             val unlocked = lock == AppLock.State.UNLOCKED
             val ctrlState = remember { mutableStateOf(false) }
-            var systemComposing by remember { mutableStateOf("") }
+            // 補助キーと内蔵の変換は、そのときの打つ先へ送る。
             val composing = remember {
                 ComposingState(
-                    onCommit = { text -> Broadcast.write(session, text.toByteArray(Charsets.UTF_8)) },
-                    onPaste = { text -> Broadcast.paste(session, text) },
+                    onCommit = { text -> activeSession()?.let { Broadcast.write(it, text.toByteArray(Charsets.UTF_8)) } },
+                    onPaste = { text -> activeSession()?.let { Broadcast.paste(it, text) } },
                 )
             }
+            val keys = unlocked && settings.specialKeyBar
             Column(Modifier.fillMaxSize().background(ZtsBgPrimary).border(1.dp, ZtsBorder)) {
                 Row(Modifier.fillMaxWidth().height(32.dp).background(ZtsBgCard)
                     .onGloballyPositioned { root?.dragArea = it.boundsInRoot().let { r -> RectF(r.left, r.top, r.right, r.bottom) } },
@@ -381,44 +451,77 @@ object TabPopups {
                     Text(label, Modifier.weight(1f).padding(start = 10.dp), color = ZtsTextPrimary, fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     HeaderButton("—", stringResource(R.string.tab_popup_minimize)) { shrink() }
-                    HeaderButton("↩", stringResource(R.string.tab_popup_return)) { returnToTab(app, session.id) }
+                    HeaderButton("↩", stringResource(R.string.tab_popup_return)) { returnToTab(app, key, active.id) }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (unlocked) {
-                        TerminalRenderer(session, composingText = systemComposing, modifier = Modifier.fillMaxSize())
-                        AndroidView(factory = { ctx ->
-                            TerminalInputView(ctx).also { v ->
-                                v.session = session; v.imeEnabled = true; input = v
-                                // 端末のタップ (TerminalInputView が performClick する)。窓がまだフォーカスを
-                                // 得ていなければ、得たところでキーボードを出す ([Root.onWindowFocusChanged])。
-                                // 前へ出す途中 ([raise]) なら、付け直した後で出す。
-                                v.setOnClickListener {
-                                    if (v.hasWindowFocus() && !raisePending) v.requestKeyboard() else keyboardPending = true
-                                }
-                            }
-                        }, update = { v ->
-                            v.ctrlSticky = ctrlState.value
-                            v.onCtrlConsumed = { ctrlState.value = false }
-                            v.onComposingChanged = { systemComposing = it }
-                        }, modifier = Modifier.fillMaxSize())
-                        // タブと同じスクロールバーと「最新へ」「コピー」。補助キーが無いと右下の角 (大きさを変える所) に
-                        // かかるので、その分だけ下を空ける。
-                        val keys = settings.specialKeyBar
-                        TerminalScrollbar(session = session, matchRows = emptyList(), onSeek = { session.scrollToAbsRow(it) },
-                            modifier = Modifier.fillMaxSize().padding(bottom = if (keys) 0.dp else 28.dp))
-                        ScrollIndicators(session = session, modifier = Modifier.fillMaxSize())
-                    } else Text(stringResource(R.string.lock_prompt_title), Modifier.padding(12.dp), color = ZtsTextSecondary, fontSize = 12.sp)
+                val body = Modifier.weight(1f).fillMaxWidth()
+                if (!unlocked) Box(body) {
+                    Text(stringResource(R.string.lock_prompt_title), Modifier.padding(12.dp), color = ZtsTextSecondary, fontSize = 12.sp)
+                } else if (group == null) Box(body) { Pane(active, active = true, ctrlState, keys, titled = false) }
+                else {
+                    // グループと同じ分け方と比率。境目を動かすと、グループそのものの比率が変わる (タブに戻しても同じ)。
+                    val tree = group.tree()
+                    if (tree != null) PaneTree(tree, emptyList(), body, pane = { id, m ->
+                        val s = sessions.firstOrNull { it.id == id } as? TerminalSession
+                        if (s != null) Box(m) { Pane(s, active = s.id == active.id, ctrlState, keys, titled = true) }
+                    }) { path, index, delta -> Workspace.update { it.resizeAt(group.id, path, index, delta) } }
                 }
-                if (unlocked && settings.specialKeyBar) {
+                if (keys) {
                     SpecialKeyBar(
                         layoutJson = settings.specialKeyLayoutJson,
                         composing = composing,
                         ctrlState = ctrlState,
-                        onBytes = { bytes -> Broadcast.write(session, bytes) },
+                        onBytes = { bytes -> activeSession()?.let { Broadcast.write(it, bytes) } },
                         onKey = { key, mods ->
-                            Broadcast.writeKey(session) { t -> AndroidKeyMapper.namedKeyBytes(key, mods, t.emulator::cursorKeyBytes) }
+                            activeSession()?.let { s ->
+                                Broadcast.writeKey(s) { t -> AndroidKeyMapper.namedKeyBytes(key, mods, t.emulator::cursorKeyBytes) }
+                            }
                         },
                     )
+                }
+            }
+        }
+
+        /**
+         * 端末 1 枚ぶん。グループのときは上にタブ名の細い見出しを付け、打つ先を緑の枠で示す。触れた枠が打つ先になる。
+         * [keys] が無いと右下の角 (大きさを変える所) にスクロールバーがかかるので、その分だけ下を空ける。
+         */
+        @Composable private fun Pane(session: TerminalSession, active: Boolean, ctrlState: MutableState<Boolean>,
+                                     keys: Boolean, titled: Boolean) {
+            var systemComposing by remember { mutableStateOf("") }
+            Column(Modifier.fillMaxSize().then(if (titled) Modifier.border(if (active) 2.dp else 1.dp, if (active) ZtsGreen else ZtsBorder)
+                else Modifier)) {
+                if (titled) {
+                    val label by session.label.collectAsState()
+                    Text(label, Modifier.fillMaxWidth()
+                        .background(if (active) ZtsGreen.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { activeId.value = session.id }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        color = if (active) ZtsGreen else ZtsTextSecondary, fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    TerminalRenderer(session, composingText = if (active) systemComposing else "", modifier = Modifier.fillMaxSize())
+                    AndroidView(factory = { ctx ->
+                        TerminalInputView(ctx).also { v ->
+                            v.session = session; v.imeEnabled = true; inputs[session.id] = v
+                            // 端末のタップ (TerminalInputView が performClick する)。この枠を打つ先にして、窓がまだ
+                            // フォーカスを得ていなければ、得たところでキーボードを出す ([Root.onWindowFocusChanged])。
+                            // 前へ出す途中 ([raise]) なら、付け直した後で出す。
+                            v.setOnClickListener {
+                                activeId.value = session.id
+                                if (v.hasWindowFocus() && !raisePending) v.requestKeyboard() else keyboardPending = true
+                            }
+                        }
+                    }, update = { v ->
+                        v.ctrlSticky = active && ctrlState.value
+                        v.onCtrlConsumed = { ctrlState.value = false }
+                        v.onComposingChanged = { systemComposing = it }
+                    }, onRelease = { v -> if (inputs[session.id] === v) inputs.remove(session.id) },
+                        modifier = Modifier.fillMaxSize())
+                    // タブと同じスクロールバーと「最新へ」「コピー」。
+                    TerminalScrollbar(session = session, matchRows = emptyList(), onSeek = { session.scrollToAbsRow(it) },
+                        modifier = Modifier.fillMaxSize().padding(bottom = if (keys) 0.dp else 28.dp))
+                    ScrollIndicators(session = session, modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -540,6 +643,6 @@ object TabPopups {
 @Composable internal fun PoppedOutNotice(id: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(16.dp)) {
         Text(stringResource(R.string.tab_popup_shown), color = ZtsTextSecondary, fontSize = 13.sp)
-        TextButton(onClick = { TabPopups.close(id) }) { Text(stringResource(R.string.tab_popup_return)) }
+        TextButton(onClick = { TabPopups.closeFor(id) }) { Text(stringResource(R.string.tab_popup_return)) }
     }
 }
