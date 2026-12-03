@@ -1,0 +1,3 @@
+1.1.72
+
+- Switching between pop-ups keeps the keyboard open; touch the top bar to bring one to the front.

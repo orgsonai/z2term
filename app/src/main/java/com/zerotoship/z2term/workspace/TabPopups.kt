@@ -86,7 +86,9 @@ import kotlin.math.abs
  *   小さくするとタブ名だけの細い帯になり、押すと元の大きさに戻る。
  * - 文字入力: 窓は普段フォーカスを取らない (下のアプリを押せる)。窓の中に触れたら取り、端末を押すと
  *   OS のキーボードを出す。窓の外に触れる・戻るキーで手放す (キーボードも閉じる)。フォーカスを持つのは
- *   いつも 1 枚だけ — 別のポップアップに触れたら、それまでの窓は手放す (1.1.65)。重なっていれば触れた方を前へ。
+ *   いつも 1 枚だけ — 別のポップアップに触れたら、それまでの窓は手放す (1.1.65)。そのときキーボードは閉じず、
+ *   打つ先だけ移す (1.1.72)。前へ出すのは上の帯に触れたときだけ (1.1.72・利用者の選択) — 前へ出すには窓を
+ *   付け直すしかなく、その瞬間に Android がキーボードを閉じるので、端末に触れるたびに出し直しになっていた。
  * - 補助キーはタブと同じ設定 (`specialKeyBar` と配列) に従い、窓の下端に付く。
  * - キーボードが出ても窓は動かさない (1.1.70・利用者の指定)。1.1.65〜1.1.69 はキーボードのすぐ上へ寄せていたが、
  *   出し入れのたびに窓が瞬間移動した (重なっていないときは下端へ測りに行くので 2 回跳んだ)。隠れたら利用者が動かす。
@@ -256,7 +258,10 @@ object TabPopups {
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
             // キーボードが出ても窓を動かさない (Android にもずらさせない。1.1.70)。
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            // STATE_UNCHANGED: ほかのポップアップからフォーカスが移ってきたとき、Android にキーボードを閉じさせない
+            // (既定の UNSPECIFIED だと、移るたびに閉じてから出し直しになる。1.1.72)。
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
         }
         /** このタッチが終わったら前へ出す (重なっている別のポップアップより手前へ)。 */
         private var raisePending = false
@@ -327,20 +332,30 @@ object TabPopups {
         private fun update() { root?.let { runCatching { wm.updateViewLayout(it, lp) } } }
 
         /** 窓の中に触れたら文字を受け取り、外に触れたら下のアプリへ返す。 */
-        fun focus(on: Boolean) {
+        /** [hideKeyboard] が false なら、手放してもキーボードは閉じない (別のポップアップへ打つ先を移すとき)。 */
+        fun focus(on: Boolean, hideKeyboard: Boolean = true) {
             if (on == focused || (on && small.value)) return
-            if (on) {
-                // フォーカスは 1 枚だけ。前の窓が持ったままだと、Android は手前のそちらへ文字を渡し続ける。
-                windows.values.filter { it !== this }.forEach { it.focus(false) }
-                if (top !== this && windows.values.any { it !== this && it.overlaps(this) }) raisePending = true
-            }
             focused = on
             if (!on) {
                 keyboardPending = false
-                root?.let { ui.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }
+                if (hideKeyboard) root?.let { ui.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            } else lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-            update()
+                update()
+            } else {
+                // 先に自分を受け取れるようにしてから前の窓を手放す。逆だと間に z2term の本体へフォーカスが移り、
+                // キーボードが閉じられる。フォーカスは 1 枚だけ — 前の窓が持ったままだと、Android は手前のそちらへ
+                // 文字を渡し続ける。
+                lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                update()
+                windows.values.filter { it !== this }.forEach { it.focus(false, hideKeyboard = false) }
+            }
+        }
+
+        /** 画面の座標 (raw) が、この窓の中か。 */
+        fun containsOnScreen(x: Float, y: Float): Boolean {
+            val r = root ?: return false
+            val at = IntArray(2).also { r.getLocationOnScreen(it) }
+            return x >= at[0] && x < at[0] + r.width && y >= at[1] && y < at[1] + r.height
         }
 
         fun overlaps(other: Popup): Boolean =
@@ -527,8 +542,17 @@ object TabPopups {
             private fun moved(ev: MotionEvent) = abs(ev.rawX - downX) > slop || abs(ev.rawY - downY) > slop
 
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) { focus(false); return true }
-                if (ev.actionMasked == MotionEvent.ACTION_DOWN) focus(true)
+                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                    // 別のポップアップに触れたのなら、そちらが打つ先を引き取る (キーボードは閉じない)。
+                    if (windows.values.none { it !== this@Popup && it.containsOnScreen(ev.rawX, ev.rawY) }) focus(false)
+                    return true
+                }
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    focus(true)
+                    // 前へ出すのは上の帯に触れたときだけ (付け直すとキーボードが閉じられるため。1.1.72)。
+                    if (dragArea?.contains(ev.x, ev.y) == true && TabPopups.top !== this@Popup &&
+                        windows.values.any { it !== this@Popup && it.overlaps(this@Popup) }) raisePending = true
+                }
                 val handled = super.dispatchTouchEvent(ev)
                 // 前へ出すのは指を離してから (触れている最中に窓を付け直すと、その操作が途切れる)。
                 if ((ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) && raisePending)
