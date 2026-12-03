@@ -72,7 +72,8 @@ Only one display controls a session's dimensions. Remote VNC keeps the server's 
 **Long-press a tab and let go without moving**, then choose **Pop up** to float that terminal tab in a small window over other apps. It stays while you use another app with z2term closed, and you can type in it. You can open as many as you like.
 
 - **Move** it by dragging the top bar (the tab name). **Resize** it with the bottom-right corner. Position and size are remembered per tab (while z2term is running).
-- **Type**: tap the terminal in the window to bring up the keyboard. Tap outside the window or press Back to close the keyboard and go back to the app underneath. The extra keys follow the extra-keys settings in ⚙ Settings (whether to show them, and their layout).
+- **Type**: tap the terminal in the window to bring up the keyboard. Tap outside the window or press Back to close the keyboard and go back to the app underneath. The extra keys follow the extra-keys settings in ⚙ Settings (whether to show them, and their layout) and sit at the bottom of the window. While the keyboard is open, the window moves right above it so the extra keys and the keyboard sit together; it goes back when the keyboard closes (Android 11 and later; if you move it while the keyboard is open, it stays there).
+- **With several open**: only the window you touched last receives typing. If they overlap, the touched one comes to the front.
 - **— (minimize)** turns it into a slim bar with the tab name only. Tap it to restore it; drag it to move it.
 - **↩ (back to tab)** closes the window and opens z2term on that tab.
 - The original tab stays in the tab bar and shows "Shown in a pop-up window." with "Back to tab". The shell keeps running in the tab; only where it is shown moves (it is never shown in both places at once, because a shell has only one set of columns and rows). "Back to tab" in the same menu also brings it back. Closing the tab closes its window.

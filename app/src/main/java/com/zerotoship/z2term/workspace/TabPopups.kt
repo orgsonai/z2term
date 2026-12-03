@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -77,8 +80,10 @@ import kotlin.math.abs
  * - 上の帯: タブ名・— (小さくする)・↩ (タブに戻す)。帯をつかんで動かし、右下の角で大きさを変える。
  *   小さくするとタブ名だけの細い帯になり、押すと元の大きさに戻る。
  * - 文字入力: 窓は普段フォーカスを取らない (下のアプリを押せる)。窓の中に触れたら取り、端末を押すと
- *   OS のキーボードを出す。窓の外に触れる・戻るキーで手放す (キーボードも閉じる)。
- * - 補助キーはタブと同じ設定 (`specialKeyBar` と配列) に従う。
+ *   OS のキーボードを出す。窓の外に触れる・戻るキーで手放す (キーボードも閉じる)。フォーカスを持つのは
+ *   いつも 1 枚だけ — 別のポップアップに触れたら、それまでの窓は手放す (1.1.65)。重なっていれば触れた方を前へ。
+ * - 補助キーはタブと同じ設定 (`specialKeyBar` と配列) に従い、窓の下端に付く。キーボードが出ている間は窓を
+ *   キーボードのすぐ上へ寄せ、補助キーとキーボードを続けて並べる (1.1.65。閉じたら元の位置へ)。
  */
 object TabPopups {
     private val out = mutableStateListOf<String>()
@@ -86,6 +91,8 @@ object TabPopups {
     private val places = HashMap<String, Place>()
     private val scope = MainScope()
     private var watch: Job? = null
+    /** いちばん手前のポップアップ (最後に出した・前へ出した窓)。 */
+    private var top: Popup? = null
 
     /** そのタブがいまポップアップに出ているか (Compose から読むと変化に追従する)。 */
     fun isOut(id: String): Boolean = id in out
@@ -111,6 +118,7 @@ object TabPopups {
             return
         }
         windows[session.id] = popup
+        top = popup
         out += session.id
         // タブが閉じられたら、そのポップアップも閉じる。
         if (watch == null) watch = scope.launch {
@@ -122,7 +130,7 @@ object TabPopups {
     }
 
     fun close(id: String) {
-        windows.remove(id)?.hide()
+        windows.remove(id)?.let { if (top === it) top = null; it.hide() }
         out.remove(id)
         if (windows.isEmpty()) { watch?.cancel(); watch = null }
     }
@@ -180,8 +188,18 @@ object TabPopups {
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            // キーボードとの位置合わせは自分で行う ([onIme])。エッジパネルと同じく Android 11 以降は何もさせない。
+            softInputMode = if (android.os.Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         }
+        /** キーボードの上端 (画面の座標)。分かっている間だけ、窓をそのすぐ上へ寄せる。 */
+        private var imeTop: Int? = null
+        /** キーボードの上端を測るために、窓を画面の下端へ寄せたところ。 */
+        private var probing = false
+        /** キーボードが出ている間に利用者が動かした。閉じるまでは寄せない。 */
+        private var dockOff = false
+        /** このタッチが終わったら前へ出す (重なっている別のポップアップより手前へ)。 */
+        private var raisePending = false
 
         fun show() {
             saved.performRestore(null)
@@ -191,6 +209,8 @@ object TabPopups {
                 setViewTreeLifecycleOwner(this@Popup)
                 setViewTreeViewModelStoreOwner(this@Popup)
                 setViewTreeSavedStateRegistryOwner(this@Popup)
+                // 前へ出すときは窓を付け直す ([raise])。その間も中身 (補助キーの Ctrl など) を保つ。
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@Popup))
                 // ⚠ `Content()` と書くと、この apply の中では ComposeView 自身の Content() になり、
                 // 自分を呼び続けて StackOverflowError で落ちた (1.1.62)。名前を変えて this@Popup で呼ぶ。
                 setContent { Z2TermTheme { this@Popup.PopupContent() } }
@@ -233,21 +253,87 @@ object TabPopups {
         /** 窓の中に触れたら文字を受け取り、外に触れたら下のアプリへ返す。 */
         fun focus(on: Boolean) {
             if (on == focused || (on && small.value)) return
+            if (on) {
+                // フォーカスは 1 枚だけ。前の窓が持ったままだと、Android は手前のそちらへ文字を渡し続ける。
+                windows.values.filter { it !== this }.forEach { it.focus(false) }
+                if (top !== this && windows.values.any { it !== this && it.overlaps(this) }) raisePending = true
+            }
             focused = on
             if (!on) {
                 keyboardPending = false
                 root?.let { ui.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                undock()
             } else lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             update()
+        }
+
+        fun overlaps(other: Popup): Boolean =
+            lp.x < other.lp.x + other.width() && other.lp.x < lp.x + width() &&
+                lp.y < other.lp.y + other.height() && other.lp.y < lp.y + height()
+        private fun width() = root?.width?.takeIf { it > 0 } ?: place.w
+        private fun height() = root?.height?.takeIf { it > 0 } ?: place.h
+
+        /** 窓を付け直して、ほかのポップアップより手前へ出す (Android には並びだけを変える方法が無い)。 */
+        fun raise() {
+            val r = root
+            if (r == null || top === this) { raisePending = false; return }
+            // 付け直すと入力の相手が一度外れる。端末を押していたら、付け直した後でキーボードを出し直す。
+            if (focused && input?.hasWindowFocus() == true) keyboardPending = true
+            runCatching { wm.removeViewImmediate(r); wm.addView(r, lp) }
+            top = this
+            raisePending = false
+        }
+
+        /**
+         * キーボードの出入り (Android 11 以降)。窓に重なった分 ([overlap]) からキーボードの上端を求め、窓の下端
+         * (= 補助キー) をそのすぐ上へ寄せる。重なっていなければ上端が分からないので、いったん窓を画面の下端へ
+         * 寄せて測る。利用者が決めた位置 ([place]) は変えない — 閉じたら戻す。
+         */
+        fun onIme(visible: Boolean, overlap: Int) {
+            if (!visible || !focused || small.value) { if (!visible) dockOff = false; undock(); return }
+            if (android.os.Build.VERSION.SDK_INT < 30 || dockOff) return
+            val r = root ?: return
+            val at = IntArray(2).also { r.getLocationOnScreen(it) }
+            val origin = at[1] - lp.y // 画面の上での lp.y = 0 の位置
+            // 重なっていれば測り直す (キーボードの高さが変わったときも追従する)。
+            if (overlap > 0) { imeTop = at[1] + r.height - overlap; probing = false }
+            else if (imeTop == null) {
+                // 測る結果は、窓を動かした後の知らせで届く。それまでは待つ。
+                if (!probing) {
+                    probing = true
+                    lp.y = (screen(ui).second - origin - r.height).coerceAtLeast(0); update()
+                }
+                return
+            }
+            val edge = imeTop ?: return
+            val y = edge - origin - place.h
+            val (ny, nh) = if (y >= 0) y to place.h else 0 to (edge - origin).coerceAtLeast(dp(app, 140))
+            if (ny == lp.y && nh == lp.height) return
+            lp.y = ny; lp.height = nh
+            update()
+        }
+
+        private fun undock() {
+            if (imeTop == null && !probing) return
+            imeTop = null; probing = false
+            applyPlace(); update()
+        }
+
+        /** キーボードが出ている間に動かしたら、寄せた位置をそのまま利用者の位置にし、閉じるまでは寄せない。 */
+        private fun stopDocking() {
+            if (imeTop == null && !probing) return
+            place.y = lp.y; if (lp.height > 0) place.h = lp.height
+            imeTop = null; probing = false; dockOff = true
         }
 
         fun shrink() { focus(false); small.value = true; place.small = true; root?.clearAreas(); applyPlace(); update() }
         fun expand() { small.value = false; place.small = false; applyPlace(); update() }
 
-        fun moveTo(x: Int, y: Int) { place.x = x; place.y = y; applyPlace(); update() }
+        fun moveTo(x: Int, y: Int) { stopDocking(); place.x = x; place.y = y; applyPlace(); update() }
         fun resizeTo(w: Int, h: Int) {
             val (sw, sh) = screen(ui)
+            stopDocking()
             place.w = w.coerceAtMost(sw - place.x); place.h = h.coerceAtMost(sh - place.y); applyPlace(); update()
         }
 
@@ -294,7 +380,10 @@ object TabPopups {
                                 v.session = session; v.imeEnabled = true; input = v
                                 // 端末のタップ (TerminalInputView が performClick する)。窓がまだフォーカスを
                                 // 得ていなければ、得たところでキーボードを出す ([Root.onWindowFocusChanged])。
-                                v.setOnClickListener { if (v.hasWindowFocus()) v.requestKeyboard() else keyboardPending = true }
+                                // 前へ出す途中 ([raise]) なら、付け直した後で出す。
+                                v.setOnClickListener {
+                                    if (v.hasWindowFocus() && !raisePending) v.requestKeyboard() else keyboardPending = true
+                                }
                             }
                         }, update = { v ->
                             v.ctrlSticky = ctrlState.value
@@ -348,17 +437,32 @@ object TabPopups {
 
             fun clearAreas() { resizeArea = null }
 
+            init {
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                    val visible = insets.isVisible(WindowInsetsCompat.Type.ime())
+                    val overlap = if (android.os.Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+                    // 知らせは窓の配置を終える前に届く。位置と高さが新しくなってから測る。
+                    post { if (isAttachedToWindow) onIme(visible, overlap) }
+                    insets
+                }
+            }
+
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) { focus(false); return true }
                 if (ev.actionMasked == MotionEvent.ACTION_DOWN) focus(true)
-                return super.dispatchTouchEvent(ev)
+                val handled = super.dispatchTouchEvent(ev)
+                // 前へ出すのは指を離してから (触れている最中に窓を付け直すと、その操作が途切れる)。
+                if ((ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) && raisePending)
+                    post { raise() }
+                return handled
             }
 
             override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         downX = ev.rawX; downY = ev.rawY
-                        startX = place.x; startY = place.y; startW = place.w; startH = place.h
+                        // いま映っている位置から (キーボードの上へ寄せている間は [place] と違う)。
+                        startX = lp.x; startY = lp.y; startW = place.w; startH = if (lp.height > 0) lp.height else place.h
                         mode = when {
                             !small.value && resizeArea?.contains(ev.x, ev.y) == true -> 3
                             dragArea?.contains(ev.x, ev.y) == true -> 1
@@ -376,7 +480,17 @@ object TabPopups {
 
             @SuppressLint("ClickableViewAccessibility")
             override fun onTouchEvent(ev: MotionEvent): Boolean {
-                if (mode < 2) return super.onTouchEvent(ev)
+                if (mode == 0) return super.onTouchEvent(ev)
+                // 帯の文字のように押しても何も起きない所から始めると、中の誰も受け取らないので、ここへ直接来る
+                // (横取り [onInterceptTouchEvent] は、中の誰かが受け取った後にしか呼ばれない)。1.1.62 はここで
+                // 手放していて、帯をつかんで動かせなかった。
+                if (mode == 1) {
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_MOVE -> if (abs(ev.rawX - downX) > slop || abs(ev.rawY - downY) > slop) mode = 2
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode = 0
+                    }
+                    if (mode != 2) return true
+                }
                 val dx = (ev.rawX - downX).toInt(); val dy = (ev.rawY - downY).toInt()
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_MOVE -> if (mode == 2) moveTo(startX + dx, startY + dy) else resizeTo(startW + dx, startH + dy)
@@ -396,8 +510,8 @@ object TabPopups {
             override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
                 super.onWindowFocusChanged(hasWindowFocus)
                 if (hasWindowFocus && keyboardPending) { keyboardPending = false; input?.requestKeyboard() }
-                // 窓の外の操作 (通知を開くなど) でフォーカスを失ったら、受け取りもやめる。
-                if (!hasWindowFocus && focused) focus(false)
+                // 窓の外の操作 (通知を開くなど) でフォーカスを失ったら、受け取りもやめる。付け直し中 ([raise]) は除く。
+                if (!hasWindowFocus && focused && isAttachedToWindow && !raisePending) focus(false)
             }
         }
     }

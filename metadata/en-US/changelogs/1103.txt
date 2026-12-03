@@ -1,0 +1,5 @@
+1.1.65
+
+- Tab pop-ups: drag the bar by the tab name to move the window.
+- With several pop-ups, touching one moves typing to it.
+- When the keyboard opens, the window moves right above it so the extra keys sit next to the keyboard.

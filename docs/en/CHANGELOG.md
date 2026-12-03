@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.65 (versionCode 1103)** Three fixes for tab pop-ups. Dragging the top bar by the tab name now moves the window. With two or more pop-ups, touching one now moves typing to it (if they overlap, the touched one comes to the front). When the keyboard opens, the window moves right above it so the extra keys sit next to the keyboard (it goes back when the keyboard closes; Android 11 and later).
+
 **1.1.64 (versionCode 1102)** Fixed a crash when popping up a tab.
 
 **1.1.63 (versionCode 1101)** "Teach z2term to your AI" in Automation › AI adds the agy registration command and, for other AIs, a JSON snippet for the mcpServers of their settings file (for this phone and for a PC).
