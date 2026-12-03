@@ -72,4 +72,9 @@
     <string name="pane_log_record">记录此标签页的日志</string>
     <string name="pane_log_pause">暂停此标签页的日志</string>
     <string name="log_not_created_yet">尚无文件：首次写入内容时才会创建。</string>
+    <string name="tab_popup">弹出窗口</string>
+    <string name="tab_popup_return">返回标签页</string>
+    <string name="tab_popup_minimize">最小化</string>
+    <string name="tab_popup_shown">正在弹出窗口中显示。</string>
+    <string name="tab_popup_need_overlay">弹出窗口需要“显示在其他应用上层”权限。请为 z2term 开启。</string>
 </resources>

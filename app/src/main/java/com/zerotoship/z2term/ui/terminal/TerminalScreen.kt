@@ -817,7 +817,8 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                 Modifier.fillMaxSize().padding(bottom = if (reserveBar) CandidateBarHeight else 0.dp),
             ) {
             Box(Modifier.fillMaxSize()) {
-                if (!com.zerotoship.z2term.workspace.Workspace.projected(active.id)) TerminalRenderer(
+                val poppedOut = com.zerotoship.z2term.workspace.TabPopups.isOut(active.id)
+                if (!com.zerotoship.z2term.workspace.Workspace.projected(active.id) && !poppedOut) TerminalRenderer(
                     session = active,
                     // 内蔵キーボードは composing.text、OS の入力方法からは systemComposing。
                     // ⛔ **出所は `imeEnabled` と同じ条件で選ぶ** (0.8.546・利用者の指摘
@@ -835,7 +836,9 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxSize()
                 )
                 if (com.zerotoship.z2term.workspace.Workspace.projected(active.id)) Text(stringResource(R.string.workspace_projected), Modifier.padding(16.dp))
-                AndroidView(
+                // ポップアップに出している間は、ここには何も映さず案内だけ (1.1.62)。入力の受け口も置かない。
+                if (poppedOut) com.zerotoship.z2term.workspace.PoppedOutNotice(active.id)
+                else AndroidView(
                     factory = { ctx ->
                         TerminalInputView(ctx).also { v ->
                             v.session = active

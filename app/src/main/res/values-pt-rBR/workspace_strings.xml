@@ -72,4 +72,9 @@
     <string name="pane_log_record">Gravar o log desta aba</string>
     <string name="pane_log_pause">Pausar o log desta aba</string>
     <string name="log_not_created_yet">Ainda não há arquivo: ele é criado quando algo é escrito pela primeira vez.</string>
+    <string name="tab_popup">Janela pop-up</string>
+    <string name="tab_popup_return">Voltar para a aba</string>
+    <string name="tab_popup_minimize">Minimizar</string>
+    <string name="tab_popup_shown">Exibido em uma janela pop-up.</string>
+    <string name="tab_popup_need_overlay">A janela pop-up precisa da permissão para sobrepor outros apps. Ative-a para o z2term.</string>
 </resources>

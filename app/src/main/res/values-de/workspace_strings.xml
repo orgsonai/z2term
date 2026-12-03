@@ -72,4 +72,9 @@
     <string name="pane_log_record">Protokoll dieses Tabs aufzeichnen</string>
     <string name="pane_log_pause">Protokoll dieses Tabs pausieren</string>
     <string name="log_not_created_yet">Noch keine Datei: Sie wird beim ersten Schreiben angelegt.</string>
+    <string name="tab_popup">Als Pop-up</string>
+    <string name="tab_popup_return">Zurück in den Tab</string>
+    <string name="tab_popup_minimize">Verkleinern</string>
+    <string name="tab_popup_shown">Wird in einem Pop-up angezeigt.</string>
+    <string name="tab_popup_need_overlay">Für Pop-ups braucht z2term die Berechtigung „Über anderen Apps einblenden“. Bitte erlauben.</string>
 </resources>

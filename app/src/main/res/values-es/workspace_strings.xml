@@ -72,4 +72,9 @@
     <string name="pane_log_record">Grabar el registro de esta pestaña</string>
     <string name="pane_log_pause">Pausar el registro de esta pestaña</string>
     <string name="log_not_created_yet">Aún no hay archivo: se crea cuando se escribe algo por primera vez.</string>
+    <string name="tab_popup">Ventana emergente</string>
+    <string name="tab_popup_return">Volver a la pestaña</string>
+    <string name="tab_popup_minimize">Minimizar</string>
+    <string name="tab_popup_shown">Se muestra en una ventana emergente.</string>
+    <string name="tab_popup_need_overlay">La ventana emergente necesita el permiso para mostrarse sobre otras apps. Actívalo para z2term.</string>
 </resources>

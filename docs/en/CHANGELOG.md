@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.62 (versionCode 1100)** The tab menu gains "Pop up": a terminal tab floats in a small window over other apps and you can type in it. Drag the bar to move it, the bottom-right corner to resize it, — to minimize and ↩ to go back to the tab. Open as many as you like; the extra keys follow your settings.
+
 **1.1.61 (versionCode 1099)** Long-press the macro name on the action macro bars to open z2term's macro list. The bar to choose and run stays; the stop bar pauses the macro first.
 
 **1.1.60 (versionCode 1098)** The action macro editor and the snippet editor now keep Cancel and Save pinned to the bottom of the screen, like the automation rule, connection and server editors (Cancel on the left, Save on the right).

@@ -446,7 +446,7 @@ internal object Workspace {
                         // A tap still only moves focus; a vertical drag on a terminal pane scrolls its
                         // scrollback without taking focus, so the other pane can be read while typing here.
                         Box(Modifier.fillMaxSize()
-                            .then(if (session is TerminalSession && !Workspace.projected(session.id))
+                            .then(if (session is TerminalSession && !Workspace.projected(session.id) && !TabPopups.isOut(session.id))
                                 Modifier.passiveScroll(session) else Modifier)
                             .clickable { SessionManager.setActive(session.id) })
                     }
@@ -555,6 +555,7 @@ internal object Workspace {
 
 @Composable private fun PassiveSession(session: AppSession) {
     if (Workspace.projected(session.id)) Text(stringResource(R.string.workspace_projected), Modifier.padding(16.dp))
+    else if (TabPopups.isOut(session.id)) PoppedOutNotice(session.id)
     else when (session) {
         is TerminalSession -> TerminalRenderer(session, modifier = Modifier.fillMaxSize())
         is GuiSession -> GuiScreen(session, interactive = false, modifier = Modifier.fillMaxSize())

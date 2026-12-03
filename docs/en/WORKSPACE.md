@@ -67,6 +67,18 @@ Keep that tab active on the phone to use its keyboard; for GUI tabs, the phone s
 
 Only one display controls a session's dimensions. Remote VNC keeps the server's real desktop size; local VNC and RDP use their existing resizing support. External presentation closes while the app is in the background and returns with the app. Locked sessions are hidden on both displays.
 
+## Use a terminal tab as a pop-up (1.1.62)
+
+**Long-press a tab and let go without moving**, then choose **Pop up** to float that terminal tab in a small window over other apps. It stays while you use another app with z2term closed, and you can type in it. You can open as many as you like.
+
+- **Move** it by dragging the top bar (the tab name). **Resize** it with the bottom-right corner. Position and size are remembered per tab (while z2term is running).
+- **Type**: tap the terminal in the window to bring up the keyboard. Tap outside the window or press Back to close the keyboard and go back to the app underneath. The extra keys follow the extra-keys settings in ⚙ Settings (whether to show them, and their layout).
+- **— (minimize)** turns it into a slim bar with the tab name only. Tap it to restore it; drag it to move it.
+- **↩ (back to tab)** closes the window and opens z2term on that tab.
+- The original tab stays in the tab bar and shows "Shown in a pop-up window." with "Back to tab". The shell keeps running in the tab; only where it is shown moves (it is never shown in both places at once, because a shell has only one set of columns and rows). "Back to tab" in the same menu also brings it back. Closing the tab closes its window.
+- It needs permission to display over other apps (the same one the edge panel uses); without it, the permission screen opens. Nothing is shown while the app lock is on. GUI tabs cannot pop up.
+- ⚠ Action macros and AI operation cannot press what is under the window. Do not leave the window over a place they need to press.
+
 ## Direct local GUI display (experimental)
 
 Enable **Settings → GUI → Direct local GUI display**, then open a new GUI tab. Running tabs keep their original backend. Existing terminal shells also keep their original backend preference, so open a new terminal after changing this option when launching GUI commands from a terminal.

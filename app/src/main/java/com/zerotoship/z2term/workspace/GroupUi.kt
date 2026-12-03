@@ -105,6 +105,15 @@ internal fun middleEllipsis(name: String, max: Int): String {
 @Composable internal fun TabMenu(session: AppSession, onDone: () -> Unit) {
     MenuItem(R.string.group_rename_tab) { onDone(); GroupUiState.dialog = GroupDialog.RenameTab(session.id) }
     NoWrapMenuItem(session, onDone)
+    PopupMenuItem(session, onDone)
+}
+
+/** 端末タブをほかのアプリの上の小さな窓に出す / 戻す (1.1.62、[TabPopups])。GUI タブには出さない。 */
+@Composable private fun PopupMenuItem(session: AppSession, onDone: () -> Unit) {
+    val terminal = session as? com.zerotoship.z2term.core.TerminalSession ?: return
+    val context = LocalContext.current
+    if (TabPopups.isOut(terminal.id)) MenuItem(R.string.tab_popup_return) { onDone(); TabPopups.close(terminal.id) }
+    else MenuItem(R.string.tab_popup) { onDone(); TabPopups.open(context, terminal) }
 }
 
 /** Temporarily switches line wrapping for this terminal tab. The entry names the state it switches to. */

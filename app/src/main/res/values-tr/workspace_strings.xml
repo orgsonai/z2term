@@ -72,4 +72,9 @@
     <string name="pane_log_record">Bu sekmenin günlüğünü kaydet</string>
     <string name="pane_log_pause">Bu sekmenin günlüğünü duraklat</string>
     <string name="log_not_created_yet">Henüz dosya yok: ilk kez bir şey yazıldığında oluşturulur.</string>
+    <string name="tab_popup">Açılır pencere</string>
+    <string name="tab_popup_return">Sekmeye geri al</string>
+    <string name="tab_popup_minimize">Küçült</string>
+    <string name="tab_popup_shown">Açılır pencerede gösteriliyor.</string>
+    <string name="tab_popup_need_overlay">Açılır pencere için diğer uygulamaların üzerinde gösterme izni gerekir. z2term için açın.</string>
 </resources>
