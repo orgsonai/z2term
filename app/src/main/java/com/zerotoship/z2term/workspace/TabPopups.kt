@@ -191,7 +191,9 @@ object TabPopups {
                 setViewTreeLifecycleOwner(this@Popup)
                 setViewTreeViewModelStoreOwner(this@Popup)
                 setViewTreeSavedStateRegistryOwner(this@Popup)
-                setContent { Z2TermTheme { Content() } }
+                // ⚠ `Content()` と書くと、この apply の中では ComposeView 自身の Content() になり、
+                // 自分を呼び続けて StackOverflowError で落ちた (1.1.62)。名前を変えて this@Popup で呼ぶ。
+                setContent { Z2TermTheme { this@Popup.PopupContent() } }
             }
             // ⚠ Compose は窓の根からオーナーを探すので、根にも載せる (入力メソッドの窓と同じ理由)。
             view.setViewTreeLifecycleOwner(this)
@@ -249,7 +251,7 @@ object TabPopups {
             place.w = w.coerceAtMost(sw - place.x); place.h = h.coerceAtMost(sh - place.y); applyPlace(); update()
         }
 
-        @Composable private fun Content() {
+        @Composable fun PopupContent() {
             val label by session.label.collectAsState()
             if (small.value) {
                 Box(Modifier

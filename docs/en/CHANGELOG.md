@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.64 (versionCode 1102)** Fixed a crash when popping up a tab.
+
 **1.1.63 (versionCode 1101)** "Teach z2term to your AI" in Automation › AI adds the agy registration command and, for other AIs, a JSON snippet for the mcpServers of their settings file (for this phone and for a PC).
 
 **1.1.62 (versionCode 1100)** The tab menu gains "Pop up": a terminal tab floats in a small window over other apps and you can type in it. Drag the bar to move it, the bottom-right corner to resize it, — to minimize and ↩ to go back to the tab. Open as many as you like; the extra keys follow your settings.
