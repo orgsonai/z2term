@@ -54,7 +54,9 @@ import com.zerotoship.z2term.R
 import com.zerotoship.z2term.core.SessionManager
 import com.zerotoship.z2term.core.TerminalSession
 import com.zerotoship.z2term.security.AppLock
+import com.zerotoship.z2term.ui.terminal.ScrollIndicators
 import com.zerotoship.z2term.ui.terminal.TerminalRenderer
+import com.zerotoship.z2term.ui.terminal.TerminalScrollbar
 import com.zerotoship.z2term.ui.terminal.components.SpecialKeyBar
 import com.zerotoship.z2term.ui.terminal.input.AndroidKeyMapper
 import com.zerotoship.z2term.ui.terminal.input.TerminalInputView
@@ -399,6 +401,12 @@ object TabPopups {
                             v.onCtrlConsumed = { ctrlState.value = false }
                             v.onComposingChanged = { systemComposing = it }
                         }, modifier = Modifier.fillMaxSize())
+                        // タブと同じスクロールバーと「最新へ」「コピー」。補助キーが無いと右下の角 (大きさを変える所) に
+                        // かかるので、その分だけ下を空ける。
+                        val keys = settings.specialKeyBar
+                        TerminalScrollbar(session = session, matchRows = emptyList(), onSeek = { session.scrollToAbsRow(it) },
+                            modifier = Modifier.fillMaxSize().padding(bottom = if (keys) 0.dp else 28.dp))
+                        ScrollIndicators(session = session, modifier = Modifier.fillMaxSize())
                     } else Text(stringResource(R.string.lock_prompt_title), Modifier.padding(12.dp), color = ZtsTextSecondary, fontSize = 12.sp)
                 }
                 if (unlocked && settings.specialKeyBar) {

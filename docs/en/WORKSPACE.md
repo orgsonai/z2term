@@ -73,6 +73,7 @@ Only one display controls a session's dimensions. Remote VNC keeps the server's 
 
 - **Move** it by dragging the top bar (the tab name). **Resize** it by dragging any of the four corners (there is no mark; the opposite corner stays put; a corner is taken only once your finger moves, so a plain tap on a button or extra key in a corner still works). Position and size are remembered per tab (while z2term is running).
 - **Type**: tap the terminal in the window to bring up the keyboard. Tap outside the window or press Back to close the keyboard and go back to the app underneath. The extra keys follow the extra-keys settings in ⚙ Settings (whether to show them, and their layout) and sit at the bottom of the window. While the keyboard is open, the window moves right above it so the extra keys and the keyboard sit together; it goes back when the keyboard closes (Android 11 and later; if you move it while the keyboard is open, it stays there).
+- **Scroll** by dragging the terminal or grabbing the scrollbar on the right edge of the window (as in a tab).
 - **With several open**: only the window you touched last receives typing. If they overlap, the touched one comes to the front.
 - **— (minimize)** turns it into a slim bar with the tab name only. Tap it to restore it; drag it to move it.
 - **↩ (back to tab)** closes the window and opens z2term on that tab.

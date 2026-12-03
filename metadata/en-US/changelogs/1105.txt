@@ -1,0 +1,3 @@
+1.1.67
+
+- Tab pop-ups: the scrollbar stayed in the original tab; it now appears in the window.

@@ -856,14 +856,18 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                TerminalScrollbar(
-                    session = active,
-                    // 検索中だけ地図になる。検索していないときは今までどおり何も足さない。
-                    matchRows = if (searchOpen) searchMatches.map { it.absRow } else emptyList(),
-                    onSeek = { absRow -> active.scrollToAbsRow(absRow) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                ScrollIndicators(session = active, modifier = Modifier.fillMaxSize())
+                // ポップアップに出している間は、スクロールバーも窓の方に出す (1.1.67・利用者の指摘
+                // 「スクロールバーが分離されている」)。ここに残すと、映っていない端末のバーだけが浮く。
+                if (!poppedOut) {
+                    TerminalScrollbar(
+                        session = active,
+                        // 検索中だけ地図になる。検索していないときは今までどおり何も足さない。
+                        matchRows = if (searchOpen) searchMatches.map { it.absRow } else emptyList(),
+                        onSeek = { absRow -> active.scrollToAbsRow(absRow) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    ScrollIndicators(session = active, modifier = Modifier.fillMaxSize())
+                }
                 // つまずきの言い換え: 端末の**下端**に 1 行だけ。上端の帯 (検索・貼り付け・明るさ) とは
                 // 別の場所に置き、出力の邪魔をしない。タップで消える。
                 hint?.let { h ->
@@ -4522,7 +4526,7 @@ private fun NextWordPill(word: String, onPick: (String) -> Unit) {
  * バッファは StateFlow でないため [TerminalSession.redrawTick] と scrollOffset の変化で再評価する。
  */
 @Composable
-private fun TerminalScrollbar(
+internal fun TerminalScrollbar(
     session: TerminalSession,
     matchRows: List<Int>,
     onSeek: (Int) -> Unit,
@@ -4675,7 +4679,7 @@ private fun TerminalScrollbar(
  * 選択コピー / 最新位置へ戻るボタンなどのフローティング表示。
  */
 @Composable
-private fun ScrollIndicators(
+internal fun ScrollIndicators(
     session: TerminalSession,
     modifier: Modifier = Modifier
 ) {
