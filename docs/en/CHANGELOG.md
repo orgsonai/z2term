@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.74 (versionCode 1112)** From a shell reached over ssh, `z2-disk` (and `z2-vm --target-usb`, which uses it) ended with "permission was not given" even when the USB drive was allowed. This is fixed. It already worked in z2term's tabs.
+
 **1.1.73 (versionCode 1111)** When tab pop-ups overlap, the one you touch comes to the front and the keyboard stays open (1.1.72 raised a window only from its top bar, and the keyboard closed and reopened when it did).
 
 **1.1.72 (versionCode 1110)** With two or more tab pop-ups open, touching another window closed and reopened the keyboard every time. Touching a terminal now moves typing there and keeps the keyboard open. An overlapped window comes to the front only when you touch its top bar (the keyboard closes and reopens when it does).

@@ -103,6 +103,19 @@ static int scsi(const uint8_t *cb, int cblen, void *data, uint32_t len, int in, 
 // Z2USB_SOCKET のアプリ内の受付に "OPEN <path>\n" を送り、SCM_RIGHTS で usbfs の fd を受け取る (libz2usb.so と同じ手順)
 static int usb_open_broker(const char *path) {
     const char *name = getenv("Z2USB_SOCKET");
+    // SSH のログインシェルには環境変数が届かないので、アプリが書いておいた名前を読む (1.1.74)。
+    // 1.1.73 までは ssh から使うと USB を開けず、許可済みなのに「許可されませんでした」で終わった。
+    static char from_file[128];
+    if (!name || !*name) {
+        FILE *f = fopen("/root/.z2term/usb-socket", "re");
+        if (f) {
+            if (fgets(from_file, sizeof from_file, f)) {
+                from_file[strcspn(from_file, "\r\n")] = 0;
+                if (*from_file) name = from_file;
+            }
+            fclose(f);
+        }
+    }
     if (!name || !*name) return open(path, O_RDWR | O_CLOEXEC);  // アプリの外 (普通の Linux) ではそのまま開く
     int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (s < 0) return -1;

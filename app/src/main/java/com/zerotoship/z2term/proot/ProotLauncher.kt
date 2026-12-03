@@ -339,6 +339,23 @@ class ProotLauncher(private val context: Context) {
 
     private val z2diskGuestPath = "/usr/local/bin/z2disk"
 
+    /**
+     * USB の窓口 ([UsbFdBroker]) の名前を共有ホームの `.z2term/usb-socket` (ゲストでは `/root/.z2term/usb-socket`)
+     * にも書く。z2disk は `Z2USB_SOCKET` が無いときにここを読む。⚠ SSH のログインシェルには環境変数が
+     * 届かない (dropbear が子へ渡さない) ので、1.1.73 までは ssh から `z2-disk` を使うと USB を開けず、
+     * 許可済みなのに「許可されませんでした」で終わった。
+     */
+    private fun ensureUsbSocketName() {
+        runCatching {
+            val f = File(sharedHomeDir, ".z2term/usb-socket")
+            val name = com.zerotoship.z2term.usb.UsbFdBroker.socketName()
+            if (!f.isFile || f.readText().trim() != name) {
+                f.parentFile?.mkdirs()
+                f.writeText(name + "\n")
+            }
+        }.onFailure { Log.w(TAG, "cannot write usb-socket", it) }
+    }
+
     /** z2disk を rootfs 内 [z2diskGuestPath] へ配置する。未同梱なら何もしない (`z2-disk` だけが使えない)。 */
     private fun ensureDiskTool(rootfs: File) {
         val src = z2diskBin
@@ -494,6 +511,7 @@ class ProotLauncher(private val context: Context) {
         ensureUsbShim(rootfs)
         ensureAttachClient(rootfs)
         ensureDiskTool(rootfs)
+        ensureUsbSocketName()
         // 再起動後もコマンド履歴を辿れるよう、shell rc に履歴設定を流し込む。
         ensureShellHistoryConfig(rootfs)
         // マクロ置き場を PATH に入れる設定を rootfs 側にも置く (env だけでは足りない経路がある)。
