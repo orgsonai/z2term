@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,7 @@ import com.zerotoship.z2term.ui.terminal.input.AndroidKeyMapper
 import com.zerotoship.z2term.ui.terminal.input.TerminalInputView
 import com.zerotoship.z2term.ui.terminal.keyboard.ComposingState
 import com.zerotoship.z2term.ui.theme.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
@@ -258,14 +261,28 @@ object TabPopups {
         /** このタッチが終わったら前へ出す (重なっている別のポップアップより手前へ)。 */
         private var raisePending = false
 
+        /**
+         * この窓だけの Recomposer。⚠ Compose が窓ごとに自分で作るもの (window recomposer) は、根の View が窓から
+         * 外れた時点で止まり、付け直しても動き出さない。前へ出す ([raise]) と窓を外して付け直すので、1.1.62〜1.1.70 は
+         * 2 枚目以降のポップアップに触れると中身の更新・ボタン (↩)・スクロールが止まった (打った文字は、次に別の窓に
+         * 触れて作り直されたときにまとめて映った)。こちらで持ち、窓を閉じる ([hide]) まで止めない。
+         */
+        private var recomposer: Recomposer? = null
+        private var recomposeJob: Job? = null
+
         fun show() {
             saved.performRestore(null)
             registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            val clock = AndroidUiDispatcher.CurrentThread
+            val rc = Recomposer(clock)
+            recomposer = rc
+            recomposeJob = CoroutineScope(clock).launch { rc.runRecomposeAndApplyChanges() }
             val view = Root(ui)
             val content = ComposeView(ui).apply {
                 setViewTreeLifecycleOwner(this@Popup)
                 setViewTreeViewModelStoreOwner(this@Popup)
                 setViewTreeSavedStateRegistryOwner(this@Popup)
+                setParentCompositionContext(rc)
                 // 前へ出すときは窓を付け直す ([raise])。その間も中身 (補助キーの Ctrl など) を保つ。
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@Popup))
                 // ⚠ `Content()` と書くと、この apply の中では ComposeView 自身の Content() になり、
@@ -286,6 +303,8 @@ object TabPopups {
             focus(false)
             root?.let { runCatching { wm.removeViewImmediate(it) } }
             compose?.disposeComposition()
+            recomposer?.cancel(); recomposeJob?.cancel()
+            recomposer = null; recomposeJob = null
             root = null; compose = null; inputs.clear()
             if (registry.currentState.isAtLeast(Lifecycle.State.CREATED)) registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
             store.clear()

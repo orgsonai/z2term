@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.71 (versionCode 1109)** With two or more tab pop-ups open, a window brought to the front by touching it stopped updating: typed text did not show (it appeared only when another window was touched), ↩ did not return it to its tab and it could not be scrolled. This is fixed.
+
 **1.1.70 (versionCode 1108)** With two or more tab pop-ups open, touching another, overlapping one only re-added the window and never brought up the keyboard, so you could not type in it. This is fixed. The window also no longer moves when the keyboard opens or closes (1.1.65–1.1.69 moved it right above the keyboard, so it jumped every time); if the keyboard covers it, drag the top bar.
 
 **1.1.69 (versionCode 1107)** The corners you drag to resize a tab pop-up are easier to hit (28dp → 48dp). The special key bar now has ⇧ (Shift) by default, right of CTRL. It adds Shift to the bar's own arrows, TAB, F1–F12 and so on (⇧ then TAB sends Shift+Tab); it does not affect text typed on the OS keyboard. If you saved your own bar layout, "Restore duplicated defaults" in the editor, then Save, adds it.
