@@ -1,0 +1,4 @@
+1.1.70
+
+- With several pop-ups open, touching another one now lets you type in it.
+- Pop-up windows no longer move when the keyboard opens or closes.
