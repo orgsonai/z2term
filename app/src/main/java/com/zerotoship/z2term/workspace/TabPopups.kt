@@ -87,8 +87,8 @@ import kotlin.math.abs
  * - 文字入力: 窓は普段フォーカスを取らない (下のアプリを押せる)。窓の中に触れたら取り、端末を押すと
  *   OS のキーボードを出す。窓の外に触れる・戻るキーで手放す (キーボードも閉じる)。フォーカスを持つのは
  *   いつも 1 枚だけ — 別のポップアップに触れたら、それまでの窓は手放す (1.1.65)。そのときキーボードは閉じず、
- *   打つ先だけ移す (1.1.72)。前へ出すのは上の帯に触れたときだけ (1.1.72・利用者の選択) — 前へ出すには窓を
- *   付け直すしかなく、その瞬間に Android がキーボードを閉じるので、端末に触れるたびに出し直しになっていた。
+ *   打つ先だけ移す (1.1.72)。重なっていれば触れた方を前へ出す — 並びだけを変える方法が無いので窓を付け直す。
+ *   フォーカスを持った窓を外すと Android がキーボードを閉じるので、フォーカスは付け直した後で取る (1.1.73)。
  * - 補助キーはタブと同じ設定 (`specialKeyBar` と配列) に従い、窓の下端に付く。
  * - キーボードが出ても窓は動かさない (1.1.70・利用者の指定)。1.1.65〜1.1.69 はキーボードのすぐ上へ寄せていたが、
  *   出し入れのたびに窓が瞬間移動した (重なっていないときは下端へ測りに行くので 2 回跳んだ)。隠れたら利用者が動かす。
@@ -368,7 +368,8 @@ object TabPopups {
         fun raise() {
             val r = root
             if (r == null || top === this) { raisePending = false; return }
-            // 付け直すと入力の相手が一度外れる。端末を押していたら、付け直した後でキーボードを出し直す。
+            // ふつうはフォーカスを持たないまま付け直す ([Root.dispatchTouchEvent])。持っていたら (新しく開いた窓の
+            // 下にあった等) 入力の相手が一度外れるので、端末を押していたら付け直した後でキーボードを出し直す。
             if (focused && input?.hasWindowFocus() == true) keyboardPending = true
             runCatching { wm.removeViewImmediate(r); wm.addView(r, lp) }
             top = this
@@ -490,7 +491,7 @@ object TabPopups {
                             v.session = session; v.imeEnabled = true; inputs[session.id] = v
                             // 端末のタップ (TerminalInputView が performClick する)。この枠を打つ先にして、窓がまだ
                             // フォーカスを得ていなければ、得たところでキーボードを出す ([Root.onWindowFocusChanged])。
-                            // 前へ出す途中 ([raise]) なら、付け直した後で出す。
+                            // 前へ出す途中 ([raise]) なら、付け直してフォーカスを取った後で出す。
                             v.setOnClickListener {
                                 activeId.value = session.id
                                 if (v.hasWindowFocus() && !raisePending) v.requestKeyboard() else keyboardPending = true
@@ -548,15 +549,18 @@ object TabPopups {
                     return true
                 }
                 if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                    focus(true)
-                    // 前へ出すのは上の帯に触れたときだけ (付け直すとキーボードが閉じられるため。1.1.72)。
-                    if (dragArea?.contains(ev.x, ev.y) == true && TabPopups.top !== this@Popup &&
-                        windows.values.any { it !== this@Popup && it.overlaps(this@Popup) }) raisePending = true
+                    // 重なっていて手前でなければ前へ出す。⚠ フォーカスは付け直した後で取る (1.1.73)。フォーカスを
+                    // 持った窓を外すと、Android はキーボードを閉じる (1.1.65〜1.1.71 は触れるたびに閉じて出し直しに
+                    // なり、1.1.72 は帯に触れたときだけ前へ出すことで避けていた)。フォーカスを持たないまま付け直し、
+                    // その後で前の窓から引き取れば、キーボードを持つ窓は一度も外れない。
+                    raisePending = TabPopups.top !== this@Popup &&
+                        windows.values.any { it !== this@Popup && it.overlaps(this@Popup) }
+                    if (!raisePending) focus(true)
                 }
                 val handled = super.dispatchTouchEvent(ev)
                 // 前へ出すのは指を離してから (触れている最中に窓を付け直すと、その操作が途切れる)。
                 if ((ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) && raisePending)
-                    post { raise() }
+                    post { raise(); if (root != null) focus(true) }
                 return handled
             }
 

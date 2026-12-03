@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.73 (versionCode 1111)** When tab pop-ups overlap, the one you touch comes to the front and the keyboard stays open (1.1.72 raised a window only from its top bar, and the keyboard closed and reopened when it did).
+
 **1.1.72 (versionCode 1110)** With two or more tab pop-ups open, touching another window closed and reopened the keyboard every time. Touching a terminal now moves typing there and keeps the keyboard open. An overlapped window comes to the front only when you touch its top bar (the keyboard closes and reopens when it does).
 
 **1.1.71 (versionCode 1109)** With two or more tab pop-ups open, a window brought to the front by touching it stopped updating: typed text did not show (it appeared only when another window was touched), ↩ did not return it to its tab and it could not be scrolled. This is fixed.
