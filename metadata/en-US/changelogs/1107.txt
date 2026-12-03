@@ -1,0 +1,4 @@
+1.1.69
+
+- The resize corners of tab pop-ups are easier to grab.
+- The special key bar has ⇧ (Shift); if you saved your own layout, use "Restore duplicated defaults" and Save.

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.69 (versionCode 1107)** The corners you drag to resize a tab pop-up are easier to hit (28dp → 48dp). The special key bar now has ⇧ (Shift) by default, right of CTRL. It adds Shift to the bar's own arrows, TAB, F1–F12 and so on (⇧ then TAB sends Shift+Tab); it does not affect text typed on the OS keyboard. If you saved your own bar layout, "Restore duplicated defaults" in the editor, then Save, adds it.
+
 **1.1.68 (versionCode 1106)** A group can be popped up as a group: long-press the group in the tab bar, let go without moving and choose "Pop up". The panes keep the group's split and ratios, you can drag the dividers to change them, and you type in the pane you touched.
 
 **1.1.67 (versionCode 1105)** While a tab was popped up, its scrollbar stayed in the original tab and did not appear in the window. The scrollbar and the "latest" and "copy" buttons now appear in the window.

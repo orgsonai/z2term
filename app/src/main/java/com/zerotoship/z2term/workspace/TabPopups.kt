@@ -102,6 +102,8 @@ object TabPopups {
     /** いちばん手前のポップアップ (最後に出した・前へ出した窓)。 */
     private var top: Popup? = null
     private const val GROUP_KEY = "group:"
+    /** 大きさを変える角の、つかめる範囲の一辺 (dp)。1.1.66〜1.1.68 は 28dp で、指で狙うには狭かった (1.1.69)。 */
+    private const val CORNER_DP = 48
 
     /** そのタブがいまポップアップに出ているか (1 枚でも、グループごとでも)。Compose から読むと変化に追従する。 */
     fun isOut(id: String): Boolean =
@@ -483,7 +485,7 @@ object TabPopups {
 
         /**
          * 端末 1 枚ぶん。グループのときは上にタブ名の細い見出しを付け、打つ先を緑の枠で示す。触れた枠が打つ先になる。
-         * [keys] が無いと右下の角 (大きさを変える所) にスクロールバーがかかるので、その分だけ下を空ける。
+         * [keys] が無いと右下の角 (大きさを変える所) にスクロールバーがかかるので、その分だけ下を空ける ([CORNER_DP])。
          */
         @Composable private fun Pane(session: TerminalSession, active: Boolean, ctrlState: MutableState<Boolean>,
                                      keys: Boolean, titled: Boolean) {
@@ -520,7 +522,7 @@ object TabPopups {
                         modifier = Modifier.fillMaxSize())
                     // タブと同じスクロールバーと「最新へ」「コピー」。
                     TerminalScrollbar(session = session, matchRows = emptyList(), onSeek = { session.scrollToAbsRow(it) },
-                        modifier = Modifier.fillMaxSize().padding(bottom = if (keys) 0.dp else 28.dp))
+                        modifier = Modifier.fillMaxSize().padding(bottom = if (keys) 0.dp else CORNER_DP.dp))
                     ScrollIndicators(session = session, modifier = Modifier.fillMaxSize())
                 }
             }
@@ -542,7 +544,7 @@ object TabPopups {
         private inner class Root(context: Context) : FrameLayout(context) {
             var dragArea: RectF? = null
             private val slop = ViewConfiguration.get(context).scaledTouchSlop
-            private val cornerSize = dp(app, 28)
+            private val cornerSize = dp(app, CORNER_DP)
             private var mode = 0 // 0 なし, 1 動かす候補, 2 動かす, 3 大きさ, 4 大きさの候補
             private var corner = 0 // つかんだ角: 1 = 左, 2 = 上 (足し合わせ)
             private var downX = 0f; private var downY = 0f

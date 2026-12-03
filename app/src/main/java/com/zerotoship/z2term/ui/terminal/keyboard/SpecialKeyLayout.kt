@@ -17,6 +17,9 @@ fun specialKeyLayout(name: String = "ESC / TAB / CTRL"): KeyLayout {
         KeyDef.named("ESC", NamedKey.ESC),
         KeyDef.named("TAB", NamedKey.TAB),
         KeyDef.modifier("CTRL", ModKey.CTRL),
+        // ⇧ (1.1.69・利用者の要望)。補助キーの矢印・TAB・F1〜F12 などに Shift を付ける (Shift+Tab = `ESC [ Z`)。
+        // OS のキーボードで打つ文字には効かない (OS のキーボードの ⇧ を使う)。
+        KeyDef.modifier("⇧", ModKey.SHIFT),
         KeyDef.named("←", NamedKey.LEFT),
         KeyDef.named("↓", NamedKey.DOWN),
         KeyDef.named("↑", NamedKey.UP),

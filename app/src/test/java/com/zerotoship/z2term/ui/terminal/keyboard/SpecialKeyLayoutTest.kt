@@ -9,14 +9,15 @@ class SpecialKeyLayoutTest {
     @Test fun defaultBarKeepsExistingKeysAndControlShortcuts() {
         val layout = specialKeyLayout()
         assertTrue(layout.validate().isEmpty())
-        assertEquals(listOf("ESC", "TAB", "CTRL", "←", "↓", "↑", "→", "⏎", "^C", "^D", "^L") +
+        assertEquals(listOf("ESC", "TAB", "CTRL", "⇧", "←", "↓", "↑", "→", "⏎", "^C", "^D", "^L") +
             (1..12).map { "F$it" },
             layout.allKeys().map { it.label })
         assertEquals(listOf(KeyAction.Chord(setOf(ModKey.CTRL), text = "c")),
-            layout.allKeys()[8].actionsFor(KeyGesture.TAP))
-        assertTrue(layout.allKeys()[7].repeatable)
+            layout.allKeys()[9].actionsFor(KeyGesture.TAP))
+        assertEquals(listOf(KeyAction.Modifier(ModKey.SHIFT)), layout.allKeys()[3].actionsFor(KeyGesture.TAP))
+        assertTrue(layout.allKeys()[8].repeatable)
         // 補助キーバーの ⏎ は左はらいで 🎤 にしない (1.0.83)。
-        assertEquals(setOf(KeyGesture.TAP), layout.allKeys()[7].bindings.keys)
+        assertEquals(setOf(KeyGesture.TAP), layout.allKeys()[8].bindings.keys)
         assertEquals(listOf(KeyAction.Named(NamedKey.F12)), layout.allKeys().last().actionsFor(KeyGesture.TAP))
     }
 
