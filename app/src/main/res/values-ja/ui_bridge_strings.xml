@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">このスマホの中で AI を使う</string>
     <string name="ui_bridge_mcp_pc">PC の AI から使う（常駐サーバーで sshd を動かしておく）</string>
     <string name="ui_bridge_mcp_no_ip">スマホの IP が分かると表示します（Wi-Fi に接続してください）</string>
+    <string name="ui_bridge_mcp_other">ほかの AI: 設定ファイルの mcpServers に書きます</string>
     <string name="ui_bridge_mcp_last">最後に AI が繋いだ: %1$s</string>
     <string name="ui_bridge_mcp_never">まだ AI は繋いでいません</string>
     <string name="ui_bridge_serial_title">AI とシリアル</string>

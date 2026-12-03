@@ -57,6 +57,7 @@
     <string name="ui_bridge_mcp_here">Usa un\'IA su questo telefono</string>
     <string name="ui_bridge_mcp_pc">Usa un\'IA su un PC (tieni sshd attivo come server residente)</string>
     <string name="ui_bridge_mcp_no_ip">Mostrato quando il telefono ha un indirizzo IP (connettiti al Wi-Fi)</string>
+    <string name="ui_bridge_mcp_other">Altre IA: inseriscilo in mcpServers del loro file di impostazioni</string>
     <string name="ui_bridge_mcp_last">Ultima connessione di un\'IA: %1$s</string>
     <string name="ui_bridge_mcp_never">Nessuna IA si è ancora connessa</string>
     <string name="ui_bridge_serial_title">IA e seriale</string>

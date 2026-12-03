@@ -1,0 +1,3 @@
+1.1.63
+
+- Teach z2term to your AI: adds the agy command and a JSON snippet for other AIs.

@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">在這支手機上使用 AI</string>
     <string name="ui_bridge_mcp_pc">從電腦上的 AI 使用（讓 sshd 作為常駐伺服器執行）</string>
     <string name="ui_bridge_mcp_no_ip">手機有 IP 位址時顯示（請連線 Wi-Fi）</string>
+    <string name="ui_bridge_mcp_other">其他 AI：寫入其設定檔的 mcpServers</string>
     <string name="ui_bridge_mcp_last">AI 上次連線：%1$s</string>
     <string name="ui_bridge_mcp_never">還沒有 AI 連線過</string>
     <string name="ui_bridge_serial_title">AI 與序列埠</string>

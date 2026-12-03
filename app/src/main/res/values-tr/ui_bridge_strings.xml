@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">Bu telefonda yapay zekâ kullan</string>
     <string name="ui_bridge_mcp_pc">Bir PC\'deki yapay zekâdan kullan (sshd\'yi kalıcı sunucu olarak çalıştırın)</string>
     <string name="ui_bridge_mcp_no_ip">Telefonun IP adresi olduğunda gösterilir (Wi-Fi\'ye bağlanın)</string>
+    <string name="ui_bridge_mcp_other">Diğer yapay zekâlar: ayar dosyalarındaki mcpServers içine yazın</string>
     <string name="ui_bridge_mcp_last">Son yapay zekâ bağlantısı: %1$s</string>
     <string name="ui_bridge_mcp_never">Henüz bağlanan yapay zekâ yok</string>
     <string name="ui_bridge_serial_title">YZ ve seri bağlantı</string>

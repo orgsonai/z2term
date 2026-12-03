@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">이 휴대폰에서 AI 사용</string>
     <string name="ui_bridge_mcp_pc">PC의 AI에서 사용 (상주 서버로 sshd를 실행해 두기)</string>
     <string name="ui_bridge_mcp_no_ip">휴대폰 IP를 알면 표시합니다 (Wi-Fi에 연결하세요)</string>
+    <string name="ui_bridge_mcp_other">다른 AI: 설정 파일의 mcpServers에 적습니다</string>
     <string name="ui_bridge_mcp_last">마지막 AI 연결: %1$s</string>
     <string name="ui_bridge_mcp_never">아직 연결한 AI가 없습니다</string>
     <string name="ui_bridge_serial_title">AI와 시리얼</string>

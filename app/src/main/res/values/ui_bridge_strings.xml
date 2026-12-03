@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">Use an AI on this phone</string>
     <string name="ui_bridge_mcp_pc">Use an AI on a PC (keep sshd running as a resident server)</string>
     <string name="ui_bridge_mcp_no_ip">Shown when the phone has an IP address (connect to Wi-Fi)</string>
+    <string name="ui_bridge_mcp_other">Other AIs: put this in the mcpServers of their settings file</string>
     <string name="ui_bridge_mcp_last">Last AI connection: %1$s</string>
     <string name="ui_bridge_mcp_never">No AI has connected yet</string>
     <string name="ui_bridge_serial_title">AI and serial</string>

@@ -57,6 +57,7 @@
     <string name="ui_bridge_mcp_here">KI auf diesem Telefon nutzen</string>
     <string name="ui_bridge_mcp_pc">KI auf einem PC nutzen (sshd als residenten Server laufen lassen)</string>
     <string name="ui_bridge_mcp_no_ip">Wird angezeigt, sobald das Telefon eine IP-Adresse hat (mit WLAN verbinden)</string>
+    <string name="ui_bridge_mcp_other">Andere KIs: in mcpServers ihrer Einstellungsdatei eintragen</string>
     <string name="ui_bridge_mcp_last">Letzte KI-Verbindung: %1$s</string>
     <string name="ui_bridge_mcp_never">Noch keine KI verbunden</string>
     <string name="ui_bridge_serial_title">KI und serielle Verbindung</string>

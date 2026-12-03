@@ -58,6 +58,7 @@
     <string name="ui_bridge_mcp_here">Использовать ИИ на этом телефоне</string>
     <string name="ui_bridge_mcp_pc">Использовать ИИ на ПК (держите sshd запущенным как постоянный сервер)</string>
     <string name="ui_bridge_mcp_no_ip">Показывается, когда у телефона есть IP-адрес (подключитесь к Wi-Fi)</string>
+    <string name="ui_bridge_mcp_other">Другие ИИ: добавьте в mcpServers их файла настроек</string>
     <string name="ui_bridge_mcp_last">Последнее подключение ИИ: %1$s</string>
     <string name="ui_bridge_mcp_never">ИИ ещё не подключался</string>
     <string name="ui_bridge_serial_title">ИИ и последовательный порт</string>

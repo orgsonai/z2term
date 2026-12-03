@@ -57,6 +57,7 @@
     <string name="ui_bridge_mcp_here">Gunakan AI di ponsel ini</string>
     <string name="ui_bridge_mcp_pc">Gunakan AI di PC (jalankan sshd sebagai server residen)</string>
     <string name="ui_bridge_mcp_no_ip">Ditampilkan saat ponsel punya alamat IP (sambungkan ke Wi-Fi)</string>
+    <string name="ui_bridge_mcp_other">AI lain: tulis ini di mcpServers pada berkas pengaturannya</string>
     <string name="ui_bridge_mcp_last">Koneksi AI terakhir: %1$s</string>
     <string name="ui_bridge_mcp_never">Belum ada AI yang terhubung</string>
     <string name="ui_bridge_serial_title">AI dan serial</string>

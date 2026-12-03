@@ -57,6 +57,7 @@
     <string name="ui_bridge_mcp_here">Utiliser une IA sur ce téléphone</string>
     <string name="ui_bridge_mcp_pc">Utiliser une IA sur un PC (gardez sshd en serveur résident)</string>
     <string name="ui_bridge_mcp_no_ip">Affiché quand le téléphone a une adresse IP (connectez-vous au Wi-Fi)</string>
+    <string name="ui_bridge_mcp_other">Autres IA : à mettre dans mcpServers de leur fichier de réglages</string>
     <string name="ui_bridge_mcp_last">Dernière connexion d\'IA : %1$s</string>
     <string name="ui_bridge_mcp_never">Aucune IA ne s\'est encore connectée</string>
     <string name="ui_bridge_serial_title">IA et série</string>

@@ -264,12 +264,19 @@ private fun McpRegisterBlock(lastConnect: Long) {
     // -s user: 何も付けないと「今いるフォルダ専用」の登録になり、別のフォルダで起動した AI からは見えない。
     CopyCommand("claude mcp add -s user z2term -- z2-ui mcp")
     CopyCommand("codex mcp add z2term -- z2-ui mcp")
+    CopyCommand("agy mcp add z2term z2-ui mcp")
+    // ほかの AI (1.1.62): 設定ファイルの mcpServers に書く形。多くの MCP 対応の AI がこの形を読む。
+    GenericMcpJson("z2-ui", listOf("mcp"))
     SectionTitle(stringResource(R.string.ui_bridge_mcp_pc))
     val pc = pcCommand
     // ⚠ ssh でコマンドだけを打つと PATH に /usr/local/bin が入らないので、z2-ui はフルパスで書く。
     if (pc != null) {
         CopyCommand("claude mcp add -s user z2term -- $pc /usr/local/bin/z2-ui mcp")
         CopyCommand("codex mcp add z2term -- $pc /usr/local/bin/z2-ui mcp")
+        // ⚠ agy は名前より後ろの「-」で始まる語 (-p) を自分の旗と読むので、-- で区切る。
+        CopyCommand("agy mcp add z2term -- $pc /usr/local/bin/z2-ui mcp")
+        val words = pc.split(' ').filter { it.isNotEmpty() }
+        GenericMcpJson(words.first(), words.drop(1) + listOf("/usr/local/bin/z2-ui", "mcp"))
     } else Text(stringResource(R.string.ui_bridge_mcp_no_ip), color = ZtsTextSecondary, fontSize = 11.sp,
         fontFamily = FontFamily.Monospace)
     Text(
@@ -279,6 +286,16 @@ private fun McpRegisterBlock(lastConnect: Long) {
         color = if (lastConnect > 0L) ZtsGreen else ZtsTextSecondary, fontSize = 11.sp,
         fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
     )
+}
+
+/** ほかの AI 向け: 設定ファイルの `mcpServers` に書く JSON (1.1.62)。押すとコピー。 */
+@Composable
+private fun GenericMcpJson(command: String, args: List<String>) {
+    Text(stringResource(R.string.ui_bridge_mcp_other), color = ZtsTextSecondary, fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 2.dp))
+    val json = org.json.JSONObject().put("mcpServers", org.json.JSONObject().put("z2term",
+        org.json.JSONObject().put("command", command).put("args", org.json.JSONArray(args)))).toString()
+    CopyCommand(json.replace("\\/", "/"))
 }
 
 /** 押すとコピーするコマンド 1 行。Android は前面のアプリしかクリップボードを触れないので、ここ (押した時) で写す。 */
