@@ -25,8 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
@@ -77,7 +75,7 @@ import kotlin.math.abs
  *   シェルはタブのまま動き続け、表示の場所だけが移る。元のタブは一覧に残り、中には「ポップアップで表示中」と
  *   「タブに戻す」だけを出す ([PoppedOutNotice])。⚠ 両方に映さない — 端末の行数・桁数はシェルに 1 組しか
  *   無いので、大きさの違う 2 か所に映すと片方が崩れる ([TerminalRenderer] が自分の大きさで resize する)。
- * - 上の帯: タブ名・— (小さくする)・↩ (タブに戻す)。帯をつかんで動かし、右下の角で大きさを変える。
+ * - 上の帯: タブ名・— (小さくする)・↩ (タブに戻す)。帯をつかんで動かし、四隅のどれかをつかんで大きさを変える。
  *   小さくするとタブ名だけの細い帯になり、押すと元の大きさに戻る。
  * - 文字入力: 窓は普段フォーカスを取らない (下のアプリを押せる)。窓の中に触れたら取り、端末を押すと
  *   OS のキーボードを出す。窓の外に触れる・戻るキーで手放す (キーボードも閉じる)。フォーカスを持つのは
@@ -327,14 +325,25 @@ object TabPopups {
             imeTop = null; probing = false; dockOff = true
         }
 
-        fun shrink() { focus(false); small.value = true; place.small = true; root?.clearAreas(); applyPlace(); update() }
+        fun shrink() { focus(false); small.value = true; place.small = true; applyPlace(); update() }
         fun expand() { small.value = false; place.small = false; applyPlace(); update() }
 
         fun moveTo(x: Int, y: Int) { stopDocking(); place.x = x; place.y = y; applyPlace(); update() }
-        fun resizeTo(w: Int, h: Int) {
-            val (sw, sh) = screen(ui)
+        /**
+         * 四隅のどれかをつかんで大きさを変える (1.1.66)。つかんだ角の向かいの角は動かさない。[left] / [upper] は
+         * つかんだ角が左 / 上か。s* はつかんだ時点の位置と大きさ、d* は指の動いた量。
+         */
+        fun resizeFromCorner(left: Boolean, upper: Boolean, sx: Int, sy: Int, sw: Int, sh: Int, dx: Int, dy: Int) {
             stopDocking()
-            place.w = w.coerceAtMost(sw - place.x); place.h = h.coerceAtMost(sh - place.y); applyPlace(); update()
+            val (scrW, scrH) = screen(ui)
+            val minW = dp(app, 200); val minH = dp(app, 140)
+            val right = sx + sw; val bottom = sy + sh
+            val w = (if (left) sw - dx else sw + dx).coerceAtMost(if (left) right else scrW - sx).coerceAtLeast(minW)
+            val h = (if (upper) sh - dy else sh + dy).coerceAtMost(if (upper) bottom else scrH - sy).coerceAtLeast(minH)
+            place.w = w; place.h = h
+            place.x = if (left) right - w else sx
+            place.y = if (upper) bottom - h else sy
+            applyPlace(); update()
         }
 
         @Composable fun PopupContent() {
@@ -391,15 +400,6 @@ object TabPopups {
                             v.onComposingChanged = { systemComposing = it }
                         }, modifier = Modifier.fillMaxSize())
                     } else Text(stringResource(R.string.lock_prompt_title), Modifier.padding(12.dp), color = ZtsTextSecondary, fontSize = 12.sp)
-                    // 右下の角: つかんで大きさを変える (斜めの 2 本線)。
-                    val line = ZtsTextSecondary
-                    Box(Modifier.align(Alignment.BottomEnd).size(24.dp)
-                        .onGloballyPositioned { root?.resizeArea = it.boundsInRoot().let { r -> RectF(r.left, r.top, r.right, r.bottom) } }
-                        .drawBehind {
-                            val s = size.width
-                            drawLine(line, Offset(s * 0.35f, s * 0.9f), Offset(s * 0.9f, s * 0.35f), strokeWidth = 2.dp.toPx())
-                            drawLine(line, Offset(s * 0.65f, s * 0.9f), Offset(s * 0.9f, s * 0.65f), strokeWidth = 2.dp.toPx())
-                        })
                 }
                 if (unlocked && settings.specialKeyBar) {
                     SpecialKeyBar(
@@ -423,19 +423,28 @@ object TabPopups {
         }
 
         /**
-         * 窓の根。上の帯 ([dragArea]) は動かしてから掴み (押すだけなら中のボタンへ)、右下の角 ([resizeArea]) は
-         * 触れた時点で掴む。座標は画面の座標 (raw) で測る — 窓が指と一緒に動くので、窓の中の座標では揺れる。
+         * 窓の根。上の帯 ([dragArea]) をつかむと動かし、四隅 ([cornerAt]・印は無い) をつかむと大きさを変える。
+         * どちらも指が動いてから掴む — 押すだけなら中のボタン・補助キー・端末へ届く (右上の角は ↩ と重なる)。
+         * 座標は画面の座標 (raw) で測る — 窓が指と一緒に動くので、窓の中の座標では揺れる。
          */
         @SuppressLint("ViewConstructor")
         private inner class Root(context: Context) : FrameLayout(context) {
             var dragArea: RectF? = null
-            var resizeArea: RectF? = null
             private val slop = ViewConfiguration.get(context).scaledTouchSlop
-            private var mode = 0 // 0 なし, 1 動かす候補, 2 動かす, 3 大きさ
+            private val cornerSize = dp(app, 28)
+            private var mode = 0 // 0 なし, 1 動かす候補, 2 動かす, 3 大きさ, 4 大きさの候補
+            private var corner = 0 // つかんだ角: 1 = 左, 2 = 上 (足し合わせ)
             private var downX = 0f; private var downY = 0f
             private var startX = 0; private var startY = 0; private var startW = 0; private var startH = 0
 
-            fun clearAreas() { resizeArea = null }
+            /** (x, y) が四隅のどれかなら、その角 (1 = 左, 2 = 上 を足したもの)。どれでもなければ -1。 */
+            private fun cornerAt(x: Float, y: Float): Int {
+                val l = x < cornerSize; val r = x > width - cornerSize
+                val t = y < cornerSize; val b = y > height - cornerSize
+                return if ((l || r) && (t || b)) (if (l) 1 else 0) + (if (t) 2 else 0) else -1
+            }
+
+            private fun moved(ev: MotionEvent) = abs(ev.rawX - downX) > slop || abs(ev.rawY - downY) > slop
 
             init {
                 ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -463,15 +472,16 @@ object TabPopups {
                         downX = ev.rawX; downY = ev.rawY
                         // いま映っている位置から (キーボードの上へ寄せている間は [place] と違う)。
                         startX = lp.x; startY = lp.y; startW = place.w; startH = if (lp.height > 0) lp.height else place.h
+                        corner = if (small.value) -1 else cornerAt(ev.x, ev.y)
                         mode = when {
-                            !small.value && resizeArea?.contains(ev.x, ev.y) == true -> 3
+                            corner >= 0 -> 4
                             dragArea?.contains(ev.x, ev.y) == true -> 1
                             else -> 0
                         }
-                        return mode == 3
+                        return false
                     }
-                    MotionEvent.ACTION_MOVE -> if (mode == 1 && (abs(ev.rawX - downX) > slop || abs(ev.rawY - downY) > slop)) {
-                        mode = 2; return true
+                    MotionEvent.ACTION_MOVE -> if ((mode == 1 || mode == 4) && moved(ev)) {
+                        mode = if (mode == 1) 2 else 3; return true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode = 0
                 }
@@ -484,16 +494,17 @@ object TabPopups {
                 // 帯の文字のように押しても何も起きない所から始めると、中の誰も受け取らないので、ここへ直接来る
                 // (横取り [onInterceptTouchEvent] は、中の誰かが受け取った後にしか呼ばれない)。1.1.62 はここで
                 // 手放していて、帯をつかんで動かせなかった。
-                if (mode == 1) {
+                if (mode == 1 || mode == 4) {
                     when (ev.actionMasked) {
-                        MotionEvent.ACTION_MOVE -> if (abs(ev.rawX - downX) > slop || abs(ev.rawY - downY) > slop) mode = 2
+                        MotionEvent.ACTION_MOVE -> if (moved(ev)) mode = if (mode == 1) 2 else 3
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode = 0
                     }
-                    if (mode != 2) return true
+                    if (mode != 2 && mode != 3) return true
                 }
                 val dx = (ev.rawX - downX).toInt(); val dy = (ev.rawY - downY).toInt()
                 when (ev.actionMasked) {
-                    MotionEvent.ACTION_MOVE -> if (mode == 2) moveTo(startX + dx, startY + dy) else resizeTo(startW + dx, startH + dy)
+                    MotionEvent.ACTION_MOVE -> if (mode == 2) moveTo(startX + dx, startY + dy)
+                        else resizeFromCorner(corner and 1 != 0, corner and 2 != 0, startX, startY, startW, startH, dx, dy)
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode = 0
                 }
                 return true
