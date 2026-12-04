@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.91 (versionCode 1129)** While the phone's memory was busy, for example while containers ran, `z2-disk` writes could stop with "Input/output error" or "No buffer space available"; this is fixed. Transfers to the USB drive and through the z2k engine's FUSE (files opened with `z2-disk mount` and similar) now move smaller pieces at a time, so they no longer need large contiguous memory.
+
 **1.1.90 (versionCode 1128)** `z2-disk write` no longer compares after writing by default; add `--verify` to compare. `backup` and `clone` always check the copy. `--no-verify` was removed.
 
 **1.1.89 (versionCode 1127)** `z2-disk write` can write disk images (`.img`) and images compressed with xz, zstd or gzip (such as Raspberry Pi `.img.xz` files). Compressed images are unpacked while writing and again for the comparison afterwards. `--persist` now also supports Ubuntu and Debian live ISOs (changes are kept with UEFI and BIOS boot; while it starts, text scrolls by instead of the logo).

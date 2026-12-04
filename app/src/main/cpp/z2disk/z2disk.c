@@ -70,8 +70,12 @@ static void bot_reset(void) {
     clear_halt(g_in); clear_halt(g_out);
 }
 
-// 1 つの SCSI コマンド。0 = 成功 / 1 = 機器が失敗と答えた / -1 = 転送の失敗。usbfs の 1 回の転送は 16KB 単位に分けない
-// (USBDEVFS_BULK は大きな len をカーネルが分けて運ぶ。上限は usbfs_memory_mb = 既定 16MB)
+// usbfs の 1 回の転送 (USBDEVFS_BULK) の上限 (1.1.91)。カーネルの proc_bulk は len 全体を kmalloc で一続きに確保するので、
+// 128KB (order 5) はメモリが細切れのとき (コンテナを動かしている間など) ENOMEM になり、EIO で書けなかった。
+// 32KB (order 3 = PAGE_ALLOC_COSTLY_ORDER) まではカーネルが回収・詰め直しをして確保する
+#define BULK_MAX (32u << 10)
+
+// 1 つの SCSI コマンド。0 = 成功 / 1 = 機器が失敗と答えた / -1 = 転送の失敗。データは BULK_MAX ずつ運ぶ
 static int scsi(const uint8_t *cb, int cblen, void *data, uint32_t len, int in, uint32_t *got) {
     uint8_t cbw[31] = {0};
     uint32_t tag = g_tag++;
@@ -86,10 +90,12 @@ static int scsi(const uint8_t *cb, int cblen, void *data, uint32_t len, int in, 
     if (len) {
         uint32_t done = 0;
         while (done < len) {  // 足りない分は続けて (機器によっては短く切って返す)
-            int r = bulk(in ? g_in : g_out, (uint8_t *)data + done, len - done, 30000);
+            uint32_t want = len - done > BULK_MAX ? BULK_MAX : len - done;
+            int r = bulk(in ? g_in : g_out, (uint8_t *)data + done, want, 30000);
             if (r < 0) { if (errno == EPIPE) { clear_halt(in ? g_in : g_out); break; } bot_reset(); return -1; }
             if (r == 0) break;
             done += (uint32_t)r;
+            if (in && (uint32_t)r < want) break;  // 頼んだより短い = 機器がデータを終えた
             if (in && (uint32_t)r % 512) break;  // 短い包み = 終わり
         }
         n = (int)done;
@@ -442,8 +448,9 @@ static void serve_loop(void) {
             o.max_readahead = ii->max_readahead;
             o.flags = FUSE_BIG_WRITES & ii->flags;
             o.max_background = 16; o.congestion_threshold = 12;
-            // ⚠ z2k は要求と答えを datagram 1 つで運ぶので、1MB だと「No buffer space available」(ENOBUFS) になった。128KB に
-            o.max_write = 128u << 10; o.time_gran = 1; o.max_pages = 32;
+            // ⚠ z2k は要求と答えを datagram 1 つで運ぶ。カーネルは 64KB を超える datagram の頭を一続きに確保するので、
+            // 1MB は常に、128KB もメモリが細切れのときに「No buffer space available」(ENOBUFS) になった。64KB に (1.1.91)
+            o.max_write = 64u << 10; o.time_gran = 1; o.max_pages = 16;
             reply(h->unique, 0, &o, o.minor < 23 ? 24 : sizeof o);
             break;
         }

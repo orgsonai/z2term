@@ -32,6 +32,11 @@
 #define FUSE_MAXOF 128
 #define FUSE_REG_MAGIC 0x31455355u  // "USE1"
 #define FUSE_BUF ((1u << 20) + 8192)
+// 読み書き 1 回の上限 (1.1.91)。要求と答えは AF_UNIX の datagram 1 つで運ぶ。カーネル (unix_dgram_sendmsg) は
+// 頁に分けて持てる 68KB を超えた分を頭として一続きに確保するので、128KB の datagram は頭が約 60KB (order 4) になり、
+// メモリが細切れのとき (コンテナを動かしている間など) ENOBUFS (No buffer space available) で送れなかった。
+// 64KB なら頭は 16KB 以下で、いつも確保できる
+#define FZ_IO_MAX 65536u
 #define FUSE_INIT_UNIQUE 1ull
 #define FUSE_UMOUNT_MAGIC "Z2KUMNT"
 
@@ -313,7 +318,7 @@ static int fdev_handle(long nr, unsigned long long *r) {
                         m->flags = *(const uint32_t *)(p + 12);
                         m->max_write = *(const uint32_t *)(p + 20);
                         if (m->max_write < 4096) m->max_write = 4096;
-                        if (m->max_write > (1u << 20)) m->max_write = 1u << 20;
+                        if (m->max_write > FZ_IO_MAX) m->max_write = FZ_IO_MAX;
                         __atomic_store_n(&m->init, 1, __ATOMIC_RELEASE);
                     } else {
                         __atomic_store_n(&m->init, o->error ? o->error : -EPROTO, __ATOMIC_RELEASE);
@@ -957,7 +962,7 @@ static long fz_lk_fd(struct fz_of *o, uint64_t *size) {
 static long fz_read(struct fz_of *o, unsigned char *dst, unsigned long n, uint64_t off) {
     unsigned long done = 0;
     while (done < n) {
-        unsigned long chunk = n - done > 131072 ? 131072 : n - done;
+        unsigned long chunk = n - done > FZ_IO_MAX ? FZ_IO_MAX : n - done;
         struct { uint64_t fh, off; uint32_t size, rflags; uint64_t lock; uint32_t flags, pad; } ri = { o->fh, off + done, (uint32_t)chunk, 0, 0, (uint32_t)o->flags, 0 };
         size_t ol = 0;
         long e = fz_call(o->mi, FUSE_READ, o->node, &ri, sizeof(ri), 0, 0, 0, 0, dst + done, chunk, &ol);
