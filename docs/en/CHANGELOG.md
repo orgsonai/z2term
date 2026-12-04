@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.75 (versionCode 1113)** Added `z2-disk mount` and `unmount`. From a z2k shell, you can read and write ext2/3/4 and NTFS files on USB drives and disk images. Install the FUSE driver for your filesystem in Linux.
+
 **1.1.74 (versionCode 1112)** From a shell reached over ssh, `z2-disk` (and `z2-vm --target-usb`, which uses it) ended with "permission was not given" even when the USB drive was allowed. This is fixed. It already worked in z2term's tabs.
 
 **1.1.73 (versionCode 1111)** When tab pop-ups overlap, the one you touch comes to the front and the keyboard stays open (1.1.72 raised a window only from its top bar, and the keyboard closed and reopened when it did).

@@ -614,6 +614,8 @@ z2-disk clone 1 2                             # 1 番から 2 番へディスク
 - **道具**: 初期化には `sfdisk`（util-linux）と、選んだ形式の Linux パッケージが必要です。FAT32 は dosfstools、exFAT は exfatprogs、NTFS は ntfs-3g または ntfsprogs、ext4 は e2fsprogs、Btrfs は btrfs-progs、XFS は xfsprogs、F2FS は f2fs-tools です。`make` は 7zip・mtools を使い、必要に応じて wimlib も使います。道具が足りない場合はパッケージ名を表示します。
 - **変更を残す（持ち運び用の Arch Linux）**: `z2-disk write <Arch の ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4・ラベル `Z2PERSIST`）を作り、起動の設定に `cow_label=Z2PERSIST` を足します。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。Arch Linux の ISO だけに対応しています（`e2fsprogs` と `mtools` が要ります）。
 - **ISO の種類**: Linux の多くの ISO は `write` で丸ごと書けば起動します。Windows のインストール用の ISO は丸ごと書いても起動しないので `make` を使います（4GB を超える install.wim は分けて入れます）。
+- **ファイルを読み書きする（1.1.75）**。たとえば `z2-disk mount 1 p2` で USB メモリ 1 番の第 2 パーティションを開きます。中身はシェルで `/run/z2disk-mounts/<名前>/` から開けます。パーティションが 1 つなら `pN` は省け、パーティションが無ければディスク全体を開きます。イメージファイルは `file:/絶対パス/ディスク.img` で指定できます。先に `attach` でつないでいる場合は、使用を終えて `detach` で外してください。
+- ext2/3/4 には `fuse2fs`、NTFS には `ntfs-3g` が必要です。Arch Linux ARM では `pacman -S fuse2fs` または `pacman -S ntfs-3g` で、使う形式のドライバーを入れます。使い終わったらファイルを閉じてマウント先の外へ移動し、表示された名前で `z2-disk unmount <名前>` を実行します。マウントが 1 つだけなら名前は省けます。
 - 自分の道具で扱いたいときは `z2-disk attach` で `/run/z2disk/usb0/` に `disk`（全体）・`p1`… として見せ、終わったら `z2-disk detach` で返します。
 
 ### Windows などの画面を開く（RDP・0.8.459）

@@ -1353,7 +1353,11 @@ static long fz_open(int mi, const char *guest, long flags, long mode) {
                 e = fz_walk(&c, rel, 1, 0, &node, at, 0, 0);  // 名前がリンクなら、たどった先
                 if (e < 0) goto out;
             } else if (e == -ENOENT) {
-                struct { uint32_t flags, mode, umask, oflags; } ci = { (uint32_t)(flags & ~(long)O_NOCTTY), (uint32_t)mode, (uint32_t)fz_umask(), 0 };
+                // Linux の CREATE と同じく、許可ビットに通常ファイルの種別を付ける。
+                struct { uint32_t flags, mode, umask, oflags; } ci = {
+                    (uint32_t)(flags & ~(long)O_NOCTTY), ((uint32_t)mode & 07777) | 0100000,
+                    (uint32_t)fz_umask(), 0
+                };
                 unsigned char co[144];
                 size_t ol = 0;
                 if ((e = fz_call(mi, FUSE_CREATE, parent, &ci, sizeof(ci), name, strlen(name) + 1, 0, 0, co, sizeof(co), &ol)) < 0) goto out;

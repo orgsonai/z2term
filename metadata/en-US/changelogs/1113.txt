@@ -1,0 +1,3 @@
+1.1.75
+
+- z2-disk mount / unmount opens ext2/3/4 and NTFS on USB drives and disk images from a z2k shell.

@@ -20,6 +20,10 @@ fun z2DiskScript(lang: String): String {
         en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, UEFI)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE] [--no-verify] copy the whole disk to a new image file\nz2-disk clone SOURCE TARGET [--no-verify]   overwrite a disk of the same size and logical sector size\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
         ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・UEFI)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元] [--no-verify] ディスク全体を新規イメージファイルに保存\nz2-disk clone <元> <先> [--no-verify]     容量と論理セクターサイズが同じディスクを上書き\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
     )
+    val mountHelp = t("disk.mountHelp",
+        en = "z2-disk mount [TARGET] [pN]            open ext2/3/4 or NTFS files in /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                save changes, then give the drive back to Android",
+        ja = "z2-disk mount [先] [pN]               ext2/3/4・NTFS の中身を /run/z2disk-mounts/<名前> で開く\nz2-disk unmount [名前]                変更を保存し、USB メモリを Android に返す"
+    )
     val noUsb = t("disk.noUsb",
         en = "no USB device is plugged in (z2-usb list)",
         ja = "USB 機器が挿さっていません (z2-usb list)"
@@ -284,6 +288,42 @@ fun z2DiskScript(lang: String): String {
         en = "${d}n disconnected (the USB drive goes back to Android)",
         ja = "${d}n を外しました (USB メモリは Android に戻ります)"
     )
+    val choosePartition = t("disk.choosePartition",
+        en = "more than one partition; specify p1, p2, etc. (z2-disk list)",
+        ja = "パーティションが複数あります。p1、p2 などを指定してください (z2-disk list)"
+    )
+    val unknownFs = t("disk.unknownFs",
+        en = "cannot mount filesystem ${d}fstype; ext2, ext3, ext4 and NTFS are supported",
+        ja = "形式 ${d}fstype は開けません。ext2、ext3、ext4、NTFS に対応しています"
+    )
+    val alreadyAttached = t("disk.alreadyAttached",
+        en = "${d}NAME is already connected; finish using it and detach it before mounting",
+        ja = "${d}NAME は接続中です。使用を終えて detach で外してからマウントしてください"
+    )
+    val mountedDisk = t("disk.mountedDisk",
+        en = "${d}NAME is mounted; run z2-disk unmount ${d}NAME first",
+        ja = "${d}NAME はマウント中です。先に z2-disk unmount ${d}NAME で外してください"
+    )
+    val notMounted = t("disk.notMounted",
+        en = "no filesystem mounted by z2-disk for ${d}n",
+        ja = "${d}n は z2-disk でマウントされていません"
+    )
+    val noMounted = t("disk.noMounted",
+        en = "no filesystem mounted by z2-disk",
+        ja = "z2-disk でマウントしたものはありません"
+    )
+    val mountDone = t("disk.mountDone",
+        en = "Mounted ${d}NAME in ${d}mp. When done: z2-disk unmount ${d}NAME",
+        ja = "${d}NAME を ${d}mp にマウントしました。終わったら z2-disk unmount ${d}NAME で外してください"
+    )
+    val mountFail = t("disk.mountFail",
+        en = "cannot mount the filesystem",
+        ja = "ファイルシステムをマウントできません"
+    )
+    val unmountFail = t("disk.unmountFail",
+        en = "cannot finish unmounting ${d}n; close files and leave the mounted directory, then try again",
+        ja = "${d}n を外し終えられません。ファイルを閉じ、マウント先の外に移動してから再実行してください"
+    )
     val needLabel = t("disk.needLabel",
         en = "--label needs a name",
         ja = "--label には名前を"
@@ -336,13 +376,14 @@ fun z2DiskScript(lang: String): String {
         en = "cannot show it as files (${d}detail)",
         ja = "ファイルとして見せられません (${d}detail)"
     )
-    val header = help.lines().joinToString("\n") { "# $it" }
+    val header = "$help\n$mountHelp".lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
         |esac
         |
         |RUN=/run/z2disk
+        |MOUNTS=/run/z2disk-mounts
         |BIN=${d}{Z2DISK_BIN:-z2disk}
         |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0
         |FORMATS='fat32, exfat, ntfs, ext4, btrfs, xfs, f2fs'
@@ -396,7 +437,14 @@ fun z2DiskScript(lang: String): String {
         |attached_name() {
         |  for i in "${d}RUN"/*/info; do
         |    [ -f "${d}i" ] || continue
-        |    [ "${d}(sed -n 's/^source=//p' "${d}i")" = "${d}1" ] && { basename "${d}(dirname "${d}i")"; return 0; }
+        |    attachedSource=${d}(sed -n 's/^source=//p' "${d}i")
+        |    if [ "${d}attachedSource" = "${d}1" ]; then
+        |      basename "${d}(dirname "${d}i")"; return 0
+        |    fi
+        |    case "${d}attachedSource,${d}1" in
+        |      file:*,file:*) [ "${d}{attachedSource#file:}" -ef "${d}{1#file:}" ] &&
+        |        { basename "${d}(dirname "${d}i")"; return 0; } ;;
+        |    esac
         |  done
         |  return 1
         |}
@@ -432,17 +480,21 @@ fun z2DiskScript(lang: String): String {
         |      if NAME=${d}(attached_name "${d}r"); then :; else
         |        case "${d}r" in usb:*) ensure_allowed "${d}{r#usb:}"; pre=usb ;; *) pre=img ;; esac
         |        i=0
-        |        while ! mkdir "${d}RUN/${d}pre${d}i" 2>/dev/null; do
-        |          [ -d "${d}RUN/${d}pre${d}i" ] || exit 1
+        |        while [ -d "${d}MOUNTS/.${d}pre${d}i" ] || ! mkdir "${d}RUN/${d}pre${d}i" 2>/dev/null; do
+        |          [ -d "${d}RUN/${d}pre${d}i" ] || [ -d "${d}MOUNTS/.${d}pre${d}i" ] || exit 1
         |          i=${d}((i + 1))
         |        done
         |        NAME=${d}pre${d}i
-        |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 2>&1)
+        |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 9>&- 2>&1)
         |        [ "${d}out" = ready ] || { rmdir "${d}RUN/${d}NAME" 2>/dev/null; die "${d}(fail_msg "${d}out")"; }
         |        TEMP=1
         |      fi ;;
         |  esac
         |  D=${d}RUN/${d}NAME
+        |  require_unmounted
+        |}
+        |require_unmounted() {
+        |  [ ! -d "${d}MOUNTS/.${d}NAME" ] || die "${mountedDisk}"
         |}
         |detach_name() {
         |  n=${d}1
@@ -763,8 +815,108 @@ fun z2DiskScript(lang: String): String {
         |    n=${d}(basename "${d}(ls -d "${d}RUN"/*/)")
         |  fi
         |  [ -d "${d}RUN/${d}n" ] || die "${notConnected}"
+        |  NAME=${d}n
+        |  require_unmounted
         |  detach_name "${d}n"
         |  echo "${detached}"
+        |}
+        |
+        |mount_active() { findmnt -n --mountpoint "${d}1" >/dev/null 2>&1; }
+        |need_mount_driver() {
+        |  have "${d}1" && return
+        |  if have pacman; then printf '  pacman -S %s\n' "${d}1" >&2; fi
+        |  need "${d}1" "${d}1"
+        |}
+        |
+        |cmd_mount() {
+        |  need blkid util-linux
+        |  need findmnt util-linux
+        |  need setsid util-linux
+        |  attach "${d}1"
+        |  # 既存の attach は別の道具が使っている可能性がある。
+        |  [ "${d}TEMP" = 1 ] || die "${alreadyAttached}"
+        |  partition=${d}2
+        |  if [ -z "${d}partition" ]; then
+        |    set -- "${d}D"/p[0-9]*
+        |    if [ "${d}#" -gt 1 ]; then
+        |      for candidate do printf '  %s\n' "${d}{candidate##*/}" >&2; done
+        |      die "${choosePartition}"
+        |    fi
+        |    if [ -f "${d}1" ]; then partition=${d}{1##*/}; else partition=disk; fi
+        |  else
+        |    case "${d}partition" in p[0-9]*) ;; *) die "${noPart}" ;; esac
+        |    case "${d}{partition#p}" in *[!0-9]*) die "${noPart}" ;; esac
+        |  fi
+        |  volume=${d}D/${d}partition
+        |  [ -f "${d}volume" ] || die "${noPart}"
+        |  fstype=${d}(blkid -p -s TYPE -o value "${d}volume") || fstype='?'
+        |  case "${d}fstype" in
+        |    ext2|ext3|ext4) need_mount_driver fuse2fs; set -- fuse2fs -f "${d}volume" ;;
+        |    ntfs) need_mount_driver ntfs-3g; set -- ntfs-3g -o no_detach,norecover "${d}volume" ;;
+        |    *) die "${unknownFs}" ;;
+        |  esac
+        |  mp=${d}MOUNTS/${d}NAME
+        |  state=${d}MOUNTS/.${d}NAME
+        |  mkdir -p -m 700 "${d}MOUNTS" && mkdir -m 700 "${d}mp" || die "${mountFail}"
+        |  mkdir -m 700 "${d}state" || { rmdir "${d}mp"; die "${mountFail}"; }
+        |  exec 8>"${d}state/lifetime"
+        |  flock -x 8 || {
+        |    rm -f "${d}state/lifetime"
+        |    rmdir "${d}state" "${d}mp"
+        |    die "${mountFail}"
+        |  }
+        |  # 上側の処理が終わるまで、元の USB は外さない。子にはコマンド全体のロックを渡さない。
+        |  TEMP=0
+        |  setsid sh -c '
+        |    status=${d}1; shift
+        |    "${d}@"
+        |    printf "%s\n" "${d}?" > "${d}status"
+        |  ' sh "${d}state/status" "${d}@" "${d}mp" </dev/null >"${d}state/log" 2>&1 9>&- &
+        |  exec 8>&-
+        |  attempt=0
+        |  while [ "${d}attempt" -lt 20 ]; do
+        |    if mount_active "${d}mp" && [ -d "${d}mp/." ]; then echo "${mountDone}"; return; fi
+        |    if [ -f "${d}state/status" ]; then
+        |      cmd_unmount "${d}NAME" >/dev/null
+        |      die "${mountFail}"
+        |    fi
+        |    sleep 0.25
+        |    attempt=${d}((attempt + 1))
+        |  done
+        |  cat "${d}state/log" >&2
+        |  die "${mountFail}. ${mountedDisk}"
+        |}
+        |
+        |cmd_unmount() {
+        |  need findmnt util-linux
+        |  n=${d}1
+        |  if [ -z "${d}n" ]; then
+        |    set -- "${d}MOUNTS"/.usb[0-9]* "${d}MOUNTS"/.img[0-9]*
+        |    for entry do
+        |      [ -d "${d}entry" ] || continue
+        |      [ -z "${d}n" ] || die "${needName}"
+        |      n=${d}{entry##*/.}
+        |    done
+        |    [ -n "${d}n" ] || die "${noMounted}"
+        |  fi
+        |  case "${d}n" in */*|.*) die "${notMounted}" ;; esac
+        |  state=${d}MOUNTS/.${d}n
+        |  mp=${d}MOUNTS/${d}n
+        |  [ -d "${d}state" ] || die "${notMounted}"
+        |  case "${d}(pwd -P)" in "${d}mp"|"${d}mp"/*) die "${unmountFail}" ;; esac
+        |  if mount_active "${d}mp"; then umount "${d}mp" || die "${unmountFail}"; fi
+        |  flock -w 10 "${d}state/lifetime" true || die "${unmountFail}"
+        |  if mount_active "${d}mp"; then umount "${d}mp" || die "${unmountFail}"; fi
+        |  if mount_active "${d}RUN/${d}n"; then
+        |    sync "${d}RUN/${d}n/disk" && umount "${d}RUN/${d}n" || die "${unmountFail}"
+        |  fi
+        |  rmdir "${d}mp" "${d}RUN/${d}n" 2>/dev/null
+        |  status=${d}(cat "${d}state/status" 2>/dev/null)
+        |  if [ "${d}status" != 0 ]; then cat "${d}state/log" >&2; fi
+        |  rm -f "${d}state/lifetime" "${d}state/status" "${d}state/log"
+        |  rmdir "${d}state"
+        |  echo "${detached}"
+        |  [ "${d}status" = 0 ]
         |}
         |
         |cmd=${d}1; shift
@@ -782,6 +934,14 @@ fun z2DiskScript(lang: String): String {
         |  shift
         |done
         |mkdir -p "${d}RUN" 2>/dev/null
+        |# 接続先の決定と raw I/O を直列化し、同じディスクをマウント準備中に変更させない。
+        |case "${d}cmd" in
+        |  write|make|verify|backup|clone|format|erase|attach|detach|mount|unmount)
+        |    need flock util-linux
+        |    exec 9>"${d}RUN/.lock"
+        |    flock -x 9 || exit 1
+        |    ;;
+        |esac
         |case "${d}cmd" in
         |  list) cmd_list ;;
         |  write)  [ -n "${d}a1" ] || die "${usage}"; cmd_write "${d}a1" "${d}a2" ;;
@@ -797,6 +957,8 @@ fun z2DiskScript(lang: String): String {
         |  erase)  cmd_erase "${d}a1" ;;
         |  attach) cmd_attach "${d}a1" ;;
         |  detach) cmd_detach "${d}a1" ;;
+        |  mount) cmd_mount "${d}a1" "${d}a2" ;;
+        |  unmount) [ "${d}na" -le 1 ] || die "${tooMany}"; cmd_unmount "${d}a1" ;;
         |  *) die "${unknownCmd}" ;;
         |esac
     """.trimMargin() + "\n"
