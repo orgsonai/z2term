@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.89 (versionCode 1127)** `z2-disk write` can write disk images (`.img`) and images compressed with xz, zstd or gzip (such as Raspberry Pi `.img.xz` files). Compressed images are unpacked while writing and again for the comparison afterwards. `--persist` now also supports Ubuntu and Debian live ISOs (changes are kept with UEFI and BIOS boot; while it starts, text scrolls by instead of the logo).
+
 **1.1.88 (versionCode 1126)** No user-visible changes
 
 **1.1.87 (versionCode 1125)** Virtual machines can have a virtual TPM 2.0 (`--tpm`; Windows 11 needs one to install). Install `swtpm` in the Linux OS to use it.

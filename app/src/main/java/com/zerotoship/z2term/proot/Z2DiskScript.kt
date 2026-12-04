@@ -17,8 +17,8 @@ fun z2DiskScript(lang: String): String {
     val d = '$'
     val t = CliText(lang)
     val help = t("disk.help",
-        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, UEFI)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE] [--no-verify] copy the whole disk to a new image file\nz2-disk clone SOURCE TARGET [--no-verify]   overwrite a disk of the same size and logical sector size\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
-        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO を丸ごと書く (Linux などの起動用 ISO)。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・UEFI)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元] [--no-verify] ディスク全体を新規イメージファイルに保存\nz2-disk clone <元> <先> [--no-verify]     容量と論理セクターサイズが同じディスクを上書き\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
+        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar) or disk image (.img, also .xz/.zst/.gz), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, Ubuntu, Debian live)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE] [--no-verify] copy the whole disk to a new image file\nz2-disk clone SOURCE TARGET [--no-verify]   overwrite a disk of the same size and logical sector size\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
+        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO (Linux などの起動用) やディスクのイメージ (.img。.xz・.zst・.gz も) を丸ごと書く。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・Ubuntu・Debian live)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元] [--no-verify] ディスク全体を新規イメージファイルに保存\nz2-disk clone <元> <先> [--no-verify]     容量と論理セクターサイズが同じディスクを上書き\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
     )
     val mountHelp = t("disk.mountHelp",
         en = "z2-disk mount [TARGET] [pN]            open ext2/3/4 or NTFS files in /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                save changes, then give the drive back to Android",
@@ -265,16 +265,24 @@ fun z2DiskScript(lang: String): String {
         ja = "消しました"
     )
     val persistNo = t("disk.persistNo",
-        en = "--persist works with Arch Linux ISOs (archiso, started with UEFI); this ISO is not one",
-        ja = "--persist は Arch Linux の ISO (archiso・UEFI で起動) だけで使えます。この ISO は違います"
+        en = "--persist works with Arch Linux, Ubuntu and Debian live ISOs (not compressed images); this is not one",
+        ja = "--persist は Arch Linux・Ubuntu・Debian live の ISO だけで使えます (圧縮したイメージには使えません)。これは違います"
     )
     val persistSmall = t("disk.persistSmall",
         en = "no room is left for saving changes after the ISO (${d}fsz; at least 100 MB, preferably several GB)",
         ja = "ISO の後ろに変更を残す場所がありません (${d}fsz。100MB 以上、できれば数 GB)"
     )
     val persistOn = t("disk.persistOn",
-        en = "Saving changes is on: ${d}fsz in ${d}pp (ext4, label Z2PERSIST). Changes are kept when the PC starts the drive in UEFI mode",
-        ja = "変更を残せるようにしました: ${d}pp に ${d}fsz (ext4・ラベル Z2PERSIST)。PC が UEFI で起動したときに残ります"
+        en = "Saving changes is on: ${d}fsz in ${d}pp (ext4, label ${d}plabel)",
+        ja = "変更を残せるようにしました: ${d}pp に ${d}fsz (ext4・ラベル ${d}plabel)"
+    )
+    val persistUefi = t("disk.persistUefi",
+        en = "Changes are kept when the PC starts the drive in UEFI mode",
+        ja = "PC が UEFI で起動したときに残ります"
+    )
+    val persistBootText = t("disk.persistBootText",
+        en = "While it starts, text scrolls by instead of the logo",
+        ja = "起動の途中は、絵の代わりに文字が流れます"
     )
     val noFit = t("disk.noFit",
         en = "the ISO (${d}isz) does not fit on the USB drive (${d}dsz)",
@@ -774,22 +782,65 @@ fun z2DiskScript(lang: String): String {
         |iso_kind() {
         |  if [ "${d}(dd if="${d}1" bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' ')" = 55aa ]; then echo hybrid; return; fi
         |  if have 7z && 7z l "${d}1" 2>/dev/null | grep -qiE 'sources[/\\]install\.(wim|esd)|sources[/\\]boot\.wim'; then echo windows; return; fi
-        |  echo plain
+        |  # ISO9660 の印 (32769 バイト目の CD001) が無いものはディスクのイメージ (.img)。hybrid の注意は ISO にだけ出す
+        |  if [ "${d}(dd if="${d}1" bs=1 skip=32769 count=5 2>/dev/null)" = CD001 ]; then echo plain; else echo image; fi
+        |}
+        |
+        |# 圧縮したイメージ (1.1.89): 先頭の印で見分け、展開しながら書く・読み比べる。空 = 圧縮していない
+        |img_codec() {
+        |  case "${d}(dd if="${d}1" bs=6 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" in
+        |    fd377a585a00) echo xz ;;
+        |    28b52ffd*) echo zstd ;;
+        |    1f8b*) echo gzip ;;
+        |  esac
+        |}
+        |codec_tools() {
+        |  case "${d}codec" in
+        |    xz) need xz xz ;;
+        |    zstd) need zstd zstd ;;
+        |    gzip) need gzip gzip ;;
+        |  esac
+        |}
+        |unpack() {
+        |  case "${d}codec" in
+        |    xz) xz -dc -- "${d}1" ;;
+        |    zstd) zstd -dcq -- "${d}1" ;;
+        |    gzip) gzip -dc -- "${d}1" ;;
+        |    *) cat -- "${d}1" ;;
+        |  esac
+        |}
+        |unpacked_size() {  # 分かるときだけ展開後のバイト数 (gzip は 4GB を超えると正しく出ないので聞かない)
+        |  case "${d}codec" in
+        |    xz) xz --robot -l -- "${d}1" 2>/dev/null | awk '${d}1 == "totals" { print ${d}5 }' ;;
+        |    zstd) zstd -lv -- "${d}1" 2>/dev/null | sed -n 's/.*Decompressed Size:.*(\([0-9][0-9]*\) B).*/\1/p' | head -1 ;;
+        |    gzip) ;;
+        |    *) fsize "${d}1" ;;
+        |  esac
+        |}
+        |# 展開して先へ。展開の失敗 (壊れた圧縮) は dd からは見えないので印のファイルで渡す
+        |unpack_to() {  # ${d}1 = 元・${d}2 = 先・${d}3 = 総バイト数 (分からなければ 0)
+        |  bad=${d}{TMPDIR:-/tmp}/z2disk-unpack.${d}${d}; rm -f "${d}bad"
+        |  { unpack "${d}1" || : > "${d}bad"; } | copy_progress - "${d}2" "${d}3" || { rm -f "${d}bad"; return 1; }
+        |  [ ! -e "${d}bad" ] || { rm -f "${d}bad"; return 1; }
+        |}
+        |dd_copy() {  # ${d}1 = 元 (- は標準入力)、残りは dd に渡す
+        |  src=${d}1; shift
+        |  if [ "${d}src" = - ]; then dd iflag=fullblock "${d}@"; else dd if="${d}src" "${d}@"; fi
         |}
         |
         |copy_progress() {  # ${d}1 = 元・${d}2 = 先・${d}3 = 総バイト数
         |  if ! dd --help 2>&1 | grep -q status=; then
-        |    dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc
+        |    dd_copy "${d}1" of="${d}2" bs=4M conv=fsync,notrunc
         |    return
         |  fi
         |  if ! printf 'a\rb\nc\n' | awk 'BEGIN { RS = "[\r\n]" } END { exit (NR != 3) }'; then
-        |    dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
+        |    dd_copy "${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
         |    return
         |  fi
         |  tty=0; [ ! -t 2 ] || tty=1
         |  # sh のパイプは末尾の終了値だけを返す。dd の値は別の行で渡す。
         |  (
-        |    LC_ALL=C dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
+        |    LC_ALL=C; export LC_ALL; dd_copy "${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
         |    printf '\nz2-disk dd exit %s\n' "${d}?"
         |  ) 2>&1 | LC_ALL=C awk -v total="${d}3" -v tty="${d}tty" -v remaining="${copyRemaining}" '
         |    BEGIN { RS = "[\r\n]"; status = 1 }
@@ -873,10 +924,25 @@ fun z2DiskScript(lang: String): String {
         |  printf '✅ SHA-256\n'
         |}
         |
-        |cmd_verify() {  # ${d}1 = ISO (D はつないだ後)
-        |  size=${d}(fsize "${d}1"); sz=${d}(gb "${d}size")
+        |cmd_verify() {  # ${d}1 = ISO かイメージ (D はつないだ後)
+        |  codec=${d}(img_codec "${d}1")
+        |  if [ -z "${d}codec" ]; then
+        |    size=${d}(fsize "${d}1"); sz=${d}(gb "${d}size")
+        |    echo "${comparing}"
+        |    if cmp -n "${d}size" "${d}1" "${d}D/disk"; then echo "✅ ${same}"; return 0; fi
+        |    echo "❌ ${differ}" >&2
+        |    return 1
+        |  fi
+        |  codec_tools
+        |  size=${d}(unpacked_size "${d}1"); if [ -n "${d}size" ]; then sz=${d}(gb "${d}size"); else sz=${d}codec; fi
         |  echo "${comparing}"
-        |  if cmp -n "${d}size" "${d}1" "${d}D/disk"; then echo "✅ ${same}"; return 0; fi
+        |  # 展開した中身が先に尽きる (EOF on -) = ディスクの先頭がイメージと同じ。GNU diffutils 3.12 は '-' と引用符で囲む
+        |  bad=${d}{TMPDIR:-/tmp}/z2disk-unpack.${d}${d}; rm -f "${d}bad"
+        |  out=${d}( { unpack "${d}1" || : > "${d}bad"; } | LC_ALL=C cmp - "${d}D/disk" 2>&1 ); rc=${d}?
+        |  if [ ! -e "${d}bad" ] && { [ "${d}rc" = 0 ] || case "${d}out" in *'EOF on -'*|*"EOF on '-'"*|*'EOF on ‘-’'*) true ;; *) false ;; esac; }; then
+        |    echo "✅ ${same}"; return 0
+        |  fi
+        |  rm -f "${d}bad"
         |  echo "❌ ${differ}" >&2
         |  return 1
         |}
@@ -914,6 +980,7 @@ fun z2DiskScript(lang: String): String {
         |preview_iso() {
         |  plannedTarget=${d}(preview_selector "${d}2") || exit 1
         |  preview_copy "${d}1" "${d}plannedTarget"
+        |  [ -z "${d}codec" ] || printf '  %s\n' "${d}codec"
         |  if [ -n "${d}expectedHash" ]; then
         |    if [ -n "${d}manifest" ]; then printf '  SHA-256 (%s) %s\n' "${d}manifest" "${d}expectedHash"
         |    else printf '  --sha256 %s\n' "${d}expectedHash"; fi
@@ -986,18 +1053,24 @@ fun z2DiskScript(lang: String): String {
         |
         |cmd_write() {
         |  prepare_iso "${d}1"
+        |  codec=${d}(img_codec "${d}iso")
+        |  [ -z "${d}codec" ] || [ "${d}PERSIST" = 0 ] || die "${persistNo}"
         |  if [ "${d}DRY_RUN" = 1 ]; then preview_iso "${d}iso" "${d}2"; return; fi
+        |  codec_tools
         |  attach "${d}2"
-        |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
-        |  [ "${d}size" -le "${d}dsize" ] || die "${tooBig}"
-        |  k=${d}(iso_kind "${d}iso")
-        |  [ "${d}k" = windows ] && die "${windowsIso}"
-        |  [ "${d}k" = plain ] && echo "⚠ ${notHybrid}"
+        |  size=${d}(unpacked_size "${d}iso"); dsize=${d}(info size); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
+        |  if [ -n "${d}size" ]; then isz=${d}(gb "${d}size"); [ "${d}size" -le "${d}dsize" ] || die "${tooBig}"; fi
+        |  if [ -z "${d}codec" ]; then
+        |    k=${d}(iso_kind "${d}iso")
+        |    [ "${d}k" = windows ] && die "${windowsIso}"
+        |    [ "${d}k" = plain ] && echo "⚠ ${notHybrid}"
+        |  fi
         |  [ "${d}PERSIST" = 1 ] && persist_check "${d}iso"
         |  confirm "${writeConfirm}"
         |  iso_stamp_matches || die "${checksumChanged}"
         |  start=${d}(date +%s)
-        |  copy_progress "${d}iso" "${d}D/disk" "${d}size" || die "${writeFail}"
+        |  if [ -z "${d}codec" ]; then copy_progress "${d}iso" "${d}D/disk" "${d}size" || die "${writeFail}"
+        |  else unpack_to "${d}iso" "${d}D/disk" "${d}{size:-0}" || die "${writeFail}"; fi
         |  iso_stamp_matches || die "${checksumChanged}"
         |  sec=${d}(( ${d}(date +%s) - start ))
         |  if [ "${d}VERIFY" = 1 ]; then cmd_verify "${d}iso" || { notify "${verifyNotify}"; exit 1; }; fi
@@ -1010,21 +1083,46 @@ fun z2DiskScript(lang: String): String {
         |# cow_label があると /dev/disk/by-label/<ラベル> を変更の置き場にする (cow_persistent の既定が P = 残す)。
         |# BIOS の起動の設定 (syslinux) は ISO9660 の中なので触らない = 残るのは UEFI で起動したときだけ。
         |# ⚠ 読み比べ (verify) は足す前に行う。後で z2-disk verify すると、EFI の領域 (ISO の範囲の中) を書き換えた分が違いとして出る
-        |persist_check() {  # $1 = ISO。書く前に archiso か・空きがあるかを見る
-        |  grep -q 'archisobasedir=' "${d}1" 2>/dev/null || die "${persistNo}"
-        |  need sfdisk util-linux; need mkfs.ext4 e2fsprogs; need mcopy mtools
+        |# Ubuntu (casper・1.1.89): ラベル writable の ext4 と、起動の引数 persistent。
+        |# Debian live (live-boot・1.1.89): ラベル persistence の ext4 とその中の persistence.conf (/ union)、起動の引数 persistence。
+        |# どちらも引数が無いと保存の場所を使わないので、ISO9660 の中の起動の設定 (grub.cfg・isolinux) の /casper/vmlinuz / boot=live の行の
+        |# (24.04 の grub.cfg には boot=casper が無いので /casper/vmlinuz の行で見る) quiet splash (12 バイト) を、同じ長さの "persistent  " / "persistence " に書き換える (長さを変えなければ ISO9660 は壊れない)。
+        |# 場所は書く前に ISO から数える (書いた後のディスクの同じ位置)。BIOS と UEFI のどちらで起動しても残る
+        |persist_check() {  # $1 = ISO。書く前に種類・空き・書き換える場所を見る
+        |  pkind=${d}(LC_ALL=C grep -a -o -m1 -E 'archisobasedir=|boot=casper|/casper/vmlinuz|boot=live' "${d}1" 2>/dev/null | head -1)
+        |  need sfdisk util-linux; need mkfs.ext4 e2fsprogs
+        |  case "${d}pkind" in
+        |    archisobasedir=) pkind=arch; plabel=Z2PERSIST; need mcopy mtools ;;
+        |    boot=casper|/casper/vmlinuz) pkind=ubuntu; pre=/casper/vmlinuz; plabel=writable; pword='persistent  ' ;;
+        |    boot=live) pkind=debian; pre=boot=live; plabel=persistence; pword='persistence '; need debugfs e2fsprogs ;;
+        |    *) die "${persistNo}" ;;
+        |  esac
+        |  if [ "${d}pkind" != arch ]; then
+        |    poffsets=${d}(LC_ALL=C grep -a -b -o -E "${d}pre[^[:cntrl:]]*quiet splash" "${d}1" 2>/dev/null |
+        |      LC_ALL=C awk '{ i = index(${d}0, ":"); print substr(${d}0, 1, i - 1) + length(${d}0) - i - 12 }')
+        |    [ -n "${d}poffsets" ] || die "${persistNo}"
+        |  fi
         |  [ ${d}(( dsize - size )) -ge 104857600 ] || { fsz=${d}(gb "${d}(( dsize - size ))"); die "${persistSmall}"; }
         |}
         |persist_on() {
         |  # 今あるパーティションの終わりの次の 1MiB の境目から最後まで (セクタは 512 バイト)
         |  last=${d}(sfdisk -d "${d}D/disk" 2>/dev/null | sed -n 's/.*start= *\([0-9]*\), *size= *\([0-9]*\).*/\1 \2/p' | awk '{ e = ${d}1 + ${d}2; if (e > m) m = e } END { print m + 0 }')
-        |  esp=${d}(sfdisk -d "${d}D/disk" 2>/dev/null | grep -E 'type= *(ef|C12A7328-F81F-11D2-BA4B-00A0C93EC93B)' | head -1 | sed -n 's/^[^:]*[^0-9]\([0-9][0-9]*\) *:.*/\1/p')
-        |  [ "${d}last" -gt 0 ] && [ -n "${d}esp" ] || die "${persistNo}"
+        |  esp=
+        |  if [ "${d}pkind" = arch ]; then
+        |    esp=${d}(sfdisk -d "${d}D/disk" 2>/dev/null | grep -E 'type= *(ef|C12A7328-F81F-11D2-BA4B-00A0C93EC93B)' | head -1 | sed -n 's/^[^:]*[^0-9]\([0-9][0-9]*\) *:.*/\1/p')
+        |    [ -n "${d}esp" ] || die "${persistNo}"
+        |  fi
+        |  [ "${d}last" -gt 0 ] || die "${persistNo}"
         |  start=${d}(( (last + 2047) / 2048 * 2048 ))
         |  fsz=${d}(gb "${d}(( dsize - start * 512 ))")
         |  [ ${d}(( dsize - start * 512 )) -ge 104857600 ] || die "${persistSmall}"
         |  before=${d}(ls "${d}D" | grep '^p[0-9]')
-        |  err=${d}(printf 'start=%s, type=83\n' "${d}start" | sfdisk -q -a --no-reread "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
+        |  # GPT の ISO (Ubuntu など) は予備の表と「使える範囲の終わり」が ISO の末尾にあり、その先に足せない (1.1.89)。
+        |  # 予備の表をディスクの末尾へ移してから足す。種類は MBR でも GPT でも通る別名 L (MBR では 83)
+        |  if sfdisk -d "${d}D/disk" 2>/dev/null | grep -q '^label: *gpt'; then
+        |    err=${d}(sfdisk -q --relocate gpt-bak-std "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
+        |  fi
+        |  err=${d}(printf 'start=%s, type=L\n' "${d}start" | sfdisk -q -a --no-reread "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
         |  # 新しくできた pN (MBR の 1 番目が種類 0 の ISO もあるので、数えずに増えたものを見る)
         |  pp=; i=0
         |  while [ -z "${d}pp" ] && [ ${d}i -lt 20 ]; do
@@ -1032,7 +1130,22 @@ fun z2DiskScript(lang: String): String {
         |    [ -n "${d}pp" ] || sleep 0.2; i=${d}((i + 1))
         |  done
         |  [ -n "${d}pp" ] || die "${noPart}"
-        |  mkfs.ext4 -q -F -L Z2PERSIST "${d}D/${d}pp" >/dev/null || { set -- ext4; die "${fsFail}"; }
+        |  mkfs.ext4 -q -F -L "${d}plabel" "${d}D/${d}pp" >/dev/null || { set -- ext4; die "${fsFail}"; }
+        |  if [ "${d}pkind" != arch ]; then
+        |    for o in ${d}poffsets; do
+        |      printf '%s' "${d}pword" | dd of="${d}D/disk" bs=1 seek="${d}o" conv=notrunc 2>/dev/null || die "${writeFail}"
+        |    done
+        |    if [ "${d}pkind" = debian ]; then
+        |      t=${d}{TMPDIR:-/tmp}/z2disk-persistence.${d}${d}
+        |      printf '/ union\n' > "${d}t"
+        |      debugfs -w -R "write ${d}t persistence.conf" "${d}D/${d}pp" >/dev/null 2>&1 || { rm -f "${d}t"; die "${writeFail}"; }
+        |      rm -f "${d}t"
+        |    fi
+        |    sync
+        |    echo "${persistOn}"
+        |    echo "${persistBootText}"
+        |    return
+        |  fi
         |  # 起動の設定 (FAT) の options に足す
         |  t=${d}{TMPDIR:-/tmp}/z2disk-entry.${d}${d}; k=0
         |  for e in ${d}(MTOOLS_SKIP_CHECK=1 mdir -b -i "${d}D/p${d}esp" ::/loader/entries 2>/dev/null); do
@@ -1047,6 +1160,7 @@ fun z2DiskScript(lang: String): String {
         |  [ ${d}k -gt 0 ] || die "${persistNo}"
         |  sync
         |  echo "${persistOn}"
+        |  echo "${persistUefi}"
         |}
         |
         |run_table() {

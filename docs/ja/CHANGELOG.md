@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.89（versionCode 1127）**　`z2-disk write` で、ディスクのイメージ（`.img`）と、xz・zstd・gzip で圧縮したイメージ（Raspberry Pi の `.img.xz` など）を書けるようになりました。圧縮したものは展開しながら書き、書いた後も展開しながら読み比べます。`--persist` が Ubuntu と Debian live の ISO にも対応しました（UEFI でも BIOS でも変更が残ります。起動の途中は絵の代わりに文字が流れます）。
+
 **1.1.88（versionCode 1126）**　利用者から見える変更はありません。
 
 **1.1.87（versionCode 1125）**　仮想マシンに仮想の TPM 2.0 を付けられるようになりました（`--tpm`。Windows 11 のインストールに要ります）。Linux の OS に `swtpm` を入れて使います。

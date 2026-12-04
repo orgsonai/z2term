@@ -667,12 +667,14 @@ USB メモリを挿すと「Z2Term で開きますか？」が出るので、z2t
 ```sh
 z2-disk list                                  # 挿してある USB メモリと、つないでいるもの
 z2-disk write ~/alpine-x86_64.iso             # ISO を丸ごと書いて、読み比べる (Linux などの起動用)
+z2-disk write ~/raspios-arm64.img.xz          # 圧縮したディスクのイメージを展開しながら書く (Raspberry Pi など)
 z2-disk make ~/Win11_Japanese_x64.iso         # Windows のインストール用 ISO から起動用 USB を作る (UEFI)
 z2-disk format exfat --gpt --label DATA       # GPT と exFAT で初期化
 z2-disk backup ~/usb.img 1                    # 1 番のディスク全体をイメージに保存
 z2-disk clone 1 2                             # 1 番から 2 番へディスク全体を複製
 ```
 
+- **ディスクのイメージと圧縮（1.1.89）**。`write` は ISO のほか、ディスクのイメージ（`.img`）も丸ごと書けます。xz・zstd・gzip で圧縮したもの（`.img.xz`・`.img.zst`・`.img.gz` など）は、ファイルの先頭で見分けて展開しながら書き、書いた後も展開しながら読み比べます（`--no-verify` で省けます。読み比べは書くのとほぼ同じ時間がかかります）。展開には Linux の OS の `xz`・`zstd`・`gzip` を使います。`SHA256SUMS` や `--sha256` は、配布元が示す圧縮したファイルの値で照合します。`z2-disk verify` も圧縮したイメージを受け付けます。
 - **ドライラン（1.1.76）**。たとえば `z2-disk format ext4 --gpt 1 --dry-run` で、対象と予定している形式を確認できます。`write`・`make`・`format`・`backup`・`clone`・`erase` に対応します。USB 機器は現在の一覧情報で解決し、処理内容を表示するだけで終了します。ディスクの容量や必要な道具は実行時に確認します。
 - **ISO の SHA-256 を照合する（1.1.77）**。`write`・`make` に `--sha256 <16進数64桁>` を指定できます。省略すると同じフォルダの `SHA256SUMS` から ISO 名と一致する行を探します。一致しないときは USB を接続する前に止まります。`--no-verify` は書き込み後の読み比べだけを省きます。ドライランでは照合に使う値を表示します。
 - **進捗（1.1.77）**。`write`・`backup`・`clone` では、進捗に対応した `dd` と `awk` が使える場合にコピーの残り時間の目安を表示します。`format` と `make` では現在の工程を表示します。
@@ -684,7 +686,11 @@ z2-disk clone 1 2                             # 1 番から 2 番へディスク
 - **Android との受け渡し（1.1.81）**。対象の USB を Android がマウント中なら、取り上げてよいかを聞きます（`yes` で続けます。`--yes` を付けると聞きません）。取り上げる前に書き出し（`sync`）をしますが、Android で書き込み中のファイルがあると壊れることがあります。終わって z2-disk から外した後は、FAT・exFAT・NTFS の区画があるときだけ最大 10 秒待ち、同じ USB が `/storage` にマウントされたことを確認します。ext4 など Android が開けない形式だけのときは待ちません。
 - **同時操作（1.1.81）**。同じ USB メモリ（またはイメージ）を別の z2-disk 操作が使っている間は、終わってから再実行します。別の USB メモリの操作は並んで動けます。仮想マシンに割り当てた USB は、仮想マシンを停止してから使えます。
 - **道具**: 初期化には `sfdisk`（util-linux）と、選んだ形式の Linux パッケージが必要です。FAT32 は dosfstools、exFAT は exfatprogs、NTFS は ntfs-3g または ntfsprogs、ext4 は e2fsprogs、Btrfs は btrfs-progs、XFS は xfsprogs、F2FS は f2fs-tools です。`make` は 7zip・mtools を使い、必要に応じて wimlib も使います。道具が足りない場合はパッケージ名を表示します。
-- **変更を残す（持ち運び用の Arch Linux）**: `z2-disk write <Arch の ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4・ラベル `Z2PERSIST`）を作り、起動の設定に `cow_label=Z2PERSIST` を足します。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。Arch Linux の ISO だけに対応しています（`e2fsprogs` と `mtools` が要ります）。
+- **変更を残す（持ち運び用の Linux）**: `z2-disk write <ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4）を作り、起動の設定を書き換えます。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。対応する ISO は次のとおりです（どれも `e2fsprogs` が要ります）。
+  - **Arch Linux**: 保存の場所のラベルは `Z2PERSIST`。起動の設定に `cow_label=Z2PERSIST` を足します。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。`mtools` も要ります。
+  - **Ubuntu（1.1.89）**: ラベルは `writable`。起動の設定の `quiet splash` を `persistent` に置き換えます。UEFI でも BIOS でも残ります。起動の途中は絵の代わりに文字が流れます。
+  - **Debian live（1.1.89）**: ラベルは `persistence`（中に `persistence.conf`）。起動の設定の `quiet splash` を `persistence` に置き換えます。UEFI でも BIOS でも残ります。起動の途中は絵の代わりに文字が流れます。
+  - 圧縮したイメージには使えません。書き換えるのは ISO の範囲の中なので、後で `z2-disk verify` すると違いとして出ます。
 - **ISO の種類**: Linux の多くの ISO は `write` で丸ごと書けば起動します。Windows のインストール用の ISO は丸ごと書いても起動しないので `make` を使います（4GB を超える install.wim は分けて入れます）。
 - **ファイルを読み書きする（1.1.75）**。たとえば `z2-disk mount 1 p2` で USB メモリ 1 番の第 2 パーティションを開きます。中身はシェルで `/run/z2disk-mounts/<名前>/` から開けます。パーティションが 1 つなら `pN` は省け、パーティションが無ければディスク全体を開きます。イメージファイルは `file:/絶対パス/ディスク.img` で指定できます。先に `attach` でつないでいる場合は、使用を終えて `detach` で外してください。マウントが終わるまで最大 60 秒待ちます（1.1.81）。間に合わなければ道具を止めて USB メモリを外します。
 - ext2/3/4 には `fuse2fs`、NTFS には `ntfs-3g` が必要です。Arch Linux ARM では `pacman -S fuse2fs` または `pacman -S ntfs-3g` で、使う形式のドライバーを入れます。使い終わったらファイルを閉じてマウント先の外へ移動し、表示された名前で `z2-disk unmount <名前>` を実行します。マウントが 1 つだけなら名前は省けます。

@@ -827,7 +827,17 @@ class Z2ApiScriptTest {
             assertTrue("z2-disk の案内に z2k が無い ($lang)", body.contains("z2k"))
             // --persist (1.1.41): archiso の起動の設定に cow_label を足し、同じラベルの ext4 を作る
             assertTrue("z2-disk に --persist が無い ($lang)", body.contains("--persist) PERSIST=1"))
-            assertTrue("--persist が cow_label を足さない ($lang)", body.contains("cow_label=Z2PERSIST") && body.contains("-L Z2PERSIST"))
+            assertTrue("--persist が cow_label を足さない ($lang)", body.contains("cow_label=Z2PERSIST") && body.contains("plabel=Z2PERSIST") &&
+                body.contains("mkfs.ext4 -q -F -L \"${'$'}plabel\""))
+            // --persist (1.1.89): Ubuntu は writable と persistent、Debian live は persistence と persistence.conf
+            assertTrue("--persist が Ubuntu に対応しない ($lang)", body.contains("plabel=writable") && body.contains("pword='persistent  '"))
+            assertTrue("--persist が Debian live に対応しない ($lang)", body.contains("plabel=persistence") &&
+                body.contains("pword='persistence '") && body.contains("write ${'$'}t persistence.conf"))
+            // GPT の ISO は予備の表を末尾へ移してから足し、種類は MBR・GPT 共通の L
+            assertTrue("GPT の ISO に区画を足せない ($lang)", body.contains("--relocate gpt-bak-std") && body.contains("type=L"))
+            // 圧縮したイメージ (1.1.89): 先頭の印で見分けて展開しながら書く
+            assertTrue("圧縮したイメージを見分けない ($lang)", body.contains("fd377a585a00) echo xz") &&
+                body.contains("28b52ffd*) echo zstd") && body.contains("1f8b*) echo gzip"))
         }
     }
 
