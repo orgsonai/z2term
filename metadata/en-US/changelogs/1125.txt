@@ -1,0 +1,3 @@
+1.1.87
+
+- Virtual machines can have a virtual TPM 2.0 (--tpm; needed by Windows 11, uses swtpm).

@@ -482,12 +482,12 @@ fun z2VmScript(lang: String): String {
         ja = "${d}NAME を保存したところから再開できませんでした (保存は残してあります)。最初から起動するなら z2-vm start ${d}NAME --fresh"
     )
     val stateMismatch = t("vm.stateMismatch",
-        en = "the memory, CPUs, ISO or shared folders of ${d}NAME differ from when it was saved. Change them back, or start over with z2-vm start ${d}NAME --fresh",
-        ja = "${d}NAME のメモリ・CPU・ISO・共有フォルダが保存したときと違います。元に戻すか、z2-vm start ${d}NAME --fresh で最初から起動してください"
+        en = "the memory, CPUs, ISO, shared folders or TPM of ${d}NAME differ from when it was saved. Change them back, or start over with z2-vm start ${d}NAME --fresh",
+        ja = "${d}NAME のメモリ・CPU・ISO・共有フォルダ・TPM が保存したときと違います。元に戻すか、z2-vm start ${d}NAME --fresh で最初から起動してください"
     )
     val stateLocked = t("vm.stateLocked",
-        en = "${d}NAME has a saved state. Memory, CPUs, the ISO, shared folders and snapshots cannot change until it continues (z2-vm start ${d}NAME) or the state is discarded (--fresh)",
-        ja = "${d}NAME は保存中です。続きから動かす (z2-vm start ${d}NAME) か保存を捨てる (--fresh) までは、メモリ・CPU・ISO・共有フォルダ・スナップショットを変えられません"
+        en = "${d}NAME has a saved state. Memory, CPUs, the ISO, shared folders, the TPM and snapshots cannot change until it continues (z2-vm start ${d}NAME) or the state is discarded (--fresh)",
+        ja = "${d}NAME は保存中です。続きから動かす (z2-vm start ${d}NAME) か保存を捨てる (--fresh) までは、メモリ・CPU・ISO・共有フォルダ・TPM・スナップショットを変えられません"
     )
     val freshConfirm = t("vm.freshConfirm",
         en = "This discards the saved state of ${d}NAME and starts it over. Type yes to continue: ",
@@ -601,7 +601,19 @@ fun z2VmScript(lang: String): String {
         en = "SSH: ssh -p ${d}sshPort ${d}CLOUD_USER@127.0.0.1",
         ja = "SSH: ssh -p ${d}sshPort ${d}CLOUD_USER@127.0.0.1"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp + "\n" + shareHelp + "\n" + cloudHelp).lines().joinToString("\n") { "# $it" }
+    val tpmHelp = t("vm.tpmHelp",
+        en = "z2-vm new NAME ... --tpm / z2-vm set NAME --tpm | --no-tpm   give the VM a virtual TPM 2.0 (swtpm; needed by Windows 11). Its contents stay in the VM folder (tpm/)",
+        ja = "z2-vm new <名前> ... --tpm / z2-vm set <名前> --tpm | --no-tpm   仮想の TPM 2.0 を付ける (swtpm。Windows 11 に要る)。TPM の中身は仮想マシンのフォルダ (tpm/) に残る"
+    )
+    val tpmNoSwtpm = t("vm.tpmNoSwtpm",
+        en = "swtpm is not installed. Install it from your Linux OS packages (Arch: pacman -S swtpm)",
+        ja = "swtpm がありません。Linux の OS のパッケージで入れてください (Arch: pacman -S swtpm)"
+    )
+    val tpmFail = t("vm.tpmFail",
+        en = "could not start the virtual TPM (see ${d}d/tpm.log)",
+        ja = "仮想の TPM を起動できませんでした (詳しくは ${d}d/tpm.log)"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp + "\n" + shareHelp + "\n" + cloudHelp + "\n" + tpmHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -627,7 +639,7 @@ fun z2VmScript(lang: String): String {
         |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
         |}
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; SHARES=; CLOUD_USER=; . "${d}d/vm.conf" || exit 1
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; SHARES=; CLOUD_USER=; TPM=; . "${d}d/vm.conf" || exit 1
         |}
         |# UNIX ソケットのパスが 108 バイトに収まるよう、短い /tmp に置く
         |runtime_paths() {
@@ -695,7 +707,8 @@ fun z2VmScript(lang: String): String {
         |    conf_setting FORWARDS "${d}FORWARDS" &&
         |    conf_setting WATCH "${d}WATCH" &&
         |    conf_setting SHARES "${d}SHARES" &&
-        |    conf_setting CLOUD_USER "${d}CLOUD_USER"
+        |    conf_setting CLOUD_USER "${d}CLOUD_USER" &&
+        |    conf_setting TPM "${d}TPM"
         |  } > "${d}conf" && mv -f "${d}conf" "${d}d/vm.conf"; then return 0; fi
         |  rm -f "${d}conf"
         |  return 1
@@ -763,10 +776,25 @@ fun z2VmScript(lang: String): String {
         |  s=${d}(kvm_state)
         |  if [ "${d}s" = ok ]; then echo "${chkKvmOk}"
         |  else echo "${chkKvmNo}: ${d}s"; echo "${chkTcg}"; fi
-        |  for b in qemu-system-aarch64 qemu-system-x86_64 qemu-img; do
+        |  for b in qemu-system-aarch64 qemu-system-x86_64 qemu-img swtpm; do
         |    if have "${d}b"; then echo "${d}b: ${found}"; else echo "${d}b: ${missing}"; fi
         |  done
         |  echo "${freeMem}: ${d}(avail_mb) MB"
+        |}
+        |
+        |# swtpm を 1 回分起こす (QEMU が 1 度つないで離れると終わるので、起動の試しごとに起こす)
+        |tpm_start() {
+        |  mkdir -p "${d}d/tpm" || die "${tpmFail}"
+        |  rm -f "${d}tpmSock" "${d}tpmSock.pid"
+        |  swtpm socket --tpm2 --tpmstate dir="${d}d/tpm" --ctrl type=unixio,path="${d}tpmSock" \
+        |    --terminate --daemon --pid file="${d}tpmSock.pid" --log file="${d}d/tpm.log" 9>&- || die "${tpmFail}"
+        |  i=0; while [ ! -S "${d}tpmSock" ] && [ "${d}i" -lt 25 ]; do sleep 0.2; i=${d}((i + 1)); done
+        |  [ -S "${d}tpmSock" ] || die "${tpmFail}"
+        |}
+        |tpm_stop() {  # QEMU が起きなかったとき、つながれずに残った swtpm を止める
+        |  tpmPid=${d}(cat "${d}tpmSock.pid" 2>/dev/null)
+        |  case "${d}tpmPid" in ''|*[!0-9]*) ;; *) kill "${d}tpmPid" 2>/dev/null ;; esac
+        |  rm -f "${d}tpmSock" "${d}tpmSock.pid"
         |}
         |
         |# cloud-init (NoCloud): 中の OS が最初の起動で読む設定ディスク (FAT・ラベル CIDATA) を作る。
@@ -837,7 +865,7 @@ fun z2VmScript(lang: String): String {
         |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
         |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; FORWARDS=; diskset=0
         |  FROM=; isoset=0; memset=0; cpusset=0; archset=0; biosset=0
-        |  CLOUD=; CLOUD_USER=; SSH_KEY=; askPass=0; passHash=; passPlain=; keys=
+        |  CLOUD=; CLOUD_USER=; SSH_KEY=; askPass=0; passHash=; passPlain=; keys=; TPM=
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
         |      --iso|--disk|--mem|--cpus|--arch|--from|--cloud|--user|--ssh-key) [ ${d}# -ge 2 ] || die "${usage}" ;;
@@ -854,6 +882,7 @@ fun z2VmScript(lang: String): String {
         |      --ssh-key) SSH_KEY=${d}2; shift 2 ;;
         |      --password) askPass=1; shift ;;
         |      --bios) FIRMWARE=bios; biosset=1; shift ;;
+        |      --tpm) TPM=1; shift ;;
         |      --target-usb) USB=auto; shift
         |        case "${d}{1:-}" in [0-9]*|/dev/bus/usb/*) USB=${d}1; shift ;; esac ;;
         |      *) die "${unknownOpt}" ;;
@@ -909,6 +938,7 @@ fun z2VmScript(lang: String): String {
         |  fi
         |  case "${d}ARCH" in aarch64|x86_64) ;; *) die "${archBad}" ;; esac
         |  [ "${d}ARCH" = aarch64 ] && [ "${d}FIRMWARE" = bios ] && die "${biosArm}"
+        |  [ -z "${d}TPM" ] || have swtpm || die "${tpmNoSwtpm}"
         |  to_mb "${d}MEM" >/dev/null || die "${memBad}"
         |  validate_cpus
         |  # USB メモリへ入れるときは内蔵のディスクを作らない (インストーラが間違えてそちらへ入れないように)
@@ -974,6 +1004,8 @@ fun z2VmScript(lang: String): String {
         |      --watch) add_watch "${d}2"; update_watch=1; shift 2 ;;
         |      --no-watch) update_watch=1; shift ;;
         |      --share) state_locked; add_share "${d}2"; update_shares=1; shift 2 ;;
+        |      --tpm) state_locked; have swtpm || die "${tpmNoSwtpm}"; TPM=1; shift ;;
+        |      --no-tpm) state_locked; TPM=; shift ;;
         |      --no-share) state_locked; update_shares=1; shift ;;
         |      *) die "${unknownOpt}" ;;
         |    esac
@@ -1093,11 +1125,11 @@ fun z2VmScript(lang: String): String {
         |      fi
         |      rm -f "${d}d/state.bin" "${d}d/state.conf"
         |    else
-        |      S_MEM=; S_CPUS=; S_ISO=; S_USEISO=1; S_SHARES=
+        |      S_MEM=; S_CPUS=; S_ISO=; S_USEISO=1; S_SHARES=; S_TPM=
         |      . "${d}d/state.conf" 2>/dev/null
         |      [ "${d}isoGiven" = 0 ] || [ "${d}useiso" = "${d}S_USEISO" ] || die "${stateMismatch}"
         |      useiso=${d}S_USEISO
-        |      if [ "${d}S_MEM" != "${d}MEM" ] || [ "${d}S_CPUS" != "${d}CPUS" ] || [ "${d}S_SHARES" != "${d}SHARES" ]; then die "${stateMismatch}"; fi
+        |      if [ "${d}S_MEM" != "${d}MEM" ] || [ "${d}S_CPUS" != "${d}CPUS" ] || [ "${d}S_SHARES" != "${d}SHARES" ] || [ "${d}S_TPM" != "${d}TPM" ]; then die "${stateMismatch}"; fi
         |      if [ "${d}useiso" = 1 ] && [ "${d}S_ISO" != "${d}ISO" ]; then die "${stateMismatch}"; fi
         |      restore=1
         |    fi
@@ -1154,6 +1186,13 @@ fun z2VmScript(lang: String): String {
         |    qemu_escape "${d}ISO"
         |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}escaped" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
         |  fi
+        |  # 仮想の TPM 2.0: swtpm を起こし、QEMU はその制御口につなぐ。QEMU が終われば swtpm も終わる (--terminate)
+        |  if [ -n "${d}TPM" ]; then
+        |    have swtpm || die "${tpmNoSwtpm}"
+        |    tpmSock=${d}run/${d}NAME.tpm
+        |    case "${d}ARCH" in aarch64) tpmDev=tpm-tis-device ;; *) tpmDev=tpm-crb ;; esac
+        |    set -- "${d}@" -chardev "socket,id=chrtpm,path=${d}tpmSock" -tpmdev emulator,id=tpm0,chardev=chrtpm -device "${d}tpmDev,tpmdev=tpm0"
+        |  fi
         |  # cloud-init の設定ディスク (読むだけ)。最初の起動のあとも付けたままでよい (同じ instance-id は 2 度目を飛ばす)
         |  if [ -f "${d}d/seed.img" ]; then
         |    qemu_escape "${d}d/seed.img"
@@ -1190,12 +1229,15 @@ fun z2VmScript(lang: String): String {
         |  while [ ${d}n -lt 60 ]; do
         |    port=${d}((5900 + n))
         |    case "${d}net" in *,hostfwd=tcp:127.0.0.1:"${d}port"-:*) n=${d}((n + 1)); continue ;; esac
+        |    [ -z "${d}TPM" ] || tpm_start
         |    if err=${d}("${d}q" "${d}@" -vnc "127.0.0.1:${d}n" 9>&- 2>&1); then break; fi
+        |    [ -z "${d}TPM" ] || tpm_stop
         |    case "${d}err" in
         |      *"host forwarding rule"*) ;;
         |      *"in use"*|*"Address already"*) n=${d}((n + 1)); continue ;;
         |    esac
         |    [ -n "${d}err" ] && echo "${d}err" >&2
+        |    [ -z "${d}TPM" ] || tpm_stop
         |    usb_detach
         |    die "${startFail}"
         |  done
@@ -1379,7 +1421,7 @@ fun z2VmScript(lang: String): String {
         |  if ! {
         |    conf_setting S_MEM "${d}MEM" && conf_setting S_CPUS "${d}CPUS" &&
         |    conf_setting S_ISO "${d}ISO" && conf_setting S_USEISO "${d}runIso" &&
-        |    conf_setting S_SHARES "${d}SHARES"
+        |    conf_setting S_SHARES "${d}SHARES" && conf_setting S_TPM "${d}TPM"
         |  } > "${d}d/state.conf" || ! mv -f "${d}d/state.tmp" "${d}d/state.bin"; then
         |    rm -f "${d}d/state.tmp" "${d}d/state.conf"
         |    [ -f "${d}d/paused" ] || monitor cont
@@ -1500,6 +1542,7 @@ fun z2VmScript(lang: String): String {
         |    cp -- "${d}d/disk.qcow2" "${d}nd/disk.qcow2" || die "${diskFail}"
         |  fi
         |  if [ -f "${d}d/uefi-vars.fd" ]; then cp -- "${d}d/uefi-vars.fd" "${d}nd/uefi-vars.fd" || exit 1; fi
+        |  if [ -d "${d}d/tpm" ]; then cp -R -- "${d}d/tpm" "${d}nd/tpm" || exit 1; fi
         |  hadForwards=${d}FORWARDS; hadUsb=${d}USB
         |  FORWARDS=; USB=
         |  srcDir=${d}d; d=${d}nd
@@ -1595,13 +1638,14 @@ fun z2VmScript(lang: String): String {
         |  for c in "${d}VMS"/*/vm.conf; do
         |    [ -f "${d}c" ] || continue; found=1
         |    d=${d}{c%/vm.conf}; n=${d}{d##*/}
-        |    ARCH=; MEM=; CPUS=; WATCH=; SHARES=; . "${d}c"
+        |    ARCH=; MEM=; CPUS=; WATCH=; SHARES=; TPM=; . "${d}c"
         |    if ! running; then
         |      if [ -f "${d}d/state.bin" ]; then st="${stSaved}"; else st="${stStop}"; fi
         |    elif [ -f "${d}d/paused" ]; then st="${stPaused} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"
         |    else st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; fi
         |    [ -z "${d}WATCH" ] || st="${d}st  ${watchWord}: ${d}WATCH"
         |    [ -z "${d}SHARES" ] || st="${d}st  ${shareWord}: ${d}(share_tags)"
+        |    [ -z "${d}TPM" ] || st="${d}st  TPM"
         |    printf '%-16s %-8s %s %-5s CPU %-2s %s\n' "${d}n" "${d}ARCH" "${memory}" "${d}MEM" "${d}CPUS" "${d}st"
         |  done
         |  [ ${d}found = 1 ] || echo "${none}"

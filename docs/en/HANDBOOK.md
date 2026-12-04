@@ -626,11 +626,20 @@ z2-vm check                                        # whether this device can use
   ```
 
   - The user name is `user` (change it with `--user`). `sudo` works without a password (Alpine has no `sudo`; install and use `doas`).
-  - The first boot is slow. On a phone without KVM (emulated CPU) it took 7–10 minutes until cloud-init finished and SSH worked (Alpine, aarch64, 512M of memory). Later boots are faster.
+  - The first boot is slow. On a phone without KVM (emulated CPU) it took 7–11 minutes, sometimes longer, until cloud-init finished and SSH worked (Alpine, aarch64, 512M of memory). Later boots are faster (about 6 minutes in the same case).
   - The public keys in `~/.ssh` (such as `id_ed25519.pub`) are installed; use `--ssh-key <public key>` for another key. Add `--password` (asked on the spot) if you also want a password to log in from the screen (VNC).
   - SSH is forwarded automatically from a free phone port (from 2222) to port 22 inside. `z2-vm start` shows how to connect too.
   - The disk is grown to 16G (set it with `--disk`; it is never shrunk), and the OS inside expands into it on the first boot. The image is copied, so you can delete the original file.
   - The settings disk (`seed.img`) lives in the VM's folder and can stay attached (later boots skip it).
+- **Virtual TPM (1.1.87)**. A VM made or set with `--tpm` gets a virtual TPM 2.0 (Windows 11 needs one to install). Install `swtpm` in the Linux OS (Arch: `pacman -S swtpm`; it is not part of the app).
+
+  ```sh
+  z2-vm new win --iso ~/Win11_ARM64.iso --tpm --mem 4G --disk 64G
+  z2-vm set dev --tpm        # add it later (from the next start)
+  z2-vm set dev --no-tpm     # remove it
+  ```
+
+  The guest OS needs a TPM driver (Windows and common Linux distributions have one; Alpine's `virt` kernel does not, so it cannot see the TPM). The TPM contents stay in `tpm/` in the VM's folder and are reused at the next start. `z2-vm clone` copies them too. It cannot be added or removed while a state is saved (`suspend`). Secure Boot is not handled yet (the Windows 11 installer checks for UEFI boot, not for Secure Boot being on).
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

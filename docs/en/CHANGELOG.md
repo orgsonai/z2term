@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.87 (versionCode 1125)** Virtual machines can have a virtual TPM 2.0 (`--tpm`; Windows 11 needs one to install). Install `swtpm` in the Linux OS to use it.
+
 **1.1.86 (versionCode 1124)** Virtual machines can be made from cloud images (`z2-vm new <name> --cloud <image>`). On the first boot cloud-init sets up a user and your SSH keys, and an SSH port forward is added automatically.
 
 **1.1.85 (versionCode 1123)** Phone folders can be shared with Linux virtual machines (`z2-vm set <name> --share <folder>[:<share>][:ro]`). `z2-vm start` prints the mount commands to run inside.
