@@ -17,8 +17,8 @@ fun z2DiskScript(lang: String): String {
     val d = '$'
     val t = CliText(lang)
     val help = t("disk.help",
-        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--no-verify] write a whole ISO (bootable Linux and similar) or disk image (.img, also .xz/.zst/.gz), then compare it\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, Ubuntu, Debian live)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE] [--no-verify] copy the whole disk to a new image file\nz2-disk clone SOURCE TARGET [--no-verify]   overwrite a disk of the same size and logical sector size\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
-        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--no-verify] ISO (Linux などの起動用) やディスクのイメージ (.img。.xz・.zst・.gz も) を丸ごと書く。書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・Ubuntu・Debian live)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元] [--no-verify] ディスク全体を新規イメージファイルに保存\nz2-disk clone <元> <先> [--no-verify]     容量と論理セクターサイズが同じディスクを上書き\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
+        en = "Write a bootable ISO to a USB drive plugged into the phone, format it, or copy it.\nz2-disk list                           USB drives plugged in, and what is connected\nz2-disk write ISO [TARGET] [--verify] write a whole ISO (bootable Linux and similar) or disk image (.img, also .xz/.zst/.gz); --verify compares it afterwards\nz2-disk write ISO [TARGET] --persist    the same, and keep changes on the drive (Arch Linux, Ubuntu, Debian live)\nz2-disk make ISO [TARGET]              copy the files to make it bootable (Windows installation ISO, UEFI)\nz2-disk verify ISO [TARGET]            whether what is written matches the ISO\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label NAME] [TARGET]\n                                       format one partition (FAT32 and MBR by default)\nz2-disk backup IMAGE [SOURCE]          copy the whole disk to a new image file (always checked afterwards)\nz2-disk clone SOURCE TARGET            overwrite a disk of the same size and logical sector size (always checked afterwards)\nz2-disk erase [TARGET]                 erase the partition table\nz2-disk attach [TARGET] / detach [NAME] show it as disk, p1... in /run/z2disk/NAME/ (for your own tools)\nSOURCE and TARGET are numbers from z2-usb list, /dev/bus/usb/... paths, connected names (usb0) or file:DISK-IMAGE.\nWith one USB drive, an optional SOURCE or TARGET can be left out. Before erasing or overwriting a disk, it asks you to type yes (--yes skips this).\nWhile in use, the USB drive is taken from Android (it goes back when done). Needs the z2k engine.",
+        ja = "スマホに挿した USB メモリにブート用の ISO を書く・初期化する・複製する。\nz2-disk list                           挿してある USB メモリと、つないでいるもの\nz2-disk write <ISO> [先] [--verify] ISO (Linux などの起動用) やディスクのイメージ (.img。.xz・.zst・.gz も) を丸ごと書く。--verify で書いた後に読み比べる\nz2-disk write <ISO> [先] --persist    同じく書き、変更を USB メモリに残せるようにする (Arch Linux・Ubuntu・Debian live)\nz2-disk make <ISO> [先]                ファイルをコピーして作る (Windows のインストール用 ISO。UEFI で起動)\nz2-disk verify <ISO> [先]              書かれている中身が ISO と同じか\nz2-disk format [fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs] [--gpt] [--label 名前] [先]\n                                       パーティション 1 つに初期化 (既定は FAT32・MBR)\nz2-disk backup <イメージ> [元]              ディスク全体を新規イメージファイルに保存 (後で必ず照合)\nz2-disk clone <元> <先>                  容量と論理セクターサイズが同じディスクを上書き (後で必ず照合)\nz2-disk erase [先]                     パーティションの表を消す\nz2-disk attach [先] / detach [名前]    /run/z2disk/<名前>/ に disk・p1… として見せるだけ (普通の道具で扱う人向け)\n元・先には z2-usb list の番号・/dev/bus/usb/… のパス・つないだ名前 (usb0)・file:<ディスクの形のファイル> を指定できます。\nUSB メモリが 1 つだけなら [元]・[先] は省けます。消去や上書きの前には yes の入力が必要です (--yes で省く)。\n使っている間、その USB メモリは Android から外れます (終われば戻ります)。z2k エンジンで使えます。"
     )
     val mountHelp = t("disk.mountHelp",
         en = "z2-disk mount [TARGET] [pN]            open ext2/3/4 or NTFS files in /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                save changes, then give the drive back to Android",
@@ -514,7 +514,7 @@ fun z2DiskScript(lang: String): String {
         |MOUNTS=/run/z2disk-mounts
         |VM_DIR=${d}{Z2DISK_VM_DIR:-}
         |BIN=${d}{Z2DISK_BIN:-z2disk}
-        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
+        |YES=0; VERIFY=0; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
         |SHA256=
         |PART_LAYOUT=; PART_COUNT=0; PART_REST=0; LABEL_GIVEN=0
         |PART_NEWLINE='
@@ -973,7 +973,7 @@ fun z2DiskScript(lang: String): String {
         |  printf '  %s → %s\n' "${d}1" "${d}2"
         |  case "${d}cmd" in
         |    make) printf '  FAT32, MBR, UEFI\n' ;;
-        |    write|backup|clone) [ "${d}VERIFY" = 1 ] || printf '  --no-verify\n' ;;
+        |    write) [ "${d}VERIFY" = 0 ] || printf '  --verify\n' ;;
         |  esac
         |  if [ "${d}cmd" = write ] && [ "${d}PERSIST" = 1 ]; then printf '  --persist\n'; fi
         |}
@@ -1582,7 +1582,8 @@ fun z2DiskScript(lang: String): String {
         |  case "${d}1" in
         |    --yes|-y) YES=1 ;;
         |    --dry-run) case "${d}cmd" in write|make|format|backup|clone|erase) DRY_RUN=1 ;; *) die "${unknownOpt}" ;; esac ;;
-        |    --no-verify) VERIFY=0 ;;
+        |    # 読み比べ (1.1.90): write は --verify のときだけ。backup・clone はいつも照合する (省く指定は 1.1.90 で無くした)
+        |    --verify) [ "${d}cmd" = write ] || die "${unknownOpt}"; VERIFY=1 ;;
         |    --sha256)
         |      case "${d}cmd" in write|make) ;; *) die "${unknownOpt}" ;; esac
         |      [ ${d}# -ge 2 ] && [ "${d}{#2}" = 64 ] || die "${checksumArgument}"
@@ -1603,6 +1604,7 @@ fun z2DiskScript(lang: String): String {
         |  esac
         |  shift
         |done
+        |case "${d}cmd" in backup|clone) VERIFY=1 ;; esac
         |# 同じディスクの操作は lock_source で 1 つにする (別のディスクの操作は並んで動ける)
         |[ "${d}DRY_RUN" = 1 ] || mkdir -p "${d}RUN" 2>/dev/null
         |case "${d}cmd" in

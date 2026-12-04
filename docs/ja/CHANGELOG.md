@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.90（versionCode 1128）**　`z2-disk write` は、書いた後の読み比べを既定でしなくなりました。読み比べるときは `--verify` を付けます。`backup`・`clone` の照合はいつも行います。`--no-verify` は無くなりました。
+
 **1.1.89（versionCode 1127）**　`z2-disk write` で、ディスクのイメージ（`.img`）と、xz・zstd・gzip で圧縮したイメージ（Raspberry Pi の `.img.xz` など）を書けるようになりました。圧縮したものは展開しながら書き、書いた後も展開しながら読み比べます。`--persist` が Ubuntu と Debian live の ISO にも対応しました（UEFI でも BIOS でも変更が残ります。起動の途中は絵の代わりに文字が流れます）。
 
 **1.1.88（versionCode 1126）**　利用者から見える変更はありません。

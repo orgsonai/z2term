@@ -835,6 +835,10 @@ class Z2ApiScriptTest {
                 body.contains("pword='persistence '") && body.contains("write ${'$'}t persistence.conf"))
             // GPT の ISO は予備の表を末尾へ移してから足し、種類は MBR・GPT 共通の L
             assertTrue("GPT の ISO に区画を足せない ($lang)", body.contains("--relocate gpt-bak-std") && body.contains("type=L"))
+            // 読み比べ (1.1.90): write は --verify のときだけ、backup・clone はいつも照合する。--no-verify は無い
+            assertTrue("write の読み比べが既定で切れていない ($lang)", body.contains("VERIFY=0;") && body.contains("--verify) [ \"${'$'}cmd\" = write ]"))
+            assertTrue("backup・clone がいつも照合しない ($lang)", body.contains("backup|clone) VERIFY=1 ;;"))
+            assertTrue("--no-verify が残っている ($lang)", !body.contains("--no-verify"))
             // 圧縮したイメージ (1.1.89): 先頭の印で見分けて展開しながら書く
             assertTrue("圧縮したイメージを見分けない ($lang)", body.contains("fd377a585a00) echo xz") &&
                 body.contains("28b52ffd*) echo zstd") && body.contains("1f8b*) echo gzip"))
