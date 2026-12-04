@@ -587,6 +587,17 @@ z2-vm check                                        # whether this device can use
   ```
 
   Templates live in `~/vms/.templates/`. VMs made from a template read its disk, so do not move or delete a template folder by hand. Making a template compacts unused space, so it is often smaller than the original disk (the original's snapshots are not copied).
+- **Battery and temperature watch (1.1.83)**. While a virtual machine runs, z2-vm can watch the phone's temperature (the battery temperature) and battery level. Nothing is watched by default; set the values and the action for each VM.
+
+  ```sh
+  z2-vm set dev --watch temp:45:pause                              # pause and notify at 45°C or above
+  z2-vm set dev --watch battery:20:notify --watch battery:10:stop  # notify at 20%, shut down at 10%
+  z2-vm set dev --no-watch                                         # stop watching
+  z2-vm pause dev                                                  # pause by hand
+  z2-vm resume dev                                                 # resume
+  ```
+
+  Actions are `notify` (notify only), `pause` (pause and notify; press Resume in the notification or run `z2-vm resume` to continue) and `stop` (press the power button and notify). Giving `--watch` replaces the earlier rules. The battery is watched only while not charging. z2-vm checks every 30 seconds, and each rule acts once; it watches again after the temperature drops by 2°C, or the phone starts charging or the battery recovers. Rules take effect at the next start and appear in `z2-vm list`. A paused VM does not use the CPU.
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

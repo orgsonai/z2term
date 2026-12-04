@@ -234,8 +234,8 @@ fun z2VmScript(lang: String): String {
         ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
     )
     val usage = t("vm.usage",
-        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|console|screen|check (z2-vm --help)",
-        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|console|screen|check (z2-vm --help)"
+        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|console|screen|check (z2-vm --help)",
+        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|console|screen|check (z2-vm --help)"
     )
     val unknownCmd = t("vm.unknownCmd",
         en = "unknown command: ${d}cmd (z2-vm --help)",
@@ -391,7 +391,73 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         en = "--from cannot be combined with --disk, --arch, --bios or --target-usb",
         ja = "--from と --disk・--arch・--bios・--target-usb は一緒に使えません"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp).lines().joinToString("\n") { "# $it" }
+    val watchHelp = t("vm.watchHelp",
+        en = "z2-vm set NAME --watch temp:CELSIUS:ACTION | battery:PERCENT:ACTION ... | --no-watch
+Watch the phone while the VM runs (off by default). ACTION: notify (notify only), pause (pause and notify), stop (shut down and notify).
+The battery is watched only while not charging. Each rule acts once, and again after the phone cools by 2 degrees or the battery recovers.
+z2-vm pause NAME / z2-vm resume NAME   pause and resume by hand",
+        ja = "z2-vm set <名前> --watch temp:<℃>:<動作> | battery:<%>:<動作> ... | --no-watch
+起動中にスマホを見張ります (既定では見張りません)。動作: notify (通知だけ)・pause (一時停止して通知)・stop (止めて通知)。
+電池は充電していないときだけ見ます。同じ見張りは 1 回だけ動き、2℃ 下がるか電池が戻るとまた見張ります。
+z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
+    )
+    val watchBad = t("vm.watchBad",
+        en = "invalid watch rule: ${d}1 (for example temp:45:pause or battery:20:notify; actions are notify, pause and stop)",
+        ja = "見張りの指定が違います: ${d}1 (例: temp:45:pause・battery:20:notify。動作は notify・pause・stop)"
+    )
+    val watchDuplicate = t("vm.watchDuplicate",
+        en = "the same watch is given twice: ${d}1",
+        ja = "同じ見張りが 2 回あります: ${d}1"
+    )
+    val watchTitle = t("vm.watchTitle",
+        en = "Virtual machine ${d}NAME",
+        ja = "仮想マシン ${d}NAME"
+    )
+    val watchHot = t("vm.watchHot",
+        en = "The phone is at ${d}temp°C (watch: ${d}value°C).",
+        ja = "スマホの温度が ${d}temp℃ になりました (見張り ${d}value℃)。"
+    )
+    val watchLow = t("vm.watchLow",
+        en = "The battery is at ${d}level% (watch: ${d}value%).",
+        ja = "電池が ${d}level% になりました (見張り ${d}value%)。"
+    )
+    val watchPaused = t("vm.watchPaused",
+        en = "${d}NAME is paused. Press Resume or run z2-vm resume ${d}NAME to continue.",
+        ja = "${d}NAME を一時停止しました。「再開」を押すか z2-vm resume ${d}NAME で続きから動きます。"
+    )
+    val watchPauseFail = t("vm.watchPauseFail",
+        en = "${d}NAME could not be paused (socat or python3 is needed).",
+        ja = "${d}NAME を一時停止できませんでした (socat か python3 が要ります)。"
+    )
+    val watchStopping = t("vm.watchStopping",
+        en = "Shutting down ${d}NAME.",
+        ja = "${d}NAME を止めます。"
+    )
+    val resumeLabel = t("vm.resumeLabel",
+        en = "Resume",
+        ja = "再開"
+    )
+    val pausedNow = t("vm.pausedNow",
+        en = "${d}NAME is paused (z2-vm resume ${d}NAME to continue)",
+        ja = "${d}NAME を一時停止しました (z2-vm resume ${d}NAME で再開)"
+    )
+    val resumedNow = t("vm.resumedNow",
+        en = "${d}NAME resumed",
+        ja = "${d}NAME を再開しました"
+    )
+    val stPaused = t("vm.stPaused",
+        en = "paused",
+        ja = "一時停止中"
+    )
+    val watchWord = t("vm.watchWord",
+        en = "watch",
+        ja = "見張り"
+    )
+    val monitorFail = t("vm.monitorFail",
+        en = "could not reach ${d}NAME's monitor (socat or python3 is needed)",
+        ja = "${d}NAME の操作口につなげません (socat か python3 が要ります)"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -417,7 +483,7 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
         |}
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; . "${d}d/vm.conf" || exit 1
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; . "${d}d/vm.conf" || exit 1
         |}
         |# UNIX ソケットのパスが 108 バイトに収まるよう、短い /tmp に置く
         |runtime_paths() {
@@ -482,7 +548,8 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |    conf_setting DISK "${d}DISK" &&
         |    conf_setting FIRMWARE "${d}FIRMWARE" &&
         |    conf_setting USB "${d}USB" &&
-        |    conf_setting FORWARDS "${d}FORWARDS"
+        |    conf_setting FORWARDS "${d}FORWARDS" &&
+        |    conf_setting WATCH "${d}WATCH"
         |  } > "${d}conf" && mv -f "${d}conf" "${d}d/vm.conf"; then return 0; fi
         |  rm -f "${d}conf"
         |  return 1
@@ -633,10 +700,10 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |cmd_set() {
         |  lock_vm "${d}1"; load "${d}1"; shift
         |  [ ${d}# -gt 0 ] || die "${usage}"
-        |  update_forwards=0; forwards=
+        |  update_forwards=0; forwards=; update_watch=0; watches=
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
-        |      --mem|--cpus|--iso|--forward) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |      --mem|--cpus|--iso|--forward|--watch) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
         |      --mem) MEM=${d}2; to_mb "${d}MEM" >/dev/null || die "${memBad}"; shift 2 ;;
@@ -645,10 +712,13 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |      --no-iso) ISO=; shift ;;
         |      --forward) add_forward "${d}2"; update_forwards=1; shift 2 ;;
         |      --clear-forwards) update_forwards=1; shift ;;
+        |      --watch) add_watch "${d}2"; update_watch=1; shift 2 ;;
+        |      --no-watch) update_watch=1; shift ;;
         |      *) die "${unknownOpt}" ;;
         |    esac
         |  done
         |  [ "${d}update_forwards" = 0 ] || FORWARDS=${d}forwards
+        |  [ "${d}update_watch" = 0 ] || WATCH=${d}watches
         |  write_config || exit 1
         |  echo "${settingsSaved}"
         |}
@@ -795,6 +865,8 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |  done
         |  [ ${d}n -lt 60 ] || { usb_detach; die "${noDisplay}"; }
         |  echo "${d}port" > "${d}d/vnc.port"
+        |  rm -f "${d}d/paused"
+        |  start_watch
         |  echo "${started}: ${d}how"
         |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
         |  echo "${blackNote}"
@@ -802,10 +874,105 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |  exit 0
         |}
         |
+        |# 見張り: temp:<℃>:<動作> / battery:<%>:<動作>。動作は notify・pause・stop
+        |add_watch() {
+        |  case "${d}1" in temp:*:*|battery:*:*) ;; *) die "${watchBad}" ;; esac
+        |  wKind=${d}{1%%:*}; wRest=${d}{1#*:}; wValue=${d}{wRest%%:*}; wAction=${d}{wRest#*:}
+        |  case "${d}wValue" in ''|*[!0-9]*) die "${watchBad}" ;; esac
+        |  wValue=${d}{wValue#"${d}{wValue%%[!0]*}"}
+        |  [ -n "${d}wValue" ] && [ ${d}{#wValue} -le 3 ] && [ "${d}wValue" -le 100 ] || die "${watchBad}"
+        |  case "${d}wAction" in notify|pause|stop) ;; *) die "${watchBad}" ;; esac
+        |  case " ${d}watches " in *" ${d}wKind:${d}wValue:"*) die "${watchDuplicate}" ;; esac
+        |  watches=${d}{watches:+"${d}watches "}${d}wKind:${d}wValue:${d}wAction
+        |}
+        |# 起動した後、見張りがあれば裏で回す (QEMU が終われば見張りも終わる)
+        |start_watch() {
+        |  [ -n "${d}WATCH" ] && have z2-state || return 0
+        |  setsid sh "${d}0" __watch "${d}NAME" </dev/null >"${d}d/watch.log" 2>&1 9>&- 8>&- &
+        |}
+        |watch_notify() {  # ${d}1 = 本文、${d}2 = resume なら「再開」のボタン
+        |  have z2-notify || return 0
+        |  if [ "${d}2" = resume ]; then
+        |    z2-notify -h -n "z2vm-${d}NAME" -b "${resumeLabel}" "${watchTitle}" "${d}1"
+        |  else
+        |    z2-notify -h -n "z2vm-${d}NAME" "${watchTitle}" "${d}1"
+        |  fi
+        |}
+        |watch_act() {  # ${d}1 = 理由の文、${d}2 = 動作
+        |  case "${d}2" in
+        |    notify) watch_notify "${d}1" ;;
+        |    pause)
+        |      if monitor stop; then : > "${d}d/paused"; watch_notify "${d}1 ${watchPaused}" resume
+        |      else watch_notify "${d}1 ${watchPauseFail}"; fi ;;
+        |    stop) watch_notify "${d}1 ${watchStopping}"; sh "${d}0" stop "${d}NAME" 9>&- 8>&- ;;
+        |  esac
+        |}
+        |cmd_watch() {
+        |  load "${d}1"; runtime_paths
+        |  events=${d}{HOME:-/root}/.z2term/events.jsonl
+        |  seen=${d}(wc -c < "${d}events" 2>/dev/null) || seen=0
+        |  fired=
+        |  while running; do
+        |    temp=${d}(z2-state temp 2>/dev/null); level=${d}(z2-state level 2>/dev/null); charging=${d}(z2-state charging 2>/dev/null)
+        |    for rule in ${d}WATCH; do
+        |      kind=${d}{rule%%:*}; rest=${d}{rule#*:}; value=${d}{rest%%:*}; action=${d}{rest#*:}
+        |      hit=0; again=0
+        |      case "${d}kind" in
+        |        temp)
+        |          case "${d}temp" in ''|*[!0-9.]*) continue ;; esac
+        |          awk -v t="${d}temp" -v v="${d}value" 'BEGIN { exit !(t + 0 >= v + 0) }' && hit=1
+        |          awk -v t="${d}temp" -v v="${d}value" 'BEGIN { exit !(t + 0 <= v - 2) }' && again=1
+        |          why="${watchHot}" ;;
+        |        battery)
+        |          case "${d}level" in ''|*[!0-9]*) continue ;; esac
+        |          if [ "${d}charging" = false ] && [ "${d}level" -le "${d}value" ]; then hit=1; fi
+        |          if [ "${d}charging" = true ] || [ "${d}level" -gt "${d}value" ]; then again=1; fi
+        |          why="${watchLow}" ;;
+        |      esac
+        |      case " ${d}fired " in
+        |        *" ${d}rule "*)  # 動いた後は、戻るまで見送る
+        |          if [ "${d}again" = 1 ]; then fired=${d}(printf '%s\n' ${d}fired | grep -vxF "${d}rule" | tr '\n' ' '); fi
+        |          continue ;;
+        |      esac
+        |      [ "${d}hit" = 1 ] || continue
+        |      fired="${d}fired ${d}rule"
+        |      watch_act "${d}why" "${d}action"
+        |    done
+        |    # 30 秒ごとに見る。その間も 5 秒ごとに通知の「再開」ボタンを見る
+        |    i=0
+        |    while [ "${d}i" -lt 6 ] && running; do
+        |      size=${d}(wc -c < "${d}events" 2>/dev/null) || size=0
+        |      if [ "${d}size" -gt "${d}seen" ]; then
+        |        if tail -c +"${d}((seen + 1))" "${d}events" | grep '"notify_action"' | grep -qF "\"name\":\"z2vm-${d}NAME\""; then
+        |          monitor cont && rm -f "${d}d/paused"
+        |        fi
+        |        seen=${d}size
+        |      elif [ "${d}size" -lt "${d}seen" ]; then seen=${d}size; fi
+        |      sleep 5; i=${d}((i + 1))
+        |    done
+        |  done
+        |  rm -f "${d}d/paused"
+        |}
+        |cmd_pause() {
+        |  lock_vm "${d}1"; load "${d}1"; runtime_paths
+        |  running || die "${notRunning}"
+        |  monitor stop || die "${monitorFail}"
+        |  : > "${d}d/paused"
+        |  echo "${pausedNow}"
+        |}
+        |cmd_resume() {
+        |  lock_vm "${d}1"; load "${d}1"; runtime_paths
+        |  running || die "${notRunning}"
+        |  monitor cont || die "${monitorFail}"
+        |  rm -f "${d}d/paused"
+        |  echo "${resumedNow}"
+        |}
+        |
         |cmd_stop() {
         |  lock_vm "${d}1"; load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
         |  runtime_paths
         |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; usb_detach; return; fi
+        |  if [ -f "${d}d/paused" ]; then monitor cont; rm -f "${d}d/paused"; fi
         |  if [ ${d}force = 0 ] && monitor system_powerdown; then
         |    echo "${powerdown}"
         |    i=0; while kill -0 "${d}pid" 2>/dev/null && [ ${d}i -lt 60 ]; do sleep 1; i=${d}((i + 1)); done
@@ -989,8 +1156,11 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |  for c in "${d}VMS"/*/vm.conf; do
         |    [ -f "${d}c" ] || continue; found=1
         |    d=${d}{c%/vm.conf}; n=${d}{d##*/}
-        |    ARCH=; MEM=; CPUS=; . "${d}c"
-        |    if running; then st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; else st="${stStop}"; fi
+        |    ARCH=; MEM=; CPUS=; WATCH=; . "${d}c"
+        |    if ! running; then st="${stStop}"
+        |    elif [ -f "${d}d/paused" ]; then st="${stPaused} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"
+        |    else st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; fi
+        |    [ -z "${d}WATCH" ] || st="${d}st  ${watchWord}: ${d}WATCH"
         |    printf '%-16s %-8s %s %-5s CPU %-2s %s\n' "${d}n" "${d}ARCH" "${memory}" "${d}MEM" "${d}CPUS" "${d}st"
         |  done
         |  [ ${d}found = 1 ] || echo "${none}"
@@ -1019,6 +1189,9 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         |  console) [ -n "${d}1" ] || die "${usage}"; cmd_console "${d}1" ;;
         |  screen)  [ -n "${d}1" ] || die "${usage}"; load "${d}1"; running || die "${notRunning}"; open_screen ;;
         |  check)   cmd_check ;;
+        |  pause)   [ -n "${d}1" ] || die "${usage}"; cmd_pause "${d}1" ;;
+        |  resume)  [ -n "${d}1" ] || die "${usage}"; cmd_resume "${d}1" ;;
+        |  __watch) cmd_watch "${d}1" ;;
         |  *) die "${unknownCmd}" ;;
         |esac
     """.trimMargin() + "\n"
