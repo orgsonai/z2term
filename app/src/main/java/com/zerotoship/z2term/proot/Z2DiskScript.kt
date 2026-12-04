@@ -192,6 +192,34 @@ fun z2DiskScript(lang: String): String {
         en = "Formatted (${d}FS${d}lbl)",
         ja = "初期化しました (${d}FS${d}lbl)"
     )
+    val partUsage = t("disk.partUsage",
+        en = "--part needs FORMAT:SIZE or FORMAT:SIZE:LABEL. Use a positive size such as 256M or 2G, or rest",
+        ja = "--part には 形式:サイズ または 形式:サイズ:ラベル を指定してください。サイズは 256M や 2G のような正の値、または rest です"
+    )
+    val partRestLast = t("disk.partRestLast",
+        en = "rest can only be used for the last partition",
+        ja = "rest を使えるのは最後のパーティションだけです"
+    )
+    val partLimit = t("disk.partLimit",
+        en = "${d}table supports up to ${d}limit partitions in z2-disk",
+        ja = "z2-disk で ${d}table を使う場合、パーティションは ${d}limit 個までです"
+    )
+    val partMix = t("disk.partMix",
+        en = "put each format and label inside --part and specify at most one target",
+        ja = "形式とラベルはそれぞれ --part の中に書き、対象のディスクは 1 つまで指定してください"
+    )
+    val partConfirm = t("disk.partConfirm",
+        en = "This disk will be repartitioned and formatted using the layout above",
+        ja = "このディスクを上の構成で分割して初期化します"
+    )
+    val partLayoutFail = t("disk.partLayoutFail",
+        en = "the partition layout cannot be applied to this disk (${d}err)",
+        ja = "このディスクに指定の構成を作れません (${d}err)"
+    )
+    val partDone = t("disk.partDone",
+        en = "Formatted ${d}PART_COUNT partitions (${d}table)",
+        ja = "${d}PART_COUNT 個のパーティションを初期化しました (${d}table)"
+    )
     val backupExists = t("disk.backupExists",
         en = "the backup path already exists: ${d}image",
         ja = "バックアップ先はすでにあります: ${d}image"
@@ -456,7 +484,11 @@ fun z2DiskScript(lang: String): String {
         en = "cannot show it as files (${d}detail)",
         ja = "ファイルとして見せられません (${d}detail)"
     )
-    val header = "$help\n$mountHelp\n$dryRunHelp\n$checksumHelp".lines().joinToString("\n") { "# $it" }
+    val partHelp = t("disk.partHelp",
+        en = "z2-disk format --part FORMAT:SIZE[:LABEL] [--part ...] [--gpt] [TARGET]\nUse whole M, G or T (binary units). Use rest on the last partition for the remaining space. swap is also supported here.",
+        ja = "z2-disk format --part 形式:サイズ[:ラベル] [--part ...] [--gpt] [先]\nサイズの単位は整数の M・G・T（2 進数単位）です。最後の区画に rest を指定すると残り容量を使います。形式に swap も指定できます。"
+    )
+    val header = "$help\n$mountHelp\n$dryRunHelp\n$checksumHelp\n$partHelp".lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -468,6 +500,9 @@ fun z2DiskScript(lang: String): String {
         |BIN=${d}{Z2DISK_BIN:-z2disk}
         |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
         |SHA256=
+        |PART_LAYOUT=; PART_COUNT=0; PART_REST=0; LABEL_GIVEN=0
+        |PART_NEWLINE='
+        |'
         |FORMATS='fat32, exfat, ntfs, ext4, btrfs, xfs, f2fs'
         |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
@@ -963,17 +998,15 @@ fun z2DiskScript(lang: String): String {
         |  echo "${persistOn}"
         |}
         |
-        |mk_table() {  # ${d}1 = MBR の種類、${d}2 = GPT の種類、${d}3 = 論理セクターサイズ
-        |  if [ "${d}GPT" = 1 ]; then
-        |    tableInput=${d}(printf 'label: gpt\n,,%s\n' "${d}2")
-        |  else
-        |    tableInput=${d}(printf 'label: dos\n,,%s,*\n' "${d}1")
-        |  fi
-        |  if [ "${d}3" = 512 ]; then set --; else set -- --sector-size "${d}3"; fi
+        |run_table() {
+        |  if [ "${d}fsBlock" != 512 ]; then set -- --sector-size "${d}fsBlock" "${d}@"; fi
         |  # 前の表 (ISO を書いた後の GPT など) への注意は出さない。失敗したときだけ出す
-        |  err=${d}(printf '%s\n' "${d}tableInput" | sfdisk -q --wipe always --wipe-partitions always "${d}@" "${d}D/disk" 2>&1 >/dev/null) || die "${tableFail}"
-        |  i=0; while [ ! -e "${d}D/p1" ] && [ ${d}i -lt 20 ]; do sleep 0.2; i=${d}((i + 1)); done
-        |  [ -e "${d}D/p1" ] || die "${noPart}"
+        |  err=${d}(printf '%s\n' "${d}tableInput" | sfdisk -q --wipe always --wipe-partitions always "${d}@" "${d}D/disk" 2>&1 >/dev/null)
+        |}
+        |wait_partition() {
+        |  tries=0
+        |  while [ ! -e "${d}1" ] && [ "${d}tries" -lt 20 ]; do sleep 0.2; tries=${d}((tries + 1)); done
+        |  [ -e "${d}1" ] || die "${noPart}"
         |}
         |format_tools() {
         |  need sfdisk util-linux
@@ -985,27 +1018,28 @@ fun z2DiskScript(lang: String): String {
         |    btrfs) need mkfs.btrfs btrfs-progs ;;
         |    xfs)   need mkfs.xfs xfsprogs ;;
         |    f2fs)  need mkfs.f2fs f2fs-tools ;;
+        |    swap)  need mkswap util-linux ;;
         |    *) die "${fsBad}" ;;
         |  esac
         |}
-        |mk_fs() {  # ${d}1 = 形式、${d}2 = 名前
-        |  fsBlock=${d}(info block)
-        |  [ -n "${d}fsBlock" ] || die "${eBlock}"
-        |  sectorOverride=
-        |  [ "${d}fsBlock" = 512 ] || sectorOverride=${d}fsBlock
+        |partition_type() {
         |  case "${d}1" in
         |    fat32) mbrType=c ;;
         |    exfat|ntfs) mbrType=7 ;;
+        |    swap) mbrType=82 ;;
         |    *) mbrType=83 ;;
         |  esac
         |  case "${d}mbrType" in
         |    c|7) gptType=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ;;  # Microsoft Basic Data
+        |    82) gptType=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F ;;  # Linux swap
         |    *) gptType=0FC63DAF-8483-4772-8E79-3D69D8477DE4 ;;  # Linux filesystem
         |  esac
-        |  echo "${creatingTable}"
-        |  mk_table "${d}mbrType" "${d}gptType" "${d}fsBlock"
+        |}
+        |format_partition() {  # ${d}1 = 形式、${d}2 = 名前、${d}3 = 区画のパス
+        |  sectorOverride=
+        |  [ "${d}fsBlock" = 512 ] || sectorOverride=${d}fsBlock
         |  echo "${creatingFs}"
-        |  part=${d}D/p1
+        |  part=${d}3
         |  case "${d}1" in
         |    fat32) mkfs.fat -F 32 -S "${d}fsBlock" ${d}{2:+-n "${d}(printf '%s' "${d}2" | tr 'a-z' 'A-Z' | cut -c1-11)"} "${d}part" ;;
         |    exfat) mkfs.exfat ${d}{sectorOverride:+-s "${d}sectorOverride"} ${d}{2:+-L "${d}(printf '%s' "${d}2" | cut -c1-15)"} "${d}part" ;;
@@ -1014,7 +1048,123 @@ fun z2DiskScript(lang: String): String {
         |    btrfs) mkfs.btrfs -f -K ${d}{2:+-L "${d}2"} "${d}part" ;;
         |    xfs)   mkfs.xfs -f -K -s size="${d}fsBlock" ${d}{2:+-L "${d}2"} "${d}part" ;;
         |    f2fs)  mkfs.f2fs -f -t 0 ${d}{sectorOverride:+-w "${d}sectorOverride"} ${d}{2:+-l "${d}2"} "${d}part" ;;
+        |    swap)  mkswap ${d}{2:+-L "${d}2"} "${d}part" ;;
+        |    *) die "${fsBad}" ;;
         |  esac >/dev/null || die "${fsFail}"
+        |}
+        |mk_fs() {  # 既定の区画 1 つ (format と make)
+        |  fsBlock=${d}(info block)
+        |  [ -n "${d}fsBlock" ] || die "${eBlock}"
+        |  partition_type "${d}1"
+        |  if [ "${d}GPT" = 1 ]; then
+        |    tableInput=${d}(printf 'label: gpt\n,,%s\n' "${d}gptType")
+        |  else
+        |    tableInput=${d}(printf 'label: dos\n,,%s,*\n' "${d}mbrType")
+        |  fi
+        |  echo "${creatingTable}"
+        |  run_table || die "${tableFail}"
+        |  wait_partition "${d}D/p1"
+        |  format_partition "${d}1" "${d}2" "${d}D/p1"
+        |}
+        |
+        |parse_partition() {
+        |  case "${d}1" in *"${d}PART_NEWLINE"*) die "${partUsage}" ;; *:*) ;; *) die "${partUsage}" ;; esac
+        |  partFs=${d}{1%%:*}
+        |  case "${d}partFs" in fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs|swap) ;; *) die "${partUsage}" ;; esac
+        |  partFields=${d}{1#*:}
+        |  partSize=${d}{partFields%%:*}
+        |  partLabel=
+        |  case "${d}partFields" in *:*) partLabel=${d}{partFields#*:} ;; esac
+        |  case "${d}partSize" in
+        |    rest) partBytes=0; return ;;
+        |    *M) multiplier=1048576 ;;
+        |    *G) multiplier=1073741824 ;;
+        |    *T) multiplier=1099511627776 ;;
+        |    *) die "${partUsage}" ;;
+        |  esac
+        |  amount=${d}{partSize%?}
+        |  case "${d}amount" in ''|*[!0-9]*) die "${partUsage}" ;; esac
+        |  amount=${d}{amount#"${d}{amount%%[!0]*}"}
+        |  [ -n "${d}amount" ] && [ "${d}amount" -le "${d}((9223372036854775807 / multiplier))" ] 2>/dev/null || die "${partUsage}"
+        |  partBytes=${d}((amount * multiplier))
+        |}
+        |add_partition() {
+        |  [ "${d}PART_REST" = 0 ] || die "${partRestLast}"
+        |  parse_partition "${d}1"
+        |  if [ "${d}partBytes" = 0 ]; then PART_REST=1; fi
+        |  PART_LAYOUT="${d}{PART_LAYOUT:+${d}PART_LAYOUT${d}PART_NEWLINE}${d}1"
+        |  PART_COUNT=${d}((PART_COUNT + 1))
+        |}
+        |describe_partitions() {
+        |  partNumber=0
+        |  while IFS= read -r spec; do
+        |    parse_partition "${d}spec"
+        |    partNumber=${d}((partNumber + 1))
+        |    printf '  p%s  %s  %s' "${d}partNumber" "${d}partFs" "${d}partSize"
+        |    if [ -n "${d}partLabel" ]; then printf '  (%s)' "${d}partLabel"; fi
+        |    printf '\n'
+        |  done <<EOF
+        |${d}PART_LAYOUT
+        |EOF
+        |}
+        |partition_table_input() {
+        |  if [ "${d}GPT" = 1 ]; then printf 'label: gpt\n'; else printf 'label: dos\n'; fi
+        |  startSector=${d}((1048576 / fsBlock))
+        |  while IFS= read -r spec; do
+        |    parse_partition "${d}spec"
+        |    partition_type "${d}partFs"
+        |    type=${d}mbrType; [ "${d}GPT" = 0 ] || type=${d}gptType
+        |    if [ "${d}partBytes" = 0 ]; then
+        |      printf 'start=%s, type=%s\n' "${d}startSector" "${d}type"
+        |    else
+        |      # セクター数で渡す。単位付きの指定だと sfdisk が収まる大きさに縮めることがある。
+        |      sectors=${d}((partBytes / fsBlock))
+        |      printf 'start=%s, size=%s, type=%s\n' "${d}startSector" "${d}sectors" "${d}type"
+        |      startSector=${d}((startSector + sectors))
+        |    fi
+        |  done <<EOF
+        |${d}PART_LAYOUT
+        |EOF
+        |}
+        |format_layout() {
+        |  if [ "${d}GPT" = 1 ]; then table=GPT; limit=16; else table=MBR; limit=4; fi  # z2disk.c の MAXPART
+        |  [ "${d}PART_COUNT" -le "${d}limit" ] || die "${partLimit}"
+        |  if [ "${d}DRY_RUN" = 1 ]; then
+        |    plannedTarget=${d}(preview_selector "${d}1") || exit 1
+        |    preview_header
+        |    printf '  %s (%s)\n' "${d}plannedTarget" "${d}table"
+        |    describe_partitions
+        |    return
+        |  fi
+        |  while IFS= read -r spec; do
+        |    parse_partition "${d}spec"
+        |    format_tools "${d}partFs"
+        |  done <<EOF
+        |${d}PART_LAYOUT
+        |EOF
+        |  attach "${d}1"
+        |  fsBlock=${d}(info block)
+        |  case "${d}fsBlock" in 512|1024|2048|4096) ;; *) die "${eBlock}" ;; esac
+        |  tableInput=${d}(partition_table_input) || exit 1
+        |  run_table --no-act || die "${partLayoutFail}"
+        |  printf '  %s\n' "${d}table"
+        |  describe_partitions
+        |  confirm "${partConfirm}"
+        |  echo "${creatingTable}"
+        |  run_table || die "${tableFail}"
+        |  partNumber=0
+        |  while IFS= read -r spec; do
+        |    parse_partition "${d}spec"
+        |    partNumber=${d}((partNumber + 1))
+        |    section=${d}D/p${d}partNumber
+        |    wait_partition "${d}section"
+        |    printf '  p%s\n' "${d}partNumber"
+        |    format_partition "${d}partFs" "${d}partLabel" "${d}section"
+        |  done <<EOF
+        |${d}PART_LAYOUT
+        |EOF
+        |  sync
+        |  doneMessage="${partDone}"
         |}
         |
         |cmd_format() {
@@ -1266,10 +1416,14 @@ fun z2DiskScript(lang: String): String {
         |      SHA256=${d}(printf '%s' "${d}2" | tr ABCDEF abcdef); shift ;;
         |    --persist) PERSIST=1 ;;
         |    --gpt) [ "${d}cmd" = format ] || die "${unknownOpt}"; GPT=1 ;;
+        |    --part)
+        |      [ "${d}cmd" = format ] || die "${unknownOpt}"
+        |      [ ${d}# -ge 2 ] || die "${partUsage}"
+        |      add_partition "${d}2"; shift ;;
         |    --label)
         |      [ ${d}# -ge 2 ] || die "${needLabel}"
-        |      case "${d}2" in --dry-run|--sha256) die "${needLabel}" ;; esac
-        |      LABEL=${d}2; shift ;;
+        |      case "${d}2" in --dry-run|--sha256|--part) die "${needLabel}" ;; esac
+        |      LABEL=${d}2; LABEL_GIVEN=1; shift ;;
         |    -*) die "${unknownOpt}" ;;
         |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
         |  esac
@@ -1293,11 +1447,18 @@ fun z2DiskScript(lang: String): String {
         |  verify) [ -n "${d}a1" ] || die "${usage}"; attach "${d}a2"; cmd_verify "${d}a1" ;;
         |  backup) [ -n "${d}a1" ] || die "${copyUsage}"; cmd_backup "${d}a1" "${d}a2" ;;
         |  clone)  [ -n "${d}a1" ] && [ -n "${d}a2" ] || die "${copyUsage}"; cmd_clone "${d}a1" "${d}a2" ;;
-        |  format) case "${d}a1" in
-        |            fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs) FS=${d}a1; a1=${d}a2 ;;
-        |            *) [ "${d}na" -lt 2 ] || die "${fsBad}" ;;
-        |          esac
-        |          cmd_format "${d}a1" ;;
+        |  format)
+        |    if [ "${d}PART_COUNT" -gt 0 ]; then
+        |      [ "${d}LABEL_GIVEN" = 0 ] && [ "${d}na" -le 1 ] || die "${partMix}"
+        |      case "${d}a1" in fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs|swap) die "${partMix}" ;; esac
+        |      format_layout "${d}a1"
+        |    else
+        |      case "${d}a1" in
+        |        fat32|exfat|ntfs|ext4|btrfs|xfs|f2fs) FS=${d}a1; a1=${d}a2 ;;
+        |        *) [ "${d}na" -lt 2 ] || die "${fsBad}" ;;
+        |      esac
+        |      cmd_format "${d}a1"
+        |    fi ;;
         |  erase)  cmd_erase "${d}a1" ;;
         |  attach) cmd_attach "${d}a1" ;;
         |  detach) cmd_detach "${d}a1" ;;
