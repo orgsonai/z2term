@@ -234,8 +234,8 @@ fun z2VmScript(lang: String): String {
         ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
     )
     val usage = t("vm.usage",
-        en = "usage: z2-vm new|set|start|stop|list|snapshot|console|screen|check (z2-vm --help)",
-        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|console|screen|check (z2-vm --help)"
+        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|console|screen|check (z2-vm --help)",
+        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|console|screen|check (z2-vm --help)"
     )
     val unknownCmd = t("vm.unknownCmd",
         en = "unknown command: ${d}cmd (z2-vm --help)",
@@ -277,7 +277,51 @@ fun z2VmScript(lang: String): String {
         en = "a snapshot with this tag already exists: ${d}2",
         ja = "同じタグのスナップショットがすでにあります: ${d}2"
     )
-    val header = (help + "\n\n" + manageHelp).lines().joinToString("\n") { "# $it" }
+    val deleteHelp = t("vm.deleteHelp",
+        en = "z2-vm delete NAME [--yes]   delete a stopped VM and the files in its folder",
+        ja = "z2-vm delete <名前> [--yes]   停止した仮想マシンと、そのフォルダ内のファイルを削除する"
+    )
+    val deleteBlocked = t("vm.deleteBlocked",
+        en = "stop ${d}NAME and release any USB drive before deleting it (z2-vm stop ${d}NAME)",
+        ja = "${d}NAME を停止し、使用中の USB があれば外してから削除してください (z2-vm stop ${d}NAME)"
+    )
+    val deleteLink = t("vm.deleteLink",
+        en = "cannot delete a VM through a symbolic link",
+        ja = "シンボリックリンク経由では仮想マシンを削除できません"
+    )
+    val deleteMounted = t("vm.deleteMounted",
+        en = "unmount the filesystem in the VM folder before deleting it (${d}mountedPath)",
+        ja = "仮想マシンのフォルダを削除する前にマウントを解除してください (${d}mountedPath)"
+    )
+    val deleteConfirm = t("vm.deleteConfirm",
+        en = "The VM ${d}NAME and all files in this folder will be permanently deleted.",
+        ja = "仮想マシン ${d}NAME と、次のフォルダ内のすべてのファイルを完全に削除します。"
+    )
+    val deletePrompt = t("vm.deletePrompt",
+        en = "Type ${d}NAME to confirm.",
+        ja = "削除するには ${d}NAME と入力してください。"
+    )
+    val deleteNoTerminal = t("vm.deleteNoTerminal",
+        en = "confirmation requires a terminal. Pass --yes to confirm deletion without prompting",
+        ja = "確認には端末が必要です。確認を省いて削除する場合は --yes を指定してください"
+    )
+    val deleteCancelled = t("vm.deleteCancelled",
+        en = "deletion cancelled",
+        ja = "削除を取り消しました"
+    )
+    val deleteFailed = t("vm.deleteFailed",
+        en = "could not delete the VM folder: ${d}d",
+        ja = "仮想マシンのフォルダを削除できません: ${d}d"
+    )
+    val deleteIncomplete = t("vm.deleteIncomplete",
+        en = "could not finish deleting ${d}NAME. Remaining files are in ${d}staging",
+        ja = "${d}NAME を削除しきれませんでした。残ったファイルは ${d}staging にあります"
+    )
+    val deleted = t("vm.deleted",
+        en = "Deleted ${d}NAME",
+        ja = "${d}NAME を削除しました"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -297,8 +341,10 @@ fun z2VmScript(lang: String): String {
         |lock_vm() {
         |  vm_dir "${d}1"
         |  need flock
-        |  exec 9>"${d}d/.lock"
+        |  exec 9>>"${d}d/.lock"
         |  flock -n 9 || die "${busy}"
+        |  # 削除と作り直しが重なると、開いたロックが以前の VM を指している場合がある。
+        |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
         |}
         |load() {
         |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; . "${d}d/vm.conf" || exit 1
@@ -673,6 +719,62 @@ fun z2VmScript(lang: String): String {
         |  echo "${stopped}"
         |}
         |
+        |mounted_below() {
+        |  Z2VM_DELETE_FOLDER="${d}1" awk '
+        |    BEGIN {
+        |      path = ENVIRON["Z2VM_DELETE_FOLDER"]
+        |      for (i = 1; i <= length(path); i++) {
+        |        c = substr(path, i, 1)
+        |        escaped = escaped (c == "\\" ? "\\134" : c == " " ? "\\040" :
+        |                             c == "\t" ? "\\011" : c == "\n" ? "\\012" : c)
+        |      }
+        |    }
+        |    ${d}5 == escaped || index(${d}5, escaped "/") == 1 { print ${d}5; exit }
+        |  ' /proc/self/mountinfo
+        |}
+        |check_delete() {
+        |  [ ! -L "${d}d" ] || die "${deleteLink}"
+        |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
+        |  if running || [ -e "${d}d/usb.attached" ]; then die "${deleteBlocked}"; fi
+        |  for reservation in /run/z2disk/.vm.*; do
+        |    [ -f "${d}reservation" ] || continue
+        |    if ! owner=${d}(cat -- "${d}reservation" 2>/dev/null); then
+        |      [ ! -f "${d}reservation" ] && continue
+        |      die "${deleteFailed}"
+        |    fi
+        |    [ "${d}owner" != "${d}d" ] || die "${deleteBlocked}"
+        |  done
+        |  mountedPath=${d}(mounted_below "${d}d") || die "${deleteFailed}"
+        |  [ -z "${d}mountedPath" ] || die "${deleteMounted}"
+        |}
+        |cmd_delete() {
+        |  NAME=${d}1; shift
+        |  [ ${d}# -le 1 ] || die "${usage}"
+        |  case "${d}{1:-}" in ''|--yes) ;; *) die "${unknownOpt}" ;; esac
+        |  deleteYes=${d}{1:-}
+        |  vm_dir "${d}NAME"
+        |  cd -P "${d}VMS" || die "${deleteFailed}"
+        |  VMS=${d}{PWD%/}
+        |  d=${d}VMS/${d}NAME
+        |  [ ! -L "${d}d" ] || die "${deleteLink}"
+        |  lock_vm "${d}NAME"
+        |  check_delete
+        |  echo "${deleteConfirm}"
+        |  printf '  %s\n' "${d}d"
+        |  if [ "${d}deleteYes" != --yes ]; then
+        |    [ -t 0 ] || die "${deleteNoTerminal}"
+        |    printf '%s ' "${deletePrompt}"
+        |    IFS= read -r confirmation && [ "${d}confirmation" = "${d}NAME" ] || die "${deleteCancelled}"
+        |  fi
+        |  check_delete
+        |  # フォルダごと同じ場所で改名し、.lock を消す前に通常の起動経路から外す。
+        |  staging=${d}(mktemp -d "${d}VMS/.z2-vm-delete.XXXXXXXX") || die "${deleteFailed}"
+        |  if ! mv -- "${d}d" "${d}staging/vm"; then rmdir "${d}staging"; die "${deleteFailed}"; fi
+        |  mountedPath=${d}(mounted_below "${d}staging") && [ -z "${d}mountedPath" ] || die "${deleteIncomplete}"
+        |  rm -rf -- "${d}staging" || die "${deleteIncomplete}"
+        |  echo "${deleted}"
+        |}
+        |
         |cmd_list() {
         |  found=0
         |  for c in "${d}VMS"/*/vm.conf; do
@@ -701,6 +803,7 @@ fun z2VmScript(lang: String): String {
         |  snapshot) [ ${d}# -ge 2 ] || die "${usage}"; cmd_snapshot "${d}@" ;;
         |  start)   [ -n "${d}1" ] || die "${usage}"; cmd_start "${d}@" ;;
         |  stop)    [ -n "${d}1" ] || die "${usage}"; cmd_stop "${d}@" ;;
+        |  delete)  [ -n "${d}1" ] || die "${usage}"; cmd_delete "${d}@" ;;
         |  list)    cmd_list ;;
         |  console) [ -n "${d}1" ] || die "${usage}"; cmd_console "${d}1" ;;
         |  screen)  [ -n "${d}1" ] || die "${usage}"; load "${d}1"; running || die "${notRunning}"; open_screen ;;

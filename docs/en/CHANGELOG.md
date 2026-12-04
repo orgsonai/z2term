@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.80 (versionCode 1118)** Use `z2-vm delete` to remove a stopped virtual machine and its data. It shows the target folder and asks you to confirm by typing the VM name.
+
 **1.1.79 (versionCode 1117)** Use `z2-disk format --part` to create partitions of specified sizes on a USB drive or disk image. You can allocate the remaining space to the last partition and create swap partitions.
 
 **1.1.78 (versionCode 1116)** z2-disk detects USB drives mounted by Android or reserved by a virtual machine. After releasing a USB drive, it waits for Android to remount it and reports the result.

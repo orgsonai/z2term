@@ -574,7 +574,8 @@ z2-vm check                                        # whether this device can use
 - **Memory**: 1G by default. Asking for much more than the device has free can make Android stop z2term (a warning appears when it starts).
 - Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
 - **Change settings and forward ports** (1.1.46). Run `z2-vm set alpine --mem 2G --cpus 2 --iso ~/installer.iso` to apply these settings at the next start. Use `z2-vm set alpine --no-iso` to eject the ISO. For example, `z2-vm set alpine --forward 2222:22 --forward udp:5353:53` forwards TCP on the phone’s `127.0.0.1:2222` to guest port 22 and UDP on `127.0.0.1:5353` to guest port 53. Each invocation with `--forward` replaces the stored forwarding rules. Use `--clear-forwards` to remove them all.
-- **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings and managing snapshots require `flock` in the Linux environment to prevent concurrent operations on a VM.
+- **Delete a virtual machine (1.1.80)**. Use `z2-vm delete <name>` for a stopped VM. It removes the internal disk, snapshots, settings, and logs in the folder shown. Type the VM name to confirm, or pass `--yes` to skip the prompt. If the VM still holds a USB drive, run `z2-vm stop <name>` to release it first. ISO files in other folders stay in place.
+- **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh
   z2-vm snapshot alpine create before-update
