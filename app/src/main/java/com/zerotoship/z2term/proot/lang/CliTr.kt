@@ -262,6 +262,8 @@ internal object CliTr : CliLanguage {
             "disk.notConnected" to "${d}n bağlı değil",
             "disk.detached" to "${d}n ayrıldı (USB bellek Android'e döner)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            ext2/3/4 veya NTFS dosyalarını /run/z2disk-mounts/NAME altında aç\nz2-disk unmount [NAME]                değişiklikleri kaydet ve sürücüyü Android’e geri ver",
+            "disk.dryRunHelp" to "--dry-run, write, make, format, backup, clone veya erase işlemini belirtilen kaynak ve hedefle önizler.",
+            "disk.dryRun" to "Deneme çalıştırması",
             "disk.choosePartition" to "Birden fazla bölüm var. p1, p2 vb. belirtin (z2-disk list).",
             "disk.unknownFs" to "${d}fstype bağlanamıyor. ext2, ext3, ext4 ve NTFS desteklenir.",
             "disk.alreadyAttached" to "${d}NAME zaten bağlı. Kullanımı bitirin ve bağlamadan önce detach ile ayırın.",

@@ -262,6 +262,8 @@ internal object CliId : CliLanguage {
             "disk.notConnected" to "${d}n tidak terhubung",
             "disk.detached" to "${d}n dilepas (flashdisk USB kembali ke Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            membuka ext2/3/4 atau NTFS di /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                menyimpan perubahan dan mengembalikan drive ke Android",
+            "disk.dryRunHelp" to "--dry-run menampilkan rencana write, make, format, backup, clone, atau erase beserta sumber dan tujuannya.",
+            "disk.dryRun" to "Simulasi",
             "disk.choosePartition" to "Ada beberapa partisi. Tentukan p1, p2, dan seterusnya (z2-disk list).",
             "disk.unknownFs" to "Format ${d}fstype tidak dapat dipasang. Format yang didukung adalah ext2, ext3, ext4, dan NTFS.",
             "disk.alreadyAttached" to "${d}NAME sudah terhubung. Selesaikan penggunaan dan putuskan dengan detach sebelum memasangnya.",

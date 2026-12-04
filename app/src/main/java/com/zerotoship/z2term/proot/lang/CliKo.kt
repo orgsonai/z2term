@@ -257,6 +257,8 @@ internal object CliKo : CliLanguage {
             "disk.notConnected" to "${d}n 은(는) 연결되어 있지 않습니다",
             "disk.detached" to "${d}n 을(를) 분리했습니다(USB 메모리는 Android로 돌아갑니다)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            /run/z2disk-mounts/NAME에서 ext2/3/4 또는 NTFS 열기\nz2-disk unmount [NAME]                변경 사항을 저장하고 드라이브를 Android에 돌려주기",
+            "disk.dryRunHelp" to "write, make, format, backup, clone, erase에 --dry-run을 붙이면 작업 내용과 원본 및 대상을 미리 확인할 수 있습니다.",
+            "disk.dryRun" to "시험 실행",
             "disk.choosePartition" to "파티션이 여러 개 있습니다. p1, p2 등을 지정하세요 (z2-disk list).",
             "disk.unknownFs" to "${d}fstype 파일 시스템을 마운트할 수 없습니다. ext2, ext3, ext4, NTFS를 지원합니다.",
             "disk.alreadyAttached" to "${d}NAME을 이미 연결했습니다. 사용을 마친 뒤 detach로 연결을 끊고 마운트하세요.",

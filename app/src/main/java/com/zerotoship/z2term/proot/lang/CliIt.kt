@@ -262,6 +262,8 @@ internal object CliIt : CliLanguage {
             "disk.notConnected" to "${d}n non è connesso",
             "disk.detached" to "${d}n scollegato (la chiavetta USB torna ad Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            aprire ext2/3/4 o NTFS in /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                salvare le modifiche e restituire l’unità ad Android",
+            "disk.dryRunHelp" to "--dry-run mostra l’operazione prevista con write, make, format, backup, clone o erase, con origine e destinazione.",
+            "disk.dryRun" to "Simulazione",
             "disk.choosePartition" to "Sono presenti più partizioni. Specifica p1, p2, ecc. (z2-disk list).",
             "disk.unknownFs" to "Impossibile montare ${d}fstype. Sono supportati ext2, ext3, ext4 e NTFS.",
             "disk.alreadyAttached" to "${d}NAME è già collegata. Termina l’utilizzo e scollegala con detach prima di montarla.",

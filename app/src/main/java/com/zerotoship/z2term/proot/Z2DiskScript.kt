@@ -24,6 +24,14 @@ fun z2DiskScript(lang: String): String {
         en = "z2-disk mount [TARGET] [pN]            open ext2/3/4 or NTFS files in /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                save changes, then give the drive back to Android",
         ja = "z2-disk mount [先] [pN]               ext2/3/4・NTFS の中身を /run/z2disk-mounts/<名前> で開く\nz2-disk unmount [名前]                変更を保存し、USB メモリを Android に返す"
     )
+    val dryRunHelp = t("disk.dryRunHelp",
+        en = "--dry-run previews write, make, format, backup, clone, or erase using the given source and target.",
+        ja = "write・make・format・backup・clone・erase に --dry-run を付けると、元・先と処理内容を表示するだけで終わります。"
+    )
+    val dryRun = t("disk.dryRun",
+        en = "Dry run",
+        ja = "ドライラン"
+    )
     val noUsb = t("disk.noUsb",
         en = "no USB device is plugged in (z2-usb list)",
         ja = "USB 機器が挿さっていません (z2-usb list)"
@@ -376,7 +384,7 @@ fun z2DiskScript(lang: String): String {
         en = "cannot show it as files (${d}detail)",
         ja = "ファイルとして見せられません (${d}detail)"
     )
-    val header = "$help\n$mountHelp".lines().joinToString("\n") { "# $it" }
+    val header = "$help\n$mountHelp\n$dryRunHelp".lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -385,7 +393,7 @@ fun z2DiskScript(lang: String): String {
         |RUN=/run/z2disk
         |MOUNTS=/run/z2disk-mounts
         |BIN=${d}{Z2DISK_BIN:-z2disk}
-        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0
+        |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
         |FORMATS='fat32, exfat, ntfs, ext4, btrfs, xfs, f2fs'
         |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
@@ -561,9 +569,41 @@ fun z2DiskScript(lang: String): String {
         |    [ "${d}sourceHash" = "${d}targetHash" ]
         |}
 
+        |# 一覧の名前や番号を表示用の場所に変える。USB を接続する道は通らない。
+        |preview_disk() {
+        |  planned=${d}(disk_source "${d}1") && [ -n "${d}planned" ] || exit 1
+        |  case "${d}1" in
+        |    name:*) printf '%s (%s)\n' "${d}{1#name:}" "${d}{planned#usb:}" ;;
+        |    *) printf '%s\n' "${d}{planned#usb:}" ;;
+        |  esac
+        |}
+        |preview_selector() {
+        |  plannedSelector=${d}(resolve "${d}1") || exit 1
+        |  preview_disk "${d}plannedSelector"
+        |}
+        |preview_header() { printf '%s (%s)\n' "${dryRun}" "${d}cmd"; }
+        |preview_copy() {
+        |  preview_header
+        |  printf '  %s → %s\n' "${d}1" "${d}2"
+        |  case "${d}cmd" in
+        |    make) printf '  FAT32, MBR, UEFI\n' ;;
+        |    write|backup|clone) [ "${d}VERIFY" = 1 ] || printf '  --no-verify\n' ;;
+        |  esac
+        |  if [ "${d}cmd" = write ] && [ "${d}PERSIST" = 1 ]; then printf '  --persist\n'; fi
+        |}
+        |preview_iso() {
+        |  plannedTarget=${d}(preview_selector "${d}2") || exit 1
+        |  preview_copy "${d}1" "${d}plannedTarget"
+        |}
+        |
         |cmd_backup() {
         |  case "${d}1" in /*) image=${d}1 ;; *) image=${d}PWD/${d}1 ;; esac
         |  [ ! -e "${d}image" ] && [ ! -L "${d}image" ] || die "${backupExists}"
+        |  if [ "${d}DRY_RUN" = 1 ]; then
+        |    plannedSource=${d}(preview_selector "${d}2") || exit 1
+        |    preview_copy "${d}plannedSource" "${d}image"
+        |    return
+        |  fi
         |  [ "${d}VERIFY" != 1 ] || need sha256sum coreutils
         |  backupTemp=${d}(mktemp "${d}{image%/*}/.z2disk.XXXXXXXX") || die "${backupFail}"
         |  attach "${d}2"
@@ -587,7 +627,7 @@ fun z2DiskScript(lang: String): String {
         |  esac
         |}
         |cmd_clone() {
-        |  [ "${d}VERIFY" != 1 ] || need sha256sum coreutils
+        |  [ "${d}DRY_RUN" = 1 ] || [ "${d}VERIFY" != 1 ] || need sha256sum coreutils
         |  # どちらの番号も、USB を Android から外す前に解決する。
         |  srcResolved=${d}(resolve "${d}1") && dstResolved=${d}(resolve "${d}2") || exit 1
         |  srcSource=${d}(disk_source "${d}srcResolved") && dstSource=${d}(disk_source "${d}dstResolved") || exit 1
@@ -598,6 +638,11 @@ fun z2DiskScript(lang: String): String {
         |      file:*) [ ! "${d}{srcSource#file:}" -ef "${d}{dstSource#file:}" ] || die "${cloneSame}" ;;
         |    esac ;;
         |  esac
+        |  if [ "${d}DRY_RUN" = 1 ]; then
+        |    plannedSource=${d}(preview_disk "${d}srcResolved") && plannedTarget=${d}(preview_disk "${d}dstResolved") || exit 1
+        |    preview_copy "${d}plannedSource" "${d}plannedTarget"
+        |    return
+        |  fi
         |  attach_resolved "${d}srcResolved"
         |  srcName=${d}NAME; srcTemp=${d}TEMP; srcDisk=${d}D/disk
         |  TEMP=0
@@ -617,6 +662,7 @@ fun z2DiskScript(lang: String): String {
         |
         |cmd_write() {
         |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  if [ "${d}DRY_RUN" = 1 ]; then preview_iso "${d}iso" "${d}2"; return; fi
         |  attach "${d}2"
         |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
         |  [ "${d}size" -le "${d}dsize" ] || die "${tooBig}"
@@ -731,6 +777,14 @@ fun z2DiskScript(lang: String): String {
         |}
         |
         |cmd_format() {
+        |  if [ "${d}DRY_RUN" = 1 ]; then
+        |    plannedTarget=${d}(preview_selector "${d}1") || exit 1
+        |    if [ "${d}GPT" = 1 ]; then table=GPT; else table=MBR; fi
+        |    preview_header
+        |    printf '  %s (%s, %s)\n' "${d}plannedTarget" "${d}FS" "${d}table"
+        |    if [ -n "${d}LABEL" ]; then printf '  --label %s\n' "${d}LABEL"; fi
+        |    return
+        |  fi
         |  format_tools "${d}FS"
         |  attach "${d}1"
         |  confirm "${formatConfirm}"
@@ -741,6 +795,12 @@ fun z2DiskScript(lang: String): String {
         |}
         |
         |cmd_erase() {
+        |  if [ "${d}DRY_RUN" = 1 ]; then
+        |    plannedTarget=${d}(preview_selector "${d}1") || exit 1
+        |    preview_header
+        |    printf '  %s\n' "${d}plannedTarget"
+        |    return
+        |  fi
         |  attach "${d}1"
         |  confirm "${eraseConfirm}"
         |  dsize=${d}(info size)
@@ -752,6 +812,7 @@ fun z2DiskScript(lang: String): String {
         |# Windows のインストール用 ISO: FAT32 にして中身を写す。4GB を超える install.wim は分ける (UEFI で起動する)
         |cmd_make() {
         |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  if [ "${d}DRY_RUN" = 1 ]; then preview_iso "${d}iso" "${d}2"; return; fi
         |  need 7z 7zip
         |  need mcopy mtools
         |  format_tools fat32
@@ -924,24 +985,27 @@ fun z2DiskScript(lang: String): String {
         |while [ ${d}# -gt 0 ]; do
         |  case "${d}1" in
         |    --yes|-y) YES=1 ;;
+        |    --dry-run) case "${d}cmd" in write|make|format|backup|clone|erase) DRY_RUN=1 ;; *) die "${unknownOpt}" ;; esac ;;
         |    --no-verify) VERIFY=0 ;;
         |    --persist) PERSIST=1 ;;
         |    --gpt) [ "${d}cmd" = format ] || die "${unknownOpt}"; GPT=1 ;;
-        |    --label) [ ${d}# -ge 2 ] || die "${needLabel}"; LABEL=${d}2; shift ;;
+        |    --label) [ ${d}# -ge 2 ] && [ "${d}2" != --dry-run ] || die "${needLabel}"; LABEL=${d}2; shift ;;
         |    -*) die "${unknownOpt}" ;;
         |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
         |  esac
         |  shift
         |done
-        |mkdir -p "${d}RUN" 2>/dev/null
-        |# 接続先の決定と raw I/O を直列化し、同じディスクをマウント準備中に変更させない。
-        |case "${d}cmd" in
-        |  write|make|verify|backup|clone|format|erase|attach|detach|mount|unmount)
-        |    need flock util-linux
-        |    exec 9>"${d}RUN/.lock"
-        |    flock -x 9 || exit 1
-        |    ;;
-        |esac
+        |if [ "${d}DRY_RUN" = 0 ]; then
+        |  mkdir -p "${d}RUN" 2>/dev/null
+        |  # 接続先の決定と raw I/O を直列化し、同じディスクをマウント準備中に変更させない。
+        |  case "${d}cmd" in
+        |    write|make|verify|backup|clone|format|erase|attach|detach|mount|unmount)
+        |      need flock util-linux
+        |      exec 9>"${d}RUN/.lock"
+        |      flock -x 9 || exit 1
+        |      ;;
+        |  esac
+        |fi
         |case "${d}cmd" in
         |  list) cmd_list ;;
         |  write)  [ -n "${d}a1" ] || die "${usage}"; cmd_write "${d}a1" "${d}a2" ;;

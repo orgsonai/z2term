@@ -261,6 +261,8 @@ internal object CliDe : CliLanguage {
             "disk.notConnected" to "${d}n ist nicht verbunden",
             "disk.detached" to "${d}n getrennt (der USB-Stick geht an Android zurück)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            ext2/3/4 oder NTFS unter /run/z2disk-mounts/NAME öffnen\nz2-disk unmount [NAME]                Änderungen speichern und das Laufwerk an Android zurückgeben",
+            "disk.dryRunHelp" to "--dry-run zeigt den Plan für write, make, format, backup, clone oder erase mit Quelle und Ziel an.",
+            "disk.dryRun" to "Probelauf",
             "disk.choosePartition" to "Mehrere Partitionen. Gib p1, p2 usw. an (z2-disk list).",
             "disk.unknownFs" to "Dateisystem ${d}fstype kann nicht eingehängt werden. Unterstützt werden ext2, ext3, ext4 und NTFS.",
             "disk.alreadyAttached" to "${d}NAME ist bereits verbunden. Beende den Zugriff und trenne das Laufwerk vor dem Einhängen mit detach.",

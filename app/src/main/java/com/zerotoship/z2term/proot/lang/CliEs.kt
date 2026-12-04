@@ -257,6 +257,8 @@ internal object CliEs : CliLanguage {
             "disk.notConnected" to "${d}n no está vinculado",
             "disk.detached" to "${d}n desvinculado (la memoria USB vuelve a Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            abrir ext2/3/4 o NTFS en /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                guardar los cambios y devolver la unidad a Android",
+            "disk.dryRunHelp" to "--dry-run muestra la operación prevista de write, make, format, backup, clone o erase con el origen y el destino.",
+            "disk.dryRun" to "Simulación",
             "disk.choosePartition" to "Hay varias particiones. Indica p1, p2, etc. (z2-disk list).",
             "disk.unknownFs" to "No se puede montar ${d}fstype. Se admiten ext2, ext3, ext4 y NTFS.",
             "disk.alreadyAttached" to "${d}NAME ya está conectada. Deja de usarla y desconéctala con detach antes de montarla.",

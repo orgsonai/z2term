@@ -1,0 +1,3 @@
+1.1.76
+
+- z2-disk --dry-run previews writing, formatting, backup, and other disk operations.

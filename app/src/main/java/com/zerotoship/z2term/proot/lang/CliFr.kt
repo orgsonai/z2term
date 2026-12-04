@@ -262,6 +262,8 @@ internal object CliFr : CliLanguage {
             "disk.notConnected" to "${d}n n’est pas connecté",
             "disk.detached" to "${d}n déconnecté (la clé USB revient à Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            ouvrir ext2/3/4 ou NTFS dans /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                enregistrer les changements et rendre le disque à Android",
+            "disk.dryRunHelp" to "--dry-run affiche l’opération prévue avec write, make, format, backup, clone ou erase, ainsi que la source et la cible.",
+            "disk.dryRun" to "Simulation",
             "disk.choosePartition" to "Plusieurs partitions. Précisez p1, p2, etc. (z2-disk list).",
             "disk.unknownFs" to "Impossible de monter ${d}fstype. ext2, ext3, ext4 et NTFS sont pris en charge.",
             "disk.alreadyAttached" to "${d}NAME est déjà connecté. Terminez son utilisation et déconnectez-le avec detach avant de le monter.",

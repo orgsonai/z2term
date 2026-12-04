@@ -614,6 +614,7 @@ z2-disk backup ~/usb.img 1                    # back up all of disk 1 to a new i
 z2-disk clone 1 2                             # clone disk 1 to disk 2
 ```
 
+- **Dry run (1.1.76)**. For example, `z2-disk format ext4 --gpt 1 --dry-run` shows the target and planned format. It works with `write`, `make`, `format`, `backup`, `clone`, and `erase`. The command resolves USB devices from the current list and exits after printing the operation. Capacity and tool checks happen during execution.
 - **Check before erasing**. Before writing, formatting, or cloning, the command shows the target drive's name, size, and partitions and asks you to type `yes`.
 - **Formatting**. `format` creates one partition as FAT32, exFAT, NTFS, ext4, Btrfs, XFS, or F2FS. The default is FAT32 with MBR. Use `--gpt` to use capacity beyond 2 TiB on a disk with 512-byte sectors. The filesystems Android's file manager can read depend on the phone.
 - **Backup and cloning**. `backup` saves the whole disk, including its partition table and unused space, to a new file. The destination needs as much free space as the capacity of the source disk. For `clone`, specify both source and target. To restore a backup of a disk with 512-byte logical sectors, use the image path prefixed by `file:` as the source. The target must have the same capacity and logical sector size as the source. Both commands compare SHA-256 hashes of the source and copy by default. Use `--no-verify` to skip the comparison.

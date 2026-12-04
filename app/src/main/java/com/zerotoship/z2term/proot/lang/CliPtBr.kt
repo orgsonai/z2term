@@ -262,6 +262,8 @@ internal object CliPtBr : CliLanguage {
             "disk.notConnected" to "${d}n não está vinculado",
             "disk.detached" to "${d}n desvinculado (o pendrive volta para o Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            abrir ext2/3/4 ou NTFS em /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                salvar as alterações e devolver a unidade ao Android",
+            "disk.dryRunHelp" to "--dry-run mostra a operação prevista de write, make, format, backup, clone ou erase com a origem e o destino.",
+            "disk.dryRun" to "Simulação",
             "disk.choosePartition" to "Há mais de uma partição. Especifique p1, p2 etc. (z2-disk list).",
             "disk.unknownFs" to "Não foi possível montar ${d}fstype. Há suporte para ext2, ext3, ext4 e NTFS.",
             "disk.alreadyAttached" to "${d}NAME já está conectada. Termine de usá-la e desconecte-a com detach antes de montar.",

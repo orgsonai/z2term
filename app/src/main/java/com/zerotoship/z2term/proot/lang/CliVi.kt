@@ -262,6 +262,8 @@ internal object CliVi : CliLanguage {
             "disk.notConnected" to "${d}n chưa được kết nối",
             "disk.detached" to "Đã tách ${d}n (USB trở lại Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            mở ext2/3/4 hoặc NTFS tại /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                lưu thay đổi rồi trả ổ đĩa cho Android",
+            "disk.dryRunHelp" to "--dry-run xem trước thao tác write, make, format, backup, clone hoặc erase với nguồn và đích đã chọn.",
+            "disk.dryRun" to "Chạy thử",
             "disk.choosePartition" to "Có nhiều phân vùng. Hãy chỉ định p1, p2, v.v. (z2-disk list).",
             "disk.unknownFs" to "Không thể gắn ${d}fstype. Hỗ trợ ext2, ext3, ext4 và NTFS.",
             "disk.alreadyAttached" to "${d}NAME đã được kết nối. Hãy dùng xong và ngắt kết nối bằng detach trước khi gắn.",

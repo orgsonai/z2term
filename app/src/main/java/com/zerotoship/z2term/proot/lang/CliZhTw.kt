@@ -257,6 +257,8 @@ internal object CliZhTw : CliLanguage {
             "disk.notConnected" to "${d}n 未連接",
             "disk.detached" to "已中斷 ${d}n（隨身碟歸還給 Android）",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            在 /run/z2disk-mounts/NAME 中開啟 ext2/3/4 或 NTFS\nz2-disk unmount [NAME]                儲存變更，再將 USB 隨身碟交還 Android",
+            "disk.dryRunHelp" to "在 write、make、format、backup、clone 或 erase 加上 --dry-run 可預覽操作、來源和目標。",
+            "disk.dryRun" to "預演",
             "disk.choosePartition" to "有多個分割區，請指定 p1、p2 等（z2-disk list）。",
             "disk.unknownFs" to "無法掛載 ${d}fstype。支援 ext2、ext3、ext4 和 NTFS。",
             "disk.alreadyAttached" to "${d}NAME 已連接。使用完畢後，請先用 detach 中斷連接再掛載。",

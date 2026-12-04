@@ -262,6 +262,8 @@ internal object CliRu : CliLanguage {
             "disk.notConnected" to "${d}n не подсоединено",
             "disk.detached" to "${d}n отсоединено (флешка возвращается в Android)",
             "disk.mountHelp" to "z2-disk mount [TARGET] [pN]            открыть ext2/3/4 или NTFS в /run/z2disk-mounts/NAME\nz2-disk unmount [NAME]                сохранить изменения и вернуть накопитель Android",
+            "disk.dryRunHelp" to "--dry-run показывает, что сделают write, make, format, backup, clone или erase с указанными источником и назначением.",
+            "disk.dryRun" to "Пробный запуск",
             "disk.choosePartition" to "Найдено несколько разделов. Укажите p1, p2 и т. д. (z2-disk list).",
             "disk.unknownFs" to "Не удалось смонтировать ${d}fstype. Поддерживаются ext2, ext3, ext4 и NTFS.",
             "disk.alreadyAttached" to "${d}NAME уже подключён. Завершите работу с ним и отключите его через detach перед монтированием.",
