@@ -1,0 +1,3 @@
+1.1.86
+
+- Virtual machines can be made from cloud images (z2-vm new --cloud), with a user and SSH keys from the start.

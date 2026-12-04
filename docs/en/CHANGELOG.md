@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.86 (versionCode 1124)** Virtual machines can be made from cloud images (`z2-vm new <name> --cloud <image>`). On the first boot cloud-init sets up a user and your SSH keys, and an SSH port forward is added automatically.
+
 **1.1.85 (versionCode 1123)** Phone folders can be shared with Linux virtual machines (`z2-vm set <name> --share <folder>[:<share>][:ro]`). `z2-vm start` prints the mount commands to run inside.
 
 **1.1.84 (versionCode 1122)** `z2-vm suspend` saves a virtual machine, memory included, and stops it; the next `z2-vm start` continues from there (`--fresh` discards the saved state and starts over). The watch gained free memory (`mem:<MB>:<action>`) and a save-and-stop action (`suspend`). This also fixes z2-vm help text added in 1.1.82 and 1.1.83 that did not build.

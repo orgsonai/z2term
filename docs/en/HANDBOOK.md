@@ -617,6 +617,20 @@ z2-vm check                                        # whether this device can use
   ```
 
   The guest does not mount them by itself. `z2-vm start` prints the commands to run in the Linux inside (for example `mkdir -p /mnt/src && mount -t 9p -o trans=virtio,version=9p2000.L src /mnt/src`). To mount every time, add `src /mnt/src 9p trans=virtio,version=9p2000.L 0 0` to the guest's `/etc/fstab`. File owners and permissions stay as they are on the phone. Windows guests have no 9p driver, so this does not work for them. Shares cannot change while a state is saved (`suspend`).
+- **Make a VM from a cloud image (cloud-init, 1.1.86)**. Ubuntu, Debian, Alpine and others publish ready-installed disks (cloud images). z2-vm can make a VM from one without going through an installer; on the first boot cloud-init creates a user and installs your SSH keys. Download the image yourself and pass it (for example Debian's `debian-13-genericcloud-arm64.qcow2`, Ubuntu's `noble-server-cloudimg-arm64.img` or Alpine's `alpine-3.24.4-aarch64-cloudinit-r0.qcow2`; on a phone the arm64 / aarch64 ones run fast).
+
+  ```sh
+  z2-vm new dev --cloud ~/debian-13-genericcloud-arm64.qcow2 --mem 2G
+  z2-vm start dev
+  ssh -p 2222 user@127.0.0.1          # use the port shown when it was made (a few minutes after start)
+  ```
+
+  - The user name is `user` (change it with `--user`). `sudo` works without a password (Alpine has no `sudo`; install and use `doas`).
+  - The first boot is slow. On a phone without KVM (emulated CPU) it took 7–10 minutes until cloud-init finished and SSH worked (Alpine, aarch64, 512M of memory). Later boots are faster.
+  - The public keys in `~/.ssh` (such as `id_ed25519.pub`) are installed; use `--ssh-key <public key>` for another key. Add `--password` (asked on the spot) if you also want a password to log in from the screen (VNC).
+  - SSH is forwarded automatically from a free phone port (from 2222) to port 22 inside. `z2-vm start` shows how to connect too.
+  - The disk is grown to 16G (set it with `--disk`; it is never shrunk), and the OS inside expands into it on the first boot. The image is copied, so you can delete the original file.
+  - The settings disk (`seed.img`) lives in the VM's folder and can stay attached (later boots skip it).
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

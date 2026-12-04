@@ -610,6 +610,20 @@ z2-vm check                                        # この端末で KVM が使�
   ```
 
   中の OS 側のマウントは自動ではありません。`z2-vm start` のときに、中の Linux で打つコマンドを表示します（例: `mkdir -p /mnt/src && mount -t 9p -o trans=virtio,version=9p2000.L src /mnt/src`）。毎回マウントするなら、中の `/etc/fstab` に `src /mnt/src 9p trans=virtio,version=9p2000.L 0 0` を書きます。ファイルの持ち主と権限はスマホ側のままです。Windows の仮想マシンには 9p の入れ物（ドライバー）が無いので使えません。保存中（`suspend`）は共有を変えられません。
+- **クラウド用のイメージから作る（cloud-init・1.1.86）**。Ubuntu・Debian・Alpine などが配っている「入れ終わった状態のディスク」（クラウド用のイメージ）から、インストール画面を進めずに仮想マシンを作れます。最初の起動で cloud-init がユーザーを作り、SSH の鍵を入れます。イメージはご自身で落として指定します（例: Debian の `debian-13-genericcloud-arm64.qcow2`、Ubuntu の `noble-server-cloudimg-arm64.img`、Alpine の `alpine-3.24.4-aarch64-cloudinit-r0.qcow2`。スマホでは arm64 / aarch64 版が速く動きます）。
+
+  ```sh
+  z2-vm new dev --cloud ~/debian-13-genericcloud-arm64.qcow2 --mem 2G
+  z2-vm start dev
+  ssh -p 2222 user@127.0.0.1          # 作ったときに出る番号で (起動して数分後)
+  ```
+
+  - ユーザー名は `user`（`--user` で変えられます）。`sudo` はパスワードなしで使えます（Alpine は `sudo` が入っていないので `doas` を入れて使います）。
+  - 最初の起動は時間がかかります。KVM の無い端末（CPU を真似る方式）では、cloud-init が終わって SSH で入れるまで 7〜10 分ほどでした（Alpine・aarch64・メモリ 512M の例）。2 回目からは速くなります。
+  - 鍵は `~/.ssh` の公開鍵（`id_ed25519.pub` など）を入れます。別の鍵なら `--ssh-key <公開鍵>`。画面（VNC）から入るためのパスワードも要るときは `--password`（その場で聞きます）。
+  - SSH 用のポート転送（端末の 2222 番から空いている番号 → 中の 22 番）を自動で付けます。`z2-vm start` のときにも入り方を表示します。
+  - ディスクは 16G まで広げます（`--disk` で指定。小さくはしません）。中の OS が最初の起動で広げます。イメージは写して使うので、元のファイルは消してかまいません。
+  - 設定のディスク（`seed.img`）は仮想マシンのフォルダにあり、付けたままで大丈夫です（2 回目からは読み飛ばされます）。
 - **内蔵ディスクのスナップショット**（1.1.46）: 仮想マシンの停止中に `disk.qcow2` の内容を保存できます。起動・停止・設定変更・スナップショット・VM 削除の同時操作を防ぐため、Linux 環境に `flock` が必要です。
 
   ```sh

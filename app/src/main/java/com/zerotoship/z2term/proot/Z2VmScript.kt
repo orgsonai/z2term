@@ -541,7 +541,67 @@ fun z2VmScript(lang: String): String {
         en = "shares",
         ja = "共有"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp + "\n" + shareHelp).lines().joinToString("\n") { "# $it" }
+    val cloudHelp = t("vm.cloudHelp",
+        en = "z2-vm new NAME --cloud IMAGE [--disk SIZE] [--mem SIZE] [--cpus N] [--arch aarch64|x86_64] [--user NAME] [--ssh-key FILE.pub] [--password]   make a VM from a cloud image (cloud-init; the user and SSH keys are set on the first boot, and SSH is forwarded from a free port)",
+        ja = "z2-vm new <名前> --cloud <イメージ> [--disk サイズ] [--mem サイズ] [--cpus 数] [--arch aarch64|x86_64] [--user 名前] [--ssh-key 公開鍵] [--password]   クラウド用のイメージから作る (cloud-init。最初の起動でユーザーと SSH の鍵が入り、空いているポートから SSH を転送する)"
+    )
+    val cloudConflict = t("vm.cloudConflict",
+        en = "--cloud cannot be combined with --iso, --target-usb, --from or --bios",
+        ja = "--cloud と --iso・--target-usb・--from・--bios は一緒に使えません"
+    )
+    val cloudNoImage = t("vm.cloudNoImage",
+        en = "no such image: ${d}CLOUD",
+        ja = "イメージがありません: ${d}CLOUD"
+    )
+    val cloudBadUser = t("vm.cloudBadUser",
+        en = "invalid user name: ${d}CLOUD_USER (start with a lowercase letter; then lowercase letters, digits, _ and -)",
+        ja = "ユーザー名が違います: ${d}CLOUD_USER (英小文字で始め、英小文字・数字・_・- で)"
+    )
+    val cloudKeyMissing = t("vm.cloudKeyMissing",
+        en = "no such public key file: ${d}SSH_KEY",
+        ja = "公開鍵のファイルがありません: ${d}SSH_KEY"
+    )
+    val cloudNoLogin = t("vm.cloudNoLogin",
+        en = "there is no way to log in. Make a key (ssh-keygen -t ed25519), or pass --ssh-key or --password",
+        ja = "入る方法がありません。鍵を作る (ssh-keygen -t ed25519) か、--ssh-key か --password を指定してください"
+    )
+    val cloudPassTty = t("vm.cloudPassTty",
+        en = "entering a password needs a terminal",
+        ja = "パスワードの入力には端末が要ります"
+    )
+    val cloudPassPrompt = t("vm.cloudPassPrompt",
+        en = "Password for ${d}CLOUD_USER: ",
+        ja = "${d}CLOUD_USER のパスワード: "
+    )
+    val cloudPassAgain = t("vm.cloudPassAgain",
+        en = "Again: ",
+        ja = "もう一度: "
+    )
+    val cloudPassMismatch = t("vm.cloudPassMismatch",
+        en = "the passwords do not match",
+        ja = "パスワードが一致しません"
+    )
+    val cloudConverting = t("vm.cloudConverting",
+        en = "Copying the image...",
+        ja = "イメージを写しています…"
+    )
+    val cloudSeedFail = t("vm.cloudSeedFail",
+        en = "could not make the cloud-init disk (mkfs.fat and mcopy are needed: dosfstools, mtools)",
+        ja = "cloud-init の設定ディスクを作れませんでした (mkfs.fat と mcopy が要ります: dosfstools・mtools)"
+    )
+    val cloudNoPort = t("vm.cloudNoPort",
+        en = "no free port for SSH was found. Add one with z2-vm set ${d}name --forward PORT:22",
+        ja = "SSH 用の空いているポートが見つかりませんでした。z2-vm set ${d}name --forward 番号:22 で付けてください"
+    )
+    val cloudReady = t("vm.cloudReady",
+        en = "On the first start, cloud-init creates the user ${d}CLOUD_USER (it takes a few minutes).",
+        ja = "最初の起動で cloud-init がユーザー ${d}CLOUD_USER を作ります (数分かかります)。"
+    )
+    val cloudSshHint = t("vm.cloudSshHint",
+        en = "SSH: ssh -p ${d}sshPort ${d}CLOUD_USER@127.0.0.1",
+        ja = "SSH: ssh -p ${d}sshPort ${d}CLOUD_USER@127.0.0.1"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp + "\n" + shareHelp + "\n" + cloudHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -567,7 +627,7 @@ fun z2VmScript(lang: String): String {
         |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
         |}
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; SHARES=; . "${d}d/vm.conf" || exit 1
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; SHARES=; CLOUD_USER=; . "${d}d/vm.conf" || exit 1
         |}
         |# UNIX ソケットのパスが 108 バイトに収まるよう、短い /tmp に置く
         |runtime_paths() {
@@ -634,7 +694,8 @@ fun z2VmScript(lang: String): String {
         |    conf_setting USB "${d}USB" &&
         |    conf_setting FORWARDS "${d}FORWARDS" &&
         |    conf_setting WATCH "${d}WATCH" &&
-        |    conf_setting SHARES "${d}SHARES"
+        |    conf_setting SHARES "${d}SHARES" &&
+        |    conf_setting CLOUD_USER "${d}CLOUD_USER"
         |  } > "${d}conf" && mv -f "${d}conf" "${d}d/vm.conf"; then return 0; fi
         |  rm -f "${d}conf"
         |  return 1
@@ -708,14 +769,78 @@ fun z2VmScript(lang: String): String {
         |  echo "${freeMem}: ${d}(avail_mb) MB"
         |}
         |
+        |# cloud-init (NoCloud): 中の OS が最初の起動で読む設定ディスク (FAT・ラベル CIDATA) を作る。
+        |# ISO を作る道具 (xorriso など) は要らない。z2-disk と同じ mkfs.fat・mcopy を使う
+        |cloud_keys() {  # 入れる公開鍵 (1 行 1 本)
+        |  if [ -n "${d}SSH_KEY" ]; then cat -- "${d}SSH_KEY"; return; fi
+        |  for k in "${d}HOME/.ssh/id_ed25519.pub" "${d}HOME/.ssh/id_ecdsa.pub" "${d}HOME/.ssh/id_rsa.pub" "${d}HOME/.ssh/z2term_app.pub"; do
+        |    if [ -f "${d}k" ]; then cat -- "${d}k"; fi
+        |  done
+        |}
+        |yaml_quote() { printf "'%s'" "${d}(printf '%s' "${d}1" | sed "s/'/''/g")"; }
+        |make_seed() {  # ${d}1 = 書き先 (seed.img)
+        |  seedDir=${d}(mktemp -d) || return 1
+        |  {
+        |    echo '#cloud-config'
+        |    echo 'users:'
+        |    echo "  - name: ${d}CLOUD_USER"
+        |    echo '    sudo: ALL=(ALL) NOPASSWD:ALL'
+        |    if [ -n "${d}passHash" ]; then
+        |      echo '    lock_passwd: false'
+        |      echo "    passwd: ${d}(yaml_quote "${d}passHash")"
+        |    elif [ -n "${d}passPlain" ]; then
+        |      echo '    lock_passwd: false'
+        |      echo "    plain_text_passwd: ${d}(yaml_quote "${d}passPlain")"
+        |    fi
+        |    if [ -n "${d}keys" ]; then
+        |      echo '    ssh_authorized_keys:'
+        |      printf '%s\n' "${d}keys" | while IFS= read -r k; do
+        |        [ -z "${d}k" ] || echo "      - ${d}(yaml_quote "${d}k")"
+        |      done
+        |    fi
+        |    echo 'ssh_pwauth: false'
+        |  } > "${d}seedDir/user-data" &&
+        |  printf 'instance-id: z2vm-%s-%s\nlocal-hostname: %s\n' "${d}name" "${d}(date +%s)" "${d}name" > "${d}seedDir/meta-data" &&
+        |  rm -f "${d}1" && mkfs.fat -C -n CIDATA "${d}1" 2048 >/dev/null &&
+        |  MTOOLS_SKIP_CHECK=1 mcopy -i "${d}1" "${d}seedDir/user-data" "${d}seedDir/meta-data" ::/
+        |  seedStatus=${d}?
+        |  rm -rf "${d}seedDir"
+        |  return "${d}seedStatus"
+        |}
+        |# SSH 用の端末側のポート: 待ち受け中のものと、ほかの仮想マシンの転送に使う予定のものを避けて 2222 から
+        |port_in_use() {
+        |  hex=${d}(printf '%04X' "${d}1")
+        |  if awk -v h=":${d}hex" 'FNR > 1 && ${d}4 == "0A" && substr(${d}2, length(${d}2) - 4) == h { found = 1 } END { exit !found }' /proc/net/tcp /proc/net/tcp6 2>/dev/null; then return 0; fi
+        |  for c in "${d}VMS"/*/vm.conf; do
+        |    [ -f "${d}c" ] || continue
+        |    if grep -q "tcp:${d}1:" "${d}c"; then return 0; fi
+        |  done
+        |  return 1
+        |}
+        |free_ssh_port() {
+        |  port=2222
+        |  while [ "${d}port" -lt 2300 ]; do
+        |    port_in_use "${d}port" || { echo "${d}port"; return 0; }
+        |    port=${d}((port + 1))
+        |  done
+        |  return 1
+        |}
+        |ssh_hint() {  # 中の 22 番への転送があれば、入り方を出す
+        |  [ -n "${d}CLOUD_USER" ] || return 0
+        |  for rule in ${d}FORWARDS; do
+        |    case "${d}rule" in tcp:*:22) sshPort=${d}{rule#tcp:}; sshPort=${d}{sshPort%:22}; echo "${cloudSshHint}"; return 0 ;; esac
+        |  done
+        |}
+        |
         |cmd_new() {
         |  name=${d}1; shift; valid_name "${d}name"
         |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
         |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; FORWARDS=; diskset=0
         |  FROM=; isoset=0; memset=0; cpusset=0; archset=0; biosset=0
+        |  CLOUD=; CLOUD_USER=; SSH_KEY=; askPass=0; passHash=; passPlain=; keys=
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
-        |      --iso|--disk|--mem|--cpus|--arch|--from) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |      --iso|--disk|--mem|--cpus|--arch|--from|--cloud|--user|--ssh-key) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
         |      --iso) ISO=${d}2; isoset=1; shift 2 ;;
@@ -724,6 +849,10 @@ fun z2VmScript(lang: String): String {
         |      --cpus) CPUS=${d}2; cpusset=1; shift 2 ;;
         |      --arch) ARCH=${d}2; archset=1; shift 2 ;;
         |      --from) FROM=${d}2; shift 2 ;;
+        |      --cloud) CLOUD=${d}2; shift 2 ;;
+        |      --user) CLOUD_USER=${d}2; shift 2 ;;
+        |      --ssh-key) SSH_KEY=${d}2; shift 2 ;;
+        |      --password) askPass=1; shift ;;
         |      --bios) FIRMWARE=bios; biosset=1; shift ;;
         |      --target-usb) USB=auto; shift
         |        case "${d}{1:-}" in [0-9]*|/dev/bus/usb/*) USB=${d}1; shift ;; esac ;;
@@ -741,7 +870,32 @@ fun z2VmScript(lang: String): String {
         |    if [ "${d}isoset" = 1 ]; then ISO=${d}uISO; elif [ -n "${d}ISO" ] && [ ! -f "${d}ISO" ]; then ISO=; fi
         |    DISK=from:${d}FROM
         |  fi
-        |  isoname=
+        |  # クラウド用のイメージから: 入る方法 (鍵・パスワード) を先に決める
+        |  if [ -n "${d}CLOUD" ]; then
+        |    [ "${d}isoset" = 0 ] && [ -z "${d}USB" ] && [ -z "${d}FROM" ] && [ "${d}biosset" = 0 ] || die "${cloudConflict}"
+        |    [ -f "${d}CLOUD" ] || die "${cloudNoImage}"
+        |    [ -n "${d}CLOUD_USER" ] || CLOUD_USER=user
+        |    case "${d}CLOUD_USER" in [a-z]*) ;; *) die "${cloudBadUser}" ;; esac
+        |    case "${d}CLOUD_USER" in *[!a-z0-9_-]*) die "${cloudBadUser}" ;; esac
+        |    [ ${d}{#CLOUD_USER} -le 32 ] || die "${cloudBadUser}"
+        |    if [ -n "${d}SSH_KEY" ] && [ ! -f "${d}SSH_KEY" ]; then die "${cloudKeyMissing}"; fi
+        |    keys=${d}(cloud_keys | grep -E '^(ssh-|ecdsa-|sk-)')
+        |    if [ "${d}askPass" = 1 ]; then
+        |      [ -t 0 ] || die "${cloudPassTty}"
+        |      printf '%s' "${cloudPassPrompt}"; stty -echo 2>/dev/null; IFS= read -r pass1; stty echo 2>/dev/null; echo
+        |      printf '%s' "${cloudPassAgain}"; stty -echo 2>/dev/null; IFS= read -r pass2; stty echo 2>/dev/null; echo
+        |      [ -n "${d}pass1" ] && [ "${d}pass1" = "${d}pass2" ] || die "${cloudPassMismatch}"
+        |      # 設定ディスクに平文を置かないよう、できれば SHA-512 のハッシュにする
+        |      if have openssl; then passHash=${d}(printf '%s' "${d}pass1" | openssl passwd -6 -stdin 2>/dev/null); fi
+        |      [ -n "${d}passHash" ] || passPlain=${d}pass1
+        |      pass1=; pass2=
+        |    fi
+        |    [ -n "${d}keys" ] || [ "${d}askPass" = 1 ] || die "${cloudNoLogin}"
+        |    need mkfs.fat; need mcopy
+        |    [ "${d}diskset" = 1 ] || DISK=16G
+        |    isoname=${d}{CLOUD##*/}
+        |  fi
+        |  [ -n "${d}CLOUD" ] || isoname=
         |  if [ -n "${d}ISO" ]; then
         |    resolve_iso
         |    isoname=${d}{ISO##*/}
@@ -763,7 +917,20 @@ fun z2VmScript(lang: String): String {
         |  need qemu-img
         |  mkdir -p "${d}VMS" || exit 1
         |  mkdir "${d}d" || exit 1
-        |  if [ -n "${d}FROM" ]; then
+        |  if [ -n "${d}CLOUD" ]; then
+        |    # イメージは写して使う (元のファイルを消しても動くように)。大きくするだけで小さくはしない
+        |    partial=${d}d
+        |    echo "${cloudConverting}"
+        |    progress=; [ ! -t 1 ] || progress=-p
+        |    qemu-img convert ${d}progress -O qcow2 -- "${d}CLOUD" "${d}d/disk.qcow2" || die "${diskFail}"
+        |    current=${d}(qemu-img info --output=json -- "${d}d/disk.qcow2" | sed -n 's/^ *"virtual-size": *\([0-9]*\).*/\1/p' | head -n 1)
+        |    wantMb=${d}(to_mb "${d}DISK") || die "${diskFail}"
+        |    if [ -n "${d}current" ] && [ ${d}((wantMb * 1048576)) -gt "${d}current" ]; then
+        |      qemu-img resize -q -- "${d}d/disk.qcow2" "${d}DISK" || die "${diskFail}"
+        |    fi
+        |    make_seed "${d}d/seed.img" || die "${cloudSeedFail}"
+        |    if sshPort=${d}(free_ssh_port); then FORWARDS=tcp:${d}sshPort:22; else echo "${cloudNoPort}"; fi
+        |  elif [ -n "${d}FROM" ]; then
         |    # ひな形を元にした差分だけのディスク。ひな形のディスクは読むだけで、書き込みはこちらに入る
         |    qemu-img create -q -f qcow2 -b "${d}t/disk.qcow2" -F qcow2 -- "${d}d/disk.qcow2" || { rm -rf "${d}d"; die "${diskFail}"; }
         |  elif [ "${d}DISK" != none ]; then
@@ -778,7 +945,14 @@ fun z2VmScript(lang: String): String {
         |    cp "${d}varsFrom" "${d}d/uefi-vars.fd" || { rm -rf "${d}d"; exit 1; }
         |  fi
         |  write_config || { rm -rf "${d}d"; exit 1; }
-        |  echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
+        |  partial=
+        |  if [ -n "${d}CLOUD" ]; then
+        |    echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK, ${d}isoname)"
+        |    echo "${cloudReady}"
+        |    ssh_hint
+        |  else
+        |    echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
+        |  fi
         |  echo "${startHint}"
         |}
         |
@@ -980,6 +1154,11 @@ fun z2VmScript(lang: String): String {
         |    qemu_escape "${d}ISO"
         |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}escaped" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
         |  fi
+        |  # cloud-init の設定ディスク (読むだけ)。最初の起動のあとも付けたままでよい (同じ instance-id は 2 度目を飛ばす)
+        |  if [ -f "${d}d/seed.img" ]; then
+        |    qemu_escape "${d}d/seed.img"
+        |    set -- "${d}@" -drive "if=none,id=seed,format=raw,readonly=on,file=${d}escaped" -device virtio-blk-pci,drive=seed
+        |  fi
         |  # 共有フォルダ (9p)。security_model=none: 持ち主・権限はスマホ側のまま (/sdcard は拡張属性を持てない)
         |  shareN=0
         |  while IFS= read -r line; do
@@ -1040,6 +1219,7 @@ fun z2VmScript(lang: String): String {
         |  echo "${started}: ${d}how"
         |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
         |  echo "${blackNote}"
+        |  ssh_hint
         |  if [ -n "${d}SHARES" ]; then
         |    echo "${shareHint}"
         |    printf '%s\n' "${d}SHARES" | while IFS= read -r line; do
