@@ -136,6 +136,15 @@ static int usb_open_broker(const char *path) {
     struct msghdr msg = { .msg_iov = &iov, .msg_iovlen = 1, .msg_control = ctl.b, .msg_controllen = sizeof ctl.b };
     ssize_t n = recvmsg(s, &msg, 0);
     close(s);
+    if (n == 1 && st == EACCES) {
+        // 受付は z2term 自身の uid だけに答える。root の端末の chroot エンジンのシェルは本物の root なので断られるが、
+        // usbfs を自分で開ける。1.1.87 までは許可済みでも許可の画面を待ち、「許可されませんでした」で終わった (1.1.88)。
+        // z2k・z2root ではアプリの uid なので、ここで開けずに今までどおり EACCES を返す
+        int fd = open(path, O_RDWR | O_CLOEXEC);
+        if (fd >= 0) return fd;
+        errno = EACCES;
+        return -1;
+    }
     if (n != 1 || st) { errno = st ? st : EIO; return -1; }
     struct cmsghdr *c = CMSG_FIRSTHDR(&msg);
     if (!c || c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) { errno = EIO; return -1; }

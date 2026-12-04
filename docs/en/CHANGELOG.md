@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.88 (versionCode 1126)** No user-visible changes
+
 **1.1.87 (versionCode 1125)** Virtual machines can have a virtual TPM 2.0 (`--tpm`; Windows 11 needs one to install). Install `swtpm` in the Linux OS to use it.
 
 **1.1.86 (versionCode 1124)** Virtual machines can be made from cloud images (`z2-vm new <name> --cloud <image>`). On the first boot cloud-init sets up a user and your SSH keys, and an SSH port forward is added automatically.

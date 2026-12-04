@@ -786,6 +786,10 @@ class ProotLauncher(private val context: Context) {
         removeOsc133PromptConfig(rootfs)
         ensureSshdWrapper(rootfs)
         ensureGuiScript(rootfs)
+        // z2-disk の中身と USB の窓口の名前も配る。1.1.87 までは z2root / z2k の起動でしか配らず、
+        // chroot だけで使っていると古い z2disk のままだった (1.1.88)
+        ensureDiskTool(rootfs)
+        ensureUsbSocketName()
         // 死んだ GUI が残した X のソケットを片付ける (これが残っていると z2run が
         // 「GUI は動いている」と誤認して、起こしたアプリが Cannot open display で即死する)。
         cleanStaleXSockets(rootfs)
