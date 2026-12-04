@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.77 (versionCode 1115)** z2-disk can check the ISO’s SHA-256 before writing or making bootable USB drives. It also shows estimated copy time and the stages of formatting and making bootable drives.
+
 **1.1.76 (versionCode 1114)** Added `--dry-run` to z2-disk for writing, making bootable drives, formatting, backing up, cloning, and erasing. It shows the source, target, and planned operation.
 
 **1.1.75 (versionCode 1113)** Added `z2-disk mount` and `unmount`. From a z2k shell, you can read and write ext2/3/4 and NTFS files on USB drives and disk images. Install the FUSE driver for your filesystem in Linux.

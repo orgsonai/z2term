@@ -32,6 +32,38 @@ fun z2DiskScript(lang: String): String {
         en = "Dry run",
         ja = "ドライラン"
     )
+    val checksumHelp = t("disk.checksumHelp",
+        en = "write and make accept --sha256 HASH. By default they look for the ISO in SHA256SUMS beside it.",
+        ja = "write と make には --sha256 <値> を指定できます。省略すると ISO と同じ場所の SHA256SUMS で ISO の名前を探します。"
+    )
+    val checksumArgument = t("disk.checksumArgument",
+        en = "--sha256 needs exactly 64 hexadecimal digits",
+        ja = "--sha256 には16進数64桁を指定してください"
+    )
+    val checksumManifest = t("disk.checksumManifest",
+        en = "cannot read a unique SHA-256 for ${d}iso from ${d}manifest",
+        ja = "${d}manifest から ${d}iso の SHA-256 を一意に読み取れません"
+    )
+    val checksumChecking = t("disk.checksumChecking",
+        en = "Checking the ISO SHA-256...",
+        ja = "ISO の SHA-256 を照合しています…"
+    )
+    val checksumRead = t("disk.checksumRead",
+        en = "cannot calculate the SHA-256 of ${d}iso",
+        ja = "${d}iso の SHA-256 を計算できません"
+    )
+    val checksumMismatch = t("disk.checksumMismatch",
+        en = "ISO SHA-256 mismatch. Expected ${d}expectedHash, found ${d}actualHash",
+        ja = "ISO の SHA-256 が一致しません。指定値 ${d}expectedHash、計算値 ${d}actualHash"
+    )
+    val checksumChanged = t("disk.checksumChanged",
+        en = "the ISO changed during this operation. Check the ISO and try again",
+        ja = "処理中に ISO が変わりました。ISO を確認して再実行してください"
+    )
+    val copyRemaining = t("disk.copyRemaining",
+        en = "remaining",
+        ja = "残り"
+    )
     val noUsb = t("disk.noUsb",
         en = "no USB device is plugged in (z2-usb list)",
         ja = "USB 機器が挿さっていません (z2-usb list)"
@@ -147,6 +179,14 @@ fun z2DiskScript(lang: String): String {
     val formatConfirm = t("disk.formatConfirm",
         en = "This USB drive will be formatted as ${d}FS:",
         ja = "次の USB メモリを ${d}FS で初期化します:"
+    )
+    val creatingTable = t("disk.creatingTable",
+        en = "Creating the partition table...",
+        ja = "パーティションの表を作っています…"
+    )
+    val creatingFs = t("disk.creatingFs",
+        en = "Creating the ${d}1 filesystem...",
+        ja = "${d}1 のファイルシステムを作っています…"
     )
     val formatted = t("disk.formatted",
         en = "Formatted (${d}FS${d}lbl)",
@@ -384,7 +424,7 @@ fun z2DiskScript(lang: String): String {
         en = "cannot show it as files (${d}detail)",
         ja = "ファイルとして見せられません (${d}detail)"
     )
-    val header = "$help\n$mountHelp\n$dryRunHelp".lines().joinToString("\n") { "# $it" }
+    val header = "$help\n$mountHelp\n$dryRunHelp\n$checksumHelp".lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -394,6 +434,7 @@ fun z2DiskScript(lang: String): String {
         |MOUNTS=/run/z2disk-mounts
         |BIN=${d}{Z2DISK_BIN:-z2disk}
         |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
+        |SHA256=
         |FORMATS='fat32, exfat, ntfs, ext4, btrfs, xfs, f2fs'
         |die() { echo "z2-disk: ${d}*" >&2; exit 1; }
         |have() { command -v "${d}1" >/dev/null 2>&1; }
@@ -548,9 +589,100 @@ fun z2DiskScript(lang: String): String {
         |  echo plain
         |}
         |
-        |copy_progress() {  # ${d}1 = 元・${d}2 = 先
-        |  if dd --help 2>&1 | grep -q status=; then dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
-        |  else dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc; fi
+        |copy_progress() {  # ${d}1 = 元・${d}2 = 先・${d}3 = 総バイト数
+        |  if ! dd --help 2>&1 | grep -q status=; then
+        |    dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc
+        |    return
+        |  fi
+        |  if ! printf 'a\rb\nc\n' | awk 'BEGIN { RS = "[\r\n]" } END { exit (NR != 3) }'; then
+        |    dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
+        |    return
+        |  fi
+        |  tty=0; [ ! -t 2 ] || tty=1
+        |  # sh のパイプは末尾の終了値だけを返す。dd の値は別の行で渡す。
+        |  (
+        |    LC_ALL=C dd if="${d}1" of="${d}2" bs=4M conv=fsync,notrunc status=progress
+        |    printf '\nz2-disk dd exit %s\n' "${d}?"
+        |  ) 2>&1 | LC_ALL=C awk -v total="${d}3" -v tty="${d}tty" -v remaining="${copyRemaining}" '
+        |    BEGIN { RS = "[\r\n]"; status = 1 }
+        |    /^z2-disk dd exit [0-9]+${d}/ { status = ${d}4; next }
+        |    !length { next }
+        |    {
+        |      if (${d}1 > 0 && ${d}1 < total && ${d}0 ~ /^[0-9]+ bytes? / &&
+        |          match(${d}0, /, [0-9]+([.][0-9]+)? s,/)) {
+        |        elapsed = substr(${d}0, RSTART + 2, RLENGTH - 5)
+        |        if (elapsed > 0) {
+        |          eta = int((total - ${d}1) * elapsed / ${d}1 + 0.999)
+        |          ${d}0 = sprintf("%s (%d%%, %s %02d:%02d:%02d)", ${d}0, 100 * ${d}1 / total,
+        |                       remaining, eta / 3600, (eta % 3600) / 60, eta % 60)
+        |          if (tty) { printf "\r%s\033[K", ${d}0; active = 1; fflush(); next }
+        |        }
+        |      }
+        |      if (active) { printf "\n"; active = 0 }
+        |      print
+        |      fflush()
+        |    }
+        |    END { if (active) printf "\n"; exit status }
+        |  ' >&2
+        |}
+        |
+        |manifest_hash() {
+        |  Z2DISK_ISO_NAME="${d}{iso##*/}" LC_ALL=C awk '
+        |    BEGIN {
+        |      name = ENVIRON["Z2DISK_ISO_NAME"]
+        |      for (i = 1; i <= length(name); i++) {
+        |        c = substr(name, i, 1)
+        |        escaped = escaped (c == "\\" ? "\\\\" : c == "\n" ? "\\n" : c == "\r" ? "\\r" : c)
+        |      }
+        |    }
+        |    {
+        |      sub(/\r${d}/, "")
+        |      if (substr(${d}0, 1, 1) == "#") next
+        |      if (match(${d}0, /^\\?SHA256 \(/)) {
+        |        tagged = substr(${d}0, RLENGTH + 1)
+        |        base = substr(${d}0, 1, 1) == "\\" ? escaped : name
+        |        sub(/^\.\//, "", tagged)
+        |        prefix = base ") = "
+        |        if (index(tagged, prefix) != 1) next
+        |        hash = substr(tagged, length(prefix) + 1)
+        |      } else {
+        |        sep = match(${d}0, /[ \t]/)
+        |        if (!sep) next
+        |        hash = substr(${d}0, 1, sep - 1)
+        |        marked = sub(/^\\/, "", hash)
+        |        file = substr(${d}0, sep + 1)
+        |        sub(/^[ *]/, "", file)
+        |        sub(/^\.\//, "", file)
+        |        if (file != (marked ? escaped : name)) next
+        |      }
+        |      hash = tolower(hash)
+        |      if (length(hash) != 64 || hash !~ /^[0-9a-f]+${d}/ || (found && result != hash)) exit 2
+        |      found = 1; result = hash
+        |    }
+        |    END { if (found) print result }
+        |  ' < "${d}manifest"
+        |}
+        |
+        |iso_stamp() { stat -Lc '%d:%i:%s:%y:%z' "${d}iso"; }
+        |iso_stamp_matches() { [ -z "${d}stamp" ] || [ "${d}(iso_stamp)" = "${d}stamp" ]; }
+        |prepare_iso() {
+        |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  expectedHash=${d}SHA256; manifest=; stamp=
+        |  if [ -z "${d}expectedHash" ]; then
+        |    manifest=${d}(dirname "${d}iso")/SHA256SUMS
+        |    if [ -e "${d}manifest" ] || [ -L "${d}manifest" ]; then
+        |      [ -f "${d}manifest" ] && expectedHash=${d}(manifest_hash) || die "${checksumManifest}"
+        |    fi
+        |  fi
+        |  if [ "${d}DRY_RUN" = 1 ] || [ -z "${d}expectedHash" ]; then return; fi
+        |  need sha256sum coreutils
+        |  stamp=${d}(iso_stamp) || die "${checksumRead}"
+        |  echo "${checksumChecking}"
+        |  actualHash=${d}(sha256sum < "${d}iso") || die "${checksumRead}"
+        |  actualHash=${d}{actualHash%% *}
+        |  iso_stamp_matches || die "${checksumChanged}"
+        |  [ "${d}actualHash" = "${d}expectedHash" ] || die "${checksumMismatch}"
+        |  printf '✅ SHA-256\n'
         |}
         |
         |cmd_verify() {  # ${d}1 = ISO (D はつないだ後)
@@ -594,6 +726,10 @@ fun z2DiskScript(lang: String): String {
         |preview_iso() {
         |  plannedTarget=${d}(preview_selector "${d}2") || exit 1
         |  preview_copy "${d}1" "${d}plannedTarget"
+        |  if [ -n "${d}expectedHash" ]; then
+        |    if [ -n "${d}manifest" ]; then printf '  SHA-256 (%s) %s\n' "${d}manifest" "${d}expectedHash"
+        |    else printf '  --sha256 %s\n' "${d}expectedHash"; fi
+        |  fi
         |}
         |
         |cmd_backup() {
@@ -608,7 +744,7 @@ fun z2DiskScript(lang: String): String {
         |  backupTemp=${d}(mktemp "${d}{image%/*}/.z2disk.XXXXXXXX") || die "${backupFail}"
         |  attach "${d}2"
         |  backupSize=${d}(info size)
-        |  copy_progress "${d}D/disk" "${d}backupTemp" || die "${backupFail}"
+        |  copy_progress "${d}D/disk" "${d}backupTemp" "${d}backupSize" || die "${backupFail}"
         |  [ "${d}(fsize "${d}backupTemp")" -eq "${d}backupSize" ] || die "${backupFail}"
         |  if [ "${d}VERIFY" = 1 ]; then
         |    same_disk_data "${d}D/disk" "${d}backupTemp" "${d}backupSize" || die "${backupFail}"
@@ -652,7 +788,7 @@ fun z2DiskScript(lang: String): String {
         |    [ -n "${d}cloneBlock" ] && [ "${d}(info block)" = "${d}cloneBlock" ] || die "${cloneSize}"
         |  printf '  %s → %s\n' "${d}1" "${d}2"
         |  confirm "${cloneConfirm}"
-        |  copy_progress "${d}srcDisk" "${d}D/disk" || die "${writeFail}"
+        |  copy_progress "${d}srcDisk" "${d}D/disk" "${d}cloneSize" || die "${writeFail}"
         |  if [ "${d}VERIFY" = 1 ]; then
         |    same_disk_data "${d}srcDisk" "${d}D/disk" "${d}cloneSize" || die "${differ}"
         |    echo "✅ ${same}"
@@ -661,7 +797,7 @@ fun z2DiskScript(lang: String): String {
         |}
         |
         |cmd_write() {
-        |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  prepare_iso "${d}1"
         |  if [ "${d}DRY_RUN" = 1 ]; then preview_iso "${d}iso" "${d}2"; return; fi
         |  attach "${d}2"
         |  size=${d}(fsize "${d}iso"); dsize=${d}(info size); isz=${d}(gb "${d}size"); dsz=${d}(gb "${d}dsize"); base=${d}(basename "${d}iso")
@@ -671,8 +807,10 @@ fun z2DiskScript(lang: String): String {
         |  [ "${d}k" = plain ] && echo "⚠ ${notHybrid}"
         |  [ "${d}PERSIST" = 1 ] && persist_check "${d}iso"
         |  confirm "${writeConfirm}"
+        |  iso_stamp_matches || die "${checksumChanged}"
         |  start=${d}(date +%s)
-        |  copy_progress "${d}iso" "${d}D/disk" || die "${writeFail}"
+        |  copy_progress "${d}iso" "${d}D/disk" "${d}size" || die "${writeFail}"
+        |  iso_stamp_matches || die "${checksumChanged}"
         |  sec=${d}(( ${d}(date +%s) - start ))
         |  echo "${wrote}"
         |  if [ "${d}VERIFY" = 1 ]; then cmd_verify "${d}iso" || { notify "${verifyNotify}"; exit 1; }; fi
@@ -763,7 +901,9 @@ fun z2DiskScript(lang: String): String {
         |    c|7) gptType=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ;;  # Microsoft Basic Data
         |    *) gptType=0FC63DAF-8483-4772-8E79-3D69D8477DE4 ;;  # Linux filesystem
         |  esac
+        |  echo "${creatingTable}"
         |  mk_table "${d}mbrType" "${d}gptType" "${d}fsBlock"
+        |  echo "${creatingFs}"
         |  part=${d}D/p1
         |  case "${d}1" in
         |    fat32) mkfs.fat -F 32 -S "${d}fsBlock" ${d}{2:+-n "${d}(printf '%s' "${d}2" | tr 'a-z' 'A-Z' | cut -c1-11)"} "${d}part" ;;
@@ -811,7 +951,7 @@ fun z2DiskScript(lang: String): String {
         |
         |# Windows のインストール用 ISO: FAT32 にして中身を写す。4GB を超える install.wim は分ける (UEFI で起動する)
         |cmd_make() {
-        |  iso=${d}1; [ -f "${d}iso" ] || die "${noIso}"
+        |  prepare_iso "${d}1"
         |  if [ "${d}DRY_RUN" = 1 ]; then preview_iso "${d}iso" "${d}2"; return; fi
         |  need 7z 7zip
         |  need mcopy mtools
@@ -825,9 +965,12 @@ fun z2DiskScript(lang: String): String {
         |  [ "${d}free" -gt ${d}(( size + 536870912 )) ] || die "${noSpace}"
         |  label=${d}(7z l "${d}iso" 2>/dev/null | sed -n 's/^Comment = //p;s/^Volume Label = //p' | head -1)
         |  confirm "${makeConfirm}"
+        |  iso_stamp_matches || die "${checksumChanged}"
         |  rm -rf "${d}tmp/iso"; mkdir -p "${d}tmp/iso"
         |  echo "${unpacking}"
-        |  7z x -y -bd -o"${d}tmp/iso" "${d}iso" >/dev/null || { rm -rf "${d}tmp/iso"; die "${unpackFail}"; }
+        |  unpackProgress=-bd; [ ! -t 2 ] || unpackProgress=-bsp2
+        |  7z x -y "${d}unpackProgress" -o"${d}tmp/iso" "${d}iso" >/dev/null || { rm -rf "${d}tmp/iso"; die "${unpackFail}"; }
+        |  iso_stamp_matches || { rm -rf "${d}tmp/iso"; die "${checksumChanged}"; }
         |  for w in "${d}tmp"/iso/sources/install.wim "${d}tmp"/iso/sources/INSTALL.WIM; do
         |    [ -f "${d}w" ] || continue
         |    if [ "${d}(fsize "${d}w")" -ge 4294967295 ]; then
@@ -987,9 +1130,17 @@ fun z2DiskScript(lang: String): String {
         |    --yes|-y) YES=1 ;;
         |    --dry-run) case "${d}cmd" in write|make|format|backup|clone|erase) DRY_RUN=1 ;; *) die "${unknownOpt}" ;; esac ;;
         |    --no-verify) VERIFY=0 ;;
+        |    --sha256)
+        |      case "${d}cmd" in write|make) ;; *) die "${unknownOpt}" ;; esac
+        |      [ ${d}# -ge 2 ] && [ "${d}{#2}" = 64 ] || die "${checksumArgument}"
+        |      case "${d}2" in *[!0123456789abcdefABCDEF]*) die "${checksumArgument}" ;; esac
+        |      SHA256=${d}(printf '%s' "${d}2" | tr ABCDEF abcdef); shift ;;
         |    --persist) PERSIST=1 ;;
         |    --gpt) [ "${d}cmd" = format ] || die "${unknownOpt}"; GPT=1 ;;
-        |    --label) [ ${d}# -ge 2 ] && [ "${d}2" != --dry-run ] || die "${needLabel}"; LABEL=${d}2; shift ;;
+        |    --label)
+        |      [ ${d}# -ge 2 ] || die "${needLabel}"
+        |      case "${d}2" in --dry-run|--sha256) die "${needLabel}" ;; esac
+        |      LABEL=${d}2; shift ;;
         |    -*) die "${unknownOpt}" ;;
         |    *) na=${d}((na + 1)); case ${d}na in 1) a1=${d}1 ;; 2) a2=${d}1 ;; *) die "${tooMany}" ;; esac ;;
         |  esac
