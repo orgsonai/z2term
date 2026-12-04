@@ -608,6 +608,15 @@ z2-vm check                                        # whether this device can use
   ```
 
   The saved file is at most about the size of the VM's memory (unused memory takes less) and lives in the VM's folder. While a state is saved, z2-vm refuses changes to memory, CPUs and the ISO and refuses restoring snapshots, so the VM can still continue. A VM that uses a USB drive cannot be saved, because the drive may change while it is stopped. QEMU 8.2 or later is required.
+- **Shared folders (1.1.85)**. A Linux guest can read and write a phone folder (through 9p). List folders with `--share <folder>[:<share>][:ro]`; they apply at the next start. Without a share name the folder name is used, and `:ro` makes the share read-only inside.
+
+  ```sh
+  z2-vm set dev --share /sdcard/Download                         # share name Download
+  z2-vm set dev --share ~/work:src --share /sdcard/DCIM:photos:ro
+  z2-vm set dev --no-share                                       # stop sharing
+  ```
+
+  The guest does not mount them by itself. `z2-vm start` prints the commands to run in the Linux inside (for example `mkdir -p /mnt/src && mount -t 9p -o trans=virtio,version=9p2000.L src /mnt/src`). To mount every time, add `src /mnt/src 9p trans=virtio,version=9p2000.L 0 0` to the guest's `/etc/fstab`. File owners and permissions stay as they are on the phone. Windows guests have no 9p driver, so this does not work for them. Shares cannot change while a state is saved (`suspend`).
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

@@ -1,0 +1,3 @@
+1.1.85
+
+- Phone folders can be shared with Linux virtual machines (z2-vm set --share).

@@ -482,12 +482,12 @@ fun z2VmScript(lang: String): String {
         ja = "${d}NAME を保存したところから再開できませんでした (保存は残してあります)。最初から起動するなら z2-vm start ${d}NAME --fresh"
     )
     val stateMismatch = t("vm.stateMismatch",
-        en = "the memory, CPUs or ISO of ${d}NAME differ from when it was saved. Change them back, or start over with z2-vm start ${d}NAME --fresh",
-        ja = "${d}NAME のメモリ・CPU・ISO が保存したときと違います。元に戻すか、z2-vm start ${d}NAME --fresh で最初から起動してください"
+        en = "the memory, CPUs, ISO or shared folders of ${d}NAME differ from when it was saved. Change them back, or start over with z2-vm start ${d}NAME --fresh",
+        ja = "${d}NAME のメモリ・CPU・ISO・共有フォルダが保存したときと違います。元に戻すか、z2-vm start ${d}NAME --fresh で最初から起動してください"
     )
     val stateLocked = t("vm.stateLocked",
-        en = "${d}NAME has a saved state. Memory, CPUs, the ISO and snapshots cannot change until it continues (z2-vm start ${d}NAME) or the state is discarded (--fresh)",
-        ja = "${d}NAME は保存中です。続きから動かす (z2-vm start ${d}NAME) か保存を捨てる (--fresh) までは、メモリ・CPU・ISO・スナップショットを変えられません"
+        en = "${d}NAME has a saved state. Memory, CPUs, the ISO, shared folders and snapshots cannot change until it continues (z2-vm start ${d}NAME) or the state is discarded (--fresh)",
+        ja = "${d}NAME は保存中です。続きから動かす (z2-vm start ${d}NAME) か保存を捨てる (--fresh) までは、メモリ・CPU・ISO・共有フォルダ・スナップショットを変えられません"
     )
     val freshConfirm = t("vm.freshConfirm",
         en = "This discards the saved state of ${d}NAME and starts it over. Type yes to continue: ",
@@ -513,7 +513,35 @@ fun z2VmScript(lang: String): String {
         en = "Saving ${d}NAME and stopping it.",
         ja = "${d}NAME を保存して止めます。"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp).lines().joinToString("\n") { "# $it" }
+    val shareHelp = t("vm.shareHelp",
+        en = "z2-vm set NAME --share FOLDER[:SHARE][:ro] ... | --no-share   share a phone folder with the VM (9p; Linux guests). SHARE defaults to the folder name, :ro makes it read-only. Applies at the next start",
+        ja = "z2-vm set <名前> --share <フォルダ>[:<共有名>][:ro] ... | --no-share   スマホのフォルダを仮想マシンと共有する (9p・中が Linux のとき)。共有名を省くとフォルダ名、:ro で読むだけ。次の起動から"
+    )
+    val shareBad = t("vm.shareBad",
+        en = "invalid share: ${d}1 (for example /sdcard/Download, ~/work:src or /sdcard/DCIM:photos:ro)",
+        ja = "共有の指定が違います: ${d}1 (例: /sdcard/Download・~/work:src・/sdcard/DCIM:photos:ro)"
+    )
+    val shareNoDir = t("vm.shareNoDir",
+        en = "no such folder: ${d}sharePath",
+        ja = "フォルダがありません: ${d}sharePath"
+    )
+    val shareDuplicate = t("vm.shareDuplicate",
+        en = "the share name ${d}shareTag is used twice",
+        ja = "共有名 ${d}shareTag が 2 回あります"
+    )
+    val shareMissing = t("vm.shareMissing",
+        en = "the shared folder is gone: ${d}sharePath (z2-vm set ${d}NAME --no-share removes the shares)",
+        ja = "共有フォルダがありません: ${d}sharePath (z2-vm set ${d}NAME --no-share で共有を外せます)"
+    )
+    val shareHint = t("vm.shareHint",
+        en = "Shared folders: run these in the Linux inside to mount them",
+        ja = "共有フォルダ: 中の Linux で次を打つとマウントできます"
+    )
+    val shareWord = t("vm.shareWord",
+        en = "shares",
+        ja = "共有"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp + "\n" + shareHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -539,7 +567,7 @@ fun z2VmScript(lang: String): String {
         |  [ /proc/self/fd/9 -ef "${d}d/.lock" ] || die "${busy}"
         |}
         |load() {
-        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; . "${d}d/vm.conf" || exit 1
+        |  vm_dir "${d}1"; NAME=${d}1; ARCH=; MEM=; CPUS=; ISO=; DISK=; FIRMWARE=; USB=; FORWARDS=; WATCH=; SHARES=; . "${d}d/vm.conf" || exit 1
         |}
         |# UNIX ソケットのパスが 108 バイトに収まるよう、短い /tmp に置く
         |runtime_paths() {
@@ -605,7 +633,8 @@ fun z2VmScript(lang: String): String {
         |    conf_setting FIRMWARE "${d}FIRMWARE" &&
         |    conf_setting USB "${d}USB" &&
         |    conf_setting FORWARDS "${d}FORWARDS" &&
-        |    conf_setting WATCH "${d}WATCH"
+        |    conf_setting WATCH "${d}WATCH" &&
+        |    conf_setting SHARES "${d}SHARES"
         |  } > "${d}conf" && mv -f "${d}conf" "${d}d/vm.conf"; then return 0; fi
         |  rm -f "${d}conf"
         |  return 1
@@ -756,10 +785,10 @@ fun z2VmScript(lang: String): String {
         |cmd_set() {
         |  lock_vm "${d}1"; load "${d}1"; shift
         |  [ ${d}# -gt 0 ] || die "${usage}"
-        |  update_forwards=0; forwards=; update_watch=0; watches=
+        |  update_forwards=0; forwards=; update_watch=0; watches=; update_shares=0; shares=
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
-        |      --mem|--cpus|--iso|--forward|--watch) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |      --mem|--cpus|--iso|--forward|--watch|--share) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
         |      --mem) state_locked; MEM=${d}2; to_mb "${d}MEM" >/dev/null || die "${memBad}"; shift 2 ;;
@@ -770,11 +799,14 @@ fun z2VmScript(lang: String): String {
         |      --clear-forwards) update_forwards=1; shift ;;
         |      --watch) add_watch "${d}2"; update_watch=1; shift 2 ;;
         |      --no-watch) update_watch=1; shift ;;
+        |      --share) state_locked; add_share "${d}2"; update_shares=1; shift 2 ;;
+        |      --no-share) state_locked; update_shares=1; shift ;;
         |      *) die "${unknownOpt}" ;;
         |    esac
         |  done
         |  [ "${d}update_forwards" = 0 ] || FORWARDS=${d}forwards
         |  [ "${d}update_watch" = 0 ] || WATCH=${d}watches
+        |  [ "${d}update_shares" = 0 ] || SHARES=${d}shares
         |  write_config || exit 1
         |  echo "${settingsSaved}"
         |}
@@ -887,11 +919,11 @@ fun z2VmScript(lang: String): String {
         |      fi
         |      rm -f "${d}d/state.bin" "${d}d/state.conf"
         |    else
-        |      S_MEM=; S_CPUS=; S_ISO=; S_USEISO=1
+        |      S_MEM=; S_CPUS=; S_ISO=; S_USEISO=1; S_SHARES=
         |      . "${d}d/state.conf" 2>/dev/null
         |      [ "${d}isoGiven" = 0 ] || [ "${d}useiso" = "${d}S_USEISO" ] || die "${stateMismatch}"
         |      useiso=${d}S_USEISO
-        |      if [ "${d}S_MEM" != "${d}MEM" ] || [ "${d}S_CPUS" != "${d}CPUS" ]; then die "${stateMismatch}"; fi
+        |      if [ "${d}S_MEM" != "${d}MEM" ] || [ "${d}S_CPUS" != "${d}CPUS" ] || [ "${d}S_SHARES" != "${d}SHARES" ]; then die "${stateMismatch}"; fi
         |      if [ "${d}useiso" = 1 ] && [ "${d}S_ISO" != "${d}ISO" ]; then die "${stateMismatch}"; fi
         |      restore=1
         |    fi
@@ -948,6 +980,19 @@ fun z2VmScript(lang: String): String {
         |    qemu_escape "${d}ISO"
         |    set -- "${d}@" -drive "if=none,id=cd,media=cdrom,readonly=on,file=${d}escaped" -device scsi-cd,bus=scsi.0,drive=cd,bootindex=1
         |  fi
+        |  # 共有フォルダ (9p)。security_model=none: 持ち主・権限はスマホ側のまま (/sdcard は拡張属性を持てない)
+        |  shareN=0
+        |  while IFS= read -r line; do
+        |    [ -n "${d}line" ] || continue
+        |    shareTag=${d}{line%%:*}; rest=${d}{line#*:}; shareMode=${d}{rest%%:*}; sharePath=${d}{rest#*:}
+        |    [ -d "${d}sharePath" ] || die "${shareMissing}"
+        |    qemu_escape "${d}sharePath"
+        |    ro=; [ "${d}shareMode" != ro ] || ro=,readonly=on
+        |    set -- "${d}@" -fsdev "local,id=fs${d}shareN,path=${d}escaped,security_model=none${d}ro" -device "virtio-9p-pci,fsdev=fs${d}shareN,mount_tag=${d}shareTag"
+        |    shareN=${d}((shareN + 1))
+        |  done <<EOF_SHARES
+        |${d}SHARES
+        |EOF_SHARES
         |  # USB メモリは x86_64 では SATA、aarch64 (virt に SATA が無い) では USB のディスクとして見せる。起動の順は ISO の後
         |  if [ -n "${d}USB" ]; then
         |    usb_attach
@@ -995,10 +1040,43 @@ fun z2VmScript(lang: String): String {
         |  echo "${started}: ${d}how"
         |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
         |  echo "${blackNote}"
+        |  if [ -n "${d}SHARES" ]; then
+        |    echo "${shareHint}"
+        |    printf '%s\n' "${d}SHARES" | while IFS= read -r line; do
+        |      [ -n "${d}line" ] || continue
+        |      printf '  mkdir -p /mnt/%s && mount -t 9p -o trans=virtio,version=9p2000.L %s /mnt/%s\n' "${d}{line%%:*}" "${d}{line%%:*}" "${d}{line%%:*}"
+        |    done
+        |  fi
         |  [ ${d}screen = 1 ] && open_screen
         |  exit 0
         |}
         |
+        |# 共有フォルダ: SHARES は 1 行に 1 つ「共有名:rw|ro:フォルダ」(フォルダを最後に置くので : や空白を含めてよい)
+        |SHARE_NL='
+        |'
+        |add_share() {
+        |  shareArg=${d}1; shareMode=rw; shareTag=
+        |  case "${d}shareArg" in *"${d}SHARE_NL"*|'') die "${shareBad}" ;; esac
+        |  case "${d}shareArg" in *:ro) shareMode=ro; shareArg=${d}{shareArg%:ro} ;; esac
+        |  sharePath=${d}shareArg
+        |  # 最後の : の後ろが共有名の形で、前がフォルダなら共有名とみなす (フォルダ名に : があっても読める)
+        |  case "${d}shareArg" in
+        |    *:*) last=${d}{shareArg##*:}; front=${d}{shareArg%:*}
+        |         case "${d}last" in ''|*[!A-Za-z0-9_-]*) ;; *) if [ -d "${d}front" ]; then shareTag=${d}last; sharePath=${d}front; fi ;; esac ;;
+        |  esac
+        |  [ -d "${d}sharePath" ] || die "${shareNoDir}"
+        |  sharePath=${d}(cd "${d}sharePath" && pwd -P) || die "${shareNoDir}"
+        |  if [ -z "${d}shareTag" ]; then
+        |    shareTag=${d}(printf '%s' "${d}{sharePath##*/}" | tr -c 'A-Za-z0-9_-' '_' | cut -c1-31)
+        |    [ -n "${d}shareTag" ] || shareTag=share
+        |  fi
+        |  [ ${d}{#shareTag} -le 31 ] || die "${shareBad}"
+        |  case "${d}SHARE_NL${d}shares${d}SHARE_NL" in *"${d}SHARE_NL${d}shareTag:"*) die "${shareDuplicate}" ;; esac
+        |  shares=${d}{shares:+"${d}shares${d}SHARE_NL"}${d}shareTag:${d}shareMode:${d}sharePath
+        |}
+        |share_tags() {  # 一覧の表示用に共有名だけ並べる
+        |  printf '%s\n' "${d}SHARES" | while IFS= read -r line; do [ -z "${d}line" ] || printf '%s ' "${d}{line%%:*}"; done
+        |}
         |# 見張り: temp:<℃>:<動作> / battery:<%>:<動作>。動作は notify・pause・stop
         |add_watch() {
         |  case "${d}1" in temp:*:*|battery:*:*|mem:*:*) ;; *) die "${watchBad}" ;; esac
@@ -1120,7 +1198,8 @@ fun z2VmScript(lang: String): String {
         |  runIso=${d}(cat "${d}d/run.iso" 2>/dev/null) || runIso=1
         |  if ! {
         |    conf_setting S_MEM "${d}MEM" && conf_setting S_CPUS "${d}CPUS" &&
-        |    conf_setting S_ISO "${d}ISO" && conf_setting S_USEISO "${d}runIso"
+        |    conf_setting S_ISO "${d}ISO" && conf_setting S_USEISO "${d}runIso" &&
+        |    conf_setting S_SHARES "${d}SHARES"
         |  } > "${d}d/state.conf" || ! mv -f "${d}d/state.tmp" "${d}d/state.bin"; then
         |    rm -f "${d}d/state.tmp" "${d}d/state.conf"
         |    [ -f "${d}d/paused" ] || monitor cont
@@ -1336,12 +1415,13 @@ fun z2VmScript(lang: String): String {
         |  for c in "${d}VMS"/*/vm.conf; do
         |    [ -f "${d}c" ] || continue; found=1
         |    d=${d}{c%/vm.conf}; n=${d}{d##*/}
-        |    ARCH=; MEM=; CPUS=; WATCH=; . "${d}c"
+        |    ARCH=; MEM=; CPUS=; WATCH=; SHARES=; . "${d}c"
         |    if ! running; then
         |      if [ -f "${d}d/state.bin" ]; then st="${stSaved}"; else st="${stStop}"; fi
         |    elif [ -f "${d}d/paused" ]; then st="${stPaused} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"
         |    else st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; fi
         |    [ -z "${d}WATCH" ] || st="${d}st  ${watchWord}: ${d}WATCH"
+        |    [ -z "${d}SHARES" ] || st="${d}st  ${shareWord}: ${d}(share_tags)"
         |    printf '%-16s %-8s %s %-5s CPU %-2s %s\n' "${d}n" "${d}ARCH" "${memory}" "${d}MEM" "${d}CPUS" "${d}st"
         |  done
         |  [ ${d}found = 1 ] || echo "${none}"
