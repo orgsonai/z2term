@@ -575,6 +575,18 @@ z2-vm check                                        # whether this device can use
 - Files live in `~/vms/<name>/`, with the settings in `vm.conf` (edits take effect at the next start). For PC systems use `--arch x86_64` (it is guessed from the ISO name).
 - **Change settings and forward ports** (1.1.46). Run `z2-vm set alpine --mem 2G --cpus 2 --iso ~/installer.iso` to apply these settings at the next start. Use `z2-vm set alpine --no-iso` to eject the ISO. For example, `z2-vm set alpine --forward 2222:22 --forward udp:5353:53` forwards TCP on the phone’s `127.0.0.1:2222` to guest port 22 and UDP on `127.0.0.1:5353` to guest port 53. Each invocation with `--forward` replaces the stored forwarding rules. Use `--clear-forwards` to remove them all.
 - **Delete a virtual machine (1.1.80)**. Use `z2-vm delete <name>` for a stopped VM. It removes the internal disk, snapshots, settings, and logs in the folder shown. Type the VM name to confirm, or pass `--yes` to skip the prompt. If the VM still holds a USB drive, run `z2-vm stop <name>` to release it first. ISO files in other folders stay in place.
+- **Copies and templates (1.1.82)**. `z2-vm clone <name> <new-name>` copies a stopped virtual machine as a whole, including its disk, snapshots and UEFI settings. Port forwarding and the USB drive setting are not copied, so the two do not clash when they run at the same time; set them with `z2-vm set` if needed.
+
+  To run the same OS several times, use a template. `z2-vm template create <name> <template>` copies a VM's disk and freezes it, and `z2-vm new <new-name> --from <template>` makes a VM from it. The new VM's disk only holds the changes from the template, so it stays small. The original VM stays usable.
+
+  ```sh
+  z2-vm template create arch base      # copy arch's disk into the template base
+  z2-vm new dev1 --from base --mem 2G  # type, CPUs and ISO come from the template unless given
+  z2-vm template list                  # templates and their sizes
+  z2-vm template delete base           # refused while VMs made from it remain
+  ```
+
+  Templates live in `~/vms/.templates/`. VMs made from a template read its disk, so do not move or delete a template folder by hand. Making a template compacts unused space, so it is often smaller than the original disk (the original's snapshots are not copied).
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

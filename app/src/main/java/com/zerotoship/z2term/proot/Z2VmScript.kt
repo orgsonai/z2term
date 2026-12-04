@@ -234,8 +234,8 @@ fun z2VmScript(lang: String): String {
         ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
     )
     val usage = t("vm.usage",
-        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|console|screen|check (z2-vm --help)",
-        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|console|screen|check (z2-vm --help)"
+        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|console|screen|check (z2-vm --help)",
+        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|console|screen|check (z2-vm --help)"
     )
     val unknownCmd = t("vm.unknownCmd",
         en = "unknown command: ${d}cmd (z2-vm --help)",
@@ -321,7 +321,77 @@ fun z2VmScript(lang: String): String {
         en = "Deleted ${d}NAME",
         ja = "${d}NAME を削除しました"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp).lines().joinToString("\n") { "# $it" }
+    val stopFirst = t("vm.stopFirst",
+        en = "stop ${d}NAME first (z2-vm stop ${d}NAME)",
+        ja = "先に ${d}NAME を止めてください (z2-vm stop ${d}NAME)"
+    )
+    val cloneCopying = t("vm.cloneCopying",
+        en = "Copying the disk (a large disk takes a while)...",
+        ja = "ディスクを写しています (大きいと時間がかかります)…"
+    )
+    val cloned = t("vm.cloned",
+        en = "Created ${d}new as a copy of ${d}NAME",
+        ja = "${d}NAME を複製して ${d}new を作りました"
+    )
+    val noForwardsNote = t("vm.noForwardsNote",
+        en = "Port forwarding was not copied. Set it with z2-vm set ${d}new --forward HOST:GUEST",
+        ja = "ポート転送は引き継いでいません。z2-vm set ${d}new --forward 端末ポート:ゲストポート で設定してください"
+    )
+    val noUsbNote = t("vm.noUsbNote",
+        en = "The USB drive setting (--target-usb) was not copied",
+        ja = "USB メモリの指定 (--target-usb) は引き継いでいません"
+    )
+    val templateHelp = t("vm.templateHelp",
+        en = "z2-vm clone NAME NEW          copy a stopped VM as a whole (port forwarding and the USB drive are not copied)
+z2-vm template create NAME TEMPLATE | list | delete TEMPLATE [--yes]
+z2-vm new NEW --from TEMPLATE [--mem SIZE] [--cpus N] [--iso ISO]   make a VM whose disk keeps only the changes from the template
+A template is a frozen copy of a VM's disk, kept in ~/vms/.templates/. The original VM stays usable.",
+        ja = "z2-vm clone <名前> <新しい名前>   止めた仮想マシンを丸ごと複製する (ポート転送と USB メモリの指定は引き継がない)
+z2-vm template create <名前> <ひな形名> | list | delete <ひな形名> [--yes]
+z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数] [--iso ISO]   ひな形との差分だけのディスクで作る
+ひな形は仮想マシンのディスクを写して固定したもので、~/vms/.templates/ に置かれます。元の仮想マシンはそのまま使えます。"
+    )
+    val templateNoDisk = t("vm.templateNoDisk",
+        en = "${d}NAME has no internal disk, so it cannot become a template",
+        ja = "${d}NAME には内蔵ディスクが無いので、ひな形にできません"
+    )
+    val templateExists = t("vm.templateExists",
+        en = "a template named ${d}tname already exists",
+        ja = "ひな形 ${d}tname はもうあります"
+    )
+    val noTemplate = t("vm.noTemplate",
+        en = "no template named ${d}1 (z2-vm template list)",
+        ja = "ひな形 ${d}1 はありません (z2-vm template list)"
+    )
+    val templateCopying = t("vm.templateCopying",
+        en = "Copying the disk into the template...",
+        ja = "ディスクをひな形に写しています…"
+    )
+    val templateDone = t("vm.templateDone",
+        en = "Created template ${d}tname. Make VMs from it with z2-vm new NAME --from ${d}tname",
+        ja = "ひな形 ${d}tname を作りました。z2-vm new <名前> --from ${d}tname で仮想マシンを作れます"
+    )
+    val templateInUse = t("vm.templateInUse",
+        en = "VMs made from template ${d}tname still exist: ${d}users. Delete them first",
+        ja = "ひな形 ${d}tname から作った仮想マシンがあります: ${d}users。先にそれらを削除してください"
+    )
+    val templateDeleteConfirm = t("vm.templateDeleteConfirm",
+        en = "This permanently deletes template ${d}tname and the files in this folder:",
+        ja = "ひな形 ${d}tname と、次のフォルダ内のファイルを完全に削除します:"
+    )
+    val templateDeleted = t("vm.templateDeleted",
+        en = "Deleted template ${d}tname",
+        ja = "ひな形 ${d}tname を削除しました"
+    )
+    val noTemplates = t("vm.noTemplates",
+        en = "no templates",
+        ja = "ひな形はありません"
+    )
+    val fromConflict = t("vm.fromConflict",
+        en = "--from cannot be combined with --disk, --arch, --bios or --target-usb",
+        ja = "--from と --disk・--arch・--bios・--target-usb は一緒に使えません"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -354,6 +424,20 @@ fun z2VmScript(lang: String): String {
         |  run=/tmp/z2vm.${d}(id -u); mkdir -p "${d}run" && chmod 700 "${d}run" || exit 1
         |  mon=${d}run/${d}NAME.mon; ser=${d}run/${d}NAME.ser
         |}
+        |# ひな形は ~/vms/.templates/<名前>/ (disk.qcow2・uefi-vars.fd・template.conf)。仮想マシンの名前は . で始まれないので重ならない
+        |TPL=${d}VMS/.templates
+        |tpl_dir() { valid_name "${d}1"; t=${d}TPL/${d}1; [ -f "${d}t/template.conf" ] || die "${noTemplate}"; }
+        |lock_tpl() {  # ひな形のロックは fd 8 (仮想マシンは 9)
+        |  tpl_dir "${d}1"
+        |  need flock
+        |  exec 8>>"${d}t/.lock"
+        |  flock -n 8 || die "${busy}"
+        |  [ /proc/self/fd/8 -ef "${d}t/.lock" ] || die "${busy}"
+        |}
+        |# 作りかけ (複製・ひな形) のフォルダ。失敗や Ctrl+C で終わったら消す
+        |partial=
+        |trap '[ -z "${d}partial" ] || rm -rf -- "${d}partial"' EXIT
+        |trap 'exit 130' INT TERM HUP
         |running() {
         |  pid=${d}(cat "${d}d/qemu.pid" 2>/dev/null) || return 1
         |  case "${d}pid" in ''|*[!0-9]*) return 1 ;; esac
@@ -476,22 +560,35 @@ fun z2VmScript(lang: String): String {
         |  name=${d}1; shift; valid_name "${d}name"
         |  d=${d}VMS/${d}name; [ -e "${d}d" ] && die "${exists}"
         |  ISO=; DISK=32G; MEM=1G; CPUS=4; ARCH=; FIRMWARE=uefi; USB=; FORWARDS=; diskset=0
+        |  FROM=; isoset=0; memset=0; cpusset=0; archset=0; biosset=0
         |  while [ ${d}# -gt 0 ]; do
         |    case "${d}1" in
-        |      --iso|--disk|--mem|--cpus|--arch) [ ${d}# -ge 2 ] || die "${usage}" ;;
+        |      --iso|--disk|--mem|--cpus|--arch|--from) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
-        |      --iso) ISO=${d}2; shift 2 ;;
+        |      --iso) ISO=${d}2; isoset=1; shift 2 ;;
         |      --disk) DISK=${d}2; diskset=1; shift 2 ;;
-        |      --mem) MEM=${d}2; shift 2 ;;
-        |      --cpus) CPUS=${d}2; shift 2 ;;
-        |      --arch) ARCH=${d}2; shift 2 ;;
-        |      --bios) FIRMWARE=bios; shift ;;
+        |      --mem) MEM=${d}2; memset=1; shift 2 ;;
+        |      --cpus) CPUS=${d}2; cpusset=1; shift 2 ;;
+        |      --arch) ARCH=${d}2; archset=1; shift 2 ;;
+        |      --from) FROM=${d}2; shift 2 ;;
+        |      --bios) FIRMWARE=bios; biosset=1; shift ;;
         |      --target-usb) USB=auto; shift
         |        case "${d}{1:-}" in [0-9]*|/dev/bus/usb/*) USB=${d}1; shift ;; esac ;;
         |      *) die "${unknownOpt}" ;;
         |    esac
         |  done
+        |  # ひな形から: 種類・ファームウェア・ディスクはひな形のもの。メモリ・CPU・ISO は指定があればそれを使う
+        |  if [ -n "${d}FROM" ]; then
+        |    [ "${d}diskset" = 0 ] && [ -z "${d}USB" ] && [ "${d}archset" = 0 ] && [ "${d}biosset" = 0 ] || die "${fromConflict}"
+        |    lock_tpl "${d}FROM"
+        |    uMEM=${d}MEM; uCPUS=${d}CPUS; uISO=${d}ISO
+        |    . "${d}t/template.conf" || exit 1
+        |    [ "${d}memset" = 0 ] || MEM=${d}uMEM
+        |    [ "${d}cpusset" = 0 ] || CPUS=${d}uCPUS
+        |    if [ "${d}isoset" = 1 ]; then ISO=${d}uISO; elif [ -n "${d}ISO" ] && [ ! -f "${d}ISO" ]; then ISO=; fi
+        |    DISK=from:${d}FROM
+        |  fi
         |  isoname=
         |  if [ -n "${d}ISO" ]; then
         |    resolve_iso
@@ -514,13 +611,19 @@ fun z2VmScript(lang: String): String {
         |  need qemu-img
         |  mkdir -p "${d}VMS" || exit 1
         |  mkdir "${d}d" || exit 1
-        |  if [ "${d}DISK" != none ]; then
+        |  if [ -n "${d}FROM" ]; then
+        |    # ひな形を元にした差分だけのディスク。ひな形のディスクは読むだけで、書き込みはこちらに入る
+        |    qemu-img create -q -f qcow2 -b "${d}t/disk.qcow2" -F qcow2 -- "${d}d/disk.qcow2" || { rm -rf "${d}d"; die "${diskFail}"; }
+        |  elif [ "${d}DISK" != none ]; then
         |    qemu-img create -q -f qcow2 -- "${d}d/disk.qcow2" "${d}DISK" || { rm -rf "${d}d"; die "${diskFail}"; }
         |  fi
         |  if [ "${d}FIRMWARE" = uefi ]; then
         |    fw_paths
         |    [ -n "${d}CODE" ] && [ -n "${d}VARS" ] || { rm -rf "${d}d"; die "${noUefi}"; }
-        |    cp "${d}VARS" "${d}d/uefi-vars.fd" || { rm -rf "${d}d"; exit 1; }
+        |    # ひな形の UEFI の変数 (入れた OS の起動の登録) があれば引き継ぐ
+        |    varsFrom=${d}VARS
+        |    [ -z "${d}FROM" ] || [ ! -f "${d}t/uefi-vars.fd" ] || varsFrom=${d}t/uefi-vars.fd
+        |    cp "${d}varsFrom" "${d}d/uefi-vars.fd" || { rm -rf "${d}d"; exit 1; }
         |  fi
         |  write_config || { rm -rf "${d}d"; exit 1; }
         |  echo "${created}: ${d}d  (${d}ARCH, ${memory} ${d}MEM, CPU ${d}CPUS, ${disk} ${d}DISK${d}{isoname:+, ISO ${d}isoname})"
@@ -775,6 +878,112 @@ fun z2VmScript(lang: String): String {
         |  echo "${deleted}"
         |}
         |
+        |# 止めた仮想マシンを丸ごと複製する。ディスクはそのまま写す (内部のスナップショットとひな形の参照も残る)。
+        |# ポート転送と USB メモリの指定は引き継がない (同時に動かすとぶつかる)
+        |cmd_clone() {
+        |  [ ${d}# -eq 2 ] || die "${usage}"
+        |  new=${d}2; valid_name "${d}new"
+        |  lock_vm "${d}1"; load "${d}1"
+        |  running && die "${stopFirst}"
+        |  nd=${d}VMS/${d}new
+        |  if [ -e "${d}nd" ]; then name=${d}new; d=${d}nd; die "${exists}"; fi
+        |  mkdir "${d}nd" || exit 1
+        |  partial=${d}nd
+        |  if [ -f "${d}d/disk.qcow2" ]; then
+        |    echo "${cloneCopying}"
+        |    cp -- "${d}d/disk.qcow2" "${d}nd/disk.qcow2" || die "${diskFail}"
+        |  fi
+        |  if [ -f "${d}d/uefi-vars.fd" ]; then cp -- "${d}d/uefi-vars.fd" "${d}nd/uefi-vars.fd" || exit 1; fi
+        |  hadForwards=${d}FORWARDS; hadUsb=${d}USB
+        |  FORWARDS=; USB=
+        |  srcDir=${d}d; d=${d}nd
+        |  write_config || exit 1
+        |  partial=
+        |  echo "${cloned}"
+        |  [ -z "${d}hadForwards" ] || echo "${noForwardsNote}"
+        |  [ -z "${d}hadUsb" ] || echo "${noUsbNote}"
+        |}
+        |
+        |# ひな形を使っている仮想マシンの名前を並べる (ディスクの参照先がひな形のディスクと同じもの)
+        |template_users() {
+        |  for c in "${d}VMS"/*/vm.conf; do
+        |    [ -f "${d}c" ] || continue
+        |    vd=${d}{c%/vm.conf}
+        |    [ -f "${d}vd/disk.qcow2" ] || continue
+        |    backing=${d}(qemu-img info -U --output=json -- "${d}vd/disk.qcow2" 2>/dev/null |
+        |      sed -n 's/^ *"backing-filename": "\(.*\)",\{0,1\}${d}/\1/p' | head -n 1)
+        |    if [ -n "${d}backing" ] && [ "${d}backing" -ef "${d}1" ]; then printf '%s ' "${d}{vd##*/}"; fi
+        |  done
+        |}
+        |template_create() {
+        |  tname=${d}2; valid_name "${d}tname"
+        |  lock_vm "${d}1"; load "${d}1"
+        |  running && die "${stopFirst}"
+        |  [ -f "${d}d/disk.qcow2" ] || die "${templateNoDisk}"
+        |  need qemu-img
+        |  mkdir -p "${d}TPL" || exit 1
+        |  t=${d}TPL/${d}tname
+        |  if ! mkdir "${d}t" 2>/dev/null; then [ -e "${d}t" ] && die "${templateExists}"; exit 1; fi
+        |  partial=${d}t
+        |  echo "${templateCopying}"
+        |  # convert で写すと、ひな形は参照の無い 1 つのディスクになり、使っていない所も詰まる (内部のスナップショットは写らない)
+        |  progress=; [ ! -t 1 ] || progress=-p
+        |  qemu-img convert ${d}progress -O qcow2 -- "${d}d/disk.qcow2" "${d}t/disk.qcow2" || die "${diskFail}"
+        |  chmod a-w "${d}t/disk.qcow2" 2>/dev/null
+        |  if [ -f "${d}d/uefi-vars.fd" ]; then cp -- "${d}d/uefi-vars.fd" "${d}t/uefi-vars.fd" || exit 1; fi
+        |  # template.conf を最後に置く (これがあるものだけをひな形として扱う)
+        |  conf=${d}(mktemp "${d}t/.template.conf.XXXXXX") || exit 1
+        |  {
+        |    printf '%s\n' "${confHeader}" &&
+        |    conf_setting ARCH "${d}ARCH" &&
+        |    conf_setting MEM "${d}MEM" &&
+        |    conf_setting CPUS "${d}CPUS" &&
+        |    conf_setting ISO "${d}ISO" &&
+        |    conf_setting FIRMWARE "${d}FIRMWARE"
+        |  } > "${d}conf" && mv -f "${d}conf" "${d}t/template.conf" || exit 1
+        |  partial=
+        |  echo "${templateDone}"
+        |}
+        |template_list() {
+        |  found=0
+        |  for c in "${d}TPL"/*/template.conf; do
+        |    [ -f "${d}c" ] || continue; found=1
+        |    t=${d}{c%/template.conf}; n=${d}{t##*/}
+        |    ARCH=; MEM=; CPUS=; . "${d}c"
+        |    size=${d}(du -h "${d}t/disk.qcow2" 2>/dev/null | cut -f1)
+        |    printf '%-16s %-8s %s %-5s CPU %-2s %s\n' "${d}n" "${d}ARCH" "${memory}" "${d}MEM" "${d}CPUS" "${d}size"
+        |  done
+        |  [ ${d}found = 1 ] || echo "${noTemplates}"
+        |}
+        |template_delete() {
+        |  tname=${d}1; tyes=${d}{2:-}
+        |  case "${d}tyes" in ''|--yes) ;; *) die "${unknownOpt}" ;; esac
+        |  lock_tpl "${d}tname"
+        |  need qemu-img
+        |  users=${d}(template_users "${d}t/disk.qcow2")
+        |  users=${d}{users% }
+        |  [ -z "${d}users" ] || die "${templateInUse}"
+        |  echo "${templateDeleteConfirm}"
+        |  printf '  %s\n' "${d}t"
+        |  if [ "${d}tyes" != --yes ]; then
+        |    [ -t 0 ] || die "${deleteNoTerminal}"
+        |    NAME=${d}tname
+        |    printf '%s ' "${deletePrompt}"
+        |    IFS= read -r confirmation && [ "${d}confirmation" = "${d}tname" ] || die "${deleteCancelled}"
+        |  fi
+        |  # 先に印を消して、ほかの操作からひな形として見えないようにする
+        |  rm -f "${d}t/template.conf" && rm -rf -- "${d}t" || { d=${d}t; die "${deleteFailed}"; }
+        |  echo "${templateDeleted}"
+        |}
+        |cmd_template() {
+        |  case "${d}1" in
+        |    list) [ ${d}# -eq 1 ] || die "${usage}"; template_list ;;
+        |    create) [ ${d}# -eq 3 ] || die "${usage}"; template_create "${d}2" "${d}3" ;;
+        |    delete) [ ${d}# -ge 2 ] && [ ${d}# -le 3 ] || die "${usage}"; template_delete "${d}2" "${d}3" ;;
+        |    *) die "${usage}" ;;
+        |  esac
+        |}
+        |
         |cmd_list() {
         |  found=0
         |  for c in "${d}VMS"/*/vm.conf; do
@@ -804,6 +1013,8 @@ fun z2VmScript(lang: String): String {
         |  start)   [ -n "${d}1" ] || die "${usage}"; cmd_start "${d}@" ;;
         |  stop)    [ -n "${d}1" ] || die "${usage}"; cmd_stop "${d}@" ;;
         |  delete)  [ -n "${d}1" ] || die "${usage}"; cmd_delete "${d}@" ;;
+        |  clone)   cmd_clone "${d}@" ;;
+        |  template) [ ${d}# -ge 1 ] || die "${usage}"; cmd_template "${d}@" ;;
         |  list)    cmd_list ;;
         |  console) [ -n "${d}1" ] || die "${usage}"; cmd_console "${d}1" ;;
         |  screen)  [ -n "${d}1" ] || die "${usage}"; load "${d}1"; running || die "${notRunning}"; open_screen ;;

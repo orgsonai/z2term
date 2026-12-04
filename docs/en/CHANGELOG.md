@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.82 (versionCode 1120)** `z2-vm clone` copies a stopped virtual machine as a whole (port forwarding and the USB drive setting are not copied). `z2-vm template create` copies a VM's disk into a template, and `z2-vm new <name> --from <template>` makes a VM whose small disk holds only the changes from the template. A template cannot be deleted while VMs made from it remain.
+
 **1.1.81 (versionCode 1119)** If Android has a USB drive mounted, z2-disk now asks before taking it (`--yes` skips the question). z2-disk operations wait only for operations on the same USB drive (or image); operations on different USB drives run side by side. `z2-disk mount` waits up to 60 seconds for the mount and cleans up if it does not finish. For USB drives with only formats Android cannot open, such as ext4, z2-disk no longer waits for Android to mount them after disconnecting.
 
 **1.1.80 (versionCode 1118)** Use `z2-vm delete` to remove a stopped virtual machine and its data. It shows the target folder and asks you to confirm by typing the VM name.
