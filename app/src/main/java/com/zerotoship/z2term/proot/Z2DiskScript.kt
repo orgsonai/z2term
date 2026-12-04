@@ -364,17 +364,25 @@ fun z2DiskScript(lang: String): String {
         en = "${d}n disconnected from z2-disk",
         ja = "${d}n を z2-disk から外しました"
     )
-    val diskBusy = t("disk.diskBusy",
-        en = "another z2-disk operation is running. Try again when it finishes",
-        ja = "別の z2-disk の操作が進行中です。終わってから再実行してください"
+    val diskInUse = t("disk.diskInUse",
+        en = "another z2-disk operation is using this disk. Try again when it finishes",
+        ja = "このディスクは別の z2-disk の操作が使っています。終わってから再実行してください"
     )
     val vmDiskBusy = t("disk.vmDiskBusy",
         en = "${d}NAME is reserved by a z2-vm session. Stop that VM first",
         ja = "${d}NAME は z2-vm が使用中です。先にその仮想マシンを停止してください"
     )
-    val androidDiskBusy = t("disk.androidDiskBusy",
-        en = "Android has mounted this USB drive at ${d}androidPath. Eject it in Android and try again",
-        ja = "Android が USB メモリを ${d}androidPath にマウント中です。Android で取り出してから再実行してください"
+    val androidTake = t("disk.androidTake",
+        en = "Android is using this USB drive at ${d}androidPath. z2-disk takes it from Android while it works and gives it back afterwards. Files Android is still writing may be damaged",
+        ja = "Android が USB メモリを ${d}androidPath で使っています。z2-disk が使う間は Android から外れ、終われば戻ります。Android で書き込み中のファイルがあると壊れることがあります"
+    )
+    val androidTakeAsk = t("disk.androidTakeAsk",
+        en = "Type yes to take it from Android: ",
+        ja = "Android から取り上げるなら yes と打ってください: "
+    )
+    val mountWaiting = t("disk.mountWaiting",
+        en = "Waiting for the filesystem to mount (up to 60 seconds)...",
+        ja = "マウントを待っています (最大 60 秒)…"
     )
     val usbInterfaceBusy = t("disk.usbInterfaceBusy",
         en = "another driver or application is using this USB drive",
@@ -589,11 +597,52 @@ fun z2DiskScript(lang: String): String {
         |      esac
         |    done
         |}
-        |require_android_idle() {
-        |  if usbLocation=${d}(usb_topology "${d}1"); then
-        |    androidPath=${d}(android_volume "${d}usbLocation" any)
-        |    [ -z "${d}androidPath" ] || die "${androidDiskBusy}"
+        |# Android がマウント中なら、確かめてから取り上げる (書きかけを減らすため先に sync)。
+        |# ⚠ 文言は標準エラーへ。z2-vm は z2-disk attach の標準出力をディスクの場所として読む
+        |take_from_android() {
+        |  usbLocation=${d}(usb_topology "${d}1") || return 0
+        |  androidPath=${d}(android_volume "${d}usbLocation" any)
+        |  [ -n "${d}androidPath" ] || return 0
+        |  echo "⚠ ${androidTake}" >&2
+        |  if [ "${d}YES" != 1 ]; then
+        |    [ -t 0 ] || die "${cantConfirm}"
+        |    printf '%s' "${androidTakeAsk}" >&2
+        |    read -r takeAnswer
+        |    [ "${d}takeAnswer" = yes ] || die "${cancelled}"
         |  fi
+        |  sync
+        |}
+        |# Android が開ける形式 (FAT・exFAT・NTFS) の区画があるか。調べられなければ「ある」とみなす
+        |android_fs() {
+        |  have blkid || return 0
+        |  for v in "${d}1"/p[0-9]* "${d}1"/disk; do
+        |    [ -f "${d}v" ] || continue
+        |    case "${d}(blkid -p -s TYPE -o value "${d}v" 2>/dev/null)" in vfat|exfat|ntfs) return 0 ;; esac
+        |  done
+        |  return 1
+        |}
+        |# 同じディスク (USB の機器・イメージのファイル) を使う z2-disk を 1 つにする。別のディスクの操作は並んで動ける。
+        |# ロックは fd 7 (1 つめ)・6 (clone の 2 つめ)。子 (serve・マウントの道具) には渡さない
+        |LOCKED=; LOCKS=0
+        |lock_source() {
+        |  case "${d}1" in
+        |    file:*) key=${d}(stat -Lc '%d-%i' "${d}{1#file:}" 2>/dev/null) || key=${d}(printf '%s' "${d}1" | cksum | cut -d' ' -f1)
+        |            key=file-${d}key ;;
+        |    *) key=usb-${d}(printf '%s' "${d}1" | cksum | cut -d' ' -f1) ;;
+        |  esac
+        |  case " ${d}LOCKED " in *" ${d}key "*) return 0 ;; esac
+        |  need flock util-linux
+        |  mkdir -p "${d}RUN" 2>/dev/null
+        |  if [ "${d}LOCKS" = 0 ]; then
+        |    exec 7>"${d}RUN/.lock.${d}key"; flock -n 7 || die "${diskInUse}"
+        |  else
+        |    exec 6>"${d}RUN/.lock.${d}key"; flock -n 6 || die "${diskInUse}"
+        |  fi
+        |  LOCKS=${d}((LOCKS + 1)); LOCKED="${d}LOCKED ${d}key"
+        |}
+        |lock_name() {  # つないだ名前から元を引いてロックする
+        |  lockedSource=${d}(sed -n 's/^source=//p' "${d}RUN/${d}1/info" 2>/dev/null)
+        |  [ -z "${d}lockedSource" ] || lock_source "${d}lockedSource"
         |}
         |wait_android() {
         |  [ -x /system/bin/cmd ] || return 0
@@ -636,14 +685,14 @@ fun z2DiskScript(lang: String): String {
         |attach_resolved() {
         |  r=${d}1
         |  case "${d}r" in
-        |    name:*) NAME=${d}{r#name:} ;;
+        |    name:*) NAME=${d}{r#name:}; lock_name "${d}NAME" ;;
         |    *)
+        |      lock_source "${d}r"
         |      if NAME=${d}(attached_name "${d}r"); then :; else
         |        case "${d}r" in
         |          usb:*)
-        |            require_android_idle "${d}{r#usb:}"
         |            ensure_allowed "${d}{r#usb:}"
-        |            require_android_idle "${d}{r#usb:}"
+        |            take_from_android "${d}{r#usb:}"
         |            pre=usb ;;
         |          *) pre=img ;;
         |        esac
@@ -657,7 +706,7 @@ fun z2DiskScript(lang: String): String {
         |          i=${d}((i + 1))
         |        done
         |        NAME=${d}slot
-        |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 9>&- 2>&1)
+        |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 6>&- 7>&- 2>&1)
         |        [ "${d}out" = ready ] || { rmdir "${d}RUN/${d}NAME" 2>/dev/null; die "${d}(fail_msg "${d}out")"; }
         |        TEMP=1
         |      fi ;;
@@ -673,6 +722,8 @@ fun z2DiskScript(lang: String): String {
         |  n=${d}1
         |  rawDisk=${d}RUN/${d}n
         |  releasedSource=${d}(sed -n 's/^source=//p' "${d}rawDisk/info" 2>/dev/null)
+        |  waitAndroid=0
+        |  case "${d}releasedSource" in usb:*) [ "${d}2" != wait ] || ! android_fs "${d}rawDisk" || waitAndroid=1 ;; esac
         |  if [ -f "${d}rawDisk/disk" ] || mount_at "${d}rawDisk"; then
         |    sync
         |    if ! umount "${d}rawDisk"; then echo "z2-disk: ${detachFailed}" >&2; return 1; fi
@@ -681,7 +732,7 @@ fun z2DiskScript(lang: String): String {
         |    rmdir "${d}rawDisk" || { echo "z2-disk: ${detachFailed}" >&2; return 1; }
         |  fi
         |  rm -f "${d}RUN/.vm.${d}n" || return 1
-        |  case "${d}releasedSource" in usb:*) if [ "${d}2" = wait ]; then wait_android "${d}{releasedSource#usb:}"; fi ;; esac
+        |  if [ "${d}waitAndroid" = 1 ]; then wait_android "${d}{releasedSource#usb:}"; fi
         |}
         |release_temporary() {
         |  releaseStatus=0
@@ -1291,6 +1342,7 @@ fun z2DiskScript(lang: String): String {
         |  case "${d}{n#???}" in *[!0-9]*) die "${notConnected}" ;; esac
         |  [ -d "${d}RUN/${d}n" ] || [ -f "${d}RUN/.vm.${d}n" ] || die "${notConnected}"
         |  NAME=${d}n
+        |  lock_name "${d}n"
         |  require_unmounted
         |  if [ -f "${d}RUN/.vm.${d}n" ]; then
         |    [ -n "${d}VM_DIR" ] && [ "${d}(cat "${d}RUN/.vm.${d}n")" = "${d}VM_DIR" ] || die "${vmDiskBusy}"
@@ -1350,24 +1402,31 @@ fun z2DiskScript(lang: String): String {
         |  }
         |  # 上側の処理が終わるまで、元の USB は外さない。子にはコマンド全体のロックを渡さない。
         |  TEMP=0
+        |  # 子は自分のプロセスグループの番号 (= setsid 後の自分の pid) を pid に書く。間に合わないときにまとめて止める
         |  setsid sh -c '
         |    status=${d}1; shift
+        |    echo ${d}${d} > "${d}status.pid"
         |    "${d}@"
         |    printf "%s\n" "${d}?" > "${d}status"
-        |  ' sh "${d}state/status" "${d}@" "${d}mp" </dev/null >"${d}state/log" 2>&1 9>&- &
+        |  ' sh "${d}state/status" "${d}@" "${d}mp" </dev/null >"${d}state/log" 2>&1 6>&- 7>&- &
         |  exec 8>&-
+        |  # 遅い USB で NTFS を開くときなどに備えて 60 秒 (0.25 秒 × 240) 待つ。3 秒を過ぎたら待っていることを出す
         |  attempt=0
-        |  while [ "${d}attempt" -lt 20 ]; do
+        |  while [ "${d}attempt" -lt 240 ]; do
         |    if mount_active "${d}mp" && [ -d "${d}mp/." ]; then echo "${mountDone}"; return; fi
         |    if [ -f "${d}state/status" ]; then
         |      cmd_unmount "${d}NAME" >/dev/null
         |      die "${mountFail}"
         |    fi
+        |    [ "${d}attempt" != 12 ] || echo "${mountWaiting}"
         |    sleep 0.25
         |    attempt=${d}((attempt + 1))
         |  done
-        |  cat "${d}state/log" >&2
-        |  die "${mountFail}. ${mountedDisk}"
+        |  # 間に合わなかった: 道具を止めて片付ける (後からマウントされて残るのを防ぐ)
+        |  driverGroup=${d}(cat "${d}state/status.pid" 2>/dev/null)
+        |  case "${d}driverGroup" in ''|*[!0-9]*) ;; *) kill -s TERM -- "-${d}driverGroup" 2>/dev/null ;; esac
+        |  cmd_unmount "${d}NAME" >/dev/null
+        |  die "${mountFail}"
         |}
         |
         |cmd_unmount() {
@@ -1386,6 +1445,7 @@ fun z2DiskScript(lang: String): String {
         |  state=${d}MOUNTS/.${d}n
         |  mp=${d}MOUNTS/${d}n
         |  [ -d "${d}state" ] || die "${notMounted}"
+        |  lock_name "${d}n"
         |  case "${d}(pwd -P)" in "${d}mp"|"${d}mp"/*) die "${unmountFail}" ;; esac
         |  if mount_active "${d}mp"; then umount "${d}mp" || die "${unmountFail}"; fi
         |  flock -w 10 "${d}state/lifetime" true || die "${unmountFail}"
@@ -1396,7 +1456,7 @@ fun z2DiskScript(lang: String): String {
         |  rmdir "${d}mp" 2>/dev/null
         |  status=${d}(cat "${d}state/status" 2>/dev/null)
         |  if [ "${d}status" != 0 ]; then cat "${d}state/log" >&2; fi
-        |  rm -f "${d}state/lifetime" "${d}state/status" "${d}state/log"
+        |  rm -f "${d}state/lifetime" "${d}state/status" "${d}state/status.pid" "${d}state/log"
         |  rmdir "${d}state"
         |  echo "${detached}"
         |  [ "${d}status" = 0 ]
@@ -1429,17 +1489,8 @@ fun z2DiskScript(lang: String): String {
         |  esac
         |  shift
         |done
-        |if [ "${d}DRY_RUN" = 0 ]; then
-        |  mkdir -p "${d}RUN" 2>/dev/null
-        |  # 接続先の決定と raw I/O を直列化し、同じディスクをマウント準備中に変更させない。
-        |  case "${d}cmd" in
-        |    write|make|verify|backup|clone|format|erase|attach|detach|mount|unmount)
-        |      need flock util-linux
-        |      exec 9>"${d}RUN/.lock"
-        |      flock -n 9 || die "${diskBusy}"
-        |      ;;
-        |  esac
-        |fi
+        |# 同じディスクの操作は lock_source で 1 つにする (別のディスクの操作は並んで動ける)
+        |[ "${d}DRY_RUN" = 1 ] || mkdir -p "${d}RUN" 2>/dev/null
         |case "${d}cmd" in
         |  list) cmd_list ;;
         |  write)  [ -n "${d}a1" ] || die "${usage}"; cmd_write "${d}a1" "${d}a2" ;;

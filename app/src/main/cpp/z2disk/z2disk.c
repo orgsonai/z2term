@@ -13,7 +13,9 @@
 //   libusb も libfuse も使わない (ライセンスの追加なし)。usbfs の fd は z2term のアプリが Android の UsbManager から
 //   開いたものを、抽象名前空間の UNIX ソケット (環境変数 Z2USB_SOCKET) の SCM_RIGHTS で受け取る
 //   (静的リンクだと LD_PRELOAD の libz2usb.so が効かないので、同じ手順をここで踏む)。
-// ⚠ Android は USB メモリをカーネルの usb-storage で掴んでいる。USBDEVFS_DISCONNECT で外してから掴む (claimInterface(force) と同じ)。
+// ⚠ Android は USB メモリをカーネルの usb-storage で掴んでいる。まず CLAIMINTERFACE を試し、EBUSY なら
+//   USBDEVFS_DISCONNECT_CLAIM (IF_DRIVER "usb-storage") で外すと掴むを 1 回で行う (1.1.78)。usb-storage 以外
+//   (別のアプリの usbfs・uas など) が掴んでいれば外さずに busy で断る。Android がマウント中かの確認は z2-disk 側。
 //   終わったら USBDEVFS_CONNECT で Android へ返す (Android が読み直して /storage/<ID> に出す)。
 // ⚠ Android が開いた usbfs の fd は読み位置が記述子の末尾にある (開くときに読んでいる)。記述子は pread で先頭から読む。
 //
