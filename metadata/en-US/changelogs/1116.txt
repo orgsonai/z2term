@@ -1,0 +1,3 @@
+1.1.78
+
+- z2-disk detects USB conflicts and checks whether Android remounted the drive after release.

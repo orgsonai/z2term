@@ -333,8 +333,40 @@ fun z2DiskScript(lang: String): String {
         ja = "${d}n はつないでいません"
     )
     val detached = t("disk.detached",
-        en = "${d}n disconnected (the USB drive goes back to Android)",
-        ja = "${d}n を外しました (USB メモリは Android に戻ります)"
+        en = "${d}n disconnected from z2-disk",
+        ja = "${d}n を z2-disk から外しました"
+    )
+    val diskBusy = t("disk.diskBusy",
+        en = "another z2-disk operation is running. Try again when it finishes",
+        ja = "別の z2-disk の操作が進行中です。終わってから再実行してください"
+    )
+    val vmDiskBusy = t("disk.vmDiskBusy",
+        en = "${d}NAME is reserved by a z2-vm session. Stop that VM first",
+        ja = "${d}NAME は z2-vm が使用中です。先にその仮想マシンを停止してください"
+    )
+    val androidDiskBusy = t("disk.androidDiskBusy",
+        en = "Android has mounted this USB drive at ${d}androidPath. Eject it in Android and try again",
+        ja = "Android が USB メモリを ${d}androidPath にマウント中です。Android で取り出してから再実行してください"
+    )
+    val usbInterfaceBusy = t("disk.usbInterfaceBusy",
+        en = "another driver or application is using this USB drive",
+        ja = "別のドライバーまたはアプリがこの USB メモリを使用中です"
+    )
+    val detachFailed = t("disk.detachFailed",
+        en = "could not disconnect ${d}n. Close programs using it and try again",
+        ja = "${d}n を外せません。使っているプログラムを閉じて再実行してください"
+    )
+    val androidWaiting = t("disk.androidWaiting",
+        en = "Waiting for Android to mount the USB drive...",
+        ja = "Android が USB メモリをマウントするのを待っています…"
+    )
+    val androidReturned = t("disk.androidReturned",
+        en = "Android mounted the USB drive at ${d}androidPath",
+        ja = "Android が USB メモリを ${d}androidPath にマウントしました"
+    )
+    val androidUnconfirmed = t("disk.androidUnconfirmed",
+        en = "the drive was disconnected from z2-disk. Its mount in Android could not be confirmed",
+        ja = "z2-disk からは外れました。Android 側のマウントは確認できませんでした"
     )
     val choosePartition = t("disk.choosePartition",
         en = "more than one partition; specify p1, p2, etc. (z2-disk list)",
@@ -345,8 +377,8 @@ fun z2DiskScript(lang: String): String {
         ja = "形式 ${d}fstype は開けません。ext2、ext3、ext4、NTFS に対応しています"
     )
     val alreadyAttached = t("disk.alreadyAttached",
-        en = "${d}NAME is already connected; finish using it and detach it before mounting",
-        ja = "${d}NAME は接続中です。使用を終えて detach で外してからマウントしてください"
+        en = "${d}NAME is already connected. Finish using it and detach it before trying again",
+        ja = "${d}NAME は接続中です。使用を終えて detach で外してから再実行してください"
     )
     val mountedDisk = t("disk.mountedDisk",
         en = "${d}NAME is mounted; run z2-disk unmount ${d}NAME first",
@@ -432,6 +464,7 @@ fun z2DiskScript(lang: String): String {
         |
         |RUN=/run/z2disk
         |MOUNTS=/run/z2disk-mounts
+        |VM_DIR=${d}{Z2DISK_VM_DIR:-}
         |BIN=${d}{Z2DISK_BIN:-z2disk}
         |YES=0; VERIFY=1; PERSIST=0; LABEL=; FS=fat32; GPT=0; DRY_RUN=0
         |SHA256=
@@ -450,6 +483,7 @@ fun z2DiskScript(lang: String): String {
         |    open) echo "${eOpen}" ;;
         |    notstorage) echo "${eNotStorage}" ;;
         |    claim) echo "${eClaim}" ;;
+        |    busy) echo "${usbInterfaceBusy}" ;;
         |    inquiry|capacity) echo "${eNoAnswer}" ;;
         |    blocksize) echo "${eBlock}" ;;
         |    filesize) echo "${eFileSize}" ;;
@@ -498,6 +532,49 @@ fun z2DiskScript(lang: String): String {
         |  return 1
         |}
         |
+        |# usbfs のデバイス番号を sysfs の経路に変える。ブロック機器の経路も同じ USB 配下に並ぶ。
+        |usb_topology() {
+        |  bus=${d}{1%/*}; bus=${d}{bus##*/}; address=${d}{1##*/}
+        |  case "${d}bus/${d}address" in [0-9][0-9][0-9]/[0-9][0-9][0-9]) ;; *) return 1 ;; esac
+        |  bus=${d}{bus#"${d}{bus%%[!0]*}"}; address=${d}{address#"${d}{address%%[!0]*}"}
+        |  [ "${d}{bus:-0}" -gt 0 ] && [ "${d}{address:-0}" -ge 1 ] && [ "${d}address" -lt 128 ] || return 1
+        |  readlink "/sys/dev/char/189:${d}(( (bus - 1) * 128 + address - 1 ))" 2>/dev/null
+        |}
+        |mount_at() {
+        |  awk -v path="${d}1" '${d}5 == path { found = 1; exit } END { exit !found }' /proc/self/mountinfo
+        |}
+        |android_volume() {  # ${d}1 = USB の sysfs 経路、${d}2 = public ならファイラーにも出たものだけ
+        |  awk '${d}5 ~ /^\/mnt\/media_rw\/[^/]+${d}/ { print ${d}3, ${d}5 }' /proc/self/mountinfo |
+        |    while read -r block raw; do
+        |      case "${d}(readlink "/sys/dev/block/${d}block" 2>/dev/null)" in
+        |        "${d}1"/*)
+        |          publicPath=/storage/${d}{raw##*/}
+        |          if mount_at "${d}publicPath"; then printf '%s\n' "${d}publicPath"; break; fi
+        |          if [ "${d}2" != public ]; then printf '%s\n' "${d}raw"; break; fi ;;
+        |      esac
+        |    done
+        |}
+        |require_android_idle() {
+        |  if usbLocation=${d}(usb_topology "${d}1"); then
+        |    androidPath=${d}(android_volume "${d}usbLocation" any)
+        |    [ -z "${d}androidPath" ] || die "${androidDiskBusy}"
+        |  fi
+        |}
+        |wait_android() {
+        |  [ -x /system/bin/cmd ] || return 0
+        |  if usbLocation=${d}(usb_topology "${d}1"); then
+        |    echo "${androidWaiting}"
+        |    attempt=0
+        |    while [ "${d}attempt" -lt 10 ] && [ "${d}(usb_topology "${d}1")" = "${d}usbLocation" ]; do
+        |      androidPath=${d}(android_volume "${d}usbLocation" public)
+        |      if [ -n "${d}androidPath" ]; then echo "${androidReturned}"; return 0; fi
+        |      sleep 1
+        |      attempt=${d}((attempt + 1))
+        |    done
+        |  fi
+        |  echo "z2-disk: ${androidUnconfirmed}" >&2
+        |}
+        |
         |# USB の許可が無ければ求めて待つ。許可の有無はアプリに直接聞く (z2-usb list の文言は言語で変わる)
         |# ⚠ sh に局所変数は無い。呼び出し元 (attach) の r・p を壊さないよう、ここの名前は ap・arc にする
         |ensure_allowed() {
@@ -505,7 +582,7 @@ fun z2DiskScript(lang: String): String {
         |  "${d}BIN" allowed "${d}ap" 2>/dev/null; arc=${d}?
         |  [ "${d}arc" = 0 ] && return 0
         |  [ "${d}arc" = 13 ] || return 0
-        |  echo "${askAllow}"
+        |  echo "${askAllow}" >&2
         |  z2-usb allow "${d}ap" >/dev/null 2>&1
         |  i=0
         |  while [ ${d}i -lt 60 ]; do
@@ -515,7 +592,7 @@ fun z2DiskScript(lang: String): String {
         |  die "${notAllowed}"
         |}
         |
-        |NAME=; TEMP=0; srcTemp=0; backupTemp=
+        |NAME=; TEMP=0; srcTemp=0; backupTemp=; doneMessage=; doneNotify=
         |# 元をつなぐ → NAME (D=/run/z2disk/NAME)。もともとつないでいなければ TEMP=1 (終わったら外す)
         |attach() {
         |  resolved=${d}(resolve "${d}1") || exit 1
@@ -527,13 +604,24 @@ fun z2DiskScript(lang: String): String {
         |    name:*) NAME=${d}{r#name:} ;;
         |    *)
         |      if NAME=${d}(attached_name "${d}r"); then :; else
-        |        case "${d}r" in usb:*) ensure_allowed "${d}{r#usb:}"; pre=usb ;; *) pre=img ;; esac
+        |        case "${d}r" in
+        |          usb:*)
+        |            require_android_idle "${d}{r#usb:}"
+        |            ensure_allowed "${d}{r#usb:}"
+        |            require_android_idle "${d}{r#usb:}"
+        |            pre=usb ;;
+        |          *) pre=img ;;
+        |        esac
         |        i=0
-        |        while [ -d "${d}MOUNTS/.${d}pre${d}i" ] || ! mkdir "${d}RUN/${d}pre${d}i" 2>/dev/null; do
-        |          [ -d "${d}RUN/${d}pre${d}i" ] || [ -d "${d}MOUNTS/.${d}pre${d}i" ] || exit 1
+        |        while :; do
+        |          slot=${d}pre${d}i
+        |          if [ ! -f "${d}RUN/.vm.${d}slot" ] && [ ! -d "${d}MOUNTS/.${d}slot" ]; then
+        |            if mkdir "${d}RUN/${d}slot" 2>/dev/null; then break; fi
+        |            [ -d "${d}RUN/${d}slot" ] || exit 1
+        |          fi
         |          i=${d}((i + 1))
         |        done
-        |        NAME=${d}pre${d}i
+        |        NAME=${d}slot
         |        out=${d}("${d}BIN" serve "${d}r" "${d}RUN/${d}NAME" 9>&- 2>&1)
         |        [ "${d}out" = ready ] || { rmdir "${d}RUN/${d}NAME" 2>/dev/null; die "${d}(fail_msg "${d}out")"; }
         |        TEMP=1
@@ -541,21 +629,35 @@ fun z2DiskScript(lang: String): String {
         |  esac
         |  D=${d}RUN/${d}NAME
         |  require_unmounted
+        |  [ ! -f "${d}RUN/.vm.${d}NAME" ] || die "${vmDiskBusy}"
         |}
         |require_unmounted() {
         |  [ ! -d "${d}MOUNTS/.${d}NAME" ] || die "${mountedDisk}"
         |}
         |detach_name() {
         |  n=${d}1
-        |  sync
-        |  umount "${d}RUN/${d}n" 2>/dev/null || umount -l "${d}RUN/${d}n" 2>/dev/null
-        |  rmdir "${d}RUN/${d}n" 2>/dev/null
+        |  rawDisk=${d}RUN/${d}n
+        |  releasedSource=${d}(sed -n 's/^source=//p' "${d}rawDisk/info" 2>/dev/null)
+        |  if [ -f "${d}rawDisk/disk" ] || mount_at "${d}rawDisk"; then
+        |    sync
+        |    if ! umount "${d}rawDisk"; then echo "z2-disk: ${detachFailed}" >&2; return 1; fi
+        |  fi
+        |  if [ -d "${d}rawDisk" ]; then
+        |    rmdir "${d}rawDisk" || { echo "z2-disk: ${detachFailed}" >&2; return 1; }
+        |  fi
+        |  rm -f "${d}RUN/.vm.${d}n" || return 1
+        |  case "${d}releasedSource" in usb:*) if [ "${d}2" = wait ]; then wait_android "${d}{releasedSource#usb:}"; fi ;; esac
+        |}
+        |release_temporary() {
+        |  releaseStatus=0
+        |  [ "${d}TEMP" != 1 ] || detach_name "${d}NAME" "${d}1" || releaseStatus=1
+        |  [ "${d}srcTemp" != 1 ] || detach_name "${d}srcName" "${d}1" || releaseStatus=1
+        |  TEMP=0; srcTemp=0
+        |  return "${d}releaseStatus"
         |}
         |cleanup() {
         |  [ -z "${d}backupTemp" ] || rm -f -- "${d}backupTemp"
-        |  [ "${d}TEMP" != 1 ] || detach_name "${d}NAME"
-        |  [ "${d}srcTemp" != 1 ] || detach_name "${d}srcName"
-        |  TEMP=0; srcTemp=0
+        |  release_temporary ""
         |}
         |trap 'cleanup' EXIT
         |trap 'exit 130' INT TERM HUP
@@ -753,7 +855,7 @@ fun z2DiskScript(lang: String): String {
         |  mv -nT -- "${d}backupTemp" "${d}image" || die "${backupFail}"
         |  [ ! -e "${d}backupTemp" ] || die "${backupExists}"
         |  backupTemp=
-        |  echo "${backupDone}"
+        |  doneMessage="${backupDone}"
         |}
 
         |disk_source() {
@@ -793,7 +895,7 @@ fun z2DiskScript(lang: String): String {
         |    same_disk_data "${d}srcDisk" "${d}D/disk" "${d}cloneSize" || die "${differ}"
         |    echo "✅ ${same}"
         |  fi
-        |  echo "${cloned}"
+        |  doneMessage="${cloned}"
         |}
         |
         |cmd_write() {
@@ -812,10 +914,9 @@ fun z2DiskScript(lang: String): String {
         |  copy_progress "${d}iso" "${d}D/disk" "${d}size" || die "${writeFail}"
         |  iso_stamp_matches || die "${checksumChanged}"
         |  sec=${d}(( ${d}(date +%s) - start ))
-        |  echo "${wrote}"
         |  if [ "${d}VERIFY" = 1 ]; then cmd_verify "${d}iso" || { notify "${verifyNotify}"; exit 1; }; fi
         |  [ "${d}PERSIST" = 1 ] && persist_on
-        |  notify "${writeDone}"
+        |  doneMessage="${wrote}"; doneNotify="${writeDone}"
         |}
         |
         |# --persist (Arch Linux・archiso): ISO の後ろの空きに ext4 (ラベル Z2PERSIST) を足し、EFI の領域 (FAT) の起動の設定
@@ -931,7 +1032,7 @@ fun z2DiskScript(lang: String): String {
         |  mk_fs "${d}FS" "${d}LABEL"
         |  sync
         |  lbl=${d}{LABEL:+ ${d}LABEL}
-        |  echo "${formatted}"
+        |  doneMessage="${formatted}"
         |}
         |
         |cmd_erase() {
@@ -946,7 +1047,7 @@ fun z2DiskScript(lang: String): String {
         |  dsize=${d}(info size)
         |  dd if=/dev/zero of="${d}D/disk" bs=1M count=1 conv=fsync,notrunc status=none || die "${eraseFail}"
         |  dd if=/dev/zero of="${d}D/disk" bs=1M count=1 seek=${d}(( dsize / 1048576 - 1 )) conv=fsync,notrunc status=none
-        |  echo "${erased}"
+        |  doneMessage="${erased}"
         |}
         |
         |# Windows のインストール用 ISO: FAT32 にして中身を写す。4GB を超える install.wim は分ける (UEFI で起動する)
@@ -988,8 +1089,7 @@ fun z2DiskScript(lang: String): String {
         |  rm -rf "${d}tmp/iso"
         |  sync
         |  [ -n "${d}(MTOOLS_SKIP_CHECK=1 mdir -b -i "${d}D/p1" ::/efi/boot 2>/dev/null)" ] || echo "⚠ ${noEfi}"
-        |  echo "${made}"
-        |  notify "${makeDone}"
+        |  doneMessage="${made}"; doneNotify="${makeDone}"
         |}
         |
         |cmd_list() {
@@ -1006,6 +1106,13 @@ fun z2DiskScript(lang: String): String {
         |
         |cmd_attach() {
         |  attach "${d}1"
+        |  if [ -n "${d}VM_DIR" ]; then
+        |    [ "${d}TEMP" = 1 ] || die "${alreadyAttached}"
+        |    printf '%s\n' "${d}VM_DIR" > "${d}RUN/.vm.${d}NAME" || die "${mountFail}"
+        |    TEMP=0
+        |    printf '%s\n' "${d}D"
+        |    return
+        |  fi
         |  TEMP=0
         |  parts=${d}(ls "${d}D" | grep '^p[0-9]' | sed 's/^/, /' | tr -d '\n')
         |  echo "${showing}"
@@ -1013,15 +1120,37 @@ fun z2DiskScript(lang: String): String {
         |}
         |cmd_detach() {
         |  n=${d}1
+        |  if [ -n "${d}VM_DIR" ]; then
+        |    for reservation in "${d}RUN"/.vm.*; do
+        |      [ -f "${d}reservation" ] || continue
+        |      if [ "${d}(cat "${d}reservation")" = "${d}VM_DIR" ]; then n=${d}{reservation##*/.vm.}; break; fi
+        |    done
+        |    if [ -z "${d}n" ]; then
+        |      [ -f "${d}VM_DIR/usb.attached" ] || return 0
+        |      legacyPath=${d}(cat "${d}VM_DIR/usb.attached")
+        |      case "${d}legacyPath" in "${d}RUN"/*) n=${d}{legacyPath##*/} ;; *) die "${notConnected}" ;; esac
+        |      if [ ! -d "${d}RUN/${d}n" ]; then rm -f "${d}VM_DIR/usb.attached"; return; fi
+        |    fi
+        |  fi
         |  if [ -z "${d}n" ]; then
         |    c=${d}(ls -d "${d}RUN"/*/ 2>/dev/null | wc -l)
         |    [ "${d}c" = 1 ] || die "${needName}"
         |    n=${d}(basename "${d}(ls -d "${d}RUN"/*/)")
         |  fi
-        |  [ -d "${d}RUN/${d}n" ] || die "${notConnected}"
+        |  case "${d}n" in usb[0-9]*|img[0-9]*) ;; *) die "${notConnected}" ;; esac
+        |  case "${d}{n#???}" in *[!0-9]*) die "${notConnected}" ;; esac
+        |  [ -d "${d}RUN/${d}n" ] || [ -f "${d}RUN/.vm.${d}n" ] || die "${notConnected}"
         |  NAME=${d}n
         |  require_unmounted
-        |  detach_name "${d}n"
+        |  if [ -f "${d}RUN/.vm.${d}n" ]; then
+        |    [ -n "${d}VM_DIR" ] && [ "${d}(cat "${d}RUN/.vm.${d}n")" = "${d}VM_DIR" ] || die "${vmDiskBusy}"
+        |  fi
+        |  # 古い記録は予約へ移す。解除が失敗しても同じ VM が再試行できる。
+        |  if [ -n "${d}VM_DIR" ] && [ -f "${d}VM_DIR/usb.attached" ]; then
+        |    printf '%s\n' "${d}VM_DIR" > "${d}RUN/.vm.${d}n" || die "${detachFailed}"
+        |    rm -f "${d}VM_DIR/usb.attached" || die "${detachFailed}"
+        |  fi
+        |  detach_name "${d}n" wait || exit 1
         |  echo "${detached}"
         |}
         |
@@ -1112,9 +1241,9 @@ fun z2DiskScript(lang: String): String {
         |  flock -w 10 "${d}state/lifetime" true || die "${unmountFail}"
         |  if mount_active "${d}mp"; then umount "${d}mp" || die "${unmountFail}"; fi
         |  if mount_active "${d}RUN/${d}n"; then
-        |    sync "${d}RUN/${d}n/disk" && umount "${d}RUN/${d}n" || die "${unmountFail}"
+        |    sync "${d}RUN/${d}n/disk" && detach_name "${d}n" wait || die "${unmountFail}"
         |  fi
-        |  rmdir "${d}mp" "${d}RUN/${d}n" 2>/dev/null
+        |  rmdir "${d}mp" 2>/dev/null
         |  status=${d}(cat "${d}state/status" 2>/dev/null)
         |  if [ "${d}status" != 0 ]; then cat "${d}state/log" >&2; fi
         |  rm -f "${d}state/lifetime" "${d}state/status" "${d}state/log"
@@ -1153,7 +1282,7 @@ fun z2DiskScript(lang: String): String {
         |    write|make|verify|backup|clone|format|erase|attach|detach|mount|unmount)
         |      need flock util-linux
         |      exec 9>"${d}RUN/.lock"
-        |      flock -x 9 || exit 1
+        |      flock -n 9 || die "${diskBusy}"
         |      ;;
         |  esac
         |fi
@@ -1176,5 +1305,11 @@ fun z2DiskScript(lang: String): String {
         |  unmount) [ "${d}na" -le 1 ] || die "${tooMany}"; cmd_unmount "${d}a1" ;;
         |  *) die "${unknownCmd}" ;;
         |esac
+        |cmdResult=${d}?
+        |[ "${d}cmdResult" = 0 ] || exit "${d}cmdResult"
+        |release_temporary wait || exit 1
+        |if [ -n "${d}doneMessage" ]; then echo "${d}doneMessage"; fi
+        |if [ -n "${d}doneNotify" ]; then notify "${d}doneNotify"; fi
+        |exit 0
     """.trimMargin() + "\n"
 }

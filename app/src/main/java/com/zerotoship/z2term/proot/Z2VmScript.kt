@@ -29,9 +29,9 @@ fun z2VmScript(lang: String): String {
         en = "could not connect the USB drive (z2-disk attach)",
         ja = "USB メモリをつなげませんでした (z2-disk attach)"
     )
-    val usbBack = t("vm.usbBack",
-        en = "The USB drive went back to Android",
-        ja = "USB メモリを Android に返しました"
+    val usbStopPending = t("vm.usbStopPending",
+        en = "the virtual machine is still stopping. Run z2-vm stop again to finish stopping it",
+        ja = "仮想マシンは停止処理中です。z2-vm stop をもう一度実行してください"
     )
     val noVm = t("vm.noVm",
         en = "there is no virtual machine named ${d}1 (z2-vm list)",
@@ -545,27 +545,20 @@ fun z2VmScript(lang: String): String {
         |  else echo "${screen}: VNC 127.0.0.1:${d}port"; fi
         |}
         |
-        |# --target-usb: z2-disk で USB メモリをつなぎ、そのディスク (/run/z2disk/<名前>/disk) を upath に。
-        |# つないだ名前は d/usb.attached に覚え、z2-vm stop で返す
+        |# --target-usb: z2-disk に VM 専用でつないでもらい、その操作が返した場所を使う。
         |usb_attach() {
-        |  before=${d}(ls -d /run/z2disk/*/ 2>/dev/null)
-        |  if [ "${d}USB" = auto ]; then z2-disk attach 9>&- >/dev/null || die "${usbFail}"
-        |  else z2-disk attach "${d}USB" 9>&- >/dev/null || die "${usbFail}"; fi
-        |  upath=
-        |  for x in /run/z2disk/*/; do
-        |    [ -f "${d}x/disk" ] || continue
-        |    case "${d}before" in *"${d}x"*) ;; *) upath=${d}{x%/} ;; esac
-        |  done
-        |  if [ -z "${d}upath" ] && [ "${d}(ls -d /run/z2disk/*/ 2>/dev/null | wc -l)" = 1 ]; then upath=${d}(ls -d /run/z2disk/*/); upath=${d}{upath%/}; fi
-        |  [ -n "${d}upath" ] && [ -f "${d}upath/disk" ] || die "${usbFail}"
-        |  echo "${d}upath" > "${d}d/usb.attached"
+        |  usb_detach || exit 1
+        |  usbOwner=${d}(cd "${d}d" && pwd -P) || die "${usbFail}"
+        |  usbTarget=${d}USB; [ "${d}usbTarget" != auto ] || usbTarget=
+        |  upath=${d}(Z2DISK_VM_DIR="${d}usbOwner" z2-disk attach "${d}usbTarget" 9>&-) || die "${usbFail}"
+        |  if [ -z "${d}upath" ] || [ ! -f "${d}upath/disk" ]; then usb_detach; die "${usbFail}"; fi
         |  echo "${usbAttached}"
         |}
         |usb_detach() {
-        |  [ -f "${d}d/usb.attached" ] || return 0
-        |  have z2-disk && z2-disk detach "${d}(basename "${d}(cat "${d}d/usb.attached")")" 9>&- >/dev/null 2>&1
-        |  rm -f "${d}d/usb.attached"
-        |  echo "${usbBack}"
+        |  [ -n "${d}USB" ] || [ -f "${d}d/usb.attached" ] || return 0
+        |  need z2-disk
+        |  usbOwner=${d}(cd "${d}d" && pwd -P) || return 1
+        |  Z2DISK_VM_DIR="${d}usbOwner" z2-disk detach 9>&-
         |}
         |
         |cmd_start() {
@@ -663,7 +656,7 @@ fun z2VmScript(lang: String): String {
         |cmd_stop() {
         |  lock_vm "${d}1"; load "${d}1"; force=0; [ "${d}2" = --force ] && force=1
         |  runtime_paths
-        |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; usb_detach; exit 0; fi
+        |  if ! running; then echo "${isStopped}"; rm -f "${d}d/qemu.pid"; usb_detach; return; fi
         |  if [ ${d}force = 0 ] && monitor system_powerdown; then
         |    echo "${powerdown}"
         |    i=0; while kill -0 "${d}pid" 2>/dev/null && [ ${d}i -lt 60 ]; do sleep 1; i=${d}((i + 1)); done
@@ -672,9 +665,12 @@ fun z2VmScript(lang: String): String {
         |    kill "${d}pid"
         |  fi
         |  sleep 1; kill -0 "${d}pid" 2>/dev/null && kill -9 "${d}pid"
+        |  i=0
+        |  while kill -0 "${d}pid" 2>/dev/null && [ "${d}i" -lt 10 ]; do sleep 0.2; i=${d}((i + 1)); done
+        |  if kill -0 "${d}pid" 2>/dev/null; then die "${usbStopPending}"; fi
         |  rm -f "${d}d/qemu.pid" "${d}mon" "${d}ser"
+        |  usb_detach || exit 1
         |  echo "${stopped}"
-        |  usb_detach
         |}
         |
         |cmd_list() {

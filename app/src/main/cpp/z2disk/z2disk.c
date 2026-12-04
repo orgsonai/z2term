@@ -169,10 +169,19 @@ static void usb_attach(const char *path) {
         }
     }
     if (g_if < 0 || g_in < 0 || g_out < 0) die("notstorage");
-    struct usbdevfs_ioctl dc = { .ifno = g_if, .ioctl_code = USBDEVFS_DISCONNECT, .data = 0 };
-    if (ioctl(g_fd, USBDEVFS_IOCTL, &dc) == 0) g_disc = 1;  // 失敗 (もともと誰も掴んでいない) は気にしない
     unsigned ifn = (unsigned)g_if;
-    if (ioctl(g_fd, USBDEVFS_CLAIMINTERFACE, &ifn) != 0) { int e = errno; usb_give_back(); dief("claim", e); }
+    if (ioctl(g_fd, USBDEVFS_CLAIMINTERFACE, &ifn) != 0) {
+        if (errno != EBUSY) dief("claim", errno);
+        // ドライバーの確認と取得を 1 回の ioctl にする。他プロセスの usbfs を外さない。
+        struct usbdevfs_disconnect_claim dc = {
+            .interface = ifn, .flags = USBDEVFS_DISCONNECT_CLAIM_IF_DRIVER, .driver = "usb-storage"
+        };
+        if (ioctl(g_fd, USBDEVFS_DISCONNECT_CLAIM, &dc) != 0) {
+            int e = errno;
+            dief(e == EBUSY ? "busy" : "claim", e);
+        }
+        g_disc = 1;
+    }
     g_claimed = 1;
     uint8_t buf[64];
     uint32_t got = 0;
