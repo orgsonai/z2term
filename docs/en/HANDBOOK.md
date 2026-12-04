@@ -592,12 +592,22 @@ z2-vm check                                        # whether this device can use
   ```sh
   z2-vm set dev --watch temp:45:pause                              # pause and notify at 45°C or above
   z2-vm set dev --watch battery:20:notify --watch battery:10:stop  # notify at 20%, shut down at 10%
+  z2-vm set dev --watch mem:500:suspend                            # save and stop when free memory drops below 500 MB (1.1.84)
   z2-vm set dev --no-watch                                         # stop watching
   z2-vm pause dev                                                  # pause by hand
   z2-vm resume dev                                                 # resume
   ```
 
-  Actions are `notify` (notify only), `pause` (pause and notify; press Resume in the notification or run `z2-vm resume` to continue) and `stop` (press the power button and notify). Giving `--watch` replaces the earlier rules. The battery is watched only while not charging. z2-vm checks every 30 seconds, and each rule acts once; it watches again after the temperature drops by 2°C, or the phone starts charging or the battery recovers. Rules take effect at the next start and appear in `z2-vm list`. A paused VM does not use the CPU.
+  Actions are `notify` (notify only), `pause` (pause and notify; press Resume in the notification or run `z2-vm resume` to continue), `suspend` (save the state, stop and notify; 1.1.84) and `stop` (press the power button and notify). `mem` is the phone's free memory in MB, checked every 5 seconds. Android may stop apps without warning when memory runs low, so use it to save before that happens. Giving `--watch` replaces the earlier rules. The battery is watched only while not charging. z2-vm checks every 30 seconds, and each rule acts once; it watches again after the temperature drops by 2°C, the phone starts charging or the battery recovers, or 100 MB more memory is free. Rules take effect at the next start and appear in `z2-vm list`. A paused VM does not use the CPU.
+- **Save and continue (1.1.84)**. `z2-vm suspend <name>` saves a running virtual machine, memory included, to a file and stops it. The next `z2-vm start <name>` continues from where it was saved, with everything inside still open. To discard the saved state and start over, run `z2-vm start <name> --fresh` (it asks first; `--yes` skips the question).
+
+  ```sh
+  z2-vm suspend dev        # save and stop (z2-vm list shows it as saved)
+  z2-vm start dev          # continue
+  z2-vm start dev --fresh  # discard the saved state and start over
+  ```
+
+  The saved file is at most about the size of the VM's memory (unused memory takes less) and lives in the VM's folder. While a state is saved, z2-vm refuses changes to memory, CPUs and the ISO and refuses restoring snapshots, so the VM can still continue. A VM that uses a USB drive cannot be saved, because the drive may change while it is stopped. QEMU 8.2 or later is required.
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

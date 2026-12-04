@@ -1,0 +1,3 @@
+1.1.84
+
+- z2-vm suspend saves and stops a VM, and z2-vm start continues it. The watch can also check free memory.

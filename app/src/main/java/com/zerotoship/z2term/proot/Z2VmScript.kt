@@ -234,8 +234,8 @@ fun z2VmScript(lang: String): String {
         ja = "シリアルのコンソールです。抜けるときは Ctrl+]"
     )
     val usage = t("vm.usage",
-        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|console|screen|check (z2-vm --help)",
-        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|console|screen|check (z2-vm --help)"
+        en = "usage: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|suspend|console|screen|check (z2-vm --help)",
+        ja = "使い方: z2-vm new|set|start|stop|list|snapshot|delete|clone|template|pause|resume|suspend|console|screen|check (z2-vm --help)"
     )
     val unknownCmd = t("vm.unknownCmd",
         en = "unknown command: ${d}cmd (z2-vm --help)",
@@ -342,14 +342,8 @@ fun z2VmScript(lang: String): String {
         ja = "USB メモリの指定 (--target-usb) は引き継いでいません"
     )
     val templateHelp = t("vm.templateHelp",
-        en = "z2-vm clone NAME NEW          copy a stopped VM as a whole (port forwarding and the USB drive are not copied)
-z2-vm template create NAME TEMPLATE | list | delete TEMPLATE [--yes]
-z2-vm new NEW --from TEMPLATE [--mem SIZE] [--cpus N] [--iso ISO]   make a VM whose disk keeps only the changes from the template
-A template is a frozen copy of a VM's disk, kept in ~/vms/.templates/. The original VM stays usable.",
-        ja = "z2-vm clone <名前> <新しい名前>   止めた仮想マシンを丸ごと複製する (ポート転送と USB メモリの指定は引き継がない)
-z2-vm template create <名前> <ひな形名> | list | delete <ひな形名> [--yes]
-z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数] [--iso ISO]   ひな形との差分だけのディスクで作る
-ひな形は仮想マシンのディスクを写して固定したもので、~/vms/.templates/ に置かれます。元の仮想マシンはそのまま使えます。"
+        en = "z2-vm clone NAME NEW          copy a stopped VM as a whole (port forwarding and the USB drive are not copied)\nz2-vm template create NAME TEMPLATE | list | delete TEMPLATE [--yes]\nz2-vm new NEW --from TEMPLATE [--mem SIZE] [--cpus N] [--iso ISO]   make a VM whose disk keeps only the changes from the template\nA template is a frozen copy of a VM's disk, kept in ~/vms/.templates/. The original VM stays usable.",
+        ja = "z2-vm clone <名前> <新しい名前>   止めた仮想マシンを丸ごと複製する (ポート転送と USB メモリの指定は引き継がない)\nz2-vm template create <名前> <ひな形名> | list | delete <ひな形名> [--yes]\nz2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数] [--iso ISO]   ひな形との差分だけのディスクで作る\nひな形は仮想マシンのディスクを写して固定したもので、~/vms/.templates/ に置かれます。元の仮想マシンはそのまま使えます。"
     )
     val templateNoDisk = t("vm.templateNoDisk",
         en = "${d}NAME has no internal disk, so it cannot become a template",
@@ -392,18 +386,12 @@ z2-vm new <新しい名前> --from <ひな形名> [--mem サイズ] [--cpus 数]
         ja = "--from と --disk・--arch・--bios・--target-usb は一緒に使えません"
     )
     val watchHelp = t("vm.watchHelp",
-        en = "z2-vm set NAME --watch temp:CELSIUS:ACTION | battery:PERCENT:ACTION ... | --no-watch
-Watch the phone while the VM runs (off by default). ACTION: notify (notify only), pause (pause and notify), stop (shut down and notify).
-The battery is watched only while not charging. Each rule acts once, and again after the phone cools by 2 degrees or the battery recovers.
-z2-vm pause NAME / z2-vm resume NAME   pause and resume by hand",
-        ja = "z2-vm set <名前> --watch temp:<℃>:<動作> | battery:<%>:<動作> ... | --no-watch
-起動中にスマホを見張ります (既定では見張りません)。動作: notify (通知だけ)・pause (一時停止して通知)・stop (止めて通知)。
-電池は充電していないときだけ見ます。同じ見張りは 1 回だけ動き、2℃ 下がるか電池が戻るとまた見張ります。
-z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
+        en = "z2-vm set NAME --watch temp:CELSIUS:ACTION | battery:PERCENT:ACTION | mem:MB:ACTION ... | --no-watch\nWatch the phone while the VM runs (off by default). ACTION: notify (notify only), pause (pause and notify), suspend (save, stop and notify), stop (shut down and notify).\nmem is the phone's free memory. The battery is watched only while not charging. Each rule acts once, and again after the phone cools by 2 degrees, the battery recovers or 100 MB more memory is free.\nz2-vm pause NAME / z2-vm resume NAME   pause and resume by hand",
+        ja = "z2-vm set <名前> --watch temp:<℃>:<動作> | battery:<%>:<動作> | mem:<MB>:<動作> ... | --no-watch\n起動中にスマホを見張ります (既定では見張りません)。動作: notify (通知だけ)・pause (一時停止して通知)・suspend (保存して止めて通知)・stop (止めて通知)。\nmem はスマホの空きメモリ。電池は充電していないときだけ見ます。同じ見張りは 1 回だけ動き、2℃ 下がる・電池が戻る・空きが 100MB 増えるとまた見張ります。\nz2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
     )
     val watchBad = t("vm.watchBad",
-        en = "invalid watch rule: ${d}1 (for example temp:45:pause or battery:20:notify; actions are notify, pause and stop)",
-        ja = "見張りの指定が違います: ${d}1 (例: temp:45:pause・battery:20:notify。動作は notify・pause・stop)"
+        en = "invalid watch rule: ${d}1 (for example temp:45:pause, battery:20:notify or mem:500:suspend; actions are notify, pause, suspend and stop)",
+        ja = "見張りの指定が違います: ${d}1 (例: temp:45:pause・battery:20:notify・mem:500:suspend。動作は notify・pause・suspend・stop)"
     )
     val watchDuplicate = t("vm.watchDuplicate",
         en = "the same watch is given twice: ${d}1",
@@ -457,7 +445,75 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         en = "could not reach ${d}NAME's monitor (socat or python3 is needed)",
         ja = "${d}NAME の操作口につなげません (socat か python3 が要ります)"
     )
-    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp).lines().joinToString("\n") { "# $it" }
+    val suspendHelp = t("vm.suspendHelp",
+        en = "z2-vm suspend NAME   save the state (memory included) to a file and stop; z2-vm start continues from it (z2-vm start NAME --fresh [--yes] starts over)",
+        ja = "z2-vm suspend <名前>   メモリの中身ごと状態をファイルに保存して止める。z2-vm start で続きから動く (z2-vm start <名前> --fresh [--yes] で最初から)"
+    )
+    val suspending = t("vm.suspending",
+        en = "Saving the state of ${d}NAME...",
+        ja = "${d}NAME の状態を保存しています…"
+    )
+    val suspended = t("vm.suspended",
+        en = "Saved ${d}NAME and stopped it (${d}size). z2-vm start ${d}NAME continues from here",
+        ja = "${d}NAME を保存して止めました (${d}size)。z2-vm start ${d}NAME で続きから動きます"
+    )
+    val suspendFail = t("vm.suspendFail",
+        en = "could not save the state of ${d}NAME; it keeps running",
+        ja = "${d}NAME の状態を保存できませんでした。そのまま動かしています"
+    )
+    val suspendUsb = t("vm.suspendUsb",
+        en = "a VM that uses a USB drive cannot be saved (the drive may change while it is stopped)",
+        ja = "USB メモリを使う仮想マシンは保存できません (止めている間に USB メモリの中身が変わることがあるため)"
+    )
+    val suspendOld = t("vm.suspendOld",
+        en = "saving the state needs QEMU 8.2 or later",
+        ja = "状態の保存には QEMU 8.2 以降が要ります"
+    )
+    val restoring = t("vm.restoring",
+        en = "Continuing ${d}NAME from the saved state...",
+        ja = "${d}NAME を保存したところから続けます…"
+    )
+    val restored = t("vm.restored",
+        en = "${d}NAME continued from the saved state",
+        ja = "${d}NAME を保存したところから再開しました"
+    )
+    val restoreFail = t("vm.restoreFail",
+        en = "could not continue ${d}NAME from the saved state (it is kept). z2-vm start ${d}NAME --fresh starts over",
+        ja = "${d}NAME を保存したところから再開できませんでした (保存は残してあります)。最初から起動するなら z2-vm start ${d}NAME --fresh"
+    )
+    val stateMismatch = t("vm.stateMismatch",
+        en = "the memory, CPUs or ISO of ${d}NAME differ from when it was saved. Change them back, or start over with z2-vm start ${d}NAME --fresh",
+        ja = "${d}NAME のメモリ・CPU・ISO が保存したときと違います。元に戻すか、z2-vm start ${d}NAME --fresh で最初から起動してください"
+    )
+    val stateLocked = t("vm.stateLocked",
+        en = "${d}NAME has a saved state. Memory, CPUs, the ISO and snapshots cannot change until it continues (z2-vm start ${d}NAME) or the state is discarded (--fresh)",
+        ja = "${d}NAME は保存中です。続きから動かす (z2-vm start ${d}NAME) か保存を捨てる (--fresh) までは、メモリ・CPU・ISO・スナップショットを変えられません"
+    )
+    val freshConfirm = t("vm.freshConfirm",
+        en = "This discards the saved state of ${d}NAME and starts it over. Type yes to continue: ",
+        ja = "${d}NAME の保存を捨てて最初から起動します。続けるなら yes と打ってください: "
+    )
+    val freshNoTerminal = t("vm.freshNoTerminal",
+        en = "confirmation requires a terminal. Pass --yes with --fresh",
+        ja = "確認には端末が必要です。--fresh と一緒に --yes を指定してください"
+    )
+    val freshCancelled = t("vm.freshCancelled",
+        en = "cancelled",
+        ja = "やめました"
+    )
+    val stSaved = t("vm.stSaved",
+        en = "saved (continues on start)",
+        ja = "保存済み (続きから動きます)"
+    )
+    val watchMemLow = t("vm.watchMemLow",
+        en = "Free memory is ${d}avail MB (watch: ${d}value MB).",
+        ja = "空きメモリが ${d}avail MB になりました (見張り ${d}value MB)。"
+    )
+    val watchSuspending = t("vm.watchSuspending",
+        en = "Saving ${d}NAME and stopping it.",
+        ja = "${d}NAME を保存して止めます。"
+    )
+    val header = (help + "\n\n" + manageHelp + "\n" + deleteHelp + "\n" + templateHelp + "\n" + watchHelp + "\n" + suspendHelp).lines().joinToString("\n") { "# $it" }
     return "#!/bin/sh\n$header\n" + """
         |case "${d}1" in
         |  ''|-h|--help|help) awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 && NF { exit }' "${d}0"; exit 0 ;;
@@ -706,10 +762,10 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |      --mem|--cpus|--iso|--forward|--watch) [ ${d}# -ge 2 ] || die "${usage}" ;;
         |    esac
         |    case "${d}1" in
-        |      --mem) MEM=${d}2; to_mb "${d}MEM" >/dev/null || die "${memBad}"; shift 2 ;;
-        |      --cpus) CPUS=${d}2; validate_cpus; shift 2 ;;
-        |      --iso) ISO=${d}2; resolve_iso; shift 2 ;;
-        |      --no-iso) ISO=; shift ;;
+        |      --mem) state_locked; MEM=${d}2; to_mb "${d}MEM" >/dev/null || die "${memBad}"; shift 2 ;;
+        |      --cpus) state_locked; CPUS=${d}2; validate_cpus; shift 2 ;;
+        |      --iso) state_locked; ISO=${d}2; resolve_iso; shift 2 ;;
+        |      --no-iso) state_locked; ISO=; shift ;;
         |      --forward) add_forward "${d}2"; update_forwards=1; shift 2 ;;
         |      --clear-forwards) update_forwards=1; shift ;;
         |      --watch) add_watch "${d}2"; update_watch=1; shift 2 ;;
@@ -738,6 +794,7 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |    *) die "${usage}" ;;
         |  esac
         |  running && die "${snapshotRunning}"
+        |  [ "${d}op" = -l ] || [ "${d}op" = -c ] || state_locked
         |  [ -f "${d}d/disk.qcow2" ] || die "${snapshotNoDisk}"
         |  need qemu-img
         |  if [ "${d}op" = -c ]; then
@@ -757,6 +814,31 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.2); s.sendall((sys.argv[2]+"\n").encode()); time.sleep(0.3)' "${d}mon" "${d}1" 2>/dev/null
         |  else return 1; fi
         |}
+        |
+        |# 操作口に 1 行送って返事を出す (保存の進み具合・動いているかを見る)
+        |monitor_ask() {
+        |  if have socat; then printf '%s\n' "${d}1" | socat -t 2 - "UNIX-CONNECT:${d}mon" 2>/dev/null | tr -d '\r'
+        |  elif have python3; then python3 -c 'import socket,sys,time
+        |s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.2); s.sendall((sys.argv[2]+"\n").encode())
+        |s.settimeout(1.0); out=b""
+        |try:
+        |    while True:
+        |        b=s.recv(4096)
+        |        if not b: break
+        |        out+=b
+        |except Exception: pass
+        |sys.stdout.write(out.decode("utf-8","replace").replace("\r",""))' "${d}mon" "${d}1" 2>/dev/null
+        |  else return 1; fi
+        |}
+        |vm_status() { monitor_ask 'info status' | sed -n 's/^VM status: *\([a-z-]*\).*/\1/p' | head -n 1; }
+        |# ファイルへの保存 (migrate file:) は QEMU 8.2 から
+        |file_migration() {
+        |  ver=${d}("${d}1" --version 2>/dev/null | sed -n 's/.*version \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n 1)
+        |  set -- ${d}ver
+        |  [ -n "${d}1" ] && { [ "${d}1" -gt 8 ] || { [ "${d}1" = 8 ] && [ "${d}2" -ge 2 ]; }; }
+        |}
+        |# 保存がある間は、続きから動けなくなる変更 (メモリ・CPU・ISO・スナップショットを戻す) を断る
+        |state_locked() { [ ! -f "${d}d/state.bin" ] || die "${stateLocked}"; }
         |
         |open_screen() {
         |  port=${d}(cat "${d}d/vnc.port" 2>/dev/null) || die "${noPort}"
@@ -782,11 +864,39 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |
         |cmd_start() {
         |  lock_vm "${d}1"; load "${d}1"; shift
-        |  useiso=1; screen=1
+        |  useiso=1; screen=1; fresh=0; freshYes=0; isoGiven=0
         |  while [ ${d}# -gt 0 ]; do
-        |    case "${d}1" in --no-iso) useiso=0 ;; --no-screen) screen=0 ;; *) die "${unknownOpt}" ;; esac; shift
+        |    case "${d}1" in
+        |      --no-iso) useiso=0; isoGiven=1 ;;
+        |      --no-screen) screen=0 ;;
+        |      --fresh) fresh=1 ;;
+        |      --yes) freshYes=1 ;;
+        |      *) die "${unknownOpt}" ;;
+        |    esac; shift
         |  done
         |  if running; then echo "${running}"; [ ${d}screen = 1 ] && open_screen; exit 0; fi
+        |  # 保存があれば続きから。--fresh なら確かめてから保存を捨てる
+        |  restore=0
+        |  if [ -f "${d}d/state.bin" ]; then
+        |    if [ ${d}fresh = 1 ]; then
+        |      if [ ${d}freshYes = 0 ]; then
+        |        [ -t 0 ] || die "${freshNoTerminal}"
+        |        printf '%s' "${freshConfirm}"
+        |        read -r freshAnswer
+        |        [ "${d}freshAnswer" = yes ] || die "${freshCancelled}"
+        |      fi
+        |      rm -f "${d}d/state.bin" "${d}d/state.conf"
+        |    else
+        |      S_MEM=; S_CPUS=; S_ISO=; S_USEISO=1
+        |      . "${d}d/state.conf" 2>/dev/null
+        |      [ "${d}isoGiven" = 0 ] || [ "${d}useiso" = "${d}S_USEISO" ] || die "${stateMismatch}"
+        |      useiso=${d}S_USEISO
+        |      if [ "${d}S_MEM" != "${d}MEM" ] || [ "${d}S_CPUS" != "${d}CPUS" ]; then die "${stateMismatch}"; fi
+        |      if [ "${d}useiso" = 1 ] && [ "${d}S_ISO" != "${d}ISO" ]; then die "${stateMismatch}"; fi
+        |      restore=1
+        |    fi
+        |  fi
+
         |  runtime_paths
         |  q=qemu-system-${d}ARCH
         |  need "${d}q"
@@ -848,6 +958,8 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |  fi
         |
         |  rm -f "${d}mon" "${d}ser"
+        |  [ ${d}restore = 0 ] || set -- "${d}@" -incoming "file:${d}d/state.bin"
+        |  echo "${d}useiso" > "${d}d/run.iso"
         |  : > "${d}d/serial.log"
         |  # 画面の番号は 10 から空いているものを探す (使用中なら QEMU が断るので次へ)
         |  n=10
@@ -866,6 +978,19 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |  [ ${d}n -lt 60 ] || { usb_detach; die "${noDisplay}"; }
         |  echo "${d}port" > "${d}d/vnc.port"
         |  rm -f "${d}d/paused"
+        |  if [ ${d}restore = 1 ]; then
+        |    # 読み込みが終わる (inmigrate でなくなる) のを待って動かす。保存は再開できてから消す
+        |    echo "${restoring}"
+        |    i=0; st=
+        |    while [ "${d}i" -lt 600 ] && running; do
+        |      st=${d}(vm_status)
+        |      case "${d}st" in ''|inmigrate) sleep 1; i=${d}((i + 1)) ;; *) break ;; esac
+        |    done
+        |    case "${d}st" in
+        |      paused|running|postmigrate) monitor cont; rm -f "${d}d/state.bin" "${d}d/state.conf"; echo "${restored}" ;;
+        |      *) running && kill "${d}pid" 2>/dev/null; rm -f "${d}d/qemu.pid"; usb_detach; die "${restoreFail}" ;;
+        |    esac
+        |  fi
         |  start_watch
         |  echo "${started}: ${d}how"
         |  echo "${screen}: VNC 127.0.0.1:${d}port  ${console}: z2-vm console ${d}NAME  ${stopWord}: z2-vm stop ${d}NAME"
@@ -876,12 +1001,13 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |
         |# 見張り: temp:<℃>:<動作> / battery:<%>:<動作>。動作は notify・pause・stop
         |add_watch() {
-        |  case "${d}1" in temp:*:*|battery:*:*) ;; *) die "${watchBad}" ;; esac
+        |  case "${d}1" in temp:*:*|battery:*:*|mem:*:*) ;; *) die "${watchBad}" ;; esac
         |  wKind=${d}{1%%:*}; wRest=${d}{1#*:}; wValue=${d}{wRest%%:*}; wAction=${d}{wRest#*:}
         |  case "${d}wValue" in ''|*[!0-9]*) die "${watchBad}" ;; esac
         |  wValue=${d}{wValue#"${d}{wValue%%[!0]*}"}
-        |  [ -n "${d}wValue" ] && [ ${d}{#wValue} -le 3 ] && [ "${d}wValue" -le 100 ] || die "${watchBad}"
-        |  case "${d}wAction" in notify|pause|stop) ;; *) die "${watchBad}" ;; esac
+        |  wMax=100; [ "${d}wKind" != mem ] || wMax=1048576
+        |  [ -n "${d}wValue" ] && [ ${d}{#wValue} -le 7 ] && [ "${d}wValue" -le "${d}wMax" ] || die "${watchBad}"
+        |  case "${d}wAction" in notify|pause|suspend|stop) ;; *) die "${watchBad}" ;; esac
         |  case " ${d}watches " in *" ${d}wKind:${d}wValue:"*) die "${watchDuplicate}" ;; esac
         |  watches=${d}{watches:+"${d}watches "}${d}wKind:${d}wValue:${d}wAction
         |}
@@ -905,15 +1031,21 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |      if monitor stop; then : > "${d}d/paused"; watch_notify "${d}1 ${watchPaused}" resume
         |      else watch_notify "${d}1 ${watchPauseFail}"; fi ;;
         |    stop) watch_notify "${d}1 ${watchStopping}"; sh "${d}0" stop "${d}NAME" 9>&- 8>&- ;;
+        |    suspend) watch_notify "${d}1 ${watchSuspending}"; sh "${d}0" suspend "${d}NAME" 9>&- 8>&- ;;
         |  esac
         |}
         |cmd_watch() {
         |  load "${d}1"; runtime_paths
         |  events=${d}{HOME:-/root}/.z2term/events.jsonl
         |  seen=${d}(wc -c < "${d}events" 2>/dev/null) || seen=0
-        |  fired=
+        |  fired=; tick=0
         |  while running; do
-        |    temp=${d}(z2-state temp 2>/dev/null); level=${d}(z2-state level 2>/dev/null); charging=${d}(z2-state charging 2>/dev/null)
+        |    # 空きメモリは急に減るので 5 秒ごと。温度・電池はアプリに聞くので 30 秒ごと
+        |    avail=${d}(avail_mb)
+        |    if [ ${d}((tick % 6)) = 0 ]; then
+        |      temp=${d}(z2-state temp 2>/dev/null); level=${d}(z2-state level 2>/dev/null); charging=${d}(z2-state charging 2>/dev/null)
+        |    fi
+        |    tick=${d}((tick + 1))
         |    for rule in ${d}WATCH; do
         |      kind=${d}{rule%%:*}; rest=${d}{rule#*:}; value=${d}{rest%%:*}; action=${d}{rest#*:}
         |      hit=0; again=0
@@ -928,6 +1060,12 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |          if [ "${d}charging" = false ] && [ "${d}level" -le "${d}value" ]; then hit=1; fi
         |          if [ "${d}charging" = true ] || [ "${d}level" -gt "${d}value" ]; then again=1; fi
         |          why="${watchLow}" ;;
+        |        mem)
+        |          case "${d}avail" in ''|*[!0-9]*) continue ;; esac
+        |          if [ "${d}avail" -lt "${d}value" ]; then hit=1; fi
+        |          if [ "${d}avail" -ge ${d}((value + 100)) ]; then again=1; fi
+        |          why="${watchMemLow}" ;;
+        |        *) continue ;;
         |      esac
         |      case " ${d}fired " in
         |        *" ${d}rule "*)  # 動いた後は、戻るまで見送る
@@ -937,21 +1075,63 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |      [ "${d}hit" = 1 ] || continue
         |      fired="${d}fired ${d}rule"
         |      watch_act "${d}why" "${d}action"
+        |      running || break
         |    done
-        |    # 30 秒ごとに見る。その間も 5 秒ごとに通知の「再開」ボタンを見る
-        |    i=0
-        |    while [ "${d}i" -lt 6 ] && running; do
-        |      size=${d}(wc -c < "${d}events" 2>/dev/null) || size=0
-        |      if [ "${d}size" -gt "${d}seen" ]; then
-        |        if tail -c +"${d}((seen + 1))" "${d}events" | grep '"notify_action"' | grep -qF "\"name\":\"z2vm-${d}NAME\""; then
-        |          monitor cont && rm -f "${d}d/paused"
-        |        fi
-        |        seen=${d}size
-        |      elif [ "${d}size" -lt "${d}seen" ]; then seen=${d}size; fi
-        |      sleep 5; i=${d}((i + 1))
-        |    done
+        |    # 通知の「再開」ボタン (z2-notify -b が events.jsonl に notify_action を書く)
+        |    size=${d}(wc -c < "${d}events" 2>/dev/null) || size=0
+        |    if [ "${d}size" -gt "${d}seen" ]; then
+        |      if tail -c +"${d}((seen + 1))" "${d}events" | grep '"notify_action"' | grep -qF "\"name\":\"z2vm-${d}NAME\""; then
+        |        monitor cont && rm -f "${d}d/paused"
+        |      fi
+        |      seen=${d}size
+        |    elif [ "${d}size" -lt "${d}seen" ]; then seen=${d}size; fi
+        |    sleep 5
         |  done
         |  rm -f "${d}d/paused"
+        |}
+        |# 状態の保存: 止めて (stop)、メモリの中身ごとファイルへ書き (migrate file:)、QEMU を終える。
+        |# 再開は start が -incoming file: で読み込む。UEFI の変数 (raw) があるので savevm (qcow2 の中) は使えない
+        |cmd_suspend() {
+        |  lock_vm "${d}1"; load "${d}1"; runtime_paths
+        |  running || die "${notRunning}"
+        |  [ -z "${d}USB" ] || die "${suspendUsb}"
+        |  file_migration "qemu-system-${d}ARCH" || die "${suspendOld}"
+        |  have socat || have python3 || die "${monitorFail}"
+        |  echo "${suspending}"
+        |  rm -f "${d}d/state.tmp"
+        |  monitor stop || die "${monitorFail}"
+        |  path=${d}(printf '%s' "${d}d/state.tmp" | sed 's/[\\"]/\\&/g')
+        |  monitor "migrate \"file:${d}path\""
+        |  # 進み具合を 1 秒ごとに見る (大きなメモリでも 30 分で打ち切る)
+        |  i=0; st=
+        |  while [ "${d}i" -lt 1800 ]; do
+        |    st=${d}(monitor_ask 'info migrate' | sed -n 's/^Status:[[:space:]]*//p' | head -n 1)
+        |    case "${d}st" in completed|failed|cancelled) break ;; esac
+        |    kill -0 "${d}pid" 2>/dev/null || break
+        |    sleep 1; i=${d}((i + 1))
+        |  done
+        |  if [ "${d}st" != completed ]; then
+        |    monitor migrate_cancel
+        |    [ -f "${d}d/paused" ] || monitor cont
+        |    rm -f "${d}d/state.tmp"
+        |    die "${suspendFail}"
+        |  fi
+        |  # 再開のときに同じ形で起こせるよう、保存したときの設定を残す
+        |  runIso=${d}(cat "${d}d/run.iso" 2>/dev/null) || runIso=1
+        |  if ! {
+        |    conf_setting S_MEM "${d}MEM" && conf_setting S_CPUS "${d}CPUS" &&
+        |    conf_setting S_ISO "${d}ISO" && conf_setting S_USEISO "${d}runIso"
+        |  } > "${d}d/state.conf" || ! mv -f "${d}d/state.tmp" "${d}d/state.bin"; then
+        |    rm -f "${d}d/state.tmp" "${d}d/state.conf"
+        |    [ -f "${d}d/paused" ] || monitor cont
+        |    die "${suspendFail}"
+        |  fi
+        |  monitor quit
+        |  i=0; while kill -0 "${d}pid" 2>/dev/null && [ "${d}i" -lt 50 ]; do sleep 0.2; i=${d}((i + 1)); done
+        |  if kill -0 "${d}pid" 2>/dev/null; then kill -9 "${d}pid"; fi
+        |  rm -f "${d}d/qemu.pid" "${d}mon" "${d}ser" "${d}d/paused"
+        |  size=${d}(du -h "${d}d/state.bin" 2>/dev/null | cut -f1)
+        |  echo "${suspended}"
         |}
         |cmd_pause() {
         |  lock_vm "${d}1"; load "${d}1"; runtime_paths
@@ -1157,7 +1337,8 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |    [ -f "${d}c" ] || continue; found=1
         |    d=${d}{c%/vm.conf}; n=${d}{d##*/}
         |    ARCH=; MEM=; CPUS=; WATCH=; . "${d}c"
-        |    if ! running; then st="${stStop}"
+        |    if ! running; then
+        |      if [ -f "${d}d/state.bin" ]; then st="${stSaved}"; else st="${stStop}"; fi
         |    elif [ -f "${d}d/paused" ]; then st="${stPaused} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"
         |    else st="${stRun} (VNC 127.0.0.1:${d}(cat "${d}d/vnc.port" 2>/dev/null))"; fi
         |    [ -z "${d}WATCH" ] || st="${d}st  ${watchWord}: ${d}WATCH"
@@ -1191,6 +1372,7 @@ z2-vm pause <名前> / z2-vm resume <名前>   手で一時停止・再開"
         |  check)   cmd_check ;;
         |  pause)   [ -n "${d}1" ] || die "${usage}"; cmd_pause "${d}1" ;;
         |  resume)  [ -n "${d}1" ] || die "${usage}"; cmd_resume "${d}1" ;;
+        |  suspend) [ -n "${d}1" ] || die "${usage}"; cmd_suspend "${d}1" ;;
         |  __watch) cmd_watch "${d}1" ;;
         |  *) die "${unknownCmd}" ;;
         |esac
