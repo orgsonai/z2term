@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.94 (versionCode 1132)** USB drives written with `z2-disk write --persist` were slow to return to the prompt when started on a PC; this is fixed. The inode tables of the ext4 area that keeps changes were not filled with zeros when it was created, so Linux on the PC kept filling them in the background on every start, holding up small writes. They are now filled while writing (on large drives this adds a few minutes).
+
 **1.1.93 (versionCode 1131)** In German, the message shown for USB devices without Bulk-Only support now addresses the reader the same way as the other messages.
 
 **1.1.92 (versionCode 1130)** `z2-disk` can use USB SSDs bound to Android's UAS driver when they also support Bulk-Only Transport (BOT). It switches to BOT while it uses the drive and hands it back to Android on detach.

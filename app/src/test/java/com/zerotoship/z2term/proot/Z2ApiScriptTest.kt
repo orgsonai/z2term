@@ -828,7 +828,7 @@ class Z2ApiScriptTest {
             // --persist (1.1.41): archiso の起動の設定に cow_label を足し、同じラベルの ext4 を作る
             assertTrue("z2-disk に --persist が無い ($lang)", body.contains("--persist) PERSIST=1"))
             assertTrue("--persist が cow_label を足さない ($lang)", body.contains("cow_label=Z2PERSIST") && body.contains("plabel=Z2PERSIST") &&
-                body.contains("mkfs.ext4 -q -F -L \"${'$'}plabel\""))
+                body.contains("mkfs.ext4 -q -F -E lazy_itable_init=0 -L \"${'$'}plabel\""))
             // --persist (1.1.89): Ubuntu は writable と persistent、Debian live は persistence と persistence.conf
             assertTrue("--persist が Ubuntu に対応しない ($lang)", body.contains("plabel=writable") && body.contains("pword='persistent  '"))
             assertTrue("--persist が Debian live に対応しない ($lang)", body.contains("plabel=persistence") &&

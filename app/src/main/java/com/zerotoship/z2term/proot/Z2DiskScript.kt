@@ -1130,7 +1130,11 @@ fun z2DiskScript(lang: String): String {
         |    [ -n "${d}pp" ] || sleep 0.2; i=${d}((i + 1))
         |  done
         |  [ -n "${d}pp" ] || die "${noPart}"
-        |  mkfs.ext4 -q -F -L "${d}plabel" "${d}D/${d}pp" >/dev/null || { set -- ext4; die "${fsFail}"; }
+        |  # inode の表はここで 0 で埋め切る (1.1.94)。z2disk の FUSE は 0 埋めを USB メモリに任せられないので、既定だと
+        |  # 埋めないまま「済み」の印も付かず、PC の Linux が起動のたびに裏で埋め続ける (117GB で約 2GB)。遅い USB メモリでは
+        |  # それが履歴などの小さな書き込みを待たせ、プロンプトの戻りが遅くなる。ジャーナルは埋めなくてよい (jbd2 は古い中身を読まない)
+        |  set -- ext4; echo "${creatingFs}"
+        |  mkfs.ext4 -q -F -E lazy_itable_init=0 -L "${d}plabel" "${d}D/${d}pp" >/dev/null || die "${fsFail}"
         |  if [ "${d}pkind" != arch ]; then
         |    for o in ${d}poffsets; do
         |      printf '%s' "${d}pword" | dd of="${d}D/disk" bs=1 seek="${d}o" conv=notrunc 2>/dev/null || die "${writeFail}"

@@ -687,7 +687,7 @@ z2-disk clone 1 2                             # 1 番から 2 番へディスク
 - **USB SSD（1.1.92）**。Android が UAS で接続した SSD も、Bulk-Only（BOT）を備えていれば使えます。z2-disk が使う間は BOT に切り替え、解除時に Android へ返します。UAS 専用の機器は対象外です。
 - **同時操作（1.1.81）**。同じ USB メモリ（またはイメージ）を別の z2-disk 操作が使っている間は、終わってから再実行します。別の USB メモリの操作は並んで動けます。仮想マシンに割り当てた USB は、仮想マシンを停止してから使えます。
 - **道具**: 初期化には `sfdisk`（util-linux）と、選んだ形式の Linux パッケージが必要です。FAT32 は dosfstools、exFAT は exfatprogs、NTFS は ntfs-3g または ntfsprogs、ext4 は e2fsprogs、Btrfs は btrfs-progs、XFS は xfsprogs、F2FS は f2fs-tools です。`make` は 7zip・mtools を使い、必要に応じて wimlib も使います。道具が足りない場合はパッケージ名を表示します。
-- **変更を残す（持ち運び用の Linux）**: `z2-disk write <ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4）を作り、起動の設定を書き換えます。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。対応する ISO は次のとおりです（どれも `e2fsprogs` が要ります）。
+- **変更を残す（持ち運び用の Linux）**: `z2-disk write <ISO> --persist` で書くと、ISO の後ろの空きに保存の場所（ext4）を作り、起動の設定を書き換えます。起動してから入れたパッケージや作ったファイルが、次の起動でも残ります。対応する ISO は次のとおりです（どれも `e2fsprogs` が要ります）。保存の場所は書くときに中まで準備するので、大きな USB メモリでは書き込みが数分長くなります（1.1.94）。
   - **Arch Linux**: 保存の場所のラベルは `Z2PERSIST`。起動の設定に `cow_label=Z2PERSIST` を足します。PC を UEFI で起動したときに効きます（古い BIOS の起動では残りません）。`mtools` も要ります。
   - **Ubuntu（1.1.89）**: ラベルは `writable`。起動の設定の `quiet splash` を `persistent` に置き換えます。UEFI でも BIOS でも残ります。起動の途中は絵の代わりに文字が流れます。
   - **Debian live（1.1.89）**: ラベルは `persistence`（中に `persistence.conf`）。起動の設定の `quiet splash` を `persistence` に置き換えます。UEFI でも BIOS でも残ります。起動の途中は絵の代わりに文字が流れます。
