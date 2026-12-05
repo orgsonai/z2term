@@ -389,7 +389,7 @@ internal object CliEs : CliLanguage {
             "disk.unknownCmd" to "Comando desconocido: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk funciona con el motor z2k. Elige z2k en ⚙ › Entorno Linux › Motor de ejecución y úsalo en una pestaña nueva",
             "disk.eOpen" to "No se puede abrir el dispositivo USB (${d}detail)",
-            "disk.eNotStorage" to "Este dispositivo USB no es una memoria USB (almacenamiento masivo, Bulk-Only)",
+            "disk.eNotStorage" to "Usa una unidad USB compatible con Bulk-Only (BOT)",
             "disk.eClaim" to "No se puede retirar la memoria USB de Android (${d}detail)",
             "disk.eNoAnswer" to "La memoria USB no responde (${d}code)",
             "disk.eBlock" to "La memoria USB usa un tamaño de bloque no compatible",

@@ -389,7 +389,7 @@ internal object CliZhTw : CliLanguage {
             "disk.unknownCmd" to "未知指令：${d}cmd（z2-disk --help）",
             "disk.eNoFuse" to "z2-disk 需在 z2k 引擎下使用。請在 ⚙ › Linux 環境 › 執行引擎 中選擇 z2k，並在新分頁中使用",
             "disk.eOpen" to "無法開啟 USB 裝置（${d}detail）",
-            "disk.eNotStorage" to "這個 USB 裝置不是隨身碟（大量儲存，Bulk-Only）",
+            "disk.eNotStorage" to "請使用支援 Bulk-Only（BOT）的 USB 磁碟",
             "disk.eClaim" to "無法從 Android 中斷隨身碟（${d}detail）",
             "disk.eNoAnswer" to "隨身碟沒有回應（${d}code）",
             "disk.eBlock" to "隨身碟的區塊大小無法處理",

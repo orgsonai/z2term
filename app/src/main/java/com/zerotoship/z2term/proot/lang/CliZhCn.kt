@@ -389,7 +389,7 @@ internal object CliZhCn : CliLanguage {
             "disk.unknownCmd" to "未知命令：${d}cmd（z2-disk --help）",
             "disk.eNoFuse" to "z2-disk 需在 z2k 引擎下使用。请在 ⚙ › Linux 环境 › 执行引擎 中选择 z2k，并在新标签页中使用",
             "disk.eOpen" to "无法打开 USB 设备（${d}detail）",
-            "disk.eNotStorage" to "这个 USB 设备不是 U 盘（大容量存储，Bulk-Only）",
+            "disk.eNotStorage" to "请使用支持 Bulk-Only（BOT）的 USB 驱动器",
             "disk.eClaim" to "无法从 Android 断开 U 盘（${d}detail）",
             "disk.eNoAnswer" to "U 盘没有响应（${d}code）",
             "disk.eBlock" to "U 盘的块大小无法处理",

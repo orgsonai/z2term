@@ -394,7 +394,7 @@ internal object CliPtBr : CliLanguage {
             "disk.unknownCmd" to "Comando desconhecido: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk funciona com o mecanismo z2k. Escolha z2k em ⚙ › Ambiente Linux › Mecanismo de execução e use-o em uma nova aba",
             "disk.eOpen" to "Não é possível abrir o dispositivo USB (${d}detail)",
-            "disk.eNotStorage" to "Este dispositivo USB não é um pendrive (armazenamento em massa, Bulk-Only)",
+            "disk.eNotStorage" to "Use uma unidade USB compatível com Bulk-Only (BOT)",
             "disk.eClaim" to "Não é possível retirar o pendrive do Android (${d}detail)",
             "disk.eNoAnswer" to "O pendrive não responde (${d}code)",
             "disk.eBlock" to "O pendrive usa um tamanho de bloco não suportado",

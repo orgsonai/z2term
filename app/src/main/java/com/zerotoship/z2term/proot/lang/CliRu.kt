@@ -394,7 +394,7 @@ internal object CliRu : CliLanguage {
             "disk.unknownCmd" to "Неизвестная команда: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk работает с движком z2k. Выберите z2k в ⚙ › Среда Linux › Движок выполнения и используйте его в новой вкладке",
             "disk.eOpen" to "Не удаётся открыть USB-устройство (${d}detail)",
-            "disk.eNotStorage" to "Это USB-устройство не флешка (накопитель, Bulk-Only)",
+            "disk.eNotStorage" to "Используйте USB-накопитель с поддержкой Bulk-Only (BOT)",
             "disk.eClaim" to "Не удаётся отключить флешку от Android (${d}detail)",
             "disk.eNoAnswer" to "Флешка не отвечает (${d}code)",
             "disk.eBlock" to "Флешка использует неподдерживаемый размер блока",

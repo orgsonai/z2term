@@ -477,8 +477,8 @@ fun z2DiskScript(lang: String): String {
         ja = "USB の機器を開けません (${d}detail)"
     )
     val eNotStorage = t("disk.eNotStorage",
-        en = "this USB device is not a USB drive (mass storage, Bulk-Only)",
-        ja = "この USB 機器は USB メモリ (マスストレージ・Bulk-Only) ではありません"
+        en = "use a USB drive that supports Bulk-Only (BOT)",
+        ja = "Bulk-Only（BOT）に対応する USB ドライブを使ってください"
     )
     val eClaim = t("disk.eClaim",
         en = "cannot take the USB drive over from Android (${d}detail)",

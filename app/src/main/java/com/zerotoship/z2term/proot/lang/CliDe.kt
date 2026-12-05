@@ -393,7 +393,7 @@ internal object CliDe : CliLanguage {
             "disk.unknownCmd" to "Unbekannter Befehl: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk funktioniert mit der z2k-Engine. Wähle z2k unter ⚙ › Linux-Umgebung › Ausführungsumgebung und nutze es in einem neuen Tab",
             "disk.eOpen" to "Das USB-Gerät lässt sich nicht öffnen (${d}detail)",
-            "disk.eNotStorage" to "Dieses USB-Gerät ist kein USB-Stick (Massenspeicher, Bulk-Only)",
+            "disk.eNotStorage" to "Verwenden Sie ein USB-Laufwerk mit Bulk-Only-Unterstützung (BOT)",
             "disk.eClaim" to "Der USB-Stick kann Android nicht entzogen werden (${d}detail)",
             "disk.eNoAnswer" to "Der USB-Stick antwortet nicht (${d}code)",
             "disk.eBlock" to "Der USB-Stick nutzt eine Blockgröße, die nicht unterstützt wird",

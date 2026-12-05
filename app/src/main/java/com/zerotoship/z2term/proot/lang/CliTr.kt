@@ -394,7 +394,7 @@ internal object CliTr : CliLanguage {
             "disk.unknownCmd" to "Bilinmeyen komut: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk z2k motoruyla çalışır. ⚙ › Linux ortamı › Çalıştırma motoru bölümünde z2k'yi seçin ve yeni bir sekmede kullanın",
             "disk.eOpen" to "USB aygıtı açılamıyor (${d}detail)",
-            "disk.eNotStorage" to "Bu USB aygıtı bir USB bellek değil (yığın depolama, Bulk-Only)",
+            "disk.eNotStorage" to "Bulk-Only (BOT) destekleyen bir USB sürücü kullanın",
             "disk.eClaim" to "USB bellek Android'den alınamıyor (${d}detail)",
             "disk.eNoAnswer" to "USB bellek yanıt vermiyor (${d}code)",
             "disk.eBlock" to "USB bellek desteklenmeyen bir blok boyutu kullanıyor",

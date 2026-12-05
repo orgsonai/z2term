@@ -389,7 +389,7 @@ internal object CliKo : CliLanguage {
             "disk.unknownCmd" to "알 수 없는 명령: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk는 z2k 엔진에서 쓸 수 있습니다. ⚙ › Linux 환경 › 실행 엔진 에서 z2k를 고른 뒤 새 탭에서 쓰세요",
             "disk.eOpen" to "USB 기기를 열 수 없습니다(${d}detail)",
-            "disk.eNotStorage" to "이 USB 기기는 USB 메모리(대용량 저장 장치, Bulk-Only)가 아닙니다",
+            "disk.eNotStorage" to "Bulk-Only(BOT)를 지원하는 USB 드라이브를 사용하세요",
             "disk.eClaim" to "Android에서 USB 메모리를 분리할 수 없습니다(${d}detail)",
             "disk.eNoAnswer" to "USB 메모리가 응답하지 않습니다(${d}code)",
             "disk.eBlock" to "USB 메모리의 블록 크기를 다룰 수 없습니다",

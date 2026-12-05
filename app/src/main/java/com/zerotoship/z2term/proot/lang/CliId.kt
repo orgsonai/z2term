@@ -394,7 +394,7 @@ internal object CliId : CliLanguage {
             "disk.unknownCmd" to "Perintah tidak dikenal: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk bekerja dengan mesin z2k. Pilih z2k di ⚙ › Lingkungan Linux › Mesin eksekusi, lalu gunakan di tab baru",
             "disk.eOpen" to "Tidak bisa membuka perangkat USB (${d}detail)",
-            "disk.eNotStorage" to "Perangkat USB ini bukan flashdisk USB (penyimpanan massal, Bulk-Only)",
+            "disk.eNotStorage" to "Gunakan drive USB yang mendukung Bulk-Only (BOT)",
             "disk.eClaim" to "Tidak bisa melepas flashdisk USB dari Android (${d}detail)",
             "disk.eNoAnswer" to "Flashdisk USB tidak menjawab (${d}code)",
             "disk.eBlock" to "Flashdisk USB memakai ukuran blok yang tidak didukung",

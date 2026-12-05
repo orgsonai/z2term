@@ -394,7 +394,7 @@ internal object CliVi : CliLanguage {
             "disk.unknownCmd" to "Lệnh không rõ: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk chạy với công cụ z2k. Hãy chọn z2k trong ⚙ › Môi trường Linux › Công cụ thực thi rồi dùng trong một tab mới",
             "disk.eOpen" to "Không mở được thiết bị USB (${d}detail)",
-            "disk.eNotStorage" to "Thiết bị USB này không phải là USB lưu trữ (mass storage, Bulk-Only)",
+            "disk.eNotStorage" to "Hãy dùng ổ USB hỗ trợ Bulk-Only (BOT)",
             "disk.eClaim" to "Không tách được USB khỏi Android (${d}detail)",
             "disk.eNoAnswer" to "USB không phản hồi (${d}code)",
             "disk.eBlock" to "USB dùng kích thước khối không được hỗ trợ",

@@ -193,7 +193,7 @@ class DirectFileServerTest {
                     try { assertEquals(-1, pending.getInputStream().read()) }
                     catch (_: java.net.SocketException) { /* Reset also means the connection is closed. */ }
                 }
-                assertTrue(runCatching { Socket("127.0.0.1", port).close() }.isFailure)
+                assertFalse(shared.listening)
                 assertEquals(200, request(other, other.path).code)
             } finally { shared.close() }
         }

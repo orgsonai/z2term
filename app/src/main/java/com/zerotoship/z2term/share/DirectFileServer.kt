@@ -58,7 +58,7 @@ internal class DirectFileServer(
     }
     internal val localPort get() = listener.localPort
     /** False once closed: the listening socket is gone and nothing further is accepted. */
-    internal val listening get() = running.get() && !listener.isClosed
+    internal val listening get() = !listener.isClosed
     // The private listener uses its actual port until the HTTPS relay is ready.
     @Volatile private var origin: String = origin ?: DirectShareAddress.httpOrigin(requireNotNull(bindAddress), localPort)
     val url get() = this.origin + path

@@ -13,10 +13,9 @@
 //   libusb も libfuse も使わない (ライセンスの追加なし)。usbfs の fd は z2term のアプリが Android の UsbManager から
 //   開いたものを、抽象名前空間の UNIX ソケット (環境変数 Z2USB_SOCKET) の SCM_RIGHTS で受け取る
 //   (静的リンクだと LD_PRELOAD の libz2usb.so が効かないので、同じ手順をここで踏む)。
-// ⚠ Android は USB メモリをカーネルの usb-storage で掴んでいる。まず CLAIMINTERFACE を試し、EBUSY なら
-//   USBDEVFS_DISCONNECT_CLAIM (IF_DRIVER "usb-storage") で外すと掴むを 1 回で行う (1.1.78)。usb-storage 以外
-//   (別のアプリの usbfs・uas など) が掴んでいれば外さずに busy で断る。Android がマウント中かの確認は z2-disk 側。
-//   終わったら USBDEVFS_CONNECT で Android へ返す (Android が読み直して /storage/<ID> に出す)。
+// ⚠ CLAIMINTERFACE で使用中なら、USBDEVFS_DISCONNECT_CLAIM (IF_DRIVER) で usb-storage か uas から取得する。
+//   uas からは、同じインターフェースに Bulk-Only の代替設定がある機器だけ取得し、その設定に切り替える。
+//   Android がマウント中かの確認は z2-disk 側。終わったら USBDEVFS_CONNECT でカーネルへ返す。
 // ⚠ Android が開いた usbfs の fd は読み位置が記述子の末尾にある (開くときに読んでいる)。記述子は pread で先頭から読む。
 //
 // 作り方: scripts/build-z2root.sh が NDK で静的に作り、jniLibs/arm64-v8a/libz2disk.so として同梱する
@@ -25,6 +24,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fuse.h>
+#include <linux/usb/ch9.h>
 #include <linux/usbdevice_fs.h>
 #include <signal.h>
 #include <stddef.h>
@@ -50,11 +50,11 @@ static uint32_t g_bs = 512;     // ブロックの大きさ
 static char g_vendor[9], g_product[17], g_rev[5];
 static char g_src[256];
 
-static void die(const char *m) { fprintf(stderr, "z2disk: %s\n", m); exit(1); }
-static void dief(const char *m, int e) { fprintf(stderr, "z2disk: %s: %s\n", m, strerror(e)); exit(1); }
+static _Noreturn void die(const char *m) { fprintf(stderr, "z2disk: %s\n", m); exit(1); }
+static _Noreturn void dief(const char *m, int e) { fprintf(stderr, "z2disk: %s: %s\n", m, strerror(e)); exit(1); }
 
 // ---- USB (Bulk-Only Transport + SCSI) ----
-static int g_if = -1, g_in = -1, g_out = -1, g_claimed, g_disc;
+static int g_if = -1, g_in = -1, g_out = -1, g_claimed, g_disc, g_bot_ready;
 static uint32_t g_tag = 1;
 
 static int bulk(int ep, void *buf, unsigned len, unsigned ms) {
@@ -161,7 +161,11 @@ static int usb_open_broker(const char *path) {
 
 static void usb_give_back(void) {
     if (g_kind != 1 || g_fd < 0) return;
-    if (g_claimed) { uint8_t sc[10] = { 0x35 }; scsi(sc, 10, 0, 0, 0, 0); }  // SYNCHRONIZE CACHE
+    if (g_bot_ready) {
+        g_bot_ready = 0;
+        uint8_t sc[10] = { 0x35 };  // SYNCHRONIZE CACHE
+        scsi(sc, 10, 0, 0, 0, 0);
+    }
     if (g_claimed) { unsigned i = (unsigned)g_if; ioctl(g_fd, USBDEVFS_RELEASEINTERFACE, &i); g_claimed = 0; }
     if (g_disc) {
         struct usbdevfs_ioctl c = { .ifno = g_if, .ioctl_code = USBDEVFS_CONNECT, .data = 0 };
@@ -170,22 +174,75 @@ static void usb_give_back(void) {
     }
 }
 
-static void usb_attach(const char *path) {
-    g_fd = usb_open_broker(path);
-    if (g_fd < 0) dief("open", errno);
-    uint8_t d[4096];
-    int n = (int)pread(g_fd, d, sizeof d, 0);  // デバイス記述子 + 構成記述子の生の並び。Android が開いた fd は読み位置が末尾にあるので先頭から
-    int ok = 0;
-    for (int i = 0; n > 0 && i + 2 <= n && d[i] >= 2; i += d[i]) {
-        if (d[i + 1] == 4 && d[i] >= 9) {
-            if (ok) break;
-            ok = d[i + 5] == 8 && d[i + 7] == 0x50;  // class 8 / protocol 0x50 (Bulk-Only)
-            if (ok) { g_if = d[i + 2]; g_in = g_out = -1; }
-        } else if (d[i + 1] == 5 && d[i] >= 7 && ok && (d[i + 3] & 3) == 2) {
-            if (d[i + 2] & 0x80) g_in = d[i + 2]; else g_out = d[i + 2];
+struct bot_interface { int number, alt, in, out, has_uas, set_alt; };
+
+static struct bot_interface bot_find(const uint8_t *d, size_t len) {
+    struct bot_interface selected = { .number = -1 }, current = { .number = -1 };
+    uint8_t alternatives[256] = {0}, has_uas[256] = {0};
+    for (size_t i = 0; i < len; i += d[i]) {
+        if (d[i] < 2 || d[i] > len - i) break;
+        if (d[i + 1] == USB_DT_INTERFACE) {
+            current.number = -1;
+            if (d[i] < USB_DT_INTERFACE_SIZE) continue;
+            int number = d[i + 2], alt = d[i + 3];
+            if (alt != 0) alternatives[number] = 1;
+            if (d[i + 5] != USB_CLASS_MASS_STORAGE) continue;
+            if (d[i + 7] == 0x62) has_uas[number] = 1;  // USB Attached SCSI
+            if (d[i + 7] == 0x50)
+                current = (struct bot_interface){ .number = number, .alt = alt };
+        } else if (current.number >= 0 && d[i + 1] == USB_DT_ENDPOINT && d[i] >= USB_DT_ENDPOINT_SIZE &&
+                   (d[i + 3] & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_BULK &&
+                   (d[i + 2] & USB_ENDPOINT_NUMBER_MASK)) {
+            if (d[i + 2] & USB_DIR_IN) current.in = d[i + 2]; else current.out = d[i + 2];
+            if (selected.number < 0 && current.in && current.out) selected = current;
         }
     }
-    if (g_if < 0 || g_in < 0 || g_out < 0) die("notstorage");
+    if (selected.number >= 0) {
+        selected.has_uas = has_uas[selected.number];
+        selected.set_alt = alternatives[selected.number];
+    }
+    return selected;
+}
+
+static struct bot_interface usb_read_bot(void) {
+    // Android が開いた fd は読み位置が記述子の末尾にあるので pread で先頭から読む。
+    uint8_t device[USB_DT_DEVICE_SIZE];
+    if (pread(g_fd, device, sizeof device, 0) != sizeof device || device[1] != USB_DT_DEVICE)
+        die("notstorage");
+    unsigned configs = device[17];
+    uint8_t active = 0;
+    if (configs > 1) {
+        struct usbdevfs_ctrltransfer c = {
+            .bRequestType = USB_DIR_IN, .bRequest = USB_REQ_GET_CONFIGURATION,
+            .wLength = 1, .timeout = 2000, .data = &active
+        };
+        int n = ioctl(g_fd, USBDEVFS_CONTROL, &c);
+        if (n != 1) dief("open", n < 0 ? errno : EIO);
+    }
+    off_t offset = USB_DT_DEVICE_SIZE;
+    for (unsigned i = 0; i < configs; i++) {
+        uint8_t header[USB_DT_CONFIG_SIZE];
+        if (pread(g_fd, header, sizeof header, offset) != sizeof header || header[1] != USB_DT_CONFIG)
+            break;
+        size_t len = (size_t)header[2] | (size_t)header[3] << 8;
+        if (header[0] < sizeof header || len < header[0]) break;
+        if (configs == 1 || active == header[5]) {
+            uint8_t *desc = calloc(1, len);
+            if (!desc) die("nomem");
+            struct bot_interface bot = { .number = -1 };
+            if (pread(g_fd, desc, len, offset) == (ssize_t)len)
+                bot = bot_find(desc + header[0], len - header[0]);
+            free(desc);
+            if (bot.number >= 0) return bot;
+            break;
+        }
+        offset += (off_t)len;
+    }
+    die("notstorage");
+}
+
+static void usb_claim_bot(struct bot_interface bot) {
+    g_if = bot.number; g_in = bot.in; g_out = bot.out;
     unsigned ifn = (unsigned)g_if;
     if (ioctl(g_fd, USBDEVFS_CLAIMINTERFACE, &ifn) != 0) {
         if (errno != EBUSY) dief("claim", errno);
@@ -193,13 +250,33 @@ static void usb_attach(const char *path) {
         struct usbdevfs_disconnect_claim dc = {
             .interface = ifn, .flags = USBDEVFS_DISCONNECT_CLAIM_IF_DRIVER, .driver = "usb-storage"
         };
-        if (ioctl(g_fd, USBDEVFS_DISCONNECT_CLAIM, &dc) != 0) {
+        int r = ioctl(g_fd, USBDEVFS_DISCONNECT_CLAIM, &dc);
+        if (r != 0 && errno == EBUSY && bot.has_uas) {
+            strcpy(dc.driver, "uas");
+            r = ioctl(g_fd, USBDEVFS_DISCONNECT_CLAIM, &dc);
+        }
+        if (r != 0) {
             int e = errno;
             dief(e == EBUSY ? "busy" : "claim", e);
         }
         g_disc = 1;
     }
     g_claimed = 1;
+    if (bot.set_alt) {
+        struct usbdevfs_setinterface s = { .interface = ifn, .altsetting = (unsigned)bot.alt };
+        if (ioctl(g_fd, USBDEVFS_SETINTERFACE, &s) != 0) {
+            int e = errno;
+            usb_give_back();
+            dief("claim", e);
+        }
+    }
+    g_bot_ready = 1;
+}
+
+static void usb_attach(const char *path) {
+    g_fd = usb_open_broker(path);
+    if (g_fd < 0) dief("open", errno);
+    usb_claim_bot(usb_read_bot());
     uint8_t buf[64];
     uint32_t got = 0;
     uint8_t inq[6] = { 0x12, 0, 0, 0, 36, 0 };

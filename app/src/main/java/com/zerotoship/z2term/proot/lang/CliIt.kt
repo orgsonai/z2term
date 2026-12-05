@@ -394,7 +394,7 @@ internal object CliIt : CliLanguage {
             "disk.unknownCmd" to "Comando sconosciuto: ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk funziona con il motore z2k. Scegli z2k in ⚙ › Ambiente Linux › Motore di esecuzione e usalo in una nuova scheda",
             "disk.eOpen" to "Impossibile aprire il dispositivo USB (${d}detail)",
-            "disk.eNotStorage" to "Questo dispositivo USB non è una chiavetta USB (archiviazione di massa, Bulk-Only)",
+            "disk.eNotStorage" to "Usa un'unità USB che supporta Bulk-Only (BOT)",
             "disk.eClaim" to "Impossibile togliere la chiavetta USB ad Android (${d}detail)",
             "disk.eNoAnswer" to "La chiavetta USB non risponde (${d}code)",
             "disk.eBlock" to "La chiavetta USB usa una dimensione di blocco non supportata",

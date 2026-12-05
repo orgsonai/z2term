@@ -394,7 +394,7 @@ internal object CliFr : CliLanguage {
             "disk.unknownCmd" to "Commande inconnue : ${d}cmd (z2-disk --help)",
             "disk.eNoFuse" to "z2-disk fonctionne avec le moteur z2k. Choisissez z2k dans ⚙ › Environnement Linux › Moteur d’exécution, puis utilisez-le dans un nouvel onglet",
             "disk.eOpen" to "Impossible d’ouvrir l’appareil USB (${d}detail)",
-            "disk.eNotStorage" to "Cet appareil USB n’est pas une clé USB (stockage de masse, Bulk-Only)",
+            "disk.eNotStorage" to "Utilisez un disque USB compatible avec Bulk-Only (BOT)",
             "disk.eClaim" to "Impossible de retirer la clé USB à Android (${d}detail)",
             "disk.eNoAnswer" to "La clé USB ne répond pas (${d}code)",
             "disk.eBlock" to "La clé USB utilise une taille de bloc non prise en charge",
