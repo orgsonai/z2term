@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.93（versionCode 1131）**　ドイツ語で、BOT に対応しない USB 機器を挿したときの案内の言い回しを、ほかの文に揃えました。
+
 **1.1.92（versionCode 1130）**　Android が UAS で接続した USB SSD を、Bulk-Only（BOT）対応の機種なら `z2-disk` で使えるようにしました。使用中は BOT に切り替え、解除時に Android へ返します。
 
 **1.1.91（versionCode 1129）**　コンテナを動かしている間などスマホのメモリが混み合っているとき、`z2-disk` の書き込みが「Input/output error」や「No buffer space available」で止まることがあったのを直しました。USB メモリとのやり取りと、z2k エンジンの FUSE（`z2-disk mount` などで開くファイル）の 1 回に運ぶ量を小さく分け、大きな一続きのメモリが要らないようにしました。

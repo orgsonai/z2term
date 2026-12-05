@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.93 (versionCode 1131)** In German, the message shown for USB devices without Bulk-Only support now addresses the reader the same way as the other messages.
+
 **1.1.92 (versionCode 1130)** `z2-disk` can use USB SSDs bound to Android's UAS driver when they also support Bulk-Only Transport (BOT). It switches to BOT while it uses the drive and hands it back to Android on detach.
 
 **1.1.91 (versionCode 1129)** While the phone's memory was busy, for example while containers ran, `z2-disk` writes could stop with "Input/output error" or "No buffer space available"; this is fixed. Transfers to the USB drive and through the z2k engine's FUSE (files opened with `z2-disk mount` and similar) now move smaller pieces at a time, so they no longer need large contiguous memory.
