@@ -95,13 +95,23 @@ internal class ShareRelay(
         }
     } catch (_: IOException) { false }
 
+    /**
+     * ⚠ The service calls this from onDestroy on the main thread. Closing a pooled TLS connection
+     * and disconnecting SSH both write to the network, which Android refuses there
+     * (NetworkOnMainThreadException crashed the app when sharing stopped). Mark closed and cancel
+     * calls here, then tear the connections down on a worker thread.
+     */
     @Synchronized override fun close() {
         if (closed) return
         closed = true
         client.dispatcher.cancelAll()
-        client.connectionPool.evictAll()
-        link?.close()
-        sessions.asReversed().forEach { runCatching { it.disconnect() } }
+        val opened = link
+        val owned = sessions.toList().asReversed()
         sessions.clear()
+        Thread({
+            runCatching { client.connectionPool.evictAll() }
+            runCatching { opened?.close() }
+            owned.forEach { runCatching { it.disconnect() } }
+        }, "z2-share-relay-close").apply { isDaemon = true }.start()
     }
 }

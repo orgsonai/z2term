@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-05 / Target version: 1.1.94 (versionCode 1132)
+Last updated: 2026-12-05 / Target version: 1.1.95 (versionCode 1133)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -702,10 +702,12 @@ Appends an `alarm` event (with `{name}`) to events.jsonl at a given time.
 | `start <server>` | enable it and bring it up inside the frame: `setWant` for a single one if the supervisor runs, otherwise `ServerDaemonService.start` for the whole frame |
 | `stop <server>` | stop only that one (the rest keep running) |
 | `status [<server>]` | flat `name=` `state=` `pid=` `restarts=` `last_exit=` key/values (same reasoning as `z2-state`: usable without jq) |
+| `add <name> <command...>` | Adds to **the same list** as the screen (`AppSettings.serverEntries`, 1.1.95). ⚠ **Added disabled** (the screen adds enabled, but a server the supervisor brought up the moment a script registered it would not match a script that registers and starts in separate steps). ⚠ Refuses an existing name and a name made only of digits (they could not be picked by name or index). Prints `index / id / name` |
+| `remove <server>` | Removes it from the list (1.1.95). `syncEntries` deletes the job, so the supervisor stops it on its own. No confirmation |
 
 - **Resolution order: index → id → exact name → name prefix.** ⚠ Deliberately the same order as `resolveSession` (one syntax to learn, not two). ⚠ Names are not unique (the UI does not enforce it), so **an ambiguous match is refused rather than guessed** — picking one silently would leave another server running that you believed you had stopped.
 - ⚠ **`start` must enable the entry before starting the service.** The supervisor **refuses to start when nothing is enabled**, so the other order comes up empty and immediately calls `stopSelf`.
-- ⚠ **It only starts and stops registered servers.** Accepting a command inline would duplicate the app's list and produce "servers that run but do not appear anywhere".
+- ⚠ **Never take a command on the spot and keep it running.** It would be managed in two places, the list on the screen and here, giving "a server running that is not on the screen". Registering (`add`) only writes to the same list as the screen; starting is `start`'s job.
 - ⚠ **With low-power mode on, no locks are taken even after a successful start** (`ServerDaemonService` honours the same `serversLowPower`). That is correct behaviour, but staying silent would recreate "it started and still won't connect", so **`start` prints the warning right there** (the start itself succeeded, so it is not an error).
 - ⚠ **Stopping the last server does not tear the frame down**, because a standing tunnel (`TunnelManager`) would go with it. Stopping everything is what [Stop] on the servers tab is for.
 
@@ -2688,7 +2690,8 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
   | `z2-alarm` | Time trigger (0.8.167) |
   | `z2-macro` | Install the bundled macro samples (0.8.167) |
   | `z2-session` | **Drives the app's own tabs** (0.8.199, A1) |
-  | `z2-server` | **Starts / stops a registered resident server** (0.8.310, F) |
+  | `z2-server` | **Registers / deletes resident servers and starts / stops them** (0.8.310, F; add and remove in 1.1.95) |
+  | `z2-conn` | **Registers / deletes connections and opens each entrance** (1.1.95; `Z2ConnScript.kt` + `ConnectionCommands`). Reads and writes the same `SshProfileStore` as the screen and opens things the way its buttons do: SSH / serial in a new tab (prints the tab id), SFTP and FTP / SMB / WebDAV on the file screen (that is state inside the screen, so one request goes into `RemoteFileRequests` and only one of the terminal or GUI tabs `take`s it; requests older than 5 minutes are dropped), VNC / RDP in a screen tab after the SSH forward is up (opened in the background so the bridge worker thread is not held; failures show as a toast). ⚠ Secrets never come on the command line: `--password-stdin` / `--passphrase-stdin` read one line each from standard input (without echo on a terminal) and `--key FILE` passes the file's content; the script rebuilds them as `--password VALUE` for the app. Lookup is index -> id -> exact name -> name prefix, refusing several matches. A serial connection that has not learned a device is refused when two or more USB devices are plugged in (so it never writes to the wrong one) |
 
   - **Banner notifications from `z2-notify` (0.8.163)**: with `-h`/`--high`/`--banner` it posts through a separate `IMPORTANCE_HIGH` channel (`z2term_api_high`) with `PRIORITY_HIGH`, giving a **heads-up banner at the top of the screen**. The default channel (`z2term_api`) was created as `IMPORTANCE_DEFAULT` and its importance cannot be raised afterwards (an Android rule), hence a separate channel id for banners
   - **Quiet notifications from `z2-notify` (1.0.199)**: with `-l`/`--low`/`--quiet` it posts through a separate `IMPORTANCE_LOW` channel (`z2term_api_low`) with `PRIORITY_LOW`: **no sound, vibration or banner** (it still appears in the shade and the status bar). The default channel's importance cannot be lowered afterwards either, so it gets its own id for the same reason as the banner one. If both `-h` and `-l` are given, the later one wins. Meant for notices nobody needs to be alerted to, such as a long-running macro leaving the command that stops it

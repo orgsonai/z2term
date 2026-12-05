@@ -127,6 +127,14 @@ internal object CliDe : CliLanguage {
             "audio.description" to "Spielt den Ton eines lokalen Linux-Befehls auf Android ab, ohne eine GUI zu öffnen.\ninstall: installiert PulseAudio im aktuellen Linux-System (lädt Pakete).\nrun BEFEHL [ARG...]: verbindet den Ton, führt den Befehl aus und stoppt dann seinen Tonserver.\nStarte eine Shell, um Ton für mehrere Befehle zu aktivieren. Keine Konfigurationsdateien werden überschrieben.\nBraucht einen lokalen Terminal-Tab und einen PulseAudio-kompatiblen Player. SSH wird nicht unterstützt.",
             "audio.missing" to "Ton-Werkzeuge fehlen. Führe aus: z2-audio install",
             "audio.failed" to "Tonverbindung fehlgeschlagen; der Befehl wurde nicht gestartet.",
+            "conn.help" to "z2-conn list                       … Ziele (Index / id / Art / Name / Adresse / Eingänge, TSV)\nz2-conn open <Ziel> [Eingang] … öffnet es; ohne Eingang den ersten (ssh / serial / files)\n    ssh       SSH in einem neuen Tab (gibt die Tab-id aus, nutzbar mit z2-session send)\n    sftp      der Dateibildschirm\n    Dienst  zum Ziel hinzugefügtes FTP / SMB / WebDAV öffnet den Dateibildschirm, VNC / RDP einen Bildschirm-Tab\n              (per Name, Nummer oder Art, z. B. z2-conn open zuhause vnc)\nz2-conn add ssh <Name> benutzer@host[:port] [--password-stdin | --key SCHLÜSSELDATEI [--passphrase-stdin]] [--init BEFEHL]\nz2-conn add webdav <Name> URL [--user BENUTZER] [--password-stdin]\nz2-conn add smb <Name> host[:port][/freigabe] [--user BENUTZER] [--password-stdin] [--domain DOMÄNE]\nz2-conn add serial <Name> [--baud N]     … USB; das Gerät wird bei der ersten Verbindung gemerkt\nz2-conn add serial-tcp <Name> host:port\nz2-conn remove <Ziel>       … aus der Liste löschen (ohne Rückfrage)\n\n<Ziel> kann der Index aus list, eine id oder der Name sein.\nPasswörter stehen nie in der Befehlszeile: --password-stdin liest eine Zeile von der Standardeingabe\n(im Terminal ohne Echo abgefragt). Mit beiden -stdin-Optionen kommt die Passwortzeile zuerst.\nPortweiterleitungen, Sprunghosts und Dienste fügst du in der App hinzu (📜 -> Verbindungen -> Bearbeiten).\ne.g. z2-conn add ssh zuhause me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open zuhause'",
+            "conn.usage" to "Verwendung: z2-conn list | open <Ziel> [Eingang] | add <Art> <Name> [Adresse] [Optionen] | remove <Ziel>",
+            "conn.none" to "z2-conn: noch keine Ziele eingetragen (füge eins mit 'z2-conn add' oder in der App hinzu: 📜 -> Verbindungen).",
+            "conn.noSecretArg" to "z2-conn: Geheimnisse werden nicht in der Befehlszeile angenommen; nutze --password-stdin / --passphrase-stdin / --key DATEI",
+            "conn.cannotRead" to "z2-conn: die Schlüsseldatei kann nicht gelesen werden:",
+            "conn.emptySecret" to "z2-conn: von der Standardeingabe wurde nichts gelesen für",
+            "conn.askPassword" to "Passwort",
+            "conn.askPassphrase" to "Schlüssel-Passphrase",
             "vm.help" to "Betreibt eine virtuelle Maschine auf dem Handy (QEMU). Ihr Bildschirm öffnet sich in einem z2-vnc-Tab.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   starten und den Bildschirm öffnen (zeigt, ob KVM oder langsame Emulation genutzt wird)\nz2-vm stop NAME [--force]                   den Ein-/Ausschalter drücken (--force schaltet sofort ab)\nz2-vm list                                  virtuelle Maschinen und ob sie laufen\nz2-vm console NAME                          mit der seriellen Konsole verbinden (Strg+] zum Verlassen)\nz2-vm screen NAME                           den Bildschirm erneut öffnen\nz2-vm check                                 ob dieses Gerät KVM nutzen kann\nDateien liegen in ~/vms/NAME/ (vm.conf, disk.qcow2, UEFI-Variablen, serial.log).\nKVM beschleunigt nur aarch64-Gäste (derselbe CPU-Typ wie das Handy); x86_64 nutzt immer die langsame Emulation.\nQEMU kommt aus den Paketen des Linux-Systems (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] macht einen am Handy eingesteckten USB-Stick zur Festplatte der VM, um ein System darauf zu installieren (z2-disk, z2k-Engine). Danach startet z2-vm start NAME --no-iso davon.",
             "vm.usbAttached" to "Der USB-Stick ist die Festplatte der virtuellen Maschine: ${d}upath (z2-vm stop gibt ihn an Android zurück)",
             "vm.usbFail" to "Der USB-Stick konnte nicht verbunden werden (z2-disk attach)",
@@ -491,6 +499,8 @@ internal object CliDe : CliLanguage {
         |[Verbinden]
         |  z2adb pair/connect/shell ...   adb zu diesem Smartphone selbst, ohne PC  (z2adb help)
         |  sshd [-p N]                    SSH-Server (Standard: nur 127.0.0.1, Schlüsselauthentifizierung)
+        |  z2-server list|add|start|...  Ständige Server eintragen/starten/stoppen (z2-server: Verwendung)
+        |  z2-conn list|add|open|...     Ziele eintragen und öffnen: SSH, SFTP, Dienste (z2-conn: Verwendung)
         |
         |[Sicherheit]
         |  z2scan self [--save]           Selbstprüfung dieses Geräts/localhost (z2scan help)
@@ -1693,9 +1703,10 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |# z2-server start <Server>      … als Hintergrundserver starten (hält das Gerät erreichbar)
         |# z2-server stop <Server>       … diesen stoppen (die anderen laufen weiter)
         |# z2-server status [<Server>]   … Zustand, pid, Neustarts und letzter Exit-Code
+        |# z2-server add <Name> <Befehl...> … einen Server in die Liste der App eintragen (gestoppt; mit start starten)
+        |# z2-server remove <Server> … stoppen und aus der Liste löschen
         |#
         |# <Server> kann der Index aus list, eine id oder der Name sein, den du in der App vergeben hast.
-        |# Nur in der App eingetragene Server lassen sich starten; das trägt nie einen neuen ein.
         |#
         |# Warum es das gibt: Ein direkt aus einer Regel gestarteter Dienst läuft AUSSERHALB des Rahmens für
         |# Hintergrundserver (kein WakeLock, kein WifiLock, kein Vordergrunddienst) und antwortet daher nicht mehr, sobald der
@@ -1704,7 +1715,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "Verwendung: z2-server list | start <Server> | stop <Server> | status [<Server>]"
+    override val serverUsage: String get() = "Verwendung: z2-server list | start <Server> | stop <Server> | status [<Server>] | add <Name> <Befehl...> | remove <Server>"
 
     override val serverNotFound: String get() = "z2-server: kein solcher Server (siehe 'z2-server list'):"
 

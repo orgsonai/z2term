@@ -300,6 +300,7 @@
   def('z2adb', function (c) { c.err(T('cmd.nonet', 'z2adb') + '\n'); return 1; });
   def('sshd', function (c) { c.err(T('cmd.nonet', 'sshd') + '\n'); return 1; });
   def('z2-server', function (c) { c.err(T('cmd.nonet', 'z2-server') + '\n'); return 1; });
+  def('z2-conn', function (c) { c.err(T('cmd.nonet', 'z2-conn') + '\n'); return 1; });
 
   /* ---------------- タブ（z2-session） ---------------- */
   var KEYMAP = {

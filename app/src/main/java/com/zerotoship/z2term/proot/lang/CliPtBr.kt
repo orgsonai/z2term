@@ -128,6 +128,14 @@ internal object CliPtBr : CliLanguage {
             "audio.description" to "Toca no Android o som de um comando Linux local, sem abrir uma GUI.\ninstall: instala o PulseAudio no sistema Linux atual (baixa pacotes).\nrun COMANDO [ARG...]: conecta o áudio, executa o comando e depois para o servidor de áudio dele.\nExecute um shell para ativar o som em vários comandos. Nenhum arquivo de configuração é sobrescrito.\nPrecisa de uma aba de terminal local e de um player compatível com PulseAudio. SSH não é aceito.",
             "audio.missing" to "Faltam as ferramentas de áudio. Execute: z2-audio install",
             "audio.failed" to "A conexão do áudio falhou; o comando não foi iniciado.",
+            "conn.help" to "z2-conn list                       … destinos (índice / id / tipo / nome / endereço / entradas, TSV)\nz2-conn open <destino> [entrada] … abre; sem entrada, a primeira (ssh / serial / files)\n    ssh       SSH em uma aba nova (mostra o id da aba, útil com z2-session send)\n    sftp      a tela de arquivos\n    serviço  FTP / SMB / WebDAV adicionados ao destino abrem a tela de arquivos; VNC / RDP, uma aba de tela\n              (por nome, número ou tipo, ex. z2-conn open casa vnc)\nz2-conn add ssh <nome> usuário@host[:porta] [--password-stdin | --key ARQUIVO_CHAVE [--passphrase-stdin]] [--init COMANDO]\nz2-conn add webdav <nome> URL [--user USUÁRIO] [--password-stdin]\nz2-conn add smb <nome> host[:port][/compartilhamento] [--user USUÁRIO] [--password-stdin] [--domain DOMÍNIO]\nz2-conn add serial <nome> [--baud N]     … USB; o dispositivo é lembrado na primeira conexão\nz2-conn add serial-tcp <nome> host:port\nz2-conn remove <destino>       … apaga da lista (sem confirmação)\n\n<destino> pode ser o índice do list, um id ou o nome.\nSenhas nunca vão na linha de comando: --password-stdin lê uma linha da entrada padrão\n(perguntada sem eco num terminal). Com as duas opções -stdin, a linha da senha vem primeiro.\nRedirecionamentos de porta, saltos e serviços são adicionados no app (📜 -> Conexões -> Editar).\ne.g. z2-conn add ssh casa me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open casa'",
+            "conn.usage" to "uso: z2-conn list | open <destino> [entrada] | add <tipo> <nome> [endereço] [opções] | remove <destino>",
+            "conn.none" to "z2-conn: ainda não há destinos (adicione com 'z2-conn add' ou no app: 📜 -> Conexões).",
+            "conn.noSecretArg" to "z2-conn: segredos não são aceitos na linha de comando; use --password-stdin / --passphrase-stdin / --key ARQUIVO",
+            "conn.cannotRead" to "z2-conn: não foi possível ler o arquivo da chave:",
+            "conn.emptySecret" to "z2-conn: nada foi lido da entrada padrão para",
+            "conn.askPassword" to "Senha",
+            "conn.askPassphrase" to "Frase secreta da chave",
             "vm.help" to "Roda uma máquina virtual no celular (QEMU). A tela dela abre em uma aba do z2-vnc.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   liga e abre a tela (diz se usa KVM ou a emulação lenta)\nz2-vm stop NAME [--force]                   aperta o botão de energia (--force corta a energia na hora)\nz2-vm list                                  as máquinas virtuais e se estão rodando\nz2-vm console NAME                          conecta ao console serial (Ctrl+] para sair)\nz2-vm screen NAME                           abre a tela de novo\nz2-vm check                                 se este aparelho pode usar KVM\nOs arquivos ficam em ~/vms/NOME/ (vm.conf, disk.qcow2, variáveis UEFI, serial.log).\nKVM só acelera convidados aarch64 (o mesmo tipo de CPU do celular); x86_64 sempre usa a emulação lenta.\nO QEMU vem dos pacotes do sistema Linux (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] torna um pendrive conectado ao celular o disco da VM, para instalar um sistema nele (z2-disk, mecanismo z2k). Depois, z2-vm start NAME --no-iso inicia por ele.",
             "vm.usbAttached" to "O pendrive é o disco da máquina virtual: ${d}upath (z2-vm stop o devolve ao Android)",
             "vm.usbFail" to "Não foi possível vincular o pendrive (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliPtBr : CliLanguage {
         |[Conexão]
         |  z2adb pair/connect/shell ...   adb para este próprio celular, sem PC  (z2adb help)
         |  sshd [-p N]                    Servidor SSH (padrão: só 127.0.0.1, autenticação por chave)
+        |  z2-server list|add|start|...  Registra/inicia/para servidores residentes (z2-server: uso)
+        |  z2-conn list|add|open|...     Registra e abre destinos: SSH, SFTP, serviços (z2-conn: uso)
         |
         |[Segurança]
         |  z2scan self [--save]           Autodiagnóstico deste dispositivo/localhost (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |# z2-server start <servidor>    … executa como servidor residente (mantém o dispositivo acessível)
         |# z2-server stop <servidor>     … para esse (os outros continuam rodando)
         |# z2-server status [<servidor>] … estado, pid, reinícios e último código de saída
+        |# z2-server add <nome> <comando...> … registra um servidor na lista do app (parado; inicie com start)
+        |# z2-server remove <servidor> … para e apaga da lista
         |#
         |# <servidor> pode ser o índice do list, um id ou o nome que você deu no app.
-        |# Só os servidores registrados no app podem ser iniciados; isto nunca registra um novo.
         |#
         |# Por que isto existe: um daemon iniciado direto por uma regra roda FORA do esquema de servidor
         |# residente (sem WakeLock, sem WifiLock, sem serviço em primeiro plano), então para de responder quando a
@@ -1705,7 +1716,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "uso: z2-server list | start <servidor> | stop <servidor> | status [<servidor>]"
+    override val serverUsage: String get() = "uso: z2-server list | start <servidor> | stop <servidor> | status [<servidor>] | add <nome> <comando...> | remove <servidor>"
 
     override val serverNotFound: String get() = "z2-server: esse servidor não existe (veja 'z2-server list'):"
 

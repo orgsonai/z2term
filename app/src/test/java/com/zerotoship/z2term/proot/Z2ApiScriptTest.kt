@@ -734,6 +734,24 @@ class Z2ApiScriptTest {
         }
         // start / stop は同じ枝から "$sub" で渡すので、分岐そのものを見る。
         assertTrue("z2-server に start|stop の分岐が無い", body!!.contains("start|stop"))
+        // 登録と削除 (1.1.95)。
+        assertTrue("z2-server に add が無い", body.contains("server add"))
+        assertTrue("z2-server に remove の分岐が無い", body.contains("start|stop|remove"))
+    }
+
+    /**
+     * 接続先を操る `z2-conn` (1.1.95)。⚠ 秘密をコマンド行で受けないこと
+     * (`--password 値` を打つと履歴とプロセス一覧に残る。標準入力か鍵ファイルから読む)。
+     */
+    @Test
+    fun connHelperCoversSubcommandsAndRefusesSecretArgs() {
+        val body = scripts["z2-conn"]
+        assertTrue("z2-conn が同梱されていない", body != null)
+        for (sub in listOf("conn list", "conn open", "conn remove", "conn add")) {
+            assertTrue("z2-conn に $sub が無い", body!!.contains(sub))
+        }
+        assertTrue("--password を素通ししている", body!!.contains("--password|--passphrase|--key-text)"))
+        assertTrue("--password-stdin が無い", body.contains("--password-stdin)"))
     }
 
     /** A1: タブを操る `z2-session` が同梱され、5 つのサブコマンドを持つこと。 */

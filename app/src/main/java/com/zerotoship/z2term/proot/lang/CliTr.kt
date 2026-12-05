@@ -128,6 +128,14 @@ internal object CliTr : CliLanguage {
             "audio.description" to "Yerel bir Linux komutunun sesini GUI açmadan Android’de çalar.\ninstall: geçerli Linux sistemine PulseAudio kurar (paket indirir).\nrun KOMUT [ARG...]: sesi bağlar, komutu çalıştırır, sonra ses sunucusunu durdurur.\nBirden çok komut için sesi açmak üzere bir kabuk başlatın. Hiçbir yapılandırma dosyasının üzerine yazılmaz.\nYerel bir terminal sekmesi ve PulseAudio uyumlu bir oynatıcı gerekir. SSH desteklenmez.",
             "audio.missing" to "Ses araçları eksik. Çalıştırın: z2-audio install",
             "audio.failed" to "Ses bağlantısı başarısız oldu; komut başlatılmadı.",
+            "conn.help" to "z2-conn list                       … bağlantı hedefleri (dizin / id / tür / ad / adres / girişler, TSV)\nz2-conn open <hedef> [giriş] … açar; giriş verilmezse ilki (ssh / serial / files)\n    ssh       yeni sekmede SSH (sekme id’sini yazar, z2-session send ile kullanılabilir)\n    sftp      dosya ekranı\n    hizmet  hedefe eklenen FTP / SMB / WebDAV dosya ekranını, VNC / RDP bir ekran sekmesini açar\n              (ad, numara veya türle, örn. z2-conn open ev vnc)\nz2-conn add ssh <ad> kullanıcı@ana-bilgisayar[:port] [--password-stdin | --key ANAHTAR_DOSYASI [--passphrase-stdin]] [--init KOMUT]\nz2-conn add webdav <ad> URL [--user KULLANICI] [--password-stdin]\nz2-conn add smb <ad> host[:port][/paylaşım] [--user KULLANICI] [--password-stdin] [--domain ALAN_ADI]\nz2-conn add serial <ad> [--baud N]     … USB; cihaz ilk bağlantıda hatırlanır\nz2-conn add serial-tcp <ad> host:port\nz2-conn remove <hedef>       … listeden siler (onay sorulmaz)\n\n<hedef> list’teki dizin, bir id veya ad olabilir.\nParolalar asla komut satırına yazılmaz: --password-stdin standart girdiden bir satır okur\n(terminalde yankısız sorulur). İki -stdin seçeneği birlikteyse önce parola satırı gelir.\nPort yönlendirme, atlama sunucuları ve hizmetler uygulamada eklenir (📜 -> Bağlantılar -> Düzenle).\ne.g. z2-conn add ssh ev me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open ev'",
+            "conn.usage" to "kullanım: z2-conn list | open <hedef> [giriş] | add <tür> <ad> [adres] [seçenekler] | remove <hedef>",
+            "conn.none" to "z2-conn: henüz kayıtlı hedef yok ('z2-conn add' ile veya uygulamada ekleyin: 📜 -> Bağlantılar).",
+            "conn.noSecretArg" to "z2-conn: gizli bilgiler komut satırından alınmaz; --password-stdin / --passphrase-stdin / --key DOSYA kullanın",
+            "conn.cannotRead" to "z2-conn: anahtar dosyası okunamıyor:",
+            "conn.emptySecret" to "z2-conn: standart girdiden hiçbir şey okunamadı:",
+            "conn.askPassword" to "Parola",
+            "conn.askPassphrase" to "Anahtar parolası",
             "vm.help" to "Telefonda sanal makine çalıştırır (QEMU). Ekranı bir z2-vnc sekmesinde açılır.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   başlatır ve ekranını açar (KVM mi yavaş öykünme mi kullanıldığını söyler)\nz2-vm stop NAME [--force]                   güç düğmesine basar (--force gücü hemen keser)\nz2-vm list                                  sanal makineler ve çalışıp çalışmadıkları\nz2-vm console NAME                          seri konsoluna bağlanır (çıkmak için Ctrl+])\nz2-vm screen NAME                           ekranını yeniden açar\nz2-vm check                                 bu cihazın KVM kullanıp kullanamayacağı\nDosyalar ~/vms/AD/ içindedir (vm.conf, disk.qcow2, UEFI değişkenleri, serial.log).\nKVM yalnızca aarch64 konukları hızlandırır (telefonla aynı işlemci türü); x86_64 her zaman yavaş öykünmeyi kullanır.\nQEMU, Linux sisteminin paketlerinden gelir (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N], telefona takılı USB belleği VM'nin diski yapar; üzerine sistem kurmak için (z2-disk, z2k motoru). Ardından z2-vm start NAME --no-iso ondan açılır.",
             "vm.usbAttached" to "USB bellek sanal makinenin diski oldu: ${d}upath (z2-vm stop onu Android'e geri verir)",
             "vm.usbFail" to "USB bellek bağlanamadı (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliTr : CliLanguage {
         |[Bağlantı]
         |  z2adb pair/connect/shell ...   Bu telefonun kendisine adb, bilgisayarsız  (z2adb help)
         |  sshd [-p N]                    SSH sunucusu (varsayılan: yalnızca 127.0.0.1, anahtar)
+        |  z2-server list|add|start|...  Kalıcı sunucuları kaydet/başlat/durdur (z2-server: kullanım)
+        |  z2-conn list|add|open|...     Bağlantı hedeflerini kaydet ve aç: SSH, SFTP, hizmetler (z2-conn: kullanım)
         |
         |[Güvenlik]
         |  z2scan self [--save]           Bu cihazın/localhost’un kendi kendine tanılaması (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |# z2-server start <sunucu>      … onu kalıcı sunucu olarak başlatır (cihazı erişilebilir tutar)
         |# z2-server stop <sunucu>       … bunu durdurur (diğerleri çalışmaya devam eder)
         |# z2-server status [<sunucu>]   … durum, pid, yeniden başlatmalar ve son çıkış kodu
+        |# z2-server add <ad> <komut...> … uygulamanın listesine bir sunucu kaydeder (durmuş halde; start ile başlatın)
+        |# z2-server remove <sunucu> … durdurur ve listeden siler
         |#
         |# <sunucu> list’teki dizin, bir id veya uygulamada ona verdiğiniz ad olabilir.
-        |# Yalnızca uygulamada kayıtlı sunucular başlatılabilir; bu asla yeni bir tane kaydetmez.
         |# Neden var: doğrudan bir kuraldan başlatılan bir arka plan programı kalıcı sunucu çerçevesinin
         |# DIŞINDA çalışır (WakeLock yok, WifiLock yok, ön plan hizmeti yok), bu yüzden ekran kapanınca
         |# yanıt vermeyi bırakır. Buradan başlatmak onu o çerçeveye koyar.
@@ -1704,7 +1715,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "kullanım: z2-server list | start <sunucu> | stop <sunucu> | status [<sunucu>]"
+    override val serverUsage: String get() = "kullanım: z2-server list | start <sunucu> | stop <sunucu> | status [<sunucu>] | add <ad> <komut...> | remove <sunucu>"
 
     override val serverNotFound: String get() = "z2-server: böyle bir sunucu yok (\"z2-server list\"e bakın):"
 

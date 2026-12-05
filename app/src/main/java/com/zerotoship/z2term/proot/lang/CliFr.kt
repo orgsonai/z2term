@@ -128,6 +128,14 @@ internal object CliFr : CliLanguage {
             "audio.description" to "Joue sur Android le son d’une commande Linux locale, sans ouvrir de GUI.\ninstall : installe PulseAudio dans le système Linux actuel (télécharge des paquets).\nrun COMMANDE [ARG...] : connecte le son, exécute la commande, puis arrête son serveur audio.\nLancez un shell pour activer le son pour plusieurs commandes. Aucun fichier de configuration n’est écrasé.\nNécessite un onglet de terminal local et un lecteur compatible PulseAudio. SSH n’est pas pris en charge.",
             "audio.missing" to "Les outils audio manquent. Exécutez : z2-audio install",
             "audio.failed" to "La connexion audio a échoué ; la commande n’a pas été lancée.",
+            "conn.help" to "z2-conn list                       … destinations (index / id / type / nom / adresse / entrées, TSV)\nz2-conn open <destination> [entrée] … l’ouvre ; sans entrée, la première (ssh / serial / files)\n    ssh       SSH dans un nouvel onglet (affiche l’id de l’onglet, utilisable avec z2-session send)\n    sftp      l’écran des fichiers\n    service  FTP / SMB / WebDAV ajoutés à la destination ouvrent l’écran des fichiers, VNC / RDP un onglet d’écran\n              (par nom, numéro ou type, ex. z2-conn open maison vnc)\nz2-conn add ssh <nom> utilisateur@hôte[:port] [--password-stdin | --key FICHIER_CLÉ [--passphrase-stdin]] [--init COMMANDE]\nz2-conn add webdav <nom> URL [--user UTILISATEUR] [--password-stdin]\nz2-conn add smb <nom> host[:port][/partage] [--user UTILISATEUR] [--password-stdin] [--domain DOMAINE]\nz2-conn add serial <nom> [--baud N]     … USB ; l’appareil est retenu à la première connexion\nz2-conn add serial-tcp <nom> host:port\nz2-conn remove <destination>       … la retire de la liste (sans confirmation)\n\n<destination> peut être l’index de list, un id ou le nom.\nLes mots de passe ne vont jamais sur la ligne de commande : --password-stdin lit une ligne sur l’entrée standard\n(demandée sans écho dans un terminal). Avec les deux options -stdin, la ligne du mot de passe vient d’abord.\nRedirections de ports, rebonds et services s’ajoutent dans l’appli (📜 -> Connexions -> Modifier).\ne.g. z2-conn add ssh maison me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open maison'",
+            "conn.usage" to "utilisation : z2-conn list | open <destination> [entrée] | add <type> <nom> [adresse] [options] | remove <destination>",
+            "conn.none" to "z2-conn : aucune destination enregistrée (ajoutez-en une avec 'z2-conn add' ou dans l’appli : 📜 -> Connexions).",
+            "conn.noSecretArg" to "z2-conn : les secrets ne sont pas acceptés sur la ligne de commande ; utilisez --password-stdin / --passphrase-stdin / --key FICHIER",
+            "conn.cannotRead" to "z2-conn : impossible de lire le fichier de clé :",
+            "conn.emptySecret" to "z2-conn : rien n’a été lu sur l’entrée standard pour",
+            "conn.askPassword" to "Mot de passe",
+            "conn.askPassphrase" to "Phrase secrète de la clé",
             "vm.help" to "Fait tourner une machine virtuelle sur le téléphone (QEMU). Son écran s’ouvre dans un onglet z2-vnc.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   la démarre et ouvre son écran (indique si KVM ou l’émulation lente est utilisée)\nz2-vm stop NAME [--force]                   appuie sur son bouton d’alimentation (--force coupe tout de suite)\nz2-vm list                                  les machines virtuelles et si elles tournent\nz2-vm console NAME                          se connecte à sa console série (Ctrl+] pour sortir)\nz2-vm screen NAME                           rouvre son écran\nz2-vm check                                 si cet appareil peut utiliser KVM\nLes fichiers sont dans ~/vms/NOM/ (vm.conf, disk.qcow2, variables UEFI, serial.log).\nKVM n’accélère que les invités aarch64 (le même type de processeur que le téléphone) ; x86_64 utilise toujours l’émulation lente.\nQEMU vient des paquets du système Linux (Arch : pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] fait d’une clé USB branchée au téléphone le disque de la VM, pour y installer un système (z2-disk, moteur z2k). Ensuite, z2-vm start NAME --no-iso démarre dessus.",
             "vm.usbAttached" to "La clé USB est le disque de la machine virtuelle : ${d}upath (z2-vm stop la rend à Android)",
             "vm.usbFail" to "Impossible de connecter la clé USB (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliFr : CliLanguage {
         |[Connexion]
         |  z2adb pair/connect/shell ...   adb vers ce téléphone lui-même, sans PC  (z2adb help)
         |  sshd [-p N]                    Serveur SSH (par défaut : 127.0.0.1 seulement, clé)
+        |  z2-server list|add|start|...  Enregistre/lance/arrête les serveurs résidents (z2-server : usage)
+        |  z2-conn list|add|open|...     Enregistre et ouvre les destinations : SSH, SFTP, services (z2-conn : usage)
         |
         |[Sécurité]
         |  z2scan self [--save]           Autodiagnostic de cet appareil/localhost (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |# z2-server start <serveur>     … le lance comme serveur résident (garde l’appareil joignable)
         |# z2-server stop <serveur>      … arrête celui-ci (les autres continuent)
         |# z2-server status [<serveur>]  … état, pid, relances et dernier code de sortie
+        |# z2-server add <nom> <commande...> … enregistre un serveur dans la liste de l’appli (arrêté ; lancez-le avec start)
+        |# z2-server remove <serveur> … l’arrête et le retire de la liste
         |#
         |# <serveur> peut être l’index de list, un id ou le nom que vous lui avez donné dans l’appli.
-        |# Seuls les serveurs enregistrés dans l’appli peuvent être lancés ; ceci n’en enregistre jamais un nouveau.
         |#
         |# Pourquoi cela existe : un démon lancé directement par une règle tourne HORS du cadre des serveurs
         |# résidents (pas de WakeLock, pas de WifiLock, pas de service au premier plan), il cesse donc de répondre une fois
@@ -1705,7 +1716,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "utilisation : z2-server list | start <serveur> | stop <serveur> | status [<serveur>]"
+    override val serverUsage: String get() = "utilisation : z2-server list | start <serveur> | stop <serveur> | status [<serveur>] | add <nom> <commande...> | remove <serveur>"
 
     override val serverNotFound: String get() = "z2-server : ce serveur n’existe pas (voir « z2-server list ») :"
 

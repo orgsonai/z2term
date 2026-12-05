@@ -1240,9 +1240,10 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# z2-server start <server>      … run it as a resident server (keeps the device reachable)
         |# z2-server stop <server>       … stop that one (the others keep running)
         |# z2-server status [<server>]   … state, pid, restarts and last exit code
+        |# z2-server add <name> <command...> … register a server in the app's list (stopped; start it with start)
+        |# z2-server remove <server>     … stop it and delete it from the list
         |#
         |# <server> can be the index from list, an id, or the name you gave it in the app.
-        |# Only servers registered in the app can be started; this never registers a new one.
         |#
         |# Why this exists: a daemon started straight from a rule runs OUTSIDE the resident-server
         |# frame (no WakeLock, no WifiLock, no foreground service), so it stops answering once the
@@ -1256,9 +1257,10 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# z2-server start <サーバー>    … 常駐サーバーとして起動する (画面消灯中も届く枠の中で上がる)
         |# z2-server stop <サーバー>     … その 1 本だけ止める (他は動いたまま)
         |# z2-server status [<サーバー>] … 状態・pid・再起動回数・前回の終了コード
+        |# z2-server add <名前> <コマンド...> … アプリの一覧へ登録する (止まった状態で入る。起こすのは start)
+        |# z2-server remove <サーバー>   … 止めて一覧から消す
         |#
         |# <サーバー> は list の番号 / id / アプリで付けた名前 のどれでもよい。
-        |# 起動できるのはアプリに登録済みのものだけ (ここから新しく登録はしない)。
         |#
         |# なぜ要るか: ルールから直接起こしたデーモンは**常駐サーバーの枠の外**で動くため
         |# (WakeLock も WifiLock も FGS も付かない)、画面を消すと応答しなくなる。
@@ -1269,8 +1271,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     )
 
     open val serverUsage: String get() = t(
-            en = "usage: z2-server list | start <server> | stop <server> | status [<server>]",
-            ja = "usage: z2-server list | start <サーバー> | stop <サーバー> | status [<サーバー>]"
+            en = "usage: z2-server list | start <server> | stop <server> | status [<server>] | add <name> <command...> | remove <server>",
+            ja = "usage: z2-server list | start <サーバー> | stop <サーバー> | status [<サーバー>] | add <名前> <コマンド...> | remove <サーバー>"
         )
 
     /** 名前 / 番号 / id のどれにも当たらなかった。⚠ 一覧の出し方まで書く (次に何をすればよいか)。 */
@@ -1287,8 +1289,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
 
     /** 1 件も登録が無い。 */
     open val serverNone: String get() = t(
-            en = "z2-server: no servers registered yet (add one in the app: 📜 -> Servers).",
-            ja = "z2-server: サーバーがまだ 1 件も登録されていません (アプリの 📜 → サーバー で登録します)。"
+            en = "z2-server: no servers registered yet (add one with 'z2-server add' or in the app: 📜 -> Servers).",
+            ja = "z2-server: サーバーがまだ 1 件も登録されていません ('z2-server add' かアプリの 📜 → サーバー で登録します)。"
         )
 
     /**

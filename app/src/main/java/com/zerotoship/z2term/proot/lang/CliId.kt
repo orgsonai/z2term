@@ -128,6 +128,14 @@ internal object CliId : CliLanguage {
             "audio.description" to "Memutar suara perintah Linux lokal di Android, tanpa membuka GUI.\ninstall: memasang PulseAudio di sistem Linux saat ini (mengunduh paket).\nrun PERINTAH [ARG...]: menghubungkan audio, menjalankan perintah, lalu menghentikan server audionya.\nJalankan shell untuk mengaktifkan audio bagi beberapa perintah. Tidak ada file konfigurasi yang ditimpa.\nMemerlukan tab terminal lokal dan pemutar yang kompatibel dengan PulseAudio. SSH tidak didukung.",
             "audio.missing" to "Alat audio tidak ada. Jalankan: z2-audio install",
             "audio.failed" to "Koneksi audio gagal; perintah tidak dijalankan.",
+            "conn.help" to "z2-conn list                       … tujuan (indeks / id / jenis / nama / alamat / pintu, TSV)\nz2-conn open <tujuan> [pintu] … membukanya; tanpa pintu, yang pertama (ssh / serial / files)\n    ssh       SSH di tab baru (mencetak id tab, bisa dipakai dengan z2-session send)\n    sftp      layar berkas\n    layanan  FTP / SMB / WebDAV yang ditambahkan ke tujuan membuka layar berkas, VNC / RDP membuka tab layar\n              (dengan nama, nomor, atau jenis, mis. z2-conn open rumah vnc)\nz2-conn add ssh <nama> pengguna@host[:port] [--password-stdin | --key BERKAS_KUNCI [--passphrase-stdin]] [--init PERINTAH]\nz2-conn add webdav <nama> URL [--user PENGGUNA] [--password-stdin]\nz2-conn add smb <nama> host[:port][/share] [--user PENGGUNA] [--password-stdin] [--domain DOMAIN]\nz2-conn add serial <nama> [--baud N]     … USB; perangkat diingat pada koneksi pertama\nz2-conn add serial-tcp <nama> host:port\nz2-conn remove <tujuan>       … menghapusnya dari daftar (tanpa konfirmasi)\n\n<tujuan> bisa indeks dari list, id, atau nama.\nKata sandi tidak pernah ditulis di baris perintah: --password-stdin membaca satu baris dari masukan standar\n(ditanyakan tanpa gema di terminal). Dengan kedua opsi -stdin, baris kata sandi lebih dulu.\nPenerusan port, jump host, dan layanan ditambahkan di aplikasi (📜 -> Koneksi -> Edit).\ne.g. z2-conn add ssh rumah me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open rumah'",
+            "conn.usage" to "penggunaan: z2-conn list | open <tujuan> [pintu] | add <jenis> <nama> [alamat] [opsi] | remove <tujuan>",
+            "conn.none" to "z2-conn: belum ada tujuan terdaftar (tambahkan dengan 'z2-conn add' atau di aplikasi: 📜 -> Koneksi).",
+            "conn.noSecretArg" to "z2-conn: rahasia tidak diterima di baris perintah; gunakan --password-stdin / --passphrase-stdin / --key BERKAS",
+            "conn.cannotRead" to "z2-conn: berkas kunci tidak bisa dibaca:",
+            "conn.emptySecret" to "z2-conn: tidak ada yang terbaca dari masukan standar untuk",
+            "conn.askPassword" to "Kata sandi",
+            "conn.askPassphrase" to "Frasa sandi kunci",
             "vm.help" to "Menjalankan mesin virtual di ponsel (QEMU). Layarnya terbuka di tab z2-vnc.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   menyalakannya dan membuka layarnya (memberi tahu apakah memakai KVM atau emulasi lambat)\nz2-vm stop NAME [--force]                   menekan tombol dayanya (--force langsung memutus daya)\nz2-vm list                                  daftar mesin virtual dan apakah sedang berjalan\nz2-vm console NAME                          tersambung ke konsol serialnya (Ctrl+] untuk keluar)\nz2-vm screen NAME                           membuka layarnya lagi\nz2-vm check                                 apakah perangkat ini bisa memakai KVM\nBerkas ada di ~/vms/NAMA/ (vm.conf, disk.qcow2, variabel UEFI, serial.log).\nKVM hanya mempercepat tamu aarch64 (jenis CPU yang sama dengan ponsel); x86_64 selalu memakai emulasi lambat.\nQEMU diambil dari paket sistem Linux (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] menjadikan flashdisk USB yang tercolok di ponsel sebagai disk VM, untuk memasang sistem ke dalamnya (z2-disk, mesin z2k). Setelah itu, z2-vm start NAME --no-iso boot dari sana.",
             "vm.usbAttached" to "Flashdisk USB menjadi disk mesin virtual: ${d}upath (z2-vm stop mengembalikannya ke Android)",
             "vm.usbFail" to "Gagal menghubungkan flashdisk USB (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliId : CliLanguage {
         |[Koneksi]
         |  z2adb pair/connect/shell ...   adb ke ponsel ini sendiri, tanpa PC  (z2adb help)
         |  sshd [-p N]                    Server SSH (bawaan: hanya 127.0.0.1, kunci)
+        |  z2-server list|add|start|...  Daftarkan/jalankan/hentikan server tetap (z2-server: penggunaan)
+        |  z2-conn list|add|open|...     Daftarkan dan buka tujuan: SSH, SFTP, layanan (z2-conn: penggunaan)
         |
         |[Keamanan]
         |  z2scan self [--save]           Diagnosis mandiri perangkat/localhost ini (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |# z2-server start <server>      … menjalankannya sebagai server residen (perangkat tetap bisa dijangkau)
         |# z2-server stop <server>       … menghentikan yang ini (yang lain tetap berjalan)
         |# z2-server status [<server>]   … status, pid, mulai ulang, dan kode keluar terakhir
+        |# z2-server add <nama> <perintah...> … mendaftarkan server ke daftar aplikasi (dalam keadaan berhenti; jalankan dengan start)
+        |# z2-server remove <server> … menghentikan dan menghapusnya dari daftar
         |#
         |# <server> bisa indeks dari list, id, atau nama yang Anda berikan di aplikasi.
-        |# Hanya server yang terdaftar di aplikasi yang bisa dijalankan; ini tidak pernah mendaftarkan yang baru.
         |# Kenapa ini ada: daemon yang dijalankan langsung oleh aturan berjalan DI LUAR kerangka server
         |# residen (tanpa WakeLock, tanpa WifiLock, tanpa layanan latar depan), jadi berhenti merespons setelah
         |# layar mati. Menjalankannya lewat sini memasukkannya ke kerangka itu.
@@ -1704,7 +1715,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "penggunaan: z2-server list | start <server> | stop <server> | status [<server>]"
+    override val serverUsage: String get() = "penggunaan: z2-server list | start <server> | stop <server> | status [<server>] | add <nama> <perintah...> | remove <server>"
 
     override val serverNotFound: String get() = "z2-server: server itu tidak ada (lihat \"z2-server list\"):"
 

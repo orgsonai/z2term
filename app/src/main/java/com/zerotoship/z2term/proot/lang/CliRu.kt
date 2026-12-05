@@ -128,6 +128,14 @@ internal object CliRu : CliLanguage {
             "audio.description" to "Воспроизводит на Android звук локальной команды Linux, не открывая GUI.\ninstall: устанавливает PulseAudio в текущую систему Linux (скачивает пакеты).\nrun КОМАНДА [АРГ...]: подключает звук, выполняет команду, затем останавливает её звуковой сервер.\nЧтобы включить звук для нескольких команд, запустите оболочку. Файлы настроек не перезаписываются.\nНужны вкладка локального терминала и проигрыватель, совместимый с PulseAudio. SSH не поддерживается.",
             "audio.missing" to "Нет звуковых инструментов. Выполните: z2-audio install",
             "audio.failed" to "Не удалось подключить звук; команда не запущена.",
+            "conn.help" to "z2-conn list                       … подключения (индекс / id / вид / имя / адрес / входы, TSV)\nz2-conn open <подключение> [вход] … открывает; без входа — первый (ssh / serial / files)\n    ssh       SSH в новой вкладке (печатает id вкладки, его можно передать в z2-session send)\n    sftp      экран файлов\n    сервис  FTP / SMB / WebDAV, добавленные к подключению, открывают экран файлов, VNC / RDP — вкладку экрана\n              (по имени, номеру или виду, напр. z2-conn open дом vnc)\nz2-conn add ssh <имя> пользователь@хост[:порт] [--password-stdin | --key ФАЙЛ_КЛЮЧА [--passphrase-stdin]] [--init КОМАНДА]\nz2-conn add webdav <имя> URL [--user ПОЛЬЗОВАТЕЛЬ] [--password-stdin]\nz2-conn add smb <имя> host[:port][/ресурс] [--user ПОЛЬЗОВАТЕЛЬ] [--password-stdin] [--domain ДОМЕН]\nz2-conn add serial <имя> [--baud N]     … USB; устройство запоминается при первом подключении\nz2-conn add serial-tcp <имя> host:port\nz2-conn remove <подключение>       … удаляет из списка (без подтверждения)\n\n<подключение> — индекс из list, id или имя.\nПароли никогда не пишутся в командной строке: --password-stdin читает одну строку со стандартного ввода\n(в терминале спрашивается без эха). С обеими опциями -stdin сначала идёт строка пароля.\nПроброс портов, промежуточные хосты и сервисы добавляются в приложении (📜 -> Подключения -> Изменить).\ne.g. z2-conn add ssh дом me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open дом'",
+            "conn.usage" to "использование: z2-conn list | open <подключение> [вход] | add <вид> <имя> [адрес] [опции] | remove <подключение>",
+            "conn.none" to "z2-conn: подключений ещё нет (добавьте через 'z2-conn add' или в приложении: 📜 -> Подключения).",
+            "conn.noSecretArg" to "z2-conn: секреты не принимаются в командной строке; используйте --password-stdin / --passphrase-stdin / --key ФАЙЛ",
+            "conn.cannotRead" to "z2-conn: не удаётся прочитать файл ключа:",
+            "conn.emptySecret" to "z2-conn: со стандартного ввода ничего не прочитано для",
+            "conn.askPassword" to "Пароль",
+            "conn.askPassphrase" to "Парольная фраза ключа",
             "vm.help" to "Запускает виртуальную машину на телефоне (QEMU). Её экран открывается во вкладке z2-vnc.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   запустить и открыть экран (сообщает, используется KVM или медленная эмуляция)\nz2-vm stop NAME [--force]                   нажать кнопку питания (--force сразу отключает питание)\nz2-vm list                                  виртуальные машины и работают ли они\nz2-vm console NAME                          подключиться к последовательной консоли (Ctrl+] — выход)\nz2-vm screen NAME                           снова открыть экран\nz2-vm check                                 может ли это устройство использовать KVM\nФайлы лежат в ~/vms/ИМЯ/ (vm.conf, disk.qcow2, переменные UEFI, serial.log).\nKVM ускоряет только гостей aarch64 (тот же тип процессора, что у телефона); x86_64 всегда идёт через медленную эмуляцию.\nQEMU берётся из пакетов системы Linux (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] делает флешку, подключённую к телефону, диском ВМ, чтобы установить на неё систему (z2-disk, движок z2k). Потом z2-vm start NAME --no-iso загружается с неё.",
             "vm.usbAttached" to "Флешка стала диском виртуальной машины: ${d}upath (z2-vm stop вернёт её в Android)",
             "vm.usbFail" to "Не удалось подсоединить флешку (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliRu : CliLanguage {
         |[Подключение]
         |  z2adb pair/connect/shell ...   adb к этому же телефону, без ПК  (z2adb help)
         |  sshd [-p N]                    Сервер SSH (по умолчанию: только 127.0.0.1, ключ)
+        |  z2-server list|add|start|...  Регистрирует/запускает/останавливает фоновые серверы (z2-server: справка)
+        |  z2-conn list|add|open|...     Регистрирует и открывает подключения: SSH, SFTP, сервисы (z2-conn: справка)
         |
         |[Безопасность]
         |  z2scan self [--save]           Самодиагностика этого устройства/localhost (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |# z2-server start <сервер>      … запускает его как фоновый сервер (устройство остаётся доступным)
         |# z2-server stop <сервер>       … останавливает этот (остальные продолжают)
         |# z2-server status [<сервер>]   … состояние, pid, перезапуски и последний код выхода
+        |# z2-server add <имя> <команда...> … регистрирует сервер в списке приложения (остановленным; запуск через start)
+        |# z2-server remove <сервер> … останавливает и удаляет из списка
         |#
         |# <сервер> - индекс из list, id или имя, данное ему в приложении.
-        |# Запускать можно только серверы, зарегистрированные в приложении; эта команда никогда не регистрирует новый.
         |# Зачем это: демон, запущенный прямо из правила, работает ВНЕ рамок фоновых
         |# серверов (без WakeLock, без WifiLock, без службы переднего плана), поэтому перестаёт отвечать после
         |# выключения экрана. Запуск отсюда помещает его в эти рамки.
@@ -1704,7 +1715,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "использование: z2-server list | start <сервер> | stop <сервер> | status [<сервер>]"
+    override val serverUsage: String get() = "использование: z2-server list | start <сервер> | stop <сервер> | status [<сервер>] | add <имя> <команда...> | remove <сервер>"
 
     override val serverNotFound: String get() = "z2-server: такого сервера нет (см. \"z2-server list\"):"
 

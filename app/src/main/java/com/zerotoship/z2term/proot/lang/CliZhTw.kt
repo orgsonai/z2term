@@ -123,6 +123,14 @@ internal object CliZhTw : CliLanguage {
             "audio.description" to "無需開啟GUI，即可在Android播放本機Linux命令的聲音。\ninstall: 在目前Linux系統安裝PulseAudio（下載套件）。\nrun 命令 [參數...]: 連接音訊並執行命令，結束時停止專用音訊伺服器。\n指定Shell可為其中多個命令啟用聲音。不會覆寫現有設定檔。\n需要本機終端分頁及支援PulseAudio的播放器。不支援SSH。",
             "audio.missing" to "缺少音訊工具。請執行：z2-audio install",
             "audio.failed" to "音訊連接失敗，未啟動指定命令。",
+            "conn.help" to "z2-conn list                       … 連線目標列表 (編號 / id / 種類 / 名字 / 位址 / 入口 的 TSV)\nz2-conn open <連線目標> [入口] … 開啟。省略入口時用第一個 (ssh / serial / files)\n    ssh       在新分頁裡 SSH (輸出分頁 id, 可交給 z2-session send)\n    sftp      檔案畫面\n    服務  加到連線目標上的 FTP / SMB / WebDAV 開啟檔案畫面, VNC / RDP 開啟畫面分頁\n              (用名字、編號或種類指定。例: z2-conn open 家 vnc)\nz2-conn add ssh <名字> 使用者@主機[:連接埠] [--password-stdin | --key 金鑰檔 [--passphrase-stdin]] [--init 指令]\nz2-conn add webdav <名字> URL [--user 使用者] [--password-stdin]\nz2-conn add smb <名字> host[:port][/共用] [--user 使用者] [--password-stdin] [--domain 網域]\nz2-conn add serial <名字> [--baud N]     … USB。裝置在第一次連線時記住\nz2-conn add serial-tcp <名字> host:port\nz2-conn remove <連線目標>       … 從列表刪除 (不確認)\n\n<連線目標> 可以是 list 的編號 / id / 名字。\n密碼不寫在命令列: --password-stdin 從標準輸入讀一行 (在終端機裡不回顯地詢問)。\n兩個 -stdin 都用時, 按 密碼 → 金鑰密語 的順序各讀一行。\n連接埠轉送、跳板和服務的新增在應用程式裡進行 (📜 → 連線目標 → 編輯)。\ne.g. z2-conn add ssh 家 me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open 家'",
+            "conn.usage" to "usage: z2-conn list | open <連線目標> [入口] | add <種類> <名字> [位址] [選項] | remove <連線目標>",
+            "conn.none" to "z2-conn: 還沒有登記任何連線目標 (用 'z2-conn add' 或在應用程式的 📜 → 連線目標 裡登記)。",
+            "conn.noSecretArg" to "z2-conn: 不從命令列接收密碼等秘密。請用 --password-stdin / --passphrase-stdin / --key 檔案",
+            "conn.cannotRead" to "z2-conn: 讀不了金鑰檔:",
+            "conn.emptySecret" to "z2-conn: 沒能從標準輸入讀到:",
+            "conn.askPassword" to "密碼",
+            "conn.askPassphrase" to "金鑰密語",
             "vm.help" to "在手機裡執行虛擬機(QEMU)。畫面在 z2-vnc 的分頁中開啟。\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   啟動並開啟畫面(用一行說明是 KVM 還是緩慢的模擬)\nz2-vm stop NAME [--force]                   按下電源鍵關機(--force 立即斷電)\nz2-vm list                                  虛擬機列表以及是否在執行\nz2-vm console NAME                          連接序列主控台(按 Ctrl+] 離開)\nz2-vm screen NAME                           再次開啟畫面\nz2-vm check                                 這台裝置能否使用 KVM\n檔案位於 ~/vms/名稱/(vm.conf、disk.qcow2、UEFI 變數、serial.log)。\nKVM 只能加速與手機同一 CPU 類型(aarch64)的系統;x86_64 一律用緩慢的模擬。\nQEMU 使用 Linux 系統的套件(Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64)。\n--target-usb [N] 把插在手機上的隨身碟作為虛擬機的磁碟，用來在上面安裝系統（z2-disk，z2k 引擎）。之後用 z2-vm start NAME --no-iso 從它開機。",
             "vm.usbAttached" to "隨身碟已作為虛擬機的磁碟：${d}upath（z2-vm stop 時歸還給 Android）",
             "vm.usbFail" to "無法連接隨身碟（z2-disk attach）",
@@ -487,6 +495,8 @@ internal object CliZhTw : CliLanguage {
         |[連線]
         |  z2adb pair/connect/shell ...   給這台手機自己上 adb(不需要電腦)  (z2adb help)
         |  sshd [-p N]                    SSH 伺服器(預設只監聽 127.0.0.1、金鑰認證)
+        |  z2-server list|add|start|...  登記/啟動/停止常駐伺服器(用法見 z2-server)
+        |  z2-conn list|add|open|...     登記並開啟連線目標: SSH、SFTP、服務(用法見 z2-conn)
         |
         |[安全]
         |  z2scan self [--save]           自檢本裝置/localhost(z2scan help)
@@ -1666,9 +1676,10 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |# z2-server start <伺服器>      … 作為常駐服務啟動 (在螢幕熄滅時也能收到請求的框架裡)
         |# z2-server stop <伺服器>       … 只停這一個 (其他照常執行)
         |# z2-server status [<伺服器>]   … 狀態、pid、重新啟動次數、上次的退出碼
+        |# z2-server add <名字> <指令...> … 登記到應用程式的列表 (先不啟動, 用 start 啟動)
+        |# z2-server remove <伺服器> … 停止並從列表刪除
         |#
         |# <伺服器> 可以是 list 的編號 / id / 你在應用程式裡起的名字。
-        |# 能啟動的只有已經在應用程式裡登記過的 (這裡不會新登記)。
         |#
         |# 為什麼需要它: 直接從規則裡起的守護行程跑在**常駐服務的框架之外**
         |# (沒有 WakeLock、沒有 WifiLock、也沒有前景服務)，螢幕一熄滅就不再回應。
@@ -1677,7 +1688,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |#     z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "usage: z2-server list | start <伺服器> | stop <伺服器> | status [<伺服器>]"
+    override val serverUsage: String get() = "usage: z2-server list | start <伺服器> | stop <伺服器> | status [<伺服器>] | add <名字> <指令...> | remove <伺服器>"
 
     override val serverNotFound: String get() = "z2-server: 沒有這個伺服器 (一覽見 'z2-server list'):"
 

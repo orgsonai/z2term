@@ -305,7 +305,8 @@ prerequisite → 3-A).
 | `z2-when` | `z2-when <trigger> run <command>` etc. | **Register a trigger** (→ 3-A, and below) | the rule id |
 | `z2-noti` | `z2-noti list` | Read **the notifications on screen right now** (read-only, see below) | TSV |
 | `z2-session` | `z2-session list\|new\|send\|capture\|attach\|close` | Drive **the app's own tabs** (see below) | TSV / index |
-| `z2-server` | `z2-server list\|start\|stop\|status <server>` | Start / stop **a registered resident server** (see below) | TSV |
+| `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | Register / delete **a resident server** and start / stop it (see below) | TSV |
+| `z2-conn` | `z2-conn list\|add\|open\|remove` | Register / delete **connections** and open SSH, SFTP or a service (1.1.95; `z2-conn --help`) | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `update` replaces only unedited copies, 1.0.198) | — |
 
 ### `z2-notify -b` (get an answer back = interactive macros)
@@ -660,13 +661,15 @@ z2-session key 2 --raw '\x1b[A'   # anything else, as bytes (\xHH \e \n \r \t \0
 
 ### `z2-server` (start / stop a resident server)
 
-Start or stop a server you registered in the app (📜 → Servers) from the terminal or from a rule.
+Start or stop a resident server of the app (📜 → Servers) from the terminal or from a rule. Registering and deleting work from the command line too (1.1.95).
 
 ```sh
 z2-server list                 # registered servers (index / id / state / mark / name, TSV)
 z2-server start sshd           # run that one as a resident server
 z2-server stop sshd            # stop just that one (the others keep running)
 z2-server status sshd          # state, pid, restarts, last exit code
+z2-server add http 'exec python3 -m http.server 8080 --bind 127.0.0.1'   # register (added stopped)
+z2-server remove http          # stop it and delete it from the list
 ```
 
 ⚠ **This exists to fix "the server my rule started is unreachable".**

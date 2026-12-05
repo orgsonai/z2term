@@ -300,7 +300,8 @@ z2-when time:every=30m if=!screen between=22:00-07:00 days=mon-fri run ~/.z2term
 | `z2-when` | `z2-when <トリガー> run <コマンド>` ほか | **きっかけを登録**する（→ 3-A・下記） | 登録した id |
 | `z2-noti` | `z2-noti list` | **いま出ている通知**を読む（読むだけ・下記） | TSV |
 | `z2-session` | `z2-session list\|new\|send\|capture\|attach\|close` | **アプリ自身のタブ**を操る（下記） | TSV / 番号 |
-| `z2-server` | `z2-server list\|start\|stop\|status <サーバー>` | **登録済みの常駐サーバー**を起こす / 落とす（下記） | TSV |
+| `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | **常駐サーバー**を登録・削除し、起こす / 落とす（下記） | TSV |
+| `z2-conn` | `z2-conn list\|add\|open\|remove` | **接続先**を登録・削除し、SSH・SFTP・サービスを開く（1.1.95。`z2-conn --help`） | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | 同梱サンプルの管理（`list` に `未導入` / `同じ` / `更新あり` / `書き換え済` / `差分あり` / `固定` が出ます。`update` は書き換えていないものだけを新しくする・1.0.198） | — |
 
 ### `z2-notify -b`（返事を受け取る＝対話型マクロ）
@@ -649,13 +650,15 @@ z2-session key 2 --raw '\x1b[A'   # 表に無いものはバイト列で（\xHH 
 
 ### `z2-server`（常駐サーバーを起こす / 落とす）
 
-アプリに登録済みの常駐サーバー（📜 → サーバータブ）を、端末やルールから起こしたり落としたりできます。
+アプリの常駐サーバー（📜 → サーバータブ）を、端末やルールから起こしたり落としたりできます。登録と削除もコマンドからできます（1.1.95）。
 
 ```sh
 z2-server list                 # 登録一覧（番号 / id / 状態 / 印 / 名前 の TSV）
 z2-server start sshd           # その 1 本を常駐サーバーとして起動する
 z2-server stop sshd            # その 1 本だけ止める（他は動いたまま）
 z2-server status sshd          # 状態・pid・再起動回数・前回の終了コード
+z2-server add http 'exec python3 -m http.server 8080 --bind 127.0.0.1'   # 登録 (止まった状態で入る)
+z2-server remove http          # 止めて一覧から消す
 ```
 
 ⚠ **これは「`z2-when` から起こしたサーバーにつながらない」を直すためのものです。**

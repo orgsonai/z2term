@@ -373,6 +373,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
     // profile と service を別々に更新すると、SMB 等を押した瞬間だけ service=null の
     // SFTP 接続が先に起動できてしまう。1 値として更新し、別プロトコルへの誤接続を防ぐ。
     var remoteFileTarget by remember { mutableStateOf<RemoteFileTarget?>(null) }
+    RemoteFileRequestEffect { remoteFileTarget = it }
     var customThemeEditorOpen by remember { mutableStateOf(false) }
     // スクロールバック検索: 検索バーの開閉 / クエリ / ヒット一覧 / 現在ヒット位置。タブ毎にリセット。
     var searchOpen by remember(active.id) { mutableStateOf(false) }
@@ -1186,6 +1187,19 @@ private data class RemoteFileTarget(
 )
 
 /**
+ * 端末から頼まれたファイル画面 (`z2-conn open`・1.1.95) を受け取って開く。
+ * ⚠ 端末タブと GUI タブの両方に置く。受け取れるのは片方だけ ([com.zerotoship.z2term.channel.RemoteFileRequests.take])。
+ */
+@Composable
+private fun RemoteFileRequestEffect(open: (RemoteFileTarget) -> Unit) {
+    val request by com.zerotoship.z2term.channel.RemoteFileRequests.pending.collectAsState()
+    LaunchedEffect(request) {
+        val r = request ?: return@LaunchedEffect
+        if (com.zerotoship.z2term.channel.RemoteFileRequests.take(r)) open(RemoteFileTarget(r.profile, r.service))
+    }
+}
+
+/**
  * 案内カードのコマンドを端末へ送る (0.8.314)。**Ctrl-C → コマンド → ⏎** の順。
  *
  * ⚠ **入力行に入れるだけ (⏎ は人が押す) をやめた**のは利用者の判断で、理由は
@@ -1316,6 +1330,7 @@ private fun GuiTabScreen(
     // GUI タブからコマンド一覧を開いたときも「接続先」を使えるよう、端末タブと同じ
     // リモートファイル画面の対象をここで持つ。
     var remoteFileTarget by remember { mutableStateOf<RemoteFileTarget?>(null) }
+    RemoteFileRequestEffect { remoteFileTarget = it }
     // 🔅 のダブルタップは端末タブと同じ明るさ調整。
     var brightness by remember { mutableStateOf(settings.screenBrightness) }
     var brightnessBarOpen by remember { mutableStateOf(false) }

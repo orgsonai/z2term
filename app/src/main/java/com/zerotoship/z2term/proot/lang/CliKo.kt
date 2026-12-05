@@ -123,6 +123,14 @@ internal object CliKo : CliLanguage {
             "audio.description" to "GUI를 열지 않고 로컬 Linux 명령의 소리를 Android에서 재생합니다.\ninstall: 현재 Linux OS에 PulseAudio를 설치합니다(패키지 다운로드).\nrun 명령 [인수...]: 오디오를 연결하고 명령을 실행한 뒤 전용 서버를 종료합니다.\n셸을 지정하면 여러 명령에서 소리를 사용할 수 있습니다. 기존 설정 파일은 덮어쓰지 않습니다.\n로컬 터미널 탭과 PulseAudio 호환 플레이어가 필요합니다. SSH는 지원하지 않습니다.",
             "audio.missing" to "오디오 도구가 없습니다. z2-audio install을 실행하세요.",
             "audio.failed" to "오디오 연결에 실패하여 지정한 명령을 시작하지 않았습니다.",
+            "conn.help" to "z2-conn list                       … 접속 대상 목록 (색인 / id / 종류 / 이름 / 주소 / 입구, TSV)\nz2-conn open <접속 대상> [입구] … 엽니다. 입구를 생략하면 첫 번째 (ssh / serial / files)\n    ssh       새 탭에서 SSH (탭 id를 출력. z2-session send에 넘길 수 있음)\n    sftp      파일 화면\n    서비스  접속 대상에 추가한 FTP / SMB / WebDAV는 파일 화면, VNC / RDP는 화면 탭\n              (이름·번호·종류로 지정. 예: z2-conn open 집 vnc)\nz2-conn add ssh <이름> 사용자@호스트[:포트] [--password-stdin | --key 키파일 [--passphrase-stdin]] [--init 명령]\nz2-conn add webdav <이름> URL [--user 사용자] [--password-stdin]\nz2-conn add smb <이름> host[:port][/공유] [--user 사용자] [--password-stdin] [--domain 도메인]\nz2-conn add serial <이름> [--baud N]     … USB. 기기는 처음 연결할 때 기억함\nz2-conn add serial-tcp <이름> host:port\nz2-conn remove <접속 대상>       … 목록에서 지움 (확인 없음)\n\n<접속 대상>은 list의 색인, id, 이름 중 아무거나 됩니다.\n비밀번호는 명령줄에 쓰지 않습니다: --password-stdin은 표준 입력에서 한 줄을 읽습니다\n(터미널이면 화면에 표시하지 않고 묻습니다). -stdin 둘 다 쓰면 비밀번호 줄이 먼저입니다.\n포트 전달·점프 호스트·서비스 추가는 앱에서 (📜 -> 연결 -> 편집).\ne.g. z2-conn add ssh 집 me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open 집'",
+            "conn.usage" to "사용법: z2-conn list | open <접속 대상> [입구] | add <종류> <이름> [주소] [옵션] | remove <접속 대상>",
+            "conn.none" to "z2-conn: 아직 등록된 접속 대상이 없습니다 ('z2-conn add' 또는 앱의 📜 -> 연결에서 등록).",
+            "conn.noSecretArg" to "z2-conn: 비밀은 명령줄로 받지 않습니다. --password-stdin / --passphrase-stdin / --key 파일 을 쓰세요",
+            "conn.cannotRead" to "z2-conn: 키 파일을 읽을 수 없습니다:",
+            "conn.emptySecret" to "z2-conn: 표준 입력에서 읽지 못했습니다:",
+            "conn.askPassword" to "비밀번호",
+            "conn.askPassphrase" to "키 암호 문구",
             "vm.help" to "휴대폰 안에서 가상 머신을 실행합니다(QEMU). 화면은 z2-vnc 탭에서 열립니다.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   시작하고 화면을 엽니다(KVM인지 느린 에뮬레이션인지 한 줄로 알려 줌)\nz2-vm stop NAME [--force]                   전원 버튼을 눌러 끕니다(--force는 바로 전원을 끊음)\nz2-vm list                                  가상 머신 목록과 실행 여부\nz2-vm console NAME                          시리얼 콘솔에 연결합니다(Ctrl+]로 나감)\nz2-vm screen NAME                           화면을 다시 엽니다\nz2-vm check                                 이 기기에서 KVM을 쓸 수 있는지\n파일은 ~/vms/이름/에 있습니다(vm.conf, disk.qcow2, UEFI 변수, serial.log).\nKVM으로 빨라지는 것은 휴대폰과 같은 CPU 종류(aarch64)의 OS뿐입니다. x86_64는 언제나 느린 에뮬레이션입니다.\nQEMU는 Linux OS의 패키지를 씁니다(Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] 은 휴대폰에 꽂은 USB 메모리를 VM의 디스크로 만들어 OS를 설치하게 합니다(z2-disk, z2k 엔진). 설치 후에는 z2-vm start NAME --no-iso 로 거기서 부팅합니다.",
             "vm.usbAttached" to "USB 메모리를 가상 머신의 디스크로 했습니다: ${d}upath (z2-vm stop 으로 Android에 돌려줍니다)",
             "vm.usbFail" to "USB 메모리를 연결하지 못했습니다(z2-disk attach)",
@@ -487,6 +495,8 @@ internal object CliKo : CliLanguage {
         |[연결]
         |  z2adb pair/connect/shell ...  PC 없이 이 휴대전화 자신에게 adb  (z2adb help)
         |  sshd [-p N]                   SSH 서버 (기본값은 127.0.0.1만, 키 인증)
+        |  z2-server list|add|start|...  상주 서버를 등록/시작/정지 (사용법: z2-server)
+        |  z2-conn list|add|open|...     접속 대상을 등록하고 열기: SSH, SFTP, 서비스 (사용법: z2-conn)
         |
         |[보안]
         |  z2scan self [--save]          이 기기/localhost 자체 점검 (z2scan help)
@@ -1720,9 +1730,10 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |# z2-server start <서버>      … 상주 서버로 띄웁니다 (기기에 계속 닿을 수 있게 합니다)
         |# z2-server stop <서버>       … 그것만 멈춥니다 (나머지는 계속 돕니다)
         |# z2-server status [<서버>]   … 상태, pid, 다시 시작한 횟수, 마지막 종료 코드
+        |# z2-server add <이름> <명령...> … 앱의 목록에 서버를 등록 (멈춘 상태로 들어감. 띄우는 것은 start)
+        |# z2-server remove <서버> … 멈추고 목록에서 지움
         |#
         |# <서버>는 list의 색인, id, 앱에서 붙인 이름 중 아무거나 됩니다.
-        |# 앱에 등록된 서버만 띄울 수 있으며, 여기서 새로 등록하지는 않습니다.
         |#
         |# 왜 있나: 규칙에서 데몬을 바로 띄우면 상주 서버의 틀 바깥에서 돕니다(WakeLock도 WifiLock도
         |# 포그라운드 서비스도 없이). 그래서 화면이 꺼지는 순간 응답이 끊깁니다. 여기로 띄우면 그
@@ -1731,7 +1742,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#        z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "사용법: z2-server list | start <서버> | stop <서버> | status [<서버>]"
+    override val serverUsage: String get() = "사용법: z2-server list | start <서버> | stop <서버> | status [<서버>] | add <이름> <명령...> | remove <서버>"
 
     override val serverNotFound: String get() = "z2-server: 그런 서버가 없습니다 ('z2-server list'를 보세요):"
 

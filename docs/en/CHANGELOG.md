@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.95 (versionCode 1133)** Stopping a share through a relay server crashed the app; this is fixed. The cleanup closed the connection to the relay on the screen's own thread. `z2-server add <name> <command>` and `z2-server remove <server>` register and delete resident servers from the command line (a new one is added stopped; start it with `z2-server start`). The new `z2-conn` registers and deletes connections from the command line and opens each of them. `z2-conn open <connection>` opens SSH (or serial) in a new tab; add `sftp` or a service name (`vnc`, `smb` …) to open that screen instead. Passwords never go on the command line: `--password-stdin` asks for them (without echo on a terminal).
+
 **1.1.94 (versionCode 1132)** USB drives written with `z2-disk write --persist` were slow to return to the prompt when started on a PC; this is fixed. The inode tables of the ext4 area that keeps changes were not filled with zeros when it was created, so Linux on the PC kept filling them in the background on every start, holding up small writes. They are now filled while writing (on large drives this adds a few minutes).
 
 **1.1.93 (versionCode 1131)** In German, the message shown for USB devices without Bulk-Only support now addresses the reader the same way as the other messages.

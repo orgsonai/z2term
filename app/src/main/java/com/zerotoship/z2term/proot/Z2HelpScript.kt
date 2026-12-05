@@ -69,6 +69,8 @@ fun z2helpScript(lang: String = "ja"): String {
         |[Connecting]
         |  z2adb pair/connect/shell ...   adb to this phone itself, no PC  (z2adb help)
         |  sshd [-p N]                    SSH server (default: 127.0.0.1 only, key auth)
+        |  z2-server list|add|start|...  Register/start/stop resident servers (z2-server for usage)
+        |  z2-conn list|add|open|...     Register and open destinations: SSH, SFTP, services (z2-conn for usage)
         |
         |[Security]
         |  z2scan self [--save]           Self-check this device/localhost (z2scan help)
@@ -129,6 +131,8 @@ fun z2helpScript(lang: String = "ja"): String {
         |[つなぐ]
         |  z2adb pair/connect/shell ...   このスマホ自身に adb(PC 不要)  (z2adb help)
         |  sshd [-p N]                    SSH サーバ(既定 127.0.0.1 のみ・鍵認証)
+        |  z2-server list|add|start|...  常駐サーバーを登録・起動・停止(使い方は z2-server)
+        |  z2-conn list|add|open|...     接続先を登録して開く: SSH・SFTP・サービス(使い方は z2-conn)
         |
         |[セキュリティ]
         |  z2scan self [--save]           自端末/localhost の自己診断(z2scan help)

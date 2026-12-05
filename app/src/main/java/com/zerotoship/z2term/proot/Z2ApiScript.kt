@@ -880,9 +880,13 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |          if [ -z "${d}out" ]; then echo "${m.serverNone}" >&2; else printf '%s\n' "${d}out"; fi
         |          exit 0 ;;
         |  status) exec /usr/local/bin/z2api 1 server status "${d}1" ;;
-        |  start|stop)
+        |  start|stop|remove)
         |    [ ${d}# -ge 1 ] || usage
         |    exec /usr/local/bin/z2api 1 server "${d}sub" "${d}1" ;;
+        |  # 登録 (1.1.95)。コマンドは残りの引数をそのまま渡す (空白で繋いで sh -c で走る。画面の欄と同じ)
+        |  add)
+        |    [ ${d}# -ge 2 ] || usage
+        |    exec /usr/local/bin/z2api 1 server add "${d}@" ;;
         |  *) usage ;;
         |esac
     """.trimMargin() + "\n"
@@ -1290,6 +1294,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-session" to session,
         "z2-usb" to usb,
         "z2-server" to server,
+        "z2-conn" to z2ConnScript(lang),
         "z2-when" to zwhen,
         "z2-notify" to notify,
         "z2-toast" to toast,

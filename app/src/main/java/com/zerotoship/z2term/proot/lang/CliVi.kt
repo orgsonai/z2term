@@ -128,6 +128,14 @@ internal object CliVi : CliLanguage {
             "audio.description" to "Phát âm thanh của một lệnh Linux cục bộ trên Android mà không mở GUI.\ninstall: cài PulseAudio vào hệ thống Linux hiện tại (tải gói).\nrun LỆNH [ĐỐI SỐ...]: nối âm thanh, chạy lệnh, rồi dừng máy chủ âm thanh của nó.\nKhởi động một shell để bật âm thanh cho nhiều lệnh. Không tệp cấu hình nào bị ghi đè.\nCần một thẻ terminal cục bộ và trình phát tương thích PulseAudio. Không hỗ trợ SSH.",
             "audio.missing" to "Thiếu công cụ âm thanh. Hãy chạy: z2-audio install",
             "audio.failed" to "Kết nối âm thanh thất bại; lệnh chưa được chạy.",
+            "conn.help" to "z2-conn list                       … các điểm kết nối (chỉ số / id / loại / tên / địa chỉ / lối vào, TSV)\nz2-conn open <điểm kết nối> [lối vào] … mở nó; không ghi lối vào thì dùng lối đầu tiên (ssh / serial / files)\n    ssh       SSH trong thẻ mới (in id của thẻ, dùng được với z2-session send)\n    sftp      màn hình tệp\n    dịch vụ  FTP / SMB / WebDAV thêm vào điểm kết nối mở màn hình tệp, VNC / RDP mở thẻ màn hình\n              (theo tên, số hoặc loại, vd. z2-conn open nha vnc)\nz2-conn add ssh <tên> người_dùng@máy[:cổng] [--password-stdin | --key TỆP_KHÓA [--passphrase-stdin]] [--init LỆNH]\nz2-conn add webdav <tên> URL [--user NGƯỜI_DÙNG] [--password-stdin]\nz2-conn add smb <tên> host[:port][/thư_mục_chia_sẻ] [--user NGƯỜI_DÙNG] [--password-stdin] [--domain MIỀN]\nz2-conn add serial <tên> [--baud N]     … USB; thiết bị được ghi nhớ ở lần kết nối đầu\nz2-conn add serial-tcp <tên> host:port\nz2-conn remove <điểm kết nối>       … xoá khỏi danh sách (không hỏi lại)\n\n<điểm kết nối> có thể là chỉ số trong list, id hoặc tên.\nMật khẩu không bao giờ ghi trên dòng lệnh: --password-stdin đọc một dòng từ đầu vào chuẩn\n(trên terminal sẽ hỏi mà không hiện chữ). Dùng cả hai tùy chọn -stdin thì dòng mật khẩu đứng trước.\nChuyển tiếp cổng, máy trung gian và dịch vụ được thêm trong ứng dụng (📜 -> Kết nối -> Sửa).\ne.g. z2-conn add ssh nha me@192.168.0.10 --key ~/.ssh/id_ed25519\n     z2-when wifi:connect run 'z2-conn open nha'",
+            "conn.usage" to "cách dùng: z2-conn list | open <điểm kết nối> [lối vào] | add <loại> <tên> [địa chỉ] [tùy chọn] | remove <điểm kết nối>",
+            "conn.none" to "z2-conn: chưa có điểm kết nối nào (thêm bằng 'z2-conn add' hoặc trong ứng dụng: 📜 -> Kết nối).",
+            "conn.noSecretArg" to "z2-conn: không nhận bí mật trên dòng lệnh; hãy dùng --password-stdin / --passphrase-stdin / --key TỆP",
+            "conn.cannotRead" to "z2-conn: không đọc được tệp khóa:",
+            "conn.emptySecret" to "z2-conn: không đọc được gì từ đầu vào chuẩn cho",
+            "conn.askPassword" to "Mật khẩu",
+            "conn.askPassphrase" to "Cụm mật khẩu của khóa",
             "vm.help" to "Chạy máy ảo trên điện thoại (QEMU). Màn hình của nó mở trong một thẻ z2-vnc.\nz2-vm new NAME [--iso ISO] [--disk 32G|none] [--mem 1G] [--cpus 4] [--arch aarch64|x86_64] [--bios] [--target-usb [N]]\nz2-vm start NAME [--no-iso] [--no-screen]   khởi động và mở màn hình (cho biết dùng KVM hay giả lập chậm)\nz2-vm stop NAME [--force]                   nhấn nút nguồn của nó (--force ngắt điện ngay)\nz2-vm list                                  các máy ảo và máy nào đang chạy\nz2-vm console NAME                          kết nối với bảng điều khiển nối tiếp (Ctrl+] để thoát)\nz2-vm screen NAME                           mở lại màn hình\nz2-vm check                                 thiết bị này có dùng được KVM không\nTệp nằm trong ~/vms/TÊN/ (vm.conf, disk.qcow2, biến UEFI, serial.log).\nKVM chỉ tăng tốc hệ khách aarch64 (cùng loại CPU với điện thoại); x86_64 luôn dùng giả lập chậm.\nQEMU lấy từ gói của hệ Linux (Arch: pacman -S qemu-system-aarch64 qemu-img edk2-aarch64).\n--target-usb [N] biến USB cắm vào điện thoại thành ổ đĩa của VM để cài hệ điều hành lên đó (z2-disk, công cụ z2k). Sau đó z2-vm start NAME --no-iso sẽ khởi động từ USB.",
             "vm.usbAttached" to "USB đã thành ổ đĩa của máy ảo: ${d}upath (z2-vm stop sẽ trả lại cho Android)",
             "vm.usbFail" to "Không kết nối được USB (z2-disk attach)",
@@ -492,6 +500,8 @@ internal object CliVi : CliLanguage {
         |[Kết nối]
         |  z2adb pair/connect/shell ...   adb đến chính điện thoại này, không cần máy tính  (z2adb help)
         |  sshd [-p N]                    Máy chủ SSH (mặc định: chỉ 127.0.0.1, khóa)
+        |  z2-server list|add|start|...  Đăng ký/chạy/dừng máy chủ thường trú (z2-server: cách dùng)
+        |  z2-conn list|add|open|...     Đăng ký và mở điểm kết nối: SSH, SFTP, dịch vụ (z2-conn: cách dùng)
         |
         |[Bảo mật]
         |  z2scan self [--save]           Tự chẩn đoán thiết bị/localhost này (z2scan help)
@@ -1694,9 +1704,10 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |# z2-server start <máy chủ>     … khởi động nó như máy chủ thường trú (giữ thiết bị truy cập được)
         |# z2-server stop <máy chủ>      … dừng cái này (các cái khác vẫn chạy)
         |# z2-server status [<máy chủ>]  … trạng thái, pid, số lần khởi động lại và mã thoát cuối
+        |# z2-server add <tên> <lệnh...> … đăng ký máy chủ vào danh sách của ứng dụng (ở trạng thái dừng; chạy bằng start)
+        |# z2-server remove <máy chủ> … dừng và xoá khỏi danh sách
         |#
         |# <máy chủ> có thể là chỉ số trong list, id hoặc tên bạn đặt trong ứng dụng.
-        |# Chỉ khởi động được máy chủ đã đăng ký trong ứng dụng; lệnh này không bao giờ đăng ký cái mới.
         |# Vì sao có nó: tiến trình nền khởi động thẳng từ quy tắc chạy NGOÀI khuôn khổ máy chủ
         |# thường trú (không WakeLock, không WifiLock, không dịch vụ tiền cảnh), nên ngừng phản hồi khi
         |# màn hình tắt. Khởi động từ đây đưa nó vào khuôn khổ đó.
@@ -1704,7 +1715,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#      z2-when wifi:disconnect run 'z2-server stop sshd'
     """.trimMargin()
 
-    override val serverUsage: String get() = "cách dùng: z2-server list | start <máy chủ> | stop <máy chủ> | status [<máy chủ>]"
+    override val serverUsage: String get() = "cách dùng: z2-server list | start <máy chủ> | stop <máy chủ> | status [<máy chủ>] | add <tên> <lệnh...> | remove <máy chủ>"
 
     override val serverNotFound: String get() = "z2-server: không có máy chủ đó (xem \"z2-server list\"):"
 
