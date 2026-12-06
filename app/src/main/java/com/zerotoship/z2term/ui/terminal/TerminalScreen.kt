@@ -1912,7 +1912,7 @@ private fun guiPackagesInstalled(context: Context, distroId: String, direct: Boo
     val base = java.io.File(context.filesDir, "distros/$distroId")
     fun hasBin(name: String) =
         java.io.File(base, "usr/bin/$name").exists() || java.io.File(base, "bin/$name").exists()
-    val xserver = if (direct) hasBin("Xvfb") && hasBin("x11vnc") else hasBin("Xvnc") || hasBin("Xtigervnc")
+    val xserver = if (direct) hasBin("Xvfb") else hasBin("Xvnc") || hasBin("Xtigervnc")
     // Alpine の gThumb はこの schema を package dependency に持たないため、既存環境では
     // GUI 基盤のバイナリだけ揃っていても選択直後に GLib-GIO-ERROR で終了する。
     // z2gui が追加導入を始める前に、設定どおりダウンロード確認を出せるようここでも見る。

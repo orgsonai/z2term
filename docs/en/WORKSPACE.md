@@ -1,6 +1,6 @@
 # Display placement and Android input/output
 
-1.1.96 (versionCode 1134). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
+1.1.97 (versionCode 1135). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
 
 ## Split sessions (tab groups)
 
@@ -86,9 +86,11 @@ Only one display controls a session's dimensions. Remote VNC keeps the server's 
 
 Enable **Settings → GUI → Direct local GUI display**, then open a new GUI tab. Running tabs keep their original backend. Existing terminal shells also keep their original backend preference, so open a new terminal after changing this option when launching GUI commands from a terminal.
 
-The existing Linux package installation path supplies Xvfb and x11vnc (`xorg-server-xvfb` on Arch, `xvfb` on Alpine/Debian families). First use follows the existing download confirmation setting. These packages are not bundled into the APK.
+The existing Linux package installation path supplies Xvfb (`xorg-server-xvfb` on Arch, `xvfb` on Alpine/Debian families). From 1.1.97 x11vnc is not used. First use follows the existing download confirmation setting. These packages are not bundled into the APK.
 
-The app reads Xvfb's XWD framebuffer and draws it on Android. x11vnc runs with `-nofb`; the existing RFB client handles only keys, pointer input and text clipboard. It never requests pixel updates.
+The app reads Xvfb's XWD framebuffer and draws it on Android. It sends keys, pointer input and text clipboard to Xvfb over X11 itself. The clipboard covers both PRIMARY and CLIPBOARD and keeps answering while reads are suspended.
+
+Characters that are not on the keyboard layout (text committed by an IME, for example) are typed through spare keycodes that are remapped for the moment. A keycode is remapped only 0.15 seconds after its last use, so long text with more than 15 such distinct characters pauses briefly after every 15. X server key repeat is turned off while the tab is open; Android repeats held keys, and closing the tab restores the setting.
 
 Resolution is set from the starting viewport and GUI magnification, limited to 4096 per side and 8,388,608 pixels. Rotation and pane resizing scale the image without changing the desktop resolution. When visible, the app uses X11 change notifications to copy the affected area into a Bitmap, up to 60 updates per second. When notifications are unavailable, it reads the framebuffer up to 30 times per second. Hidden or stopped views suspend reads. Conventional GUI display and remote VNC/RDP sessions are also available.
 

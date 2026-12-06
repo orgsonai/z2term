@@ -229,15 +229,15 @@ fun z2guiScript(
         |    # ラッパーには `#!/usr/bin/env bash` のものがある。実行ファイルだけ存在しても
         |    # interpreter 不在なら exit 127 で窓が出ないため、GUI ランタイムとして保証する。
         |    PM=apk; XPKGS=tigervnc
-        |    [ "${d}BACKEND" = direct ] && XPKGS="xvfb x11vnc"
+        |    [ "${d}BACKEND" = direct ] && XPKGS="xvfb"
         |    SRV_PKGS="${d}XPKGS openbox dbus bash gsettings-desktop-schemas xdg-desktop-portal xdg-desktop-portal-gtk font-misc-misc font-alias font-noto ttf-dejavu"
         |  elif has apt-get; then
         |    PM=apt; XPKGS=tigervnc-standalone-server
-        |    [ "${d}BACKEND" = direct ] && XPKGS="xvfb x11vnc"
+        |    [ "${d}BACKEND" = direct ] && XPKGS="xvfb"
         |    SRV_PKGS="${d}XPKGS openbox dbus xdg-desktop-portal xdg-desktop-portal-gtk xfonts-base fonts-noto-core fonts-dejavu"
         |  elif has pacman; then
         |    PM=pacman; XPKGS=tigervnc
-        |    [ "${d}BACKEND" = direct ] && XPKGS="xorg-server-xvfb x11vnc"
+        |    [ "${d}BACKEND" = direct ] && XPKGS="xorg-server-xvfb"
         |    SRV_PKGS="${d}XPKGS openbox dbus xdg-desktop-portal xdg-desktop-portal-gtk xorg-fonts-misc noto-fonts ttf-dejavu"
         |  else
         |    PM=""
@@ -304,7 +304,6 @@ fun z2guiScript(
         |
         |gui_stack_ready() {
         |  xbin >/dev/null 2>&1 && has openbox && has dbus-daemon || return 1
-        |  if [ "${d}BACKEND" = direct ]; then has x11vnc || return 1; fi
         |  # KDE/GTK/Qt共通のDesktop Portal。ファイル選択・テーマ・URI連携を提供するだけでなく、
         |  # KDE Frameworks 6.8以前はSettings portal不在時の空DBus応答を読んでNULL参照するため必須。
         |  [ -x /usr/libexec/xdg-desktop-portal ] || [ -x /usr/lib/xdg-desktop-portal ] || return 1
@@ -634,13 +633,6 @@ fun z2guiScript(
         |  done
         |  if ! x_running; then
         |    echo "${strings.xvncFailed}"; cat "/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>/dev/null; exit 1
-        |  fi
-        |  if [ "${d}BACKEND" = direct ]; then
-        |    # Image data stays in XWD; RFB carries input and clipboard only.
-        |    setsid x11vnc -display "${d}DISP" -nofb -rfbport "${d}RFBPORT" -localhost -nopw -forever -shared </dev/null >"/tmp/z2gui-input-${d}{DISPLAY_NUM}.log" 2>&1 &
-        |    IPID=${d}!; echo "${d}IPID" >> "${d}PIDFILE"
-        |    sleep 0.3
-        |    kill -0 "${d}IPID" 2>/dev/null || { cat "/tmp/z2gui-input-${d}{DISPLAY_NUM}.log" >&2; stop_x; exit 1; }
         |  fi
         |  # GUI 音声 (Z2_AUDIO=1 のときだけ)。X とは独立だが Xvnc 起動確認後に立てる。失敗しても続行。
         |  start_audio

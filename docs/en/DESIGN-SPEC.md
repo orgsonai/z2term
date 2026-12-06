@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-06 / Target version: 1.1.96 (versionCode 1134)
+Last updated: 2026-12-06 / Target version: 1.1.97 (versionCode 1135)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2458,7 +2458,15 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
 
 ### 4.12 GUI desktop (`gui/`)
 
-**Direct local GUI display (experimental, 1.1.96).** Pixels come from Xvfb's XWD file. x11vnc carries input and text clipboard data over RFB. A local socket to Xvfb under the app UID delivers XDamage notifications. The client takes the accumulated region with XFixes, clips its bounding rectangle to the framebuffer and reads that area. Wide regions are read as a contiguous range of rows. Bitmap updates are capped at 60 per second. A full comparison on becoming visible and about once a second while visible catches changes outside the notification path. When notifications are unavailable, full-frame polling runs at up to 30 reads per second. Hidden views suspend reads, and Android draws the pointer.
+**Direct local GUI display (experimental, 1.1.96).** Pixels come from Xvfb's XWD file. Input and text clipboard data use a second X11 connection from the app to Xvfb (1.1.97; earlier versions used an input-only RFB connection to x11vnc). A local socket to Xvfb under the app UID delivers XDamage notifications. The client takes the accumulated region with XFixes, clips its bounding rectangle to the framebuffer and reads that area. Wide regions are read as a contiguous range of rows. Bitmap updates are capped at 60 per second. A full comparison on becoming visible and about once a second while visible catches changes outside the notification path. When notifications are unavailable, full-frame polling runs at up to 30 reads per second. Hidden views suspend reads, and Android draws the pointer.
+
+**Direct display input and clipboard (1.1.97, `X11Input`).** With one input connection attached, x11vnc ran a loop that woke about every 2 ms and used about 25% of a core on z2k (about 12% on z2root). Sending input from the app removes that resident process. The reader thread only routes packets; work that waits for a reply (fetching a selection, reloading the keymap) runs in order on a single sender thread.
+- Keys and the pointer use XTEST FakeInput. Button bits 0–7 map to X buttons 1–8.
+- Keysyms are looked up in the first two columns of the keymap read at connection (GetKeyboardMapping). A keysym in the second column is pressed with Shift added when no Shift is held. Shift held by the user is never released, so Shift+Tab and similar keys keep working.
+- A keysym that is not on the keyboard is placed on a keycode that was empty when the keymap was read, with ChangeKeyboardMapping (in both columns). Held keycodes are never reassigned, and the least recently used one is chosen. X clients resolve a keycode when they read the event, so a keycode is reassigned only 150 ms after its last press or release. A MappingNotify from another client reloads the keymap and keeps this connection's assignments.
+- Server key repeat is off while connected, so it does not double Android's repeat. Closing releases held keys and buttons and restores key repeat.
+- Text from Android makes an InputOnly window the owner of PRIMARY and CLIPBOARD; SelectionRequest is answered for TARGETS, UTF8_STRING, TEXT and STRING. Text larger than one request (about 256 KiB) is refused.
+- Selection changes in X arrive as XFIXES SelectionNotify and are fetched as UTF8_STRING (or STRING) for Android. INCR transfers are accepted up to 1 MiB. The same text is not delivered twice in a row.
 
 - **Japanese fonts in GUI menus**: `AndroidGuiFonts` binds existing Android `/system/fonts`, `/product/fonts` and `/system_ext/fonts` directories under `/usr/local/share/fonts/z2term-android/` in Linux and registers that directory in Fontconfig `conf.d`. Both z2root and chroot use it independently of the Android host-bind preference. Fonts are referenced from the device, with no copying, APK bundling or additional download. This addresses missing Japanese glyphs in GUI menus; close and reopen GUI to apply it. Directory registration follows the [Fontconfig dir configuration](https://fontconfig.pages.freedesktop.org/fontconfig/fontconfig-user.html).
 

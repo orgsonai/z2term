@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.97 (versionCode 1135)** Experimental direct local GUI display now sends keys, pointer input and clipboard to Xvfb from the app, without x11vnc. With its single input connection, x11vnc used about 25% of a core even while nothing was drawn. Pasting long text with many characters that are not on the keyboard layout (Japanese, for example) no longer drops characters or turns them into others.
+
 **1.1.96 (versionCode 1134)** Experimental direct local GUI display now reads changed areas when Xvfb reports them. This reduces reads on a still screen and lets small updates arrive sooner. Android draws the pointer.
 
 **1.1.95 (versionCode 1133)** Stopping a share through a relay server crashed the app; this is fixed. The cleanup closed the connection to the relay on the screen's own thread. `z2-server add <name> <command>` and `z2-server remove <server>` register and delete resident servers from the command line (a new one is added stopped; start it with `z2-server start`). The new `z2-conn` registers and deletes connections from the command line and opens each of them. `z2-conn open <connection>` opens SSH (or serial) in a new tab; add `sftp` or a service name (`vnc`, `smb` …) to open that screen instead. Passwords never go on the command line: `--password-stdin` asks for them (without echo on a terminal).

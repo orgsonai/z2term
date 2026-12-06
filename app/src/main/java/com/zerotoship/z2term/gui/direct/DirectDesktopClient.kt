@@ -4,25 +4,24 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.zerotoship.z2term.gui.RemoteDesktopClient
-import com.zerotoship.z2term.gui.rfb.RfbClient
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.net.ConnectException
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Pixels come from Xvfb's XWD file. RFB carries input and clipboard. */
+/** Pixels come from Xvfb's XWD file. Input and clipboard go to Xvfb over X11 ([X11Input]). */
 internal class DirectDesktopClient(
     private val source: () -> File,
-    private val port: Int,
     private val display: Int,
 ) : RemoteDesktopClient {
-    @Volatile private var control = RfbClient(port = port, inputOnly = true)
     private val lifecycleLock = Any()
     private class Framebuffer(
         val file: RandomAccessFile,
         val reader: XwdFrameReader,
         val bitmap: Bitmap,
-        val control: RfbClient,
+        val control: X11Input,
     ) {
         var damage: X11Damage? = null // Guarded by lifecycleLock.
     }
@@ -35,9 +34,7 @@ internal class DirectDesktopClient(
     override val frame get() = framebuffer?.bitmap
     override val frameLock = Any()
     override val redraw = MutableStateFlow(0)
-    override var onRemoteClipboardText: ((String) -> Unit)?
-        get() = control.onRemoteClipboardText
-        set(value) { control.onRemoteClipboardText = value }
+    @Volatile override var onRemoteClipboardText: ((String) -> Unit)? = null
 
     private val visibility = Object()
     private val viewers = mutableSetOf<Any>()
@@ -50,21 +47,20 @@ internal class DirectDesktopClient(
     }
 
     override fun connect(timeoutMs: Int) {
-        val connection = synchronized(lifecycleLock) {
-            val listener = control.onRemoteClipboardText
+        synchronized(lifecycleLock) {
             releaseFramebuffer()
-            control.close()
             closed = false
-            RfbClient(port = port, inputOnly = true).also {
-                it.onRemoteClipboardText = listener
-                control = it
-            }
         }
+        // GuiSession retries ConnectException until Xvfb listens and has created the framebuffer.
+        val connection = X11Input.open(display)
+        connection.onClipboardText = { text -> onRemoteClipboardText?.invoke(text) }
         var openedFile: RandomAccessFile? = null
         try {
-            // x11vnc starts after Xvfb has created the framebuffer. GuiSession retries refused connections.
-            connection.connect(timeoutMs)
-            val file = RandomAccessFile(source(), "r")
+            val file = try {
+                RandomAccessFile(source(), "r")
+            } catch (e: FileNotFoundException) {
+                throw ConnectException("XWD framebuffer is not ready").apply { initCause(e) }
+            }
             openedFile = file
             val header = ByteArray(100).also { file.readFully(it) }
             val layout = XwdFrame.parse(header, file.length())
@@ -76,7 +72,7 @@ internal class DirectDesktopClient(
             reader.read(reader.bounds, force = true)
             bitmap.setPixels(reader.pixels, 0, layout.width, 0, 0, layout.width, layout.height)
             synchronized(lifecycleLock) {
-                if (closed || control !== connection) throw IOException("Direct display closed")
+                if (closed) throw IOException("Direct display closed")
                 framebuffer = Framebuffer(file, reader, bitmap, connection)
             }
             redraw.value++
@@ -89,7 +85,7 @@ internal class DirectDesktopClient(
 
     override fun run() {
         val screen = framebuffer ?: return
-        val receiver = Thread({ screen.control.run() }, "direct-input").apply { isDaemon = true; start() }
+        val receiver = Thread({ screen.control.run() }, "direct-x11-events").apply { isDaemon = true; start() }
         try {
             updateFromDamage(screen)
             updateByPolling(screen)
@@ -173,7 +169,7 @@ internal class DirectDesktopClient(
     }
 
     private fun isActive(screen: Framebuffer): Boolean =
-        framebuffer === screen && !closed && screen.control.connected.value
+        framebuffer === screen && !closed && screen.control.isOpen
 
     private fun isViewed(): Boolean = synchronized(visibility) { viewers.isNotEmpty() }
 
@@ -190,17 +186,23 @@ internal class DirectDesktopClient(
         val screen = framebuffer ?: return
         framebuffer = null
         runCatching { screen.damage?.close() }
+        runCatching { screen.control.close() }
         runCatching { screen.file.close() }
     }
 
-    override fun sendPointerEvent(buttonMask: Int, x: Int, y: Int) = control.sendPointerEvent(buttonMask, x, y)
-    override fun sendKeyEvent(keysym: Int, down: Boolean) = control.sendKeyEvent(keysym, down)
-    override fun sendClipboardText(text: String) = control.sendClipboardText(text)
+    override fun sendPointerEvent(buttonMask: Int, x: Int, y: Int) {
+        framebuffer?.control?.sendPointer(buttonMask, x, y)
+    }
+    override fun sendKeyEvent(keysym: Int, down: Boolean) {
+        if (keysym != 0) framebuffer?.control?.sendKey(keysym, down)
+    }
+    override fun sendClipboardText(text: String) {
+        framebuffer?.control?.sendClipboard(text)
+    }
 
     override fun close() {
         synchronized(lifecycleLock) {
             closed = true
-            control.close()
             releaseFramebuffer()
         }
         synchronized(visibility) { visibility.notifyAll() }
