@@ -327,6 +327,12 @@ static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag)
 // 戻す」ので、処理役がプロセスごと外れ、次の捕捉でプロセスが落ちる。
 // 対策: マスクを変える syscall を捕まえ、SIGSYS だけ外してから本物を呼ぶ。
 // 処理役は SA_NODEFER で入れる (処理中に SIGSYS がブロックされないように)。
+//
+// 待つ syscall (ppoll・pselect6・epoll_pwait・epoll_pwait2) がマスクを変えるのは、マスクを渡したとき
+// だけ。渡さない呼び出しは待ちのループで何百回も来るので、z2trap_install_mask_guard で
+// **マスクの引数が 0 でないときだけ**捕まえる (2026-12-06。入力の接続が 1 本ある x11vnc は
+// 2 ms ごとの pselect6 を全部捕まえられ、1 コアの約 25% を使っていた)。
+// z2trap_with_guard を使う側は、必ず z2trap_install_mask_guard も入れる。
 
 #include <errno.h>
 #include <signal.h>
@@ -339,9 +345,20 @@ static inline int z2trap_install_filter(const int *nrs, int count, unsigned tag)
 
 static const int z2trap_guard_nrs[] = {
     SYS_rt_sigprocmask, SYS_rt_sigaction, SYS_rt_sigsuspend,
-    SYS_ppoll, SYS_pselect6, SYS_epoll_pwait, Z2TRAP_NR_EPOLL_PWAIT2,
 };
 #define Z2TRAP_GUARD_COUNT ((int)(sizeof(z2trap_guard_nrs) / sizeof(z2trap_guard_nrs[0])))
+
+// 待つ syscall を、マスクの引数が 0 でないときだけ捕まえる (上の説明)。引数の位置は syscall ごとに違う:
+// ppoll (fds, nfds, tsp, sigmask, sigsetsize) は 3、pselect6 は 5 (マスクを包んだ構造体へのポインタ。
+// 中のマスクが NULL でも捕まえるが、z2trap_guard がそのまま本物を呼ぶ)、epoll_pwait・epoll_pwait2 は 4。
+// 処理役の入口 (z2_raw_svc) からの呼び出しは捕まえない。成功 0 / 失敗 -1。
+static inline int z2trap_install_mask_guard(unsigned tag) {
+    static const int ppoll[] = { SYS_ppoll }, pselect[] = { SYS_pselect6 };
+    static const int epoll[] = { SYS_epoll_pwait, Z2TRAP_NR_EPOLL_PWAIT2 };
+    if (z2trap_install_nonnull(ppoll, 1, 3, tag) != 0) return -1;
+    if (z2trap_install_nonnull(pselect, 1, 5, tag) != 0) return -1;
+    return z2trap_install_nonnull(epoll, 2, 4, tag);
+}
 
 static inline long z2trap_fwd6(long nr, const unsigned long long *r) {
     return z2_raw_svc(nr, (long)r[0], (long)r[1], (long)r[2], (long)r[3], (long)r[4], (long)r[5]);

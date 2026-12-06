@@ -4945,6 +4945,8 @@ static void install_filter(const char *trap_spec) {
     uintptr_t xlo, xhi;
     find_z2root_loader(&xlo, &xhi);
     if (m < 0 || z2trap_install_filter2(all, m, Z2K_TAG, xlo, xhi) != 0) die("フィルタを入れられない", 0, 0);
+    // 待つ syscall はマスクを渡したときだけ (z2trap.h の守り)
+    if (z2trap_install_mask_guard(Z2K_TAG) != 0) die("待つ syscall のフィルタを入れられない", 0, 0);
     // clone3: CLONE_CLEAR_SIGHAND が子の処理役を外すため (C ライブラリは clone に切り替える)
     // io_uring: 送った操作をカーネルが裏で実行し、処理役を素通りする (パスの読み替えも効かない)。
     //   z2root と同じく ENOSYS を返して、epoll・普通の read/write へ戻らせる

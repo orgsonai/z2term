@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.99 (versionCode 1137)** The z2k execution engine now catches the wait syscalls (ppoll, pselect6, epoll_pwait) only when a signal mask is passed. Programs that wait in short loops use less CPU (x11vnc with one input connection went from about 25% to about 13% of a core).
+
 **1.1.98 (versionCode 1136)** Removed the input-only VNC connection code that direct display no longer uses. Behavior is unchanged.
 
 **1.1.97 (versionCode 1135)** Experimental direct local GUI display now sends keys, pointer input and clipboard to Xvfb from the app, without x11vnc. With its single input connection, x11vnc used about 25% of a core even while nothing was drawn. Pasting long text with many characters that are not on the keyboard layout (Japanese, for example) no longer drops characters or turns them into others.

@@ -82,7 +82,8 @@ static int trap_getppid_guard(unsigned tag) {
     int n = z2trap_with_guard(&base, 1, nrs);
     if (n < 0) return -1;
     z2trap_unblock_sigsys();
-    return z2trap_install_filter(nrs, n, tag);
+    if (z2trap_install_filter(nrs, n, tag) != 0) return -1;
+    return z2trap_install_mask_guard(tag);
 }
 
 // ---- 各確認 (子プロセスの中で動く。終了コード 0 = 想定どおり) -------------------------

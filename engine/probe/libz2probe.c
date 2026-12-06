@@ -85,7 +85,8 @@ __attribute__((constructor)) static void z2probe_init(void) {
     }
     if (n == 0) return;
     const char *g = getenv("Z2PROBE_GUARD");
-    if (!(g && !strcmp(g, "0"))) {
+    int guarded = !(g && !strcmp(g, "0"));
+    if (guarded) {
         int all[Z2TRAP_MAX_NRS];
         int m = z2trap_with_guard(nrs, n, all);
         if (m < 0) { fprintf(stderr, "z2probe: 捕まえる syscall が多すぎる\n"); return; }
@@ -102,5 +103,6 @@ __attribute__((constructor)) static void z2probe_init(void) {
     if (sigaction(SIGSYS, &sa, NULL) != 0) { perror("z2probe: sigaction"); return; }
     z2trap_unblock_sigsys();
     if (z2trap_install_filter(nrs, n, Z2PROBE_TAG) != 0) { perror("z2probe: seccomp"); return; }
+    if (guarded && z2trap_install_mask_guard(Z2PROBE_TAG) != 0) { perror("z2probe: seccomp (mask guard)"); return; }
     atexit(report);
 }
