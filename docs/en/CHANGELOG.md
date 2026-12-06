@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.98 (versionCode 1136)** Removed the input-only VNC connection code that direct display no longer uses. Behavior is unchanged.
+
 **1.1.97 (versionCode 1135)** Experimental direct local GUI display now sends keys, pointer input and clipboard to Xvfb from the app, without x11vnc. With its single input connection, x11vnc used about 25% of a core even while nothing was drawn. Pasting long text with many characters that are not on the keyboard layout (Japanese, for example) no longer drops characters or turns them into others.
 
 **1.1.96 (versionCode 1134)** Experimental direct local GUI display now reads changed areas when Xvfb reports them. This reduces reads on a still screen and lets small updates arrive sooner. Android draws the pointer.
