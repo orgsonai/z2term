@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-06 / Target version: 1.1.100 (versionCode 1138)
+Last updated: 2026-12-06 / Target version: 1.1.101 (versionCode 1139)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2459,6 +2459,8 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
 ### 4.12 GUI desktop (`gui/`)
 
 **Direct local GUI display (experimental, 1.1.96).** Pixels come from Xvfb's XWD file. Input and text clipboard data use a second X11 connection from the app to Xvfb (1.1.97; earlier versions used an input-only RFB connection to x11vnc). A local socket to Xvfb under the app UID delivers XDamage notifications. The client takes the accumulated region with XFixes, clips its bounding rectangle to the framebuffer and reads that area. Wide regions are read as a contiguous range of rows. Bitmap updates are capped at 60 per second. A full comparison on becoming visible and about once a second while visible catches changes outside the notification path. When notifications are unavailable, full-frame polling runs at up to 30 reads per second. Hidden views suspend reads, and Android draws the pointer.
+
+**Start order of z2gui and z2run (1.1.101).** z2gui installs packages and starts X one at a time per display, under a lock (`/tmp/z2gui-start-N.lock`, taken with mkdir and taken over when its owner is gone). The z2gui started by z2run and the one started by the GUI tab used to install at the same time on an OS without the GUI packages; the later one failed on the package manager's lock and left the GUI tab in an error. z2gui creates `/tmp/z2gui-ready-N` once openbox has adopted existing windows (and removes it when stopping); z2run waits for it, up to 15 seconds, in addition to the X socket before starting the app. Starting earlier could map a window before openbox was ready, leaving it without focus or unmapped (the MapRequest stayed in a queue).
 
 **Direct display input and clipboard (1.1.97, `X11Input`).** With one input connection attached, x11vnc ran a loop that woke about every 2 ms and used about 25% of a core on z2k (about 12% on z2root). Sending input from the app removes that resident process. The reader thread only routes packets; work that waits for a reply (fetching a selection, reloading the keymap) runs in order on a single sender thread.
 - Keys and the pointer use XTEST FakeInput. Button bits 0–7 map to X buttons 1–8.

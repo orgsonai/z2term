@@ -391,6 +391,24 @@ fun z2guiScript(
         |  esac
         |  return 1
         |}
+        |# 準備完了の印 (z2run が待つ)。openbox が窓を受け付けられるようになってから置く。
+        |READY_MARK="/tmp/z2gui-ready-${d}{DISPLAY_NUM}"
+        |# 導入から X の起動までの順番待ち。⚠ flock は distro によって無いので mkdir で取る。
+        |# 持ち主が死んでいたら (pid が居ない) 取り上げる。
+        |START_LOCK="/tmp/z2gui-start-${d}{DISPLAY_NUM}.lock"
+        |start_lock() {
+        |  while ! mkdir "${d}START_LOCK" 2>/dev/null; do
+        |    lp=${d}(cat "${d}START_LOCK/pid" 2>/dev/null)
+        |    if [ -n "${d}lp" ] && ! kill -0 "${d}lp" 2>/dev/null; then rm -rf "${d}START_LOCK"; continue; fi
+        |    sleep 1
+        |  done
+        |  echo ${d}${d} > "${d}START_LOCK/pid"
+        |  trap start_unlock EXIT
+        |}
+        |start_unlock() {
+        |  [ "${d}(cat "${d}START_LOCK/pid" 2>/dev/null)" = "${d}${d}" ] && rm -rf "${d}START_LOCK"
+        |  trap - EXIT
+        |}
         |stop_x() {
         |  if has vncserver; then vncserver -kill "${d}DISP" >/dev/null 2>&1; fi
         |  # 1) start_x が控えた :N の既知プロセス (Xvnc/WM/D-Bus) を pidfile から停止。
@@ -409,6 +427,7 @@ fun z2guiScript(
         |  # セッションバスの控え (z2run が読む) も消す。残すと次回に死んだアドレスを掴ませてしまう。
         |  rm -f "/tmp/z2gui-xdg-${d}{DISPLAY_NUM}/dbus-address" "/tmp/z2gui-xdg-${d}{DISPLAY_NUM}/dbus.sock" 2>/dev/null
         |  rm -f "${d}FRAME_DIR/Xvfb_screen0"
+        |  rm -f "${d}READY_MARK"
         |  rm -f "/tmp/z2gui-backend-${d}{DISPLAY_NUM}"
         |  rm -f "${d}DBUS_PIDFILE" "${d}PIDFILE" "/tmp/.X${d}{DISPLAY_NUM}-lock" "/tmp/.X11-unix/X${d}{DISPLAY_NUM}" 2>/dev/null
         |}
@@ -589,6 +608,11 @@ fun z2guiScript(
         |    [ "${d}GW" -ge 1 ] && [ "${d}GW" -le 4096 ] && [ "${d}GH" -ge 1 ] && [ "${d}GH" -le 4096 ] && \
         |      [ "${d}((GW * GH))" -le 8388608 ] || { echo "Direct GUI: maximum 4096 per side, 8388608 pixels" >&2; exit 1; }
         |  fi
+        |  # 導入から X の起動までは 1 つずつ (1.1.101)。z2run が起こした z2gui と GUI タブの z2gui が
+        |  # 同時に来ると、未導入の OS では両方がパッケージを入れに行き、後の方がパッケージ管理の
+        |  # ロックで失敗して GUI タブがエラーのまま止まっていた。後の方は先の方が X を立てるまで
+        |  # 待ち、下の再入ガード (x_alive) で抜ける。
+        |  start_lock
         |  # 第2引数が clean のときはキャッシュごと入れ直す (救済)。それ以外は通常導入。
         |  if [ "${d}CLEAN" = "clean" ]; then clean_pkgs || exit 1; else ensure_pkgs || exit 1; fi
         |  XSERVER=${d}(xbin) || { echo "${strings.noXvnc}"; exit 1; }
@@ -596,6 +620,7 @@ fun z2guiScript(
         |  # (z2gui が誤って再起動された場合の安全網。本来の再帰起動は上の SHELL 上書きで防ぐ。
         |  #  stale ソケットだけ残った状態では x_alive=false となり下の stop_x で掃除される。)
         |  if x_alive; then
+        |    start_unlock
         |    echo "${strings.alreadyRunning} (DISPLAY=${d}DISP, RFB 127.0.0.1:${d}RFBPORT)"
         |    exec "${d}{SHELL:-/bin/sh}"
         |  fi
@@ -634,6 +659,8 @@ fun z2guiScript(
         |  if ! x_running; then
         |    echo "${strings.xvncFailed}"; cat "/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>/dev/null; exit 1
         |  fi
+        |  # X が立った。待っている z2gui は x_alive で抜けられる。
+        |  start_unlock
         |  # GUI 音声 (Z2_AUDIO=1 のときだけ)。X とは独立だが Xvnc 起動確認後に立てる。失敗しても続行。
         |  start_audio
         |  # GUI アプリ共通の土台 (XDG_RUNTIME_DIR + セッションバス)。
@@ -731,6 +758,10 @@ fun z2guiScript(
         |    sleep 1
         |  }
         |  wait_wm
+        |  # z2run はこの印を待ってからアプリを起こす (1.1.101)。X のソケットだけを見ていると、
+        |  # openbox が既存の窓を拾い終える前にアプリの窓が出て、フォーカスが当たらないまま
+        |  # (キーがどこにも届かない) や、窓が出ないまま (MapRequest が openbox の待ち行列に残る) になった。
+        |  : > "${d}READY_MARK"
         |  echo "${strings.ready} (RFB 127.0.0.1:${d}RFBPORT)"
         |  # proot --kill-on-exit 対策: ここでブロックし続けることで Xvnc/WM を生かす。
         |  # setsid したプロセスはジョブ制御から外れるため wait では待てない。X ソケットの
