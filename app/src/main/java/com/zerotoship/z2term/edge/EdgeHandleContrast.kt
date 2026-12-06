@@ -3,7 +3,15 @@ package com.zerotoship.z2term.edge
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.HardwareRenderer
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.PorterDuff
 import android.graphics.Rect
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +34,11 @@ internal class EdgeHandleContrast(
     @Volatile private var disposed = false
     private var inFlight = false
     private val tick = Runnable { capture() }
+    // The capability check is a binder call. A connected service keeps its capabilities.
+    private var checkedService: AndroidActions? = null
+    private var checkedCanCapture = false
+    private val samplerLock = Any()
+    private var sampler: RegionSampler? = null // Guarded by samplerLock.
 
     fun refresh() {
         main.removeCallbacks(tick)
@@ -35,6 +48,10 @@ internal class EdgeHandleContrast(
     fun dispose() {
         disposed = true
         main.removeCallbacks(tick)
+        synchronized(samplerLock) {
+            sampler?.close()
+            sampler = null
+        }
     }
 
     private fun schedule(delay: Long) {
@@ -43,11 +60,14 @@ internal class EdgeHandleContrast(
 
     private fun service(): AndroidActions? {
         if (Build.VERSION.SDK_INT < 30) return null
-        return runCatching {
-            AndroidActions.contrastService()?.takeIf {
-                (it.serviceInfo?.capabilities ?: 0) and AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT != 0
-            }
-        }.getOrNull()
+        val current = AndroidActions.contrastService() ?: return null
+        if (current !== checkedService) {
+            checkedCanCapture = runCatching {
+                (current.serviceInfo?.capabilities ?: 0) and AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT != 0
+            }.getOrDefault(false)
+            checkedService = current
+        }
+        return current.takeIf { checkedCanCapture }
     }
 
     private fun capture() {
@@ -87,17 +107,19 @@ internal class EdgeHandleContrast(
                     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                         val buffer = result.hardwareBuffer
                         var hardware: Bitmap? = null
-                        var pixels: Bitmap? = null
                         val samples = try {
-                            if (disposed) null else {
-                                hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                                // Copy once on the worker, not once per bar or on the UI thread.
-                                val image = hardware?.copy(Bitmap.Config.ARGB_8888, false)
-                                pixels = image
-                                image?.let { regions.map { (_, area) -> sample(it, area) } }
+                            hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                            // Only the sampled pixels leave the GPU, not the whole screen.
+                            hardware?.let { image ->
+                                synchronized(samplerLock) {
+                                    if (disposed) null else {
+                                        val use = sampler ?: RegionSampler().also { sampler = it }
+                                        use.sample(image, regions.map { it.second }).map { it?.let(::luminance) }
+                                    }
+                                }
                             }
                         } catch (_: Exception) { null }
-                        finally { pixels?.recycle(); hardware?.recycle(); buffer.close() }
+                        finally { hardware?.recycle(); buffer.close() }
                         complete(samples, if (samples == null) 5000 else 1000)
                     }
 
@@ -120,18 +142,84 @@ internal class EdgeHandleContrast(
         const val MIN_INTERVAL_MS = 1000L
     }
 
-    private fun sample(image: Bitmap, requested: Rect): Double? {
-        val area = Rect(requested)
-        if (!area.intersect(0, 0, image.width, image.height)) return null
+    /** Mean luminance of the opaque samples of one bar, or null when none is opaque. */
+    private fun luminance(samples: IntArray): Double? {
         var total = 0.0
         var count = 0
-        // Sample only the inward strip, keeping cost independent of the bar's length.
-        for (row in 0 until 9) for (column in 0 until 3) {
-            val x = area.left + ((column + 0.5f) * area.width() / 3).toInt().coerceAtMost(area.width() - 1)
-            val y = area.top + ((row + 0.5f) * area.height() / 9).toInt().coerceAtMost(area.height() - 1)
-            val color = image.getColor(x, y)
-            if (color.alpha() > 0.9f) { total += color.luminance(); count++ }
+        for (color in samples) {
+            if (Color.alpha(color) > 0.9f * 255) { total += Color.luminance(color); count++ }
         }
         return if (count > 0) total / count else null
+    }
+
+    /**
+     * Reads a 3x9 grid of pixels from each bar's area of a hardware screenshot.
+     *
+     * The screenshot stays on the GPU: each area is drawn, without filtering, into its own 3x9
+     * cell of a small offscreen surface, so every cell holds the pixel at the centre of a
+     * 1/3 x 1/9 step of the area. Only that surface is read back. Copying the whole screen to
+     * memory once a second used about half of the app's idle CPU.
+     */
+    private class RegionSampler {
+        private val renderer = HardwareRenderer().apply { isOpaque = false }
+        private val node = RenderNode("edge-contrast")
+        private val paint = Paint().apply { isFilterBitmap = false }
+        private var reader: ImageReader? = null
+
+        init { renderer.setContentRoot(node) }
+
+        fun sample(image: Bitmap, areas: List<Rect>): List<IntArray?> {
+            val width = COLUMNS * areas.size
+            val target = reader?.takeIf { it.width == width } ?: run {
+                reader?.close()
+                ImageReader.newInstance(width, ROWS, PixelFormat.RGBA_8888, 1,
+                    HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
+                ).also {
+                    reader = it
+                    renderer.setSurface(it.surface)
+                }
+            }
+            val clipped = areas.map { requested ->
+                Rect(requested).takeIf { it.intersect(0, 0, image.width, image.height) && !it.isEmpty }
+            }
+            node.setPosition(0, 0, width, ROWS)
+            val canvas = node.beginRecording(width, ROWS)
+            try {
+                canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                clipped.forEachIndexed { index, area ->
+                    if (area != null) {
+                        canvas.drawBitmap(image, area, Rect(index * COLUMNS, 0, (index + 1) * COLUMNS, ROWS), paint)
+                    }
+                }
+            } finally {
+                node.endRecording()
+            }
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            val frame = target.acquireLatestImage() ?: return areas.map { null }
+            frame.use {
+                val plane = it.planes[0]
+                val bytes = plane.buffer
+                return clipped.mapIndexed { index, area ->
+                    if (area == null) return@mapIndexed null
+                    IntArray(COLUMNS * ROWS) { cell ->
+                        val at = (cell / COLUMNS) * plane.rowStride + (index * COLUMNS + cell % COLUMNS) * plane.pixelStride
+                        Color.argb(bytes.get(at + 3).toInt() and 0xff, bytes.get(at).toInt() and 0xff,
+                            bytes.get(at + 1).toInt() and 0xff, bytes.get(at + 2).toInt() and 0xff)
+                    }
+                }
+            }
+        }
+
+        fun close() {
+            renderer.destroy()
+            reader?.close()
+            reader = null
+        }
+
+        companion object {
+            // Sample only the inward strip, keeping cost independent of the bar's length.
+            const val COLUMNS = 3
+            const val ROWS = 9
+        }
     }
 }

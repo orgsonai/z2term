@@ -1,5 +1,7 @@
 package com.zerotoship.z2term.emulator
 
+import kotlinx.coroutines.flow.MutableStateFlow
+
 /**
  * ターミナルバッファ。
  *
@@ -330,6 +332,7 @@ class TerminalBuffer(
         virtualPlacements.clear()
         animations.clear()
         animationStates.clear()
+        animationRevision.value++
     }
 
     /**
@@ -347,6 +350,7 @@ class TerminalBuffer(
         virtualPlacements.remove(imageId)
         animations.remove(imageId)
         animationStates.remove(imageId)
+        animationRevision.value++
     }
 
     /**
@@ -421,7 +425,17 @@ class TerminalBuffer(
         val list = animations.getOrPut(imageId) { ArrayList() }
         list.add(frame)
         animationStates.remove(imageId)
+        animationRevision.value++
     }
+
+    /**
+     * [animations] が変わるたびに増える番号。描画側はこれを待ち、増えたときだけ
+     * [hasActiveAnimations] を見る (待つ側が 100 ms ごとに見回ると、アニメが無い間も
+     * メインスレッドとフレームの要求が 1 秒に 10 回起きていた)。
+     * 真偽値ではなく番号なのは、待つ側がループを抜けた直後に「消えて、また入った」とき、
+     * 同じ値に見えて知らせを取りこぼさないため。
+     */
+    val animationRevision = MutableStateFlow(0)
 
     /** Animation frame リストを取得 (未登録なら null)。 imageId=0 は常に null。 */
     @Synchronized

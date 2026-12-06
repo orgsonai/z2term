@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.100 (versionCode 1138)** The app uses less CPU while idle (about 7.5% to about 1.8% of a core in our measurement). Matching the edge bars' color to the background copied the whole screen into memory every second; it now reads only the pixels next to the bars. The terminal view also stops checking 10 times a second for Kitty image animations while there are none.
+
 **1.1.99 (versionCode 1137)** The z2k execution engine now catches the wait syscalls (ppoll, pselect6, epoll_pwait) only when a signal mask is passed. Programs that wait in short loops use less CPU (x11vnc with one input connection went from about 25% to about 13% of a core).
 
 **1.1.98 (versionCode 1136)** Removed the input-only VNC connection code that direct display no longer uses. Behavior is unchanged.

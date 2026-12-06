@@ -1,5 +1,6 @@
 package com.zerotoship.z2term.emulator
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,6 +28,20 @@ class AnimationPlaybackTest {
         // 何度呼んでも state 変化なし (= false)。
         assertFalse(buf.advanceAnimations(nowMs = 0L))
         assertFalse(buf.advanceAnimations(nowMs = 1_000_000L))
+    }
+
+    @Test
+    fun removingImagesAnnouncesARevisionForTheRenderer() {
+        // 描画側は番号が変わるまで寝ているので、アニメが消え得る操作は必ず番号を進める。
+        val buf = TerminalBuffer(24, 80)
+        val start = buf.animationRevision.value
+        buf.deleteImageById(7)
+        assertEquals(start + 1, buf.animationRevision.value)
+        buf.clearAllImages()
+        assertEquals(start + 2, buf.animationRevision.value)
+        // id=0 は何も消さないので進めない。
+        buf.deleteImageById(0)
+        assertEquals(start + 2, buf.animationRevision.value)
     }
 
     @Test

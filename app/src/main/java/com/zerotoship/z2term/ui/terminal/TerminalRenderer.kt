@@ -86,18 +86,19 @@ fun TerminalRenderer(
 
     // Animation 再生 driver。 hasActiveAnimations が true の間だけ withFrameMillis で
     // フレーム同期し、 advanceAnimations が state を進めたら animTick を bump して
-    // Canvas の recomposition を促す。 アイドル時は 100ms ごとに「アニメが入ってきた?」を
-    // 軽くポーリングする (HashMap.isEmpty なので無視できる cost)。
+    // Canvas の recomposition を促す。 アイドル時は見回らず、バッファがアニメの増減を
+    // 知らせる番号 (animationRevision) が変わるまで寝る。⚠ 以前の 100 ms ごとの見回りは
+    // 1 回ごとにメインスレッドへ戻ってフレームを要求するので、アニメが無くても
+    // アプリの CPU のかなりの部分を使っていた。
     LaunchedEffect(session.id) {
         val buf = session.emulator.buffer
-        while (true) {
+        buf.animationRevision.collect {
             while (buf.hasActiveAnimations()) {
                 withFrameMillis { /* フレーム同期 */ }
                 if (buf.advanceAnimations(System.currentTimeMillis())) {
                     animTick++
                 }
             }
-            delay(100)
         }
     }
 
