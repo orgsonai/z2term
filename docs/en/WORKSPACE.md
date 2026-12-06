@@ -1,6 +1,6 @@
 # Display placement and Android input/output
 
-0.8.643-alpha (versionCode 651). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
+1.1.96 (versionCode 1134). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
 
 ## Split sessions (tab groups)
 
@@ -90,7 +90,7 @@ The existing Linux package installation path supplies Xvfb and x11vnc (`xorg-ser
 
 The app reads Xvfb's XWD framebuffer and draws it on Android. x11vnc runs with `-nofb`; the existing RFB client handles only keys, pointer input and text clipboard. It never requests pixel updates.
 
-Resolution is set from the starting viewport and GUI magnification, limited to 4096 per side and 8,388,608 pixels. Rotation and pane resizing scale the image without changing the desktop resolution. Visible images are sampled at up to 20 times per second; hidden or stopped views suspend reads. This is not GPU acceleration or zero-copy rendering, and no speed or battery improvement is claimed without device measurements. The conventional backend remains the default; remote VNC/RDP retain their existing paths.
+Resolution is set from the starting viewport and GUI magnification, limited to 4096 per side and 8,388,608 pixels. Rotation and pane resizing scale the image without changing the desktop resolution. When visible, the app uses X11 change notifications to copy the affected area into a Bitmap, up to 60 updates per second. When notifications are unavailable, it reads the framebuffer up to 30 times per second. Hidden or stopped views suspend reads. Conventional GUI display and remote VNC/RDP sessions are also available.
 
 ## Android document selection from a command
 

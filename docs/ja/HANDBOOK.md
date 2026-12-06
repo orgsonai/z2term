@@ -2101,6 +2101,9 @@ z2-when 'event:ringer_*'      run 'z2-toast "$Z2_WHEN_EVENT"'     # マナーモ
 - 時刻は電池にやさしい仕組み（Doze 貫通の AlarmManager）で動くため、**発火が数分ずれることがあります**。`wifi` / `sms` / `sensor` / `cron` の各トリガーはすべて使えます。
 
 ### 画面つき（GUI）アプリ
+
+設定の「GUI → ローカル GUI を直接表示（試験機能）」を選ぶと、新しいローカル GUI タブで、変更した部分を Xvfb から直接取り込みます（1.1.96）。設定と解像度の詳細は [表示先と Android の入出力](WORKSPACE.md) を参照してください。
+
 | コマンド | できること |
 |---|---|
 | `z2gui start [横x縦]` / `stop` / `status` | Linux のデスクトップ画面を起動／停止／状態（例 `z2gui start 1280x720`） |

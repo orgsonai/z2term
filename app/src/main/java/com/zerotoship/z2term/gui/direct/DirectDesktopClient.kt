@@ -1,88 +1,215 @@
 package com.zerotoship.z2term.gui.direct
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.zerotoship.z2term.gui.RemoteDesktopClient
 import com.zerotoship.z2term.gui.rfb.RfbClient
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Pixels come from Xvfb's shared framebuffer; the existing RFB path carries input and clipboard only. */
-internal class DirectDesktopClient(private val source: () -> File, private val port: Int) : RemoteDesktopClient {
-    private var control = RfbClient(port = port, inputOnly = true)
-    override val width get() = format?.width ?: 0
-    override val height get() = format?.height ?: 0
+/** Pixels come from Xvfb's XWD file. RFB carries input and clipboard. */
+internal class DirectDesktopClient(
+    private val source: () -> File,
+    private val port: Int,
+    private val display: Int,
+) : RemoteDesktopClient {
+    @Volatile private var control = RfbClient(port = port, inputOnly = true)
+    private val lifecycleLock = Any()
+    private class Framebuffer(
+        val file: RandomAccessFile,
+        val reader: XwdFrameReader,
+        val bitmap: Bitmap,
+        val control: RfbClient,
+    ) {
+        var damage: X11Damage? = null // Guarded by lifecycleLock.
+    }
+
+    @Volatile private var framebuffer: Framebuffer? = null
+    @Volatile private var closed = false
+    override val width get() = framebuffer?.reader?.bounds?.width ?: 0
+    override val height get() = framebuffer?.reader?.bounds?.height ?: 0
     override val desktopName = "X11"
-    @Volatile override var frame: Bitmap? = null
-        private set
+    override val frame get() = framebuffer?.bitmap
     override val frameLock = Any()
     override val redraw = MutableStateFlow(0)
     override var onRemoteClipboardText: ((String) -> Unit)?
         get() = control.onRemoteClipboardText
         set(value) { control.onRemoteClipboardText = value }
-    override val drawsCursorInFrame = true
-    private var format: XwdFrame? = null
-    private var file: RandomAccessFile? = null
-    private var raw = ByteArray(0)
-    private var pixels = IntArray(0)
-    private var previous = IntArray(0)
-    private val viewers = ConcurrentHashMap.newKeySet<Any>()
-    @Volatile private var closed = false
-    override fun setViewing(owner: Any, viewing: Boolean) { if (viewing) viewers.add(owner) else viewers.remove(owner) }
+
+    private val visibility = Object()
+    private val viewers = mutableSetOf<Any>()
+
+    override fun setViewing(owner: Any, viewing: Boolean) {
+        synchronized(visibility) {
+            if (viewing) viewers.add(owner) else viewers.remove(owner)
+            visibility.notifyAll()
+        }
+    }
 
     override fun connect(timeoutMs: Int) {
-        file?.close(); file = null
-        val clipboard = control.onRemoteClipboardText
-        control.close()
-        control = RfbClient(port = port, inputOnly = true).also { it.onRemoteClipboardText = clipboard }
-        closed = false
-        // The input server starts after Xvfb has finished creating its framebuffer.
-        // A refused connection is retried by GuiSession while packages/server are starting.
-        control.connect(timeoutMs)
-        var f: RandomAccessFile? = null
+        val connection = synchronized(lifecycleLock) {
+            val listener = control.onRemoteClipboardText
+            releaseFramebuffer()
+            control.close()
+            closed = false
+            RfbClient(port = port, inputOnly = true).also {
+                it.onRemoteClipboardText = listener
+                control = it
+            }
+        }
+        var openedFile: RandomAccessFile? = null
         try {
-            f = RandomAccessFile(source(), "r")
-            val header = ByteArray(100).also { f.readFully(it) }
-            val layout = XwdFrame.parse(header, f.length())
-            check(control.width == layout.width && control.height == layout.height) { "Input and framebuffer dimensions differ" }
-            format = layout; file = f
-            raw = ByteArray(layout.bytes)
-            pixels = IntArray(layout.width * layout.height)
-            previous = IntArray(pixels.size)
-            synchronized(frameLock) { frame = createBitmap(layout.width, layout.height) }
-            update(force = true)
-        } catch (e: Exception) { runCatching { f?.close() }; file = null; control.close(); throw e }
+            // x11vnc starts after Xvfb has created the framebuffer. GuiSession retries refused connections.
+            connection.connect(timeoutMs)
+            val file = RandomAccessFile(source(), "r")
+            openedFile = file
+            val header = ByteArray(100).also { file.readFully(it) }
+            val layout = XwdFrame.parse(header, file.length())
+            check(connection.width == layout.width && connection.height == layout.height) {
+                "Input and framebuffer dimensions differ"
+            }
+            val reader = XwdFrameReader(file, layout)
+            val bitmap = createBitmap(layout.width, layout.height)
+            reader.read(reader.bounds, force = true)
+            bitmap.setPixels(reader.pixels, 0, layout.width, 0, 0, layout.width, layout.height)
+            synchronized(lifecycleLock) {
+                if (closed || control !== connection) throw IOException("Direct display closed")
+                framebuffer = Framebuffer(file, reader, bitmap, connection)
+            }
+            redraw.value++
+        } catch (e: Exception) {
+            runCatching { openedFile?.close() }
+            connection.close()
+            throw e
+        }
     }
 
     override fun run() {
-        val receiver = Thread({ control.run() }, "direct-input").apply { isDaemon = true; start() }
+        val screen = framebuffer ?: return
+        val receiver = Thread({ screen.control.run() }, "direct-input").apply { isDaemon = true; start() }
         try {
-            while (!closed && control.connected.value) {
-                if (viewers.isNotEmpty()) update()
-                Thread.sleep(if (viewers.isEmpty()) 250 else 50)
+            updateFromDamage(screen)
+            updateByPolling(screen)
+        } catch (e: IOException) {
+            if (isActive(screen)) throw e
+        } finally {
+            synchronized(lifecycleLock) {
+                if (framebuffer === screen) releaseFramebuffer()
             }
-        } finally { control.close(); runCatching { file?.close() }; file = null; receiver.join(1000) }
-    }
-    private fun update(force: Boolean = false) {
-        val layout = format ?: return
-        val f = file ?: return
-        f.seek(layout.offset); f.readFully(raw)
-        ByteBuffer.wrap(raw).order(layout.order).asIntBuffer().get(pixels)
-        for (i in pixels.indices) pixels[i] = pixels[i] or 0xFF000000.toInt()
-        if (force || !pixels.contentEquals(previous)) {
-            synchronized(frameLock) { frame?.setPixels(pixels, 0, layout.width, 0, 0, layout.width, layout.height) }
-            val swap = previous; previous = pixels; pixels = swap
-            redraw.value++
+            screen.control.close()
+            receiver.join(1000)
         }
     }
+
+    private fun updateFromDamage(screen: Framebuffer) {
+        val bounds = screen.reader.bounds
+        val damage = runCatching { X11Damage.open(display, bounds.width, bounds.height) }.getOrElse {
+            if (isActive(screen)) Log.i(TAG, "XDamage unavailable. Polling XWD", it)
+            return
+        }
+        try {
+            synchronized(lifecycleLock) {
+                if (!isActive(screen)) return
+                screen.damage = damage
+            }
+            Log.i(TAG, "Watching X11 changes for display :$display")
+            var nextFrame = System.nanoTime()
+            var nextFullRead = nextFrame
+            while (isActive(screen)) {
+                if (!waitForView(screen)) {
+                    nextFullRead = System.nanoTime()
+                    continue
+                }
+                val now = System.nanoTime()
+                val full = now >= nextFullRead
+                val area = try {
+                    if (!full && !damage.awaitChange(waitMillis(nextFullRead))) continue
+                    Thread.sleep(waitMillis(nextFrame).toLong())
+                    if (!isActive(screen) || !isViewed()) continue
+                    val dirty = damage.takeBounds()
+                    if (full) bounds else dirty
+                } catch (e: Exception) {
+                    if (isActive(screen)) Log.i(TAG, "XDamage stopped. Polling XWD", e)
+                    return
+                }
+                if (area == null || !isActive(screen) || !isViewed()) continue
+                val started = System.nanoTime()
+                nextFrame = started + DAMAGE_INTERVAL_NS
+                // Refresh occasionally in case rendering to the screen bypassed XDamage.
+                if (full) nextFullRead = started + FULL_READ_INTERVAL_NS
+                publish(screen, area)
+            }
+        } finally {
+            synchronized(lifecycleLock) {
+                if (screen.damage === damage) screen.damage = null
+            }
+            runCatching { damage.close() }
+        }
+    }
+
+    private fun updateByPolling(screen: Framebuffer) {
+        while (isActive(screen)) {
+            if (!waitForView(screen)) continue
+            val started = System.nanoTime()
+            publish(screen, screen.reader.bounds)
+            Thread.sleep(waitMillis(started + POLL_INTERVAL_NS).toLong())
+        }
+    }
+
+    private fun publish(screen: Framebuffer, requested: XwdRegion) {
+        val updated = screen.reader.read(requested) ?: return
+        val stride = screen.reader.bounds.width
+        synchronized(frameLock) {
+            if (framebuffer !== screen) return
+            screen.bitmap.setPixels(
+                screen.reader.pixels, updated.top * stride + updated.left, stride,
+                updated.left, updated.top, updated.width, updated.height,
+            )
+        }
+        redraw.value++
+    }
+
+    private fun isActive(screen: Framebuffer): Boolean =
+        framebuffer === screen && !closed && screen.control.connected.value
+
+    private fun isViewed(): Boolean = synchronized(visibility) { viewers.isNotEmpty() }
+
+    private fun waitForView(screen: Framebuffer): Boolean = synchronized(visibility) {
+        if (viewers.isNotEmpty()) return@synchronized isActive(screen)
+        if (isActive(screen)) visibility.wait(250)
+        false
+    }
+
+    private fun waitMillis(deadline: Long): Int =
+        ((deadline - System.nanoTime()).coerceAtLeast(0L) + 999_999L).div(1_000_000L).toInt()
+
+    private fun releaseFramebuffer() {
+        val screen = framebuffer ?: return
+        framebuffer = null
+        runCatching { screen.damage?.close() }
+        runCatching { screen.file.close() }
+    }
+
     override fun sendPointerEvent(buttonMask: Int, x: Int, y: Int) = control.sendPointerEvent(buttonMask, x, y)
     override fun sendKeyEvent(keysym: Int, down: Boolean) = control.sendKeyEvent(keysym, down)
     override fun sendClipboardText(text: String) = control.sendClipboardText(text)
+
     override fun close() {
-        closed = true; control.close()
-        runCatching { file?.close() }; file = null
+        synchronized(lifecycleLock) {
+            closed = true
+            control.close()
+            releaseFramebuffer()
+        }
+        synchronized(visibility) { visibility.notifyAll() }
+    }
+
+    private companion object {
+        const val TAG = "DirectDesktopClient"
+        const val DAMAGE_INTERVAL_NS = 16_666_667L // Up to 60 updates per second.
+        const val POLL_INTERVAL_NS = 33_333_334L
+        const val FULL_READ_INTERVAL_NS = 1_000_000_000L
     }
 }

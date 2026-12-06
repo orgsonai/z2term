@@ -1,7 +1,9 @@
 package com.zerotoship.z2term.gui.direct
 
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,6 +28,43 @@ class XwdFrameTest {
         for ((word, value) in listOf(0 to Int.MAX_VALUE, 4 to 0, 5 to 4097, 12 to 1, 14 to 255, 19 to Int.MAX_VALUE)) {
             val bad = header().also { ByteBuffer.wrap(it).putInt(word * 4, value) }
             assertThrows(IllegalArgumentException::class.java) { XwdFrame.parse(bad, Long.MAX_VALUE) }
+        }
+    }
+
+    @Test fun clippedReadUpdatesOnlyItsColumnsAndWorksWithBothPixelOrders() {
+        for (order in listOf(ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN)) {
+            val path = Files.createTempFile("xwd-region-", ".bin")
+            try {
+                RandomAccessFile(path.toFile(), "rw").use { file ->
+                    val frame = XwdFrame(width = 8, height = 3, offset = 32, order = order)
+                    val initial = ByteBuffer.allocate(frame.bytes).order(order)
+                    repeat(24) { initial.putInt(0x00112233) }
+                    file.seek(frame.offset)
+                    file.write(initial.array())
+                    val reader = XwdFrameReader(file, frame)
+                    assertEquals(reader.bounds, reader.read(reader.bounds, force = true))
+                    assertNull(reader.read(reader.bounds))
+                    val changed = ByteBuffer.allocate(8).order(order)
+                        .putInt(0x00776655).putInt(0x00443322).array()
+                    for (row in 1..2) {
+                        file.seek(frame.offset + row * 8L * 4)
+                        file.write(changed)
+                    }
+                    val requested = XwdRegion(-2, 1, 1, 8)
+                    assertEquals(XwdRegion(0, 1, 1, 3), reader.read(requested))
+                    assertEquals(0xff776655.toInt(), reader.pixels[8])
+                    assertEquals(0xff776655.toInt(), reader.pixels[16])
+                    assertEquals(0xff112233.toInt(), reader.pixels[9])
+                    assertEquals(0xff112233.toInt(), reader.pixels[17])
+                    assertNull(reader.read(requested))
+                    assertNull(reader.read(XwdRegion(9, 0, 10, 3)))
+                    assertEquals(reader.bounds, reader.read(reader.bounds))
+                    assertEquals(0xff443322.toInt(), reader.pixels[9])
+                    assertEquals(0xff443322.toInt(), reader.pixels[17])
+                }
+            } finally {
+                Files.deleteIfExists(path)
+            }
         }
     }
 }

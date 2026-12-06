@@ -2110,6 +2110,9 @@ z2-when 'event:ringer_*'      run 'z2-toast "$Z2_WHEN_EVENT"'     # on any ringe
 - Time triggers use a battery-friendly mechanism (Doze-through AlarmManager), so **firing can be a few minutes off**. The `wifi` / `sms` / `sensor` / `cron` triggers are all available.
 
 ### Graphical (GUI) apps
+
+Enable **Settings → GUI → Direct local GUI display (experimental)** to have new local GUI tabs read changed areas directly from Xvfb (1.1.96). See [Display placement and Android input/output](WORKSPACE.md) for setup and resolution details.
+
 | Command | What it does |
 |---|---|
 | `z2gui start [WxH]` / `stop` / `status` | Start / stop / status of the Linux desktop (e.g. `z2gui start 1280x720`) |

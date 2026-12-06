@@ -127,6 +127,7 @@ class GuiSession(
             com.zerotoship.z2term.gui.direct.DirectDesktopClient(
                 source = { File(context.filesDir, "shared_home/.z2term/gui-frames/$boundDistroId-$display/Xvfb_screen0") },
                 port = remotePort,
+                display = display,
             )
         } else RfbClient(host = "127.0.0.1", port = remotePort)
     ).also { client ->
