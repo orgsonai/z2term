@@ -1,0 +1,6 @@
+1.1.101
+
+- Experimental direct GUI display sends keys, pointer and clipboard straight to Xvfb and no longer uses x11vnc. Long pastes with many Japanese characters no longer drop or garble text.
+- Only the changed parts of the screen are read.
+- Programs that wait in tight loops run lighter on z2k, and the app uses less CPU while idle.
+- Fixed z2run sometimes failing to start the GUI or showing no window.
