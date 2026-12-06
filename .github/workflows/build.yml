@@ -43,6 +43,14 @@ jobs:
           # ビルド/lint/ユニットテストに emulator は不要なので platform-tools のみ入れる。
           packages: 'platform-tools ndk;27.2.12479018'
 
+      - name: Raise Gradle heap for CI
+        # リポの gradle.properties (-Xmx2048m) はスマホでのビルドに合わせた値。CI では
+        # release ビルドの lintVitalAnalyzeRelease が Java heap space で落ちることがあったので
+        # (v1.1.95)、ランナー (メモリ 16GB) でだけ ~/.gradle/gradle.properties で上書きする。
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
+
       - name: Grant gradlew exec permission
         run: chmod +x ./gradlew
 
@@ -148,6 +156,14 @@ jobs:
           keyAlias=${{ secrets.RELEASE_KEY_ALIAS }}
           keyPassword=${{ secrets.RELEASE_KEY_PASSWORD }}
           EOF
+
+      - name: Raise Gradle heap for CI
+        # リポの gradle.properties (-Xmx2048m) はスマホでのビルドに合わせた値。CI では
+        # release ビルドの lintVitalAnalyzeRelease が Java heap space で落ちることがあったので
+        # (v1.1.95)、ランナー (メモリ 16GB) でだけ ~/.gradle/gradle.properties で上書きする。
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
 
       - name: Grant gradlew exec permission
         run: chmod +x ./gradlew
