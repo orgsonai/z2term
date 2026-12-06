@@ -1,0 +1,6 @@
+1.1.95
+
+- z2-disk write で圧縮したイメージ (.img.xz など) を書けます。--persist が Ubuntu・Debian live にも対応しました。
+- 書いた後の読み比べは --verify を付けたときだけ行います (--no-verify は無くなりました)。
+- UAS 接続の USB SSD (BOT 対応機) と、メモリが混んでいるときの書き込みに対応しました。
+- 中継の共有を終えると落ちるのを直しました。z2-server add/remove と z2-conn を足しました。

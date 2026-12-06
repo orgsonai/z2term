@@ -1,0 +1,6 @@
+1.1.95
+
+- z2-disk write can write compressed images (.img.xz and others). --persist now supports Ubuntu and Debian live too.
+- Writes are compared afterwards only with --verify (--no-verify was removed).
+- USB SSDs on UAS (if they support BOT) work, and writes no longer fail while memory is busy.
+- Fixed a crash when ending a share through a relay. Added z2-server add/remove and z2-conn.
