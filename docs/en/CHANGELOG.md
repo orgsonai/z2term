@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.103 (versionCode 1141)** In a GUI tab, the built-in keyboard's predictive input changed the GUI size (resolution) every time the candidate bar appeared or disappeared. While predictive input is on and a Japanese face is open, the bar's space now stays reserved, as in terminal tabs. With predictive input off, the bar is drawn over the bottom edge of the GUI.
+
 **1.1.102 (versionCode 1140)** The description of the "Direct local GUI display (experimental)" setting still said it installs x11vnc, which is no longer used since 1.1.97. Only Xvfb, used for the display, is installed.
 
 **1.1.101 (versionCode 1139)** On an OS without the GUI packages, `z2run` could leave the GUI tab at "GUI failed to start": the terminal and the tab both started installing and the later one failed. An app started with `z2run` could also stay hidden or receive no keys; it now starts after the window manager is ready.

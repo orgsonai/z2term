@@ -1636,7 +1636,12 @@ private fun GuiTabScreen(
                     // 分割中の候補バーはペインの外 (= 全ペインの下端・キーボードのすぐ上) に出す。
                     // 操作中のペインの中に置くと、上側のペインを触っているとき候補がそのペインの
                     // 下端に入り込み、キーボードから離れてしまう (利用者の指摘)。
-                    if (split) CandidateBar(composing = composing, modifier = Modifier.align(Alignment.BottomStart))
+                    // 縦画面の独自キーボード (枠の外) で場所を空けていない間も、候補バーは枠の下端に重ねる
+                    // (1.1.103)。キーボードの上に挟むと、出たり消えたりするたびに枠の高さが変わり、
+                    // GUI の解像度まで変え直していた。場所を空けている間はキーボードの上の空けた場所に出す。
+                    if (split || (keyboardOutsideGui && !composing.reservesCandidateBar)) {
+                        CandidateBar(composing = composing, modifier = Modifier.align(Alignment.BottomStart))
+                    }
                     if (brightnessBarOpen) {
                         BrightnessBar(
                             level = brightness,
@@ -1686,7 +1691,8 @@ private fun GuiTabScreen(
                         faceEntries = faceEntries,
                         client = gui.desktopClient,
                         ctrlState = ctrlState,
-                        bottomWidthPercent = guiBottomKbWidthPercent
+                        bottomWidthPercent = guiBottomKbWidthPercent,
+                        showCandidates = composing.reservesCandidateBar,
                     )
                 }
             }
@@ -1869,7 +1875,17 @@ private fun GuiKeyboardPanel(
     // オーバーレイとして描かれるので、キーボードの大きさを変えると枠ごと寸法が変わり、
     // スライダー自身の幅まで動いて操作できなかった。呼び出し側の画面幅いっぱいの場所へ出す。
     Column(modifier = modifier.fillMaxWidth()) {
-        if (showCandidates) CandidateBar(composing = composing)
+        // 予測変換が ON で日本語の面の間は、候補が無くてもバーの高さを空けておく (1.1.103)。
+        // バーが出たり消えたりするたびにパネルの高さが変わると、枠の外に置いた縦画面では
+        // GUI の枠が伸び縮みして解像度が変わる。空けた場所は透明で、触れても GUI へ通る。
+        // 端末タブの [ComposingState.reservesCandidateBar] (1.0.140) と同じ考え方。
+        if (showCandidates) {
+            if (composing.reservesCandidateBar) {
+                Box(Modifier.fillMaxWidth().height(CandidateBarHeight)) { CandidateBar(composing = composing) }
+            } else {
+                CandidateBar(composing = composing)
+            }
+        }
         if (!keyboardCollapsed) {
             when (keyboardMode) {
                 KeyboardMode.CUSTOM -> if (!isSideKeyboard) {
