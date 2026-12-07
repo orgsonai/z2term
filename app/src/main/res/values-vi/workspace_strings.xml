@@ -22,7 +22,7 @@
     <string name="workspace_projected">Đang hiển thị trên màn hình ngoài. Bàn phím điều khiển phiên đó.</string>
     <string name="workspace_controller">Màn hình ngoài: dùng vùng này làm bàn di chuột và bàn phím bên dưới để nhập.</string>
     <string name="workspace_display_failed">Không dùng được màn hình này. Phiên vẫn đang chạy.</string>
-    <string name="settings_gui_direct">Hiển thị GUI cục bộ trực tiếp (thử nghiệm)</string>
+    <string name="settings_gui_direct">Hiển thị GUI cục bộ trực tiếp</string>
     <string name="settings_gui_direct_desc">Đọc trực tiếp bộ đệm khung cục bộ. Dùng Xvfb để hiển thị; gói được tải về khi dùng lần đầu. Áp dụng cho các thẻ GUI mới mở. Độ phân giải ban đầu cố định; không tăng tốc GPU.</string>
     <string name="tip_gui_split_title">Nhấn giữ GUI để chia màn hình GUI và terminal</string>
     <string name="tip_gui_split_body">Nhấn giữ nút GUI (🖥) cạnh + để mở bố cục phiên. Chọn trên/dưới hoặc trái/phải và một thẻ khác để dùng GUI và terminal (CUI) cùng lúc. Cùng menu đó khôi phục một khung hoặc chọn màn hình ngoài. Chạm nhanh vẫn mở GUI như trước.</string>

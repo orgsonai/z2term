@@ -121,7 +121,7 @@ class AppSettings(private val context: Context) {
          * その出力を TCP で受けて AudioTrack で再生する (オプトイン)。OFF (既定) では依存ゼロ・一切起動しない。
          */
         val guiAudioEnabled: Boolean = DEFAULT_GUI_AUDIO,
-        val guiDirect: Boolean = false,
+        val guiDirect: Boolean = true,
         /**
          * GUI の表示倍率。1.0 = 端末画素そのまま (最も精細)、大きいほど低解像度＝表示が大きい。
          * Xvnc の仮想画面解像度 = 表示領域px / 倍率 で決まる (次回 GUI 起動から反映)。
@@ -635,7 +635,7 @@ class AppSettings(private val context: Context) {
             specialKeyLayoutJson = p[KEY_SPECIAL_KEY_LAYOUT] ?: "",
             confirmBeforeDownload = p[KEY_CONFIRM_DOWNLOAD] ?: DEFAULT_CONFIRM_DOWNLOAD,
             guiAudioEnabled = p[KEY_GUI_AUDIO] ?: DEFAULT_GUI_AUDIO,
-            guiDirect = p[KEY_GUI_DIRECT] ?: false,
+            guiDirect = p[KEY_GUI_DIRECT] ?: true, // 1.1.107 から既定 ON。自分で OFF にした人はそのまま
             guiMagnification = p[KEY_GUI_MAGNIFICATION] ?: DEFAULT_GUI_MAGNIFICATION,
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,

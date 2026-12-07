@@ -1,6 +1,6 @@
 # Display placement and Android input/output
 
-1.1.106 (versionCode 1144). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
+1.1.107 (versionCode 1145). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
 
 ## Split sessions (tab groups)
 
@@ -82,9 +82,9 @@ Only one display controls a session's dimensions. Remote VNC keeps the server's 
 - It needs permission to display over other apps (the same one the edge panel uses); without it, the permission screen opens. Nothing is shown while the app lock is on. GUI tabs cannot pop up.
 - ⚠ Action macros and AI operation cannot press what is under the window. Do not leave the window over a place they need to press.
 
-## Direct local GUI display (experimental)
+## Direct local GUI display
 
-Enable **Settings → GUI → Direct local GUI display**, then open a new GUI tab. Running tabs keep their original backend. Existing terminal shells also keep their original backend preference, so open a new terminal after changing this option when launching GUI commands from a terminal.
+On by default from 1.1.107 (1.1.96–1.1.106 had it as an experimental option, off by default; if you turned it off yourself then, it stays off). Turn off **Settings → GUI → Direct local GUI display** to use the conventional VNC display. Running tabs keep their original backend. Existing terminal shells also keep their original backend preference, so open a new terminal after changing this option when launching GUI commands from a terminal.
 
 The existing Linux package installation path supplies Xvfb (`xorg-server-xvfb` on Arch, `xvfb` on Alpine/Debian families). From 1.1.97 x11vnc is not used. First use follows the existing download confirmation setting. These packages are not bundled into the APK.
 

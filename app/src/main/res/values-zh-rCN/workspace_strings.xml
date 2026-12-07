@@ -22,7 +22,7 @@
     <string name="workspace_projected">正在外接屏幕上显示。键盘控制该会话。</string>
     <string name="workspace_controller">外接屏幕：此区域可作触控板，下方键盘可用于输入。</string>
     <string name="workspace_display_failed">无法使用此屏幕。会话仍在运行。</string>
-    <string name="settings_gui_direct">直接显示本地 GUI（实验功能）</string>
+    <string name="settings_gui_direct">直接显示本地 GUI</string>
     <string name="settings_gui_direct_desc">直接读取本地帧缓冲。首次使用时安装用于显示的 Xvfb。适用于新建 GUI 标签页。分辨率在启动时固定，无 GPU 加速。</string>
     <string name="tip_gui_split_title">长按 GUI 按钮分屏使用 GUI/CUI</string>
     <string name="tip_gui_split_body">长按 + 旁的 GUI（🖥）按钮打开会话布局。选择上下或左右排列，再选择另一个标签页，即可同时使用 GUI 和终端（CUI）。同一菜单也可恢复单屏或选择外部显示器。短按仍会打开 GUI。</string>

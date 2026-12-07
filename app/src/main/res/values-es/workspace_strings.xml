@@ -22,7 +22,7 @@
     <string name="workspace_projected">Mostrando en la pantalla externa. El teclado controla esa sesión.</string>
     <string name="workspace_controller">Pantalla externa: usa esta zona como panel táctil y el teclado inferior para escribir.</string>
     <string name="workspace_display_failed">No se puede usar esta pantalla. La sesión sigue activa.</string>
-    <string name="settings_gui_direct">GUI local directa (experimental)</string>
+    <string name="settings_gui_direct">GUI local directa</string>
     <string name="settings_gui_direct_desc">Lee el framebuffer local. Instala Xvfb para la pantalla en el primer uso. Se aplica a nuevas pestañas GUI. Resolución inicial fija, sin aceleración GPU.</string>
     <string name="tip_gui_split_title">Mantén pulsado GUI para dividir GUI y terminal</string>
     <string name="tip_gui_split_body">Mantén pulsado el botón GUI (🖥), junto a +, para abrir la disposición de sesiones. Elige arriba/abajo o izquierda/derecha y otra pestaña para usar GUI y terminal (CUI) a la vez. El mismo menú permite volver a un panel o elegir una pantalla externa. Un toque breve abre GUI como antes.</string>

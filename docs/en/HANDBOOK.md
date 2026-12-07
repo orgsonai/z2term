@@ -2111,7 +2111,7 @@ z2-when 'event:ringer_*'      run 'z2-toast "$Z2_WHEN_EVENT"'     # on any ringe
 
 ### Graphical (GUI) apps
 
-Enable **Settings → GUI → Direct local GUI display (experimental)** to have new local GUI tabs read changed areas directly from Xvfb (1.1.96). See [Display placement and Android input/output](WORKSPACE.md) for setup and resolution details.
+Local GUI tabs read changed areas directly from Xvfb (experimental from 1.1.96, the default from 1.1.107). Turn off **Settings → GUI → Direct local GUI display** to use the conventional VNC display. See [Display placement and Android input/output](WORKSPACE.md) for setup and resolution details.
 
 | Command | What it does |
 |---|---|

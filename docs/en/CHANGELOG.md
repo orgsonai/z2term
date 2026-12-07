@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.107 (versionCode 1145)** Direct local GUI display is now the default (no longer experimental). It reads the X screen directly instead of going through VNC, so it is faster and lighter. The first time a GUI opens, Xvfb is installed for the display. Turn off **Settings → GUI → Direct local GUI display** to use the conventional VNC display (if you had turned it off yourself, it stays off).
+
 **1.1.106 (versionCode 1144)** In the experimental direct local GUI display, starting a GUI with `z2run` left black bands above and below a portrait GUI tab, because `z2run` first started X at the default size (1280x720). With direct display it now waits for the GUI tab to start X at the tab's size (if the tab has not started it after 10 seconds, `z2run` starts it as before).
 
 **1.1.105 (versionCode 1143)** Matching the edge bar colour to the background no longer writes a harmless warning to the system log every second.
