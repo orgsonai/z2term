@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.106 (versionCode 1144)** In the experimental direct local GUI display, starting a GUI with `z2run` left black bands above and below a portrait GUI tab, because `z2run` first started X at the default size (1280x720). With direct display it now waits for the GUI tab to start X at the tab's size (if the tab has not started it after 10 seconds, `z2run` starts it as before).
+
 **1.1.105 (versionCode 1143)** Matching the edge bar colour to the background no longer writes a harmless warning to the system log every second.
 
 **1.1.104 (versionCode 1142)** In the experimental direct local GUI display, the pointer seemed to move only every 0.5–1 s. Besides the arrow the app draws, X drew its own small pointer into the screen; its movement was not reported as a change, so it only moved on the once-a-second full read. X no longer draws its pointer (applies to GUIs started from now on).

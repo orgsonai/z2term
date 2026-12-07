@@ -80,7 +80,22 @@ fun z2runScript(lang: String = "ja"): String {
         |STARTED_NOW=0
         |if [ ! -e "${d}XSOCK" ]; then
         |  STARTED_NOW=1
-        |  setsid /usr/local/bin/z2gui start </dev/null >"/tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log" 2>&1 &
+        |  # 直接表示は X の大きさが起動時に決まり、後から変えられない (1.1.106)。ここで起こすと
+        |  # 既定の大きさになり、縦画面の GUI タブでは上下に帯が出ていた。上で開かせた GUI タブが
+        |  # 枠の大きさで起こすのを待ち、10 秒たっても始まらないとき (アプリが裏にいてタブが
+        |  # 描かれない等) だけ自分で起こす。始まったかは z2gui の順番待ちの鍵で見る。
+        |  TAB_STARTS=0
+        |  if [ "${d}Z2_GUI_BACKEND" = direct ]; then
+        |    LOCK="/tmp/z2gui-start-${d}{DISPLAY_NUM}.lock"
+        |    k=0
+        |    while [ ${d}k -lt 100 ]; do
+        |      if [ -e "${d}XSOCK" ]; then TAB_STARTS=1; break; fi
+        |      lp=${d}(cat "${d}LOCK/pid" 2>/dev/null)
+        |      if [ -n "${d}lp" ] && kill -0 "${d}lp" 2>/dev/null; then TAB_STARTS=1; break; fi
+        |      sleep 0.1; k=${d}((k+1))
+        |    done
+        |  fi
+        |  [ "${d}TAB_STARTS" = 1 ] || setsid /usr/local/bin/z2gui start </dev/null >"/tmp/z2run-z2gui-${d}{DISPLAY_NUM}.log" 2>&1 &
         |  # 待ち時間は GUI 一式が導入済みか未導入かで動的に変える:
         |  #   導入済み → 10 秒 (Xvnc 起動だけ)
         |  #   未導入 → 5 分 (apk/apt/pacman のダウンロード + 展開を含む)
