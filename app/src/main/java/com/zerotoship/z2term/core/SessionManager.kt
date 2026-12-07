@@ -174,10 +174,11 @@ object SessionManager {
     /**
      * 端末と独立した新規 GUI セッションを開く (空きディスプレイ番号を払い出す)。
      * 2 枚目以降は `:2`/5902, `:3`/5903 … と別ポート・別画面で起動する。
+     * [distroId] を渡すとその OS で起動する (「+」長押しの GUI・1.1.110)。null なら設定の OS。
      */
-    fun openNewGui(context: Context): GuiSession = synchronized(lock) {
+    fun openNewGui(context: Context, distroId: String? = null): GuiSession = synchronized(lock) {
         val display = allocateDisplay()
-        val s = GuiSession(context.applicationContext, display = display)
+        val s = GuiSession(context.applicationContext, display = display, initialDistroId = distroId)
         mutableSessions.add(s)
         _sessions.value = mutableSessions.toList()
         _activeId.value = s.id

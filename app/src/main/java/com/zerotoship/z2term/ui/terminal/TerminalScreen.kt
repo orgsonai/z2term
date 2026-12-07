@@ -91,6 +91,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -655,7 +657,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             onSelect = { SessionManager.setActive(it) },
             onClose = { SessionManager.close(it) },
             onNew = { SessionManager.openNew(context) },
-            onNewInOs = { id -> SessionManager.openNew(context, distroId = id) },
+            onNewInOs = { id, gui -> if (gui) SessionManager.openNewGui(context, distroId = id) else SessionManager.openNew(context, distroId = id) },
             onNewGui = { SessionManager.openLinkedGui(context) },
             vertical = railVertical,
             modifier = if (railVertical) Modifier.fillMaxHeight() else Modifier
@@ -1543,7 +1545,7 @@ private fun GuiTabScreen(
             onSelect = { SessionManager.setActive(it) },
             onClose = { SessionManager.close(it) },
             onNew = { SessionManager.openNew(context) },
-            onNewInOs = { id -> SessionManager.openNew(context, distroId = id) },
+            onNewInOs = { id, gui -> if (gui) SessionManager.openNewGui(context, distroId = id) else SessionManager.openNew(context, distroId = id) },
             onNewGui = { SessionManager.openLinkedGui(context) },
             vertical = railVertical,
             modifier = if (railVertical) Modifier.fillMaxHeight() else Modifier
@@ -3163,8 +3165,8 @@ private fun TabBar(
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
     onNew: () -> Unit,
-    /** 「+」長押しで選んだ OS で、そのタブだけ開く (設定の OS は変えない)。 */
-    onNewInOs: (String) -> Unit,
+    /** 「+」長押しで選んだ OS で、そのタブだけ開く (設定の OS は変えない)。2 つ目は GUI タブか。 */
+    onNewInOs: (String, Boolean) -> Unit,
     onNewGui: () -> Unit,
     /** true = 横画面の縦レール。並びもドラッグ並べ替えも縦になる (0.8.431)。 */
     vertical: Boolean = false,
@@ -3193,7 +3195,7 @@ private fun TabBar(
     var tabWidthDp by remember { mutableFloatStateOf(tabBarSnapshot.tabWidthDp) }
     LaunchedEffect(tabBarSnapshot.tabWidthDp) { tabWidthDp = tabBarSnapshot.tabWidthDp }
     var osPickerOpen by remember { mutableStateOf(false) }
-    if (osPickerOpen) NewTabOsDialog(onPick = { osPickerOpen = false; onNewInOs(it) }, onDismiss = { osPickerOpen = false })
+    if (osPickerOpen) NewTabOsDialog(onPick = { id, gui -> osPickerOpen = false; onNewInOs(id, gui) }, onDismiss = { osPickerOpen = false }, allowGui = true)
     val osPickerLabel = stringResource(R.string.new_tab_os_title)
     val workspaceLabel = stringResource(R.string.workspace_title)
     val tabWidths = remember { mutableStateMapOf<String, Int>() }
@@ -3546,10 +3548,15 @@ private fun NewTabButton(
  *
  * 並べるのは**入っている OS だけ**。ここからはダウンロードを始めない (入れるのは設定の
  * 「ディストロ」で、確認もそちらにある)。設定で選んでいる OS は書き換えない。
+ *
+ * [allowGui] のときは上に CLI / GUI の切り替えを出し、GUI なら選んだ OS の GUI タブを開く
+ * (1.1.110。🖥 は今の端末タブの OS か設定の OS でしか開けず、ほかの OS の GUI を開く手段が
+ * 無かった)。[onPick] の 2 つ目は GUI を選んだか。
  */
 @Composable
-internal fun NewTabOsDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun NewTabOsDialog(onPick: (String, Boolean) -> Unit, onDismiss: () -> Unit, allowGui: Boolean = false) {
     val context = LocalContext.current
+    var gui by remember { mutableStateOf(false) }
     // 設定の OS 一覧と同じ判定 (展開済みか)。
     val installed = remember {
         DistroSpec.ALL.filter { java.io.File(context.filesDir, "distros/${it.id}/bin").exists() }
@@ -3562,10 +3569,20 @@ internal fun NewTabOsDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (allowGui && installed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to R.string.new_tab_kind_cli, true to R.string.new_tab_kind_gui).forEach { (isGui, label) ->
+                        val selected = gui == isGui
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { gui = isGui },
+                            border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) ZtsGreen else ZtsBorder),
+                            modifier = Modifier.weight(1f).semantics { this.selected = selected },
+                        ) { Text(stringResource(label), color = if (selected) ZtsGreen else ZtsTextSecondary) }
+                    }
+                }
                 Text(stringResource(if (installed.isEmpty()) R.string.new_tab_os_none else R.string.new_tab_os_hint))
                 installed.forEach { spec ->
                     androidx.compose.material3.OutlinedButton(
-                        onClick = { onPick(spec.id) },
+                        onClick = { onPick(spec.id, allowGui && gui) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(spec.displayName) }
                 }

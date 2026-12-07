@@ -339,7 +339,7 @@ private const val GROUP_NAME_MAX = 40
             }
         }
     }
-    if (osPickerOpen) NewTabOsDialog(onPick = { osPickerOpen = false; openTab(it) }, onDismiss = { osPickerOpen = false })
+    if (osPickerOpen) NewTabOsDialog(onPick = { id, _ -> osPickerOpen = false; openTab(id) }, onDismiss = { osPickerOpen = false })
 }
 
 @Composable private fun ColumnHeader(text: Int) =

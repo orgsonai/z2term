@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.111 (versionCode 1149)** The OS choice that opens when you long-press the tab **+** now has a "CLI / GUI" switch. Choose GUI, then tap an OS to open a GUI tab in that OS. Until now a GUI tab could only open in the current terminal tab's OS or the OS chosen in Settings. The OS chosen in Settings does not change.
+
 **1.1.110 (versionCode 1148)** With the z2k engine, `docker build` stopped with "failed to solve: open /proc/pressure/cpu: permission denied". The pressure files (`/proc/pressure`), which Android does not let apps read, are now reported as absent, as on a Linux without that information.
 
 **1.1.109 (versionCode 1147)** With the z2k engine, Docker (dockerd) on Alpine failed to start with "bind: permission denied". Docker creates a socket inside a folder it made without search permission (mode 0600). Real root can still do that, but root in z2term is only apparent, so it was refused. As with other operations, the folder's permission is now added for that moment and the socket is created again.

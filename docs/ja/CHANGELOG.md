@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.111（versionCode 1149）**　タブの「＋」を長押しして出る OS の選択に「CLI / GUI」の切り替えを足しました。GUI を選んでから OS をタップすると、その OS の GUI タブを開きます。これまで GUI タブは、今の端末タブの OS か設定で選んでいる OS でしか開けませんでした。設定で選んでいる OS は変わりません。
+
 **1.1.110（versionCode 1148）**　実行エンジン z2k で、Docker の `build` が「failed to solve: open /proc/pressure/cpu: permission denied」で止まっていたのを直しました。Android が読ませない負荷の情報（`/proc/pressure`）を、その情報を持たない Linux と同じく「無い」と答えるようにしました。
 
 **1.1.109（versionCode 1147）**　実行エンジン z2k で、Alpine の Docker（dockerd）が「bind: permission denied」で起動しなかったのを直しました。Docker は自分で作った入れないフォルダ（権限 0600）の中に接続口を作ろうとします。本物の root はそれでも作れますが、z2term の root は見かけだけなので断られていました。ほかの操作と同じく、そのときだけフォルダの権限を一時的に足して作り直します。
