@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.1.110（versionCode 1148）**　実行エンジン z2k で、Docker の `build` が「failed to solve: open /proc/pressure/cpu: permission denied」で止まっていたのを直しました。Android が読ませない負荷の情報（`/proc/pressure`）を、その情報を持たない Linux と同じく「無い」と答えるようにしました。
+
 **1.1.109（versionCode 1147）**　実行エンジン z2k で、Alpine の Docker（dockerd）が「bind: permission denied」で起動しなかったのを直しました。Docker は自分で作った入れないフォルダ（権限 0600）の中に接続口を作ろうとします。本物の root はそれでも作れますが、z2term の root は見かけだけなので断られていました。ほかの操作と同じく、そのときだけフォルダの権限を一時的に足して作り直します。
 
 **1.1.108（versionCode 1146）**　GUI タブの緑の枠が、GUI の画面の端ではなく表示する場所の外周に描かれていたため、GUI の画面と枠の間に黒い帯ができ、どこまでが GUI か分からないことがあったのを直しました。枠は実際に GUI を描いた範囲（ズーム・移動も含む）を囲みます。

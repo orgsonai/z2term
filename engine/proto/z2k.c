@@ -3493,6 +3493,9 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (nr == SYS_openat && *ret == -EACCES && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int sk = proc_sys_kind(h1);
             if (sk) { long f = proc_sys_open(sk, (long)a[2]); if (f >= 0) *ret = f; }
+            // 負荷の情報 (PSI) は Android が読ませない。PSI の無いカーネルと同じく「無い」と答える (1.1.110)。
+            // Docker の BuildKit は無ければ使わずに進むが、EACCES だと「failed to solve」で build ごと止まっていた
+            else if (startswith(h1, "/proc/pressure/")) *ret = -ENOENT;
         }
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
