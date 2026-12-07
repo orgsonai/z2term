@@ -23,7 +23,7 @@
     <string name="workspace_controller">Externes Display: Nutze diesen Bereich als Touchpad und die Tastatur unten zur Eingabe.</string>
     <string name="workspace_display_failed">Dieses Display kann nicht genutzt werden. Die Sitzung läuft weiter.</string>
     <string name="settings_gui_direct">Direkte lokale GUI-Anzeige (experimentell)</string>
-    <string name="settings_gui_direct_desc">Liest den lokalen Framebuffer direkt. Nutzt Xvfb zur Anzeige und x11vnc nur für die Eingabe; Pakete werden beim ersten Mal heruntergeladen. Gilt für neu geöffnete GUI-Tabs. Feste Startauflösung; keine GPU-Beschleunigung.</string>
+    <string name="settings_gui_direct_desc">Liest den lokalen Framebuffer direkt. Nutzt Xvfb zur Anzeige; das Paket wird beim ersten Mal heruntergeladen. Gilt für neu geöffnete GUI-Tabs. Feste Startauflösung; keine GPU-Beschleunigung.</string>
     <string name="tip_gui_split_title">Drücke lange auf GUI, um GUI und Terminal zu teilen</string>
     <string name="tip_gui_split_body">Drücke lange auf die Schaltfläche GUI (🖥) neben +, um die Sitzungsanordnung zu öffnen. Wähle oben/unten oder links/rechts und einen weiteren Tab, um GUI und Terminal (CUI) zusammen zu nutzen. Dasselbe Menü stellt einen Bereich wieder her oder wählt ein externes Display. Kurzes Tippen öffnet die GUI wie bisher.</string>
     <string name="group_default_name">Gruppe %1$d</string>

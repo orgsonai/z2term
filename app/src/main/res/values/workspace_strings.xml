@@ -23,7 +23,7 @@
     <string name="workspace_controller">External display: use this area as a touchpad and the keyboard below for input.</string>
     <string name="workspace_display_failed">Cannot use this display. The session is still running.</string>
     <string name="settings_gui_direct">Direct local GUI display (experimental)</string>
-    <string name="settings_gui_direct_desc">Reads the local framebuffer directly. Uses Xvfb for display and x11vnc only for input; packages are downloaded on first use. Applies to newly opened GUI tabs. Fixed starting resolution; no GPU acceleration.</string>
+    <string name="settings_gui_direct_desc">Reads the local framebuffer directly. Uses Xvfb for display; it is downloaded on first use. Applies to newly opened GUI tabs. Fixed starting resolution; no GPU acceleration.</string>
     <string name="tip_gui_split_title">Long-press GUI to split GUI and terminal</string>
     <string name="tip_gui_split_body">Long-press the GUI (🖥) button beside + to open session layout. Choose top/bottom or left/right and another tab to use GUI and terminal (CUI) together. The same menu restores one pane or selects an external display. A short tap opens GUI as before.</string>
     <string name="group_default_name">Group %1$d</string>

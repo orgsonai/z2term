@@ -23,7 +23,7 @@
     <string name="workspace_controller">외부 화면: 이 영역을 터치패드로, 아래 키보드를 입력에 사용하세요.</string>
     <string name="workspace_display_failed">이 화면을 사용할 수 없습니다. 세션은 계속 실행됩니다.</string>
     <string name="settings_gui_direct">로컬 GUI 직접 표시 (실험 기능)</string>
-    <string name="settings_gui_direct_desc">로컬 프레임버퍼를 직접 읽습니다. 처음 사용할 때 Xvfb와 입력용 x11vnc를 설치합니다. 새 GUI 탭에 적용됩니다. 시작 해상도 고정, GPU 가속 없음.</string>
+    <string name="settings_gui_direct_desc">로컬 프레임버퍼를 직접 읽습니다. 처음 사용할 때 화면 표시용 Xvfb를 설치합니다. 새 GUI 탭에 적용됩니다. 시작 해상도 고정, GPU 가속 없음.</string>
     <string name="tip_gui_split_title">GUI 버튼을 길게 눌러 GUI/CUI 분할</string>
     <string name="tip_gui_split_body">+ 옆의 GUI (🖥) 버튼을 길게 누르면 세션 배치가 열립니다. 위/아래 또는 왼쪽/오른쪽과 다른 탭을 선택하면 GUI와 터미널(CUI)을 함께 사용할 수 있습니다. 같은 메뉴에서 한 화면으로 돌아가거나 외부 화면을 선택할 수 있습니다. 짧게 누르면 기존처럼 GUI를 엽니다.</string>
     <string name="group_default_name">그룹 %1$d</string>

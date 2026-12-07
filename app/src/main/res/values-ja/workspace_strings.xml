@@ -23,7 +23,7 @@
     <string name="workspace_controller">外部画面に表示中です。この領域をタッチパッド、下のキーボードを入力に使えます。</string>
     <string name="workspace_display_failed">この画面には表示できません。セッションは継続しています。</string>
     <string name="settings_gui_direct">ローカル GUI を直接表示（試験機能）</string>
-    <string name="settings_gui_direct_desc">画面データを直接読み取ります。Xvfb と入力用の x11vnc を初回起動時に導入します。新しく開いた GUI タブに適用。解像度は起動時に固定され、GPU 高速化は行いません。</string>
+    <string name="settings_gui_direct_desc">画面データを直接読み取ります。表示に使う Xvfb を初回起動時に導入します。新しく開いた GUI タブに適用。解像度は起動時に固定され、GPU 高速化は行いません。</string>
     <string name="tip_gui_split_title">GUIボタンの長押しでGUI／CUIを分割</string>
     <string name="tip_gui_split_body">＋の隣にあるGUI（🖥）ボタンを長押しすると、セッションの配置を開きます。「上下」または「左右」と並べるタブを選ぶと、GUIと端末（CUI）を同時に使えます。同じ画面から1画面に戻す操作や外部画面の選択もできます。短く押すと従来どおりGUIを開きます。</string>
     <string name="group_default_name">グループ %1$d</string>

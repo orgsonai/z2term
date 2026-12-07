@@ -23,7 +23,7 @@
     <string name="workspace_controller">Harici ekran: bu alanı dokunmatik yüzey, alttaki klavyeyi giriş için kullanın.</string>
     <string name="workspace_display_failed">Bu ekran kullanılamıyor. Oturum çalışmaya devam ediyor.</string>
     <string name="settings_gui_direct">Doğrudan yerel GUI gösterimi (deneysel)</string>
-    <string name="settings_gui_direct_desc">Yerel çerçeve arabelleğini doğrudan okur. Gösterim için Xvfb, yalnızca giriş için x11vnc kullanır; paketler ilk kullanımda indirilir. Yeni açılan GUI sekmelerine uygulanır. Başlangıç çözünürlüğü sabittir; GPU hızlandırma yoktur.</string>
+    <string name="settings_gui_direct_desc">Yerel çerçeve arabelleğini doğrudan okur. Gösterim için Xvfb kullanır; paket ilk kullanımda indirilir. Yeni açılan GUI sekmelerine uygulanır. Başlangıç çözünürlüğü sabittir; GPU hızlandırma yoktur.</string>
     <string name="tip_gui_split_title">GUI ile terminali bölmek için GUI’ye uzun basın</string>
     <string name="tip_gui_split_body">Oturum düzenini açmak için + yanındaki GUI (🖥) düğmesine uzun basın. GUI ile terminali (CUI) birlikte kullanmak için üst/alt veya sol/sağ ve başka bir sekme seçin. Aynı menü tek bölmeye döner veya harici ekran seçer. Kısa dokunma GUI’yi eskisi gibi açar.</string>
     <string name="group_default_name">Grup %1$d</string>

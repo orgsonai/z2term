@@ -23,7 +23,7 @@
     <string name="workspace_controller">外接螢幕：此區域可作觸控板，下方鍵盤可用於輸入。</string>
     <string name="workspace_display_failed">無法使用此螢幕。工作階段仍在執行。</string>
     <string name="settings_gui_direct">直接顯示本機 GUI（實驗功能）</string>
-    <string name="settings_gui_direct_desc">直接讀取本機幀緩衝。首次使用時安裝 Xvfb 和僅用於輸入的 x11vnc。適用於新建 GUI 分頁。解析度在啟動時固定，無 GPU 加速。</string>
+    <string name="settings_gui_direct_desc">直接讀取本機幀緩衝。首次使用時安裝用於顯示的 Xvfb。適用於新建 GUI 分頁。解析度在啟動時固定，無 GPU 加速。</string>
     <string name="tip_gui_split_title">長按 GUI 按鈕分割 GUI/CUI</string>
     <string name="tip_gui_split_body">長按 + 旁的 GUI（🖥）按鈕開啟工作階段配置。選擇上下或左右排列，再選擇另一個分頁，即可同時使用 GUI 和終端機（CUI）。同一選單也可恢復單一畫面或選擇外部顯示器。短按仍會開啟 GUI。</string>
     <string name="group_default_name">群組 %1$d</string>

@@ -23,7 +23,7 @@
     <string name="workspace_controller">Écran externe : utilisez cette zone comme pavé tactile et le clavier ci-dessous pour la saisie.</string>
     <string name="workspace_display_failed">Impossible d’utiliser cet écran. La session continue de tourner.</string>
     <string name="settings_gui_direct">Affichage local direct de la GUI (expérimental)</string>
-    <string name="settings_gui_direct_desc">Lit directement le framebuffer local. Utilise Xvfb pour l’affichage et x11vnc seulement pour la saisie ; les paquets sont téléchargés à la première utilisation. S’applique aux onglets GUI ouverts ensuite. Résolution de départ fixe ; pas d’accélération GPU.</string>
+    <string name="settings_gui_direct_desc">Lit directement le framebuffer local. Utilise Xvfb pour l’affichage ; le paquet est téléchargé à la première utilisation. S’applique aux onglets GUI ouverts ensuite. Résolution de départ fixe ; pas d’accélération GPU.</string>
     <string name="tip_gui_split_title">Appui long sur GUI pour partager GUI et terminal</string>
     <string name="tip_gui_split_body">Appuyez longuement sur le bouton GUI (🖥) à côté du + pour ouvrir la disposition des sessions. Choisissez haut/bas ou gauche/droite et un autre onglet pour utiliser GUI et terminal (CUI) ensemble. Le même menu revient à un seul volet ou choisit un écran externe. Un appui court ouvre la GUI comme avant.</string>
     <string name="group_default_name">Groupe %1$d</string>
