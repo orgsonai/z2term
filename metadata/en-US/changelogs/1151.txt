@@ -1,0 +1,7 @@
+1.1.113
+
+- Direct display is now the default for the local GUI.
+- Long-press "+" to choose CLI or GUI and open a GUI tab in any OS. Long-pressing a GUI tab shows which OS it runs.
+- Fixed the pointer lagging behind in direct display. The GUI no longer resizes when the prediction bar appears or hides, and the green frame now matches the drawn GUI area.
+- In direct display, z2run starts the GUI at the GUI tab's size.
+- Fixed Docker failing to start on Alpine with z2k.
