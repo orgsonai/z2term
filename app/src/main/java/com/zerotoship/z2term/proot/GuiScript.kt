@@ -643,10 +643,13 @@ fun z2guiScript(
         |  # その非同期エラーで mpv 等が segfault する (proot では shmget が失敗してアプリ側が自動で
         |  # 非 SHM 描画に落ちるため顕在化しなかった)。VNC はローカルなので SHM の利点はほぼ無く、
         |  # 拡張ごと切れば全クライアントが確実に通常描画にフォールバックする (両エンジンで安全)。
+        |  # 直接表示は X のポインターを描かせない (-nocursor・1.1.104)。アプリが自分で矢印を描くうえ、
+        |  # X が画面に描くポインターの移動は XDamage の変更に入らないので、1 秒ごとの全体の読み直しで
+        |  # しか動かず、0.5〜1 秒おきに飛ぶ 2 つ目の矢印に見えていた。
         |  if [ "${d}BACKEND" = direct ]; then
         |    (umask 077; mkdir -p "${d}FRAME_DIR") || exit 1
         |    [ ! -L "${d}FRAME_DIR/Xvfb_screen0" ] || { echo "Invalid framebuffer path" >&2; exit 1; }
-        |    (umask 077; exec setsid "${d}XSERVER" "${d}DISP" -screen 0 "${d}{GEOM}x24" -fbdir "${d}FRAME_DIR" -nolisten tcp -extension MIT-SHM -noreset) </dev/null >"/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>&1 &
+        |    (umask 077; exec setsid "${d}XSERVER" "${d}DISP" -screen 0 "${d}{GEOM}x24" -fbdir "${d}FRAME_DIR" -nolisten tcp -extension MIT-SHM -nocursor -noreset) </dev/null >"/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>&1 &
         |  else
         |    setsid "${d}XSERVER" "${d}DISP" -geometry "${d}GEOM" -depth 24 -SecurityTypes None -localhost -rfbport "${d}RFBPORT" -extension MIT-SHM -noreset </dev/null >"/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>&1 &
         |  fi
