@@ -195,7 +195,10 @@ internal class EdgeHandleContrast(
                 node.endRecording()
             }
             renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            val frame = target.acquireLatestImage() ?: return areas.map { null }
+            // One frame was just drawn and presented, so take exactly that one. acquireLatestImage
+            // would try a second image after it, which maxImages = 1 refuses with a logged warning
+            // every second, although the first image is returned.
+            val frame = target.acquireNextImage() ?: return areas.map { null }
             frame.use {
                 val plane = it.planes[0]
                 val bytes = plane.buffer

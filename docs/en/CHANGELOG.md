@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.105 (versionCode 1143)** Matching the edge bar colour to the background no longer writes a harmless warning to the system log every second.
+
 **1.1.104 (versionCode 1142)** In the experimental direct local GUI display, the pointer seemed to move only every 0.5–1 s. Besides the arrow the app draws, X drew its own small pointer into the screen; its movement was not reported as a change, so it only moved on the once-a-second full read. X no longer draws its pointer (applies to GUIs started from now on).
 
 **1.1.103 (versionCode 1141)** In a GUI tab, the built-in keyboard's predictive input changed the GUI size (resolution) every time the candidate bar appeared or disappeared. While predictive input is on and a Japanese face is open, the bar's space now stays reserved, as in terminal tabs. With predictive input off, the bar is drawn over the bottom edge of the GUI.
