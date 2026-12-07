@@ -2096,7 +2096,8 @@ static int sock_unmap(const char *kp, char *g) {
 // プログラムが渡した AF_UNIX のアドレス (sa, len) を、カーネルに渡すホストのアドレスへ読み替えて out
 // (sockaddr_un の形・Z2P_MAX バイト) に書く。follow はパスの最後のリンクをたどるか (bind はたどらない)。
 // 1: 読み替えた (*outlen に大きさ) / 0: 読み替えない (AF_UNIX のパスではない・抽象名前空間) / 負: エラー
-static int sock_name_in(const unsigned char *sa, size_t len, int follow, unsigned char *out, size_t *outlen) {
+// full (NULL 可・Z2P_MAX バイト) には、108 バイトに縮める前のホストのパスを書く (§dac で親の権限を足すのに使う)
+static int sock_name_in(const unsigned char *sa, size_t len, int follow, unsigned char *out, size_t *outlen, char *full) {
     if (!sa || len < 3 || *(const unsigned short *)sa != 1 /* AF_UNIX */ || sa[2] == 0) return 0;
     char gp[110], h1[Z2P_MAX], h2[Z2P_MAX];
     size_t n = 0;
@@ -2113,6 +2114,7 @@ static int sock_name_in(const unsigned char *sa, size_t len, int follow, unsigne
         if ((e = ovl_prepare(OV_CREATE, guest, h1, O_CREAT | O_EXCL, &post)) < 0) return (int)e;
     }
     size_t hl = strlen(h1);
+    if (full) memcpy(full, h1, hl + 1);
     if (hl + 1 > 108) {  // sun_path は 108 バイト: 親フォルダの fd を通して指す (上の §sock)
         if ((e = sock_short(h1, h2)) < 0) return (int)e;
         hl = strlen(h2);
@@ -2205,7 +2207,7 @@ static long sock_msg(long nr, unsigned long long *r) {
     }
     if (nr == SYS_sendmsg) {
         size_t kl = 0;
-        int x = named ? sock_name_in((const unsigned char *)uname, ucap, 1, kb, &kl) : 0;
+        int x = named ? sock_name_in((const unsigned char *)uname, ucap, 1, kb, &kl, 0) : 0;
         if (x < 0) return x;
         if (x) { *(void **)m = kb; *(unsigned int *)(m + 8) = (unsigned int)kl; }
         unsigned int *slot[SCM_MAX], old[SCM_MAX][3];
@@ -3205,17 +3207,21 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
     case SYS_bind: case SYS_connect: {  // (fd, addr, len): AF_UNIX のファイルの場所のソケットだけ読み替える
         size_t kl = 0;
         // bind はそこに作る (最後をたどらない)、connect は既にあるものへつなぐ (たどる)
-        int x = sock_name_in((const unsigned char *)a[1], (size_t)a[2], nr == SYS_connect, (unsigned char *)h2, &kl);
+        int x = sock_name_in((const unsigned char *)a[1], (size_t)a[2], nr == SYS_connect, (unsigned char *)h2, &kl, h1);
         if (x == 0) return 0;  // 抽象名前空間などはそのまま
         if (x < 0) { *ret = x; return 1; }
         a[1] = (unsigned long long)(uintptr_t)h2;
         a[2] = (unsigned long long)kl;
         *ret = z2trap_fwd6(nr, a);
+        // §dac: root は入る・書く権限の無いフォルダの中にもソケットを作れ (bind)、つなげる (connect)。
+        // Docker 27 の libnetwork は /run/docker/libnetwork を 0600 で作ってその中に bind するので、
+        // Alpine の dockerd が「bind: permission denied」で起きなかった。親に wx を一時的に足して呼び直す
+        if (*ret == -EACCES && dac_root()) *ret = dac_retry_parent(nr, a, h1, *ret);
         return 1;
     }
     case SYS_sendto: {  // (fd, buf, len, flags, dest, destlen): 宛先のあるときだけ捕まえている (DGRAM の AF_UNIX)
         size_t kl = 0;
-        int x = sock_name_in((const unsigned char *)a[4], (size_t)a[5], 1, (unsigned char *)h2, &kl);
+        int x = sock_name_in((const unsigned char *)a[4], (size_t)a[5], 1, (unsigned char *)h2, &kl, 0);
         if (x == 0) return 0;
         if (x < 0) { *ret = x; return 1; }
         a[4] = (unsigned long long)(uintptr_t)h2;

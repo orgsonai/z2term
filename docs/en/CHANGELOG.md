@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.109 (versionCode 1147)** With the z2k engine, Docker (dockerd) on Alpine failed to start with "bind: permission denied". Docker creates a socket inside a folder it made without search permission (mode 0600). Real root can still do that, but root in z2term is only apparent, so it was refused. As with other operations, the folder's permission is now added for that moment and the socket is created again.
+
 **1.1.108 (versionCode 1146)** The green frame of a GUI tab was drawn around the display area rather than the edge of the GUI, so black bands could appear between the GUI and the frame and it was unclear where the GUI ended. The frame now surrounds where the GUI is actually drawn (including zoom and pan).
 
 **1.1.107 (versionCode 1145)** Direct local GUI display is now the default (no longer experimental). It reads the X screen directly instead of going through VNC, so it is faster and lighter. The first time a GUI opens, Xvfb is installed for the display. Turn off **Settings → GUI → Direct local GUI display** to use the conventional VNC display (if you had turned it off yourself, it stays off).
