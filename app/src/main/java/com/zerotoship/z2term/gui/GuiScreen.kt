@@ -26,6 +26,8 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -57,6 +59,9 @@ import androidx.compose.ui.viewinterop.AndroidView
  * @param imeVisible    SYSTEM キーボードモードで OS ソフト IME を出すか。
  * @param ctrlSticky    SYSTEM モードの sticky Ctrl。OS IME 確定文字へ Ctrl を付ける。
  * @param onCtrlConsumed sticky Ctrl を 1 文字に適用したとき呼ばれる（呼び出し側で解除）。
+ * @param frameColor    非 null なら、**実際に GUI を描いた範囲**を囲む枠をこの色で描く (1.1.108)。
+ *                      描画の場所は枠のぶん ([FRAME_INSET]) 内側に縮む。
+ * @param onAreaSize    GUI を描く場所 (枠の内側) の大きさ。X の解像度を決めるのに使う。
  */
 @Composable
 fun GuiScreen(
@@ -69,6 +74,8 @@ fun GuiScreen(
     showFrame: Boolean = true,
     manageIme: Boolean = true,
     viewport: GuiViewport = session.viewport,
+    frameColor: Color? = null,
+    onAreaSize: ((IntSize) -> Unit)? = null,
 ) {
     val state by session.state.collectAsState()
     val message by session.message.collectAsState()
@@ -99,9 +106,12 @@ fun GuiScreen(
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .then(if (frameColor != null) Modifier.padding(FRAME_INSET) else Modifier)
+            .onSizeChanged { onAreaSize?.invoke(it) }
             // ズーム/パンで Bitmap がこの領域より大きく描かれても、上の TabBar/TopBar へは
             // はみ出さないよう描画をクリップ (M8-6 T2)。FB 解像度・入力座標 (toFb) は不変。
             .clipToBounds()
@@ -211,7 +221,43 @@ fun GuiScreen(
             )
         }
     }
+    // GUI の範囲を示す枠 (1.1.108)。以前は描く場所の外周に固定で描いていたので、場所と GUI の
+    // 縦横比が違う (直接表示で起動後にキーボードを出し入れした・回転した、ズームした等) と、
+    // 枠と GUI の間に黒い帯ができ、どこまでが GUI か分からなかった。⇒ 実際に Bitmap を描いた
+    // 範囲 (下の Canvas と同じ計算) を、隙間 2dp・線 2dp で囲む。はみ出す分はこの箱の端で止める。
+    if (frameColor != null) Canvas(Modifier.fillMaxSize()) {
+        @Suppress("UNUSED_EXPRESSION") run { tick; vrev } // FB の大きさ / 表示変換の変化で描き直す
+        val inset = FRAME_INSET.toPx()
+        val stroke = FRAME_STROKE.toPx()
+        val areaW = size.width - 2 * inset
+        val areaH = size.height - 2 * inset
+        val bmp = if (state == GuiSession.State.CONNECTED) session.desktopClient.frame else null
+        var l = inset; var t = inset; var r = inset + areaW; var b = inset + areaH
+        if (bmp != null && bmp.width > 0 && bmp.height > 0 && areaW > 0 && areaH > 0) {
+            val eff = minOf(areaW / bmp.width, areaH / bmp.height) * viewport.scale
+            val dw = bmp.width * eff
+            val dh = bmp.height * eff
+            l = inset + (areaW - dw) / 2f + viewport.panX
+            t = inset + (areaH - dh) / 2f + viewport.panY
+            r = l + dw; b = t + dh
+        }
+        // 線の中心は絵の端から (隙間 + 線の半分) 外側。
+        val out = inset - stroke / 2f
+        val half = stroke / 2f
+        val x0 = (l - out).coerceIn(half, size.width - half)
+        val y0 = (t - out).coerceIn(half, size.height - half)
+        val x1 = (r + out).coerceIn(half, size.width - half)
+        val y1 = (b + out).coerceIn(half, size.height - half)
+        if (x1 > x0 && y1 > y0) {
+            drawRect(frameColor, topLeft = Offset(x0, y0), size = Size(x1 - x0, y1 - y0), style = Stroke(stroke))
+        }
+    }
+    }
 }
+
+/** [GuiScreen] の枠のぶん、描く場所を内側へ縮める幅 (線 2dp + 絵との隙間 2dp)。 */
+private val FRAME_INSET = 4.dp
+private val FRAME_STROKE = 2.dp
 
 /**
  * 相手がコピーしたファイルの受け取り口 (0.8.483)。

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.108 (versionCode 1146)** The green frame of a GUI tab was drawn around the display area rather than the edge of the GUI, so black bands could appear between the GUI and the frame and it was unclear where the GUI ended. The frame now surrounds where the GUI is actually drawn (including zoom and pan).
+
 **1.1.107 (versionCode 1145)** Direct local GUI display is now the default (no longer experimental). It reads the X screen directly instead of going through VNC, so it is faster and lighter. The first time a GUI opens, Xvfb is installed for the display. Turn off **Settings → GUI → Direct local GUI display** to use the conventional VNC display (if you had turned it off yourself, it stays off).
 
 **1.1.106 (versionCode 1144)** In the experimental direct local GUI display, starting a GUI with `z2run` left black bands above and below a portrait GUI tab, because `z2run` first started X at the default size (1280x720). With direct display it now waits for the GUI tab to start X at the tab's size (if the tab has not started it after 10 seconds, `z2run` starts it as before).

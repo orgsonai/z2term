@@ -1617,7 +1617,8 @@ private fun GuiTabScreen(
                 Box(
                     modifier = (if (keyboardOutsideGui) Modifier.weight(1f) else Modifier.fillMaxHeight())
                         .fillMaxWidth()
-                        .then(if (split) Modifier else Modifier.padding(4.dp).border(2.dp, ZtsGreen).padding(2.dp))
+                        // 緑の枠は GuiScreen が GUI を描いた範囲に合わせて描く (1.1.108)。ここは外側の余白だけ。
+                        .then(if (split) Modifier else Modifier.padding(4.dp))
 
                 ) {
                     com.zerotoship.z2term.workspace.SessionPanes(gui, Modifier.fillMaxSize()) {
@@ -1629,7 +1630,9 @@ private fun GuiTabScreen(
                                 imeVisible = keyboardMode == KeyboardMode.SYSTEM && !keyboardCollapsed && !settingsOpen,
                                 ctrlSticky = ctrlSticky,
                                 onCtrlConsumed = { ctrlSticky = false },
-                                modifier = Modifier.fillMaxSize().onSizeChanged { guiAreaPx = it }
+                                modifier = Modifier.fillMaxSize(),
+                                frameColor = if (split) null else ZtsGreen,
+                                onAreaSize = { guiAreaPx = it },
                             )
                         }
                     }
