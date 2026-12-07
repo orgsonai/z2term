@@ -274,6 +274,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">引擎</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">已显示开发者设置。已 root 的设备上还可以选择 chroot。</string>
     <string name="settings_engine_lock_ok">已隐藏开发者设置。</string>
     <string name="settings_root_unlock_ok">已解锁 root — 现在也可以选择 chroot 了。</string>

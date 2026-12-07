@@ -279,6 +279,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">エンジン</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">開発者向けの設定を表示しました。root 化端末では chroot も選べます。</string>
     <string name="settings_engine_lock_ok">開発者向けの設定を隠しました。</string>
     <string name="settings_root_unlock_ok">root を解放しました — chroot も選べます。</string>

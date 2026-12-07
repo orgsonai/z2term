@@ -273,6 +273,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Motor</string>
     <string name="tab_popup_engine_gui">Gráfico (Linux)</string>
+    <string name="tab_popup_engine_gui_os">Gráfico (%1$s)</string>
     <string name="settings_engine_unlock_ok">Ajustes de desarrollador visibles. En un dispositivo rooteado también puedes elegir chroot.</string>
     <string name="settings_engine_lock_ok">Ajustes de desarrollador ocultos.</string>
     <string name="settings_root_unlock_ok">Root desbloqueado: ahora también está disponible chroot.</string>

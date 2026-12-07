@@ -273,6 +273,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Umgebung</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">Entwicklereinstellungen angezeigt. Auf gerooteten Geräten ist auch chroot wählbar.</string>
     <string name="settings_engine_lock_ok">Entwicklereinstellungen ausgeblendet.</string>
     <string name="settings_root_unlock_ok">Root freigeschaltet — chroot ist jetzt auch verfügbar.</string>

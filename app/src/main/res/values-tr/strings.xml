@@ -272,6 +272,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Motor</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">Geliştirici ayarları gösterildi. Root’lu cihazda chroot da seçilebilir.</string>
     <string name="settings_engine_lock_ok">Geliştirici ayarları gizlendi.</string>
     <string name="settings_root_unlock_ok">Root açıldı — chroot da artık kullanılabilir.</string>

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.113 (versionCode 1151)** Long-pressing a GUI tab now shows which OS the GUI runs (for example "GUI (Alpine Linux)"). Since 1.1.111 a GUI can open in any OS, and the tab name alone did not tell them apart.
+
 **1.1.112 (versionCode 1150)** From 1.1.108 the GUI in a GUI tab was 2 dp smaller on each side (about 10 pixels less resolution each way); it is back to its former size. Too much space was reserved for the green frame. The frame now surrounds the GUI directly.
 
 **1.1.111 (versionCode 1149)** The OS choice that opens when you long-press the tab **+** now has a "CLI / GUI" switch. Choose GUI, then tap an OS to open a GUI tab in that OS. Until now a GUI tab could only open in the current terminal tab's OS or the OS chosen in Settings. The OS chosen in Settings does not change.

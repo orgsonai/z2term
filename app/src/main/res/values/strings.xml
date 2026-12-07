@@ -286,6 +286,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Engine</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">Developer settings shown. On a rooted device you can also pick chroot.</string>
     <string name="settings_engine_lock_ok">Developer settings hidden.</string>
     <string name="settings_root_unlock_ok">Root unlocked — chroot is now available too.</string>

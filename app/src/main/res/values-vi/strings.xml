@@ -272,6 +272,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Công cụ</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">Đã hiện cài đặt nhà phát triển. Trên thiết bị đã root, bạn cũng có thể chọn chroot.</string>
     <string name="settings_engine_lock_ok">Đã ẩn cài đặt nhà phát triển.</string>
     <string name="settings_root_unlock_ok">Đã mở root — giờ cũng có thể dùng chroot.</string>

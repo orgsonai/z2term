@@ -3682,6 +3682,13 @@ private fun TabChip(
             AppSettings.ENGINE_ANDROID_SH -> stringResource(R.string.settings_engine_android_sh)
             else -> stringResource(R.string.settings_engine_current_starting)
         }
+    } else if (session is com.zerotoship.z2term.gui.GuiSession && session.remote == null) {
+        // ローカル GUI はどの OS の GUI かを出す (1.1.113)。「+」長押しで好きな OS の GUI を開けるように
+        // なり (1.1.111)、タブ名 (GUI:N) だけでは見分けられない。起動前でまだ決まっていなければ、
+        // 起動に使う設定の OS。
+        val id = session.distroId ?: AppSettings.lastKnown.distroId
+        val os = com.zerotoship.z2term.distro.DistroSpec.byId(id)?.displayName ?: id
+        stringResource(R.string.tab_popup_engine_gui_os, os)
     } else {
         stringResource(R.string.tab_popup_engine_gui)
     }

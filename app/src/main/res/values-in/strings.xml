@@ -273,6 +273,7 @@
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Mesin</string>
     <string name="tab_popup_engine_gui">GUI (Linux)</string>
+    <string name="tab_popup_engine_gui_os">GUI (%1$s)</string>
     <string name="settings_engine_unlock_ok">Pengaturan pengembang ditampilkan. Di perangkat yang di-root, chroot juga bisa dipilih.</string>
     <string name="settings_engine_lock_ok">Pengaturan pengembang disembunyikan.</string>
     <string name="settings_root_unlock_ok">Root dibuka — chroot kini juga tersedia.</string>
