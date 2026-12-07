@@ -224,7 +224,7 @@ fun GuiScreen(
     // GUI の範囲を示す枠 (1.1.108)。以前は描く場所の外周に固定で描いていたので、場所と GUI の
     // 縦横比が違う (直接表示で起動後にキーボードを出し入れした・回転した、ズームした等) と、
     // 枠と GUI の間に黒い帯ができ、どこまでが GUI か分からなかった。⇒ 実際に Bitmap を描いた
-    // 範囲 (下の Canvas と同じ計算) を、隙間 2dp・線 2dp で囲む。はみ出す分はこの箱の端で止める。
+    // 範囲 (下の Canvas と同じ計算) を、線 2dp で隙間なく囲む。はみ出す分はこの箱の端で止める。
     if (frameColor != null) Canvas(Modifier.fillMaxSize()) {
         @Suppress("UNUSED_EXPRESSION") run { tick; vrev } // FB の大きさ / 表示変換の変化で描き直す
         val inset = FRAME_INSET.toPx()
@@ -241,8 +241,8 @@ fun GuiScreen(
             t = inset + (areaH - dh) / 2f + viewport.panY
             r = l + dw; b = t + dh
         }
-        // 線の中心は絵の端から (隙間 + 線の半分) 外側。
-        val out = inset - stroke / 2f
+        // 線の中心は絵の端から線の半分だけ外側 (絵には重ならない)。
+        val out = stroke / 2f
         val half = stroke / 2f
         val x0 = (l - out).coerceIn(half, size.width - half)
         val y0 = (t - out).coerceIn(half, size.height - half)
@@ -255,8 +255,13 @@ fun GuiScreen(
     }
 }
 
-/** [GuiScreen] の枠のぶん、描く場所を内側へ縮める幅 (線 2dp + 絵との隙間 2dp)。 */
-private val FRAME_INSET = 4.dp
+/**
+ * [GuiScreen] の枠のぶん、描く場所を内側へ縮める幅 (線 2dp)。
+ * ⚠ 1.1.108 は 4dp にしていたが、それまでの `padding(4).border(2).padding(2)` の border は場所を取らない
+ * (余白の上に重ねて描く) ので、内側までは 6dp だった。4dp だと外の 4dp と合わせて 8dp になり、GUI が
+ * 四方 2dp ずつ狭く (X の解像度が 10px 小さく) なった。外の 4dp + ここの 2dp で元の 6dp に戻す (1.1.111)。
+ */
+private val FRAME_INSET = 2.dp
 private val FRAME_STROKE = 2.dp
 
 /**

@@ -1619,7 +1619,8 @@ private fun GuiTabScreen(
                 Box(
                     modifier = (if (keyboardOutsideGui) Modifier.weight(1f) else Modifier.fillMaxHeight())
                         .fillMaxWidth()
-                        // 緑の枠は GuiScreen が GUI を描いた範囲に合わせて描く (1.1.108)。ここは外側の余白だけ。
+                        // 緑の枠は GuiScreen が GUI を描いた範囲に合わせて描く (1.1.108)。ここは外側の余白だけ
+                        // (GuiScreen の枠のぶん 2dp と合わせて、以前の padding(4).border(2).padding(2) と同じ 6dp)。
                         .then(if (split) Modifier else Modifier.padding(4.dp))
 
                 ) {
