@@ -43,7 +43,8 @@ import com.zerotoship.z2term.settings.AppSettings
  *  - ダブルタップの 2 回目: もう一方の指で叩く / 2 回叩く / スワイプ / ピンチ（1.1.118）。既定はどれも
  *    を押さえたまま      「何もしない」で、そのときは下のピンチ / パンになる。割り当てたときだけ入る
  *  ⭐ 2 つの「押さえたまま」は**同じ 4 つの動作**を持つ（1.1.125・[GuiGesture.Hold]）。片指押さえの
- *    1 回叩く・ピンチと、ダブルタップ押さえの 2 回叩くは既定「何もしない」= 1.1.124 までと同じ
+ *    1 回叩く・ピンチと、ダブルタップ押さえの 2 回叩くは既定「何もしない」= 1.1.124 までと同じ。
+ *    ピンチは押さえた指のほかに 2 本 (合計 3 本) で行う（1.1.126）
  *  - ピンチ            : ズーム（[GuiViewport] を更新、[GuiScreen] と共有）
  *  - 2 本指移動        : パン（等倍でもホイール入力にはしない）
  *  - 3 本指縦移動      : ホイールスクロール
@@ -235,15 +236,17 @@ class GuiInputView(context: Context) : View(context) {
     // 片指押さえ ([anchorMode]) と同じ仕組みに乗せ、引く表が DT_HOLD_* に変わるだけ ([holdAction])。
     // 1.1.125 から 2 つの押さえたままは同じ動作 (叩く・2 回叩く・スワイプ・ピンチ) を持つ:
     //  - 1 回叩く: 2 回叩くに動きが無ければその場で、あれば [doubleTapMs] 待ってから送る
-    //  - 2 本の指の**間隔が変わる向き**に動かすとピンチ。スワイプとピンチの両方に動きがあるときは、
-    //    動き出しの間隔の変化が移動量の [PINCH_RATIO] 以上ならピンチ、それ未満ならスワイプとみなし、
-    //    その 2 本目を離すまで変えない
+    //  - ピンチは**押さえた指のほかに 2 本** (合計 3 本) で行う (1.1.126)。押さえたまま 3 本目が
+    //    来たとき、ピンチに動きがあればその 2 本の間隔でピンチする ([startHoldPinch])。
+    //    ⛔ 1.1.125 までは押さえた指と 2 本目の間隔を見ていたが、2 本目を押さえた指へ寄せる /
+    //    離すのはスワイプとほとんど区別できず、スワイプ (既定は左ドラッグ) になってしまった
+    //    (利用者の指摘)。指の本数で分ければ迷わない
     private var anchorFromDoubleTap = false
     private var pinchActive = false
     private var pinchPrevSpan = 0f
-    /** 2 本目を置いたときの、押さえている指の位置 (ピンチの見分けに使う)。 */
-    private var anchorStartX = 0f
-    private var anchorStartY = 0f
+    /** ピンチしている 2 本の指 (押さえた指以外)。 */
+    private var pinchIdA = -1
+    private var pinchIdB = -1
 
     // --- 2 本指ジェスチャ（ピンチ=ズーム / ドラッグ=パン）---
     private var twoFinger = false        // 2 本指中フラグ (1 本に戻った後のクリック抑止)
@@ -796,11 +799,32 @@ class GuiInputView(context: Context) : View(context) {
         lastMoveTime = event.eventTime
         scrollAccumY = 0f
         pinchActive = false
-        val a = event.findPointerIndex(anchorId)
-        if (a >= 0) {
-            anchorStartX = event.getX(a)
-            anchorStartY = event.getY(a)
-        }
+    }
+
+    /**
+     * 押さえたまま 3 本目が来た: 押さえた指以外の 2 本でピンチを始める (1.1.126)。
+     * 2 本目のスワイプが先に始まっていたら (指を置く間に少し動いた)、そのドラッグは放す。
+     */
+    private fun startHoldPinch(event: MotionEvent) {
+        val ids = (0 until event.pointerCount).map { event.getPointerId(it) }.filter { it != anchorId }
+        if (ids.size != 2) return
+        releaseDrag()
+        anchorTapPending = false
+        swipeId = -1
+        swipeMoved = false
+        pinchIdA = ids[0]
+        pinchIdB = ids[1]
+        pinchPrevSpan = pinchSpan(event) ?: 0f
+        scrollAccumY = 0f
+        pinchActive = true
+    }
+
+    /** ピンチしている 2 本の間隔。どちらかが居なければ null。 */
+    private fun pinchSpan(event: MotionEvent): Float? {
+        val a = event.findPointerIndex(pinchIdA)
+        val b = event.findPointerIndex(pinchIdB)
+        if (a < 0 || b < 0) return null
+        return kotlin.math.hypot(event.getX(a) - event.getX(b), event.getY(a) - event.getY(b))
     }
 
     /** 片指押さえの操作を終える。保持していた左ボタンも放す。 */
@@ -817,8 +841,13 @@ class GuiInputView(context: Context) : View(context) {
     private fun handleAnchor(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_POINTER_DOWN -> {
+                // 押さえたまま 3 本目 = ピンチ (押さえた指のほかに 2 本)。ピンチに動きが無いか、
+                // 4 本目以降は別の操作のつもり。ドラッグを放し、全部離すまで何もしない。
+                if (event.pointerCount == 3 && !pinchActive && !holdAction(GuiGesture.Second.PINCH).isNone) {
+                    startHoldPinch(event)
+                    return
+                }
                 if (event.pointerCount >= 3) {
-                    // 3 本目 = 別の操作のつもり。ドラッグを放し、全部離すまで何もしない。
                     endAnchor()
                     twoFinger = true
                     return
@@ -826,29 +855,18 @@ class GuiInputView(context: Context) : View(context) {
                 beginSwipe(event)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (pinchActive) {
+                    pinchBy(event)
+                    return
+                }
                 val i = event.findPointerIndex(swipeId)
                 if (i < 0) return           // 押さえている指だけが動いた: 何もしない
                 val x = event.getX(i)
                 val y = event.getY(i)
-                if (pinchActive) {
-                    pinchBy(event, x, y)
-                    return
-                }
                 val type = holdAction(GuiGesture.Second.SWIPE).type
                 if (!swipeMoved) {
-                    // ピンチは押さえている指が動いても始まる (2 本とも動かすのがふつうのピンチ)。
-                    val far = kotlin.math.hypot(x - swipeDownX, y - swipeDownY) > touchSlop ||
-                        (!holdAction(GuiGesture.Second.PINCH).isNone && anchorMovedFar(event))
-                    if (!far) return
+                    if (kotlin.math.hypot(x - swipeDownX, y - swipeDownY) <= touchSlop) return
                     anchorTapPending = false
-                    if (isPinch(event, x, y)) {
-                        val a = event.findPointerIndex(anchorId)
-                        if (a < 0) return
-                        pinchActive = true
-                        pinchPrevSpan = kotlin.math.hypot(x - event.getX(a), y - event.getY(a))
-                        scrollAccumY = 0f
-                        return
-                    }
                     swipeMoved = true
                     val button = dragButtonOf(type)
                     if (button != null && !dragHeld && !beginDrag(button)) return
@@ -870,6 +888,13 @@ class GuiInputView(context: Context) : View(context) {
                     // 押さえていた指を離した = ボタンを放した。残りの指は全部離れるまで何もしない。
                     endAnchor()
                     twoFinger = true
+                    return
+                }
+                if (pinchActive && (id == pinchIdA || id == pinchIdB)) {
+                    // ピンチの指を 1 本離した = ピンチは終わり。残った指は、離して置き直すまで何もしない
+                    // (そのまま次の指を置けば、またその 2 本でピンチになる)。
+                    pinchActive = false
+                    swipeId = -1
                     return
                 }
                 if (id != swipeId) return
@@ -963,46 +988,22 @@ class GuiInputView(context: Context) : View(context) {
         if (!a.isNone) perform(a)
     }
 
-    /** 押さえている指が、2 本目を置いた所から touch slop を越えて動いたか。 */
-    private fun anchorMovedFar(event: MotionEvent): Boolean {
-        val a = event.findPointerIndex(anchorId)
-        if (a < 0) return false
-        return kotlin.math.hypot(event.getX(a) - anchorStartX, event.getY(a) - anchorStartY) > touchSlop
-    }
-
-    /**
-     * 動き出しがピンチ (2 本の間隔を変える) か。スワイプに動きが無ければいつもピンチ。
-     * 両方に動きがあれば、間隔の変化が 2 本の移動量の合計の [PINCH_RATIO] 以上ならピンチ。
-     * 例: 2 本目を押さえた指へ向けてまっすぐ寄せる → 変化 = 移動量 → ピンチ。
-     *     押さえた指の周りを回るように横へ払う → 間隔はほぼ変わらない → スワイプ。
-     */
-    private fun isPinch(event: MotionEvent, x: Float, y: Float): Boolean {
-        if (holdAction(GuiGesture.Second.PINCH).isNone) return false
-        if (holdAction(GuiGesture.Second.SWIPE).isNone) return true
-        val a = event.findPointerIndex(anchorId)
-        if (a < 0) return false
+    /** ピンチ 1 フレーム分 (押さえた指以外の 2 本)。広げる = 拡大 (Ctrl+ホイールなら上・ホイールも上)。 */
+    private fun pinchBy(event: MotionEvent) {
+        val a = event.findPointerIndex(pinchIdA)
+        val b = event.findPointerIndex(pinchIdB)
+        if (a < 0 || b < 0) return
         val ax = event.getX(a)
         val ay = event.getY(a)
-        val span0 = kotlin.math.hypot(swipeDownX - anchorStartX, swipeDownY - anchorStartY)
-        val span = kotlin.math.hypot(x - ax, y - ay)
-        val moved = kotlin.math.hypot(x - swipeDownX, y - swipeDownY) +
-            kotlin.math.hypot(ax - anchorStartX, ay - anchorStartY)
-        return moved > 0f && kotlin.math.abs(span - span0) >= moved * PINCH_RATIO
-    }
-
-    /** ピンチ 1 フレーム分。広げる = 拡大 (Ctrl+ホイールなら上・ホイールも上)。 */
-    private fun pinchBy(event: MotionEvent, x: Float, y: Float) {
-        val a = event.findPointerIndex(anchorId)
-        if (a < 0) return
-        val ax = event.getX(a)
-        val ay = event.getY(a)
-        val span = kotlin.math.hypot(x - ax, y - ay)
+        val bx = event.getX(b)
+        val by = event.getY(b)
+        val span = kotlin.math.hypot(ax - bx, ay - by)
         when (holdAction(GuiGesture.Second.PINCH).type) {
             GuiGestureAction.Type.ZOOM -> {
                 val vp = viewport
                 if (vp != null && pinchPrevSpan > 0f && span > 0f) {
                     val newScale = (vp.scale * (span / pinchPrevSpan)).coerceIn(1f, MAX_ZOOM)
-                    if (newScale != vp.scale) zoomAround(vp, newScale, (x + ax) / 2f, (y + ay) / 2f)
+                    if (newScale != vp.scale) zoomAround(vp, newScale, (ax + bx) / 2f, (ay + by) / 2f)
                 }
             }
             GuiGestureAction.Type.CTRL_SCROLL -> wheelAtCursor(span - pinchPrevSpan, ctrl = true)
@@ -1193,8 +1194,6 @@ class GuiInputView(context: Context) : View(context) {
         const val WHEEL_STEP = 40f
         /** ピンチズームの最大倍率 (フィット基準)。 */
         const val MAX_ZOOM = 5f
-        /** ダブルタップ押さえのピンチ判定: 間隔の変化 / 2 本の移動量の合計 がこれ以上ならピンチ。 */
-        const val PINCH_RATIO = 0.7f
         /** 2 本指 / 3 本指で左右へ払ったとみなす、重心の横の移動量 (dp)。 */
         const val SWIPE_DISTANCE_DP = 48f
     }

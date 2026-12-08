@@ -207,7 +207,7 @@
     <string name="gui_gestures_reset">Ripristina predefiniti</string>
     <string name="gui_second_tap">Tocca con un altro dito</string>
     <string name="gui_second_swipe">Scorri con un altro dito</string>
-    <string name="gui_second_pinch">Pizzica / allarga</string>
+    <string name="gui_second_pinch">Pizzica con altre due dita</string>
     <string name="gui_gestures_section_assigned">Gesti assegnati</string>
     <string name="gui_gestures_none_assigned">Nessun gesto assegnato. Muovere un dito sposta comunque il puntatore.</string>
     <string name="gui_combo_add">Aggiungi combinazione</string>
@@ -219,7 +219,7 @@
     <string name="gui_hold_double_tap">Tocca due volte e tieni premuto</string>
     <string name="gui_second_double_tap">Tocca due volte con un altro dito</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Tieni giù il primo dito e usa un altro dito. Per «tocca e tieni premuto», lascia il primo dito un momento prima del secondo; altrimenti è un gesto a due dita. Se sia lo scorrimento sia il pizzico hanno un\'azione, avvicinare o allontanare le dita è un pizzico.</string>
+    <string name="gui_combo_hold_note">Tieni giù il primo dito e usa le altre dita. Per «tocca e tieni premuto», lascia il primo dito un momento prima del successivo; altrimenti è un gesto a due dita. Il pizzico usa altre due dita oltre a quella tenuta (tre in tutto).</string>
     <string name="gui_action_zoom">Ingrandisci lo schermo</string>
     <string name="gui_action_ctrl_scroll">Ctrl + rotellina (zoom nell\'app)</string>
     <string name="gui_gestures_reset_title">Ripristinare i gesti?</string>

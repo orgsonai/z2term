@@ -207,7 +207,7 @@
     <string name="gui_gestures_reset">기본값으로</string>
     <string name="gui_second_tap">다른 손가락으로 탭</string>
     <string name="gui_second_swipe">다른 손가락으로 스와이프</string>
-    <string name="gui_second_pinch">핀치 인 / 아웃</string>
+    <string name="gui_second_pinch">다른 두 손가락으로 핀치</string>
     <string name="gui_gestures_section_assigned">지정된 동작</string>
     <string name="gui_gestures_none_assigned">지정된 동작이 없습니다. 한 손가락으로 움직이면 포인터는 움직입니다.</string>
     <string name="gui_combo_add">조합 추가</string>
@@ -219,7 +219,7 @@
     <string name="gui_hold_double_tap">두 번 탭한 채로</string>
     <string name="gui_second_double_tap">다른 손가락으로 두 번 탭</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">첫 손가락을 떼지 않고 다른 손가락으로 조작합니다. 탭한 채로는 첫 손가락을 잠시 둔 뒤 두 번째를 놓습니다 (바로 놓으면 두 손가락 동작). 스와이프와 핀치 모두 동작이 있으면, 손가락을 가깝게·멀게 움직일 때 핀치가 됩니다.</string>
+    <string name="gui_combo_hold_note">첫 손가락을 떼지 않고 다른 손가락으로 조작합니다. 탭한 채로는 첫 손가락을 잠시 둔 뒤 다음 손가락을 놓습니다 (바로 놓으면 두 손가락 동작). 핀치는 누른 손가락 외에 두 손가락으로 합니다 (모두 세 손가락).</string>
     <string name="gui_action_zoom">화면 확대·축소</string>
     <string name="gui_action_ctrl_scroll">Ctrl+휠 (앱 안 확대·축소)</string>
     <string name="gui_gestures_reset_title">터치 조작을 기본값으로 되돌릴까요?</string>

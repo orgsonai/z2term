@@ -207,7 +207,7 @@
     <string name="gui_gestures_reset">Rétablir les valeurs par défaut</string>
     <string name="gui_second_tap">Toucher avec un autre doigt</string>
     <string name="gui_second_swipe">Balayer avec un autre doigt</string>
-    <string name="gui_second_pinch">Pincer / écarter</string>
+    <string name="gui_second_pinch">Pincer avec deux autres doigts</string>
     <string name="gui_gestures_section_assigned">Gestes attribués</string>
     <string name="gui_gestures_none_assigned">Rien n\'est attribué. Déplacer un doigt déplace toujours le pointeur.</string>
     <string name="gui_combo_add">Ajouter une combinaison</string>
@@ -219,7 +219,7 @@
     <string name="gui_hold_double_tap">Toucher deux fois et maintenir</string>
     <string name="gui_second_double_tap">Toucher deux fois avec un autre doigt</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Gardez le premier doigt posé et utilisez un autre doigt. Pour « toucher et maintenir », laissez le premier doigt un instant avant de poser le second ; sinon, c\'est un geste à deux doigts. Si le balayage et le pincement ont tous deux une action, rapprocher ou écarter les doigts est un pincement.</string>
+    <string name="gui_combo_hold_note">Gardez le premier doigt posé et utilisez d\'autres doigts. Pour « toucher et maintenir », laissez le premier doigt un instant avant de poser le suivant ; sinon, c\'est un geste à deux doigts. Le pincement se fait avec deux autres doigts en plus de celui maintenu (trois en tout).</string>
     <string name="gui_action_zoom">Zoomer l\'écran</string>
     <string name="gui_action_ctrl_scroll">Ctrl + molette (zoom dans l\'appli)</string>
     <string name="gui_gestures_reset_title">Réinitialiser les gestes ?</string>

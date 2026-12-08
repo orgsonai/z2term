@@ -207,7 +207,7 @@
     <string name="gui_gestures_reset">恢復預設</string>
     <string name="gui_second_tap">另一根手指輕點</string>
     <string name="gui_second_swipe">另一根手指滑動</string>
-    <string name="gui_second_pinch">捏合 / 張開</string>
+    <string name="gui_second_pinch">再用兩根手指捏合</string>
     <string name="gui_gestures_section_assigned">已指派的手勢</string>
     <string name="gui_gestures_none_assigned">尚未指派。單指移動仍會移動指標。</string>
     <string name="gui_combo_add">新增組合</string>
@@ -219,7 +219,7 @@
     <string name="gui_hold_double_tap">雙擊並按住</string>
     <string name="gui_second_double_tap">用另一根手指點兩下</string>
     <string name="gui_combo_label">%1$s ＋ %2$s</string>
-    <string name="gui_combo_hold_note">第一根手指不離開，用另一根手指操作。點按並按住時，先讓第一根手指停一會兒再放第二根（立刻放下會成為雙指操作）。滑動和捏合都有動作時，兩指靠近或分開算捏合。</string>
+    <string name="gui_combo_hold_note">第一根手指不離開，用其他手指操作。點按並按住時，先讓第一根手指停一會兒再放下一根（立刻放下會成為雙指操作）。捏合用按住的手指以外的兩根手指（共三根）。</string>
     <string name="gui_action_zoom">縮放畫面</string>
     <string name="gui_action_ctrl_scroll">Ctrl+滾輪 (應用程式內縮放)</string>
     <string name="gui_gestures_reset_title">恢復觸控操作的預設設定？</string>

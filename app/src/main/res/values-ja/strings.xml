@@ -210,7 +210,7 @@
     <string name="gui_gestures_reset">既定に戻す</string>
     <string name="gui_second_tap">もう一方の指で叩く</string>
     <string name="gui_second_swipe">もう一方の指でスワイプ</string>
-    <string name="gui_second_pinch">ピンチイン・アウト</string>
+    <string name="gui_second_pinch">もう 2 本の指でピンチイン・アウト</string>
     <string name="gui_gestures_section_assigned">割り当て中の操作</string>
     <string name="gui_gestures_none_assigned">割り当てた操作はありません。1 本指で動かすとポインターは動きます。</string>
     <string name="gui_combo_add">組み合わせを足す</string>
@@ -222,7 +222,7 @@
     <string name="gui_hold_double_tap">ダブルタップしたまま</string>
     <string name="gui_second_double_tap">もう一方の指で 2 回叩く</string>
     <string name="gui_combo_label">%1$s ＋ %2$s</string>
-    <string name="gui_combo_hold_note">1 本目の指を離さずに、もう一方の指で操作します。タップしたままは、1 本目を少し置いてから 2 本目を置きます（すぐ置くと 2 本指の操作になります）。スワイプとピンチの両方に動きがあるときは、2 本の指を近づける・離す向きに動かすとピンチになります。</string>
+    <string name="gui_combo_hold_note">1 本目の指を離さずに、ほかの指で操作します。タップしたままは、1 本目を少し置いてから次の指を置きます（すぐ置くと 2 本指の操作になります）。ピンチは押さえた指のほかに 2 本の指で行います（合計 3 本）。</string>
     <string name="gui_action_zoom">画面の拡大・縮小</string>
     <string name="gui_action_ctrl_scroll">Ctrl+ホイール (アプリ内の拡大・縮小)</string>
     <string name="gui_gestures_reset_title">タッチ操作を既定に戻しますか？</string>

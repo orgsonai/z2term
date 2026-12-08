@@ -207,7 +207,7 @@
     <string name="gui_gestures_reset">Restaurar padrões</string>
     <string name="gui_second_tap">Tocar com outro dedo</string>
     <string name="gui_second_swipe">Deslizar com outro dedo</string>
-    <string name="gui_second_pinch">Pinçar / afastar</string>
+    <string name="gui_second_pinch">Pinçar com outros dois dedos</string>
     <string name="gui_gestures_section_assigned">Gestos atribuídos</string>
     <string name="gui_gestures_none_assigned">Nada atribuído. Mover um dedo continua movendo o ponteiro.</string>
     <string name="gui_combo_add">Adicionar combinação</string>
@@ -219,7 +219,7 @@
     <string name="gui_hold_double_tap">Tocar duas vezes e manter</string>
     <string name="gui_second_double_tap">Tocar duas vezes com outro dedo</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Mantenha o primeiro dedo e use outro. Em «tocar e manter», deixe o primeiro dedo um instante antes do segundo; senão é um gesto de dois dedos. Se deslizar e pinçar têm ação, aproximar ou afastar os dedos é pinça.</string>
+    <string name="gui_combo_hold_note">Mantenha o primeiro dedo e use outros. Em «tocar e manter», deixe o primeiro dedo um instante antes do próximo; senão é um gesto de dois dedos. A pinça usa outros dois dedos além do que você mantém (três no total).</string>
     <string name="gui_action_zoom">Ampliar a tela</string>
     <string name="gui_action_ctrl_scroll">Ctrl + roda (zoom dentro do app)</string>
     <string name="gui_gestures_reset_title">Restaurar os gestos?</string>
