@@ -1179,12 +1179,6 @@ Escolha um nas guias à direita.</string>
     <string name="paste_preview_do">Colar</string>
     <string name="paste_preview_runs_each_line">Cada linha é executada ao colar</string>
     <string name="brightness_reset">Redefinir</string>
-    <string name="hint_ping">O ping não funciona aqui. Use nmap -sT ou curl em vez dele</string>
-    <string name="hint_low_port">As portas abaixo de 1024 não estão disponíveis. Tente 8022 ou parecida</string>
-    <string name="hint_sshd_path">Digite só sshd, não o caminho completo (roda o dropbear integrado)</string>
-    <string name="hint_storage">Para ver /sdcard, vá em Configurações > permitir o acesso a todos os arquivos</string>
-    <string name="settings_terminal_hints">Explicar os tropeços comuns</string>
-    <string name="settings_terminal_hints_desc">Quando aparece um erro conhecido, mostra uma linha embaixo com o próximo passo. A saída do terminal em si nunca é alterada.</string>
     <string name="ui_bridge_strict_settle">Perceber partes pequenas em movimento</string>
     <string name="ui_bridge_strict_settle_desc">Ao esperar a tela parar de se mexer, olha também as áreas pequenas, para que algumas peças sumindo ou uma janela pequena contem como movimento. Desative se uma tela com uma parte que nunca para (como uma animação de espera) faz a operação pela IA esperar até o limite toda vez. A IA também pode escolher em cada chamada.</string>
     <string name="ui_bridge_show_trail">Mostrar o rastro do dedo</string>

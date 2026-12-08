@@ -416,11 +416,6 @@ class AppSettings(private val context: Context) {
          */
         val noOsNoticeDismissed: Boolean = false,
         /**
-         * つまずきの言い換え (端末に既知のエラーが出たら 1 行だけ次の一手を出す)。
-         * 既定 ON。うっとうしいと感じたらすぐ切れるよう、設定に出しておく。
-         */
-        val terminalHintsEnabled: Boolean = true,
-        /**
          * 見ていないタブが合図 (BEL / OSC 9 / OSC 777) を出したら通知する (1.0.41)。既定 ON:
          * 合図は CLI が「呼んでいる」ときにだけ出すもので、誤報がほとんど無い。
          */
@@ -788,7 +783,6 @@ class AppSettings(private val context: Context) {
             introDone = p[KEY_INTRO_DONE] ?: false,
             loaded = true,
             noOsNoticeDismissed = p[KEY_NO_OS_NOTICE_DISMISSED] ?: false,
-            terminalHintsEnabled = p[KEY_TERMINAL_HINTS] ?: true,
             attentionSignal = p[KEY_ATTENTION_SIGNAL] ?: true,
             attentionSilence = p[KEY_ATTENTION_SILENCE] ?: false,
             attentionSilenceSec = (p[KEY_ATTENTION_SILENCE_SEC] ?: DEFAULT_ATTENTION_SILENCE_SEC)
@@ -945,10 +939,6 @@ class AppSettings(private val context: Context) {
     /** 端末の上の「OS 未導入」の案内を閉じたことを覚える。 */
     suspend fun setNoOsNoticeDismissed(dismissed: Boolean) {
         context.dataStore.edit { it[KEY_NO_OS_NOTICE_DISMISSED] = dismissed }
-    }
-
-    suspend fun setTerminalHintsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_TERMINAL_HINTS] = enabled }
     }
 
     suspend fun setAttentionSignal(enabled: Boolean) {
@@ -1477,7 +1467,6 @@ class AppSettings(private val context: Context) {
         private val KEY_SYSTEM_EVENT_CAPTURE = booleanPreferencesKey("system_event_capture_enabled")
         private val KEY_INTRO_DONE = booleanPreferencesKey("intro_done")
         private val KEY_NO_OS_NOTICE_DISMISSED = booleanPreferencesKey("no_os_notice_dismissed")
-        private val KEY_TERMINAL_HINTS = booleanPreferencesKey("terminal_hints")
         private val KEY_ATTENTION_SIGNAL = booleanPreferencesKey("attention_signal")
         private val KEY_ATTENTION_SILENCE = booleanPreferencesKey("attention_silence")
         private val KEY_ATTENTION_SILENCE_SEC = intPreferencesKey("attention_silence_sec")

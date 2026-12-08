@@ -547,14 +547,6 @@ fun SettingsSheet(
                     onChange = { session.setAmbiguousAsWide(it) }
                 )
 
-                // つまずきの言い換え (0.8.237)。既定 ON だが、お節介と感じたらすぐ切れる場所に置く。
-                ToggleField(
-                    title = stringResource(R.string.settings_terminal_hints),
-                    description = stringResource(R.string.settings_terminal_hints_desc),
-                    checked = settings.terminalHintsEnabled,
-                    onChange = { session.setTerminalHintsEnabled(it) }
-                )
-
                 // 見ていないタブが呼んでいるのを通知で知らせる (1.0.41)。
                 ToggleField(
                     title = stringResource(R.string.settings_attention_signal),

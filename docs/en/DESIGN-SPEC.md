@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-08 / Target version: 1.1.119 (versionCode 1157)
+Last updated: 2026-12-08 / Target version: 1.1.120 (versionCode 1158)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -1017,17 +1017,6 @@ An Android app UID cannot directly `open` `/dev/bus/usb/...`, while `UsbManager.
 - ⚠ Floor of 10%. The worst outcome is a screen too dark to find the way back, so Reset always sits in the bar (without an exit, nobody dares touch the slider). **Persisting makes that floor matter more than before**, since a too-dark value would come back on the next launch.
 
 **Background tab calls (`core/TabAttention`, 1.0.41)**: "looking" means the app is in front (`MainActivity` between onStart and onStop, ignoring recreation on rotation) and the tab is `SessionManager.activeId`. Signals come from `TerminalEmulator`'s `bellHandler` (a BEL in normal text; a BEL that ends an OSC does not count) and `notifyHandler` (OSC 9 ; body, OSC 777 ; notify ; title ; body; `9;4;…` is a progress report and is dropped). At most once every 10 s per tab. The silence check is `AttentionState` (`AttentionStateTest`): it arms once 256 bytes arrive while not looking and alerts once N s after the last output. Only one check is scheduled; if output continued, it waits again from the last output (never rescheduled per chunk). One notification per tab (number derived from the tab id); tapping it selects the tab via `EXTRA_SESSION`; it is cleared when the tab is looked at or closed.
-
-**Explaining common stumbles (`core/TerminalHints`, 0.8.237)**: the handbook FAQ has the answers, but **the person who is stuck does not read it at that moment**. When a known pattern appears in the output, one line with the next step is shown at the **bottom** of the terminal.
-
-- ⚠ **The terminal output itself is never rewritten.** This adds one line elsewhere; nothing enters the scrollback or the session log. Rewriting output would undermine the one thing a terminal must be trusted for.
-- The scan point is **the same single place as logging (⚪)** — inside `readJob`, "the only place everything shown in a tab passes through". PTY chunks arrive in 8KB pieces, so a line can split across them; the previous 256 characters are carried over before matching.
-- **Not scanned during alt screen.** Full-screen apps would trigger false positives with whatever text happens to be on their canvas.
-- **Exactly four patterns** (ping / ports under 1024 / calling `/usr/sbin/sshd` directly / `/sdcard` invisible). Only stumbles whose answer fits in one line and that people actually hit. False positives make this instantly annoying, and an annoying feature gets deleted outright.
-- **"Command not found" is never shown** (removed in 0.8.304). `command not found` is the most ordinary thing that happens in a terminal — it is not even a stumble — and the only advice possible was to list `apk add / apt install / pacman -S`, which is unreadable to someone who does not know which distro they are on. It was not a false positive; it was useless even when it hit.
-- **Sixty seconds of silence per hint.** Firing on every `command not found` would turn the app into a nag.
-- Settings › Display carries an **off switch** (default on), where someone who finds it intrusive can reach it immediately.
-- Matching is an Android-free pure function; `TerminalHintsTest` pins both what must match and **what must not** (normal `PING 8.8.8.8 …` output, or a line you wrote yourself such as `# ping is not available`).
 
 **Creating an SSH client key in the app (`channel/SshKeyGen`, 0.8.238)**: using a client key previously meant **pasting a private-key PEM into a text field**, which is close to impossible to produce on a phone. People stopped there before ever using SSH.
 

@@ -1187,12 +1187,6 @@
     <string name="paste_preview_do">Вставить</string>
     <string name="paste_preview_runs_each_line">Каждая строка сразу выполнится</string>
     <string name="brightness_reset">Сбросить</string>
-    <string name="hint_ping">ping здесь не работает. Используйте вместо него nmap -sT или curl</string>
-    <string name="hint_low_port">Порты ниже 1024 недоступны. Попробуйте 8022 или похожий</string>
-    <string name="hint_sshd_path">Вводите просто sshd, без полного пути (запускается встроенный dropbear)</string>
-    <string name="hint_storage">Чтобы видеть /sdcard, нужно в настройках разрешить доступ ко всем файлам</string>
-    <string name="settings_terminal_hints">Пояснять частые затруднения</string>
-    <string name="settings_terminal_hints_desc">Когда появляется известная ошибка, внизу показывается одна строка со следующим шагом. Сам вывод терминала не меняется.</string>
     <string name="ui_bridge_strict_settle">Замечать мелкие движущиеся части</string>
     <string name="ui_bridge_strict_settle_desc">При ожидании, пока экран перестанет меняться, смотреть и на мелкие области, чтобы исчезновение нескольких частей или маленький диалог считались движением. Выключите, если экран с вечно движущейся частью (например, фоновой анимацией) каждый раз заставляет управление ИИ ждать до предела. ИИ также может выбирать это для каждого вызова.</string>
     <string name="ui_bridge_show_trail">Показывать след пальца</string>

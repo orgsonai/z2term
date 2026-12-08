@@ -1258,12 +1258,6 @@ Pick one from the tabs on the right.</string>
     <string name="paste_preview_do">Paste</string>
     <string name="paste_preview_runs_each_line">Each line runs as it is pasted</string>
     <string name="brightness_reset">Reset</string>
-    <string name="hint_ping">ping cannot work here. Use nmap -sT or curl instead</string>
-    <string name="hint_low_port">Ports below 1024 are not available. Try 8022 or similar</string>
-    <string name="hint_sshd_path">Type just sshd, not the full path (the built-in dropbear runs)</string>
-    <string name="hint_storage">Seeing /sdcard needs Settings > allow access to all files</string>
-    <string name="settings_terminal_hints">Explain common stumbles</string>
-    <string name="settings_terminal_hints_desc">When a well-known error appears, show one line at the bottom with the next step. The terminal output itself is never altered.</string>
     <string name="ui_bridge_strict_settle">Catch small moving parts</string>
     <string name="ui_bridge_strict_settle_desc">When waiting for the screen to stop moving, also look at small areas, so that a few pieces disappearing or a small dialog count as moving. Turn this off if a screen with a part that never stops (such as an idle animation) makes AI operation wait up to the limit every time. The AI can also choose per call.</string>
     <string name="ui_bridge_show_trail">Show the finger trail</string>

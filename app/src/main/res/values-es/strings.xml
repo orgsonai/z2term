@@ -1181,12 +1181,6 @@ Elige uno en las pestañas de la derecha.</string>
     <string name="paste_preview_do">Pegar</string>
     <string name="paste_preview_runs_each_line">Cada línea se ejecuta al pegarla</string>
     <string name="brightness_reset">Restablecer</string>
-    <string name="hint_ping">ping no puede funcionar aquí. Usa nmap -sT o curl en su lugar</string>
-    <string name="hint_low_port">Los puertos por debajo de 1024 no están disponibles. Prueba con 8022 o similar</string>
-    <string name="hint_sshd_path">Escribe solo sshd, no la ruta completa (se ejecuta el dropbear integrado)</string>
-    <string name="hint_storage">Para ver /sdcard hace falta ir a Ajustes > permitir el acceso a todos los archivos</string>
-    <string name="settings_terminal_hints">Explicar los tropiezos habituales</string>
-    <string name="settings_terminal_hints_desc">Cuando aparece un error conocido, muestra abajo una línea con el siguiente paso. La salida de la terminal nunca se altera.</string>
     <string name="ui_bridge_strict_settle">Detectar movimientos pequeños</string>
     <string name="ui_bridge_strict_settle_desc">Al esperar a que la pantalla deje de moverse, mira también zonas pequeñas, de modo que unas pocas piezas que desaparecen o un diálogo pequeño cuentan como movimiento. Desactívalo si una pantalla con una parte que nunca se detiene (como una animación en reposo) hace esperar siempre hasta el límite. La IA también puede elegirlo en cada llamada.</string>
     <string name="ui_bridge_show_trail">Mostrar el recorrido del dedo</string>

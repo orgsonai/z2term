@@ -1161,12 +1161,6 @@ Pilih dari tab di kanan.</string>
     <string name="paste_preview_do">Tempel</string>
     <string name="paste_preview_runs_each_line">Setiap baris langsung dijalankan</string>
     <string name="brightness_reset">Atur ulang</string>
-    <string name="hint_ping">ping tidak bisa berfungsi di sini. Pakai nmap -sT atau curl</string>
-    <string name="hint_low_port">Port di bawah 1024 tidak tersedia. Coba 8022 atau sejenisnya</string>
-    <string name="hint_sshd_path">Ketik sshd saja, bukan path lengkap (dropbear bawaan yang berjalan)</string>
-    <string name="hint_storage">Melihat /sdcard memerlukan Setelan > izinkan akses ke semua file</string>
-    <string name="settings_terminal_hints">Jelaskan kendala umum</string>
-    <string name="settings_terminal_hints_desc">Saat galat yang umum muncul, tampilkan satu baris di bawah dengan langkah berikutnya. Keluaran terminal itu sendiri tidak pernah diubah.</string>
     <string name="ui_bridge_strict_settle">Tangkap bagian kecil yang bergerak</string>
     <string name="ui_bridge_strict_settle_desc">Saat menunggu layar berhenti bergerak, perhatikan juga area kecil, sehingga beberapa bagian yang menghilang atau dialog kecil dihitung sebagai gerakan. Matikan ini jika layar dengan bagian yang tidak pernah berhenti (seperti animasi diam) membuat operasi AI menunggu hingga batas setiap kali. AI juga bisa memilih per panggilan.</string>
     <string name="ui_bridge_show_trail">Tampilkan jejak jari</string>

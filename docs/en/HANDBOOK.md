@@ -309,12 +309,6 @@ sh ~/.z2term/macros/voice.sh ai         # the AI setting and how to turn it on (
 
 0.8.567 also fixes terminal history for TUIs that scroll text above a fixed input row. Text pushed off the screen top is retained and can be read with the existing swipe gesture. Rows already discarded before this fix are not recovered.
 
-### Hints for common stumbles
-
-When you hit one of the usual walls — `ping` not working, a port below 1024, `/sdcard` looking empty — **one line with the next step** appears at the bottom of the screen (it fades after a few seconds, or tap it to dismiss).
-The terminal output itself is **never modified**; this is just an extra line elsewhere.
-If you find it noisy, turn off Settings > Display > "Explain common stumbles".
-
 ### Notifications when a background tab calls (1.0.41)
 
 So that you notice when something running in a background tab, such as an AI command-line tool, is waiting for your reply. "Not looking" means the tab is not selected, or z2term is not in front. Tapping the notification opens the tab, and looking at the tab clears it.

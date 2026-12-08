@@ -1164,12 +1164,6 @@
     <string name="paste_preview_do">貼上</string>
     <string name="paste_preview_runs_each_line">每一行都會立即執行</string>
     <string name="brightness_reset">還原</string>
-    <string name="hint_ping">ping 從原理上就用不了。可以用 nmap -sT 或 curl 代替</string>
-    <string name="hint_low_port">小於 1024 的連接埠用不了。請改成 8022 之類的</string>
-    <string name="hint_sshd_path">sshd 請直接敲 sshd，不要寫絕對路徑（會執行內建的 dropbear）</string>
-    <string name="hint_storage">要看到 /sdcard，需要在 ⚙設定 裡“授予全部儲存權限”</string>
-    <string name="settings_terminal_hints">把常見的卡點換成人話</string>
-    <string name="settings_terminal_hints_desc">出現常見錯誤時，在畫面下方只顯示一行“下一步該怎麼辦”。終端機本身的輸出不會被改寫。</string>
     <string name="ui_bridge_strict_settle">小的變化也算「還在動」</string>
     <string name="ui_bridge_strict_settle_desc">等待畫面停止變化時，也查看小範圍的變化（幾個棋子消失、小對話框出現等也算「還在動」）。如果某個畫面有一部分一直在動（例如待機動畫），導致每次都等到上限，請關閉此項。AI 也可以在每次呼叫時自行選擇。</string>
     <string name="ui_bridge_show_trail">顯示操作軌跡</string>

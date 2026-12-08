@@ -1179,12 +1179,6 @@ Choisissez-en un dans les onglets à droite.</string>
     <string name="paste_preview_do">Coller</string>
     <string name="paste_preview_runs_each_line">Chaque ligne est exécutée au collage</string>
     <string name="brightness_reset">Réinitialiser</string>
-    <string name="hint_ping">ping ne fonctionne pas ici. Utilisez plutôt nmap -sT ou curl</string>
-    <string name="hint_low_port">Les ports sous 1024 ne sont pas disponibles. Essayez 8022 ou similaire</string>
-    <string name="hint_sshd_path">Tapez seulement sshd, pas le chemin complet (le dropbear intégré se lance)</string>
-    <string name="hint_storage">Pour voir /sdcard : Paramètres > autoriser l’accès à tous les fichiers</string>
-    <string name="settings_terminal_hints">Expliquer les écueils courants</string>
-    <string name="settings_terminal_hints_desc">Quand une erreur connue apparaît, affiche en bas une ligne avec l’étape suivante. La sortie du terminal elle-même n’est jamais modifiée.</string>
     <string name="ui_bridge_strict_settle">Repérer les petites parties qui bougent</string>
     <string name="ui_bridge_strict_settle_desc">En attendant que l’écran s’immobilise, regarde aussi les petites zones, pour que quelques éléments qui disparaissent ou une petite boîte de dialogue comptent comme mouvement. Désactivez si un écran avec une partie qui ne s’arrête jamais (comme une animation d’attente) fait attendre l’IA jusqu’à la limite à chaque fois. L’IA peut aussi choisir à chaque appel.</string>
     <string name="ui_bridge_show_trail">Afficher la trace du doigt</string>

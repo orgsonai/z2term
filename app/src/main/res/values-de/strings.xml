@@ -1170,12 +1170,6 @@ Wähle eines aus den Reitern rechts.</string>
     <string name="paste_preview_do">Einfügen</string>
     <string name="paste_preview_runs_each_line">Jede Zeile wird sofort ausgeführt</string>
     <string name="brightness_reset">Zurücksetzen</string>
-    <string name="hint_ping">ping funktioniert hier nicht. Nimm stattdessen nmap -sT oder curl</string>
-    <string name="hint_low_port">Ports unter 1024 sind nicht verfügbar. Versuche 8022 o. ä.</string>
-    <string name="hint_sshd_path">Tippe nur sshd, nicht den vollen Pfad (das eingebaute dropbear läuft)</string>
-    <string name="hint_storage">Um /sdcard zu sehen: Einstellungen > Zugriff auf alle Dateien erlauben</string>
-    <string name="settings_terminal_hints">Häufige Stolpersteine erklären</string>
-    <string name="settings_terminal_hints_desc">Erscheint ein bekannter Fehler, wird unten eine Zeile mit dem nächsten Schritt gezeigt. Die Terminalausgabe selbst wird nie verändert.</string>
     <string name="ui_bridge_strict_settle">Kleine bewegte Teile erkennen</string>
     <string name="ui_bridge_strict_settle_desc">Beim Warten darauf, dass der Bildschirm stillsteht, werden auch kleine Bereiche beachtet, sodass ein paar verschwindende Teile oder ein kleiner Dialog als Bewegung zählen. Schalte das aus, wenn ein Bildschirm mit einem nie stillstehenden Teil (etwa einer Leerlaufanimation) die KI-Bedienung jedes Mal bis zur Grenze warten lässt. Die KI kann das auch pro Aufruf wählen.</string>
     <string name="ui_bridge_show_trail">Fingerspur zeigen</string>

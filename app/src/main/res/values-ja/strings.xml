@@ -1237,12 +1237,6 @@
     <string name="paste_preview_do">貼る</string>
     <string name="paste_preview_runs_each_line">1 行ごとに実行されます</string>
     <string name="brightness_reset">戻す</string>
-    <string name="hint_ping">ping は仕組み上使えません。nmap -sT か curl で代わりになります</string>
-    <string name="hint_low_port">1024 より小さいポートは使えません。8022 などに変えてください</string>
-    <string name="hint_sshd_path">sshd は絶対パスではなく sshd とだけ打ってください（内蔵の dropbear が動きます）</string>
-    <string name="hint_storage">/sdcard を見るには ⚙設定「ストレージ全体を許可」が要ります</string>
-    <string name="settings_terminal_hints">つまずきの言い換え</string>
-    <string name="settings_terminal_hints_desc">よくあるエラーが出たとき、画面の下に「次の一手」を1行だけ出します。端末の出力は書き換えません。</string>
     <string name="ui_bridge_strict_settle">小さな動きも「動いている」とみる</string>
     <string name="ui_bridge_strict_settle_desc">画面の動きが止まるのを待つとき、小さな範囲の動きも見ます（数個の駒が消える・小さなダイアログなども「まだ動いている」とみます）。一部がずっと動いている画面（待機中のアニメーションなど）で毎回最大まで待たされるときは OFF にしてください。AI が呼び出しごとに選ぶこともできます。</string>
     <string name="ui_bridge_show_trail">操作の軌跡を表示</string>

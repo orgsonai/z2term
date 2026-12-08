@@ -1160,12 +1160,6 @@ Chọn một cái từ các thẻ bên phải.</string>
     <string name="paste_preview_do">Dán</string>
     <string name="paste_preview_runs_each_line">Mỗi dòng sẽ chạy ngay khi dán</string>
     <string name="brightness_reset">Đặt lại</string>
-    <string name="hint_ping">ping không hoạt động ở đây. Hãy dùng nmap -sT hoặc curl</string>
-    <string name="hint_low_port">Không dùng được cổng dưới 1024. Thử 8022 hoặc tương tự</string>
-    <string name="hint_sshd_path">Chỉ gõ sshd, không phải đường dẫn đầy đủ (dropbear tích hợp sẽ chạy)</string>
-    <string name="hint_storage">Để thấy /sdcard cần Cài đặt > cho phép truy cập mọi tệp</string>
-    <string name="settings_terminal_hints">Giải thích các vướng mắc thường gặp</string>
-    <string name="settings_terminal_hints_desc">Khi xuất hiện một lỗi quen thuộc, hiện một dòng ở dưới với bước tiếp theo. Bản thân kết quả terminal không bao giờ bị thay đổi.</string>
     <string name="ui_bridge_strict_settle">Bắt các phần chuyển động nhỏ</string>
     <string name="ui_bridge_strict_settle_desc">Khi chờ màn hình ngừng chuyển động, cũng xem các vùng nhỏ, để việc vài phần biến mất hoặc một hộp thoại nhỏ được tính là chuyển động. Tắt nếu màn hình có phần không bao giờ dừng (như hoạt ảnh nghỉ) khiến AI phải chờ đến giới hạn mỗi lần. AI cũng có thể chọn cho từng lần gọi.</string>
     <string name="ui_bridge_show_trail">Hiện vệt ngón tay</string>

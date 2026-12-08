@@ -1169,12 +1169,6 @@ Sağdaki sekmelerden birini seçin.</string>
     <string name="paste_preview_do">Yapıştır</string>
     <string name="paste_preview_runs_each_line">Her satır hemen çalıştırılır</string>
     <string name="brightness_reset">Sıfırla</string>
-    <string name="hint_ping">ping burada çalışamaz. Bunun yerine nmap -sT veya curl kullanın</string>
-    <string name="hint_low_port">1024’ün altındaki bağlantı noktaları kullanılamaz. 8022 veya benzerini deneyin</string>
-    <string name="hint_sshd_path">Tam yol değil, yalnızca sshd yazın (yerleşik dropbear çalışır)</string>
-    <string name="hint_storage">/sdcard’ı görmek için Ayarlar > tüm dosyalara erişime izin ver gerekir</string>
-    <string name="settings_terminal_hints">Sık takılınan yerleri açıkla</string>
-    <string name="settings_terminal_hints_desc">Bilinen bir hata göründüğünde altta sonraki adımı anlatan bir satır gösterir. Terminal çıktısının kendisi asla değiştirilmez.</string>
     <string name="ui_bridge_strict_settle">Küçük hareketli parçaları yakala</string>
     <string name="ui_bridge_strict_settle_desc">Ekranın hareketi durmasını beklerken küçük alanlara da bakar, böylece birkaç parçanın kaybolması veya küçük bir iletişim kutusu hareket sayılır. Hiç durmayan bir parçası olan bir ekran (boşta animasyon gibi) YZ işlemini her seferinde sınıra kadar bekletiyorsa bunu kapatın. YZ bunu her çağrıda da seçebilir.</string>
     <string name="ui_bridge_show_trail">Parmak izini göster</string>

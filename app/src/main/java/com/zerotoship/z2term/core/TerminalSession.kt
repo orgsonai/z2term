@@ -371,34 +371,6 @@ class TerminalSession(
         writeBytes(terminalPasteBytes(text, emulator.bracketedPasteMode, submit))
     }
 
-    /**
-     * つまずきの言い換え ([TerminalHints]) の通知。UI が 1 行バーとして出す。
-     * 出力そのものには手を触れないので、購読しなければ何も起きない。
-     */
-    private val _hintEvents = MutableSharedFlow<TerminalHints.Hint>(replay = 0, extraBufferCapacity = 2)
-    val hintEvents: SharedFlow<TerminalHints.Hint> = _hintEvents.asSharedFlow()
-
-    /** チャンクの境目で 1 行が割れても拾えるよう、直前の末尾を少しだけ持ち越す。 */
-    private var hintCarry = ""
-
-    /** 同じヒントを出した時刻 (連発を抑える。お節介にしないため)。 */
-    private val hintLastShown = HashMap<TerminalHints.Hint, Long>()
-
-    /**
-     * 出力チャンクから既知のつまずきを探し、当たれば [hintEvents] へ流す。
-     * 制御コードはそのままデコードして見る (エラーメッセージ自体は平文で連続して出る)。
-     */
-    private fun scanForHint(chunk: ByteArray) {
-        val text = hintCarry + String(chunk, Charsets.UTF_8)
-        hintCarry = text.takeLast(TerminalHints.CARRY_CHARS)
-        val hint = TerminalHints.detect(text) ?: return
-        val now = System.currentTimeMillis()
-        val prev = hintLastShown[hint]
-        if (prev != null && now - prev < TerminalHints.REPEAT_SUPPRESS_MS) return
-        hintLastShown[hint] = now
-        _hintEvents.tryEmit(hint)
-    }
-
     private val _toastEvents = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 4)
     val toastEvents = _toastEvents.asSharedFlow()
 
@@ -613,7 +585,6 @@ class TerminalSession(
     /** 初回ガイド (最初の 3 枚) を出し終えたことを覚える。 */
     fun setIntroDone(done: Boolean) { scope.launch { settings.setIntroDone(done) } }
     fun setNoOsNoticeDismissed(dismissed: Boolean) { scope.launch { settings.setNoOsNoticeDismissed(dismissed) } }
-    fun setTerminalHintsEnabled(enabled: Boolean) { scope.launch { settings.setTerminalHintsEnabled(enabled) } }
     fun setAttentionSignal(enabled: Boolean) { scope.launch { settings.setAttentionSignal(enabled) } }
     fun setAttentionSilence(enabled: Boolean) { scope.launch { settings.setAttentionSilence(enabled) } }
     fun setAttentionSilenceSec(seconds: Int) { scope.launch { settings.setAttentionSilenceSec(seconds) } }
@@ -1198,13 +1169,6 @@ class TerminalSession(
                             // ⚠ 1 人が詰まっても他へ流し続ける (相手の都合で PTY を止めない)。
                             if (attachSinks.isNotEmpty()) {
                                 attachSinks.forEach { sink -> runCatching { sink(chunk) } }
-                            }
-                            // つまずきの言い換え (0.8.237)。**出力は一切書き換えず**、
-                            // 既知のパターンに当たったことだけを UI へ知らせる。
-                            // alt screen (vim/less 等) の最中は見ない — 全画面アプリの描画に
-                            // たまたま含まれる文字列で誤爆するため。
-                            if (settingsFlow.value.terminalHintsEnabled && emulator.buffer.primaryActive) {
-                                scanForHint(chunk)
                             }
                             noteOutput(read)
                             emulator.buffer.scrollbackSize - before
