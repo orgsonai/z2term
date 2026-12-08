@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">图形界面缩放倍率 (下次启动图形界面时生效)</string>
     <string name="settings_gui_hold_delay">图形界面长按: 出现圆环前的等待</string>
     <string name="settings_gui_hold_ring">图形界面长按: 圆环转满一圈的时间 (松开即右键)</string>
+    <string name="settings_gui_pointer_speed">图形界面指针速度</string>
+    <string name="settings_gui_pointer_accel">图形界面指针加速</string>
+    <string name="settings_gui_pointer_accel_off">无</string>
+    <string name="settings_gui_pointer_accel_low">弱</string>
+    <string name="settings_gui_pointer_accel_mid">中</string>
+    <string name="settings_gui_pointer_accel_high">强</string>
     <string name="settings_clean_install">全新安装</string>
     <string name="settings_gui_audio">图形界面声音</string>
     <string name="settings_gui_audio_desc">开: 在本机播放图形应用的声音。首次开启时会向 Linux 一侧安装 PulseAudio (下载数 MB)。关: 不发声，也不安装额外的软件包。</string>

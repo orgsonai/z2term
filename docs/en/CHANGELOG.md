@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.115 (versionCode 1153)** More ways to work the GUI pointer. Rest one finger for a moment, then place a second: **swipe with the second finger to drag** (held until you lift the resting finger), or **tap twice with it to right-click**. Two fingers placed almost together still zoom as before. ⚙ Settings › GUI also gains "GUI pointer speed" and "GUI pointer acceleration" (the defaults behave as before).
+
 **1.1.114 (versionCode 1152)** In a GUI, resting your finger to decide where to move the pointer could pop up the right-click menu by itself. When the long-press ring closes, the right click is now sent **when you lift your finger**; moving after the ring has closed cancels it and keeps moving the pointer. The hold timing can now be changed in ⚙ Settings › GUI with "GUI long press: wait before the ring appears" and "GUI long press: ring fill time" (both default to 0.25 s, the same as before).
 
 **1.1.113 (versionCode 1151)** Long-pressing a GUI tab now shows which OS the GUI runs (for example "GUI (Alpine Linux)"). Since 1.1.111 a GUI can open in any OS, and the tab name alone did not tell them apart.

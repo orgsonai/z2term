@@ -134,6 +134,10 @@ class AppSettings(private val context: Context) {
         val guiHoldRingDelayMs: Int = DEFAULT_GUI_HOLD_RING_DELAY_MS,
         /** 同: 輪が出てから一周する (= 右クリックの準備ができる) までの時間 (ms)。 */
         val guiHoldRingMs: Int = DEFAULT_GUI_HOLD_RING_MS,
+        /** GUI ポインターの速さ (相対移動の倍率)。1.0 = 指の移動量そのまま。 */
+        val guiPointerSpeed: Float = DEFAULT_GUI_POINTER_SPEED,
+        /** GUI ポインターの加速 (0 = なし / 1 弱 / 2 中 / 3 強)。速く動かすほど遠くへ動く。 */
+        val guiPointerAccel: Int = DEFAULT_GUI_POINTER_ACCEL,
         /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
@@ -622,6 +626,16 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    suspend fun setGuiPointerSpeed(value: Float) {
+        context.dataStore.edit {
+            it[KEY_GUI_POINTER_SPEED] = value.coerceIn(MIN_GUI_POINTER_SPEED, MAX_GUI_POINTER_SPEED)
+        }
+    }
+
+    suspend fun setGuiPointerAccel(value: Int) {
+        context.dataStore.edit { it[KEY_GUI_POINTER_ACCEL] = value.coerceIn(0, MAX_GUI_POINTER_ACCEL) }
+    }
+
     val flow: Flow<Snapshot> = context.dataStore.data.map { p ->
         Snapshot(
             themeName = p[KEY_THEME_NAME] ?: DEFAULT_THEME,
@@ -660,6 +674,9 @@ class AppSettings(private val context: Context) {
                 .coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS),
             guiHoldRingMs = (p[KEY_GUI_HOLD_RING] ?: DEFAULT_GUI_HOLD_RING_MS)
                 .coerceIn(MIN_GUI_HOLD_RING_MS, MAX_GUI_HOLD_RING_MS),
+            guiPointerSpeed = (p[KEY_GUI_POINTER_SPEED] ?: DEFAULT_GUI_POINTER_SPEED)
+                .coerceIn(MIN_GUI_POINTER_SPEED, MAX_GUI_POINTER_SPEED),
+            guiPointerAccel = (p[KEY_GUI_POINTER_ACCEL] ?: DEFAULT_GUI_POINTER_ACCEL).coerceIn(0, MAX_GUI_POINTER_ACCEL),
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1253,6 +1270,13 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_GUI_HOLD_RING_MS = 250
         const val MIN_GUI_HOLD_RING_MS = 100
         const val MAX_GUI_HOLD_RING_MS = 1500
+        /** GUI ポインターの速さ。既定 1.0 = 1.1.114 までと同じ (指の移動量そのまま)。 */
+        const val DEFAULT_GUI_POINTER_SPEED = 1.0f
+        const val MIN_GUI_POINTER_SPEED = 0.5f
+        const val MAX_GUI_POINTER_SPEED = 3.0f
+        /** GUI ポインターの加速。既定 0 = なし (1.1.114 までと同じ)。 */
+        const val DEFAULT_GUI_POINTER_ACCEL = 0
+        const val MAX_GUI_POINTER_ACCEL = 3
         const val MIN_FONT_SIZE_SP = 4f
         const val MAX_FONT_SIZE_SP = 32f
         const val MIN_SCROLLBACK_LINES = 500
@@ -1292,6 +1316,8 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_MAGNIFICATION = floatPreferencesKey("gui_magnification")
         private val KEY_GUI_HOLD_RING_DELAY = intPreferencesKey("gui_hold_ring_delay_ms")
         private val KEY_GUI_HOLD_RING = intPreferencesKey("gui_hold_ring_ms")
+        private val KEY_GUI_POINTER_SPEED = floatPreferencesKey("gui_pointer_speed")
+        private val KEY_GUI_POINTER_ACCEL = intPreferencesKey("gui_pointer_accel")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")

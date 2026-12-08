@@ -1289,6 +1289,29 @@ fun SettingsSheet(
                         valueLabel = { "%.2fs".format(it / 1000f) },
                         onChange = { session.setGuiHoldRingMs(kotlin.math.round(it).toInt()) }
                     )
+                    // ポインターの速さ・加速 (1.1.115)。相対移動 (トラックパッド式) のときだけ効く。
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_pointer_speed),
+                        value = settings.guiPointerSpeed,
+                        range = AppSettings.MIN_GUI_POINTER_SPEED..AppSettings.MAX_GUI_POINTER_SPEED,
+                        steps = 9,  // 0.5〜3.0 を 0.25 刻み (11 段階・内部 9 ステップ)
+                        valueLabel = { "%.2f×".format(it) },
+                        onChange = { session.setGuiPointerSpeed(it) }
+                    )
+                    val accelLabels = listOf(
+                        stringResource(R.string.settings_gui_pointer_accel_off),
+                        stringResource(R.string.settings_gui_pointer_accel_low),
+                        stringResource(R.string.settings_gui_pointer_accel_mid),
+                        stringResource(R.string.settings_gui_pointer_accel_high),
+                    )
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_pointer_accel),
+                        value = settings.guiPointerAccel.toFloat(),
+                        range = 0f..AppSettings.MAX_GUI_POINTER_ACCEL.toFloat(),
+                        steps = AppSettings.MAX_GUI_POINTER_ACCEL - 1,
+                        valueLabel = { accelLabels[kotlin.math.round(it).toInt().coerceIn(0, accelLabels.lastIndex)] },
+                        onChange = { session.setGuiPointerAccel(kotlin.math.round(it).toInt()) }
+                    )
                 }
 
                 SliderField(

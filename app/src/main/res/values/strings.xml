@@ -202,6 +202,12 @@
     <string name="settings_gui_magnification">GUI magnification (applies from next GUI start)</string>
     <string name="settings_gui_hold_delay">GUI long press: wait before the ring appears</string>
     <string name="settings_gui_hold_ring">GUI long press: ring fill time (lift to right-click)</string>
+    <string name="settings_gui_pointer_speed">GUI pointer speed</string>
+    <string name="settings_gui_pointer_accel">GUI pointer acceleration</string>
+    <string name="settings_gui_pointer_accel_off">Off</string>
+    <string name="settings_gui_pointer_accel_low">Low</string>
+    <string name="settings_gui_pointer_accel_mid">Medium</string>
+    <string name="settings_gui_pointer_accel_high">High</string>
     <string name="settings_clean_install">Clean install</string>
     <string name="settings_gui_audio">GUI audio</string>
     <string name="settings_gui_audio_desc">ON: play sound from GUI apps on this device. PulseAudio is installed into the Linux side on first use (downloads a few MB). OFF: no audio, no extra packages.</string>

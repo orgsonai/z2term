@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">Ingrandimento della GUI (si applica dal prossimo avvio della GUI)</string>
     <string name="settings_gui_hold_delay">Pressione prolungata GUI: attesa prima dell\'anello</string>
     <string name="settings_gui_hold_ring">Pressione prolungata GUI: durata dell\'anello (rilascia = clic destro)</string>
+    <string name="settings_gui_pointer_speed">Velocità del puntatore GUI</string>
+    <string name="settings_gui_pointer_accel">Accelerazione del puntatore GUI</string>
+    <string name="settings_gui_pointer_accel_off">No</string>
+    <string name="settings_gui_pointer_accel_low">Bassa</string>
+    <string name="settings_gui_pointer_accel_mid">Media</string>
+    <string name="settings_gui_pointer_accel_high">Alta</string>
     <string name="settings_clean_install">Installazione pulita</string>
     <string name="settings_gui_audio">Audio della GUI</string>
     <string name="settings_gui_audio_desc">ATTIVO: riproduce su questo dispositivo il suono delle app GUI. PulseAudio viene installato sul lato Linux al primo utilizzo (scarica qualche MB). DISATTIVO: niente audio, nessun pacchetto aggiuntivo.</string>

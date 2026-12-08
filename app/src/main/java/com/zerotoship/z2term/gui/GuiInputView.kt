@@ -32,6 +32,10 @@ import com.zerotoship.z2term.settings.AppSettings
  *  - ダブルタップ＋移動 : 左押下を保持したまま移動（ウィンドウ移動・選択。離すと解放）
  *                        **時間制限は無い** — 押したまま狙いを定めてから動かしてよい
  *  - ダブルタップして離す: 左クリック（1 回目のタップと合わせてダブルクリック）
+ *  - 片指で押さえて    : もう一方の指で**スワイプ = 左ドラッグ**（押さえた指を離すまで押下を保持。
+ *    もう一方の指で操作  2 本目は離して置き直してもよい）、**2 回叩く = 右クリック**（1.1.115）。
+ *                        押さえる指を [holdRingDelayMs] 以上置いてから 2 本目を置いたときだけ。
+ *                        すぐ 2 本置けば下のピンチ / パン
  *  - ピンチ            : ズーム（[GuiViewport] を更新、[GuiScreen] と共有）
  *  - 2 本指移動        : パン（等倍でもホイール入力にはしない）
  *  - 3 本指縦移動      : ホイールスクロール
@@ -135,6 +139,40 @@ class GuiInputView(context: Context) : View(context) {
     /** 輪が一周する (= 右クリックの準備ができる) までの時間 (ms)。⚙設定 `guiHoldRingMs`。 */
     var holdRingMs: Long = AppSettings.DEFAULT_GUI_HOLD_RING_MS.toLong()
 
+    // --- ポインターの速さ・加速 (1.1.115) ---
+    // 相対移動 ([moveCursorBy]) だけに掛ける。絶対モードは「触れた所へ動く」なので掛けない。
+    /** 指の移動量に掛ける倍率。⚙設定 `guiPointerSpeed`。 */
+    var pointerSpeed: Float = AppSettings.DEFAULT_GUI_POINTER_SPEED
+
+    /** 加速の強さ (0 = なし〜3)。⚙設定 `guiPointerAccel`。 */
+    var pointerAccel: Int = AppSettings.DEFAULT_GUI_POINTER_ACCEL
+
+    /** 速さを測るための直前の移動の時刻。指を置くたびに置いた時刻へ戻す。 */
+    private var lastMoveTime = 0L
+
+    // --- 片指で押さえて、もう一方の指で操作 (1.1.115・利用者の要望) ---
+    // ノートパソコンのタッチパッドと同じく「押さえた指 = ボタン」。
+    //  - 2 本目がスワイプ → 左ドラッグ。**押さえた指を離すまで左ボタンを保持**するので、
+    //    2 本目は離して置き直し、続きから動かせる（長い距離を運べる）
+    //  - 2 本目を動かさず 2 回叩く → 右クリック
+    //    ⚠ 1 回では右クリックにしない（利用者の指定）。ドラッグで選んだ後に 2 本目が
+    //    軽く触れただけで、選択がメニューに変わってしまうのを避けるため
+    // ⛔ **ピンチとの見分けは「押さえる指が先に置かれていたか」** — 1 本目を [holdRingDelayMs] 以上
+    //    動かさずに置いてから 2 本目が来たときだけ。ほぼ同時に 2 本置けば従来どおりズーム / パン。
+    private var anchorMode = false
+    private var anchorId = -1
+    private var swipeId = -1
+    private var swipeDownX = 0f
+    private var swipeDownY = 0f
+    private var swipeLastX = 0f
+    private var swipeLastY = 0f
+    private var swipeDownTime = 0L
+    private var swipeMoved = false
+    private var anchorTapPending = false
+    private var anchorTapUpTime = 0L
+    private var anchorTapX = 0f
+    private var anchorTapY = 0f
+
     // --- 2 本指ジェスチャ（ピンチ=ズーム / ドラッグ=パン）---
     private var twoFinger = false        // 2 本指中フラグ (1 本に戻った後のクリック抑止)
     private var twoFingerActive = false  // span/centroid 追跡中
@@ -165,6 +203,7 @@ class GuiInputView(context: Context) : View(context) {
         cancelPendingClick()
         cancelHoldClick()
         holdFired = false
+        endAnchor()
         releaseDrag()
         super.onDetachedFromWindow()
     }
@@ -204,12 +243,32 @@ class GuiInputView(context: Context) : View(context) {
         return cursor?.fitTo(c.width, c.height)
     }
 
-    /** 指の移動量 (画面 px) ぶん仮想カーソルを動かし、現在位置へ送る（ドラッグ中は左押下のまま）。 */
-    private fun moveCursorBy(dxScreen: Float, dyScreen: Float) {
+    /**
+     * 指の移動量 (画面 px) ぶん仮想カーソルを動かし、現在位置へ送る（ドラッグ中は左押下のまま）。
+     * [eventTime] は速さ (加速) を測るためのイベント時刻。
+     */
+    private fun moveCursorBy(dxScreen: Float, dyScreen: Float, eventTime: Long) {
         val c = desktopClient ?: return
         val eff = effScale() ?: return
-        val pos = cursor?.moveBy(dxScreen / eff, dyScreen / eff, c.width, c.height) ?: return
+        val g = pointerGain(dxScreen, dyScreen, eventTime)
+        val pos = cursor?.moveBy(dxScreen * g / eff, dyScreen * g / eff, c.width, c.height) ?: return
         c.sendPointerEvent(if (dragHeld) RemoteDesktopClient.BUTTON_LEFT else 0, pos.x.toInt(), pos.y.toInt())
+    }
+
+    /**
+     * 相対移動に掛ける倍率 = 速さ × 加速。加速は指の速さ (dp/ms) が 0.2 を超えたぶんだけ効かせる
+     * — ゆっくり狙うときは等倍のまま、速く払うと遠くまで届く。
+     * 例 (加速 2 = 中): 0.2 dp/ms 以下 → 1 倍、1.2 dp/ms → 2 倍、3.2 dp/ms 以上 → 4 倍。
+     */
+    private fun pointerGain(dx: Float, dy: Float, eventTime: Long): Float {
+        val dt = (eventTime - lastMoveTime).coerceIn(4L, 100L)
+        lastMoveTime = eventTime
+        var g = pointerSpeed
+        if (pointerAccel > 0) {
+            val v = kotlin.math.hypot(dx, dy) / resources.displayMetrics.density / dt
+            g *= 1f + pointerAccel * 0.5f * (v - 0.2f).coerceIn(0f, 3f)
+        }
+        return g
     }
 
     /** 画面上で触れている位置へ仮想カーソルを直接移動する（絶対座標モード）。 */
@@ -320,6 +379,16 @@ class GuiInputView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
 
+        // 片指で押さえて、もう一方の指で操作 (1.1.115)。始まったら全部の指が離れるまでここで扱う。
+        if (anchorMode) {
+            handleAnchor(event)
+            return true
+        }
+        if (action == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2 && canStartAnchor(event)) {
+            startAnchor(event)
+            return true
+        }
+
         // 2 本指: ピンチ=ズーム / ドラッグ=パン
         // 3 本指: アプリ内スクロール (縦移動をホイールへ。ズーム/パンはしない)
         if (event.pointerCount >= 2) {
@@ -360,6 +429,8 @@ class GuiInputView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 lastTouchX = event.x
                 lastTouchY = event.y
+                lastMoveTime = event.eventTime
+                anchorId = event.getPointerId(0)
                 downX = event.x
                 downY = event.y
                 movedFar = false
@@ -404,7 +475,7 @@ class GuiInputView(context: Context) : View(context) {
                             if (!forceRelativeTouch && cursor?.snapshot()?.mode == GuiCursor.Mode.ABSOLUTE) {
                                 moveCursorTo(event.x, event.y)
                             } else {
-                                moveCursorBy(event.x - lastTouchX, event.y - lastTouchY)
+                                moveCursorBy(event.x - lastTouchX, event.y - lastTouchY, event.eventTime)
                             }
                         }
                         lastTouchX = event.x
@@ -424,7 +495,7 @@ class GuiInputView(context: Context) : View(context) {
                 if (!forceRelativeTouch && cursor?.snapshot()?.mode == GuiCursor.Mode.ABSOLUTE) {
                     moveCursorTo(event.x, event.y)
                 } else if (dx != 0f || dy != 0f) {
-                    moveCursorBy(dx, dy)
+                    moveCursorBy(dx, dy, event.eventTime)
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -462,6 +533,117 @@ class GuiInputView(context: Context) : View(context) {
             }
         }
         return true
+    }
+
+    /**
+     * 2 本目の指が来たとき、「片指で押さえて操作」に入るか。
+     * 1 本目が [holdRingDelayMs] 以上置かれていて、動いておらず、ほかの操作の途中でないときだけ。
+     */
+    private fun canStartAnchor(event: MotionEvent): Boolean =
+        !twoFinger && !dragHeld && !dtHolding && !movedFar &&
+            event.getPointerId(0) == anchorId &&
+            event.eventTime - event.downTime >= holdRingDelayMs
+
+    private fun startAnchor(event: MotionEvent) {
+        cancelHoldClick()       // 押さえる指の長押し右クリックは捨てる (輪も消す)
+        holdFired = false
+        cancelPendingClick()
+        anchorMode = true
+        anchorTapPending = false
+        beginSwipe(event)
+    }
+
+    /** 2 本目の指 (今回の ACTION_POINTER_DOWN の指) を覚える。 */
+    private fun beginSwipe(event: MotionEvent) {
+        val i = event.actionIndex
+        swipeId = event.getPointerId(i)
+        swipeDownX = event.getX(i)
+        swipeDownY = event.getY(i)
+        swipeLastX = swipeDownX
+        swipeLastY = swipeDownY
+        swipeDownTime = event.eventTime
+        swipeMoved = false
+        lastMoveTime = event.eventTime
+    }
+
+    /** 片指押さえの操作を終える。保持していた左ボタンも放す。 */
+    private fun endAnchor() {
+        if (!anchorMode) return
+        anchorMode = false
+        swipeId = -1
+        anchorTapPending = false
+        releaseDrag()
+    }
+
+    private fun handleAnchor(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 3) {
+                    // 3 本目 = 別の操作のつもり。ドラッグを放し、全部離すまで何もしない。
+                    endAnchor()
+                    twoFinger = true
+                    return
+                }
+                beginSwipe(event)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val i = event.findPointerIndex(swipeId)
+                if (i < 0) return           // 押さえている指だけが動いた: 何もしない
+                val x = event.getX(i)
+                val y = event.getY(i)
+                if (!swipeMoved && kotlin.math.hypot(x - swipeDownX, y - swipeDownY) > touchSlop) {
+                    swipeMoved = true
+                    anchorTapPending = false
+                    if (!dragHeld) {
+                        val pos = ensureCursor() ?: return
+                        dragHeld = true
+                        cursor?.setPressed(true)
+                        desktopClient?.sendPointerEvent(RemoteDesktopClient.BUTTON_LEFT, pos.x.toInt(), pos.y.toInt())
+                    }
+                }
+                if (swipeMoved) {
+                    // 押さえる指は無視し、2 本目の動きだけでカーソルを運ぶ (絶対モードでも相対)。
+                    moveCursorBy(x - swipeLastX, y - swipeLastY, event.eventTime)
+                    swipeLastX = x
+                    swipeLastY = y
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val id = event.getPointerId(event.actionIndex)
+                if (id == anchorId) {
+                    // 押さえていた指を離した = ボタンを放した。残りの指は全部離れるまで何もしない。
+                    endAnchor()
+                    twoFinger = true
+                    return
+                }
+                if (id != swipeId) return
+                swipeId = -1
+                if (swipeMoved || dragHeld) return
+                // 置いたまましばらく止めてから離したものは「叩いた」に数えない。
+                if (event.eventTime - swipeDownTime > ViewConfiguration.getLongPressTimeout()) {
+                    anchorTapPending = false
+                    return
+                }
+                // 2 本目を動かさずに離した = 叩いた。2 回目なら右クリック。
+                val second = anchorTapPending &&
+                    event.eventTime - anchorTapUpTime <= doubleTapMs &&
+                    kotlin.math.hypot(swipeDownX - anchorTapX, swipeDownY - anchorTapY) <= doubleTapSlop
+                if (second) {
+                    anchorTapPending = false
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
+                } else {
+                    anchorTapPending = true
+                    anchorTapUpTime = event.eventTime
+                    anchorTapX = swipeDownX
+                    anchorTapY = swipeDownY
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                endAnchor()
+                twoFinger = false
+            }
+        }
     }
 
     /** 2 本指の移動 1 フレーム分を処理: ピンチでズーム、並進でパン。ホイールは3本指だけ。 */

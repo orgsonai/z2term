@@ -191,6 +191,12 @@
     <string name="settings_gui_magnification">GUI büyütmesi (sonraki GUI başlangıcından itibaren)</string>
     <string name="settings_gui_hold_delay">GUI uzun basma: halka görünene kadar bekleme</string>
     <string name="settings_gui_hold_ring">GUI uzun basma: halkanın dolma süresi (bırakınca sağ tık)</string>
+    <string name="settings_gui_pointer_speed">GUI işaretçi hızı</string>
+    <string name="settings_gui_pointer_accel">GUI işaretçi ivmesi</string>
+    <string name="settings_gui_pointer_accel_off">Yok</string>
+    <string name="settings_gui_pointer_accel_low">Düşük</string>
+    <string name="settings_gui_pointer_accel_mid">Orta</string>
+    <string name="settings_gui_pointer_accel_high">Yüksek</string>
     <string name="settings_clean_install">Temiz kurulum</string>
     <string name="settings_gui_audio">GUI sesi</string>
     <string name="settings_gui_audio_desc">AÇIK: GUI uygulamalarının sesini bu cihazda çalar. PulseAudio ilk kullanımda Linux tarafına kurulur (birkaç MB indirir). KAPALI: ses yok, ek paket yok.</string>

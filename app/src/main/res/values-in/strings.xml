@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">Perbesaran GUI (berlaku mulai GUI berikutnya dijalankan)</string>
     <string name="settings_gui_hold_delay">Tekan lama GUI: jeda sebelum cincin muncul</string>
     <string name="settings_gui_hold_ring">Tekan lama GUI: durasi cincin (lepas = klik kanan)</string>
+    <string name="settings_gui_pointer_speed">Kecepatan penunjuk GUI</string>
+    <string name="settings_gui_pointer_accel">Akselerasi penunjuk GUI</string>
+    <string name="settings_gui_pointer_accel_off">Mati</string>
+    <string name="settings_gui_pointer_accel_low">Lemah</string>
+    <string name="settings_gui_pointer_accel_mid">Sedang</string>
+    <string name="settings_gui_pointer_accel_high">Kuat</string>
     <string name="settings_clean_install">Pemasangan bersih</string>
     <string name="settings_gui_audio">Audio GUI</string>
     <string name="settings_gui_audio_desc">AKTIF: memutar suara aplikasi GUI di perangkat ini. PulseAudio dipasang di sisi Linux saat pertama dipakai (mengunduh beberapa MB). NONAKTIF: tanpa audio, tanpa paket tambahan.</string>

@@ -191,6 +191,12 @@
     <string name="settings_gui_magnification">Phóng đại GUI (áp dụng từ lần khởi động GUI tiếp theo)</string>
     <string name="settings_gui_hold_delay">Nhấn giữ GUI: chờ trước khi vòng xuất hiện</string>
     <string name="settings_gui_hold_ring">Nhấn giữ GUI: thời gian vòng chạy hết (thả ra = chuột phải)</string>
+    <string name="settings_gui_pointer_speed">Tốc độ con trỏ GUI</string>
+    <string name="settings_gui_pointer_accel">Gia tốc con trỏ GUI</string>
+    <string name="settings_gui_pointer_accel_off">Tắt</string>
+    <string name="settings_gui_pointer_accel_low">Yếu</string>
+    <string name="settings_gui_pointer_accel_mid">Vừa</string>
+    <string name="settings_gui_pointer_accel_high">Mạnh</string>
     <string name="settings_clean_install">Cài đặt sạch</string>
     <string name="settings_gui_audio">Âm thanh GUI</string>
     <string name="settings_gui_audio_desc">BẬT: phát âm thanh từ ứng dụng GUI trên thiết bị này. PulseAudio được cài vào phía Linux khi dùng lần đầu (tải vài MB). TẮT: không có âm thanh, không thêm gói.</string>

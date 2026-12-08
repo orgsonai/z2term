@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">Ampliación del entorno gráfico (se aplica al iniciarlo la próxima vez)</string>
     <string name="settings_gui_hold_delay">Pulsación larga en GUI: espera hasta que aparece el anillo</string>
     <string name="settings_gui_hold_ring">Pulsación larga en GUI: tiempo del anillo (al soltar, clic derecho)</string>
+    <string name="settings_gui_pointer_speed">Velocidad del puntero en GUI</string>
+    <string name="settings_gui_pointer_accel">Aceleración del puntero en GUI</string>
+    <string name="settings_gui_pointer_accel_off">No</string>
+    <string name="settings_gui_pointer_accel_low">Baja</string>
+    <string name="settings_gui_pointer_accel_mid">Media</string>
+    <string name="settings_gui_pointer_accel_high">Alta</string>
     <string name="settings_clean_install">Instalación limpia</string>
     <string name="settings_gui_audio">Audio del entorno gráfico</string>
     <string name="settings_gui_audio_desc">Activado: reproduce en este dispositivo el sonido de las aplicaciones gráficas. La primera vez se instala PulseAudio en el lado Linux (descarga unos pocos MB). Desactivado: sin audio y sin paquetes adicionales.</string>

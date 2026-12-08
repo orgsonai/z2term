@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">Agrandissement de la GUI (à partir du prochain démarrage de la GUI)</string>
     <string name="settings_gui_hold_delay">Appui long GUI : délai avant l\'anneau</string>
     <string name="settings_gui_hold_ring">Appui long GUI : durée de l\'anneau (relâcher = clic droit)</string>
+    <string name="settings_gui_pointer_speed">Vitesse du pointeur GUI</string>
+    <string name="settings_gui_pointer_accel">Accélération du pointeur GUI</string>
+    <string name="settings_gui_pointer_accel_off">Non</string>
+    <string name="settings_gui_pointer_accel_low">Faible</string>
+    <string name="settings_gui_pointer_accel_mid">Moyenne</string>
+    <string name="settings_gui_pointer_accel_high">Forte</string>
     <string name="settings_clean_install">Réinstallation propre</string>
     <string name="settings_gui_audio">Son de la GUI</string>
     <string name="settings_gui_audio_desc">ON : joue sur cet appareil le son des applis GUI. PulseAudio est installé côté Linux à la première utilisation (télécharge quelques Mo). OFF : pas de son, pas de paquets en plus.</string>

@@ -178,6 +178,8 @@ fun GuiScreen(
                         it.onCtrlConsumed = onCtrlConsumed
                         it.holdRingDelayMs = holdRingDelayMs
                         it.holdRingMs = holdRingMs
+                        it.pointerSpeed = settings.guiPointerSpeed
+                        it.pointerAccel = settings.guiPointerAccel
                     }
                 },
                 update = {
@@ -189,6 +191,8 @@ fun GuiScreen(
                     it.onCtrlConsumed = onCtrlConsumed
                     it.holdRingDelayMs = holdRingDelayMs
                     it.holdRingMs = holdRingMs
+                    it.pointerSpeed = settings.guiPointerSpeed
+                    it.pointerAccel = settings.guiPointerAccel
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),

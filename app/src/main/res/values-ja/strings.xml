@@ -195,6 +195,12 @@
     <string name="settings_gui_magnification">GUI 表示倍率 (次回 GUI 起動から反映)</string>
     <string name="settings_gui_hold_delay">GUI 長押し: 輪が出るまで</string>
     <string name="settings_gui_hold_ring">GUI 長押し: 輪が一周するまで (離すと右クリック)</string>
+    <string name="settings_gui_pointer_speed">GUI ポインターの速さ</string>
+    <string name="settings_gui_pointer_accel">GUI ポインターの加速 (速く動かすほど遠くへ)</string>
+    <string name="settings_gui_pointer_accel_off">なし</string>
+    <string name="settings_gui_pointer_accel_low">弱</string>
+    <string name="settings_gui_pointer_accel_mid">中</string>
+    <string name="settings_gui_pointer_accel_high">強</string>
     <string name="settings_clean_install">クリーンインストール</string>
     <string name="settings_gui_audio">GUI 音声</string>
     <string name="settings_gui_audio_desc">ON: GUI アプリの音をこの端末で鳴らします。初回 ON 時に Linux 側へ PulseAudio を導入します (数 MB 取得)。OFF: 音は鳴らさず追加パッケージも入れません。</string>

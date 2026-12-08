@@ -192,6 +192,12 @@
     <string name="settings_gui_magnification">GUI-Vergrößerung (gilt ab dem nächsten GUI-Start)</string>
     <string name="settings_gui_hold_delay">GUI langes Drücken: Wartezeit bis zum Ring</string>
     <string name="settings_gui_hold_ring">GUI langes Drücken: Dauer des Rings (Loslassen = Rechtsklick)</string>
+    <string name="settings_gui_pointer_speed">GUI-Zeigergeschwindigkeit</string>
+    <string name="settings_gui_pointer_accel">GUI-Zeigerbeschleunigung</string>
+    <string name="settings_gui_pointer_accel_off">Aus</string>
+    <string name="settings_gui_pointer_accel_low">Schwach</string>
+    <string name="settings_gui_pointer_accel_mid">Mittel</string>
+    <string name="settings_gui_pointer_accel_high">Stark</string>
     <string name="settings_clean_install">Neuinstallation</string>
     <string name="settings_gui_audio">GUI-Ton</string>
     <string name="settings_gui_audio_desc">AN: Ton von GUI-Apps auf diesem Gerät abspielen. PulseAudio wird beim ersten Mal auf der Linux-Seite installiert (lädt einige MB). AUS: kein Ton, keine zusätzlichen Pakete.</string>
