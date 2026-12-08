@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.130 (versionCode 1168)** Pressing the "↑ N lines" label shown at the top right while scrolled back no longer jumps to the top of the history (added in 1.1.118); the label is display-only again. The jump sometimes stopped around 1000 lines and misbehaved in other ways. Drag the scrollbar thumb to the top instead.
+
 **1.1.129 (versionCode 1167)** New GUI touch defaults: move two fingers = scroll, move three fingers = nothing, two fingers right = `Alt+Left` (back), two fingers left = `Alt+Right` (forward), tap and hold + move two more fingers = zoom and pan. "GUI tap and hold: wait before the next finger" now defaults to 0.05 s and "GUI long press: wait before the ring appears" to 0.4 s. Settings you changed yourself are kept.
 
 **1.1.128 (versionCode 1166)** GUI "tap and hold" and "double-tap and hold" gain tap and move with two more fingers and with three more fingers (nothing by default). Moves can zoom and pan or scroll. For example, assign "zoom and pan" to "tap and hold + move two more fingers" to zoom and pan the screen with two fingers while holding one.
