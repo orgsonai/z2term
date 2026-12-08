@@ -21,6 +21,10 @@ import com.zerotoship.z2term.settings.AppSettings
  * [GuiScreen] の Compose Canvas の上に透明で重ね、タッチとキーを
  * [RemoteDesktopClient.sendPointerEvent] / [RemoteDesktopClient.sendKeyEvent] へ変換して送る。
  *
+ * ⭐ **下に書くのは既定の動き。** 1 本指でポインタを動かす以外のジェスチャーは、⚙設定 › GUI の
+ * タッチ操作で動きを変えられる（1.1.116・[GuiGestures]。ローカル GUI・VNC・RDP・仮想マシンで共通）。
+ * 判定（どのジェスチャーか）はここで固定し、成立したら [gestures] を引いて [perform] で実行する。
+ *
  * ポインタ（トラックパッド式の「相対移動」。仮想カーソルを保持し触った位置へは飛ばない）:
  *  - 1 本指移動        : カーソルを相対移動（リモート側 X カーソルが動く）
  *  - 単タップ          : 現在位置で左クリック（タッチ位置へは飛ばない）
@@ -139,6 +143,25 @@ class GuiInputView(context: Context) : View(context) {
     /** 輪が一周する (= 右クリックの準備ができる) までの時間 (ms)。⚙設定 `guiHoldRingMs`。 */
     var holdRingMs: Long = AppSettings.DEFAULT_GUI_HOLD_RING_MS.toLong()
 
+    /** ジェスチャーごとの動き (⚙設定 `guiGestures`)。[GuiScreen] が渡す。 */
+    var gestures: GuiGestures = GuiGestures()
+
+    /** ドラッグで押しているボタン (左・右・中ドラッグ)。[dragHeld] の間だけ意味がある。 */
+    private var dragButton = RemoteDesktopClient.BUTTON_LEFT
+
+    /**
+     * このタッチの残りの移動の扱い (ダブルタップして動かす = スクロール / 何もしない のとき)。
+     * null = ふつう (ポインタ移動 / ドラッグ)。指を置くたびに null へ戻す。
+     */
+    private var touchMove: GuiGestureAction.Type? = null
+
+    // --- 2 本指 / 3 本指タップ (1.1.116) ---
+    // 全部の指が離れたときに「どの指も touch slop 内」「最初の指から長押し未満」なら叩いたとみなす。
+    private var multiTapCandidate = false
+    private var multiMoved = false
+    private var multiMaxPointers = 0
+    private val multiDown = HashMap<Int, Pair<Float, Float>>()
+
     // --- ポインターの速さ・加速 (1.1.115) ---
     // 相対移動 ([moveCursorBy]) だけに掛ける。絶対モードは「触れた所へ動く」なので掛けない。
     /** 指の移動量に掛ける倍率。⚙設定 `guiPointerSpeed`。 */
@@ -252,7 +275,7 @@ class GuiInputView(context: Context) : View(context) {
         val eff = effScale() ?: return
         val g = pointerGain(dxScreen, dyScreen, eventTime)
         val pos = cursor?.moveBy(dxScreen * g / eff, dyScreen * g / eff, c.width, c.height) ?: return
-        c.sendPointerEvent(if (dragHeld) RemoteDesktopClient.BUTTON_LEFT else 0, pos.x.toInt(), pos.y.toInt())
+        c.sendPointerEvent(if (dragHeld) dragButton else 0, pos.x.toInt(), pos.y.toInt())
     }
 
     /**
@@ -276,7 +299,7 @@ class GuiInputView(context: Context) : View(context) {
         val c = desktopClient ?: return
         val (fx, fy) = toFb(xScreen, yScreen) ?: return
         val pos = cursor?.moveTo(fx.toFloat(), fy.toFloat(), c.width, c.height) ?: return
-        c.sendPointerEvent(if (dragHeld) RemoteDesktopClient.BUTTON_LEFT else 0, pos.x.toInt(), pos.y.toInt())
+        c.sendPointerEvent(if (dragHeld) dragButton else 0, pos.x.toInt(), pos.y.toInt())
     }
 
     /** 現在のカーソル位置で 1 クリック（ボタン押下→解放）。 */
@@ -287,7 +310,57 @@ class GuiInputView(context: Context) : View(context) {
         c.sendPointerEvent(0, pos.x.toInt(), pos.y.toInt())
     }
 
-    /** 保持中の左ドラッグを解放する。 */
+    /** [button] を押したままにしてドラッグを始める。カーソルが未確定なら false。 */
+    private fun beginDrag(button: Int): Boolean {
+        val pos = ensureCursor() ?: return false
+        dragButton = button
+        dragHeld = true
+        cursor?.setPressed(true)
+        desktopClient?.sendPointerEvent(button, pos.x.toInt(), pos.y.toInt())
+        return true
+    }
+
+    /** ドラッグ系の動きが押すボタン。ドラッグ以外は null。 */
+    private fun dragButtonOf(type: GuiGestureAction.Type): Int? = when (type) {
+        GuiGestureAction.Type.LEFT_DRAG -> RemoteDesktopClient.BUTTON_LEFT
+        GuiGestureAction.Type.RIGHT_DRAG -> RemoteDesktopClient.BUTTON_RIGHT
+        GuiGestureAction.Type.MIDDLE_DRAG -> RemoteDesktopClient.BUTTON_MIDDLE
+        else -> null
+    }
+
+    /** 叩く・押す系のジェスチャーが成立したときの動きを実行する (1.1.116)。 */
+    private fun perform(action: GuiGestureAction) {
+        when (action.type) {
+            GuiGestureAction.Type.LEFT_CLICK -> clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
+            GuiGestureAction.Type.RIGHT_CLICK -> clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
+            GuiGestureAction.Type.MIDDLE_CLICK -> clickAtCursor(RemoteDesktopClient.BUTTON_MIDDLE)
+            GuiGestureAction.Type.DOUBLE_CLICK -> {
+                clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
+                clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
+            }
+            GuiGestureAction.Type.KEY -> {
+                val c = desktopClient ?: return
+                GuiKeyCombo.parse(action.key)?.send(c)
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * ダブルタップを見分ける必要があるか。ダブルタップにもダブルタップして動かすにも
+     * 動きが無ければ、タップを [doubleTapMs] 待たせずにその場で送れる。
+     */
+    private fun needsDoubleTap(): Boolean =
+        !gestures[GuiGesture.DOUBLE_TAP].isNone ||
+            gestures[GuiGesture.DOUBLE_TAP_DRAG].type !in setOf(GuiGestureAction.Type.NONE, GuiGestureAction.Type.POINTER_MOVE)
+
+    /** 1 本の指の縦移動 (画面 px) を、カーソルの位置でのホイールにする。 */
+    private fun wheelAtCursor(dyScreen: Float) {
+        val pos = ensureCursor() ?: return
+        accumulateWheelFb(dyScreen, pos.x.toInt(), pos.y.toInt())
+    }
+
+    /** 保持中のドラッグを解放する。 */
     private fun releaseDrag() {
         if (!dragHeld) return
         dragHeld = false
@@ -323,6 +396,7 @@ class GuiInputView(context: Context) : View(context) {
 
     /** 長押し判定を開始する（指を置いた所を覚え、輪と右クリックのタイマーを張る）。 */
     private fun beginHoldClick(e: MotionEvent) {
+        if (gestures[GuiGesture.LONG_PRESS].isNone) return   // 長押しに動きが無い = 輪も出さない
         pendingHoldClick = true
         holdFired = false
         holdDownX = e.x
@@ -347,7 +421,7 @@ class GuiInputView(context: Context) : View(context) {
     private val singleClickRunnable = Runnable {
         if (!pendingClick) return@Runnable
         pendingClick = false
-        clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
+        perform(gestures[GuiGesture.TAP])
         performClick()
     }
 
@@ -392,6 +466,23 @@ class GuiInputView(context: Context) : View(context) {
         // 2 本指: ピンチ=ズーム / ドラッグ=パン
         // 3 本指: アプリ内スクロール (縦移動をホイールへ。ズーム/パンはしない)
         if (event.pointerCount >= 2) {
+            if (!twoFingerActive) {
+                // 2 本指 / 3 本指タップの候補。片指押さえから抜けた後などは数えない。
+                multiTapCandidate = !twoFinger && !movedFar && !dragHeld
+                multiMoved = false
+                multiMaxPointers = 0
+                multiDown.clear()
+                for (i in 0 until event.pointerCount) multiDown[event.getPointerId(i)] = event.getX(i) to event.getY(i)
+            } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                val i = event.actionIndex
+                multiDown[event.getPointerId(i)] = event.getX(i) to event.getY(i)
+            } else if (action == MotionEvent.ACTION_MOVE && !multiMoved) {
+                for (i in 0 until event.pointerCount) {
+                    val d = multiDown[event.getPointerId(i)] ?: continue
+                    if (kotlin.math.hypot(event.getX(i) - d.first, event.getY(i) - d.second) > touchSlop) multiMoved = true
+                }
+            }
+            multiMaxPointers = maxOf(multiMaxPointers, event.pointerCount)
             if (dragHeld) releaseDrag() // 1→2 本指に増えたらドラッグ保持を解除
             dtHolding = false           // 2 本指へ移行 → ダブルタップの判定は破棄 (T3)
             cancelPendingClick()       // ピンチ中に前のタップのクリックを送らない
@@ -406,8 +497,12 @@ class GuiInputView(context: Context) : View(context) {
                 val a = avgCentroid(event); prevCx3 = a.first; prevCy3 = a.second
                 scrollAccumY = 0f
             } else if (action == MotionEvent.ACTION_MOVE) {
-                if (scrollGesture) handleThreeFingerScroll(event)
-                else handleTwoFingerTransform(event)
+                val g = if (scrollGesture) GuiGesture.THREE_FINGER_MOVE else GuiGesture.TWO_FINGER_MOVE
+                when (gestures[g].type) {
+                    GuiGestureAction.Type.ZOOM_PAN -> handleTwoFingerTransform(event)
+                    GuiGestureAction.Type.SCROLL -> handleThreeFingerScroll(event)
+                    else -> Unit
+                }
             }
             twoFinger = true
             return true
@@ -420,6 +515,13 @@ class GuiInputView(context: Context) : View(context) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 twoFinger = false
                 scrollAccumY = 0f
+                // 2 本指 / 3 本指で叩いた (動かさず、長押しせずに全部離した)。
+                if (action == MotionEvent.ACTION_UP && multiTapCandidate && !multiMoved &&
+                    event.eventTime - event.downTime <= ViewConfiguration.getLongPressTimeout()
+                ) {
+                    perform(gestures[if (multiMaxPointers >= 3) GuiGesture.THREE_FINGER_TAP else GuiGesture.TWO_FINGER_TAP])
+                }
+                multiTapCandidate = false
             }
             return true
         }
@@ -434,11 +536,13 @@ class GuiInputView(context: Context) : View(context) {
                 downX = event.x
                 downY = event.y
                 movedFar = false
+                touchMove = null
+                scrollAccumY = 0f
                 // ⭐ **ここが肝**: 2 回目の指なら 1 回目のクリックを**送らずに捨てる**。
                 // 別のタップなら取りこぼさないよう**その場で送る**
                 // (⚠ 絶対座標モードでカーソルを動かす前に送る。動かした後だと、
                 //  保留していたクリックが今触った場所へ飛んでしまう)。
-                if (isSecondTap(event)) {
+                if (needsDoubleTap() && isSecondTap(event)) {
                     cancelPendingClick()
                     ensureCursor()
                     dtHolding = true
@@ -463,13 +567,12 @@ class GuiInputView(context: Context) : View(context) {
                     // ダブルタップ保持中。slop を超えて動いたら左ドラッグへ切替。
                     // ⭐ **待ち時間は無い** — ここで止まっていても判定は終わらないので、
                     // 狙いを定めてから動かしてもドラッグになる。
-                    if (movedFar) {
-                        dtHolding = false
-                        dragHeld = true
-                        val pos = ensureCursor()
-                        if (pos != null) {
-                            cursor?.setPressed(true)
-                            desktopClient?.sendPointerEvent(RemoteDesktopClient.BUTTON_LEFT, pos.x.toInt(), pos.y.toInt())
+                    if (!movedFar) return true
+                    dtHolding = false
+                    val type = gestures[GuiGesture.DOUBLE_TAP_DRAG].type
+                    val button = dragButtonOf(type)
+                    if (button != null) {
+                        if (beginDrag(button)) {
                             // ボタンを押した位置から、slop を越えた現在位置までの最初の移動も
                             // 捨てずに送る。絶対は現在の指位置、相対はその差分を使う。
                             if (!forceRelativeTouch && cursor?.snapshot()?.mode == GuiCursor.Mode.ABSOLUTE) {
@@ -480,7 +583,17 @@ class GuiInputView(context: Context) : View(context) {
                         }
                         lastTouchX = event.x
                         lastTouchY = event.y
+                        return true
                     }
+                    // スクロール / 何もしない は、このタッチの残りをそれで扱う。
+                    // ポインター移動 は下のふつうの移動へそのまま落とす。
+                    if (type == GuiGestureAction.Type.SCROLL || type == GuiGestureAction.Type.NONE) touchMove = type
+                }
+                if (touchMove != null) {
+                    val dy = event.y - lastTouchY
+                    lastTouchX = event.x
+                    lastTouchY = event.y
+                    if (touchMove == GuiGestureAction.Type.SCROLL) wheelAtCursor(dy)
                     return true
                 }
                 if (pendingHoldClick && movedFar) {
@@ -503,7 +616,7 @@ class GuiInputView(context: Context) : View(context) {
                 // ACTION_CANCEL (システムに奪われた) では送らない。
                 if (holdArmed && pendingHoldClick && action == MotionEvent.ACTION_UP) {
                     holdFired = true    // この離しを左クリックにしない
-                    clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
+                    perform(gestures[GuiGesture.LONG_PRESS])
                 }
                 cancelHoldClick()   // 時間前に離した = 長押しではない。輪を消す
                 when {
@@ -513,10 +626,12 @@ class GuiInputView(context: Context) : View(context) {
                         // ⭐ **1 回目のクリックは捨ててあるので、ここで 2 連打**して
                         // ダブルクリックにする (押していた長さは見ない)。
                         dtHolding = false
-                        if (action == MotionEvent.ACTION_UP) {
-                            clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
-                            clickAtCursor(RemoteDesktopClient.BUTTON_LEFT)
-                        }
+                        if (action == MotionEvent.ACTION_UP) perform(gestures[GuiGesture.DOUBLE_TAP])
+                    }
+                    action == MotionEvent.ACTION_UP && !holdFired && !movedFar && !needsDoubleTap() -> {
+                        // ダブルタップに動きが無い = 2 回目を待つ必要が無い。その場で送る。
+                        perform(gestures[GuiGesture.TAP])
+                        performClick()
                     }
                     action == MotionEvent.ACTION_UP && !holdFired && !movedFar -> {
                         // ふつうのタップ。⚠ **ここでは送らない** — 次にダブルタップの
@@ -530,6 +645,7 @@ class GuiInputView(context: Context) : View(context) {
                     }
                 }
                 holdFired = false
+                touchMove = null
             }
         }
         return true
@@ -541,6 +657,7 @@ class GuiInputView(context: Context) : View(context) {
      */
     private fun canStartAnchor(event: MotionEvent): Boolean =
         !twoFinger && !dragHeld && !dtHolding && !movedFar &&
+            !(gestures[GuiGesture.ANCHOR_SWIPE].isNone && gestures[GuiGesture.ANCHOR_DOUBLE_TAP].isNone) &&
             event.getPointerId(0) == anchorId &&
             event.eventTime - event.downTime >= holdRingDelayMs
 
@@ -564,6 +681,7 @@ class GuiInputView(context: Context) : View(context) {
         swipeDownTime = event.eventTime
         swipeMoved = false
         lastMoveTime = event.eventTime
+        scrollAccumY = 0f
     }
 
     /** 片指押さえの操作を終える。保持していた左ボタンも放す。 */
@@ -591,19 +709,20 @@ class GuiInputView(context: Context) : View(context) {
                 if (i < 0) return           // 押さえている指だけが動いた: 何もしない
                 val x = event.getX(i)
                 val y = event.getY(i)
+                val type = gestures[GuiGesture.ANCHOR_SWIPE].type
                 if (!swipeMoved && kotlin.math.hypot(x - swipeDownX, y - swipeDownY) > touchSlop) {
                     swipeMoved = true
                     anchorTapPending = false
-                    if (!dragHeld) {
-                        val pos = ensureCursor() ?: return
-                        dragHeld = true
-                        cursor?.setPressed(true)
-                        desktopClient?.sendPointerEvent(RemoteDesktopClient.BUTTON_LEFT, pos.x.toInt(), pos.y.toInt())
-                    }
+                    val button = dragButtonOf(type)
+                    if (button != null && !dragHeld && !beginDrag(button)) return
                 }
                 if (swipeMoved) {
-                    // 押さえる指は無視し、2 本目の動きだけでカーソルを運ぶ (絶対モードでも相対)。
-                    moveCursorBy(x - swipeLastX, y - swipeLastY, event.eventTime)
+                    // 押さえる指は無視し、2 本目の動きだけで扱う (絶対モードでもカーソルは相対)。
+                    when (type) {
+                        GuiGestureAction.Type.SCROLL -> wheelAtCursor(y - swipeLastY)
+                        GuiGestureAction.Type.NONE -> Unit
+                        else -> moveCursorBy(x - swipeLastX, y - swipeLastY, event.eventTime)
+                    }
                     swipeLastX = x
                     swipeLastY = y
                 }
@@ -630,8 +749,11 @@ class GuiInputView(context: Context) : View(context) {
                     kotlin.math.hypot(swipeDownX - anchorTapX, swipeDownY - anchorTapY) <= doubleTapSlop
                 if (second) {
                     anchorTapPending = false
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
+                    val a = gestures[GuiGesture.ANCHOR_DOUBLE_TAP]
+                    if (!a.isNone) {
+                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        perform(a)
+                    }
                 } else {
                     anchorTapPending = true
                     anchorTapUpTime = event.eventTime
@@ -736,6 +858,11 @@ class GuiInputView(context: Context) : View(context) {
     /** 3 本指の縦移動 (画面 px) を貯めて一定量ごとにホイール 1 ノッチを送る。 */
     private fun accumulateWheel(dyScreen: Float, cx: Float, cy: Float) {
         val (fx, fy) = toFb(cx, cy) ?: return
+        accumulateWheelFb(dyScreen, fx, fy)
+    }
+
+    /** 縦移動 (画面 px) を貯めて、FB 座標 (fx,fy) でホイールを送る。 */
+    private fun accumulateWheelFb(dyScreen: Float, fx: Int, fy: Int) {
         val c = desktopClient ?: return
         scrollAccumY += dyScreen
         while (scrollAccumY <= -WHEEL_STEP) {     // 指を上へ → コンテンツ下スクロール

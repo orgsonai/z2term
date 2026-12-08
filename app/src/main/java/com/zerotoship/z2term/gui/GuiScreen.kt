@@ -105,6 +105,8 @@ fun GuiScreen(
     val settings by appSettings.flow.collectAsState(initial = com.zerotoship.z2term.settings.AppSettings.lastKnown)
     val holdRingDelayMs = settings.guiHoldRingDelayMs.toLong()
     val holdRingMs = settings.guiHoldRingMs.toLong()
+    // ジェスチャーごとの動き (1.1.116)。文字列が変わったときだけ読み直す。
+    val gestures = remember(settings.guiGestures) { GuiGestures.decode(settings.guiGestures) }
     var holdNow by remember { mutableLongStateOf(0L) }
     LaunchedEffect(holdStart) {
         if (holdStart == 0L) return@LaunchedEffect
@@ -180,6 +182,7 @@ fun GuiScreen(
                         it.holdRingMs = holdRingMs
                         it.pointerSpeed = settings.guiPointerSpeed
                         it.pointerAccel = settings.guiPointerAccel
+                        it.gestures = gestures
                     }
                 },
                 update = {
@@ -193,6 +196,7 @@ fun GuiScreen(
                     it.holdRingMs = holdRingMs
                     it.pointerSpeed = settings.guiPointerSpeed
                     it.pointerAccel = settings.guiPointerAccel
+                    it.gestures = gestures
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),

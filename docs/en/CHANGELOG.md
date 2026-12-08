@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.116 (versionCode 1154)** You can now choose what each GUI touch does. In ⚙ Settings › GUI › "GUI touch controls…", assign left/right/middle click, double click or a key combination (such as `Ctrl+C`) to tap, double tap, long press, two- and three-finger taps and more, and drag, scroll or zoom-and-pan to double tap then move and two- or three-finger moves. The defaults behave as before. The long-press time and pointer speed settings moved to this screen. It applies to every GUI tab: local GUI, VNC, RDP and virtual machines.
+
 **1.1.115 (versionCode 1153)** More ways to work the GUI pointer. Rest one finger for a moment, then place a second: **swipe with the second finger to drag** (held until you lift the resting finger), or **tap twice with it to right-click**. Two fingers placed almost together still zoom as before. ⚙ Settings › GUI also gains "GUI pointer speed" and "GUI pointer acceleration" (the defaults behave as before).
 
 **1.1.114 (versionCode 1152)** In a GUI, resting your finger to decide where to move the pointer could pop up the right-click menu by itself. When the long-press ring closes, the right click is now sent **when you lift your finger**; moving after the ring has closed cancels it and keeps moving the pointer. The hold timing can now be changed in ⚙ Settings › GUI with "GUI long press: wait before the ring appears" and "GUI long press: ring fill time" (both default to 0.25 s, the same as before).

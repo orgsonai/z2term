@@ -232,6 +232,8 @@ fun SettingsSheet(
     var imeHistoryOpen by remember { mutableStateOf(false) }
     // 自分で足した顔文字・AA の一覧。true の間 [CustomKaomojiSheet] を表示する。
     var customKaomojiOpen by remember { mutableStateOf(false) }
+    // GUI のタッチ操作 (1.1.116)。true の間 [GuiGesturesSheet] を表示する。
+    var guiGesturesOpen by remember { mutableStateOf(false) }
     // カスタム配列エディタは別 Dialog ではなく、設定画面の同じ Surface 内で固定ページに切り替える。
     var keyLayoutEditingId by remember { mutableStateOf<String?>(null) }
     // 持ち出し / 引き継ぎ (0.8.239)。秘密を含めるときだけ合言葉を要る形にする。
@@ -1271,46 +1273,17 @@ fun SettingsSheet(
                         checked = settings.guiAudioEnabled,
                         onChange = { session.setGuiAudioEnabled(it) }
                     )
-                    // 1 本指長押し (右クリック) の時間 (1.1.114)。輪が出るまでの間と、輪が一周するまで。
-                    // 輪が閉じた後は指を離した時に右クリック。動かせば取り消し。
-                    SliderField(
-                        title = stringResource(R.string.settings_gui_hold_delay),
-                        value = settings.guiHoldRingDelayMs.toFloat(),
-                        range = AppSettings.MIN_GUI_HOLD_RING_DELAY_MS.toFloat()..AppSettings.MAX_GUI_HOLD_RING_DELAY_MS.toFloat(),
-                        steps = (AppSettings.MAX_GUI_HOLD_RING_DELAY_MS - AppSettings.MIN_GUI_HOLD_RING_DELAY_MS) / 50 - 1,  // 0.05 秒刻み
-                        valueLabel = { "%.2fs".format(it / 1000f) },
-                        onChange = { session.setGuiHoldRingDelayMs(kotlin.math.round(it).toInt()) }
+                    // ジェスチャーごとの動き・長押しの時間・ポインターの速さは別画面 (1.1.116)。
+                    // ローカル GUI・VNC・RDP・仮想マシンのどの GUI タブにも効く。
+                    Text(
+                        text = stringResource(R.string.gui_gestures_open_desc),
+                        color = ZtsTextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
                     )
-                    SliderField(
-                        title = stringResource(R.string.settings_gui_hold_ring),
-                        value = settings.guiHoldRingMs.toFloat(),
-                        range = AppSettings.MIN_GUI_HOLD_RING_MS.toFloat()..AppSettings.MAX_GUI_HOLD_RING_MS.toFloat(),
-                        steps = (AppSettings.MAX_GUI_HOLD_RING_MS - AppSettings.MIN_GUI_HOLD_RING_MS) / 50 - 1,  // 0.05 秒刻み
-                        valueLabel = { "%.2fs".format(it / 1000f) },
-                        onChange = { session.setGuiHoldRingMs(kotlin.math.round(it).toInt()) }
-                    )
-                    // ポインターの速さ・加速 (1.1.115)。相対移動 (トラックパッド式) のときだけ効く。
-                    SliderField(
-                        title = stringResource(R.string.settings_gui_pointer_speed),
-                        value = settings.guiPointerSpeed,
-                        range = AppSettings.MIN_GUI_POINTER_SPEED..AppSettings.MAX_GUI_POINTER_SPEED,
-                        steps = 9,  // 0.5〜3.0 を 0.25 刻み (11 段階・内部 9 ステップ)
-                        valueLabel = { "%.2f×".format(it) },
-                        onChange = { session.setGuiPointerSpeed(it) }
-                    )
-                    val accelLabels = listOf(
-                        stringResource(R.string.settings_gui_pointer_accel_off),
-                        stringResource(R.string.settings_gui_pointer_accel_low),
-                        stringResource(R.string.settings_gui_pointer_accel_mid),
-                        stringResource(R.string.settings_gui_pointer_accel_high),
-                    )
-                    SliderField(
-                        title = stringResource(R.string.settings_gui_pointer_accel),
-                        value = settings.guiPointerAccel.toFloat(),
-                        range = 0f..AppSettings.MAX_GUI_POINTER_ACCEL.toFloat(),
-                        steps = AppSettings.MAX_GUI_POINTER_ACCEL - 1,
-                        valueLabel = { accelLabels[kotlin.math.round(it).toInt().coerceIn(0, accelLabels.lastIndex)] },
-                        onChange = { session.setGuiPointerAccel(kotlin.math.round(it).toInt()) }
+                    ActionButton(
+                        label = stringResource(R.string.gui_gestures_open),
+                        onClick = { guiGesturesOpen = true }
                     )
                 }
 
@@ -2184,6 +2157,9 @@ fun SettingsSheet(
     }
     if (imeHistoryOpen) {
         ImeHistorySheet(onDismiss = { imeHistoryOpen = false })
+    }
+    if (guiGesturesOpen) {
+        GuiGesturesSheet(settings = settings, session = session, onDismiss = { guiGesturesOpen = false })
     }
 
     if (backupExportOpen) {

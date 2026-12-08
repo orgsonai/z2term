@@ -139,6 +139,11 @@ class AppSettings(private val context: Context) {
         /** GUI ポインターの加速 (0 = なし / 1 弱 / 2 中 / 3 強)。速く動かすほど遠くへ動く。 */
         val guiPointerAccel: Int = DEFAULT_GUI_POINTER_ACCEL,
         /**
+         * GUI のジェスチャーごとの動き (1.1.116)。`gui.GuiGestures.decode` で読む。
+         * 空 = 全部既定。既定と違うものだけを 1 行 1 件で持つ。
+         */
+        val guiGestures: String = "",
+        /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
          */
@@ -632,6 +637,10 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    suspend fun setGuiGestures(encoded: String) {
+        context.dataStore.edit { it[KEY_GUI_GESTURES] = encoded }
+    }
+
     suspend fun setGuiPointerAccel(value: Int) {
         context.dataStore.edit { it[KEY_GUI_POINTER_ACCEL] = value.coerceIn(0, MAX_GUI_POINTER_ACCEL) }
     }
@@ -677,6 +686,7 @@ class AppSettings(private val context: Context) {
             guiPointerSpeed = (p[KEY_GUI_POINTER_SPEED] ?: DEFAULT_GUI_POINTER_SPEED)
                 .coerceIn(MIN_GUI_POINTER_SPEED, MAX_GUI_POINTER_SPEED),
             guiPointerAccel = (p[KEY_GUI_POINTER_ACCEL] ?: DEFAULT_GUI_POINTER_ACCEL).coerceIn(0, MAX_GUI_POINTER_ACCEL),
+            guiGestures = p[KEY_GUI_GESTURES] ?: "",
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1318,6 +1328,7 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_HOLD_RING = intPreferencesKey("gui_hold_ring_ms")
         private val KEY_GUI_POINTER_SPEED = floatPreferencesKey("gui_pointer_speed")
         private val KEY_GUI_POINTER_ACCEL = intPreferencesKey("gui_pointer_accel")
+        private val KEY_GUI_GESTURES = stringPreferencesKey("gui_gestures")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")
