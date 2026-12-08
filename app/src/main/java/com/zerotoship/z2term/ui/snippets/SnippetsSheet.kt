@@ -387,8 +387,8 @@ private fun SnippetsBody(
     // こちらは行が固定高なので独自のままだが、直すときは両方を見ること。
     var draggingId by remember { mutableStateOf<String?>(null) }
     // 「編集」中か。行を掴んで並べ替え・✕ で外せるのはこの間だけ (常に掴めると、スクロールの指で
-    // 順番が変わる)。1.1.118 で見出しを「並び替え」から「編集」へ。掴むのは左端の ≡ だけ (1.1.118 で行全体にしたら
-    // 「編集」中にスクロールできなくなったので 1.1.123 で戻した)。
+    // 順番が変わる)。1.1.118 で見出しを「並び替え」から「編集」へ。掴むのは ✕ の左隣の ≡ だけ (1.1.118 で行全体にしたら
+    // 「編集」中にスクロールできなくなったので 1.1.123 で戻した。左端は掴みにくかったので 1.1.124 で ✕ の左隣へ)。
     var arranging by remember { mutableStateOf(false) }
     // 「編集」中に ✕ で外したもの。「完了」か画面を離れたときに本当に消す (それまでは「元に戻す」)。
     // ふだんは ✕ を出さない (1.1.118・利用者の要望)。
@@ -878,7 +878,7 @@ private fun GroupBar(
                     label = if (open && !reorder.arranging) g.name + " ✎" else g.name,
                     selected = open || dragging,
                     modifier = Modifier.reorderItem(reorder, g.id),
-                    // 「編集」中は札の左端に ≡。掴めるのはそこだけ (札の残りは棚の横スクロールに使える)。
+                    // 「編集」中は札の右端に ≡。掴めるのはそこだけ (札の残りは棚の横スクロールに使える)。
                     grip = { ReorderHandle(reorder, g.id) },
                     // 開いているものをもう一度押す = そのグループの編集。閉じているものは開くだけ。
                     // 「編集」中は開くだけ (並べている最中に編集画面へ飛ばない)。
@@ -899,7 +899,7 @@ private fun GroupChip(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
-    /** 札の左端に置くもの (「編集」中の ≡)。 */
+    /** 札の右端に置くもの (「編集」中の ≡)。 */
     grip: @Composable () -> Unit = {},
     onClick: () -> Unit
 ) {
@@ -915,7 +915,6 @@ private fun GroupChip(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        grip()
         Text(
             text = label.ifBlank { stringResource(R.string.snippets_group_none) },
             color = fg,
@@ -925,6 +924,7 @@ private fun GroupChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        grip()
     }
 }
 
@@ -994,7 +994,7 @@ private fun GroupEditForm(
  * スニペット 1 行 (固定高 [SNIPPET_ROW_HEIGHT])。
  *  - 左側のテキスト領域をタップ → 挿入 (onRun)。コマンドを主表示、ラベルは上に薄く添える。
  *  - 右側に QR / ✎ (編集)。見出しの「編集」中 ([arranging]) はそれらの代わりに ✕ (一覧から外す・確認なし)
- *    を出し、左端に ≡ (掴んで上下に動かすと並べ替え) を出す。
+ *    を出し、その左隣に ≡ (掴んで上下に動かすと並べ替え) を出す。
  *    ⚠ 行全体を掴ませない (1.1.118 でそうしたら、「編集」中に一覧をスクロールできなくなった。1.1.123 で ≡ に戻した)。
  *  - ドラッグ中は緑枠 + 前面 (zIndex) + 指追従 (translationY) で表示。
  */
@@ -1024,31 +1024,6 @@ private fun SnippetRow(
             .border(1.dp, if (dragging) ZtsGreen else ZtsBorder, RoundedCornerShape(8.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // ドラッグハンドル (≡)。「編集」中だけ左端に出す。ここを掴んで上下に動かすと並べ替え。
-        if (arranging) Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .pointerInput(snippet.id) {
-                    detectDragGestures(
-                        onDragStart = { onDragStart() },
-                        onDragEnd = { onDragEnd() },
-                        onDragCancel = { onDragEnd() },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            onDrag(dragAmount.y)
-                        }
-                    )
-                }
-                .padding(start = 12.dp, end = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "≡",
-                color = if (dragging) ZtsGreen else ZtsTextSecondary,
-                fontSize = 18.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
         // テキスト領域 = 挿入ボタン (行タップで挿入)。コマンドを主表示。
         Column(
             modifier = Modifier
@@ -1091,6 +1066,31 @@ private fun SnippetRow(
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
+            )
+        }
+        // ドラッグハンドル (≡)。「編集」中だけ ✕ の左隣に出す。ここを掴んで上下に動かすと並べ替え。
+        if (arranging) Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .pointerInput(snippet.id) {
+                    detectDragGestures(
+                        onDragStart = { onDragStart() },
+                        onDragEnd = { onDragEnd() },
+                        onDragCancel = { onDragEnd() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount.y)
+                        }
+                    )
+                }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "≡",
+                color = if (dragging) ZtsGreen else ZtsTextSecondary,
+                fontSize = 18.sp,
+                fontFamily = FontFamily.Monospace
             )
         }
         // 「編集」中は ✕ だけ。確認は出さずに一覧から外す (「元に戻す」で戻せる)。

@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
  * ポインタが外れる。
  *
  * **横並びにも使える**（0.8.509）: `rememberReorderState(spacing, vertical = false)` にすると
- * 幅と `translationX` で同じことをする。掴み方は、一覧なら「編集」中に左端へ出る ≡ ([ReorderHandle])、
+ * 幅と `translationX` で同じことをする。掴み方は、一覧なら「編集」中に ✕ の左隣へ出る ≡ ([ReorderHandle])、
  * ツールバーのように置けないものは [reorderLongPressHandle]（長押ししてから動かす）。
  */
 @Stable
@@ -108,7 +108,7 @@ class ReorderState internal constructor(
      *
      * ⚠ **項目全体を掴ませない。** 1.1.118 で項目のどこを掴んでも動かせるようにしたところ、
      * 一覧が項目で埋まり、「編集」中は**スクロールする指の置き場が無くなった** (1.1.123 で戻した)。
-     * ≡ は右端だと ✕ の隣で窮屈なので、**左端**に置く。
+     * ≡ は **✕ の左隣**に置く (1.1.123 で左端に置いたら操作しにくかったので 1.1.124 で戻した)。
      */
     var arranging by mutableStateOf(false)
 
@@ -486,7 +486,7 @@ fun Modifier.reorderLongPressHandle(state: ReorderState, id: String): Modifier =
 
 /**
  * ドラッグハンドル `≡`（見た目もスニペットタブと揃える）。「編集」中 ([ReorderState.arranging]) だけ、
- * 項目の**左端**に出る (1.1.123)。掴めるのはここだけ — 項目の残りの部分はスクロールに使える。
+ * ✕ の**左隣**に出る (1.1.124)。掴めるのはここだけ — 項目の残りの部分はスクロールに使える。
  */
 @Composable
 fun ReorderHandle(state: ReorderState, id: String, modifier: Modifier = Modifier) {

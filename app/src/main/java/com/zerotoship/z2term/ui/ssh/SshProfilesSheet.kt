@@ -134,7 +134,7 @@ fun SshProfilesBody(
     // 常駐トンネル (A2) が張れているかは、ここに出さないと**どこにも出ない**。⏻ の印だけでは
     // 「設定が ON」しか分からず、0.8.367 で LAN 到達性の担保になった以上それでは足りない。
     // ⚠ 常駐対象が 1 つも無いときはループを回さない (シートを開いている間ずっと動くため)。
-    // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「編集」の間だけ左端の ≡ を掴んで動かせ、離したところで並びを保存する
+    // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「編集」の間だけ✕ の左隣の ≡ を掴んで動かせ、離したところで並びを保存する
     val reorder = rememberReorderState(spacing = 10.dp) { ids -> scope.launch { store.reorder(ids) } }
     // 消すのは見出しの「編集」で ✕ を押したときだけ (1.1.118)。✕ はその場で一覧から外し、「完了」か
     // 画面を離れたときに本当に消す (それまでは「元に戻す」で戻せる)。ふだんは削除ボタンを出さない
@@ -347,7 +347,7 @@ private fun ProfileRow(
     /** 見出しの「編集」中 (✕ だけを出し、編集・接続のボタンは隠す。押し間違えないように) */
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
-    /** 「編集」中に左端へ出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
+    /** 「編集」中に✕ の左隣に出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
     grip: @Composable () -> Unit = {},
     profile: SshProfile,
     /** 常駐トンネル (A2) のいまの状態。常駐対象でない / まだ起きていないときは null。 */
@@ -371,7 +371,6 @@ private fun ProfileRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (arranging) grip()
             Text(
                 text = profile.name.ifEmpty { stringResource(R.string.ssh_unnamed) },
                 color = ZtsTextPrimary,
@@ -382,7 +381,7 @@ private fun ProfileRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (arranging) handle() else {
+            if (arranging) { grip(); handle() } else {
                 SmallButton(label = stringResource(R.string.ssh_action_edit), onClick = onEdit)
             }
         }

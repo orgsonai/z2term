@@ -347,7 +347,7 @@ private fun ServerRow(
     modifier: Modifier = Modifier,
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
-    /** 「編集」中に左端へ出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
+    /** 「編集」中に✕ の左隣に出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
     grip: @Composable () -> Unit = {},
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit
@@ -374,7 +374,6 @@ private fun ServerRow(
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (arranging) grip()
             Switch(
                 checked = entry.enabled,
                 onCheckedChange = onToggle,
@@ -432,7 +431,7 @@ private fun ServerRow(
                 }
             }
             // 「編集」中は ✕ だけにする (ほかのボタンを動かす指で押さないように)。ふだんは ✕ を出さない。
-            if (arranging) handle() else {
+            if (arranging) { grip(); handle() } else {
                 IconCell(label = "▤", onClick = { logOpen = !logOpen })
                 IconCell(label = "✎", onClick = onEdit)
             }

@@ -415,7 +415,7 @@ private fun WhenRuleRow(
     modifier: Modifier = Modifier,
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
-    /** 「編集」中に左端へ出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
+    /** 「編集」中に✕ の左隣に出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
     grip: @Composable () -> Unit = {},
     onToggle: (Boolean) -> Unit,
     onRunNow: () -> Unit,
@@ -441,7 +441,6 @@ private fun WhenRuleRow(
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (arranging) grip()
             Switch(
                 checked = rule.enabled,
                 onCheckedChange = onToggle,
@@ -512,7 +511,7 @@ private fun WhenRuleRow(
             // ▶ = トリガーを待たずに 1 回試す。「充電したら…」を確かめるのに充電を
             // 抜き差しさせないための出口 (一時停止中でも動く)。
             // 「編集」中は ✕ だけにする (ほかのボタンを動かす指で押さないように)。ふだんは ✕ を出さない。
-            if (arranging) handle() else {
+            if (arranging) { grip(); handle() } else {
                 IconCell(label = "▶", onClick = onRunNow)
                 IconCell(label = "▤", onClick = { logOpen = !logOpen })
                 IconCell(label = "✎", onClick = onEdit)
