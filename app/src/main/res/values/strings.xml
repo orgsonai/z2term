@@ -219,6 +219,10 @@
     <string name="gui_second_tap">Tap with another finger</string>
     <string name="gui_second_swipe">Swipe with another finger</string>
     <string name="gui_second_pinch">Pinch in / out with two more fingers</string>
+    <string name="gui_second_two_finger_tap">Tap with two more fingers</string>
+    <string name="gui_second_two_finger_move">Move two more fingers</string>
+    <string name="gui_second_three_finger_tap">Tap with three more fingers</string>
+    <string name="gui_second_three_finger_move">Move three more fingers</string>
     <string name="gui_gestures_section_assigned">Gestures in use</string>
     <string name="gui_gestures_none_assigned">Nothing is assigned. Moving one finger still moves the pointer.</string>
     <string name="gui_combo_add">Add a combination</string>
@@ -230,7 +234,7 @@
     <string name="gui_hold_double_tap">Double-tap and hold</string>
     <string name="gui_second_double_tap">Tap twice with another finger</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Keep the first finger down and use other fingers. For tap and hold, rest the first finger a moment before adding the next; otherwise it is a two-finger gesture. Pinch uses two more fingers besides the one you hold (three in all).</string>
+    <string name="gui_combo_hold_note">Keep the first finger down and use other fingers. For tap and hold, rest the first finger a moment before adding the next; otherwise it is a two-finger gesture. Pinch and the two- and three-finger gestures use that many fingers besides the one you hold. When both pinch and two-finger move have an action, it is a pinch if the fingers first move mostly closer or apart.</string>
     <string name="gui_action_zoom">Zoom the screen</string>
     <string name="gui_action_ctrl_scroll">Ctrl + wheel (zoom inside the app)</string>
     <string name="gui_gestures_reset_title">Reset touch settings?</string>

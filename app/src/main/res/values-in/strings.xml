@@ -209,6 +209,10 @@
     <string name="gui_second_tap">Ketuk dengan jari lain</string>
     <string name="gui_second_swipe">Geser dengan jari lain</string>
     <string name="gui_second_pinch">Cubit dengan dua jari lain</string>
+    <string name="gui_second_two_finger_tap">Ketuk dengan dua jari lain</string>
+    <string name="gui_second_two_finger_move">Gerakkan dua jari lain</string>
+    <string name="gui_second_three_finger_tap">Ketuk dengan tiga jari lain</string>
+    <string name="gui_second_three_finger_move">Gerakkan tiga jari lain</string>
     <string name="gui_gestures_section_assigned">Gestur yang dipakai</string>
     <string name="gui_gestures_none_assigned">Belum ada yang ditetapkan. Menggeser satu jari tetap menggerakkan penunjuk.</string>
     <string name="gui_combo_add">Tambah kombinasi</string>
@@ -220,7 +224,7 @@
     <string name="gui_hold_double_tap">Ketuk dua kali dan tahan</string>
     <string name="gui_second_double_tap">Ketuk dua kali dengan jari lain</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Tahan jari pertama dan gunakan jari lain. Untuk ketuk dan tahan, diamkan jari pertama sebentar sebelum jari berikutnya; jika tidak, itu gestur dua jari. Cubit memakai dua jari lain selain jari yang ditahan (total tiga).</string>
+    <string name="gui_combo_hold_note">Tahan jari pertama dan gunakan jari lain. Untuk ketuk dan tahan, diamkan jari pertama sebentar sebelum jari berikutnya; jika tidak, itu gestur dua jari. Cubit dan gestur dua atau tiga jari memakai jari sebanyak itu selain jari yang ditahan. Jika cubit dan gerakkan dua jari sama-sama punya aksi, itu cubit bila jari terutama mendekat atau menjauh di awal.</string>
     <string name="gui_action_zoom">Perbesar layar</string>
     <string name="gui_action_ctrl_scroll">Ctrl + roda (zoom di dalam aplikasi)</string>
     <string name="gui_gestures_reset_title">Kembalikan pengaturan sentuh?</string>

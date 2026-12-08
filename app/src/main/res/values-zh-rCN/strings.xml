@@ -209,6 +209,10 @@
     <string name="gui_second_tap">另一根手指轻点</string>
     <string name="gui_second_swipe">另一根手指滑动</string>
     <string name="gui_second_pinch">再用两根手指捏合</string>
+    <string name="gui_second_two_finger_tap">再用两根手指点按</string>
+    <string name="gui_second_two_finger_move">再用两根手指移动</string>
+    <string name="gui_second_three_finger_tap">再用三根手指点按</string>
+    <string name="gui_second_three_finger_move">再用三根手指移动</string>
     <string name="gui_gestures_section_assigned">已分配的手势</string>
     <string name="gui_gestures_none_assigned">尚未分配。单指移动仍会移动指针。</string>
     <string name="gui_combo_add">添加组合</string>
@@ -220,7 +224,7 @@
     <string name="gui_hold_double_tap">双击并按住</string>
     <string name="gui_second_double_tap">用另一根手指点两下</string>
     <string name="gui_combo_label">%1$s ＋ %2$s</string>
-    <string name="gui_combo_hold_note">第一根手指不离开，用其他手指操作。点按并按住时，先让第一根手指停一会儿再放下一根（立刻放下会成为双指操作）。捏合用按住的手指以外的两根手指（共三根）。</string>
+    <string name="gui_combo_hold_note">第一根手指不离开，用其他手指操作。点按并按住时，先让第一根手指停一会儿再放下一根（立刻放下会成为双指操作）。捏合和两根、三根手指的操作，是在按住的手指以外再放相应数量的手指。捏合和“再用两根手指移动”都有动作时，开始时手指间距主要变化就算捏合。</string>
     <string name="gui_action_zoom">缩放画面</string>
     <string name="gui_action_ctrl_scroll">Ctrl+滚轮 (应用内缩放)</string>
     <string name="gui_gestures_reset_title">恢复触控操作的默认设置？</string>

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.128 (versionCode 1166)** GUI "tap and hold" and "double-tap and hold" gain tap and move with two more fingers and with three more fingers (nothing by default). Moves can zoom and pan or scroll. For example, assign "zoom and pan" to "tap and hold + move two more fingers" to zoom and pan the screen with two fingers while holding one.
+
 **1.1.127 (versionCode 1165)** ⚙ Settings › GUI gains "GUI tap and hold: wait before the next finger" (default 0.25 s, 0.05–1 s). It used to share the long-press "before the ring appears" time, so making tap and hold react sooner also made the ring appear sooner. The shorter it is, the more often the first finger of a two-finger gesture is taken as tap and hold.
 
 **1.1.126 (versionCode 1164)** In GUI tabs, pinching with "tap and hold" or "double-tap and hold" now uses two more fingers besides the one you hold (three in all). 1.1.125 measured the pinch between the held finger and one other, so it could not be told apart from a swipe (left drag by default) and became a swipe.

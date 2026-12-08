@@ -208,6 +208,10 @@
     <string name="gui_second_tap">Коснуться другим пальцем</string>
     <string name="gui_second_swipe">Свайп другим пальцем</string>
     <string name="gui_second_pinch">Щипок двумя другими пальцами</string>
+    <string name="gui_second_two_finger_tap">Коснуться двумя другими пальцами</string>
+    <string name="gui_second_two_finger_move">Двигать двумя другими пальцами</string>
+    <string name="gui_second_three_finger_tap">Коснуться тремя другими пальцами</string>
+    <string name="gui_second_three_finger_move">Двигать тремя другими пальцами</string>
     <string name="gui_gestures_section_assigned">Назначенные жесты</string>
     <string name="gui_gestures_none_assigned">Ничего не назначено. Движение одним пальцем по-прежнему двигает указатель.</string>
     <string name="gui_combo_add">Добавить сочетание</string>
@@ -219,7 +223,7 @@
     <string name="gui_hold_double_tap">Коснуться дважды и удерживать</string>
     <string name="gui_second_double_tap">Дважды коснуться другим пальцем</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Не отпускайте первый палец и действуйте другими. Для «коснуться и удерживать» подержите первый палец немного, прежде чем ставить следующий, иначе это жест двумя пальцами. Щипок делается двумя пальцами помимо удерживаемого (всего три).</string>
+    <string name="gui_combo_hold_note">Не отпускайте первый палец и действуйте другими. Для «коснуться и удерживать» подержите первый палец немного, прежде чем ставить следующий, иначе это жест двумя пальцами. Щипок и жесты двумя и тремя пальцами используют столько пальцев помимо удерживаемого. Если у щипка и движения двумя пальцами есть действия, это щипок, когда пальцы в начале в основном сближаются или расходятся.</string>
     <string name="gui_action_zoom">Масштаб экрана</string>
     <string name="gui_action_ctrl_scroll">Ctrl + колесо (масштаб в приложении)</string>
     <string name="gui_gestures_reset_title">Сбросить настройки касаний?</string>

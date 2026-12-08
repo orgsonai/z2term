@@ -209,6 +209,10 @@
     <string name="gui_second_tap">Mit anderem Finger tippen</string>
     <string name="gui_second_swipe">Mit anderem Finger wischen</string>
     <string name="gui_second_pinch">Mit zwei weiteren Fingern zusammen-/auseinanderziehen</string>
+    <string name="gui_second_two_finger_tap">Mit zwei weiteren Fingern tippen</string>
+    <string name="gui_second_two_finger_move">Zwei weitere Finger bewegen</string>
+    <string name="gui_second_three_finger_tap">Mit drei weiteren Fingern tippen</string>
+    <string name="gui_second_three_finger_move">Drei weitere Finger bewegen</string>
     <string name="gui_gestures_section_assigned">Belegte Gesten</string>
     <string name="gui_gestures_none_assigned">Nichts belegt. Ein Finger bewegt weiterhin den Zeiger.</string>
     <string name="gui_combo_add">Kombination hinzufügen</string>
@@ -220,7 +224,7 @@
     <string name="gui_hold_double_tap">Doppeltippen und halten</string>
     <string name="gui_second_double_tap">Mit einem anderen Finger zweimal tippen</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Den ersten Finger liegen lassen und mit anderen Fingern bedienen. Bei „Tippen und halten“ den ersten Finger kurz liegen lassen, bevor der nächste kommt; sonst ist es eine Zwei-Finger-Geste. Der Pinch nutzt zwei weitere Finger neben dem gehaltenen (insgesamt drei).</string>
+    <string name="gui_combo_hold_note">Den ersten Finger liegen lassen und mit anderen Fingern bedienen. Bei „Tippen und halten“ den ersten Finger kurz liegen lassen, bevor der nächste kommt; sonst ist es eine Zwei-Finger-Geste. Pinch und die Zwei- und Drei-Finger-Gesten nutzen so viele Finger zusätzlich zum gehaltenen. Haben Pinch und „zwei weitere Finger bewegen“ beide eine Aktion, ist es ein Pinch, wenn sich die Finger zuerst vor allem nähern oder entfernen.</string>
     <string name="gui_action_zoom">Bildschirm zoomen</string>
     <string name="gui_action_ctrl_scroll">Strg + Mausrad (Zoom in der App)</string>
     <string name="gui_gestures_reset_title">Touch-Einstellungen zurücksetzen?</string>

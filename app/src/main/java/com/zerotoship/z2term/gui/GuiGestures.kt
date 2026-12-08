@@ -9,7 +9,7 @@ package com.zerotoship.z2term.gui
  * ⭐ **組み合わせで考える** (1.1.125・利用者の要望)。ジェスチャーは「押さえたまま ([hold])」と
  * 「動作」の組。押さえたままにしない (単体) ものはそれだけで 1 つ、「タップしたまま」と
  * 「ダブルタップしたまま」は、もう一方の指の動作 ([Hold.seconds]: 叩く・2 回叩く・スワイプ・ピンチ)
- * と組む。2 つの「したまま」は**同じ動作を同じ動きの一覧から**選べる (以前は片方にしか無い動作があり、
+ * と組む (1.1.128 から、もう 2 本 / 3 本の指で叩く・動かすも)。2 つの「したまま」は**同じ動作を同じ動きの一覧から**選べる (以前は片方にしか無い動作があり、
  * 設定画面の見出しも種類ごとに分かれていて設定しにくかった)。
  *
  * 保存は `AppSettings.guiGestures` の文字列 1 つ。1 行 1 件の `ジェスチャー id=動き id[:キー]`。
@@ -49,7 +49,13 @@ enum class GuiGesture(
     ANCHOR_TAP("anchor_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK), Hold.TAP),
     ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG), Hold.TAP),
+    // もう 2 本 / 3 本の指で叩く・動かす (1.1.128・利用者の要望。例: タップしたまま 2 本指で動かして
+    // 拡大・縮小と表示の移動)。ピンチと同じく押さえた指のほかに置く。既定は何もしない。
+    ANCHOR_TWO_FINGER_TAP("anchor_two_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+    ANCHOR_TWO_FINGER_MOVE("anchor_two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     ANCHOR_PINCH("anchor_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+    ANCHOR_THREE_FINGER_TAP("anchor_three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+    ANCHOR_THREE_FINGER_MOVE("anchor_three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
 
     // --- ダブルタップの 2 回目を押さえたまま + もう一方の指 (1.1.118・利用者の要望) ---
     // 既定はどれも「何もしない」= 1.1.117 までと同じ (2 本指のズーム / パンになる)。
@@ -57,7 +63,11 @@ enum class GuiGesture(
     DT_HOLD_TAP("double_tap_hold_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
     DT_HOLD_DOUBLE_TAP("double_tap_hold_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
     DT_HOLD_SWIPE("double_tap_hold_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
-    DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP);
+    DT_HOLD_TWO_FINGER_TAP("double_tap_hold_two_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_TWO_FINGER_MOVE("double_tap_hold_two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_THREE_FINGER_TAP("double_tap_hold_three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_THREE_FINGER_MOVE("double_tap_hold_three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP);
 
     /** 先に押さえたままにしておく操作。単体 ([NONE]) か、タップ / ダブルタップしたまま。 */
     enum class Hold {
@@ -74,10 +84,18 @@ enum class GuiGesture(
             ANCHOR_DOUBLE_TAP, DT_HOLD_DOUBLE_TAP -> Second.DOUBLE_TAP
             ANCHOR_SWIPE, DT_HOLD_SWIPE -> Second.SWIPE
             ANCHOR_PINCH, DT_HOLD_PINCH -> Second.PINCH
+            ANCHOR_TWO_FINGER_TAP, DT_HOLD_TWO_FINGER_TAP -> Second.TWO_FINGER_TAP
+            ANCHOR_TWO_FINGER_MOVE, DT_HOLD_TWO_FINGER_MOVE -> Second.TWO_FINGER_MOVE
+            ANCHOR_THREE_FINGER_TAP, DT_HOLD_THREE_FINGER_TAP -> Second.THREE_FINGER_TAP
+            ANCHOR_THREE_FINGER_MOVE, DT_HOLD_THREE_FINGER_MOVE -> Second.THREE_FINGER_MOVE
             else -> null
         }
 
-    enum class Second { TAP, DOUBLE_TAP, SWIPE, PINCH }
+    /**
+     * もう一方の指の動作。叩く・2 回叩く・スワイプは 1 本、ピンチ・2 本指で叩く / 動かすは 2 本、
+     * 3 本指で叩く / 動かすは 3 本 (どれも押さえた指のほかに置く本数)。
+     */
+    enum class Second { TAP, DOUBLE_TAP, SWIPE, PINCH, TWO_FINGER_TAP, TWO_FINGER_MOVE, THREE_FINGER_TAP, THREE_FINGER_MOVE }
 
     /** 叩く・押す / 1 本の指で動かす / 複数の指で動かす / 2 本の指の間隔を変える。選べる動きがそれぞれ違う。 */
     enum class Kind(val choices: List<GuiGestureAction.Type>) {

@@ -208,6 +208,10 @@
     <string name="gui_second_tap">Başka parmakla dokun</string>
     <string name="gui_second_swipe">Başka parmakla kaydır</string>
     <string name="gui_second_pinch">İki parmakla daha sıkıştır</string>
+    <string name="gui_second_two_finger_tap">İki parmakla daha dokun</string>
+    <string name="gui_second_two_finger_move">İki parmakla daha kaydır</string>
+    <string name="gui_second_three_finger_tap">Üç parmakla daha dokun</string>
+    <string name="gui_second_three_finger_move">Üç parmakla daha kaydır</string>
     <string name="gui_gestures_section_assigned">Atanmış hareketler</string>
     <string name="gui_gestures_none_assigned">Atanmış bir şey yok. Tek parmakla kaydırmak işaretçiyi yine hareket ettirir.</string>
     <string name="gui_combo_add">Kombinasyon ekle</string>
@@ -219,7 +223,7 @@
     <string name="gui_hold_double_tap">Çift dokun ve basılı tut</string>
     <string name="gui_second_double_tap">Başka bir parmakla iki kez dokun</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">İlk parmağı kaldırmadan diğer parmaklarla işlem yapın. Dokun ve basılı tut için sonraki parmaktan önce ilkini biraz bekletin; yoksa iki parmak hareketi olur. Sıkıştırma, tutulan parmağın yanında iki parmakla daha yapılır (toplam üç).</string>
+    <string name="gui_combo_hold_note">İlk parmağı kaldırmadan diğer parmaklarla işlem yapın. Dokun ve basılı tut için sonraki parmaktan önce ilkini biraz bekletin; yoksa iki parmak hareketi olur. Sıkıştırma ve iki-üç parmak hareketleri, tutulan parmağın yanında o kadar parmak kullanır. Sıkıştırma ve iki parmakla kaydırmanın ikisinin de eylemi varsa, parmaklar başta çoğunlukla yaklaşır ya da uzaklaşırsa sıkıştırmadır.</string>
     <string name="gui_action_zoom">Ekranı yakınlaştır</string>
     <string name="gui_action_ctrl_scroll">Ctrl + tekerlek (uygulama içi yakınlaştırma)</string>
     <string name="gui_gestures_reset_title">Dokunma ayarları sıfırlansın mı?</string>

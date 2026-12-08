@@ -209,6 +209,10 @@
     <string name="gui_second_tap">Tocar con otro dedo</string>
     <string name="gui_second_swipe">Deslizar con otro dedo</string>
     <string name="gui_second_pinch">Pellizcar con otros dos dedos</string>
+    <string name="gui_second_two_finger_tap">Tocar con otros dos dedos</string>
+    <string name="gui_second_two_finger_move">Mover otros dos dedos</string>
+    <string name="gui_second_three_finger_tap">Tocar con otros tres dedos</string>
+    <string name="gui_second_three_finger_move">Mover otros tres dedos</string>
     <string name="gui_gestures_section_assigned">Gestos asignados</string>
     <string name="gui_gestures_none_assigned">No hay nada asignado. Mover un dedo sigue moviendo el puntero.</string>
     <string name="gui_combo_add">Añadir combinación</string>
@@ -220,7 +224,7 @@
     <string name="gui_hold_double_tap">Tocar dos veces y mantener</string>
     <string name="gui_second_double_tap">Tocar dos veces con otro dedo</string>
     <string name="gui_combo_label">%1$s + %2$s</string>
-    <string name="gui_combo_hold_note">Mantén el primer dedo y usa otros. En «tocar y mantener», deja el primer dedo un momento antes de poner el siguiente; si no, es un gesto de dos dedos. El pellizco usa otros dos dedos además del que mantienes (tres en total).</string>
+    <string name="gui_combo_hold_note">Mantén el primer dedo y usa otros. En «tocar y mantener», deja el primer dedo un momento antes de poner el siguiente; si no, es un gesto de dos dedos. El pellizco y los gestos de dos y tres dedos usan esos dedos además del que mantienes. Si pellizcar y mover dos dedos tienen acción, es pellizco si al empezar los dedos sobre todo se acercan o se separan.</string>
     <string name="gui_action_zoom">Ampliar la pantalla</string>
     <string name="gui_action_ctrl_scroll">Ctrl + rueda (zoom dentro de la app)</string>
     <string name="gui_gestures_reset_title">¿Restablecer los gestos?</string>
