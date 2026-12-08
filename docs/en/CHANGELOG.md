@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.129 (versionCode 1167)** New GUI touch defaults: move two fingers = scroll, move three fingers = nothing, two fingers right = `Alt+Left` (back), two fingers left = `Alt+Right` (forward), tap and hold + move two more fingers = zoom and pan. "GUI tap and hold: wait before the next finger" now defaults to 0.05 s and "GUI long press: wait before the ring appears" to 0.4 s. Settings you changed yourself are kept.
+
 **1.1.128 (versionCode 1166)** GUI "tap and hold" and "double-tap and hold" gain tap and move with two more fingers and with three more fingers (nothing by default). Moves can zoom and pan or scroll. For example, assign "zoom and pan" to "tap and hold + move two more fingers" to zoom and pan the screen with two fingers while holding one.
 
 **1.1.127 (versionCode 1165)** ⚙ Settings › GUI gains "GUI tap and hold: wait before the next finger" (default 0.25 s, 0.05–1 s). It used to share the long-press "before the ring appears" time, so making tap and hold react sooner also made the ring appear sooner. The shorter it is, the more often the first finger of a two-finger gesture is taken as tap and hold.
