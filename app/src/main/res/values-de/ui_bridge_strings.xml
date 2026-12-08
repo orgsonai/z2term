@@ -9,6 +9,9 @@
     <string name="ui_bridge_accessibility_needed">Benötigt die Bedienungshilfe „z2term Android actions“.</string>
     <string name="ui_bridge_open_accessibility">Einstellungen für Bedienungshilfen öffnen</string>
     <string name="ui_bridge_apps_title">Berechtigung pro App</string>
+    <string name="ui_bridge_remove_app_title">Diese App aus der Liste entfernen?</string>
+    <string name="ui_bridge_remove_app_msg">„%1$s“ folgt dann der Einstellung für Apps, die nicht in der Liste stehen.</string>
+    <string name="ui_bridge_remove_app">Entfernen</string>
     <string name="ui_bridge_add_app">+ App hinzufügen</string>
     <string name="ui_bridge_grant_title">Dauer der Freigabe</string>
     <string name="ui_bridge_grant_value">%1$d Min.</string>

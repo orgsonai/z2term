@@ -11,8 +11,6 @@
     <string name="qr_action_no_app">Ninguna app de este dispositivo puede abrirlo.</string>
     <string name="qr_action_wifi_copied">Se copió la contraseña de la Wi-Fi. Elige la red en la lista y pégala.</string>
     <!-- ⚙設定の「QRツール」(0.8.602)。SettingsGroup.QR_TOOLS -->
-    <string name="settings_group_qr_tools">Herramientas QR</string>
-    <string name="settings_group_qr_tools_desc">Leer desde la cámara o imágenes y crear códigos QR</string>
     <string name="settings_qr_tools_open">Abrir herramientas QR</string>
     <string name="settings_qr_tools_hint">z2-qr empieza a leer con la cámara. Puedes ponerlo en un mosaico de ajustes rápidos o en un panel lateral.</string>
 </resources>

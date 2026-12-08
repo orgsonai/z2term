@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">접근성 서비스 \"z2term Android 동작\"이 필요합니다.</string>
     <string name="ui_bridge_open_accessibility">접근성 설정 열기</string>
     <string name="ui_bridge_apps_title">앱별 허용</string>
+    <string name="ui_bridge_remove_app_title">이 앱을 목록에서 뺄까요?</string>
+    <string name="ui_bridge_remove_app_msg">\'%1$s\'은(는) 목록에 없는 앱의 설정을 따르게 됩니다.</string>
+    <string name="ui_bridge_remove_app">빼기</string>
     <string name="ui_bridge_add_app">+ 앱 추가</string>
     <string name="ui_bridge_grant_title">일괄 허용 시간</string>
     <string name="ui_bridge_grant_value">%1$d분</string>

@@ -9,6 +9,9 @@
     <string name="ui_bridge_accessibility_needed">Memerlukan layanan aksesibilitas “z2term Android actions”.</string>
     <string name="ui_bridge_open_accessibility">Buka setelan aksesibilitas</string>
     <string name="ui_bridge_apps_title">Izin per aplikasi</string>
+    <string name="ui_bridge_remove_app_title">Lepas aplikasi ini dari daftar?</string>
+    <string name="ui_bridge_remove_app_msg">“%1$s” akan mengikuti pengaturan untuk aplikasi yang tidak ada di daftar.</string>
+    <string name="ui_bridge_remove_app">Lepas</string>
     <string name="ui_bridge_add_app">+ Tambah aplikasi</string>
     <string name="ui_bridge_grant_title">Durasi persetujuan</string>
     <string name="ui_bridge_grant_value">%1$d mnt</string>

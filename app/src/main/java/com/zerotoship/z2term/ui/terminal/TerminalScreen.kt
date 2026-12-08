@@ -4772,13 +4772,17 @@ internal fun ScrollIndicators(
             }
         } else if (scrollOffset > 0) {
             // スクロール位置インジケータ (右上、小、半透明)。今どれだけ遡っているか。
+            // ⭐ 押すと履歴の一番上へ飛ぶ (1.1.118・利用者の要望)。一番下へは右下の ↓。
+            // ⚠ スクロールバーの当たり判定 (右端 32dp) に重ねない。押せる札が上にあると、
+            //    一番上まで動かしたつまみをその場で掴み直せなくなる。
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 8.dp, top = 4.dp)
+                    .padding(end = 36.dp, top = 4.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(ZtsBgCard.copy(alpha = 0.75f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .clickable { session.setScrollOffset(session.emulator.buffer.scrollbackSize) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = pluralStringResource(R.plurals.scroll_offset_indicator, scrollOffset, scrollOffset),

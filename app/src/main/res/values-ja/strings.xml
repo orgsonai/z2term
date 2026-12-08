@@ -13,11 +13,11 @@
     <string name="settings_group_keyboard">キーボード・入力 / Language</string>
     <string name="settings_group_keyboard_desc">キーボードの大きさ・入力方法・辞書・表示言語</string>
     <string name="settings_group_linux">Linux 環境</string>
-    <string name="settings_group_linux_desc">OS・シェル・ストレージ・GUI</string>
-    <string name="settings_group_automation">権限・通知</string>
-    <string name="settings_group_automation_desc">アプリの権限と、通知・SMS・イベントのログ</string>
-    <string name="settings_group_app_lock">アプリロック</string>
-    <string name="settings_group_app_lock_desc">開くときに本人確認を求める</string>
+    <string name="settings_group_linux_desc">OS・シェル・ストレージ</string>
+    <string name="settings_group_gui">GUI</string>
+    <string name="settings_group_gui_desc">ローカル GUI・VNC・RDP・仮想マシンの表示・音・タッチ操作</string>
+    <string name="settings_group_automation">権限・ロック・通知</string>
+    <string name="settings_group_automation_desc">アプリの権限・アプリロックと、通知・SMS・イベントのログ</string>
     <string name="settings_group_maintenance">メンテナンス</string>
     <string name="settings_group_maintenance_desc">バックアップ・案内・キャッシュ整理・設定の初期化</string>
     <string name="settings_group_developer">開発者向け</string>
@@ -191,7 +191,6 @@
     <string name="settings_user_dict_dictionary_missing">選択した辞書が見つかりません。辞書を選び直してください</string>
     <string name="settings_special_key_bar">補助キーバー (OS のキーボード使用時)</string>
     <string name="settings_special_key_bar_desc">OS のキーボードに切り替えているとき、ESC・TAB・CTRL・矢印などの補助キーをキーボードの上に出す。OFF にすると出ない (内蔵キーボードには影響しない)。</string>
-    <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI 表示倍率 (次回 GUI 起動から反映)</string>
     <string name="settings_gui_hold_delay">GUI 長押し: 輪が出るまで</string>
     <string name="settings_gui_hold_ring">GUI 長押し: 輪が一周するまで (離すと右クリック)</string>
@@ -203,14 +202,20 @@
     <string name="settings_gui_pointer_accel_low">弱</string>
     <string name="settings_gui_pointer_accel_mid">中</string>
     <string name="settings_gui_pointer_accel_high">強</string>
-    <string name="gui_gestures_open">GUI のタッチ操作…</string>
-    <string name="gui_gestures_open_desc">指の操作ごとの動き、長押しの時間、ポインターの速さを決めます。</string>
-    <string name="gui_gestures_title">GUI のタッチ操作</string>
     <string name="gui_gestures_note">1 本指で動かすと、いつもポインターが動きます。ローカル GUI・VNC・RDP・仮想マシンのどの GUI タブにも効きます。</string>
     <string name="gui_gestures_section_tap">叩く・押す</string>
     <string name="gui_gestures_section_move">動かす</string>
     <string name="gui_gestures_section_timing">時間・速さ</string>
     <string name="gui_gestures_reset">既定に戻す</string>
+    <string name="gui_gestures_section_dt_hold">ダブルタップして押さえたまま</string>
+    <string name="gui_gestures_dt_hold_note">ダブルタップの 2 回目を離さずに、もう一方の指で操作します。スワイプとピンチの両方に動きがあるときは、2 本の指を近づける・離す向きに動かすとピンチになります。</string>
+    <string name="gui_gesture_dt_hold_tap">もう一方の指で叩く</string>
+    <string name="gui_gesture_dt_hold_swipe">もう一方の指でスワイプ</string>
+    <string name="gui_gesture_dt_hold_pinch">ピンチイン・アウト</string>
+    <string name="gui_action_zoom">画面の拡大・縮小</string>
+    <string name="gui_action_ctrl_scroll">Ctrl+ホイール (アプリ内の拡大・縮小)</string>
+    <string name="gui_gestures_reset_title">タッチ操作を既定に戻しますか？</string>
+    <string name="gui_gestures_reset_msg">ジェスチャーごとの動き、時間、ポインターの速さと加速をすべて最初の値に戻します。</string>
     <string name="gui_gesture_tap">タップ</string>
     <string name="gui_gesture_double_tap">ダブルタップ</string>
     <string name="gui_gesture_long_press">長押しして離す</string>
@@ -269,11 +274,8 @@
     <string name="settings_delete_os_in_use">選択中</string>
     <!-- 一覧からの削除確認 (0.8.452)。UI のミスタップだけを止める。CLI からの削除は通さない。 -->
     <string name="confirm_delete_item_msg">「%1$s」は削除され、元に戻せません。</string>
-    <string name="confirm_delete_ssh_profile_title">この接続先を削除しますか？</string>
     <string name="confirm_delete_remote_service_title">このサービスを削除しますか？</string>
     <string name="confirm_delete_forward_title">この転送を削除しますか？</string>
-    <string name="confirm_delete_server_title">このサーバーを削除しますか？</string>
-    <string name="confirm_delete_when_rule_title">このルールを削除しますか？</string>
     <string name="confirm_delete_os_title">%1$s のデータを削除しますか？</string>
     <string name="confirm_delete_os_msg">%1$s を使うターミナル・GUI・常駐処理を終了し、この OS のパッケージ・設定・ファイル・OS 専用ホーム領域・ダウンロード済みイメージを削除します。共有ホームは残ります。対象タブは残っている OS へ移り、OS がなくなる場合は Android シェルへ移ります。この操作は元に戻せません。削除しますか？</string>
     <string name="action_delete_os">削除する</string>
@@ -444,8 +446,11 @@
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
     <string name="list_reorder">並び替え</string>
     <string name="list_reorder_done">完了</string>
+    <string name="list_edit">編集</string>
+    <string name="list_undo">元に戻す</string>
+    <string name="list_removed_pending">%1$d 件を外しました。「完了」で削除します。</string>
     <string name="snippets_empty">未登録。「+ 新規」でコマンドを追加してください。</string>
-    <string name="snippets_hint">▸ 行をタップ → ターミナルに挿入 (Enter は付けない)\n▸ ≡ を掴んで上下ドラッグで並べ替え\n▸ ✎ 編集 / ✕ 削除</string>
+    <string name="snippets_hint">▸ 行をタップ → ターミナルに挿入 (Enter は付けない)\n▸ 「編集」中は行を上下・グループを左右にドラッグで並べ替え、✕ で外す\n▸ ✎ 編集</string>
     <string name="snippets_empty_command">(空)</string>
     <string name="snippets_new_entry_title">新規スニペット</string>
     <string name="snippets_edit_entry_title">編集</string>

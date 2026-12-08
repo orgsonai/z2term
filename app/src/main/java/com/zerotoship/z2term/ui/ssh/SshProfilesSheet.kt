@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -76,7 +77,9 @@ import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
 import com.zerotoship.z2term.ui.theme.ZtsBorder
 import com.zerotoship.z2term.ui.components.ConfirmDialog
-import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
+import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.rememberReorderState
 import com.zerotoship.z2term.ui.components.reorderItem
 import com.zerotoship.z2term.ui.components.StickyFooter
@@ -117,9 +120,6 @@ fun SshProfilesBody(
     }
     val profiles by profilesFlow.collectAsState()
     var editing by remember { mutableStateOf<SshProfile?>(null) }
-    // 「削除」は「編集」の隣にあり、押し間違えると接続先が鍵ごと消える (0.8.452)。
-    // ⚠ **CLI (z2-ssh) からの削除には確認を挟まない** — 打った時点で明示的なので。
-    var pendingDelete by remember { mutableStateOf<SshProfile?>(null) }
     // シリアル: 機器をまだ覚えていない接続先で 2 本以上挿してあるときだけ、どれを使うか聞く。
     // 1 本ならそのまま繋ぎ、繋がった機器をタブが覚える ([SerialChannel])。
     var serialPick by remember { mutableStateOf<Pair<SshProfile, List<SerialDevices.Candidate>>?>(null) }
@@ -133,8 +133,16 @@ fun SshProfilesBody(
     // 常駐トンネル (A2) が張れているかは、ここに出さないと**どこにも出ない**。⏻ の印だけでは
     // 「設定が ON」しか分からず、0.8.367 で LAN 到達性の担保になった以上それでは足りない。
     // ⚠ 常駐対象が 1 つも無いときはループを回さない (シートを開いている間ずっと動くため)。
-    // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「並び替え」で ≡ を出し、離したところで並びを保存する
+    // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「編集」の間だけ項目を掴んで動かせ、離したところで並びを保存する
     val reorder = rememberReorderState(spacing = 10.dp) { ids -> scope.launch { store.reorder(ids) } }
+    // 消すのは見出しの「編集」で ✕ を押したときだけ (1.1.118)。✕ はその場で一覧から外し、「完了」か
+    // 画面を離れたときに本当に消す (それまでは「元に戻す」で戻せる)。ふだんは削除ボタンを出さない
+    // (0.8.452 の確認ダイアログは、「削除」が「編集」の隣に常に出ていたためのもので、要らなくなった)。
+    // CLI (z2-ssh) からの削除はこれまでどおり確認しない。
+    fun deleteRemoved(ids: List<String>) {
+        if (ids.isNotEmpty()) launchDetached { ids.forEach { store.delete(it) } }
+    }
+    DisposableEffect(Unit) { onDispose { deleteRemoved(reorder.removals.take()) } }
     val hasResidentTunnel = profiles.any { it.hasSsh && it.residentTunnel }
     var tunnelStatuses by remember { mutableStateOf<List<TunnelManager.Status>>(emptyList()) }
     LaunchedEffect(hasResidentTunnel) {
@@ -157,9 +165,13 @@ fun SshProfilesBody(
             ListHeader(
                 onNew = { editing = newProfile() },
                 arranging = reorder.arranging,
-                canArrange = profiles.size >= 2 || reorder.arranging,
-                onArrange = { reorder.arranging = !reorder.arranging },
+                canArrange = profiles.isNotEmpty() || reorder.arranging,
+                onArrange = {
+                    if (reorder.arranging) deleteRemoved(reorder.removals.take())
+                    reorder.arranging = !reorder.arranging
+                },
             )
+            if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
             if (profiles.isEmpty()) {
                 EmptyState()
             } else {
@@ -169,14 +181,13 @@ fun SshProfilesBody(
                     ProfileRow(
                         modifier = Modifier.reorderItem(reorder, p.id),
                         arranging = reorder.arranging,
-                        handle = { ReorderHandle(reorder, p.id) },
+                        handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(p.id) }) },
                         profile = p,
                         tunnel = tunnelStatuses.firstOrNull { it.profileId == p.id },
                         onConnect = { connect(p) },
                         onSftp = { onSftp(p) },
                         onService = { service -> onService(p, service) },
-                        onEdit = { editing = p },
-                        onDelete = { pendingDelete = p }
+                        onEdit = { editing = p }
                     )
                 } }
             }
@@ -246,23 +257,6 @@ fun SshProfilesBody(
             },
         )
     }
-
-    pendingDelete?.let { target ->
-        ConfirmDialog(
-            title = stringResource(R.string.confirm_delete_ssh_profile_title),
-            message = stringResource(
-                R.string.confirm_delete_item_msg,
-                target.name.ifBlank { target.endpointDescription() },
-            ),
-            confirmLabel = stringResource(R.string.ssh_action_delete),
-            confirmColor = ZtsError,
-            onConfirm = {
-                pendingDelete = null
-                scope.launch { store.delete(target.id) }
-            },
-            onCancel = { pendingDelete = null },
-        )
-    }
 }
 
 private fun newProfile() = SshProfile(
@@ -299,7 +293,7 @@ private fun ListHeader(onNew: () -> Unit, arranging: Boolean, canArrange: Boolea
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = stringResource(if (arranging) R.string.list_reorder_done else R.string.list_reorder),
+                    text = stringResource(if (arranging) R.string.list_reorder_done else R.string.list_edit),
                     color = if (arranging) ZtsGreen else ZtsTextSecondary,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace
@@ -348,7 +342,7 @@ private fun EmptyState() {
 @Composable
 private fun ProfileRow(
     modifier: Modifier = Modifier,
-    /** 並び替え中 (≡ を出し、編集・削除・接続のボタンは隠す。押し間違えないように) */
+    /** 見出しの「編集」中 (✕ だけを出し、編集・接続のボタンは隠す。押し間違えないように) */
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
     profile: SshProfile,
@@ -357,8 +351,7 @@ private fun ProfileRow(
     onConnect: () -> Unit,
     onSftp: () -> Unit,
     onService: (RemoteService) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -386,7 +379,6 @@ private fun ProfileRow(
             )
             if (arranging) handle() else {
                 SmallButton(label = stringResource(R.string.ssh_action_edit), onClick = onEdit)
-                SmallButton(label = stringResource(R.string.ssh_action_delete), danger = true, onClick = onDelete)
             }
         }
         Text(

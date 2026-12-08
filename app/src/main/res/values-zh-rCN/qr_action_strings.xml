@@ -11,8 +11,6 @@
     <string name="qr_action_no_app">这台设备上没有能打开它的应用。</string>
     <string name="qr_action_wifi_copied">已复制 Wi-Fi 密码。请在列表中选择网络并粘贴。</string>
     <!-- ⚙設定の「QRツール」(0.8.602)。SettingsGroup.QR_TOOLS -->
-    <string name="settings_group_qr_tools">QR 工具</string>
-    <string name="settings_group_qr_tools_desc">从相机或图片读取，以及生成 QR 码</string>
     <string name="settings_qr_tools_open">打开 QR 工具</string>
     <string name="settings_qr_tools_hint">用 z2-qr 可以直接开始用相机读取。可以分配到快捷设置磁贴或边缘面板。</string>
 </resources>

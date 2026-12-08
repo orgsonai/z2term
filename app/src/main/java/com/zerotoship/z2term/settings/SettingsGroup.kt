@@ -45,7 +45,7 @@ enum class SettingsGroup(
         true
     ),
 
-    /** ディストロ / OS データの削除 / GUI */
+    /** ディストロ / OS データの削除 / 外部ストレージ / 初期コマンド */
     LINUX(
         "linux",
         R.string.settings_group_linux,
@@ -53,7 +53,25 @@ enum class SettingsGroup(
         false
     ),
 
-    /** Permissions and notification/event logging. Keep the persisted accordion ID. */
+    /**
+     * GUI (1.1.118・利用者の要望で Linux 環境から独立させた)。直接表示・音・表示倍率と、
+     * タッチ操作 (ジェスチャーごとの動き・時間・速さ)。ローカル GUI・VNC・RDP・仮想マシンの
+     * どの GUI タブにも効く。⚠ VNC・RDP は Linux を入れていなくても使うので、Linux 環境の中に
+     * 置くと探しに来た人が開かない。タッチ操作も別画面ではなくここに直接並べる。
+     */
+    GUI(
+        "gui",
+        R.string.settings_group_gui,
+        R.string.settings_group_gui_desc,
+        false
+    ),
+
+    /**
+     * Permissions, app lock and notification/event logging. Keep the persisted accordion ID.
+     *
+     * アプリロック (0.8.421) は 1.1.118 までは独立した見出しだった。GUI を独立させた分、見出しを
+     * 増やさないよう、誰が何をできるかの設定としてここへまとめた (利用者の判断)。
+     */
     PERMISSIONS(
         "automation",
         R.string.settings_group_automation,
@@ -62,41 +80,17 @@ enum class SettingsGroup(
     ),
 
     /**
-     * アプリロック (本人確認) — 0.8.421。
-     *
-     * ⚠ **見出しをそのまま機能の名前にしてある。** 「セキュリティ」のような入れ物の名前に
-     * すると、中に 1 つしかないのに開けるまで何があるか分からない。表示・キーボード・Linux の
-     * どれにも属さないので、既存のグループへ押し込むと**探す人が最後に開く場所**になる。
-     */
-    APP_LOCK(
-        "app_lock",
-        R.string.settings_group_app_lock,
-        R.string.settings_group_app_lock_desc,
-        false
-    ),
-
-    /**
-     * QR ツール (0.8.602)。カメラ・画像の読み取りと QR の作成を開く入口。
-     *
-     * ⚠ アプリロックと同じく**見出しをそのまま機能の名前にする**。コマンド一覧の取っ手の横
-     * (0.8.597) や接続先・スニペットの見出し (0.8.601) に置いたが、どちらもその場所の機能に見えて
-     * 違和感があった (利用者の指摘)。どこからでも呼べる入口は `z2-qr` (タイル・エッジパネル)。
-     */
-    /**
      * エッジパネルの設定への入口 (0.8.654)。それまでは端のバーからパネルを開き、メニューの外を
      * 長押しするしか入る道が無く、オフのままでは設定を触れなかった (利用者の指摘)。
+     *
+     * QR ツール (0.8.602・読み取りと作成の入口) も 1.1.118 からここに置く。それまでは独立した
+     * 見出しだった (アプリロックと同じく、GUI を独立させた分を減らす・利用者の判断)。どちらも
+     * 画面の外から呼ぶ道具の入口。どこからでも呼べる入口は `z2-qr` (タイル・エッジパネル)。
      */
     EDGE_PANEL(
         "edge_panel",
-        R.string.edge_title,
+        R.string.settings_group_edge,
         R.string.settings_group_edge_desc,
-        false
-    ),
-
-    QR_TOOLS(
-        "qr_tools",
-        R.string.settings_group_qr_tools,
-        R.string.settings_group_qr_tools_desc,
         false
     ),
 

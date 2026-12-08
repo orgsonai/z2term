@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Zeile %1$d · Höhe %2$d%% (Anteil am Panel)</string>
     <string name="edge_sketch_widths">Zeile %1$d · Breiten %2$s</string>
     <string name="edge_rows_reset">Alle Größen zurücksetzen</string>
-    <string name="settings_group_edge_desc">Panel-Einstellungen öffnen und Panels hinzufügen</string>
+    <string name="settings_group_edge">Edge-Panels und QR</string>
+    <string name="settings_group_edge_desc">Panel-Einstellungen öffnen, Panels anlegen, QR-Codes lesen und erstellen</string>
     <string name="settings_edge_open">Einstellungen der Randpanels öffnen</string>
     <string name="settings_edge_hint">Funktioniert auch mit ausgeschalteten Panels: Die Randleiste bleibt verborgen und sie bleiben nach dem Schließen aus. Gibt es noch kein Panel, öffnet sich stattdessen die Einrichtungsanleitung.</string>
     <string name="settings_edge_outside_long_press">Langes Drücken außerhalb eines offenen Panels öffnet seine Einstellungen</string>

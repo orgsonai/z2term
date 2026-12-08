@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">需要无障碍服务“z2term Android 操作”。</string>
     <string name="ui_bridge_open_accessibility">打开无障碍设置</string>
     <string name="ui_bridge_apps_title">按应用授权</string>
+    <string name="ui_bridge_remove_app_title">从列表中移除此应用？</string>
+    <string name="ui_bridge_remove_app_msg">“%1$s”将改为遵循“列表外的应用”的设置。</string>
+    <string name="ui_bridge_remove_app">移除</string>
     <string name="ui_bridge_add_app">+ 添加应用</string>
     <string name="ui_bridge_grant_title">批量允许时长</string>
     <string name="ui_bridge_grant_value">%1$d 分钟</string>

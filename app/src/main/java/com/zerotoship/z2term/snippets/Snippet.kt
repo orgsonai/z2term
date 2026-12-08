@@ -260,6 +260,17 @@ class SnippetStore(private val context: Context) {
     }
 
     /**
+     * グループの並びを ids の順にする (コマンドタブの「編集」でグループを左右に動かす・1.1.118)。
+     * ids に無いもの (並べている間に足されたもの) は後ろに残す。
+     */
+    suspend fun reorderGroups(ids: List<String>) {
+        context.snippetDataStore.edit { p ->
+            val rank = ids.withIndex().associate { it.value to it.index }
+            p[KEY_GROUPS] = serializeGroups(readGroups(p[KEY_GROUPS]).sortedBy { rank[it.id] ?: Int.MAX_VALUE })
+        }
+    }
+
+    /**
      * グループを消す。⚠ **中のスニペットは消さず、未分類へ戻す** — 棚を片付けたつもりで
      * 中身ごと失うのが一番困る。
      */

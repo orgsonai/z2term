@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">“z2term Android actions” erişilebilirlik hizmeti gerekir.</string>
     <string name="ui_bridge_open_accessibility">Erişilebilirlik ayarlarını aç</string>
     <string name="ui_bridge_apps_title">Uygulama başına izin</string>
+    <string name="ui_bridge_remove_app_title">Bu uygulama listeden çıkarılsın mı?</string>
+    <string name="ui_bridge_remove_app_msg">“%1$s”, listede olmayan uygulamaların ayarını izleyecek.</string>
+    <string name="ui_bridge_remove_app">Çıkar</string>
     <string name="ui_bridge_add_app">+ Uygulama ekle</string>
     <string name="ui_bridge_grant_title">Onay süresi</string>
     <string name="ui_bridge_grant_value">%1$d dk</string>

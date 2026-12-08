@@ -653,6 +653,26 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_GUI_GESTURES] = encoded }
     }
 
+    /**
+     * GUI のタッチ操作を既定へ戻す (1.1.118・利用者の要望)。ジェスチャーの割り当てに加えて、
+     * 長押しの時間・ダブルタップの間隔・叩いたの長さ・ポインターの速さと加速も最初の値にする。
+     *
+     * ⚠ キーを消すのではなく**既定値を書く** — 消すと持ち出した設定にその項目が載らず、
+     * 前の設定を戻したときに「既定へ戻した」ことが上書きされない ([PrefsPortable.applyTo] は
+     * 載っている項目しか書かない)。
+     */
+    suspend fun resetGuiTouch() {
+        context.dataStore.edit {
+            it[KEY_GUI_GESTURES] = ""
+            it[KEY_GUI_HOLD_RING_DELAY] = DEFAULT_GUI_HOLD_RING_DELAY_MS
+            it[KEY_GUI_HOLD_RING] = DEFAULT_GUI_HOLD_RING_MS
+            it[KEY_GUI_DOUBLE_TAP] = DEFAULT_GUI_DOUBLE_TAP_MS
+            it[KEY_GUI_MULTI_TAP] = DEFAULT_GUI_MULTI_TAP_MS
+            it[KEY_GUI_POINTER_SPEED] = DEFAULT_GUI_POINTER_SPEED
+            it[KEY_GUI_POINTER_ACCEL] = DEFAULT_GUI_POINTER_ACCEL
+        }
+    }
+
     suspend fun setGuiPointerAccel(value: Int) {
         context.dataStore.edit { it[KEY_GUI_POINTER_ACCEL] = value.coerceIn(0, MAX_GUI_POINTER_ACCEL) }
     }

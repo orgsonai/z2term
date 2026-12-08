@@ -44,9 +44,11 @@ import com.zerotoship.z2term.automation.SerialAccess
 import com.zerotoship.z2term.automation.UiBridgeSettings
 import com.zerotoship.z2term.edge.AndroidActions
 import com.zerotoship.z2term.edge.AppPickerActivity
+import com.zerotoship.z2term.ui.components.ConfirmDialog
 import com.zerotoship.z2term.ui.theme.ZtsBgCard
 import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBorder
+import com.zerotoship.z2term.ui.theme.ZtsError
 import com.zerotoship.z2term.ui.theme.ZtsGreen
 import com.zerotoship.z2term.ui.theme.ZtsTextPrimary
 import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
@@ -68,6 +70,8 @@ fun UiBridgeBody() {
     val app = context.applicationContext
     val settings = remember { UiBridgeSettings(app) }
     val scope = rememberCoroutineScope()
+    // 一覧から外す確認を出しているアプリ。null なら出していない。
+    var pendingRemove by remember { mutableStateOf<String?>(null) }
     // CLI からの変更 (承認後の allow・通知の停止) も開いたまま反映する。
     var tick by remember { mutableIntStateOf(0) }
     DisposableEffect(settings) {
@@ -126,6 +130,19 @@ fun UiBridgeBody() {
     }
 
     SectionTitle(stringResource(R.string.ui_bridge_apps_title))
+    pendingRemove?.let { pkg ->
+        ConfirmDialog(
+            title = stringResource(R.string.ui_bridge_remove_app_title),
+            message = stringResource(R.string.ui_bridge_remove_app_msg, UiBridge.label(app, pkg)),
+            confirmLabel = stringResource(R.string.ui_bridge_remove_app),
+            confirmColor = ZtsError,
+            onConfirm = {
+                pendingRemove = null
+                settings.setLevel(pkg, null)
+            },
+            onCancel = { pendingRemove = null },
+        )
+    }
     levels.filterKeys { it != UiBridgePolicy.DEFAULT_PATTERN }.toSortedMap().forEach { (pkg, level) ->
         key(pkg) {
             Column(
@@ -140,7 +157,8 @@ fun UiBridgeBody() {
                         Text(pkg, color = ZtsTextSecondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconCell(label = "✕", danger = true) { settings.setLevel(pkg, null) }
+                    // ✕ は確認してから外す (1.1.118・利用者の要望「✕ で消すものは全部確認」)。
+                    IconCell(label = "✕", danger = true) { pendingRemove = pkg }
                 }
                 LevelChoice(level) { settings.setLevel(pkg, it) }
             }

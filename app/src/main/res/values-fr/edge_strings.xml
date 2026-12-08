@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Ligne %1$d · hauteur %2$d%% (part du panneau)</string>
     <string name="edge_sketch_widths">Ligne %1$d · largeurs %2$s</string>
     <string name="edge_rows_reset">Réinitialiser toutes les tailles</string>
-    <string name="settings_group_edge_desc">Ouvrir les paramètres des panneaux et ajouter des panneaux</string>
+    <string name="settings_group_edge">Panneaux latéraux et QR</string>
+    <string name="settings_group_edge_desc">Ouvrir les réglages des panneaux, créer des panneaux, lire et créer des QR codes</string>
     <string name="settings_edge_open">Ouvrir les paramètres des panneaux latéraux</string>
     <string name="settings_edge_hint">Fonctionne même panneaux désactivés : la barre du bord reste cachée et ils restent désactivés après la fermeture. S’il n’y a pas encore de panneau, le guide de configuration s’ouvre à la place.</string>
     <string name="settings_edge_outside_long_press">Un appui long hors d’un panneau ouvert ouvre ses paramètres</string>

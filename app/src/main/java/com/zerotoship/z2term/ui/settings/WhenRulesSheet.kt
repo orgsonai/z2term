@@ -49,6 +49,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -88,13 +89,14 @@ import com.zerotoship.z2term.ui.theme.ZtsBgCard
 import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
 import com.zerotoship.z2term.ui.theme.ZtsBorder
-import com.zerotoship.z2term.ui.components.ConfirmDialog
 import com.zerotoship.z2term.ui.theme.ZtsError
 import com.zerotoship.z2term.ui.theme.ZtsGreen
 import com.zerotoship.z2term.ui.theme.ZtsTextPrimary
 import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
 import com.zerotoship.z2term.ui.theme.ZtsWarning
-import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
+import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
 import com.zerotoship.z2term.ui.components.ProvideStickyFooter
@@ -208,10 +210,19 @@ fun WhenRulesBody() {
     // 編集中はフォームだけを出す (常駐サーバータブと同じ作り)。
     var editing by remember { mutableStateOf<WhenRule?>(null) }
     var isNew by remember { mutableStateOf(false) }
-    // ✕ で消す前に一度止める (0.8.452)。一覧の ✕ は編集ボタンの隣にあり、ミスタップが
-    // そのままルールの消失になっていた。⚠ **`z2-when` からの削除には確認を挟まない** —
-    // コマンドは打った時点で明示的で、対話の余地がない。
-    var pendingDelete by remember { mutableStateOf<WhenRule?>(null) }
+    // 消すのは「編集」で ✕ を押したときだけ (1.1.118)。✕ はその場で一覧から外し、「完了」か
+    // 画面を離れたときに本当に消す (それまでは「元に戻す」で戻せる — 先に消すとログや秘密まで
+    // 消えて戻せない)。ふだんは ✕ を出さない (0.8.452 の確認ダイアログは、✕ が編集ボタンの隣に
+    // 常に出ていたためのもので、要らなくなった)。`z2-when` からの削除はこれまでどおり確認しない。
+    val appContext = context.applicationContext
+    fun deleteRemoved(ids: List<String>) {
+        if (ids.isEmpty()) return
+        launchDetached {
+            ids.forEach { WhenManager.removeRule(appContext, it) }
+            reloadTick++
+        }
+    }
+    DisposableEffect(Unit) { onDispose { deleteRemoved(reorder.removals.take()) } }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -266,10 +277,13 @@ fun WhenRulesBody() {
                 fontFamily = FontFamily.Monospace
             )
             Spacer(modifier = Modifier.width(8.dp))
-            // 並び替えは押している間だけ (≡ を常に出すと、スクロールの指で順番が変わる)。
-            if (rules.size >= 2 || reorder.arranging) {
-                PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_reorder),
-                    accent = reorder.arranging) { reorder.arranging = !reorder.arranging }
+            // 「編集」の間だけ、行を掴んで並べ替え・✕ で外せる (常に掴めると、スクロールの指で順番が変わる)。
+            if (rules.isNotEmpty() || reorder.arranging) {
+                PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_edit),
+                    accent = reorder.arranging) {
+                    if (reorder.arranging) deleteRemoved(reorder.removals.take())
+                    reorder.arranging = !reorder.arranging
+                }
                 Spacer(modifier = Modifier.width(8.dp))
             }
             PillButton(label = stringResource(R.string.when_new), accent = true) {
@@ -297,6 +311,7 @@ fun WhenRulesBody() {
             )
         }
 
+        if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
         if (rules.isEmpty()) {
             HintBox(stringResource(R.string.when_empty))
         } else {
@@ -310,7 +325,7 @@ fun WhenRulesBody() {
                         lastFiredAt = lastFired[rule.id],
                         modifier = Modifier.reorderItem(reorder, rule.id),
                         arranging = reorder.arranging,
-                        handle = { ReorderHandle(reorder, rule.id) },
+                        handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(rule.id) }) },
                         onToggle = { checked ->
                             scope.launch(Dispatchers.IO) {
                                 WhenManager.setRuleEnabled(context, rule.id, checked)
@@ -318,8 +333,7 @@ fun WhenRulesBody() {
                             }
                         },
                         onRunNow = { scope.launch(Dispatchers.IO) { WhenManager.runNow(context, rule) } },
-                        onEdit = { isNew = false; editing = rule },
-                        onDelete = { pendingDelete = rule }
+                        onEdit = { isNew = false; editing = rule }
                     )
                 }
             }
@@ -372,27 +386,6 @@ fun WhenRulesBody() {
         Spacer(modifier = Modifier.height(2.dp))
         HintBox(stringResource(R.string.when_hint))
     }
-
-    pendingDelete?.let { target ->
-        ConfirmDialog(
-            title = stringResource(R.string.confirm_delete_when_rule_title),
-            // 名前は任意なので、無ければトリガーで指す (一覧の見出しと同じ出し方)。
-            message = stringResource(
-                R.string.confirm_delete_item_msg,
-                target.name.ifBlank { target.trigger },
-            ),
-            confirmLabel = stringResource(R.string.ssh_action_delete),
-            confirmColor = ZtsError,
-            onConfirm = {
-                pendingDelete = null
-                scope.launch(Dispatchers.IO) {
-                    WhenManager.removeRule(context, target.id)
-                    reloadTick++
-                }
-            },
-            onCancel = { pendingDelete = null },
-        )
-    }
 }
 
 /** 一覧に出す発火の件数。多すぎるとタブが縦に伸びるだけで読めない。 */
@@ -423,7 +416,6 @@ private fun WhenRuleRow(
     onToggle: (Boolean) -> Unit,
     onRunNow: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     // ログは開いている間だけ読む (常時読むと一覧のポーリングが重くなる。ServerRow と同じ作法)。
@@ -514,12 +506,11 @@ private fun WhenRuleRow(
             }
             // ▶ = トリガーを待たずに 1 回試す。「充電したら…」を確かめるのに充電を
             // 抜き差しさせないための出口 (一時停止中でも動く)。
-            // 並び替え中は ≡ だけにする (隣の ✕ を動かす指で押さないように)。
+            // 「編集」中は ✕ だけにする (ほかのボタンを動かす指で押さないように)。ふだんは ✕ を出さない。
             if (arranging) handle() else {
                 IconCell(label = "▶", onClick = onRunNow)
                 IconCell(label = "▤", onClick = { logOpen = !logOpen })
                 IconCell(label = "✎", onClick = onEdit)
-                IconCell(label = "✕", danger = true, onClick = onDelete)
             }
         }
 

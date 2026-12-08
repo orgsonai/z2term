@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Hàng %1$d · cao %2$d%% (tỉ lệ của bảng)</string>
     <string name="edge_sketch_widths">Hàng %1$d · rộng %2$s</string>
     <string name="edge_rows_reset">Đặt lại mọi kích thước</string>
-    <string name="settings_group_edge_desc">Mở cài đặt bảng và thêm bảng</string>
+    <string name="settings_group_edge">Bảng cạnh và QR</string>
+    <string name="settings_group_edge_desc">Mở cài đặt bảng, tạo bảng, đọc và tạo mã QR</string>
     <string name="settings_edge_open">Mở cài đặt bảng cạnh</string>
     <string name="settings_edge_hint">Hoạt động cả khi bảng đang tắt: thanh cạnh vẫn ẩn và bảng vẫn tắt sau khi bạn đóng. Nếu chưa có bảng nào, hướng dẫn thiết lập sẽ mở ra.</string>
     <string name="settings_edge_outside_long_press">Nhấn giữ bên ngoài bảng đang mở để mở cài đặt của bảng</string>

@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Riga %1$d · altezza %2$d%% (quota del pannello)</string>
     <string name="edge_sketch_widths">Riga %1$d · larghezze %2$s</string>
     <string name="edge_rows_reset">Reimposta tutte le dimensioni</string>
-    <string name="settings_group_edge_desc">Apri le impostazioni dei pannelli e aggiungi pannelli</string>
+    <string name="settings_group_edge">Pannelli laterali e QR</string>
+    <string name="settings_group_edge_desc">Apri le impostazioni dei pannelli, crea pannelli, leggi e crea codici QR</string>
     <string name="settings_edge_open">Apri le impostazioni del pannello laterale</string>
     <string name="settings_edge_hint">Funziona anche con i pannelli disattivati: la barra laterale resta nascosta e i pannelli restano disattivati dopo la chiusura. Se non c’è ancora nessun pannello, si apre la guida di configurazione.</string>
     <string name="settings_edge_outside_long_press">Tieni premuto fuori da un pannello aperto per aprirne le impostazioni</string>

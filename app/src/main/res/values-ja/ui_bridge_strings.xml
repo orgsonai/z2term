@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">ユーザー補助「z2term Android 操作」が必要です。</string>
     <string name="ui_bridge_open_accessibility">ユーザー補助を開く</string>
     <string name="ui_bridge_apps_title">アプリごとの許可</string>
+    <string name="ui_bridge_remove_app_title">このアプリを一覧から外しますか？</string>
+    <string name="ui_bridge_remove_app_msg">「%1$s」は「一覧に無いアプリ」の設定に従うようになります。</string>
+    <string name="ui_bridge_remove_app">外す</string>
     <string name="ui_bridge_add_app">+ アプリを追加</string>
     <string name="ui_bridge_grant_title">まとめて許可する時間</string>
     <string name="ui_bridge_grant_value">%1$d 分</string>

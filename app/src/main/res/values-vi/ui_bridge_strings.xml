@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">Cần dịch vụ hỗ trợ tiếp cận “z2term Android actions”.</string>
     <string name="ui_bridge_open_accessibility">Mở cài đặt hỗ trợ tiếp cận</string>
     <string name="ui_bridge_apps_title">Quyền theo ứng dụng</string>
+    <string name="ui_bridge_remove_app_title">Bỏ ứng dụng này khỏi danh sách?</string>
+    <string name="ui_bridge_remove_app_msg">“%1$s” sẽ theo cài đặt của các ứng dụng không có trong danh sách.</string>
+    <string name="ui_bridge_remove_app">Bỏ</string>
     <string name="ui_bridge_add_app">+ Thêm ứng dụng</string>
     <string name="ui_bridge_grant_title">Thời hạn phê duyệt</string>
     <string name="ui_bridge_grant_value">%1$d phút</string>

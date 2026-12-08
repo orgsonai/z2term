@@ -11,8 +11,6 @@
     <string name="qr_action_no_app">Không có ứng dụng nào trên thiết bị này mở được nội dung này.</string>
     <string name="qr_action_wifi_copied">Đã sao chép mật khẩu Wi-Fi. Chọn mạng trong danh sách rồi dán vào.</string>
     <!-- ⚙設定の「QRツール」(0.8.602)。SettingsGroup.QR_TOOLS -->
-    <string name="settings_group_qr_tools">Công cụ QR</string>
-    <string name="settings_group_qr_tools_desc">Quét từ máy ảnh hoặc hình ảnh và tạo mã QR</string>
     <string name="settings_qr_tools_open">Mở công cụ QR</string>
     <string name="settings_qr_tools_hint">z2-qr bắt đầu quét bằng máy ảnh. Bạn có thể đặt nó lên ô Cài đặt nhanh hoặc bảng cạnh.</string>
 </resources>

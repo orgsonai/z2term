@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Linha %1$d · altura %2$d%% (parte do painel)</string>
     <string name="edge_sketch_widths">Linha %1$d · larguras %2$s</string>
     <string name="edge_rows_reset">Redefinir todos os tamanhos</string>
-    <string name="settings_group_edge_desc">Abrir as configurações dos painéis e adicionar painéis</string>
+    <string name="settings_group_edge">Painéis laterais e QR</string>
+    <string name="settings_group_edge_desc">Abrir ajustes dos painéis, criar painéis, ler e criar códigos QR</string>
     <string name="settings_edge_open">Abrir as configurações dos painéis laterais</string>
     <string name="settings_edge_hint">Funciona com os painéis desativados: a barra da borda fica oculta e eles continuam desativados depois de fechar. Se ainda não houver painel, abre o guia de configuração.</string>
     <string name="settings_edge_outside_long_press">Manter pressionado fora de um painel aberto abre as configurações dele</string>

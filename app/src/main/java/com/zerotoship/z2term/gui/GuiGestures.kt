@@ -20,9 +20,19 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
     DOUBLE_TAP_DRAG("double_tap_drag", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN)),
-    THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL));
+    THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
 
-    /** 叩く・押す / 1 本の指で動かす / 複数の指で動かす。選べる動きがそれぞれ違う。 */
+    // ダブルタップの 2 回目を押さえたまま、もう一方の指で操作 (1.1.118・利用者の要望)。
+    // 既定はどれも「何もしない」= 1.1.117 までと同じ (2 本指のズーム / パンになる)。
+    // どれかに動きを割り当てたときだけ、この操作に入る。
+    DT_HOLD_TAP("double_tap_hold_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    DT_HOLD_SWIPE("double_tap_hold_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE));
+
+    /** ダブルタップの 2 回目を押さえたまま操作する組か (設定画面で見出しを分けるため)。 */
+    val isDoubleTapHold: Boolean get() = this == DT_HOLD_TAP || this == DT_HOLD_SWIPE || this == DT_HOLD_PINCH
+
+    /** 叩く・押す / 1 本の指で動かす / 複数の指で動かす / 2 本の指の間隔を変える。選べる動きがそれぞれ違う。 */
     enum class Kind(val choices: List<GuiGestureAction.Type>) {
         TAP(listOf(
             GuiGestureAction.Type.LEFT_CLICK, GuiGestureAction.Type.RIGHT_CLICK,
@@ -36,6 +46,10 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
         )),
         MOVE_MANY(listOf(
             GuiGestureAction.Type.ZOOM_PAN, GuiGestureAction.Type.SCROLL, GuiGestureAction.Type.NONE,
+        )),
+        PINCH(listOf(
+            GuiGestureAction.Type.ZOOM, GuiGestureAction.Type.CTRL_SCROLL,
+            GuiGestureAction.Type.SCROLL, GuiGestureAction.Type.NONE,
         )),
     }
 }
@@ -55,6 +69,10 @@ data class GuiGestureAction(val type: Type, val key: String = "") {
         POINTER_MOVE("pointer_move"),
         SCROLL("scroll"),
         ZOOM_PAN("zoom_pan"),
+        /** 手元の表示だけを拡大・縮小する (相手には何も送らない)。ピンチ用。 */
+        ZOOM("zoom"),
+        /** Ctrl を押しながらホイール (相手のアプリ内の拡大・縮小)。ピンチ用。 */
+        CTRL_SCROLL("ctrl_scroll"),
     }
 
     val isNone: Boolean get() = type == Type.NONE

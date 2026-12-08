@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Baris %1$d · tinggi %2$d%% (bagian panel)</string>
     <string name="edge_sketch_widths">Baris %1$d · lebar %2$s</string>
     <string name="edge_rows_reset">Atur ulang semua ukuran</string>
-    <string name="settings_group_edge_desc">Buka setelan panel dan tambah panel</string>
+    <string name="settings_group_edge">Panel tepi dan QR</string>
+    <string name="settings_group_edge_desc">Buka pengaturan panel, buat panel, baca dan buat kode QR</string>
     <string name="settings_edge_open">Buka setelan panel tepi</string>
     <string name="settings_edge_hint">Bisa dipakai saat panel nonaktif: bilah tepi tetap tersembunyi dan panel tetap nonaktif setelah ditutup. Jika belum ada panel, panduan penyiapan yang terbuka.</string>
     <string name="settings_edge_outside_long_press">Tekan lama di luar panel yang terbuka untuk membuka setelannya</string>

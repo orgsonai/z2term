@@ -15,11 +15,11 @@
     <string name="settings_group_keyboard">Keyboard, input / Language</string>
     <string name="settings_group_keyboard_desc">Keyboard size, input methods, dictionaries and app language</string>
     <string name="settings_group_linux">Linux environment</string>
-    <string name="settings_group_linux_desc">OS, shell, storage and GUI</string>
-    <string name="settings_group_automation">Permissions and notifications</string>
-    <string name="settings_group_automation_desc">App permissions and notification, SMS and event logs</string>
-    <string name="settings_group_app_lock">App lock</string>
-    <string name="settings_group_app_lock_desc">Ask who you are before opening</string>
+    <string name="settings_group_linux_desc">OS, shell and storage</string>
+    <string name="settings_group_gui">GUI</string>
+    <string name="settings_group_gui_desc">Display, sound and touch for local GUI, VNC, RDP and virtual machines</string>
+    <string name="settings_group_automation">Permissions, lock and notifications</string>
+    <string name="settings_group_automation_desc">App permissions, app lock, and notification, SMS and event logs</string>
     <string name="settings_group_maintenance">Maintenance</string>
     <string name="settings_group_maintenance_desc">Backup, guides, cache cleanup and reset</string>
     <string name="settings_group_developer">Developer</string>
@@ -198,7 +198,6 @@
     <string name="settings_user_dict_dictionary_missing">The selected dictionary no longer exists. Choose it again</string>
     <string name="settings_special_key_bar">Special key bar (with the OS keyboard)</string>
     <string name="settings_special_key_bar_desc">While the OS keyboard is selected, show ESC, TAB, CTRL and arrow keys above it. Turn off to hide the bar (the built-in keyboard is unaffected).</string>
-    <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI magnification (applies from next GUI start)</string>
     <string name="settings_gui_hold_delay">GUI long press: wait before the ring appears</string>
     <string name="settings_gui_hold_ring">GUI long press: ring fill time (lift to right-click)</string>
@@ -210,14 +209,20 @@
     <string name="settings_gui_pointer_accel_low">Low</string>
     <string name="settings_gui_pointer_accel_mid">Medium</string>
     <string name="settings_gui_pointer_accel_high">High</string>
-    <string name="gui_gestures_open">GUI touch controls…</string>
-    <string name="gui_gestures_open_desc">Choose what each touch does, the long-press time and the pointer speed.</string>
-    <string name="gui_gestures_title">GUI touch controls</string>
     <string name="gui_gestures_note">Moving one finger always moves the pointer. These apply to every GUI tab: local GUI, VNC, RDP and virtual machines.</string>
     <string name="gui_gestures_section_tap">Tap and press</string>
     <string name="gui_gestures_section_move">Move</string>
     <string name="gui_gestures_section_timing">Time and speed</string>
     <string name="gui_gestures_reset">Reset to defaults</string>
+    <string name="gui_gestures_section_dt_hold">Double-tap and keep holding</string>
+    <string name="gui_gestures_dt_hold_note">Double-tap, keep the second touch down, and use another finger. When both swipe and pinch have an action, moving the fingers closer or apart is a pinch.</string>
+    <string name="gui_gesture_dt_hold_tap">Tap with another finger</string>
+    <string name="gui_gesture_dt_hold_swipe">Swipe with another finger</string>
+    <string name="gui_gesture_dt_hold_pinch">Pinch in / out</string>
+    <string name="gui_action_zoom">Zoom the screen</string>
+    <string name="gui_action_ctrl_scroll">Ctrl + wheel (zoom inside the app)</string>
+    <string name="gui_gestures_reset_title">Reset touch settings?</string>
+    <string name="gui_gestures_reset_msg">All gesture actions, timings and pointer speed go back to their defaults.</string>
     <string name="gui_gesture_tap">Tap</string>
     <string name="gui_gesture_double_tap">Double tap</string>
     <string name="gui_gesture_long_press">Long press, then lift</string>
@@ -276,11 +281,8 @@
     <string name="settings_delete_os_in_use">Selected</string>
     <!-- 一覧からの削除確認 (0.8.452)。UI のミスタップだけを止める。CLI からの削除は通さない。 -->
     <string name="confirm_delete_item_msg">“%1$s” will be deleted and cannot be restored.</string>
-    <string name="confirm_delete_ssh_profile_title">Delete this connection?</string>
     <string name="confirm_delete_remote_service_title">Delete this service?</string>
     <string name="confirm_delete_forward_title">Delete this port forward?</string>
-    <string name="confirm_delete_server_title">Delete this server?</string>
-    <string name="confirm_delete_when_rule_title">Delete this rule?</string>
     <string name="confirm_delete_os_title">Delete %1$s data?</string>
     <string name="confirm_delete_os_msg">Terminal, GUI and background processes using %1$s will stop. Its packages, settings, files, OS-specific home directories and downloaded images will be deleted. The shared home is kept. Affected tabs switch to a remaining OS, or to the Android shell if none remain. This cannot be undone. Delete this OS?</string>
     <string name="action_delete_os">Delete</string>
@@ -453,8 +455,11 @@
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
     <string name="list_reorder">Reorder</string>
     <string name="list_reorder_done">Done</string>
+    <string name="list_edit">Edit</string>
+    <string name="list_undo">Undo</string>
+    <string name="list_removed_pending">%1$d removed. Deleted when you tap Done.</string>
     <string name="snippets_empty">No entries. Tap "+ New" to add a command.</string>
-    <string name="snippets_hint">▸ Tap a row → inserted into the terminal (no Enter)\n▸ Hold ≡ and drag up/down to reorder\n▸ ✎ edit / ✕ delete</string>
+    <string name="snippets_hint">▸ Tap a row → inserted into the terminal (no Enter)\n▸ In Edit, drag a row up/down to reorder, drag a group left/right, ✕ removes\n▸ ✎ edit</string>
     <string name="snippets_empty_command">(empty)</string>
     <string name="snippets_new_entry_title">New snippet</string>
     <string name="snippets_edit_entry_title">Edit</string>

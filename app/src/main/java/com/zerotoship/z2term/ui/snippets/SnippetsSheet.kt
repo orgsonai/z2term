@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -38,6 +39,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,7 +74,14 @@ import com.zerotoship.z2term.snippets.Snippet
 import com.zerotoship.z2term.snippets.SnippetGroup
 import com.zerotoship.z2term.snippets.SnippetTemplate
 import com.zerotoship.z2term.snippets.SnippetStore
+import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
+import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.PendingRemovals
 import com.zerotoship.z2term.ui.components.REORDER_SETTLE_MS
+import com.zerotoship.z2term.ui.components.ReorderState
+import com.zerotoship.z2term.ui.components.launchDetached
+import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.reorderItem
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
@@ -376,8 +385,22 @@ private fun SnippetsBody(
     // ⚠ 考え方は共通部品の ReorderState と同じ (自動化タブ・常駐サーバータブが使っている方)。
     // こちらは行が固定高なので独自のままだが、直すときは両方を見ること。
     var draggingId by remember { mutableStateOf<String?>(null) }
-    // 並び替え中か。≡ はこの間だけ出す (常に出すと、スクロールの指が触れて順番が変わる)。
+    // 「編集」中か。行を掴んで並べ替え・✕ で外せるのはこの間だけ (常に掴めると、スクロールの指で
+    // 順番が変わる)。1.1.118 で ≡ だけを掴む形から行全体へ、見出しも「並び替え」から「編集」へ。
     var arranging by remember { mutableStateOf(false) }
+    // 「編集」中に ✕ で外したもの。「完了」か画面を離れたときに本当に消す (それまでは「元に戻す」)。
+    // ふだんは ✕ を出さない (1.1.118・利用者の要望)。
+    val removals = remember { PendingRemovals() }
+    fun deleteRemoved(ids: List<String>) {
+        if (ids.isNotEmpty()) launchDetached { ids.forEach { store.delete(it) } }
+    }
+    DisposableEffect(Unit) { onDispose { deleteRemoved(removals.take()) } }
+    // グループの並べ替え (1.1.118・利用者の要望)。「編集」中だけ、グループの札を左右に動かせる。
+    val groupScroll = rememberScrollState()
+    val groupReorder = rememberReorderState(spacing = 6.dp, vertical = false, scrollState = groupScroll) { ids ->
+        scope.launch { store.reorderGroups(ids) }
+    }
+    LaunchedEffect(arranging) { groupReorder.arranging = arranging }
     var dragDy by remember { mutableStateOf(0f) }
     var order by remember { mutableStateOf<List<Snippet>>(emptyList()) }
     // 指を離したあと、半端に残ったズレを 0 まで滑らせている最中の行 (0.8.272)。
@@ -389,9 +412,12 @@ private fun SnippetsBody(
     var pendingIds by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(visible, draggingId) {
         if (draggingId != null) return@LaunchedEffect
+        removals.prune(snippets.map { it.id })
+        // ✕ で外したもの (まだ消していない・消している最中) は出さない。
+        val shown = visible.filterNot { removals.hides(it.id) }
         val p = pendingIds
         if (p != null) {
-            val ids = visible.map { it.id }
+            val ids = shown.map { it.id }
             when {
                 // 顔ぶれが変わった (追加・削除) なら flow 側が正しい。
                 ids.size != p.size || ids.toSet() != p.toSet() -> pendingIds = null
@@ -401,7 +427,7 @@ private fun SnippetsBody(
                 else -> return@LaunchedEffect
             }
         }
-        order = visible
+        order = shown
     }
     // 1 行ぶんのピッチ (行高 + Column の spacedBy 10dp)。これを超えて動かしたら隣と入れ替える。
     val rowPitchPx = with(LocalDensity.current) { (SNIPPET_ROW_HEIGHT + 10.dp).toPx() }
@@ -418,11 +444,24 @@ private fun SnippetsBody(
             ListHeader(
                 onNew = { editing = newSnippet(selectedGroup) },
                 arranging = arranging,
-                onArrange = (order.size >= 2 || arranging).takeIf { it }?.let { { arranging = !arranging } }
+                onArrange = (order.isNotEmpty() || groups.size >= 2 || arranging).takeIf { it }?.let {
+                    {
+                        if (arranging) deleteRemoved(removals.take())
+                        arranging = !arranging
+                    }
+                }
             )
+            if (arranging) ArrangeUndoBar(removals) {
+                val (id, i) = removals.undo() ?: return@ArrangeUndoBar
+                val back = snippets.firstOrNull { it.id == id } ?: return@ArrangeUndoBar
+                order = order.toMutableList().also { it.add(i.coerceIn(0, it.size), back) }
+                pendingIds = pendingIds?.let { order.map { s -> s.id } }
+            }
             GroupBar(
                 groups = groups,
                 selected = selectedGroup,
+                reorder = groupReorder,
+                scrollState = groupScroll,
                 onSelect = { selectedGroup = it },
                 onEditGroup = { groupEditing = it },
                 onAddGroup = { groupEditing = newGroup() }
@@ -451,7 +490,15 @@ private fun SnippetsBody(
                                 else { onRun(s.command); onDismiss() }
                             },
                             onEdit = { editing = s },
-                            onDelete = { scope.launch { store.delete(s.id) } },
+                            onDelete = {
+                                // 一覧から外すだけ (消すのは「完了」か画面を離れたとき)。
+                                val i = order.indexOfFirst { it.id == s.id }
+                                if (i >= 0 && draggingId != s.id) {
+                                    removals.add(s.id, i)
+                                    order = order.filterNot { it.id == s.id }
+                                    pendingIds = pendingIds?.let { it - s.id }
+                                }
+                            },
                             onDragStart = {
                                 // 前の行がまだ着地中なら止めて、そこから掴み直す。
                                 settleJob?.cancel()
@@ -712,7 +759,7 @@ private fun ListHeader(onNew: () -> Unit, arranging: Boolean = false, onArrange:
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = stringResource(if (arranging) R.string.list_reorder_done else R.string.list_reorder),
+                    text = stringResource(if (arranging) R.string.list_reorder_done else R.string.list_edit),
                     color = if (arranging) ZtsGreen else ZtsTextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -800,6 +847,9 @@ private fun HintBlock() {
 private fun GroupBar(
     groups: List<SnippetGroup>,
     selected: String,
+    /** グループの並べ替え。「編集」中 ([ReorderState.arranging]) だけ札を左右に動かせる (1.1.118)。 */
+    reorder: ReorderState,
+    scrollState: ScrollState,
     onSelect: (String) -> Unit,
     onEditGroup: (SnippetGroup) -> Unit,
     onAddGroup: () -> Unit
@@ -807,7 +857,7 @@ private fun GroupBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         GroupChip(
@@ -815,14 +865,22 @@ private fun GroupBar(
             selected = selected.isEmpty(),
             onClick = { onSelect("") }
         )
-        groups.forEach { g ->
-            val open = g.id == selected
-            GroupChip(
-                label = if (open) g.name + " ✎" else g.name,
-                selected = open,
-                // 開いているものをもう一度押す = そのグループの編集。閉じているものは開くだけ。
-                onClick = { if (open) onEditGroup(g) else onSelect(g.id) }
-            )
+        reorder.sync(groups.map { it.id })
+        val byId = groups.associateBy { it.id }
+        reorder.order.mapNotNull { byId[it] }.forEach { g ->
+            // key(id) でノード identity を固定 → 並べ替え中も掴んだ札に指が追従する。
+            key(g.id) {
+                val open = g.id == selected
+                val dragging = reorder.draggingId == g.id
+                GroupChip(
+                    label = if (open && !reorder.arranging) g.name + " ✎" else g.name,
+                    selected = open || dragging,
+                    modifier = Modifier.reorderItem(reorder, g.id),
+                    // 開いているものをもう一度押す = そのグループの編集。閉じているものは開くだけ。
+                    // 「編集」中は開くだけ (並べている最中に編集画面へ飛ばない)。
+                    onClick = { if (open && !reorder.arranging) onEditGroup(g) else onSelect(g.id) }
+                )
+            }
         }
         GroupChip(
             label = stringResource(R.string.snippets_group_add),
@@ -833,12 +891,12 @@ private fun GroupBar(
 }
 
 @Composable
-private fun GroupChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun GroupChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val border = if (selected) ZtsGreen else ZtsBorder
     val bg = if (selected) ZtsGreen.copy(alpha = 0.18f) else ZtsBgCard
     val fg = if (selected) ZtsGreen else ZtsTextPrimary
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(8.dp))
@@ -922,7 +980,8 @@ private fun GroupEditForm(
 /**
  * スニペット 1 行 (固定高 [SNIPPET_ROW_HEIGHT])。
  *  - 左側のテキスト領域をタップ → 挿入 (onRun)。コマンドを主表示、ラベルは上に薄く添える。
- *  - 右側に ✎ (編集) / ✕ (削除)。並び替え中 ([arranging]) はそれらの代わりに ≡ (ドラッグして並べ替え) だけを出す。
+ *  - 右側に QR / ✎ (編集)。見出しの「編集」中 ([arranging]) はそれらの代わりに ✕ (一覧から外す・確認なし)
+ *    だけを出し、**行のどこを掴んでも**上下に動かして並べ替えられる (1.1.118。以前は ≡ だけを掴めた)。
  *  - ドラッグ中は緑枠 + 前面 (zIndex) + 指追従 (translationY) で表示。
  */
 @Composable
@@ -948,7 +1007,20 @@ private fun SnippetRow(
             .graphicsLayer { translationY = dragOffsetY }
             .clip(RoundedCornerShape(8.dp))
             .background(ZtsBgCard)
-            .border(1.dp, if (dragging) ZtsGreen else ZtsBorder, RoundedCornerShape(8.dp)),
+            .border(1.dp, if (dragging) ZtsGreen else ZtsBorder, RoundedCornerShape(8.dp))
+            .then(
+                if (arranging) Modifier.pointerInput(snippet.id) {
+                    detectDragGestures(
+                        onDragStart = { onDragStart() },
+                        onDragEnd = { onDragEnd() },
+                        onDragCancel = { onDragEnd() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount.y)
+                        }
+                    )
+                } else Modifier
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // テキスト領域 = 挿入ボタン (行タップで挿入)。コマンドを主表示。
@@ -995,31 +1067,8 @@ private fun SnippetRow(
                 maxLines = 1
             )
         }
-        // ドラッグハンドル (≡)。並び替え中だけ出す。ここを掴んで上下に動かすと並べ替え。
-        if (arranging) Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .pointerInput(snippet.id) {
-                    detectDragGestures(
-                        onDragStart = { onDragStart() },
-                        onDragEnd = { onDragEnd() },
-                        onDragCancel = { onDragEnd() },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            onDrag(dragAmount.y)
-                        }
-                    )
-                }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "≡",
-                color = if (dragging) ZtsGreen else ZtsTextSecondary,
-                fontSize = 18.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
+        // 「編集」中は ✕ だけ。確認は出さずに一覧から外す (「元に戻す」で戻せる)。
+        if (arranging) ArrangeDeleteButton(onClick = onDelete)
         if (!arranging) {
             if (com.zerotoship.z2term.qr.QrContent.singleLine(snippet.command)) {
                 IconCell(label = "QR", onClick = {
@@ -1027,7 +1076,6 @@ private fun SnippetRow(
                 })
             }
             IconCell(label = "✎", onClick = onEdit)
-            IconCell(label = "✕", danger = true, onClick = onDelete)
         }
     }
 }

@@ -11,11 +11,11 @@
     <string name="settings_group_keyboard">键盘、输入 / Language</string>
     <string name="settings_group_keyboard_desc">键盘大小、输入方式、词典、显示语言</string>
     <string name="settings_group_linux">Linux 环境</string>
-    <string name="settings_group_linux_desc">系统、Shell、存储、图形界面</string>
-    <string name="settings_group_automation">权限与通知</string>
-    <string name="settings_group_automation_desc">应用权限及通知、短信、事件日志</string>
-    <string name="settings_group_app_lock">应用锁</string>
-    <string name="settings_group_app_lock_desc">打开前先验证身份</string>
+    <string name="settings_group_linux_desc">系统、Shell、存储</string>
+    <string name="settings_group_gui">图形界面</string>
+    <string name="settings_group_gui_desc">本地 GUI、VNC、RDP、虚拟机的显示、声音和触控操作</string>
+    <string name="settings_group_automation">权限、锁定与通知</string>
+    <string name="settings_group_automation_desc">应用权限、应用锁及通知、短信、事件日志</string>
     <string name="settings_group_maintenance">维护</string>
     <string name="settings_group_maintenance_desc">备份、指南、清理缓存、恢复设置</string>
     <string name="settings_group_developer">开发者选项</string>
@@ -188,7 +188,6 @@
     <string name="settings_user_dict_dictionary_missing">找不到所选的词典。请重新选择词典</string>
     <string name="settings_special_key_bar">辅助键栏 (使用系统键盘时)</string>
     <string name="settings_special_key_bar_desc">切换到系统键盘时，在它上方显示 ESC、TAB、CTRL 和方向键等辅助键。关闭则不显示 (对内置键盘没有影响)。</string>
-    <string name="settings_section_gui">图形界面</string>
     <string name="settings_gui_magnification">图形界面缩放倍率 (下次启动图形界面时生效)</string>
     <string name="settings_gui_hold_delay">图形界面长按: 出现圆环前的等待</string>
     <string name="settings_gui_hold_ring">图形界面长按: 圆环转满一圈的时间 (松开即右键)</string>
@@ -200,14 +199,20 @@
     <string name="settings_gui_pointer_accel_low">弱</string>
     <string name="settings_gui_pointer_accel_mid">中</string>
     <string name="settings_gui_pointer_accel_high">强</string>
-    <string name="gui_gestures_open">图形界面触控操作…</string>
-    <string name="gui_gestures_open_desc">设置每种触控的动作、长按时间和指针速度。</string>
-    <string name="gui_gestures_title">图形界面触控操作</string>
     <string name="gui_gestures_note">单指移动始终移动指针。对所有图形界面标签页生效: 本地图形界面、VNC、RDP 和虚拟机。</string>
     <string name="gui_gestures_section_tap">点按</string>
     <string name="gui_gestures_section_move">移动</string>
     <string name="gui_gestures_section_timing">时间与速度</string>
     <string name="gui_gestures_reset">恢复默认</string>
+    <string name="gui_gestures_section_dt_hold">双击后按住</string>
+    <string name="gui_gestures_dt_hold_note">双击后第二下不松开，用另一根手指操作。滑动和捏合都设置了动作时，两指靠近或分开的方向算作捏合。</string>
+    <string name="gui_gesture_dt_hold_tap">另一根手指轻点</string>
+    <string name="gui_gesture_dt_hold_swipe">另一根手指滑动</string>
+    <string name="gui_gesture_dt_hold_pinch">捏合 / 张开</string>
+    <string name="gui_action_zoom">缩放画面</string>
+    <string name="gui_action_ctrl_scroll">Ctrl+滚轮 (应用内缩放)</string>
+    <string name="gui_gestures_reset_title">恢复触控操作的默认设置？</string>
+    <string name="gui_gestures_reset_msg">各手势的动作、时间以及指针速度和加速都会恢复为初始值。</string>
     <string name="gui_gesture_tap">点按</string>
     <string name="gui_gesture_double_tap">双击</string>
     <string name="gui_gesture_long_press">长按后松开</string>
@@ -266,11 +271,8 @@
     <string name="settings_delete_os_in_use">已选择</string>
     <!-- 一覧からの削除確認 (0.8.452)。UI のミスタップだけを止める。CLI からの削除は通さない。 -->
     <string name="confirm_delete_item_msg">“%1$s”将被删除，且无法恢复。</string>
-    <string name="confirm_delete_ssh_profile_title">删除此连接？</string>
     <string name="confirm_delete_remote_service_title">删除此服务？</string>
     <string name="confirm_delete_forward_title">删除此端口转发？</string>
-    <string name="confirm_delete_server_title">删除此服务器？</string>
-    <string name="confirm_delete_when_rule_title">删除此规则？</string>
     <string name="confirm_delete_os_title">要删除 %1$s 的数据吗？</string>
     <string name="confirm_delete_os_msg">将停止使用 %1$s 的终端、GUI 和后台进程，并删除此 OS 的软件包、设置、文件、OS 专用主目录和已下载的镜像。共享主目录会保留。受影响的标签页将切换到剩余的 OS；如果没有 OS，则切换到 Android shell。此操作无法撤销。确定删除吗？</string>
     <string name="action_delete_os">删除</string>
@@ -426,8 +428,11 @@
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
     <string name="list_reorder">排序</string>
     <string name="list_reorder_done">完成</string>
+    <string name="list_edit">编辑</string>
+    <string name="list_undo">撤销</string>
+    <string name="list_removed_pending">已移除 %1$d 项。点“完成”后删除。</string>
     <string name="snippets_empty">还没有登记。点击“+ 新建”来添加命令。</string>
-    <string name="snippets_hint">▸ 点击某一行 → 插入到终端 (不带回车)\n▸ 按住 ≡ 上下拖动可重新排序\n▸ ✎ 编辑 / ✕ 删除</string>
+    <string name="snippets_hint">▸ 点击某一行 → 插入到终端 (不带回车)\n▸ “编辑”中可上下拖动行、左右拖动分组来排序，✕ 移除\n▸ ✎ 编辑</string>
     <string name="snippets_empty_command">(空)</string>
     <string name="snippets_new_entry_title">新建代码片段</string>
     <string name="snippets_edit_entry_title">编辑</string>

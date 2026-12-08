@@ -232,8 +232,6 @@ fun SettingsSheet(
     var imeHistoryOpen by remember { mutableStateOf(false) }
     // 自分で足した顔文字・AA の一覧。true の間 [CustomKaomojiSheet] を表示する。
     var customKaomojiOpen by remember { mutableStateOf(false) }
-    // GUI のタッチ操作 (1.1.116)。true の間 [GuiGesturesSheet] を表示する。
-    var guiGesturesOpen by remember { mutableStateOf(false) }
     // カスタム配列エディタは別 Dialog ではなく、設定画面の同じ Surface 内で固定ページに切り替える。
     var keyLayoutEditingId by remember { mutableStateOf<String?>(null) }
     // 持ち出し / 引き継ぎ (0.8.239)。秘密を含めるときだけ合言葉を要る形にする。
@@ -1260,42 +1258,6 @@ fun SettingsSheet(
                     }
                 }
 
-                Section(title = stringResource(R.string.settings_section_gui)) {
-                    ToggleField(
-                        title = stringResource(R.string.settings_gui_direct),
-                        description = stringResource(R.string.settings_gui_direct_desc),
-                        checked = settings.guiDirect,
-                        onChange = { session.setGuiDirect(it) }
-                    )
-                    ToggleField(
-                        title = stringResource(R.string.settings_gui_audio),
-                        description = stringResource(R.string.settings_gui_audio_desc),
-                        checked = settings.guiAudioEnabled,
-                        onChange = { session.setGuiAudioEnabled(it) }
-                    )
-                    // ジェスチャーごとの動き・長押しの時間・ポインターの速さは別画面 (1.1.116)。
-                    // ローカル GUI・VNC・RDP・仮想マシンのどの GUI タブにも効く。
-                    Text(
-                        text = stringResource(R.string.gui_gestures_open_desc),
-                        color = ZtsTextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    ActionButton(
-                        label = stringResource(R.string.gui_gestures_open),
-                        onClick = { guiGesturesOpen = true }
-                    )
-                }
-
-                SliderField(
-                    title = stringResource(R.string.settings_gui_magnification),
-                    value = settings.guiMagnification,
-                    range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
-                    steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
-                    valueLabel = { "%.1f×".format(it) },
-                    onChange = { session.setGuiMagnification(it) }
-                )
-
                 ToggleField(
                     title = stringResource(R.string.settings_confirm_download),
                     description = stringResource(R.string.settings_confirm_download_desc),
@@ -1309,6 +1271,32 @@ fun SettingsSheet(
                     value = settings.initCommand,
                     onChange = { session.setInitCommand(it) }
                 )
+            }
+
+            // GUI (1.1.118)。Linux 環境から独立させ、タッチ操作もここに直接並べる。
+            SettingsGroupSection(SettingsGroup.GUI) {
+                ToggleField(
+                    title = stringResource(R.string.settings_gui_direct),
+                    description = stringResource(R.string.settings_gui_direct_desc),
+                    checked = settings.guiDirect,
+                    onChange = { session.setGuiDirect(it) }
+                )
+                ToggleField(
+                    title = stringResource(R.string.settings_gui_audio),
+                    description = stringResource(R.string.settings_gui_audio_desc),
+                    checked = settings.guiAudioEnabled,
+                    onChange = { session.setGuiAudioEnabled(it) }
+                )
+                SliderField(
+                    title = stringResource(R.string.settings_gui_magnification),
+                    value = settings.guiMagnification,
+                    range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
+                    steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
+                    valueLabel = { "%.1f×".format(it) },
+                    onChange = { session.setGuiMagnification(it) }
+                )
+                // ジェスチャーごとの動き・時間・速さ (1.1.116 で別画面に作ったものを 1.1.118 でここへ)。
+                GuiTouchSettings(settings = settings, session = session)
             }
 
             SettingsGroupSection(SettingsGroup.PERMISSIONS) {
@@ -1326,6 +1314,64 @@ fun SettingsSheet(
                         Text(stringResource(R.string.settings_phantom_title), color = ZtsTextPrimary, fontSize = 12.sp)
                         Text(stringResource(R.string.settings_phantom_desc), color = ZtsTextSecondary, fontSize = 10.sp)
                         CopyableCommand(label = stringResource(R.string.settings_cmd_copy_label), command = BatteryGuard.PHANTOM_DISABLE_ADB)
+                    }
+
+                    // アプリロック (0.8.421)。1.1.118 で独立した見出しからここへ (利用者の判断。
+                    // GUI を独立させた分、見出しを増やさない。誰が何をできるかの設定を 1 か所に)。
+                    // 本人確認の手段が端末に無ければ、ON にさせない。⛔ ON にできてしまうと
+                    // 「二度と開けないアプリ」を作ることになる。判定は OS の状態なので
+                    // remember しない (設定画面で PIN を掛けて戻ってきたら効いてほしい)。
+                    val lockAvailable = AppLock.isAvailable(context)
+                    Section(title = stringResource(R.string.settings_section_app_lock)) {
+                        if (!lockAvailable) {
+                            Text(
+                                text = stringResource(R.string.settings_app_lock_unavailable),
+                                color = ZtsWarning,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        ToggleField(
+                            title = stringResource(R.string.settings_app_lock_toggle),
+                            description = stringResource(R.string.settings_app_lock_toggle_desc),
+                            checked = settings.appLockEnabled && lockAvailable,
+                            onChange = { session.setAppLockEnabled(it) },
+                            locked = !lockAvailable
+                        )
+                        // 猶予は ON のときだけ出す (OFF のまま並べても意味を持たない)。
+                        if (settings.appLockEnabled && lockAvailable) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.settings_app_lock_grace),
+                                color = ZtsTextPrimary,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_app_lock_grace_desc),
+                                color = ZtsTextSecondary,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            ChipRow(
+                                options = AppSettings.APP_LOCK_GRACE_CHOICES.map { it.toString() },
+                                selected = settings.appLockGraceSec.toString(),
+                                labels = AppSettings.APP_LOCK_GRACE_CHOICES.associate { sec ->
+                                    sec.toString() to stringResource(appLockGraceLabel(sec))
+                                },
+                                onSelect = { v -> v.toIntOrNull()?.let { session.setAppLockGraceSec(it) } }
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // ⚠ 何を守れないかを画面に書く。ここを書かないと「ロックしたのだから
+                        //    裏の作業も止まる/守られる」と読まれる。
+                        Text(
+                            text = stringResource(R.string.settings_app_lock_note),
+                            color = ZtsTextSecondary,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
                     }
 
                 } else {
@@ -1576,64 +1622,6 @@ fun SettingsSheet(
                 }
             }
 
-            SettingsGroupSection(SettingsGroup.APP_LOCK) {
-                // 本人確認の手段が端末に無ければ、ON にさせない。⛔ ON にできてしまうと
-                // 「二度と開けないアプリ」を作ることになる。判定は OS の状態なので
-                // remember しない (設定画面で PIN を掛けて戻ってきたら効いてほしい)。
-                val lockAvailable = AppLock.isAvailable(context)
-                Section(title = stringResource(R.string.settings_section_app_lock)) {
-                    if (!lockAvailable) {
-                        Text(
-                            text = stringResource(R.string.settings_app_lock_unavailable),
-                            color = ZtsWarning,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                    ToggleField(
-                        title = stringResource(R.string.settings_app_lock_toggle),
-                        description = stringResource(R.string.settings_app_lock_toggle_desc),
-                        checked = settings.appLockEnabled && lockAvailable,
-                        onChange = { session.setAppLockEnabled(it) },
-                        locked = !lockAvailable
-                    )
-                    // 猶予は ON のときだけ出す (OFF のまま並べても意味を持たない)。
-                    if (settings.appLockEnabled && lockAvailable) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.settings_app_lock_grace),
-                            color = ZtsTextPrimary,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_app_lock_grace_desc),
-                            color = ZtsTextSecondary,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ChipRow(
-                            options = AppSettings.APP_LOCK_GRACE_CHOICES.map { it.toString() },
-                            selected = settings.appLockGraceSec.toString(),
-                            labels = AppSettings.APP_LOCK_GRACE_CHOICES.associate { sec ->
-                                sec.toString() to stringResource(appLockGraceLabel(sec))
-                            },
-                            onSelect = { v -> v.toIntOrNull()?.let { session.setAppLockGraceSec(it) } }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    // ⚠ 何を守れないかを画面に書く。ここを書かないと「ロックしたのだから
-                    //    裏の作業も止まる/守られる」と読まれる。
-                    Text(
-                        text = stringResource(R.string.settings_app_lock_note),
-                        color = ZtsTextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-
             SettingsGroupSection(SettingsGroup.EDGE_PANEL) {
                 // エッジパネルの設定の入口 (0.8.654)。オフのままでも設定だけを開く
                 // (端のバーは出さず、閉じてもオフのまま・利用者の選択)。重ねて表示の許可が
@@ -1689,9 +1677,9 @@ fun SettingsSheet(
                     checked = settings.edgeOutsideLongPressSettings,
                     onChange = { session.setEdgeOutsideLongPressSettings(it) }
                 )
-            }
-
-            SettingsGroupSection(SettingsGroup.QR_TOOLS) {
+                // QR ツール (0.8.602)。1.1.118 で独立した見出しからここへ (利用者の判断)。
+                // どちらも画面の外から呼ぶ道具の入口なので並べる。
+                Spacer(modifier = Modifier.height(8.dp))
                 // QR ツールの入口 (0.8.602)。行ごと押せると分かるよう、ライセンスの行と同じ「枠 + ›」にする。
                 Row(
                     modifier = Modifier
@@ -2157,9 +2145,6 @@ fun SettingsSheet(
     }
     if (imeHistoryOpen) {
         ImeHistorySheet(onDismiss = { imeHistoryOpen = false })
-    }
-    if (guiGesturesOpen) {
-        GuiGesturesSheet(settings = settings, session = session, onDismiss = { guiGesturesOpen = false })
     }
 
     if (backupExportOpen) {

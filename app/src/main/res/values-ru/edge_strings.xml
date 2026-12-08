@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Ряд %1$d · высота %2$d%% (доля панели)</string>
     <string name="edge_sketch_widths">Ряд %1$d · ширина %2$s</string>
     <string name="edge_rows_reset">Сбросить все размеры</string>
-    <string name="settings_group_edge_desc">Открыть настройки панелей и добавить панели</string>
+    <string name="settings_group_edge">Боковые панели и QR</string>
+    <string name="settings_group_edge_desc">Настройки панелей, создание панелей, чтение и создание QR-кодов</string>
     <string name="settings_edge_open">Открыть настройки боковых панелей</string>
     <string name="settings_edge_hint">Работает и при выключенных панелях: полоска у края остаётся скрытой, а после закрытия панели остаются выключенными. Если панелей ещё нет, вместо этого откроется руководство по настройке.</string>
     <string name="settings_edge_outside_long_press">Долгое нажатие вне открытой панели открывает её настройки</string>

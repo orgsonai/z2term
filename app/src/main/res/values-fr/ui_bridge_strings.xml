@@ -9,6 +9,9 @@
     <string name="ui_bridge_accessibility_needed">Nécessite le service d’accessibilité « z2term Android actions ».</string>
     <string name="ui_bridge_open_accessibility">Ouvrir les paramètres d’accessibilité</string>
     <string name="ui_bridge_apps_title">Autorisation par appli</string>
+    <string name="ui_bridge_remove_app_title">Retirer cette appli de la liste ?</string>
+    <string name="ui_bridge_remove_app_msg">« %1$s » suivra le réglage des applis absentes de la liste.</string>
+    <string name="ui_bridge_remove_app">Retirer</string>
     <string name="ui_bridge_add_app">+ Ajouter une appli</string>
     <string name="ui_bridge_grant_title">Durée d’approbation</string>
     <string name="ui_bridge_grant_value">%1$d min</string>

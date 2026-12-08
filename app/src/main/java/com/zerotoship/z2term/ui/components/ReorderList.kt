@@ -3,16 +3,22 @@ package com.zerotoship.z2term.ui.components
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,15 +34,21 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.zerotoship.z2term.R
+import com.zerotoship.z2term.ui.theme.ZtsBorder
+import com.zerotoship.z2term.ui.theme.ZtsError
 import com.zerotoship.z2term.ui.theme.ZtsGreen
 import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -53,14 +66,14 @@ import kotlinx.coroutines.launch
  * reorder.sync(entries.map { it.id })
  * val byId = entries.associateBy { it.id }
  * reorder.order.mapNotNull { byId[it] }.forEach { e ->
- *     key(e.id) { Row(modifier = Modifier.reorderItem(reorder, e.id)) { …; ReorderHandle(reorder, e.id) } }
+ *     key(e.id) { Row(modifier = Modifier.reorderItem(reorder, e.id)) { …; if (reorder.arranging) ArrangeDeleteButton { 消す(e) } } }
  * }
  * ```
  * `key(id)` を付けること — ノードの identity が固定されないと、並べ替え中に掴んだ行から
  * ポインタが外れる。
  *
  * **横並びにも使える**（0.8.509）: `rememberReorderState(spacing, vertical = false)` にすると
- * 幅と `translationX` で同じことをする。掴み方は、ハンドルを置ける一覧なら [reorderHandle]、
+ * 幅と `translationX` で同じことをする。掴み方は、一覧なら「並び替え」中に項目全体 ([reorderItem] が付ける)、
  * ツールバーのように置けないものは [reorderLongPressHandle]（長押ししてから動かす）。
  */
 @Stable
@@ -87,13 +100,21 @@ class ReorderState internal constructor(
         private set
 
     /**
-     * 並び替え中か (見出しの「並び替え」で切り替える)。false の間は [ReorderHandle] を出さない。
+     * 並び替え中か (見出しの「並び替え」で切り替える)。true の間だけ項目そのものを掴んで動かせる
+     * ([reorderItem])。
      *
-     * ⚠ ≡ は行の右端にあり、指が少し動いただけでドラッグが始まる。常に出しておくと、
-     * 上下にスクロールしようとした指が ≡ に触れて順番が変わってしまう (利用者の指摘)。
+     * ⚠ 掴む場所は指が少し動いただけでドラッグが始まる。常に掴めるようにしておくと、
+     * 上下にスクロールしようとした指で順番が変わってしまう (利用者の指摘)。
      * 長押しで掴む方式は項目が増えるほど手間が増えるので採らない (利用者の判断)。
+     * 以前は右端の ≡ だけを掴めたが、小さくて使いにくかったので項目全体にした (1.1.118)。
      */
     var arranging by mutableStateOf(false)
+
+    /**
+     * 編集中に ✕ で外したもの (1.1.118)。**まだ消していない** — 「元に戻す」で戻せるように、
+     * 編集を終えたとき (または画面を離れたとき) に呼び出し側が [PendingRemovals.take] して消す。
+     */
+    val removals = PendingRemovals()
 
     /** 掴んでいる行の id。掴んでいなければ null。 */
     var draggingId by mutableStateOf<String?>(null)
@@ -144,8 +165,11 @@ class ReorderState internal constructor(
      * 掴んでいる最中に元の並びで上書きされると指の下から行が飛び、離した直後に上書き
      * されると並びが往復して見えるため。
      */
-    fun sync(ids: List<String>) {
+    fun sync(source: List<String>) {
         if (draggingId != null) return
+        removals.prune(source)
+        // ✕ で外したもの (まだ消していない・消している最中) は出さない。
+        val ids = removals.filter(source)
         val p = pending
         if (p != null) {
             // 中身が変わった（追加・削除された）なら、こちらの都合より外の一覧が正しい。
@@ -156,6 +180,21 @@ class ReorderState internal constructor(
             else return
         }
         if (order != ids) order = ids
+    }
+
+    /** 編集中の ✕: 並びから外す (まだ消さない)。「元に戻す」で同じ位置へ戻る。 */
+    fun removeLater(id: String) {
+        if (draggingId == id) return
+        val i = order.indexOf(id)
+        if (i < 0) return
+        removals.add(id, i)
+        order = order - id
+    }
+
+    /** 最後に外したものを元の位置へ戻す。 */
+    fun undoRemove() {
+        val (id, i) = removals.undo() ?: return
+        order = order.toMutableList().also { it.add(i.coerceIn(0, it.size), id) }
     }
 
     fun reportSize(id: String, sizePx: Float) {
@@ -272,7 +311,9 @@ class ReorderState internal constructor(
         autoScrollJob?.cancel()
         autoScrollJob = null
         pending = finalOrder
-        onCommit(finalOrder)
+        // 保存する並びには、外しただけでまだ消していないものも戻して渡す (渡さないと、
+        // 一覧を丸ごと書き直す保存先では並べ替えた時点で消えてしまい「元に戻す」が効かない)。
+        onCommit(removals.restoreInto(finalOrder))
         if (id == null || offset == 0f) {
             offset = 0f
             return
@@ -290,6 +331,69 @@ class ReorderState internal constructor(
         }
     }
 }
+
+/**
+ * 編集中に ✕ で外したものの控え (1.1.118・利用者の要望)。
+ *
+ * ✕ は確認を出さずにその場で一覧から外し、「元に戻す」で戻せる。**本当に消すのは編集を終えたとき**
+ * ([take] した呼び出し側が消す)。先に消してしまうと、自動化ルールのように付随するもの (ログ・秘密)
+ * まで消えるものを元どおりに戻せないため。
+ */
+@Stable
+class PendingRemovals {
+    /** 外した順の (id, 外したときの位置)。 */
+    private val stack = mutableStateListOf<Pair<String, Int>>()
+
+    /** [take] で消しに回したもの。保存先から消えたのを見届けるまで出さない (一瞬戻って見えないように)。 */
+    private var gone by mutableStateOf(emptySet<String>())
+
+    val canUndo: Boolean get() = stack.isNotEmpty()
+
+    /** 外して、まだ消していない数。 */
+    val count: Int get() = stack.size
+
+    fun add(id: String, index: Int) {
+        stack.add(id to index)
+    }
+
+    fun undo(): Pair<String, Int>? = stack.removeLastOrNull()
+
+    fun hides(id: String): Boolean = id in gone || stack.any { it.first == id }
+
+    fun filter(ids: List<String>): List<String> = ids.filterNot(::hides)
+
+    /** 保存先の一覧に無くなったものは、見張りから外す。 */
+    fun prune(source: Collection<String>) {
+        if (gone.isNotEmpty() && gone.any { it !in source }) gone = gone.filterTo(HashSet()) { it in source }
+    }
+
+    /** 外したものを消しに回す。返した id を呼び出し側が本当に消す。 */
+    fun take(): List<String> {
+        if (stack.isEmpty()) return emptyList()
+        val ids = stack.map { it.first }
+        stack.clear()
+        gone = gone + ids
+        return ids
+    }
+
+    /** 外したものを、外したときの位置へ戻した並び (保存用)。後に外したものから順に差し戻す。 */
+    fun restoreInto(order: List<String>): List<String> {
+        if (stack.isEmpty()) return order
+        val out = order.toMutableList()
+        for ((id, i) in stack.asReversed()) out.add(i.coerceIn(0, out.size), id)
+        return out
+    }
+}
+
+/**
+ * 画面を離れたときに走らせる片付け (外したものを本当に消す等)。画面のコルーチンは画面と一緒に
+ * 止まるので、アプリが生きている間は最後まで走るこちらを使う。
+ */
+fun launchDetached(block: suspend () -> Unit) {
+    detachedScope.launch { runCatching { block() } }
+}
+
+private val detachedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
  * 指を離したあとの着地にかける時間 (ms)。
@@ -344,6 +448,9 @@ fun Modifier.reorderItem(state: ReorderState, id: String): Modifier {
             val off = if (active) state.offset else 0f
             if (state.isVertical) translationY = off else translationX = off
         }
+        // 並び替え中は**項目のどこを掴んでも**動かせる (1.1.118・利用者の要望。右端の ≡ だけでは
+        // 掴みにくかった)。並び替え中でない間は付けないので、ふつうのスクロールやタップと喧嘩しない。
+        .then(if (state.arranging) Modifier.reorderHandle(state, id) else Modifier)
 }
 
 /** 掴む場所（ハンドル）に付ける。行全体をドラッグにすると、タップ操作と喧嘩する。 */
@@ -378,22 +485,63 @@ fun Modifier.reorderLongPressHandle(state: ReorderState, id: String): Modifier =
         )
     }
 
-/** ドラッグハンドル `≡`（見た目もスニペットタブと揃える）。並び替え中 ([ReorderState.arranging]) だけ出る。 */
+/**
+ * 「編集」中に右端へ出す ✕ (1.1.118・利用者の要望)。確認は出さずにその場で一覧から外す —
+ * 並べ替えながら要らないものを次々に片付けるための道。押し間違えは「元に戻す」で戻せる
+ * ([ReorderState.removeLater] / [PendingRemovals])。ふだんは ✕ を出さない。
+ */
 @Composable
-fun ReorderHandle(state: ReorderState, id: String, modifier: Modifier = Modifier) {
-    if (!state.arranging) return
+fun ArrangeDeleteButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .reorderHandle(state, id)
-            .padding(horizontal = 8.dp),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "≡",
-            color = if (state.draggingId == id) ZtsGreen else ZtsTextSecondary,
-            fontSize = 18.sp,
+            text = "✕",
+            color = ZtsError,
+            fontSize = 15.sp,
             fontFamily = FontFamily.Monospace
         )
+    }
+}
+
+/**
+ * 「編集」中に外したものがあるとき、一覧の上に出す帯 (1.1.118)。外した数と「元に戻す」。
+ * 戻すのは最後に外したものから 1 つずつ。「完了」を押すまでは消えていないことも書く。
+ */
+@Composable
+fun ArrangeUndoBar(removals: PendingRemovals, onUndo: () -> Unit) {
+    val n = removals.count
+    if (n <= 0) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, ZtsBorder, RoundedCornerShape(8.dp))
+            .padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.list_removed_pending, n),
+            color = ZtsTextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .clickable(onClick = onUndo)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.list_undo),
+                color = ZtsGreen,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace
+            )
+        }
     }
 }

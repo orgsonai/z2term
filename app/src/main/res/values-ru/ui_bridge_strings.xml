@@ -10,6 +10,9 @@
     <string name="ui_bridge_accessibility_needed">Нужна служба специальных возможностей «z2term Android actions».</string>
     <string name="ui_bridge_open_accessibility">Открыть настройки специальных возможностей</string>
     <string name="ui_bridge_apps_title">Разрешения по приложениям</string>
+    <string name="ui_bridge_remove_app_title">Убрать это приложение из списка?</string>
+    <string name="ui_bridge_remove_app_msg">«%1$s» будет следовать настройке для приложений не из списка.</string>
+    <string name="ui_bridge_remove_app">Убрать</string>
     <string name="ui_bridge_add_app">+ Добавить приложение</string>
     <string name="ui_bridge_grant_title">Срок одобрения</string>
     <string name="ui_bridge_grant_value">%1$d мин</string>

@@ -230,7 +230,8 @@
     <string name="edge_sketch_height">Satır %1$d · yükseklik %%%2$d (panelin payı)</string>
     <string name="edge_sketch_widths">Satır %1$d · genişlikler %2$s</string>
     <string name="edge_rows_reset">Tüm boyutları sıfırla</string>
-    <string name="settings_group_edge_desc">Panel ayarlarını açın ve panel ekleyin</string>
+    <string name="settings_group_edge">Kenar panelleri ve QR</string>
+    <string name="settings_group_edge_desc">Panel ayarlarını aç, panel oluştur, QR kodu oku ve oluştur</string>
     <string name="settings_edge_open">Kenar paneli ayarlarını aç</string>
     <string name="settings_edge_hint">Paneller kapalıyken de çalışır: kenar çubuğu gizli kalır ve kapattıktan sonra kapalı kalırlar. Henüz panel yoksa bunun yerine kurulum rehberi açılır.</string>
     <string name="settings_edge_outside_long_press">Açık bir panelin dışına uzun basınca ayarlarını aç</string>

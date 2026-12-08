@@ -29,6 +29,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +59,8 @@ import com.zerotoship.z2term.core.TerminalSession
 import com.zerotoship.z2term.service.ServerDaemonManager
 import com.zerotoship.z2term.service.ServerDaemonService
 import com.zerotoship.z2term.settings.ServerEntry
-import com.zerotoship.z2term.ui.components.ConfirmDialog
-import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
+import com.zerotoship.z2term.ui.components.ArrangeUndoBar
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
 import com.zerotoship.z2term.ui.components.ProvideStickyFooter
@@ -157,15 +159,20 @@ fun ServersBody(session: TerminalSession) {
 
     var editing by remember { mutableStateOf<ServerEntry?>(null) }
     var isNew by remember { mutableStateOf(false) }
-    // ✕ で消す前に一度止める (0.8.452)。✕ は ✎ の隣にあり、ミスタップがそのまま
-    // サーバー定義の消失になっていた。⚠ **`z2-server` からの削除には確認を挟まない**。
-    var pendingDelete by remember { mutableStateOf<ServerEntry?>(null) }
 
     // ドラッグ並べ替え (スニペットタブと同じ操作)。指を離したところで並びを保存する。
     val reorder = rememberReorderState(spacing = 10.dp) { ids ->
         val byId = entries.associateBy { it.id }
         persist(ids.mapNotNull { byId[it] })
     }
+    // 消すのは「編集」で ✕ を押したときだけ (1.1.118)。✕ はその場で一覧から外し、「完了」か
+    // 画面を離れたときに本当に消す (それまでは「元に戻す」で戻せる)。ふだんは ✕ を出さない
+    // (0.8.452 の確認ダイアログは、✕ が ✎ の隣に常に出ていたためのもので、要らなくなった)。
+    val latestEntries by rememberUpdatedState(entries)
+    fun deleteRemoved(ids: List<String>) {
+        if (ids.isNotEmpty()) persist(latestEntries.filterNot { it.id in ids })
+    }
+    DisposableEffect(Unit) { onDispose { deleteRemoved(reorder.removals.take()) } }
 
     // 稼働状態を定期ポーリング (表示している間だけ)。
     var running by remember { mutableStateOf(ServerDaemonManager.isRunning) }
@@ -212,10 +219,13 @@ fun ServersBody(session: TerminalSession) {
                 fontFamily = FontFamily.Monospace
             )
             Box(modifier = Modifier.weight(1f))
-            // 並び替えは押している間だけ (≡ を常に出すと、スクロールの指で順番が変わる)。
-            if (entries.size >= 2 || reorder.arranging) {
-                PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_reorder),
-                    accent = reorder.arranging) { reorder.arranging = !reorder.arranging }
+            // 「編集」の間だけ、行を掴んで並べ替え・✕ で外せる (常に掴めると、スクロールの指で順番が変わる)。
+            if (entries.isNotEmpty() || reorder.arranging) {
+                PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_edit),
+                    accent = reorder.arranging) {
+                    if (reorder.arranging) deleteRemoved(reorder.removals.take())
+                    reorder.arranging = !reorder.arranging
+                }
                 Spacer(modifier = Modifier.width(8.dp))
             }
             PillButton(label = stringResource(R.string.servers_new), accent = true) {
@@ -257,6 +267,7 @@ fun ServersBody(session: TerminalSession) {
             onChange = { session.setServersAutostartOnBoot(it) }
         )
 
+        if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
         if (entries.isEmpty()) {
             HintBox(stringResource(R.string.servers_empty))
         } else {
@@ -274,15 +285,14 @@ fun ServersBody(session: TerminalSession) {
                         status = if (running) st else null,
                         modifier = Modifier.reorderItem(reorder, e.id),
                         arranging = reorder.arranging,
-                        handle = { ReorderHandle(reorder, e.id) },
+                        handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(e.id) }) },
                         onToggle = { checked ->
                             // 設定を永続化しつつ、稼働中なら該当サーバーだけを即時 起動/停止する
                             // (supervisor を再起動しないので他サーバーは止まらない)。
                             persist(entries.map { if (it.id == e.id) it.copy(enabled = checked) else it })
                             if (running) ServerDaemonManager.setWant(context, e.id, checked)
                         },
-                        onEdit = { isNew = false; editing = e },
-                        onDelete = { pendingDelete = e }
+                        onEdit = { isNew = false; editing = e }
                     )
                 }
             }
@@ -325,23 +335,6 @@ fun ServersBody(session: TerminalSession) {
             Text(text = "›", color = ZtsTextSecondary, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
         }
     }
-
-    pendingDelete?.let { target ->
-        ConfirmDialog(
-            title = stringResource(R.string.confirm_delete_server_title),
-            message = stringResource(
-                R.string.confirm_delete_item_msg,
-                target.name.ifBlank { target.command },
-            ),
-            confirmLabel = stringResource(R.string.ssh_action_delete),
-            confirmColor = ZtsError,
-            onConfirm = {
-                pendingDelete = null
-                persist(entries.filterNot { it.id == target.id })
-            },
-            onCancel = { pendingDelete = null },
-        )
-    }
 }
 
 @Composable
@@ -353,8 +346,7 @@ private fun ServerRow(
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
     onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
     val context = LocalContext.current
     // ログは開いている間だけ読む (常時読むと一覧のポーリングが重くなる)。
@@ -434,11 +426,10 @@ private fun ServerRow(
                     )
                 }
             }
-            // 並び替え中は ≡ だけにする (隣の ✕ を動かす指で押さないように)。
+            // 「編集」中は ✕ だけにする (ほかのボタンを動かす指で押さないように)。ふだんは ✕ を出さない。
             if (arranging) handle() else {
                 IconCell(label = "▤", onClick = { logOpen = !logOpen })
                 IconCell(label = "✎", onClick = onEdit)
-                IconCell(label = "✕", danger = true, onClick = onDelete)
             }
         }
 
