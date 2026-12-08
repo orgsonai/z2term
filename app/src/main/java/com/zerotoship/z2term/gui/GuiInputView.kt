@@ -45,6 +45,9 @@ import com.zerotoship.z2term.settings.AppSettings
  *  - ピンチ            : ズーム（[GuiViewport] を更新、[GuiScreen] と共有）
  *  - 2 本指移動        : パン（等倍でもホイール入力にはしない）
  *  - 3 本指縦移動      : ホイールスクロール
+ *  - 2 本指 / 3 本指で  : 割り当てたときだけ、払った向きごとに 1 回動く（1.1.119。既定は何もしない
+ *    左右へ払う          = 上の 2 本指 / 3 本指の動きのまま）
+ *  - 4 本指タップ        : 割り当てたときだけ（1.1.119）
  *
  * ※ 単タップ長押しの右クリックは M8-6 T3/T4/T5 で一度**廃止**した。長押しタイマーがピンチや
  *   ダブルタップドラッグと干渉して誤右クリック・ドラッグ解除を起こしていたため。
@@ -228,6 +231,25 @@ class GuiInputView(context: Context) : View(context) {
     private var prevCx = 0f
     private var prevCy = 0f
     private var scrollAccumY = 0f        // ホイール用 (画面 px 蓄積)
+    // --- 2 本指 / 3 本指で左右へ払う (1.1.119・利用者の要望) ---
+    // 払う向きに動きを割り当てたときだけ、複数の指が置かれてから touch slop を越えるまで
+    // 「動かす」か「払う」かを決めずに待つ ([MultiMode.UNDECIDED])。重心の動きが横向き
+    // (|横| ≥ 2×|縦|) で、指の間隔がそれほど変わらず (ピンチでない)、その向きに動きがあれば払う。
+    // それ以外は今までどおり動かす (ズーム / パン / スクロール)。待っていた間の移動は、
+    // 動かすと決まった最初のフレームでまとめて反映される (前回位置を更新していないため)。
+    private enum class MultiMode { UNDECIDED, MOVE, SWIPE }
+    private var multiMode = MultiMode.MOVE
+    private var multiBaseX = 0f
+    private var multiBaseY = 0f
+    private var multiBaseSpan = 0f
+    private var multiSwipeFired = false
+
+    /** スクロールの速さ (倍率)。⚙設定 `guiScrollSpeed` (1.1.119)。 */
+    var scrollSpeed: Float = AppSettings.DEFAULT_GUI_SCROLL_SPEED
+
+    /** スクロールの向きを逆にするか。⚙設定 `guiScrollReverse` (1.1.119)。 */
+    var scrollReverse: Boolean = false
+
     // --- 3 本指ジェスチャ (アプリ内スクロール) ---
     private var scrollGesture = false    // 一度 3 本指になったら全指が離れるまでスクロール扱い
     private var prevCx3 = 0f
@@ -514,6 +536,9 @@ class GuiInputView(context: Context) : View(context) {
             } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
                 val i = event.actionIndex
                 multiDown[event.getPointerId(i)] = event.getX(i) to event.getY(i)
+                // 指が増えた: 重心の基準を取り直す (指 1 本ぶん重心が跳んだのを移動と数えない)。
+                val a = avgCentroid(event); prevCx3 = a.first; prevCy3 = a.second
+                if (multiMode != MultiMode.SWIPE) startMultiDecision(event)
             } else if (action == MotionEvent.ACTION_MOVE && !multiMoved) {
                 for (i in 0 until event.pointerCount) {
                     val d = multiDown[event.getPointerId(i)] ?: continue
@@ -534,12 +559,21 @@ class GuiInputView(context: Context) : View(context) {
                 val c = centroidOf(event); prevCx = c.first; prevCy = c.second
                 val a = avgCentroid(event); prevCx3 = a.first; prevCy3 = a.second
                 scrollAccumY = 0f
+                multiSwipeFired = false
+                startMultiDecision(event)
             } else if (action == MotionEvent.ACTION_MOVE) {
-                val g = if (scrollGesture) GuiGesture.THREE_FINGER_MOVE else GuiGesture.TWO_FINGER_MOVE
-                when (gestures[g].type) {
-                    GuiGestureAction.Type.ZOOM_PAN -> handleTwoFingerTransform(event)
-                    GuiGestureAction.Type.SCROLL -> handleThreeFingerScroll(event)
-                    else -> Unit
+                if (multiMode == MultiMode.UNDECIDED) decideMulti(event)
+                when (multiMode) {
+                    MultiMode.SWIPE -> handleMultiSwipe(event)
+                    MultiMode.UNDECIDED -> Unit
+                    MultiMode.MOVE -> {
+                        val g = if (scrollGesture) GuiGesture.THREE_FINGER_MOVE else GuiGesture.TWO_FINGER_MOVE
+                        when (gestures[g].type) {
+                            GuiGestureAction.Type.ZOOM_PAN -> handleTwoFingerTransform(event)
+                            GuiGestureAction.Type.SCROLL -> handleThreeFingerScroll(event)
+                            else -> Unit
+                        }
+                    }
                 }
             }
             twoFinger = true
@@ -557,7 +591,11 @@ class GuiInputView(context: Context) : View(context) {
                 if (action == MotionEvent.ACTION_UP && multiTapCandidate && !multiMoved &&
                     event.eventTime - event.downTime <= multiTapMs
                 ) {
-                    perform(gestures[if (multiMaxPointers >= 3) GuiGesture.THREE_FINGER_TAP else GuiGesture.TWO_FINGER_TAP])
+                    perform(gestures[when {
+                        multiMaxPointers >= 4 -> GuiGesture.FOUR_FINGER_TAP
+                        multiMaxPointers >= 3 -> GuiGesture.THREE_FINGER_TAP
+                        else -> GuiGesture.TWO_FINGER_TAP
+                    }])
                 }
                 multiTapCandidate = false
             }
@@ -846,6 +884,50 @@ class GuiInputView(context: Context) : View(context) {
         }
     }
 
+    /** 払う向きの割り当て (2 本指 / 3 本指 × 左 / 右)。4 本以上は 3 本指として扱う。 */
+    private fun swipeGestureOf(three: Boolean, left: Boolean): GuiGesture = when {
+        three && left -> GuiGesture.THREE_FINGER_SWIPE_LEFT
+        three -> GuiGesture.THREE_FINGER_SWIPE_RIGHT
+        left -> GuiGesture.TWO_FINGER_SWIPE_LEFT
+        else -> GuiGesture.TWO_FINGER_SWIPE_RIGHT
+    }
+
+    /** どれかの払う向きに動きがあるか。無ければ待たずに「動かす」で始める (今までと同じ)。 */
+    private fun multiSwipeUsed(): Boolean =
+        !gestures[GuiGesture.TWO_FINGER_SWIPE_LEFT].isNone || !gestures[GuiGesture.TWO_FINGER_SWIPE_RIGHT].isNone ||
+            !gestures[GuiGesture.THREE_FINGER_SWIPE_LEFT].isNone || !gestures[GuiGesture.THREE_FINGER_SWIPE_RIGHT].isNone
+
+    /** 「動かす」か「払う」かの見分けを (やり直し) 始める。基準 = いまの重心と指の間隔。 */
+    private fun startMultiDecision(event: MotionEvent) {
+        multiMode = if (multiSwipeUsed()) MultiMode.UNDECIDED else MultiMode.MOVE
+        val (cx, cy) = avgCentroid(event)
+        multiBaseX = cx
+        multiBaseY = cy
+        multiBaseSpan = spanOf(event)
+    }
+
+    /** 重心が touch slop を越えたら、払うか動かすかを決める (以後その指が全部離れるまで変えない)。 */
+    private fun decideMulti(event: MotionEvent) {
+        val (cx, cy) = avgCentroid(event)
+        val dx = cx - multiBaseX
+        val dy = cy - multiBaseY
+        if (kotlin.math.hypot(dx, dy) <= touchSlop) return
+        val horizontal = kotlin.math.abs(dx) >= 2f * kotlin.math.abs(dy)
+        val pinching = kotlin.math.abs(spanOf(event) - multiBaseSpan) >= kotlin.math.abs(dx)
+        val g = swipeGestureOf(scrollGesture, dx < 0f)
+        multiMode = if (horizontal && !pinching && !gestures[g].isNone) MultiMode.SWIPE else MultiMode.MOVE
+    }
+
+    /** 払うと決まった後: 重心が [SWIPE_DISTANCE_DP] 横へ動いたら 1 回だけ動きを実行する。 */
+    private fun handleMultiSwipe(event: MotionEvent) {
+        if (multiSwipeFired) return
+        val dx = avgCentroid(event).first - multiBaseX
+        if (kotlin.math.abs(dx) < SWIPE_DISTANCE_DP * resources.displayMetrics.density) return
+        multiSwipeFired = true
+        val a = gestures[swipeGestureOf(scrollGesture, dx < 0f)]
+        if (!a.isNone) perform(a)
+    }
+
     /** 押さえている指が、2 本目を置いた所から touch slop を越えて動いたか。 */
     private fun anchorMovedFar(event: MotionEvent): Boolean {
         val a = event.findPointerIndex(anchorId)
@@ -994,14 +1076,17 @@ class GuiInputView(context: Context) : View(context) {
      */
     private fun accumulateWheelFb(dyScreen: Float, fx: Int, fy: Int, ctrl: Boolean = false) {
         val c = desktopClient ?: return
-        scrollAccumY += dyScreen
-        while (scrollAccumY <= -WHEEL_STEP) {     // 指を上へ → コンテンツ下スクロール
+        // 速さ・向き (1.1.119)。⚠ Ctrl+ホイール (ピンチの拡大・縮小) の向きは変えない —
+        // 逆にすると「広げたのに縮む」になる。速さは指の移動量を何 px で 1 ノッチにするか。
+        val step = WHEEL_STEP / scrollSpeed.coerceIn(AppSettings.MIN_GUI_SCROLL_SPEED, AppSettings.MAX_GUI_SCROLL_SPEED)
+        scrollAccumY += if (scrollReverse && !ctrl) -dyScreen else dyScreen
+        while (scrollAccumY <= -step) {     // 指を上へ → コンテンツ下スクロール
             wheelNotch(c, RemoteDesktopClient.BUTTON_WHEEL_DOWN, fx, fy, ctrl)
-            scrollAccumY += WHEEL_STEP
+            scrollAccumY += step
         }
-        while (scrollAccumY >= WHEEL_STEP) {      // 指を下へ → コンテンツ上スクロール
+        while (scrollAccumY >= step) {      // 指を下へ → コンテンツ上スクロール
             wheelNotch(c, RemoteDesktopClient.BUTTON_WHEEL_UP, fx, fy, ctrl)
-            scrollAccumY -= WHEEL_STEP
+            scrollAccumY -= step
         }
     }
 
@@ -1075,6 +1160,8 @@ class GuiInputView(context: Context) : View(context) {
         const val MAX_ZOOM = 5f
         /** ダブルタップ押さえのピンチ判定: 間隔の変化 / 2 本の移動量の合計 がこれ以上ならピンチ。 */
         const val PINCH_RATIO = 0.7f
+        /** 2 本指 / 3 本指で左右へ払ったとみなす、重心の横の移動量 (dp)。 */
+        const val SWIPE_DISTANCE_DP = 48f
     }
 
     /** IME の確定文字を keysym で送る InputConnection。 */

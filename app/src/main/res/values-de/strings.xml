@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Schwach</string>
     <string name="settings_gui_pointer_accel_mid">Mittel</string>
     <string name="settings_gui_pointer_accel_high">Stark</string>
+    <string name="settings_gui_scroll_speed">GUI-Scrollgeschwindigkeit</string>
+    <string name="settings_gui_scroll_reverse">GUI-Scrollrichtung umkehren</string>
+    <string name="settings_gui_scroll_reverse_desc">Aus: Der Inhalt folgt dem Finger wie am Handy. An: dieselbe Richtung wie ein Mausrad.</string>
     <string name="gui_gestures_note">Ein Finger bewegt immer den Zeiger. Gilt für jeden GUI-Tab: lokale GUI, VNC, RDP und virtuelle Maschinen.</string>
     <string name="gui_gestures_section_tap">Tippen und Drücken</string>
     <string name="gui_gestures_section_move">Bewegen</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Einen Finger halten, mit einem anderen zweimal tippen</string>
     <string name="gui_gesture_two_finger_tap">Mit zwei Fingern tippen</string>
     <string name="gui_gesture_three_finger_tap">Mit drei Fingern tippen</string>
+    <string name="gui_gesture_four_finger_tap">Vier-Finger-Tippen</string>
     <string name="gui_gesture_double_tap_drag">Doppeltippen, dann bewegen</string>
     <string name="gui_gesture_anchor_swipe">Einen Finger halten, mit einem anderen wischen</string>
     <string name="gui_gesture_two_finger_move">Zwei Finger bewegen</string>
     <string name="gui_gesture_three_finger_move">Drei Finger bewegen</string>
+    <string name="gui_gesture_two_finger_swipe_left">Mit zwei Fingern nach links wischen</string>
+    <string name="gui_gesture_two_finger_swipe_right">Mit zwei Fingern nach rechts wischen</string>
+    <string name="gui_gesture_three_finger_swipe_left">Mit drei Fingern nach links wischen</string>
+    <string name="gui_gesture_three_finger_swipe_right">Mit drei Fingern nach rechts wischen</string>
     <string name="gui_action_none">Nichts</string>
     <string name="gui_action_left_click">Linksklick</string>
     <string name="gui_action_right_click">Rechtsklick</string>

@@ -198,6 +198,9 @@
     <string name="settings_gui_pointer_accel_low">Düşük</string>
     <string name="settings_gui_pointer_accel_mid">Orta</string>
     <string name="settings_gui_pointer_accel_high">Yüksek</string>
+    <string name="settings_gui_scroll_speed">GUI kaydırma hızı</string>
+    <string name="settings_gui_scroll_reverse">GUI kaydırma yönünü ters çevir</string>
+    <string name="settings_gui_scroll_reverse_desc">Kapalı: içerik telefondaki gibi parmağı izler. Açık: fare tekerleğiyle aynı yön.</string>
     <string name="gui_gestures_note">Tek parmakla hareket her zaman işaretçiyi taşır. Tüm GUI sekmelerinde geçerlidir: yerel GUI, VNC, RDP ve sanal makineler.</string>
     <string name="gui_gestures_section_tap">Dokunma ve basma</string>
     <string name="gui_gestures_section_move">Hareket</string>
@@ -218,10 +221,15 @@
     <string name="gui_gesture_anchor_double_tap">Bir parmağı tut, diğeriyle iki kez dokun</string>
     <string name="gui_gesture_two_finger_tap">İki parmakla dokunma</string>
     <string name="gui_gesture_three_finger_tap">Üç parmakla dokunma</string>
+    <string name="gui_gesture_four_finger_tap">Dört parmakla dokunma</string>
     <string name="gui_gesture_double_tap_drag">Çift dokun, sonra hareket et</string>
     <string name="gui_gesture_anchor_swipe">Bir parmağı tut, diğeriyle kaydır</string>
     <string name="gui_gesture_two_finger_move">İki parmağı hareket ettir</string>
     <string name="gui_gesture_three_finger_move">Üç parmağı hareket ettir</string>
+    <string name="gui_gesture_two_finger_swipe_left">İki parmakla sola kaydır</string>
+    <string name="gui_gesture_two_finger_swipe_right">İki parmakla sağa kaydır</string>
+    <string name="gui_gesture_three_finger_swipe_left">Üç parmakla sola kaydır</string>
+    <string name="gui_gesture_three_finger_swipe_right">Üç parmakla sağa kaydır</string>
     <string name="gui_action_none">Hiçbir şey</string>
     <string name="gui_action_left_click">Sol tık</string>
     <string name="gui_action_right_click">Sağ tık</string>

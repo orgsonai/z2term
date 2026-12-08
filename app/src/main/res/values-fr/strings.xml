@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Faible</string>
     <string name="settings_gui_pointer_accel_mid">Moyenne</string>
     <string name="settings_gui_pointer_accel_high">Forte</string>
+    <string name="settings_gui_scroll_speed">Vitesse de défilement GUI</string>
+    <string name="settings_gui_scroll_reverse">Inverser le défilement GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Désactivé : le contenu suit le doigt, comme sur un téléphone. Activé : même sens qu\'une molette de souris.</string>
     <string name="gui_gestures_note">Déplacer un doigt déplace toujours le pointeur. S\'applique à tous les onglets GUI : GUI locale, VNC, RDP et machines virtuelles.</string>
     <string name="gui_gestures_section_tap">Toucher et appuyer</string>
     <string name="gui_gestures_section_move">Déplacer</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Garder un doigt, toucher deux fois avec un autre</string>
     <string name="gui_gesture_two_finger_tap">Toucher à deux doigts</string>
     <string name="gui_gesture_three_finger_tap">Toucher à trois doigts</string>
+    <string name="gui_gesture_four_finger_tap">Appui à quatre doigts</string>
     <string name="gui_gesture_double_tap_drag">Double toucher puis déplacer</string>
     <string name="gui_gesture_anchor_swipe">Garder un doigt, glisser avec un autre</string>
     <string name="gui_gesture_two_finger_move">Déplacer deux doigts</string>
     <string name="gui_gesture_three_finger_move">Déplacer trois doigts</string>
+    <string name="gui_gesture_two_finger_swipe_left">Balayer à deux doigts vers la gauche</string>
+    <string name="gui_gesture_two_finger_swipe_right">Balayer à deux doigts vers la droite</string>
+    <string name="gui_gesture_three_finger_swipe_left">Balayer à trois doigts vers la gauche</string>
+    <string name="gui_gesture_three_finger_swipe_right">Balayer à trois doigts vers la droite</string>
     <string name="gui_action_none">Rien</string>
     <string name="gui_action_left_click">Clic gauche</string>
     <string name="gui_action_right_click">Clic droit</string>

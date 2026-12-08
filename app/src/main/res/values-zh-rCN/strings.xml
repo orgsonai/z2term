@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">弱</string>
     <string name="settings_gui_pointer_accel_mid">中</string>
     <string name="settings_gui_pointer_accel_high">强</string>
+    <string name="settings_gui_scroll_speed">GUI 滚动速度</string>
+    <string name="settings_gui_scroll_reverse">GUI 反转滚动方向</string>
+    <string name="settings_gui_scroll_reverse_desc">关闭时内容跟随手指移动（与手机相同）。开启时与鼠标滚轮方向相同。</string>
     <string name="gui_gestures_note">单指移动始终移动指针。对所有图形界面标签页生效: 本地图形界面、VNC、RDP 和虚拟机。</string>
     <string name="gui_gestures_section_tap">点按</string>
     <string name="gui_gestures_section_move">移动</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">按住一指，另一指点两下</string>
     <string name="gui_gesture_two_finger_tap">双指点按</string>
     <string name="gui_gesture_three_finger_tap">三指点按</string>
+    <string name="gui_gesture_four_finger_tap">四指轻点</string>
     <string name="gui_gesture_double_tap_drag">双击后移动</string>
     <string name="gui_gesture_anchor_swipe">按住一指，另一指滑动</string>
     <string name="gui_gesture_two_finger_move">双指移动</string>
     <string name="gui_gesture_three_finger_move">三指移动</string>
+    <string name="gui_gesture_two_finger_swipe_left">双指向左滑</string>
+    <string name="gui_gesture_two_finger_swipe_right">双指向右滑</string>
+    <string name="gui_gesture_three_finger_swipe_left">三指向左滑</string>
+    <string name="gui_gesture_three_finger_swipe_right">三指向右滑</string>
     <string name="gui_action_none">无</string>
     <string name="gui_action_left_click">左键单击</string>
     <string name="gui_action_right_click">右键单击</string>

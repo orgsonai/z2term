@@ -17,10 +17,20 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
     ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK)),
     TWO_FINGER_TAP("two_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     THREE_FINGER_TAP("three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    /** 4 本指タップ (1.1.119・利用者の要望)。キーボードを出す・Super キーなどを置く枠。 */
+    FOUR_FINGER_TAP("four_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     DOUBLE_TAP_DRAG("double_tap_drag", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN)),
     THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
+
+    // 2 本指 / 3 本指で左右へ払う (1.1.119・利用者の要望)。払った向きごとに 1 回だけ動く
+    // (例: Alt+Tab でウィンドウ切り替え、Alt+Left でブラウザの戻る)。既定は「何もしない」で、
+    // そのときは払っても今までどおり上の「動かす」になる。割り当てた向きへ横に払ったときだけ入る。
+    TWO_FINGER_SWIPE_LEFT("two_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    TWO_FINGER_SWIPE_RIGHT("two_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    THREE_FINGER_SWIPE_LEFT("three_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    THREE_FINGER_SWIPE_RIGHT("three_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
 
     // ダブルタップの 2 回目を押さえたまま、もう一方の指で操作 (1.1.118・利用者の要望)。
     // 既定はどれも「何もしない」= 1.1.117 までと同じ (2 本指のズーム / パンになる)。
@@ -28,6 +38,11 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
     DT_HOLD_TAP("double_tap_hold_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     DT_HOLD_SWIPE("double_tap_hold_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE)),
     DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE));
+
+    /** 左右へ払う組か (叩く系の動きを選ぶが、設定画面では「動かす」の見出しに並べる)。 */
+    val isSwipe: Boolean
+        get() = this == TWO_FINGER_SWIPE_LEFT || this == TWO_FINGER_SWIPE_RIGHT ||
+            this == THREE_FINGER_SWIPE_LEFT || this == THREE_FINGER_SWIPE_RIGHT
 
     /** ダブルタップの 2 回目を押さえたまま操作する組か (設定画面で見出しを分けるため)。 */
     val isDoubleTapHold: Boolean get() = this == DT_HOLD_TAP || this == DT_HOLD_SWIPE || this == DT_HOLD_PINCH

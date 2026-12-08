@@ -198,6 +198,9 @@
     <string name="settings_gui_pointer_accel_low">Yếu</string>
     <string name="settings_gui_pointer_accel_mid">Vừa</string>
     <string name="settings_gui_pointer_accel_high">Mạnh</string>
+    <string name="settings_gui_scroll_speed">Tốc độ cuộn GUI</string>
+    <string name="settings_gui_scroll_reverse">Đảo chiều cuộn GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Tắt: nội dung đi theo ngón tay như trên điện thoại. Bật: cùng chiều với con lăn chuột.</string>
     <string name="gui_gestures_note">Di chuyển một ngón luôn di chuyển con trỏ. Áp dụng cho mọi tab GUI: GUI cục bộ, VNC, RDP và máy ảo.</string>
     <string name="gui_gestures_section_tap">Chạm và nhấn</string>
     <string name="gui_gestures_section_move">Di chuyển</string>
@@ -218,10 +221,15 @@
     <string name="gui_gesture_anchor_double_tap">Giữ một ngón, chạm hai lần bằng ngón khác</string>
     <string name="gui_gesture_two_finger_tap">Chạm hai ngón</string>
     <string name="gui_gesture_three_finger_tap">Chạm ba ngón</string>
+    <string name="gui_gesture_four_finger_tap">Chạm bốn ngón</string>
     <string name="gui_gesture_double_tap_drag">Chạm hai lần rồi di chuyển</string>
     <string name="gui_gesture_anchor_swipe">Giữ một ngón, vuốt bằng ngón khác</string>
     <string name="gui_gesture_two_finger_move">Di chuyển hai ngón</string>
     <string name="gui_gesture_three_finger_move">Di chuyển ba ngón</string>
+    <string name="gui_gesture_two_finger_swipe_left">Vuốt hai ngón sang trái</string>
+    <string name="gui_gesture_two_finger_swipe_right">Vuốt hai ngón sang phải</string>
+    <string name="gui_gesture_three_finger_swipe_left">Vuốt ba ngón sang trái</string>
+    <string name="gui_gesture_three_finger_swipe_right">Vuốt ba ngón sang phải</string>
     <string name="gui_action_none">Không làm gì</string>
     <string name="gui_action_left_click">Nhấp trái</string>
     <string name="gui_action_right_click">Nhấp phải</string>

@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Baixa</string>
     <string name="settings_gui_pointer_accel_mid">Média</string>
     <string name="settings_gui_pointer_accel_high">Alta</string>
+    <string name="settings_gui_scroll_speed">Velocidade de rolagem GUI</string>
+    <string name="settings_gui_scroll_reverse">Inverter a rolagem GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Desligado: o conteúdo segue o dedo, como no celular. Ligado: mesma direção da roda do mouse.</string>
     <string name="gui_gestures_note">Mover um dedo sempre move o ponteiro. Vale para toda aba GUI: GUI local, VNC, RDP e máquinas virtuais.</string>
     <string name="gui_gestures_section_tap">Tocar e pressionar</string>
     <string name="gui_gestures_section_move">Mover</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Segurar um dedo e tocar duas vezes com outro</string>
     <string name="gui_gesture_two_finger_tap">Toque com dois dedos</string>
     <string name="gui_gesture_three_finger_tap">Toque com três dedos</string>
+    <string name="gui_gesture_four_finger_tap">Toque com quatro dedos</string>
     <string name="gui_gesture_double_tap_drag">Toque duplo e mover</string>
     <string name="gui_gesture_anchor_swipe">Segurar um dedo e deslizar com outro</string>
     <string name="gui_gesture_two_finger_move">Mover dois dedos</string>
     <string name="gui_gesture_three_finger_move">Mover três dedos</string>
+    <string name="gui_gesture_two_finger_swipe_left">Deslizar dois dedos para a esquerda</string>
+    <string name="gui_gesture_two_finger_swipe_right">Deslizar dois dedos para a direita</string>
+    <string name="gui_gesture_three_finger_swipe_left">Deslizar três dedos para a esquerda</string>
+    <string name="gui_gesture_three_finger_swipe_right">Deslizar três dedos para a direita</string>
     <string name="gui_action_none">Nada</string>
     <string name="gui_action_left_click">Clique esquerdo</string>
     <string name="gui_action_right_click">Clique direito</string>

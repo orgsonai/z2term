@@ -147,6 +147,10 @@ class AppSettings(private val context: Context) {
         val guiDoubleTapMs: Int = DEFAULT_GUI_DOUBLE_TAP_MS,
         /** GUI で 2 本指 / 3 本指タップ・片指押さえの叩きとして数える長さ (ms)。1.1.117。 */
         val guiMultiTapMs: Int = DEFAULT_GUI_MULTI_TAP_MS,
+        /** GUI のスクロールの速さ (倍率。1.0 = 指 40px で 1 ノッチ)。1.1.119。 */
+        val guiScrollSpeed: Float = DEFAULT_GUI_SCROLL_SPEED,
+        /** GUI のスクロールの向きを逆にするか (true = マウスのホイールと同じ向き)。1.1.119。 */
+        val guiScrollReverse: Boolean = false,
         /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
@@ -649,13 +653,22 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_GUI_MULTI_TAP] = value.coerceIn(MIN_GUI_MULTI_TAP_MS, MAX_GUI_MULTI_TAP_MS) }
     }
 
+    suspend fun setGuiScrollSpeed(value: Float) {
+        context.dataStore.edit { it[KEY_GUI_SCROLL_SPEED] = value.coerceIn(MIN_GUI_SCROLL_SPEED, MAX_GUI_SCROLL_SPEED) }
+    }
+
+    suspend fun setGuiScrollReverse(value: Boolean) {
+        context.dataStore.edit { it[KEY_GUI_SCROLL_REVERSE] = value }
+    }
+
     suspend fun setGuiGestures(encoded: String) {
         context.dataStore.edit { it[KEY_GUI_GESTURES] = encoded }
     }
 
     /**
      * GUI のタッチ操作を既定へ戻す (1.1.118・利用者の要望)。ジェスチャーの割り当てに加えて、
-     * 長押しの時間・ダブルタップの間隔・叩いたの長さ・ポインターの速さと加速も最初の値にする。
+     * 長押しの時間・ダブルタップの間隔・叩いたの長さ・ポインターの速さと加速・
+     * スクロールの速さと向き (1.1.119) も最初の値にする。
      *
      * ⚠ キーを消すのではなく**既定値を書く** — 消すと持ち出した設定にその項目が載らず、
      * 前の設定を戻したときに「既定へ戻した」ことが上書きされない ([PrefsPortable.applyTo] は
@@ -668,6 +681,8 @@ class AppSettings(private val context: Context) {
             it[KEY_GUI_HOLD_RING] = DEFAULT_GUI_HOLD_RING_MS
             it[KEY_GUI_DOUBLE_TAP] = DEFAULT_GUI_DOUBLE_TAP_MS
             it[KEY_GUI_MULTI_TAP] = DEFAULT_GUI_MULTI_TAP_MS
+            it[KEY_GUI_SCROLL_SPEED] = DEFAULT_GUI_SCROLL_SPEED
+            it[KEY_GUI_SCROLL_REVERSE] = false
             it[KEY_GUI_POINTER_SPEED] = DEFAULT_GUI_POINTER_SPEED
             it[KEY_GUI_POINTER_ACCEL] = DEFAULT_GUI_POINTER_ACCEL
         }
@@ -723,6 +738,9 @@ class AppSettings(private val context: Context) {
                 .coerceIn(MIN_GUI_DOUBLE_TAP_MS, MAX_GUI_DOUBLE_TAP_MS),
             guiMultiTapMs = (p[KEY_GUI_MULTI_TAP] ?: DEFAULT_GUI_MULTI_TAP_MS)
                 .coerceIn(MIN_GUI_MULTI_TAP_MS, MAX_GUI_MULTI_TAP_MS),
+            guiScrollSpeed = (p[KEY_GUI_SCROLL_SPEED] ?: DEFAULT_GUI_SCROLL_SPEED)
+                .coerceIn(MIN_GUI_SCROLL_SPEED, MAX_GUI_SCROLL_SPEED),
+            guiScrollReverse = p[KEY_GUI_SCROLL_REVERSE] ?: false,
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1335,6 +1353,10 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_GUI_MULTI_TAP_MS = 400
         const val MIN_GUI_MULTI_TAP_MS = 100
         const val MAX_GUI_MULTI_TAP_MS = 1500
+        /** GUI のスクロールの速さ。既定 1.0 = 1.1.118 までと同じ (指 40px で 1 ノッチ)。 */
+        const val DEFAULT_GUI_SCROLL_SPEED = 1.0f
+        const val MIN_GUI_SCROLL_SPEED = 0.25f
+        const val MAX_GUI_SCROLL_SPEED = 4.0f
         const val MIN_FONT_SIZE_SP = 4f
         const val MAX_FONT_SIZE_SP = 32f
         const val MIN_SCROLLBACK_LINES = 500
@@ -1379,6 +1401,8 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_GESTURES = stringPreferencesKey("gui_gestures")
         private val KEY_GUI_DOUBLE_TAP = intPreferencesKey("gui_double_tap_ms")
         private val KEY_GUI_MULTI_TAP = intPreferencesKey("gui_multi_tap_ms")
+        private val KEY_GUI_SCROLL_SPEED = floatPreferencesKey("gui_scroll_speed")
+        private val KEY_GUI_SCROLL_REVERSE = booleanPreferencesKey("gui_scroll_reverse")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")

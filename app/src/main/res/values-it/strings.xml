@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Bassa</string>
     <string name="settings_gui_pointer_accel_mid">Media</string>
     <string name="settings_gui_pointer_accel_high">Alta</string>
+    <string name="settings_gui_scroll_speed">Velocità di scorrimento GUI</string>
+    <string name="settings_gui_scroll_reverse">Inverti lo scorrimento GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Disattivato: il contenuto segue il dito, come sul telefono. Attivato: stessa direzione della rotellina del mouse.</string>
     <string name="gui_gestures_note">Muovere un dito sposta sempre il puntatore. Vale per ogni scheda GUI: GUI locale, VNC, RDP e macchine virtuali.</string>
     <string name="gui_gestures_section_tap">Tocco e pressione</string>
     <string name="gui_gestures_section_move">Movimento</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Tieni un dito, tocca due volte con un altro</string>
     <string name="gui_gesture_two_finger_tap">Tocco con due dita</string>
     <string name="gui_gesture_three_finger_tap">Tocco con tre dita</string>
+    <string name="gui_gesture_four_finger_tap">Tocco con quattro dita</string>
     <string name="gui_gesture_double_tap_drag">Doppio tocco e sposta</string>
     <string name="gui_gesture_anchor_swipe">Tieni un dito, scorri con un altro</string>
     <string name="gui_gesture_two_finger_move">Muovi due dita</string>
     <string name="gui_gesture_three_finger_move">Muovi tre dita</string>
+    <string name="gui_gesture_two_finger_swipe_left">Scorri con due dita a sinistra</string>
+    <string name="gui_gesture_two_finger_swipe_right">Scorri con due dita a destra</string>
+    <string name="gui_gesture_three_finger_swipe_left">Scorri con tre dita a sinistra</string>
+    <string name="gui_gesture_three_finger_swipe_right">Scorri con tre dita a destra</string>
     <string name="gui_action_none">Niente</string>
     <string name="gui_action_left_click">Clic sinistro</string>
     <string name="gui_action_right_click">Clic destro</string>

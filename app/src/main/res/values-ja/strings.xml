@@ -202,6 +202,9 @@
     <string name="settings_gui_pointer_accel_low">弱</string>
     <string name="settings_gui_pointer_accel_mid">中</string>
     <string name="settings_gui_pointer_accel_high">強</string>
+    <string name="settings_gui_scroll_speed">GUI スクロールの速さ</string>
+    <string name="settings_gui_scroll_reverse">GUI スクロールの向きを逆にする</string>
+    <string name="settings_gui_scroll_reverse_desc">OFF は指の動きに中身がついてきます（スマホと同じ）。ON はマウスのホイールと同じ向きです。</string>
     <string name="gui_gestures_note">1 本指で動かすと、いつもポインターが動きます。ローカル GUI・VNC・RDP・仮想マシンのどの GUI タブにも効きます。</string>
     <string name="gui_gestures_section_tap">叩く・押す</string>
     <string name="gui_gestures_section_move">動かす</string>
@@ -222,10 +225,15 @@
     <string name="gui_gesture_anchor_double_tap">片指で押さえて、もう一方で 2 回叩く</string>
     <string name="gui_gesture_two_finger_tap">2 本指タップ</string>
     <string name="gui_gesture_three_finger_tap">3 本指タップ</string>
+    <string name="gui_gesture_four_finger_tap">4 本指タップ</string>
     <string name="gui_gesture_double_tap_drag">ダブルタップして動かす</string>
     <string name="gui_gesture_anchor_swipe">片指で押さえて、もう一方でスワイプ</string>
     <string name="gui_gesture_two_finger_move">2 本指で動かす</string>
     <string name="gui_gesture_three_finger_move">3 本指で動かす</string>
+    <string name="gui_gesture_two_finger_swipe_left">2 本指で左へ払う</string>
+    <string name="gui_gesture_two_finger_swipe_right">2 本指で右へ払う</string>
+    <string name="gui_gesture_three_finger_swipe_left">3 本指で左へ払う</string>
+    <string name="gui_gesture_three_finger_swipe_right">3 本指で右へ払う</string>
     <string name="gui_action_none">何もしない</string>
     <string name="gui_action_left_click">左クリック</string>
     <string name="gui_action_right_click">右クリック</string>

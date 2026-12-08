@@ -70,11 +70,11 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
         )
 
         Section(title = stringResource(R.string.gui_gestures_section_tap)) {
-            GestureRows(GuiGesture.entries.filter { it.kind == GuiGesture.Kind.TAP && !it.isDoubleTapHold }, gestures) { editing = it }
+            GestureRows(GuiGesture.entries.filter { it.kind == GuiGesture.Kind.TAP && !it.isDoubleTapHold && !it.isSwipe }, gestures) { editing = it }
         }
         Section(title = stringResource(R.string.gui_gestures_section_move)) {
             GestureRows(
-                GuiGesture.entries.filter { it.kind != GuiGesture.Kind.TAP && !it.isDoubleTapHold },
+                GuiGesture.entries.filter { (it.kind != GuiGesture.Kind.TAP || it.isSwipe) && !it.isDoubleTapHold },
                 gestures
             ) { editing = it }
         }
@@ -148,6 +148,22 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
                     steps = AppSettings.MAX_GUI_POINTER_ACCEL - 1,
                     valueLabel = { accelLabels[kotlin.math.round(it).toInt().coerceIn(0, accelLabels.lastIndex)] },
                     onChange = { session.setGuiPointerAccel(kotlin.math.round(it).toInt()) }
+                )
+                // スクロールの速さと向き (1.1.119)。1 本指・3 本指・片指押さえのスクロールと、
+                // ピンチのスクロールに効く (Ctrl+ホイールの拡大・縮小は向きを変えない)。
+                SliderField(
+                    title = stringResource(R.string.settings_gui_scroll_speed),
+                    value = settings.guiScrollSpeed,
+                    range = AppSettings.MIN_GUI_SCROLL_SPEED..AppSettings.MAX_GUI_SCROLL_SPEED,
+                    steps = 14,  // 0.25〜4.0 を 0.25 刻み (16 段階・内部 14 ステップ)
+                    valueLabel = { "%.2f×".format(it) },
+                    onChange = { session.setGuiScrollSpeed(it) }
+                )
+                ToggleField(
+                    title = stringResource(R.string.settings_gui_scroll_reverse),
+                    description = stringResource(R.string.settings_gui_scroll_reverse_desc),
+                    checked = settings.guiScrollReverse,
+                    onChange = { session.setGuiScrollReverse(it) }
                 )
             }
         }
@@ -329,10 +345,15 @@ private fun gestureLabel(g: GuiGesture): String = stringResource(
         GuiGesture.ANCHOR_DOUBLE_TAP -> R.string.gui_gesture_anchor_double_tap
         GuiGesture.TWO_FINGER_TAP -> R.string.gui_gesture_two_finger_tap
         GuiGesture.THREE_FINGER_TAP -> R.string.gui_gesture_three_finger_tap
+        GuiGesture.FOUR_FINGER_TAP -> R.string.gui_gesture_four_finger_tap
         GuiGesture.DOUBLE_TAP_DRAG -> R.string.gui_gesture_double_tap_drag
         GuiGesture.ANCHOR_SWIPE -> R.string.gui_gesture_anchor_swipe
         GuiGesture.TWO_FINGER_MOVE -> R.string.gui_gesture_two_finger_move
         GuiGesture.THREE_FINGER_MOVE -> R.string.gui_gesture_three_finger_move
+        GuiGesture.TWO_FINGER_SWIPE_LEFT -> R.string.gui_gesture_two_finger_swipe_left
+        GuiGesture.TWO_FINGER_SWIPE_RIGHT -> R.string.gui_gesture_two_finger_swipe_right
+        GuiGesture.THREE_FINGER_SWIPE_LEFT -> R.string.gui_gesture_three_finger_swipe_left
+        GuiGesture.THREE_FINGER_SWIPE_RIGHT -> R.string.gui_gesture_three_finger_swipe_right
         GuiGesture.DT_HOLD_TAP -> R.string.gui_gesture_dt_hold_tap
         GuiGesture.DT_HOLD_SWIPE -> R.string.gui_gesture_dt_hold_swipe
         GuiGesture.DT_HOLD_PINCH -> R.string.gui_gesture_dt_hold_pinch

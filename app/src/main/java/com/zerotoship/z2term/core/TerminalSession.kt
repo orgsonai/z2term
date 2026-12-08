@@ -683,6 +683,8 @@ class TerminalSession(
     fun setGuiDoubleTapMs(value: Int) { scope.launch { settings.setGuiDoubleTapMs(value) } }
     fun setGuiMultiTapMs(value: Int) { scope.launch { settings.setGuiMultiTapMs(value) } }
     fun resetGuiTouch() { scope.launch { settings.resetGuiTouch() } }
+    fun setGuiScrollSpeed(value: Float) { scope.launch { settings.setGuiScrollSpeed(value) } }
+    fun setGuiScrollReverse(value: Boolean) { scope.launch { settings.setGuiScrollReverse(value) } }
     fun setLandscapeKeyboardPosition(value: String) { scope.launch { settings.setLandscapeKeyboardPosition(value) } }
     fun setLandscapeRailPosition(value: String) { scope.launch { settings.setLandscapeRailPosition(value) } }
     fun setLandscapeKeyboardWidthDp(value: Float) { scope.launch { settings.setLandscapeKeyboardWidthDp(value) } }

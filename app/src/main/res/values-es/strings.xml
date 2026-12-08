@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Baja</string>
     <string name="settings_gui_pointer_accel_mid">Media</string>
     <string name="settings_gui_pointer_accel_high">Alta</string>
+    <string name="settings_gui_scroll_speed">Velocidad de desplazamiento GUI</string>
+    <string name="settings_gui_scroll_reverse">Invertir el desplazamiento GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Desactivado: el contenido sigue al dedo, como en el móvil. Activado: la misma dirección que la rueda del ratón.</string>
     <string name="gui_gestures_note">Mover un dedo siempre mueve el puntero. Se aplica a todas las pestañas GUI: GUI local, VNC, RDP y máquinas virtuales.</string>
     <string name="gui_gestures_section_tap">Tocar y pulsar</string>
     <string name="gui_gestures_section_move">Mover</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Mantener un dedo y tocar dos veces con otro</string>
     <string name="gui_gesture_two_finger_tap">Toque con dos dedos</string>
     <string name="gui_gesture_three_finger_tap">Toque con tres dedos</string>
+    <string name="gui_gesture_four_finger_tap">Toque con cuatro dedos</string>
     <string name="gui_gesture_double_tap_drag">Doble toque y mover</string>
     <string name="gui_gesture_anchor_swipe">Mantener un dedo y deslizar con otro</string>
     <string name="gui_gesture_two_finger_move">Mover dos dedos</string>
     <string name="gui_gesture_three_finger_move">Mover tres dedos</string>
+    <string name="gui_gesture_two_finger_swipe_left">Deslizar dos dedos a la izquierda</string>
+    <string name="gui_gesture_two_finger_swipe_right">Deslizar dos dedos a la derecha</string>
+    <string name="gui_gesture_three_finger_swipe_left">Deslizar tres dedos a la izquierda</string>
+    <string name="gui_gesture_three_finger_swipe_right">Deslizar tres dedos a la derecha</string>
     <string name="gui_action_none">Nada</string>
     <string name="gui_action_left_click">Clic izquierdo</string>
     <string name="gui_action_right_click">Clic derecho</string>

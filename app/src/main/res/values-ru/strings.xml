@@ -198,6 +198,9 @@
     <string name="settings_gui_pointer_accel_low">Слабое</string>
     <string name="settings_gui_pointer_accel_mid">Среднее</string>
     <string name="settings_gui_pointer_accel_high">Сильное</string>
+    <string name="settings_gui_scroll_speed">Скорость прокрутки GUI</string>
+    <string name="settings_gui_scroll_reverse">Обратная прокрутка GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Выкл.: содержимое следует за пальцем, как на телефоне. Вкл.: как колесо мыши.</string>
     <string name="gui_gestures_note">Движение одним пальцем всегда двигает указатель. Действует во всех вкладках GUI: локальный GUI, VNC, RDP и виртуальные машины.</string>
     <string name="gui_gestures_section_tap">Касания и нажатия</string>
     <string name="gui_gestures_section_move">Движения</string>
@@ -218,10 +221,15 @@
     <string name="gui_gesture_anchor_double_tap">Держать один палец, дважды коснуться другим</string>
     <string name="gui_gesture_two_finger_tap">Касание двумя пальцами</string>
     <string name="gui_gesture_three_finger_tap">Касание тремя пальцами</string>
+    <string name="gui_gesture_four_finger_tap">Касание четырьмя пальцами</string>
     <string name="gui_gesture_double_tap_drag">Двойное касание и движение</string>
     <string name="gui_gesture_anchor_swipe">Держать один палец, провести другим</string>
     <string name="gui_gesture_two_finger_move">Движение двумя пальцами</string>
     <string name="gui_gesture_three_finger_move">Движение тремя пальцами</string>
+    <string name="gui_gesture_two_finger_swipe_left">Свайп двумя пальцами влево</string>
+    <string name="gui_gesture_two_finger_swipe_right">Свайп двумя пальцами вправо</string>
+    <string name="gui_gesture_three_finger_swipe_left">Свайп тремя пальцами влево</string>
+    <string name="gui_gesture_three_finger_swipe_right">Свайп тремя пальцами вправо</string>
     <string name="gui_action_none">Ничего</string>
     <string name="gui_action_left_click">Левый клик</string>
     <string name="gui_action_right_click">Правый клик</string>

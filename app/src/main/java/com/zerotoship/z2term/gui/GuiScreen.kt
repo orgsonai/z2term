@@ -185,6 +185,8 @@ fun GuiScreen(
                         it.gestures = gestures
                         it.doubleTapMs = settings.guiDoubleTapMs.toLong()
                         it.multiTapMs = settings.guiMultiTapMs.toLong()
+                        it.scrollSpeed = settings.guiScrollSpeed
+                        it.scrollReverse = settings.guiScrollReverse
                     }
                 },
                 update = {
@@ -201,6 +203,8 @@ fun GuiScreen(
                     it.gestures = gestures
                     it.doubleTapMs = settings.guiDoubleTapMs.toLong()
                     it.multiTapMs = settings.guiMultiTapMs.toLong()
+                    it.scrollSpeed = settings.guiScrollSpeed
+                    it.scrollReverse = settings.guiScrollReverse
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),

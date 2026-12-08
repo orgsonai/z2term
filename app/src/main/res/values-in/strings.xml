@@ -199,6 +199,9 @@
     <string name="settings_gui_pointer_accel_low">Lemah</string>
     <string name="settings_gui_pointer_accel_mid">Sedang</string>
     <string name="settings_gui_pointer_accel_high">Kuat</string>
+    <string name="settings_gui_scroll_speed">Kecepatan gulir GUI</string>
+    <string name="settings_gui_scroll_reverse">Balik arah gulir GUI</string>
+    <string name="settings_gui_scroll_reverse_desc">Mati: isi mengikuti jari, seperti di ponsel. Nyala: arahnya sama dengan roda mouse.</string>
     <string name="gui_gestures_note">Menggerakkan satu jari selalu menggerakkan penunjuk. Berlaku di semua tab GUI: GUI lokal, VNC, RDP, dan mesin virtual.</string>
     <string name="gui_gestures_section_tap">Ketuk dan tekan</string>
     <string name="gui_gestures_section_move">Gerakkan</string>
@@ -219,10 +222,15 @@
     <string name="gui_gesture_anchor_double_tap">Tahan satu jari, ketuk dua kali dengan jari lain</string>
     <string name="gui_gesture_two_finger_tap">Ketuk dua jari</string>
     <string name="gui_gesture_three_finger_tap">Ketuk tiga jari</string>
+    <string name="gui_gesture_four_finger_tap">Ketuk empat jari</string>
     <string name="gui_gesture_double_tap_drag">Ketuk dua kali lalu gerakkan</string>
     <string name="gui_gesture_anchor_swipe">Tahan satu jari, geser dengan jari lain</string>
     <string name="gui_gesture_two_finger_move">Gerakkan dua jari</string>
     <string name="gui_gesture_three_finger_move">Gerakkan tiga jari</string>
+    <string name="gui_gesture_two_finger_swipe_left">Geser dua jari ke kiri</string>
+    <string name="gui_gesture_two_finger_swipe_right">Geser dua jari ke kanan</string>
+    <string name="gui_gesture_three_finger_swipe_left">Geser tiga jari ke kiri</string>
+    <string name="gui_gesture_three_finger_swipe_right">Geser tiga jari ke kanan</string>
     <string name="gui_action_none">Tidak ada</string>
     <string name="gui_action_left_click">Klik kiri</string>
     <string name="gui_action_right_click">Klik kanan</string>
