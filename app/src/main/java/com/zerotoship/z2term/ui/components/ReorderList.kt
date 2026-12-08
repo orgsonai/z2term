@@ -66,14 +66,14 @@ import kotlinx.coroutines.launch
  * reorder.sync(entries.map { it.id })
  * val byId = entries.associateBy { it.id }
  * reorder.order.mapNotNull { byId[it] }.forEach { e ->
- *     key(e.id) { Row(modifier = Modifier.reorderItem(reorder, e.id)) { …; if (reorder.arranging) ArrangeDeleteButton { 消す(e) } } }
+ *     key(e.id) { Row(modifier = Modifier.reorderItem(reorder, e.id)) { ReorderHandle(reorder, e.id); …; if (reorder.arranging) ArrangeDeleteButton { 消す(e) } } }
  * }
  * ```
  * `key(id)` を付けること — ノードの identity が固定されないと、並べ替え中に掴んだ行から
  * ポインタが外れる。
  *
  * **横並びにも使える**（0.8.509）: `rememberReorderState(spacing, vertical = false)` にすると
- * 幅と `translationX` で同じことをする。掴み方は、一覧なら「並び替え」中に項目全体 ([reorderItem] が付ける)、
+ * 幅と `translationX` で同じことをする。掴み方は、一覧なら「編集」中に左端へ出る ≡ ([ReorderHandle])、
  * ツールバーのように置けないものは [reorderLongPressHandle]（長押ししてから動かす）。
  */
 @Stable
@@ -100,13 +100,15 @@ class ReorderState internal constructor(
         private set
 
     /**
-     * 並び替え中か (見出しの「並び替え」で切り替える)。true の間だけ項目そのものを掴んで動かせる
-     * ([reorderItem])。
+     * 並び替え中か (見出しの「編集」で切り替える)。false の間は [ReorderHandle] を出さない。
      *
-     * ⚠ 掴む場所は指が少し動いただけでドラッグが始まる。常に掴めるようにしておくと、
-     * 上下にスクロールしようとした指で順番が変わってしまう (利用者の指摘)。
+     * ⚠ ≡ は指が少し動いただけでドラッグが始まる。常に出しておくと、上下にスクロールしようと
+     * した指が ≡ に触れて順番が変わってしまう (利用者の指摘)。
      * 長押しで掴む方式は項目が増えるほど手間が増えるので採らない (利用者の判断)。
-     * 以前は右端の ≡ だけを掴めたが、小さくて使いにくかったので項目全体にした (1.1.118)。
+     *
+     * ⚠ **項目全体を掴ませない。** 1.1.118 で項目のどこを掴んでも動かせるようにしたところ、
+     * 一覧が項目で埋まり、「編集」中は**スクロールする指の置き場が無くなった** (1.1.123 で戻した)。
+     * ≡ は右端だと ✕ の隣で窮屈なので、**左端**に置く。
      */
     var arranging by mutableStateOf(false)
 
@@ -448,9 +450,6 @@ fun Modifier.reorderItem(state: ReorderState, id: String): Modifier {
             val off = if (active) state.offset else 0f
             if (state.isVertical) translationY = off else translationX = off
         }
-        // 並び替え中は**項目のどこを掴んでも**動かせる (1.1.118・利用者の要望。右端の ≡ だけでは
-        // 掴みにくかった)。並び替え中でない間は付けないので、ふつうのスクロールやタップと喧嘩しない。
-        .then(if (state.arranging) Modifier.reorderHandle(state, id) else Modifier)
 }
 
 /** 掴む場所（ハンドル）に付ける。行全体をドラッグにすると、タップ操作と喧嘩する。 */
@@ -484,6 +483,29 @@ fun Modifier.reorderLongPressHandle(state: ReorderState, id: String): Modifier =
             }
         )
     }
+
+/**
+ * ドラッグハンドル `≡`（見た目もスニペットタブと揃える）。「編集」中 ([ReorderState.arranging]) だけ、
+ * 項目の**左端**に出る (1.1.123)。掴めるのはここだけ — 項目の残りの部分はスクロールに使える。
+ */
+@Composable
+fun ReorderHandle(state: ReorderState, id: String, modifier: Modifier = Modifier) {
+    if (!state.arranging) return
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .reorderHandle(state, id)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "≡",
+            color = if (state.draggingId == id) ZtsGreen else ZtsTextSecondary,
+            fontSize = 18.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
 
 /**
  * 「編集」中に右端へ出す ✕ (1.1.118・利用者の要望)。確認は出さずにその場で一覧から外す —

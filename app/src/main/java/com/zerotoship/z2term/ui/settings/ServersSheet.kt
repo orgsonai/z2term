@@ -67,6 +67,7 @@ import com.zerotoship.z2term.ui.components.ProvideStickyFooter
 import com.zerotoship.z2term.ui.components.rememberStickyFooterHost
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
 import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.ReorderHandle
 import com.zerotoship.z2term.ui.components.reorderItem
 import com.zerotoship.z2term.ui.theme.ZtsBgCard
 import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
@@ -286,6 +287,7 @@ fun ServersBody(session: TerminalSession) {
                         modifier = Modifier.reorderItem(reorder, e.id),
                         arranging = reorder.arranging,
                         handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(e.id) }) },
+                        grip = { ReorderHandle(reorder, e.id) },
                         onToggle = { checked ->
                             // 設定を永続化しつつ、稼働中なら該当サーバーだけを即時 起動/停止する
                             // (supervisor を再起動しないので他サーバーは止まらない)。
@@ -345,6 +347,8 @@ private fun ServerRow(
     modifier: Modifier = Modifier,
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
+    /** 「編集」中に左端へ出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
+    grip: @Composable () -> Unit = {},
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit
 ) {
@@ -370,6 +374,7 @@ private fun ServerRow(
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (arranging) grip()
             Switch(
                 checked = entry.enabled,
                 onCheckedChange = onToggle,

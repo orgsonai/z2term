@@ -103,6 +103,7 @@ import com.zerotoship.z2term.ui.components.ProvideStickyFooter
 import com.zerotoship.z2term.ui.components.rememberStickyFooterHost
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
 import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.ReorderHandle
 import com.zerotoship.z2term.ui.components.reorderItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -326,6 +327,7 @@ fun WhenRulesBody() {
                         modifier = Modifier.reorderItem(reorder, rule.id),
                         arranging = reorder.arranging,
                         handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(rule.id) }) },
+                        grip = { ReorderHandle(reorder, rule.id) },
                         onToggle = { checked ->
                             scope.launch(Dispatchers.IO) {
                                 WhenManager.setRuleEnabled(context, rule.id, checked)
@@ -413,6 +415,8 @@ private fun WhenRuleRow(
     modifier: Modifier = Modifier,
     arranging: Boolean = false,
     handle: @Composable () -> Unit = {},
+    /** 「編集」中に左端へ出す ≡ (掴んで並べ替える)。ふだんは何も出さない。 */
+    grip: @Composable () -> Unit = {},
     onToggle: (Boolean) -> Unit,
     onRunNow: () -> Unit,
     onEdit: () -> Unit,
@@ -437,6 +441,7 @@ private fun WhenRuleRow(
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (arranging) grip()
             Switch(
                 checked = rule.enabled,
                 onCheckedChange = onToggle,
