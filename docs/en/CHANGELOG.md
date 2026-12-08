@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.125 (versionCode 1163)** ⚙ Settings › GUI touch controls are now picked as combinations: keep holding (none / tap and hold / double-tap and hold) → gesture → action. Both holds offer the same second-finger gestures: tap, tap twice, swipe, and pinch in / out (tap-and-hold gains tap and pinch, and double-tap-and-hold gains tap twice). The list shows only the gestures in use; tap a row to change it, or add a combination. Existing assignments and the defaults are unchanged.
+
 **1.1.121 (versionCode 1159)** The "Start broadcasting ON" setting is gone. Broadcast always starts OFF; check the highlighted panes, then turn it on.
 
 **1.1.119 (versionCode 1157)** GUI touch gains two- and three-finger swipes left and right and a four-finger tap. Assign a click or a key combination (for example `Alt+Tab` to switch windows or `Alt+Left` for the browser's Back); they do nothing by default. "GUI scroll speed" and "GUI reverse scroll direction" (on = the same direction as a mouse wheel) are new too. The defaults behave as before.

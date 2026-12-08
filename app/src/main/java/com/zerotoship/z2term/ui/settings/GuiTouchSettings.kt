@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
@@ -50,7 +52,11 @@ import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
  * GUI のタッチ操作 (1.1.116・利用者の要望)。⚙設定 › GUI のグループの中に直接並べる
  * (1.1.118 まで「GUI のタッチ操作…」から開く別画面だった)。
  *
- * ジェスチャーごとに動きを選ぶ一覧と、長押しの時間・ポインターの速さをまとめる。
+ * 割り当てた操作の一覧と、長押しの時間・ポインターの速さをまとめる。
+ * ⭐ 操作は**組み合わせ**で選ぶ (1.1.125・利用者の要望): 「押さえたまま」(なし / タップしたまま /
+ * ダブルタップしたまま) → 「動作」→「割り当て」。以前は叩く・動かす・ダブルタップ押さえで見出しが分かれ、
+ * 片方の押さえたままにしか無い動作もあって設定しにくかった。一覧には動きのあるものだけを出し、
+ * 既定 (= 1.1.124 までの動き) もそこに並ぶ。外すのは「何もしない」を選ぶ。
  * 割り当ては [GuiGestures] の文字列 1 つで保存し、既定と同じものは書かない。
  * 「既定に戻す」は割り当てに加えて時間・速さも最初の値へ戻す (1.1.118・確認を挟む)。
  * ローカル GUI・VNC・RDP・仮想マシンのどの GUI タブにも同じものが効く。
@@ -58,7 +64,9 @@ import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
 @Composable
 fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
     val gestures = remember(settings.guiGestures) { GuiGestures.decode(settings.guiGestures) }
-    var editing by remember { mutableStateOf<GuiGesture?>(null) }
+    // 組み合わせの画面を開いているか。editFrom = 一覧から開いたもの (null = 「組み合わせを足す」)。
+    var editOpen by remember { mutableStateOf(false) }
+    var editFrom by remember { mutableStateOf<GuiGesture?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -69,24 +77,22 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
             fontFamily = FontFamily.Monospace
         )
 
-        Section(title = stringResource(R.string.gui_gestures_section_tap)) {
-            GestureRows(GuiGesture.entries.filter { it.kind == GuiGesture.Kind.TAP && !it.isDoubleTapHold && !it.isSwipe }, gestures) { editing = it }
-        }
-        Section(title = stringResource(R.string.gui_gestures_section_move)) {
-            GestureRows(
-                GuiGesture.entries.filter { (it.kind != GuiGesture.Kind.TAP || it.isSwipe) && !it.isDoubleTapHold },
-                gestures
-            ) { editing = it }
-        }
-        // ダブルタップの 2 回目を押さえたまま、もう一方の指で操作 (1.1.118)。
-        Section(title = stringResource(R.string.gui_gestures_section_dt_hold)) {
-            Text(
-                text = stringResource(R.string.gui_gestures_dt_hold_note),
-                color = ZtsTextSecondary,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
-            )
-            GestureRows(GuiGesture.entries.filter { it.isDoubleTapHold }, gestures) { editing = it }
+        // 割り当て中の操作 (動きのあるものだけ)。単体 → タップしたまま → ダブルタップしたまま の順。
+        Section(title = stringResource(R.string.gui_gestures_section_assigned)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val assigned = GuiGesture.entries.filter { !gestures[it].isNone }
+                if (assigned.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.gui_gestures_none_assigned),
+                        color = ZtsTextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                } else {
+                    GestureRows(assigned, gestures) { editFrom = it; editOpen = true }
+                }
+                ActionButton(label = stringResource(R.string.gui_combo_add)) { editFrom = null; editOpen = true }
+            }
         }
 
         Section(title = stringResource(R.string.gui_gestures_section_timing)) {
@@ -183,14 +189,17 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
         )
     }
 
-    editing?.let { g ->
-        GestureActionDialog(
-            gesture = g,
-            current = gestures[g],
-            onDismiss = { editing = null },
-            onChoose = { a ->
-                session.setGuiGestures(gestures.with(g, a).encode())
-                editing = null
+    if (editOpen) {
+        val from = editFrom
+        ComboDialog(
+            from = from,
+            gestures = gestures,
+            onDismiss = { editOpen = false },
+            onChoose = { g, a ->
+                // 組み合わせを変えたら、元の組み合わせは外す (何もしない)。
+                val base = if (from != null && from != g) gestures.with(from, GuiGestureAction(GuiGestureAction.Type.NONE)) else gestures
+                session.setGuiGestures(base.with(g, a).encode())
+                editOpen = false
             }
         )
     }
@@ -216,7 +225,7 @@ private fun GestureRows(list: List<GuiGesture>, gestures: GuiGestures, onEdit: (
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = gestureLabel(g),
+                    text = comboLabel(g),
                     color = ZtsTextPrimary,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
@@ -234,16 +243,30 @@ private fun GestureRows(list: List<GuiGesture>, gestures: GuiGestures, onEdit: (
     }
 }
 
-/** 動きを選ぶ画面。「キーを送る」を選んだときだけキーの入力欄を出す。 */
+/**
+ * 組み合わせを選ぶ画面 (1.1.125)。「押さえたまま」→「動作」→「割り当て」を上から順に選ぶ。
+ * [from] は一覧から開いた組み合わせ (null = 新しく足す)。組み合わせを変えると、その組み合わせに
+ * いま割り当ててある動きを初期値として出す (上書きする前に見えるように)。
+ * 「キーを送る」を選んだときだけキーの入力欄を出す。
+ */
 @Composable
-private fun GestureActionDialog(
-    gesture: GuiGesture,
-    current: GuiGestureAction,
+private fun ComboDialog(
+    from: GuiGesture?,
+    gestures: GuiGestures,
     onDismiss: () -> Unit,
-    onChoose: (GuiGestureAction) -> Unit,
+    onChoose: (GuiGesture, GuiGestureAction) -> Unit,
 ) {
-    var type by remember { mutableStateOf(current.type) }
-    var key by remember { mutableStateOf(current.key) }
+    // 新しく足すときは、まだ何も割り当てていない最初の単体の動作から始める。
+    val start = from ?: GuiGesture.entries.firstOrNull { it.hold == GuiGesture.Hold.NONE && gestures[it].isNone }
+        ?: GuiGesture.TAP
+    var gesture by remember { mutableStateOf(start) }
+    var type by remember { mutableStateOf(gestures[start].type) }
+    var key by remember { mutableStateOf(gestures[start].key) }
+    fun pick(g: GuiGesture) {
+        gesture = g
+        type = gestures[g].type
+        key = gestures[g].key
+    }
     val keyOk = type != GuiGestureAction.Type.KEY || GuiKeyCombo.parse(key) != null
 
     AlertDialog(
@@ -251,7 +274,7 @@ private fun GestureActionDialog(
         containerColor = ZtsBgPrimary,
         title = {
             Text(
-                text = gestureLabel(gesture),
+                text = comboLabel(gesture),
                 color = ZtsTextPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -259,30 +282,38 @@ private fun GestureActionDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                gesture.kind.choices.forEach { t ->
-                    val selected = t == type
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { type = t }
-                            .padding(horizontal = 8.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (selected) "●" else "○",
-                            color = if (selected) ZtsGreen else ZtsTextSecondary,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            text = typeLabel(t),
-                            color = if (selected) ZtsGreen else ZtsTextPrimary,
-                            fontSize = 13.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                StepTitle(stringResource(R.string.gui_combo_hold))
+                GuiGesture.Hold.entries.forEach { h ->
+                    Choice(label = holdLabel(h), selected = gesture.hold == h) {
+                        if (gesture.hold != h) {
+                            // 同じ動作がその「したまま」にもあれば引き継ぐ (叩く → 叩く)。
+                            val keep = gesture.second?.let { s -> h.seconds.firstOrNull { it.second == s } }
+                            pick(keep ?: h.seconds.first())
+                        }
                     }
+                }
+                if (gesture.hold != GuiGesture.Hold.NONE) {
+                    Text(
+                        text = stringResource(R.string.gui_combo_hold_note),
+                        color = ZtsTextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                StepTitle(stringResource(R.string.gui_combo_gesture))
+                gesture.hold.seconds.forEach { g ->
+                    Choice(label = gestureLabel(g), selected = g == gesture) { if (g != gesture) pick(g) }
+                }
+
+                StepTitle(stringResource(R.string.gui_combo_action))
+                gesture.kind.choices.forEach { t ->
+                    Choice(label = typeLabel(t), selected = t == type) { type = t }
                 }
                 if (type == GuiGestureAction.Type.KEY) {
                     Box(
@@ -326,7 +357,7 @@ private fun GestureActionDialog(
             TextButton(
                 enabled = keyOk,
                 onClick = {
-                    onChoose(GuiGestureAction(type, if (type == GuiGestureAction.Type.KEY) key.trim() else ""))
+                    onChoose(gesture, GuiGestureAction(type, if (type == GuiGestureAction.Type.KEY) key.trim() else ""))
                 }
             ) { Text(stringResource(R.string.action_save), color = if (keyOk) ZtsGreen else ZtsTextSecondary) }
         },
@@ -336,27 +367,81 @@ private fun GestureActionDialog(
     )
 }
 
+/** 組み合わせの画面の段の見出し (押さえたまま / 動作 / 割り当て)。 */
+@Composable
+private fun StepTitle(text: String) {
+    Text(
+        text = text,
+        color = ZtsTextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Monospace,
+        modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 2.dp)
+    )
+}
+
+/** 1 つ選ぶ行 (● / ○)。 */
+@Composable
+private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = if (selected) "●" else "○",
+            color = if (selected) ZtsGreen else ZtsTextSecondary,
+            fontSize = 12.sp
+        )
+        Text(
+            text = label,
+            color = if (selected) ZtsGreen else ZtsTextPrimary,
+            fontSize = 13.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+/** 一覧と画面の見出しに出す名前。押さえたままの組は「タップしたまま ＋ もう一方の指で叩く」。 */
+@Composable
+private fun comboLabel(g: GuiGesture): String =
+    if (g.hold == GuiGesture.Hold.NONE) gestureLabel(g)
+    else stringResource(R.string.gui_combo_label, holdLabel(g.hold), gestureLabel(g))
+
+@Composable
+private fun holdLabel(h: GuiGesture.Hold): String = stringResource(
+    when (h) {
+        GuiGesture.Hold.NONE -> R.string.gui_hold_none
+        GuiGesture.Hold.TAP -> R.string.gui_hold_tap
+        GuiGesture.Hold.DOUBLE_TAP -> R.string.gui_hold_double_tap
+    }
+)
+
 @Composable
 private fun gestureLabel(g: GuiGesture): String = stringResource(
     when (g) {
         GuiGesture.TAP -> R.string.gui_gesture_tap
         GuiGesture.DOUBLE_TAP -> R.string.gui_gesture_double_tap
         GuiGesture.LONG_PRESS -> R.string.gui_gesture_long_press
-        GuiGesture.ANCHOR_DOUBLE_TAP -> R.string.gui_gesture_anchor_double_tap
         GuiGesture.TWO_FINGER_TAP -> R.string.gui_gesture_two_finger_tap
         GuiGesture.THREE_FINGER_TAP -> R.string.gui_gesture_three_finger_tap
         GuiGesture.FOUR_FINGER_TAP -> R.string.gui_gesture_four_finger_tap
         GuiGesture.DOUBLE_TAP_DRAG -> R.string.gui_gesture_double_tap_drag
-        GuiGesture.ANCHOR_SWIPE -> R.string.gui_gesture_anchor_swipe
         GuiGesture.TWO_FINGER_MOVE -> R.string.gui_gesture_two_finger_move
         GuiGesture.THREE_FINGER_MOVE -> R.string.gui_gesture_three_finger_move
         GuiGesture.TWO_FINGER_SWIPE_LEFT -> R.string.gui_gesture_two_finger_swipe_left
         GuiGesture.TWO_FINGER_SWIPE_RIGHT -> R.string.gui_gesture_two_finger_swipe_right
         GuiGesture.THREE_FINGER_SWIPE_LEFT -> R.string.gui_gesture_three_finger_swipe_left
         GuiGesture.THREE_FINGER_SWIPE_RIGHT -> R.string.gui_gesture_three_finger_swipe_right
-        GuiGesture.DT_HOLD_TAP -> R.string.gui_gesture_dt_hold_tap
-        GuiGesture.DT_HOLD_SWIPE -> R.string.gui_gesture_dt_hold_swipe
-        GuiGesture.DT_HOLD_PINCH -> R.string.gui_gesture_dt_hold_pinch
+        // 押さえたままの組は、もう一方の指の動作の名前 (2 つの「したまま」で共通)。
+        GuiGesture.ANCHOR_TAP, GuiGesture.DT_HOLD_TAP -> R.string.gui_second_tap
+        GuiGesture.ANCHOR_DOUBLE_TAP, GuiGesture.DT_HOLD_DOUBLE_TAP -> R.string.gui_second_double_tap
+        GuiGesture.ANCHOR_SWIPE, GuiGesture.DT_HOLD_SWIPE -> R.string.gui_second_swipe
+        GuiGesture.ANCHOR_PINCH, GuiGesture.DT_HOLD_PINCH -> R.string.gui_second_pinch
     }
 )
 

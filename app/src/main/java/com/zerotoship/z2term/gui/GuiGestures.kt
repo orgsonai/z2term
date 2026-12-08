@@ -6,21 +6,33 @@ package com.zerotoship.z2term.gui
  * ローカル GUI・VNC・RDP・仮想マシン (z2-vm の画面も z2-vnc のタブ) のどれでも、入力は
  * [GuiInputView] 1 か所なので、割り当ても 1 組だけ持つ。
  *
+ * ⭐ **組み合わせで考える** (1.1.125・利用者の要望)。ジェスチャーは「押さえたまま ([hold])」と
+ * 「動作」の組。押さえたままにしない (単体) ものはそれだけで 1 つ、「タップしたまま」と
+ * 「ダブルタップしたまま」は、もう一方の指の動作 ([Hold.seconds]: 叩く・2 回叩く・スワイプ・ピンチ)
+ * と組む。2 つの「したまま」は**同じ動作を同じ動きの一覧から**選べる (以前は片方にしか無い動作があり、
+ * 設定画面の見出しも種類ごとに分かれていて設定しにくかった)。
+ *
  * 保存は `AppSettings.guiGestures` の文字列 1 つ。1 行 1 件の `ジェスチャー id=動き id[:キー]`。
- * **書かれていないジェスチャーは既定** ([GuiGesture.default]) — 既定 = 1.1.115 までの動き。
- * 「既定に戻す」は空文字を保存するだけで済む。
+ * **書かれていないジェスチャーは既定** ([GuiGesture.default]) — 既定 = 1.1.124 までの動き。
+ * 「既定に戻す」は空文字を保存するだけで済む。id は 1.1.124 までのものをそのまま使うので、
+ * 保存済みの割り当ては読み替えずにそのまま効く。
  */
-enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAction) {
+enum class GuiGesture(
+    val id: String,
+    val kind: Kind,
+    val default: GuiGestureAction,
+    /** 先に押さえたままにしておくもの。[Hold.NONE] = 単体の動作。 */
+    val hold: Hold = Hold.NONE,
+) {
+    // --- 単体 ---
     TAP("tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.LEFT_CLICK)),
     DOUBLE_TAP("double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.DOUBLE_CLICK)),
     LONG_PRESS("long_press", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK)),
-    ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK)),
+    DOUBLE_TAP_DRAG("double_tap_drag", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     TWO_FINGER_TAP("two_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     THREE_FINGER_TAP("three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     /** 4 本指タップ (1.1.119・利用者の要望)。キーボードを出す・Super キーなどを置く枠。 */
     FOUR_FINGER_TAP("four_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
-    DOUBLE_TAP_DRAG("double_tap_drag", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
-    ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG)),
     TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN)),
     THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
 
@@ -32,20 +44,40 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
     THREE_FINGER_SWIPE_LEFT("three_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     THREE_FINGER_SWIPE_RIGHT("three_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
 
-    // ダブルタップの 2 回目を押さえたまま、もう一方の指で操作 (1.1.118・利用者の要望)。
+    // --- タップしたまま (1 本目を [GuiInputView.holdRingDelayMs] 以上置いてから) + もう一方の指 (1.1.115) ---
+    // 1 回叩く・ピンチは 1.1.125 で足した (既定は何もしない = 1.1.124 までと同じ)。
+    ANCHOR_TAP("anchor_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+    ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK), Hold.TAP),
+    ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG), Hold.TAP),
+    ANCHOR_PINCH("anchor_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+
+    // --- ダブルタップの 2 回目を押さえたまま + もう一方の指 (1.1.118・利用者の要望) ---
     // 既定はどれも「何もしない」= 1.1.117 までと同じ (2 本指のズーム / パンになる)。
-    // どれかに動きを割り当てたときだけ、この操作に入る。
-    DT_HOLD_TAP("double_tap_hold_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
-    DT_HOLD_SWIPE("double_tap_hold_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE)),
-    DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE));
+    // どれかに動きを割り当てたときだけ、この操作に入る。2 回叩くは 1.1.125 で足した。
+    DT_HOLD_TAP("double_tap_hold_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_DOUBLE_TAP("double_tap_hold_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_SWIPE("double_tap_hold_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP),
+    DT_HOLD_PINCH("double_tap_hold_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.DOUBLE_TAP);
 
-    /** 左右へ払う組か (叩く系の動きを選ぶが、設定画面では「動かす」の見出しに並べる)。 */
-    val isSwipe: Boolean
-        get() = this == TWO_FINGER_SWIPE_LEFT || this == TWO_FINGER_SWIPE_RIGHT ||
-            this == THREE_FINGER_SWIPE_LEFT || this == THREE_FINGER_SWIPE_RIGHT
+    /** 先に押さえたままにしておく操作。単体 ([NONE]) か、タップ / ダブルタップしたまま。 */
+    enum class Hold {
+        NONE, TAP, DOUBLE_TAP;
 
-    /** ダブルタップの 2 回目を押さえたまま操作する組か (設定画面で見出しを分けるため)。 */
-    val isDoubleTapHold: Boolean get() = this == DT_HOLD_TAP || this == DT_HOLD_SWIPE || this == DT_HOLD_PINCH
+        /** この「したまま」と組める動作 (設定画面に並べる順)。 */
+        val seconds: List<GuiGesture> get() = GuiGesture.entries.filter { it.hold == this }
+    }
+
+    /** もう一方の指の動作の種類 (「したまま」の組で、どの動作かを見分ける)。単体では使わない。 */
+    val second: Second?
+        get() = when (this) {
+            ANCHOR_TAP, DT_HOLD_TAP -> Second.TAP
+            ANCHOR_DOUBLE_TAP, DT_HOLD_DOUBLE_TAP -> Second.DOUBLE_TAP
+            ANCHOR_SWIPE, DT_HOLD_SWIPE -> Second.SWIPE
+            ANCHOR_PINCH, DT_HOLD_PINCH -> Second.PINCH
+            else -> null
+        }
+
+    enum class Second { TAP, DOUBLE_TAP, SWIPE, PINCH }
 
     /** 叩く・押す / 1 本の指で動かす / 複数の指で動かす / 2 本の指の間隔を変える。選べる動きがそれぞれ違う。 */
     enum class Kind(val choices: List<GuiGestureAction.Type>) {
@@ -66,6 +98,11 @@ enum class GuiGesture(val id: String, val kind: Kind, val default: GuiGestureAct
             GuiGestureAction.Type.ZOOM, GuiGestureAction.Type.CTRL_SCROLL,
             GuiGestureAction.Type.SCROLL, GuiGestureAction.Type.NONE,
         )),
+    }
+
+    companion object {
+        /** 「したまま」と動作の組からジェスチャーを引く。 */
+        fun of(hold: Hold, second: Second): GuiGesture = entries.first { it.hold == hold && it.second == second }
     }
 }
 
