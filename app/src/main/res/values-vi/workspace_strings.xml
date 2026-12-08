@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Bật hoặc tắt phát</string>
     <string name="broadcast_stop">📡 Dừng</string>
     <string name="broadcast_entry">📡 Phát</string>
-    <string name="settings_broadcast_start_on">Bắt đầu phát ở trạng thái BẬT</string>
-    <string name="settings_broadcast_start_on_desc">Khi tắt (mặc định), việc phát bắt đầu ở TẮT để bạn kiểm tra các khung được tô sáng trước khi gửi.</string>
     <string name="tip_broadcast_title">Vuốt + / 🖥 sang trái để phát</string>
     <string name="tip_broadcast_body">Nút 📡 trượt ra và mở trình sửa nhóm. Nhấn 📡 Bắt đầu phát ở đó: nội dung bạn gõ ở thẻ được đánh dấu sẽ gửi tới mọi thẻ được đánh dấu của mọi nhóm. Công tắc 📡 vẫn ở thanh thẻ trong khi phát; chạm để BẬT / TẮT. Khung nhận có viền màu cảnh báo (màu vàng của giao diện). Vuốt lại, hoặc nhấn giữ nút GUI, để dừng.</string>
     <string name="tip_tab_pinch_title">Chụm thanh thẻ để nới rộng hoặc thu hẹp mọi thẻ</string>

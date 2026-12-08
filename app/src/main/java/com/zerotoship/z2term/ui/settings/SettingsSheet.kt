@@ -532,14 +532,6 @@ fun SettingsSheet(
                 Text(stringResource(R.string.settings_group_max_tabs_desc, groupLimit),
                     color = ZtsTextTertiary, fontSize = 11.sp, lineHeight = 16.sp)
 
-                // ブロードキャストを ON で始めるか (1.0.147)。既定は OFF (送り先の枠を見てから ON にする)。
-                ToggleField(
-                    title = stringResource(R.string.settings_broadcast_start_on),
-                    description = stringResource(R.string.settings_broadcast_start_on_desc),
-                    checked = settings.broadcastStartOn,
-                    onChange = { v -> scope.launch { groupSettings.setBroadcastStartOn(v) } }
-                )
-
                 ToggleField(
                     title = stringResource(R.string.settings_ambiguous_width),
                     description = stringResource(R.string.settings_ambiguous_width_desc),

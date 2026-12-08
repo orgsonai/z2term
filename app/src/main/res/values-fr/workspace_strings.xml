@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Activer ou désactiver la diffusion</string>
     <string name="broadcast_stop">📡 Arrêter</string>
     <string name="broadcast_entry">📡 Diffuser</string>
-    <string name="settings_broadcast_start_on">Démarrer la diffusion activée</string>
-    <string name="settings_broadcast_start_on_desc">Désactivé (par défaut) : la diffusion démarre sur OFF pour vérifier les volets surlignés avant d\'envoyer.</string>
     <string name="tip_broadcast_title">Glissez + / 🖥 vers la gauche pour diffuser</string>
     <string name="tip_broadcast_body">Un bouton 📡 glisse et ouvre l\'éditeur de groupes. Appuyez-y sur 📡 Lancer la diffusion : ce que vous tapez dans un onglet coché part vers tous les onglets cochés de tous les groupes. L\'interrupteur 📡 reste dans la barre d\'onglets pendant la diffusion ; touchez-le pour ON / OFF. Les volets qui reçoivent ont un cadre de la couleur d\'alerte (le jaune du thème). Glissez à nouveau, ou appui long sur le bouton GUI, pour arrêter.</string>
     <string name="tip_tab_pinch_title">Pincez la barre d\'onglets pour élargir ou rétrécir tous les onglets</string>

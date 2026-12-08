@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Ligar ou desligar a transmissão</string>
     <string name="broadcast_stop">📡 Parar</string>
     <string name="broadcast_entry">📡 Transmitir</string>
-    <string name="settings_broadcast_start_on">Começar a transmissão ligada</string>
-    <string name="settings_broadcast_start_on_desc">Desligado (padrão): a transmissão começa em OFF para você conferir os painéis destacados antes de enviar.</string>
     <string name="tip_broadcast_title">Deslize + / 🖥 para a esquerda para transmitir</string>
     <string name="tip_broadcast_body">Um botão 📡 desliza para fora e abre o editor de grupos. Toque ali em 📡 Iniciar transmissão: o que você digitar em uma aba marcada vai para todas as abas marcadas de todos os grupos. O interruptor 📡 fica na barra de abas durante a transmissão; toque para ON / OFF. Os painéis que recebem têm borda na cor de alerta (o amarelo do tema). Deslize de novo, ou segure o botão GUI, para parar.</string>
     <string name="tip_tab_pinch_title">Faça pinça na barra de abas para alargar ou estreitar todas</string>

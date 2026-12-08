@@ -1,6 +1,6 @@
 # Display placement and Android input/output
 
-1.1.120 (versionCode 1158). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
+1.1.121 (versionCode 1159). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
 
 ## Split sessions (tab groups)
 
@@ -35,7 +35,7 @@ Sends the same input to every ticked tab **across groups** (1.0.147; across grou
 
 1. **Slide left starting on + / 🖥** at the right end of the tab bar. The 📡 hidden to their right slides in with your finger (1.0.151; it hides when pressed or after 4 seconds).
 2. 📡 opens the group editor. Arrange the groups (to only arrange them, just close it) and press **📡 Start broadcast**. The editor opened from long-press GUI → "Edit groups…" is the same (1.0.162). The terminal tabs of every group are ticked.
-3. A **📡 OFF / 📡 ON ·3** switch stays in the tab bar: tap it for ON / OFF. It starts OFF (change this with **⚙ Settings → Start broadcasting ON**).
+3. A **📡 OFF / 📡 ON ·3** switch stays in the tab bar: tap it for ON / OFF. It always starts OFF, so you can check the highlighted panes before sending.
 4. Use the tick box at the left of each pane title to choose which tabs receive.
 
 **Who receives**

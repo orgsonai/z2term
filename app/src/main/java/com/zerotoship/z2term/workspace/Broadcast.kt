@@ -26,9 +26,10 @@ internal object Broadcast {
 
     /**
      * Enters broadcast mode with the terminal tabs of **every** group ticked (1.0.156: broadcast is
-     * not per group). [groupId] is the group to show; [startOn] comes from the setting.
+     * not per group). [groupId] is the group to show. It always starts with sending OFF, so the
+     * ticked panes can be checked before anything is sent (the "start ON" setting was removed in 1.1.121).
      */
-    fun start(groupId: String, startOn: Boolean) {
+    fun start(groupId: String) {
         val sessions = SessionManager.sessions.value
         if (Workspace.groups.group(groupId) == null) return
         Workspace.update { st ->
@@ -36,7 +37,7 @@ internal object Broadcast {
                 acc.checkOnly(g.id, g.members.filter { id -> sessions.any { it.id == id && it is TerminalSession } })
             }.maximize(groupId, null)
         }
-        on = startOn
+        on = false
         mode = true
     }
 

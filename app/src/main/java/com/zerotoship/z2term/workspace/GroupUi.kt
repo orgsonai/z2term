@@ -208,7 +208,6 @@ private const val GROUP_NAME_MAX = 40
     val groups = Workspace.groups
     val maxTabs = rememberGroupMaxTabs()
     val nameFor = groupNameFor()
-    val appSettings by remember { AppSettings(context.applicationContext) }.flow.collectAsState(initial = AppSettings.lastKnown)
     var selected by remember { mutableStateOf(groups.groupOf(activeId)?.id ?: groups.groups.firstOrNull()?.id) }
     val selectedGroup = groups.group(selected)
     var osPickerOpen by remember { mutableStateOf(false) }
@@ -310,7 +309,7 @@ private const val GROUP_NAME_MAX = 40
                 }
                 val start = {
                     selectedGroup?.let { g ->
-                        Broadcast.start(g.id, appSettings.broadcastStartOn)
+                        Broadcast.start(g.id)
                         g.entry()?.let { SessionManager.setActive(it) }
                     }
                     onDismiss()

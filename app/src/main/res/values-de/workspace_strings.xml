@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Broadcast ein- oder ausschalten</string>
     <string name="broadcast_stop">📡 Beenden</string>
     <string name="broadcast_entry">📡 Broadcast</string>
-    <string name="settings_broadcast_start_on">Broadcast eingeschaltet starten</string>
-    <string name="settings_broadcast_start_on_desc">Wenn aus (Standard), startet der Broadcast AUS, damit du die markierten Bereiche vor dem Senden prüfen kannst.</string>
     <string name="tip_broadcast_title">+ / 🖥 nach links wischen für Broadcast</string>
     <string name="tip_broadcast_body">Eine 📡-Schaltfläche gleitet heraus und öffnet den Gruppeneditor. Drücke dort 📡 Broadcast starten: Was du in einem angehakten Tab tippst, geht an alle angehakten Tabs aller Gruppen. Der 📡-Schalter bleibt während des Broadcasts in der Tableiste; tippen für AN / AUS. Empfangende Bereiche haben einen Rahmen in der Warnfarbe (Gelb des Themas). Erneut wischen oder die GUI-Taste lange drücken beendet.</string>
     <string name="tip_tab_pinch_title">Tableiste zusammenziehen, um alle Tabs breiter oder schmaler zu machen</string>

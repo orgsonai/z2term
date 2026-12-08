@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Nyalakan atau matikan siaran</string>
     <string name="broadcast_stop">📡 Hentikan</string>
     <string name="broadcast_entry">📡 Siarkan</string>
-    <string name="settings_broadcast_start_on">Mulai siaran dalam keadaan ON</string>
-    <string name="settings_broadcast_start_on_desc">Jika mati (bawaan), siaran dimulai OFF sehingga Anda bisa memeriksa panel yang disorot sebelum mengirim.</string>
     <string name="tip_broadcast_title">Geser + / 🖥 ke kiri untuk menyiarkan</string>
     <string name="tip_broadcast_body">Tombol 📡 bergeser keluar dan membuka editor grup. Tekan 📡 Mulai siaran di sana: yang Anda ketik di tab yang dicentang dikirim ke semua tab yang dicentang di semua grup. Sakelar 📡 tetap di bilah tab selama siaran; ketuk untuk ON / OFF. Panel penerima berbingkai warna peringatan (kuning tema). Geser lagi, atau tekan lama tombol GUI, untuk berhenti.</string>
     <string name="tip_tab_pinch_title">Cubit bilah tab untuk melebarkan atau menyempitkan semua tab</string>

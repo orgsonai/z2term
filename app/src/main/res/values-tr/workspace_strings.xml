@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Yayını aç veya kapat</string>
     <string name="broadcast_stop">📡 Durdur</string>
     <string name="broadcast_entry">📡 Yayın</string>
-    <string name="settings_broadcast_start_on">Yayını açık başlat</string>
-    <string name="settings_broadcast_start_on_desc">Kapalıysa (varsayılan) yayın KAPALI başlar; göndermeden önce vurgulanan bölmeleri kontrol edebilirsiniz.</string>
     <string name="tip_broadcast_title">Yayın için + / 🖥 düğmesini sola kaydırın</string>
     <string name="tip_broadcast_body">Bir 📡 düğmesi kayarak çıkar ve grup düzenleyicisini açar. Orada 📡 Yayını başlat düğmesine basın: işaretli bir sekmede yazdıklarınız tüm grupların işaretli tüm sekmelerine gider. Yayın sırasında 📡 anahtarı sekme çubuğunda kalır; AÇIK / KAPALI için dokunun. Alan bölmeler uyarı renginde (temanın sarısı) çerçevelidir. Durdurmak için tekrar kaydırın veya GUI düğmesini basılı tutun.</string>
     <string name="tip_tab_pinch_title">Tüm sekmeleri genişletmek veya daraltmak için sekme çubuğunu kıstırın</string>

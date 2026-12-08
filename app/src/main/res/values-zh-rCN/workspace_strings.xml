@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">打开或关闭广播</string>
     <string name="broadcast_stop">📡 结束</string>
     <string name="broadcast_entry">📡 广播</string>
-    <string name="settings_broadcast_start_on">广播开始时为“开”</string>
-    <string name="settings_broadcast_start_on_desc">关闭（默认）时广播以“关”开始，可先确认高亮的窗格再发送。</string>
     <string name="tip_broadcast_title">将 ＋ / 🖥 向左滑动即可广播</string>
     <string name="tip_broadcast_body">📡 按钮会滑出，点按后打开分组编辑画面。在那里点按“📡 开始广播”后，在已勾选的标签页中输入的内容会发送到所有分组中已勾选的标签页。广播期间标签栏会一直显示 📡 开关，点按切换开 / 关。接收输入的窗格带警告色（主题的黄色）边框。再次滑动或长按 GUI 按钮即可结束。</string>
     <string name="tip_tab_pinch_title">在标签栏上双指缩放，一次性调整所有标签页的宽度</string>

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.121 (versionCode 1159)** The "Start broadcasting ON" setting is gone. Broadcast always starts OFF; check the highlighted panes, then turn it on.
+
 **1.1.119 (versionCode 1157)** GUI touch gains two- and three-finger swipes left and right and a four-finger tap. Assign a click or a key combination (for example `Alt+Tab` to switch windows or `Alt+Left` for the browser's Back); they do nothing by default. "GUI scroll speed" and "GUI reverse scroll direction" (on = the same direction as a mouse wheel) are new too. The defaults behave as before.
 
 **1.1.118 (versionCode 1156)** ⚙ Settings now has its own "GUI" heading, separate from Linux environment, with the touch settings listed right there instead of on a separate screen. To keep the number of headings down, app lock moved to "Permissions, lock and notifications" and the QR tools entry to "Edge panels and QR". GUI touch gains tap, swipe and pinch in / out with another finger while you double-tap and keep holding (they do nothing by default); a pinch can zoom the screen, send Ctrl + wheel (zoom inside the app) or scroll. "Reset to defaults" now also resets timings, speed and acceleration, and asks first. In the command sheet (commands, connections, servers, automation rules) the "Reorder" button is now "Edit": while it is on you can drag a row by any part of it, and ✕ takes it off the list without asking (Undo brings it back; Done deletes it). Command shelves (groups) can be reordered too. The normal lists no longer show ✕. ✕ in the AI tab's app list now asks before removing. While scrolled back in the terminal, tapping the "↑ N lines" label at the top right jumps to the top of the history.

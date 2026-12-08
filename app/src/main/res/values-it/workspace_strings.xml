@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Attiva o disattiva la trasmissione</string>
     <string name="broadcast_stop">📡 Interrompi</string>
     <string name="broadcast_entry">📡 Trasmetti</string>
-    <string name="settings_broadcast_start_on">Avvia la trasmissione attiva</string>
-    <string name="settings_broadcast_start_on_desc">Se disattivato (predefinito), la trasmissione parte su OFF così puoi controllare i riquadri evidenziati prima di inviare.</string>
     <string name="tip_broadcast_title">Scorri + / 🖥 a sinistra per trasmettere</string>
     <string name="tip_broadcast_body">Scorre fuori un pulsante 📡 che apre l\'editor dei gruppi. Premi lì 📡 Avvia trasmissione: ciò che digiti in una scheda spuntata va a tutte le schede spuntate di tutti i gruppi. L\'interruttore 📡 resta nella barra delle schede durante la trasmissione; toccalo per ON / OFF. I riquadri che ricevono hanno un bordo del colore di avviso (il giallo del tema). Scorri di nuovo, o tieni premuto il pulsante GUI, per interrompere.</string>
     <string name="tip_tab_pinch_title">Pizzica la barra delle schede per allargare o restringere tutte le schede</string>

@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">開啟或關閉廣播</string>
     <string name="broadcast_stop">📡 結束</string>
     <string name="broadcast_entry">📡 廣播</string>
-    <string name="settings_broadcast_start_on">廣播開始時為「開」</string>
-    <string name="settings_broadcast_start_on_desc">關閉（預設）時廣播以「關」開始，可先確認醒目標示的窗格再傳送。</string>
     <string name="tip_broadcast_title">將 ＋ / 🖥 向左滑動即可廣播</string>
     <string name="tip_broadcast_body">📡 按鈕會滑出，輕觸後開啟群組編輯畫面。在那裡輕觸「📡 開始廣播」後，在已勾選的分頁中輸入的內容會傳送到所有群組中已勾選的分頁。廣播期間分頁列會一直顯示 📡 開關，輕觸切換開 / 關。接收輸入的窗格有警告色（主題的黃色）外框。再次滑動或長按 GUI 按鈕即可結束。</string>
     <string name="tip_tab_pinch_title">在分頁列上雙指縮放，一次調整所有分頁的寬度</string>

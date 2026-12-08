@@ -62,8 +62,6 @@
     <string name="broadcast_toggle">Activar o desactivar la difusión</string>
     <string name="broadcast_stop">📡 Detener</string>
     <string name="broadcast_entry">📡 Difundir</string>
-    <string name="settings_broadcast_start_on">Empezar la difusión activada</string>
-    <string name="settings_broadcast_start_on_desc">Si está desactivado (predeterminado), la difusión empieza en OFF para que revises los paneles resaltados antes de enviar.</string>
     <string name="tip_broadcast_title">Desliza + / 🖥 a la izquierda para difundir</string>
     <string name="tip_broadcast_body">Sale un botón 📡 que abre el editor de grupos. Pulsa allí 📡 Iniciar difusión: lo que escribas en una pestaña marcada irá a todas las pestañas marcadas de todos los grupos. El interruptor 📡 sigue en la barra de pestañas durante la difusión; tócalo para ON / OFF. Los paneles que reciben tienen un borde del color de aviso (el amarillo del tema). Desliza otra vez, o mantén pulsado el botón GUI, para detener.</string>
     <string name="tip_tab_pinch_title">Pellizca la barra de pestañas para ensanchar o estrechar todas</string>
