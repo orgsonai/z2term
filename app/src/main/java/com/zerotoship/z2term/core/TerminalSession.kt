@@ -653,6 +653,7 @@ class TerminalSession(
     fun setGuiGestures(encoded: String) { scope.launch { settings.setGuiGestures(encoded) } }
     fun setGuiDoubleTapMs(value: Int) { scope.launch { settings.setGuiDoubleTapMs(value) } }
     fun setGuiMultiTapMs(value: Int) { scope.launch { settings.setGuiMultiTapMs(value) } }
+    fun setGuiAnchorDelayMs(value: Int) { scope.launch { settings.setGuiAnchorDelayMs(value) } }
     fun resetGuiTouch() { scope.launch { settings.resetGuiTouch() } }
     fun setGuiScrollSpeed(value: Float) { scope.launch { settings.setGuiScrollSpeed(value) } }
     fun setGuiScrollReverse(value: Boolean) { scope.launch { settings.setGuiScrollReverse(value) } }

@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">Perbesaran GUI (berlaku mulai GUI berikutnya dijalankan)</string>
     <string name="settings_gui_hold_delay">Tekan lama GUI: jeda sebelum cincin muncul</string>
     <string name="settings_gui_hold_ring">Tekan lama GUI: durasi cincin (lepas = klik kanan)</string>
+    <string name="settings_gui_anchor_delay">GUI ketuk dan tahan: jeda sebelum jari berikutnya</string>
     <string name="settings_gui_double_tap">Jeda ketuk dua kali GUI</string>
     <string name="settings_gui_multi_tap">GUI dihitung ketukan hingga (ketuk 2/3 jari dan ketuk sambil menahan satu jari)</string>
     <string name="settings_gui_pointer_speed">Kecepatan penunjuk GUI</string>

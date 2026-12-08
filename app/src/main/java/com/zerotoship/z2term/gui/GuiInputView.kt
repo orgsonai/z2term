@@ -38,7 +38,7 @@ import com.zerotoship.z2term.settings.AppSettings
  *  - ダブルタップして離す: 左クリック（1 回目のタップと合わせてダブルクリック）
  *  - 片指で押さえて    : もう一方の指で**スワイプ = 左ドラッグ**（押さえた指を離すまで押下を保持。
  *    もう一方の指で操作  2 本目は離して置き直してもよい）、**2 回叩く = 右クリック**（1.1.115）。
- *                        押さえる指を [holdRingDelayMs] 以上置いてから 2 本目を置いたときだけ。
+ *                        押さえる指を [anchorDelayMs] 以上置いてから 2 本目を置いたときだけ。
  *                        すぐ 2 本置けば下のピンチ / パン
  *  - ダブルタップの 2 回目: もう一方の指で叩く / 2 回叩く / スワイプ / ピンチ（1.1.118）。既定はどれも
  *    を押さえたまま      「何もしない」で、そのときは下のピンチ / パンになる。割り当てたときだけ入る
@@ -161,6 +161,12 @@ class GuiInputView(context: Context) : View(context) {
     /** 輪が一周する (= 右クリックの準備ができる) までの時間 (ms)。⚙設定 `guiHoldRingMs`。 */
     var holdRingMs: Long = AppSettings.DEFAULT_GUI_HOLD_RING_MS.toLong()
 
+    /**
+     * 1 本目をこれ以上置いてから 2 本目が来たら「タップしたまま」(ms)。⚙設定 `guiAnchorDelayMs`
+     * (1.1.127・利用者の要望。1.1.126 までは [holdRingDelayMs] と共通で、長押しの輪と別に縮められなかった)。
+     */
+    var anchorDelayMs: Long = AppSettings.DEFAULT_GUI_ANCHOR_DELAY_MS.toLong()
+
     /** ジェスチャーごとの動き (⚙設定 `guiGestures`)。[GuiScreen] が渡す。 */
     var gestures: GuiGestures = GuiGestures()
 
@@ -198,7 +204,7 @@ class GuiInputView(context: Context) : View(context) {
     //  - 2 本目を動かさず 2 回叩く → 右クリック
     //    ⚠ 1 回では右クリックにしない（利用者の指定）。ドラッグで選んだ後に 2 本目が
     //    軽く触れただけで、選択がメニューに変わってしまうのを避けるため
-    // ⛔ **ピンチとの見分けは「押さえる指が先に置かれていたか」** — 1 本目を [holdRingDelayMs] 以上
+    // ⛔ **ピンチとの見分けは「押さえる指が先に置かれていたか」** — 1 本目を [anchorDelayMs] 以上
     //    動かさずに置いてから 2 本目が来たときだけ。ほぼ同時に 2 本置けば従来どおりズーム / パン。
     private var anchorMode = false
     private var anchorId = -1
@@ -759,13 +765,13 @@ class GuiInputView(context: Context) : View(context) {
 
     /**
      * 2 本目の指が来たとき、「片指で押さえて操作」に入るか。
-     * 1 本目が [holdRingDelayMs] 以上置かれていて、動いておらず、ほかの操作の途中でないときだけ。
+     * 1 本目が [anchorDelayMs] 以上置かれていて、動いておらず、ほかの操作の途中でないときだけ。
      */
     private fun canStartAnchor(event: MotionEvent): Boolean =
         !twoFinger && !dragHeld && !dtHolding && !movedFar &&
             holdUsed(GuiGesture.Hold.TAP) &&
             event.getPointerId(0) == anchorId &&
-            event.eventTime - event.downTime >= holdRingDelayMs
+            event.eventTime - event.downTime >= anchorDelayMs
 
     /**
      * 2 本目の指が来たとき、「ダブルタップの 2 回目を押さえたまま操作」に入るか (1.1.118)。

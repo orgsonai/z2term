@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.127 (versionCode 1165)** ⚙ Settings › GUI gains "GUI tap and hold: wait before the next finger" (default 0.25 s, 0.05–1 s). It used to share the long-press "before the ring appears" time, so making tap and hold react sooner also made the ring appear sooner. The shorter it is, the more often the first finger of a two-finger gesture is taken as tap and hold.
+
 **1.1.126 (versionCode 1164)** In GUI tabs, pinching with "tap and hold" or "double-tap and hold" now uses two more fingers besides the one you hold (three in all). 1.1.125 measured the pinch between the held finger and one other, so it could not be told apart from a swipe (left drag by default) and became a swipe.
 
 **1.1.125 (versionCode 1163)** ⚙ Settings › GUI touch controls are now picked as combinations: keep holding (none / tap and hold / double-tap and hold) → gesture → action. Both holds offer the same second-finger gestures: tap, tap twice, swipe, and pinch in / out (tap-and-hold gains tap and pinch, and double-tap-and-hold gains tap twice). The list shows only the gestures in use; tap a row to change it, or add a combination. Existing assignments and the defaults are unchanged.

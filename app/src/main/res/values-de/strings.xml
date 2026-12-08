@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">GUI-Vergrößerung (gilt ab dem nächsten GUI-Start)</string>
     <string name="settings_gui_hold_delay">GUI langes Drücken: Wartezeit bis zum Ring</string>
     <string name="settings_gui_hold_ring">GUI langes Drücken: Dauer des Rings (Loslassen = Rechtsklick)</string>
+    <string name="settings_gui_anchor_delay">GUI Tippen und halten: Wartezeit bis zum nächsten Finger</string>
     <string name="settings_gui_double_tap">GUI-Doppeltipp-Abstand</string>
     <string name="settings_gui_multi_tap">GUI zählt als Tippen bis (2/3-Finger- und Halte-Tippen)</string>
     <string name="settings_gui_pointer_speed">GUI-Zeigergeschwindigkeit</string>

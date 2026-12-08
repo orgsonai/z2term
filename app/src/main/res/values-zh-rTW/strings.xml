@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">圖形介面縮放倍率 (下次啟動圖形介面時生效)</string>
     <string name="settings_gui_hold_delay">圖形介面長按: 出現圓環前的等待</string>
     <string name="settings_gui_hold_ring">圖形介面長按: 圓環轉滿一圈的時間 (放開即右鍵)</string>
+    <string name="settings_gui_anchor_delay">GUI 點按並按住：放下一根手指前的等待</string>
     <string name="settings_gui_double_tap">圖形介面點兩下間隔</string>
     <string name="settings_gui_multi_tap">圖形介面算作點按的時長 (雙指·三指點按、按住一指時的點按)</string>
     <string name="settings_gui_pointer_speed">圖形介面指標速度</string>

@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">GUI 확대 (다음에 GUI를 켤 때부터 적용)</string>
     <string name="settings_gui_hold_delay">GUI 길게 누르기: 고리가 나타나기까지</string>
     <string name="settings_gui_hold_ring">GUI 길게 누르기: 고리가 한 바퀴 도는 시간 (떼면 오른쪽 클릭)</string>
+    <string name="settings_gui_anchor_delay">GUI 탭한 채로: 다음 손가락까지 대기</string>
     <string name="settings_gui_double_tap">GUI 두 번 탭 간격</string>
     <string name="settings_gui_multi_tap">GUI 탭으로 인정하는 길이 (두·세 손가락 탭, 한 손가락 누른 채 탭)</string>
     <string name="settings_gui_pointer_speed">GUI 포인터 속도</string>

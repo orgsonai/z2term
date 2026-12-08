@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">Ampliação da GUI (vale a partir do próximo início da GUI)</string>
     <string name="settings_gui_hold_delay">Toque longo na GUI: espera até o anel aparecer</string>
     <string name="settings_gui_hold_ring">Toque longo na GUI: tempo do anel (soltar = clique direito)</string>
+    <string name="settings_gui_anchor_delay">GUI tocar e manter: espera antes do próximo dedo</string>
     <string name="settings_gui_double_tap">Intervalo do toque duplo na GUI</string>
     <string name="settings_gui_multi_tap">GUI conta como toque até (toques com 2/3 dedos e com um dedo segurado)</string>
     <string name="settings_gui_pointer_speed">Velocidade do ponteiro na GUI</string>

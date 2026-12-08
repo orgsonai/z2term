@@ -98,7 +98,7 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
         Section(title = stringResource(R.string.gui_gestures_section_timing)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // 1 本指長押しの時間 (1.1.114)。輪が出るまでと、輪が一周するまで。
-                // 「片指で押さえて」に入るまでの待ちも前者を使う。
+                // 「タップしたまま」に入るまでの待ちは 1.1.127 から別の設定 (下)。
                 SliderField(
                     title = stringResource(R.string.settings_gui_hold_delay),
                     value = settings.guiHoldRingDelayMs.toFloat(),
@@ -114,6 +114,15 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
                     steps = (AppSettings.MAX_GUI_HOLD_RING_MS - AppSettings.MIN_GUI_HOLD_RING_MS) / 50 - 1,  // 0.05 秒刻み
                     valueLabel = { "%.2fs".format(it / 1000f) },
                     onChange = { session.setGuiHoldRingMs(kotlin.math.round(it).toInt()) }
+                )
+                // 「タップしたまま」と判定するまで (1.1.127)。長押しの輪とは別に変えられる。
+                SliderField(
+                    title = stringResource(R.string.settings_gui_anchor_delay),
+                    value = settings.guiAnchorDelayMs.toFloat(),
+                    range = AppSettings.MIN_GUI_ANCHOR_DELAY_MS.toFloat()..AppSettings.MAX_GUI_ANCHOR_DELAY_MS.toFloat(),
+                    steps = (AppSettings.MAX_GUI_ANCHOR_DELAY_MS - AppSettings.MIN_GUI_ANCHOR_DELAY_MS) / 50 - 1,  // 0.05 秒刻み
+                    valueLabel = { "%.2fs".format(it / 1000f) },
+                    onChange = { session.setGuiAnchorDelayMs(kotlin.math.round(it).toInt()) }
                 )
                 // ダブルタップの間隔と、叩いたに数える長さ (1.1.117)。
                 SliderField(

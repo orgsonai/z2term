@@ -201,6 +201,7 @@
     <string name="settings_gui_magnification">GUI magnification (applies from next GUI start)</string>
     <string name="settings_gui_hold_delay">GUI long press: wait before the ring appears</string>
     <string name="settings_gui_hold_ring">GUI long press: ring fill time (lift to right-click)</string>
+    <string name="settings_gui_anchor_delay">GUI tap and hold: wait before the next finger</string>
     <string name="settings_gui_double_tap">GUI double-tap interval</string>
     <string name="settings_gui_multi_tap">GUI counts as a tap within (2/3-finger and hold-one-finger taps)</string>
     <string name="settings_gui_pointer_speed">GUI pointer speed</string>

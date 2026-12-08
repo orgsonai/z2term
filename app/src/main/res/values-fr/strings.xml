@@ -191,6 +191,7 @@
     <string name="settings_gui_magnification">Agrandissement de la GUI (à partir du prochain démarrage de la GUI)</string>
     <string name="settings_gui_hold_delay">Appui long GUI : délai avant l\'anneau</string>
     <string name="settings_gui_hold_ring">Appui long GUI : durée de l\'anneau (relâcher = clic droit)</string>
+    <string name="settings_gui_anchor_delay">GUI toucher et maintenir : attente avant le doigt suivant</string>
     <string name="settings_gui_double_tap">Intervalle du double toucher GUI</string>
     <string name="settings_gui_multi_tap">GUI compte comme toucher jusqu\'à (toucher à 2/3 doigts et avec un doigt tenu)</string>
     <string name="settings_gui_pointer_speed">Vitesse du pointeur GUI</string>

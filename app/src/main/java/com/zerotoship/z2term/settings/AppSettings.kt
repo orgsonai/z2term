@@ -132,6 +132,11 @@ class AppSettings(private val context: Context) {
         val guiHoldRingDelayMs: Int = DEFAULT_GUI_HOLD_RING_DELAY_MS,
         /** 同: 輪が出てから一周する (= 右クリックの準備ができる) までの時間 (ms)。 */
         val guiHoldRingMs: Int = DEFAULT_GUI_HOLD_RING_MS,
+        /**
+         * GUI の「タップしたまま」と判定するまで (ms・1.1.127)。1 本目をこれ以上置いてから 2 本目を
+         * 置くとタップしたまま、それより早く置けば 2 本指の操作。1.1.126 までは [guiHoldRingDelayMs] と共通。
+         */
+        val guiAnchorDelayMs: Int = DEFAULT_GUI_ANCHOR_DELAY_MS,
         /** GUI ポインターの速さ (相対移動の倍率)。1.0 = 指の移動量そのまま。 */
         val guiPointerSpeed: Float = DEFAULT_GUI_POINTER_SPEED,
         /** GUI ポインターの加速 (0 = なし / 1 弱 / 2 中 / 3 強)。速く動かすほど遠くへ動く。 */
@@ -626,6 +631,12 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    suspend fun setGuiAnchorDelayMs(value: Int) {
+        context.dataStore.edit {
+            it[KEY_GUI_ANCHOR_DELAY] = value.coerceIn(MIN_GUI_ANCHOR_DELAY_MS, MAX_GUI_ANCHOR_DELAY_MS)
+        }
+    }
+
     suspend fun setGuiHoldRingMs(value: Int) {
         context.dataStore.edit {
             it[KEY_GUI_HOLD_RING] = value.coerceIn(MIN_GUI_HOLD_RING_MS, MAX_GUI_HOLD_RING_MS)
@@ -672,6 +683,7 @@ class AppSettings(private val context: Context) {
             it[KEY_GUI_GESTURES] = ""
             it[KEY_GUI_HOLD_RING_DELAY] = DEFAULT_GUI_HOLD_RING_DELAY_MS
             it[KEY_GUI_HOLD_RING] = DEFAULT_GUI_HOLD_RING_MS
+            it[KEY_GUI_ANCHOR_DELAY] = DEFAULT_GUI_ANCHOR_DELAY_MS
             it[KEY_GUI_DOUBLE_TAP] = DEFAULT_GUI_DOUBLE_TAP_MS
             it[KEY_GUI_MULTI_TAP] = DEFAULT_GUI_MULTI_TAP_MS
             it[KEY_GUI_SCROLL_SPEED] = DEFAULT_GUI_SCROLL_SPEED
@@ -722,6 +734,8 @@ class AppSettings(private val context: Context) {
                 .coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS),
             guiHoldRingMs = (p[KEY_GUI_HOLD_RING] ?: DEFAULT_GUI_HOLD_RING_MS)
                 .coerceIn(MIN_GUI_HOLD_RING_MS, MAX_GUI_HOLD_RING_MS),
+            guiAnchorDelayMs = (p[KEY_GUI_ANCHOR_DELAY] ?: DEFAULT_GUI_ANCHOR_DELAY_MS)
+                .coerceIn(MIN_GUI_ANCHOR_DELAY_MS, MAX_GUI_ANCHOR_DELAY_MS),
             guiPointerSpeed = (p[KEY_GUI_POINTER_SPEED] ?: DEFAULT_GUI_POINTER_SPEED)
                 .coerceIn(MIN_GUI_POINTER_SPEED, MAX_GUI_POINTER_SPEED),
             guiPointerAccel = (p[KEY_GUI_POINTER_ACCEL] ?: DEFAULT_GUI_POINTER_ACCEL).coerceIn(0, MAX_GUI_POINTER_ACCEL),
@@ -1317,6 +1331,15 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_GUI_HOLD_RING_MS = 250
         const val MIN_GUI_HOLD_RING_MS = 100
         const val MAX_GUI_HOLD_RING_MS = 1500
+        /**
+         * GUI「タップしたまま」と判定するまで (1.1.127)。既定 250 = 1.1.126 までと同じ (輪が出るまでの既定)。
+         * ⚠ 短くするほど、2 本指の操作 (ズーム・パン・2 本指タップ・払う) で 2 本の指がわずかに
+         * ずれて置かれたとき、先の指が「タップしたまま」と取られやすい。ふつうに 2 本置くずれは
+         * 数十 ms なので、下限は 50ms にする。
+         */
+        const val DEFAULT_GUI_ANCHOR_DELAY_MS = 250
+        const val MIN_GUI_ANCHOR_DELAY_MS = 50
+        const val MAX_GUI_ANCHOR_DELAY_MS = 1000
         /** GUI ポインターの速さ。既定 1.0 = 1.1.114 までと同じ (指の移動量そのまま)。 */
         const val DEFAULT_GUI_POINTER_SPEED = 1.0f
         const val MIN_GUI_POINTER_SPEED = 0.5f
@@ -1378,6 +1401,7 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_MAGNIFICATION = floatPreferencesKey("gui_magnification")
         private val KEY_GUI_HOLD_RING_DELAY = intPreferencesKey("gui_hold_ring_delay_ms")
         private val KEY_GUI_HOLD_RING = intPreferencesKey("gui_hold_ring_ms")
+        private val KEY_GUI_ANCHOR_DELAY = intPreferencesKey("gui_anchor_delay_ms")
         private val KEY_GUI_POINTER_SPEED = floatPreferencesKey("gui_pointer_speed")
         private val KEY_GUI_POINTER_ACCEL = intPreferencesKey("gui_pointer_accel")
         private val KEY_GUI_GESTURES = stringPreferencesKey("gui_gestures")

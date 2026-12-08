@@ -180,6 +180,7 @@ fun GuiScreen(
                         it.onCtrlConsumed = onCtrlConsumed
                         it.holdRingDelayMs = holdRingDelayMs
                         it.holdRingMs = holdRingMs
+                        it.anchorDelayMs = settings.guiAnchorDelayMs.toLong()
                         it.pointerSpeed = settings.guiPointerSpeed
                         it.pointerAccel = settings.guiPointerAccel
                         it.gestures = gestures
@@ -198,6 +199,7 @@ fun GuiScreen(
                     it.onCtrlConsumed = onCtrlConsumed
                     it.holdRingDelayMs = holdRingDelayMs
                     it.holdRingMs = holdRingMs
+                    it.anchorDelayMs = settings.guiAnchorDelayMs.toLong()
                     it.pointerSpeed = settings.guiPointerSpeed
                     it.pointerAccel = settings.guiPointerAccel
                     it.gestures = gestures

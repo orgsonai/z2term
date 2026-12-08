@@ -190,6 +190,7 @@
     <string name="settings_gui_magnification">GUI büyütmesi (sonraki GUI başlangıcından itibaren)</string>
     <string name="settings_gui_hold_delay">GUI uzun basma: halka görünene kadar bekleme</string>
     <string name="settings_gui_hold_ring">GUI uzun basma: halkanın dolma süresi (bırakınca sağ tık)</string>
+    <string name="settings_gui_anchor_delay">GUI dokun ve basılı tut: sonraki parmaktan önce bekleme</string>
     <string name="settings_gui_double_tap">GUI çift dokunma aralığı</string>
     <string name="settings_gui_multi_tap">GUI dokunma sayılan süre (2/3 parmak ve parmak tutarken dokunma)</string>
     <string name="settings_gui_pointer_speed">GUI işaretçi hızı</string>

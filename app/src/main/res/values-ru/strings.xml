@@ -190,6 +190,7 @@
     <string name="settings_gui_magnification">Увеличение GUI (со следующего запуска GUI)</string>
     <string name="settings_gui_hold_delay">Долгое нажатие в GUI: задержка до появления кольца</string>
     <string name="settings_gui_hold_ring">Долгое нажатие в GUI: время заполнения кольца (отпустить = правый клик)</string>
+    <string name="settings_gui_anchor_delay">GUI коснуться и удерживать: пауза до следующего пальца</string>
     <string name="settings_gui_double_tap">Интервал двойного касания GUI</string>
     <string name="settings_gui_multi_tap">GUI считает касанием до (касания 2/3 пальцами и при удержании пальца)</string>
     <string name="settings_gui_pointer_speed">Скорость указателя GUI</string>
