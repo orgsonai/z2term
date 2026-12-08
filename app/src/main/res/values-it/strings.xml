@@ -192,6 +192,8 @@
     <string name="settings_gui_magnification">Ingrandimento della GUI (si applica dal prossimo avvio della GUI)</string>
     <string name="settings_gui_hold_delay">Pressione prolungata GUI: attesa prima dell\'anello</string>
     <string name="settings_gui_hold_ring">Pressione prolungata GUI: durata dell\'anello (rilascia = clic destro)</string>
+    <string name="settings_gui_double_tap">Intervallo del doppio tocco GUI</string>
+    <string name="settings_gui_multi_tap">GUI conta come tocco entro (tocchi a 2/3 dita e con un dito tenuto)</string>
     <string name="settings_gui_pointer_speed">Velocità del puntatore GUI</string>
     <string name="settings_gui_pointer_accel">Accelerazione del puntatore GUI</string>
     <string name="settings_gui_pointer_accel_off">No</string>

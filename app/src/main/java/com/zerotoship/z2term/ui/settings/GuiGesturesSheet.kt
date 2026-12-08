@@ -136,6 +136,23 @@ fun GuiGesturesSheet(settings: AppSettings.Snapshot, session: TerminalSession, o
                         valueLabel = { "%.2fs".format(it / 1000f) },
                         onChange = { session.setGuiHoldRingMs(kotlin.math.round(it).toInt()) }
                     )
+                    // ダブルタップの間隔と、叩いたに数える長さ (1.1.117)。
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_double_tap),
+                        value = settings.guiDoubleTapMs.toFloat(),
+                        range = AppSettings.MIN_GUI_DOUBLE_TAP_MS.toFloat()..AppSettings.MAX_GUI_DOUBLE_TAP_MS.toFloat(),
+                        steps = (AppSettings.MAX_GUI_DOUBLE_TAP_MS - AppSettings.MIN_GUI_DOUBLE_TAP_MS) / 50 - 1,  // 0.05 秒刻み
+                        valueLabel = { "%.2fs".format(it / 1000f) },
+                        onChange = { session.setGuiDoubleTapMs(kotlin.math.round(it).toInt()) }
+                    )
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_multi_tap),
+                        value = settings.guiMultiTapMs.toFloat(),
+                        range = AppSettings.MIN_GUI_MULTI_TAP_MS.toFloat()..AppSettings.MAX_GUI_MULTI_TAP_MS.toFloat(),
+                        steps = (AppSettings.MAX_GUI_MULTI_TAP_MS - AppSettings.MIN_GUI_MULTI_TAP_MS) / 50 - 1,  // 0.05 秒刻み
+                        valueLabel = { "%.2fs".format(it / 1000f) },
+                        onChange = { session.setGuiMultiTapMs(kotlin.math.round(it).toInt()) }
+                    )
                     // ポインターの速さ・加速 (1.1.115)。相対移動 (トラックパッド式) のときだけ効く。
                     SliderField(
                         title = stringResource(R.string.settings_gui_pointer_speed),

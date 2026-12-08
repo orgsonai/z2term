@@ -195,6 +195,8 @@
     <string name="settings_gui_magnification">GUI 表示倍率 (次回 GUI 起動から反映)</string>
     <string name="settings_gui_hold_delay">GUI 長押し: 輪が出るまで</string>
     <string name="settings_gui_hold_ring">GUI 長押し: 輪が一周するまで (離すと右クリック)</string>
+    <string name="settings_gui_double_tap">GUI ダブルタップの間隔</string>
+    <string name="settings_gui_multi_tap">GUI 叩いたに数える長さ (2 本指・3 本指タップ、片指押さえの叩き)</string>
     <string name="settings_gui_pointer_speed">GUI ポインターの速さ</string>
     <string name="settings_gui_pointer_accel">GUI ポインターの加速 (速く動かすほど遠くへ)</string>
     <string name="settings_gui_pointer_accel_off">なし</string>

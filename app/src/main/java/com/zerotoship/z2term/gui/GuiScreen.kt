@@ -183,6 +183,8 @@ fun GuiScreen(
                         it.pointerSpeed = settings.guiPointerSpeed
                         it.pointerAccel = settings.guiPointerAccel
                         it.gestures = gestures
+                        it.doubleTapMs = settings.guiDoubleTapMs.toLong()
+                        it.multiTapMs = settings.guiMultiTapMs.toLong()
                     }
                 },
                 update = {
@@ -197,6 +199,8 @@ fun GuiScreen(
                     it.pointerSpeed = settings.guiPointerSpeed
                     it.pointerAccel = settings.guiPointerAccel
                     it.gestures = gestures
+                    it.doubleTapMs = settings.guiDoubleTapMs.toLong()
+                    it.multiTapMs = settings.guiMultiTapMs.toLong()
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),

@@ -120,7 +120,17 @@ class GuiInputView(context: Context) : View(context) {
     private var movedFar = false
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val doubleTapSlop = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat()
-    private val doubleTapMs = ViewConfiguration.getDoubleTapTimeout().toLong()
+    /**
+     * ダブルタップの間隔 (ms)。1 回目のタップからこの時間内に 2 回目が来ればダブルタップ。
+     * タップの動きもこの時間だけ待ってから送る。⚙設定 `guiDoubleTapMs` (1.1.117)。
+     */
+    var doubleTapMs: Long = AppSettings.DEFAULT_GUI_DOUBLE_TAP_MS.toLong()
+
+    /**
+     * 指を置いてから離すまでがこれ以内なら「叩いた」に数える (ms)。2 本指 / 3 本指タップと、
+     * 片指で押さえてもう一方で叩くときに使う。⚙設定 `guiMultiTapMs` (1.1.117)。
+     */
+    var multiTapMs: Long = AppSettings.DEFAULT_GUI_MULTI_TAP_MS.toLong()
 
     // --- 1 本指長押し → 右クリック (0.8.431 / 1.1.114 で「離して確定」へ) ---
     // 動かさずに [holdRingDelayMs] + [holdRingMs] 保持すると輪が閉じて**準備完了** ([holdArmed])。
@@ -517,7 +527,7 @@ class GuiInputView(context: Context) : View(context) {
                 scrollAccumY = 0f
                 // 2 本指 / 3 本指で叩いた (動かさず、長押しせずに全部離した)。
                 if (action == MotionEvent.ACTION_UP && multiTapCandidate && !multiMoved &&
-                    event.eventTime - event.downTime <= ViewConfiguration.getLongPressTimeout()
+                    event.eventTime - event.downTime <= multiTapMs
                 ) {
                     perform(gestures[if (multiMaxPointers >= 3) GuiGesture.THREE_FINGER_TAP else GuiGesture.TWO_FINGER_TAP])
                 }
@@ -739,7 +749,7 @@ class GuiInputView(context: Context) : View(context) {
                 swipeId = -1
                 if (swipeMoved || dragHeld) return
                 // 置いたまましばらく止めてから離したものは「叩いた」に数えない。
-                if (event.eventTime - swipeDownTime > ViewConfiguration.getLongPressTimeout()) {
+                if (event.eventTime - swipeDownTime > multiTapMs) {
                     anchorTapPending = false
                     return
                 }

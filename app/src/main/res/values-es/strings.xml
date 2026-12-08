@@ -192,6 +192,8 @@
     <string name="settings_gui_magnification">Ampliación del entorno gráfico (se aplica al iniciarlo la próxima vez)</string>
     <string name="settings_gui_hold_delay">Pulsación larga en GUI: espera hasta que aparece el anillo</string>
     <string name="settings_gui_hold_ring">Pulsación larga en GUI: tiempo del anillo (al soltar, clic derecho)</string>
+    <string name="settings_gui_double_tap">Intervalo de doble toque en GUI</string>
+    <string name="settings_gui_multi_tap">GUI cuenta como toque hasta (toques con 2/3 dedos y con un dedo sujeto)</string>
     <string name="settings_gui_pointer_speed">Velocidad del puntero en GUI</string>
     <string name="settings_gui_pointer_accel">Aceleración del puntero en GUI</string>
     <string name="settings_gui_pointer_accel_off">No</string>

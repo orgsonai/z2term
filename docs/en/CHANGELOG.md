@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.117 (versionCode 1155)** ⚙ Settings › GUI › GUI touch controls gains "GUI double-tap interval" (default 0.3 s) and "GUI counts as a tap within" (two- and three-finger taps and taps while holding one finger; default 0.4 s). A shorter interval delivers a tap's left click sooner; a longer one catches slower double taps. The defaults are unchanged.
+
 **1.1.116 (versionCode 1154)** You can now choose what each GUI touch does. In ⚙ Settings › GUI › "GUI touch controls…", assign left/right/middle click, double click or a key combination (such as `Ctrl+C`) to tap, double tap, long press, two- and three-finger taps and more, and drag, scroll or zoom-and-pan to double tap then move and two- or three-finger moves. The defaults behave as before. The long-press time and pointer speed settings moved to this screen. It applies to every GUI tab: local GUI, VNC, RDP and virtual machines.
 
 **1.1.115 (versionCode 1153)** More ways to work the GUI pointer. Rest one finger for a moment, then place a second: **swipe with the second finger to drag** (held until you lift the resting finger), or **tap twice with it to right-click**. Two fingers placed almost together still zoom as before. ⚙ Settings › GUI also gains "GUI pointer speed" and "GUI pointer acceleration" (the defaults behave as before).

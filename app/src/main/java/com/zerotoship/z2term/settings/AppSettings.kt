@@ -143,6 +143,10 @@ class AppSettings(private val context: Context) {
          * 空 = 全部既定。既定と違うものだけを 1 行 1 件で持つ。
          */
         val guiGestures: String = "",
+        /** GUI のダブルタップの間隔 (ms)。1.1.117。 */
+        val guiDoubleTapMs: Int = DEFAULT_GUI_DOUBLE_TAP_MS,
+        /** GUI で 2 本指 / 3 本指タップ・片指押さえの叩きとして数える長さ (ms)。1.1.117。 */
+        val guiMultiTapMs: Int = DEFAULT_GUI_MULTI_TAP_MS,
         /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
@@ -637,6 +641,14 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    suspend fun setGuiDoubleTapMs(value: Int) {
+        context.dataStore.edit { it[KEY_GUI_DOUBLE_TAP] = value.coerceIn(MIN_GUI_DOUBLE_TAP_MS, MAX_GUI_DOUBLE_TAP_MS) }
+    }
+
+    suspend fun setGuiMultiTapMs(value: Int) {
+        context.dataStore.edit { it[KEY_GUI_MULTI_TAP] = value.coerceIn(MIN_GUI_MULTI_TAP_MS, MAX_GUI_MULTI_TAP_MS) }
+    }
+
     suspend fun setGuiGestures(encoded: String) {
         context.dataStore.edit { it[KEY_GUI_GESTURES] = encoded }
     }
@@ -687,6 +699,10 @@ class AppSettings(private val context: Context) {
                 .coerceIn(MIN_GUI_POINTER_SPEED, MAX_GUI_POINTER_SPEED),
             guiPointerAccel = (p[KEY_GUI_POINTER_ACCEL] ?: DEFAULT_GUI_POINTER_ACCEL).coerceIn(0, MAX_GUI_POINTER_ACCEL),
             guiGestures = p[KEY_GUI_GESTURES] ?: "",
+            guiDoubleTapMs = (p[KEY_GUI_DOUBLE_TAP] ?: DEFAULT_GUI_DOUBLE_TAP_MS)
+                .coerceIn(MIN_GUI_DOUBLE_TAP_MS, MAX_GUI_DOUBLE_TAP_MS),
+            guiMultiTapMs = (p[KEY_GUI_MULTI_TAP] ?: DEFAULT_GUI_MULTI_TAP_MS)
+                .coerceIn(MIN_GUI_MULTI_TAP_MS, MAX_GUI_MULTI_TAP_MS),
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1287,6 +1303,18 @@ class AppSettings(private val context: Context) {
         /** GUI ポインターの加速。既定 0 = なし (1.1.114 までと同じ)。 */
         const val DEFAULT_GUI_POINTER_ACCEL = 0
         const val MAX_GUI_POINTER_ACCEL = 3
+        /**
+         * GUI のダブルタップの間隔。既定 300 = Android 標準 (`ViewConfiguration.getDoubleTapTimeout`)
+         * で、1.1.116 までと同じ。短くするとタップのクリックが早く届き、長くするとゆっくりした
+         * ダブルタップも拾う。
+         */
+        const val DEFAULT_GUI_DOUBLE_TAP_MS = 300
+        const val MIN_GUI_DOUBLE_TAP_MS = 100
+        const val MAX_GUI_DOUBLE_TAP_MS = 1000
+        /** GUI で「叩いた」に数える長さ。既定 400 = Android 標準の長押し時間 (近年の版)。 */
+        const val DEFAULT_GUI_MULTI_TAP_MS = 400
+        const val MIN_GUI_MULTI_TAP_MS = 100
+        const val MAX_GUI_MULTI_TAP_MS = 1500
         const val MIN_FONT_SIZE_SP = 4f
         const val MAX_FONT_SIZE_SP = 32f
         const val MIN_SCROLLBACK_LINES = 500
@@ -1329,6 +1357,8 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_POINTER_SPEED = floatPreferencesKey("gui_pointer_speed")
         private val KEY_GUI_POINTER_ACCEL = intPreferencesKey("gui_pointer_accel")
         private val KEY_GUI_GESTURES = stringPreferencesKey("gui_gestures")
+        private val KEY_GUI_DOUBLE_TAP = intPreferencesKey("gui_double_tap_ms")
+        private val KEY_GUI_MULTI_TAP = intPreferencesKey("gui_multi_tap_ms")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")
