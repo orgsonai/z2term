@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">切换到系统键盘时，在它上方显示 ESC、TAB、CTRL 和方向键等辅助键。关闭则不显示 (对内置键盘没有影响)。</string>
     <string name="settings_section_gui">图形界面</string>
     <string name="settings_gui_magnification">图形界面缩放倍率 (下次启动图形界面时生效)</string>
+    <string name="settings_gui_hold_delay">图形界面长按: 出现圆环前的等待</string>
+    <string name="settings_gui_hold_ring">图形界面长按: 圆环转满一圈的时间 (松开即右键)</string>
     <string name="settings_clean_install">全新安装</string>
     <string name="settings_gui_audio">图形界面声音</string>
     <string name="settings_gui_audio_desc">开: 在本机播放图形应用的声音。首次开启时会向 Linux 一侧安装 PulseAudio (下载数 MB)。关: 不发声，也不安装额外的软件包。</string>

@@ -13,6 +13,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import com.zerotoship.z2term.settings.AppSettings
 
 /**
  * GUI セッションの入力オーバーレイ View (M8-3)。
@@ -24,8 +25,10 @@ import android.view.inputmethod.InputMethodManager
  *  - 1 本指移動        : カーソルを相対移動（リモート側 X カーソルが動く）
  *  - 単タップ          : 現在位置で左クリック（タッチ位置へは飛ばない）
  *                        ⚠ 送るのはダブルタップの猶予が過ぎてから（下記）
- *  - 長押し            : 動かさず [GuiCursor.HOLD_MS] 保持＝現在位置で右クリック
- *                        （タップの時間を越えてから輪が出る。タップでは何も出ない）
+ *  - 長押し            : 動かさず保持して輪が閉じたら、**指を離した時に**現在位置で右クリック
+ *                        （タップの時間を越えてから輪が出る。タップでは何も出ない。
+ *                        輪が閉じた後でも動かせば取り消し＝そのままポインタ移動。1.1.114）
+ *                        輪が出るまで・一周するまでの時間は ⚙設定で変えられる
  *  - ダブルタップ＋移動 : 左押下を保持したまま移動（ウィンドウ移動・選択。離すと解放）
  *                        **時間制限は無い** — 押したまま狙いを定めてから動かしてよい
  *  - ダブルタップして離す: 左クリック（1 回目のタップと合わせてダブルクリック）
@@ -111,16 +114,26 @@ class GuiInputView(context: Context) : View(context) {
     private val doubleTapSlop = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat()
     private val doubleTapMs = ViewConfiguration.getDoubleTapTimeout().toLong()
 
-    // --- 1 本指長押し → 右クリック (0.8.431) ---
-    // **動かさずに [GuiCursor.HOLD_MS] 保持したら右クリック**を送る。押している間は
-    // [GuiCursor.holdStart] を立てて [GuiScreen] に輪を描かせる（何も出ないと「押しているつもり」
-    // がどこまで進んだのか分からない）。ダブルタップ側と同じく**指を離すのを待たない**。
-    // ⚠ [holdFired] を立てないと、離した時に「ふつうのタップ」として扱われ、**右クリックの
-    // 直後に左クリックが出る**（指は動いていないので、そのままではタップと区別が付かない）。
+    // --- 1 本指長押し → 右クリック (0.8.431 / 1.1.114 で「離して確定」へ) ---
+    // 動かさずに [holdRingDelayMs] + [holdRingMs] 保持すると輪が閉じて**準備完了** ([holdArmed])。
+    // ⭐ **右クリックは指を離した時に送る** (1.1.114・利用者の要望)。以前は輪が閉じた瞬間に
+    //    送っていたので、ポインタを動かす前に迷って止まるとメニューが出てしまい、取り消せなかった。
+    //    今は輪が閉じた後でも、touch slop を越えて動かせば取り消してそのままポインタ移動になる。
+    // 押している間は [GuiCursor.holdStart] を立てて [GuiScreen] に輪を描かせる（何も出ないと
+    // 「押しているつもり」がどこまで進んだのか分からない）。輪が閉じたら触覚で知らせる。
+    // ⚠ 準備完了のまま離したら [holdFired] を立てて、同じ離しを「ふつうのタップ」にしない
+    // （しないと**右クリックの直後に左クリックが出る**）。
     private var pendingHoldClick = false
+    private var holdArmed = false
     private var holdFired = false
     private var holdDownX = 0f
     private var holdDownY = 0f
+
+    /** 指を置いてから輪が出始めるまで (ms)。⚙設定 `guiHoldRingDelayMs` を [GuiScreen] が渡す。 */
+    var holdRingDelayMs: Long = AppSettings.DEFAULT_GUI_HOLD_RING_DELAY_MS.toLong()
+
+    /** 輪が一周する (= 右クリックの準備ができる) までの時間 (ms)。⚙設定 `guiHoldRingMs`。 */
+    var holdRingMs: Long = AppSettings.DEFAULT_GUI_HOLD_RING_MS.toLong()
 
     // --- 2 本指ジェスチャ（ピンチ=ズーム / ドラッグ=パン）---
     private var twoFinger = false        // 2 本指中フラグ (1 本に戻った後のクリック抑止)
@@ -224,19 +237,19 @@ class GuiInputView(context: Context) : View(context) {
         desktopClient?.sendPointerEvent(0, pos.x.toInt(), pos.y.toInt())
     }
 
-    /** 1 本指を動かさず [GuiCursor.HOLD_MS] 保持したら、指を離すのを待たずに右クリックを送る。 */
+    /**
+     * 輪が閉じた = 右クリックの**準備完了**。ここではまだ送らない（指を離した時に送る）。
+     * 輪は閉じた形のまま残す（[GuiCursor.endHold] しない）ので、「離せば右クリック」と見て分かる。
+     */
     private val holdClickRunnable = Runnable {
         if (!pendingHoldClick) return@Runnable
-        pendingHoldClick = false
-        holdFired = true            // この指を離しても左クリックにしない
-        cursor?.endHold()
-        // 触覚は「右クリックを送った」合図。輪が閉じるのと同時に鳴らす。
+        holdArmed = true
+        // 触覚は「離せば右クリック」の合図。輪が閉じるのと同時に鳴らす。
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
     }
 
     /**
-     * 輪を出し始める（指を置いてから [GuiCursor.HOLD_RING_DELAY_MS] 後）。
+     * 輪を出し始める（指を置いてから [holdRingDelayMs] 後）。
      *
      * ⛔ **指を置いた瞬間には出さない。** タップやドラッグのたびに一瞬光ってうるさい
      * (0.8.433・利用者の指摘)。**タップと長押しは別の操作**なので、タップの時間を
@@ -255,15 +268,17 @@ class GuiInputView(context: Context) : View(context) {
         holdFired = false
         holdDownX = e.x
         holdDownY = e.y
+        holdArmed = false
         removeCallbacks(holdRingRunnable)
         removeCallbacks(holdClickRunnable)
-        postDelayed(holdRingRunnable, GuiCursor.HOLD_RING_DELAY_MS)
-        postDelayed(holdClickRunnable, GuiCursor.HOLD_MS)
+        postDelayed(holdRingRunnable, holdRingDelayMs)
+        postDelayed(holdClickRunnable, holdRingDelayMs + holdRingMs)
     }
 
     /** 長押し判定を捨てる（移動・2 本指・指を離した・ダブルタップへ移行）。輪も消す。 */
     private fun cancelHoldClick() {
         pendingHoldClick = false
+        holdArmed = false
         removeCallbacks(holdRingRunnable)
         removeCallbacks(holdClickRunnable)
         cursor?.endHold()
@@ -399,6 +414,7 @@ class GuiInputView(context: Context) : View(context) {
                 }
                 if (pendingHoldClick && movedFar) {
                     // 指が動いた = カーソルを運びたいだけ。右クリックにはしない。
+                    // ⭐ 輪が閉じた後 ([holdArmed]) でも同じ — 迷って止まってから動かしても取り消せる。
                     cancelHoldClick()
                 }
                 val dx = event.x - lastTouchX
@@ -412,6 +428,12 @@ class GuiInputView(context: Context) : View(context) {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // 輪が閉じたまま (= 動かしていない) 離した → ここで右クリックを送る。
+                // ACTION_CANCEL (システムに奪われた) では送らない。
+                if (holdArmed && pendingHoldClick && action == MotionEvent.ACTION_UP) {
+                    holdFired = true    // この離しを左クリックにしない
+                    clickAtCursor(RemoteDesktopClient.BUTTON_RIGHT)
+                }
                 cancelHoldClick()   // 時間前に離した = 長押しではない。輪を消す
                 when {
                     dragHeld -> releaseDrag() // ドラッグ保持の終了 = 左ボタン解放

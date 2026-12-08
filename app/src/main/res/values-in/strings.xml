@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">Saat keyboard OS dipilih, tampilkan tombol ESC, TAB, CTRL, dan panah di atasnya. Matikan untuk menyembunyikan bilah (keyboard bawaan tidak terpengaruh).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">Perbesaran GUI (berlaku mulai GUI berikutnya dijalankan)</string>
+    <string name="settings_gui_hold_delay">Tekan lama GUI: jeda sebelum cincin muncul</string>
+    <string name="settings_gui_hold_ring">Tekan lama GUI: durasi cincin (lepas = klik kanan)</string>
     <string name="settings_clean_install">Pemasangan bersih</string>
     <string name="settings_gui_audio">Audio GUI</string>
     <string name="settings_gui_audio_desc">AKTIF: memutar suara aplikasi GUI di perangkat ini. PulseAudio dipasang di sisi Linux saat pertama dipakai (mengunduh beberapa MB). NONAKTIF: tanpa audio, tanpa paket tambahan.</string>

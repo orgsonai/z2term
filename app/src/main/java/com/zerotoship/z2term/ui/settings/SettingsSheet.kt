@@ -1271,6 +1271,24 @@ fun SettingsSheet(
                         checked = settings.guiAudioEnabled,
                         onChange = { session.setGuiAudioEnabled(it) }
                     )
+                    // 1 本指長押し (右クリック) の時間 (1.1.114)。輪が出るまでの間と、輪が一周するまで。
+                    // 輪が閉じた後は指を離した時に右クリック。動かせば取り消し。
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_hold_delay),
+                        value = settings.guiHoldRingDelayMs.toFloat(),
+                        range = AppSettings.MIN_GUI_HOLD_RING_DELAY_MS.toFloat()..AppSettings.MAX_GUI_HOLD_RING_DELAY_MS.toFloat(),
+                        steps = (AppSettings.MAX_GUI_HOLD_RING_DELAY_MS - AppSettings.MIN_GUI_HOLD_RING_DELAY_MS) / 50 - 1,  // 0.05 秒刻み
+                        valueLabel = { "%.2fs".format(it / 1000f) },
+                        onChange = { session.setGuiHoldRingDelayMs(kotlin.math.round(it).toInt()) }
+                    )
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_hold_ring),
+                        value = settings.guiHoldRingMs.toFloat(),
+                        range = AppSettings.MIN_GUI_HOLD_RING_MS.toFloat()..AppSettings.MAX_GUI_HOLD_RING_MS.toFloat(),
+                        steps = (AppSettings.MAX_GUI_HOLD_RING_MS - AppSettings.MIN_GUI_HOLD_RING_MS) / 50 - 1,  // 0.05 秒刻み
+                        valueLabel = { "%.2fs".format(it / 1000f) },
+                        onChange = { session.setGuiHoldRingMs(kotlin.math.round(it).toInt()) }
+                    )
                 }
 
                 SliderField(

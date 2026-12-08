@@ -98,6 +98,13 @@ fun GuiScreen(
     // (0.8.431)。押していない間 (holdStart == 0) はループを回さないので、通常の描画負荷は
     // 変わらない。
     val holdStart by session.cursor.holdStart.collectAsState()
+    // 輪が出るまで・一周するまでの時間は ⚙設定 (1.1.114)。GUI は端末タブ・別ディスプレイ・
+    // GuiActivity のどこからでも開かれるので、呼び出し側に頼らずここで AppSettings を購読する。
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appSettings = remember { com.zerotoship.z2term.settings.AppSettings(context.applicationContext) }
+    val settings by appSettings.flow.collectAsState(initial = com.zerotoship.z2term.settings.AppSettings.lastKnown)
+    val holdRingDelayMs = settings.guiHoldRingDelayMs.toLong()
+    val holdRingMs = settings.guiHoldRingMs.toLong()
     var holdNow by remember { mutableLongStateOf(0L) }
     LaunchedEffect(holdStart) {
         if (holdStart == 0L) return@LaunchedEffect
@@ -151,7 +158,7 @@ fun GuiScreen(
                 if (holdStart != 0L) {
                     // holdStart は「輪を出し始めた時刻」なので、尺は遅らせたぶんを引いた残り。
                     val elapsed = (holdNow - holdStart).toFloat()
-                    drawHoldRing(cx, cy, (elapsed / GuiCursor.HOLD_RING_MS).coerceIn(0f, 1f))
+                    drawHoldRing(cx, cy, (elapsed / holdRingMs).coerceIn(0f, 1f))
                 }
             }
         }
@@ -169,6 +176,8 @@ fun GuiScreen(
                         it.cursor = session.cursor
                         it.ctrlSticky = ctrlSticky
                         it.onCtrlConsumed = onCtrlConsumed
+                        it.holdRingDelayMs = holdRingDelayMs
+                        it.holdRingMs = holdRingMs
                     }
                 },
                 update = {
@@ -178,6 +187,8 @@ fun GuiScreen(
                     it.cursor = session.cursor
                     it.ctrlSticky = ctrlSticky
                     it.onCtrlConsumed = onCtrlConsumed
+                    it.holdRingDelayMs = holdRingDelayMs
+                    it.holdRingMs = holdRingMs
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -352,7 +363,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCursorArrow(
 
 /**
  * 長押し右クリックの進み具合 (0.8.431)。矢印の先端 = クリックされる点を中心に、
- * [GuiCursor.HOLD_RING_MS] で 1 周する緑の弧を描く。
+ * ⚙設定の「輪が一周するまで」で 1 周する緑の弧を描く。閉じた後は指を離すまで閉じたまま
+ * (= 離せば右クリック。1.1.114)。
  *
  * ⚠ **大きさは画面の密度で決める（表示倍率に掛けない）。** 縮小表示のときに輪まで小さくなると、
  * 指の下に隠れて「押せているのか」が分からなくなる。薄い白の輪を下に敷くのは、明るい壁紙の上でも

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.114 (versionCode 1152)** In a GUI, resting your finger to decide where to move the pointer could pop up the right-click menu by itself. When the long-press ring closes, the right click is now sent **when you lift your finger**; moving after the ring has closed cancels it and keeps moving the pointer. The hold timing can now be changed in ⚙ Settings › GUI with "GUI long press: wait before the ring appears" and "GUI long press: ring fill time" (both default to 0.25 s, the same as before).
+
 **1.1.113 (versionCode 1151)** Long-pressing a GUI tab now shows which OS the GUI runs (for example "GUI (Alpine Linux)"). Since 1.1.111 a GUI can open in any OS, and the tab name alone did not tell them apart.
 
 **1.1.112 (versionCode 1150)** From 1.1.108 the GUI in a GUI tab was 2 dp smaller on each side (about 10 pixels less resolution each way); it is back to its former size. Too much space was reserved for the green frame. The frame now surrounds the GUI directly.

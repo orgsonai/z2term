@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">OS 키보드를 쓰는 동안 그 위에 ESC, TAB, CTRL, 화살표 키를 냅니다. 끄면 바를 숨깁니다 (내장 키보드에는 영향이 없습니다).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI 확대 (다음에 GUI를 켤 때부터 적용)</string>
+    <string name="settings_gui_hold_delay">GUI 길게 누르기: 고리가 나타나기까지</string>
+    <string name="settings_gui_hold_ring">GUI 길게 누르기: 고리가 한 바퀴 도는 시간 (떼면 오른쪽 클릭)</string>
     <string name="settings_clean_install">클린 설치</string>
     <string name="settings_gui_audio">GUI 소리</string>
     <string name="settings_gui_audio_desc">켜짐: GUI 앱의 소리를 이 기기에서 냅니다. 처음 쓸 때 Linux 쪽에 PulseAudio를 설치합니다(수 MB를 내려받습니다). 꺼짐: 소리도 추가 패키지도 없습니다.</string>

@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">Com o teclado do sistema escolhido, mostra ESC, TAB, CTRL e as setas acima dele. Desative para esconder a barra (o teclado integrado não é afetado).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">Ampliação da GUI (vale a partir do próximo início da GUI)</string>
+    <string name="settings_gui_hold_delay">Toque longo na GUI: espera até o anel aparecer</string>
+    <string name="settings_gui_hold_ring">Toque longo na GUI: tempo do anel (soltar = clique direito)</string>
     <string name="settings_clean_install">Instalação limpa</string>
     <string name="settings_gui_audio">Áudio da GUI</string>
     <string name="settings_gui_audio_desc">ON: toca neste dispositivo o som dos apps de GUI. O PulseAudio é instalado no lado Linux no primeiro uso (baixa alguns MB). OFF: sem áudio, sem pacotes extras.</string>

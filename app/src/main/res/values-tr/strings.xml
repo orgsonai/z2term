@@ -189,6 +189,8 @@
     <string name="settings_special_key_bar_desc">İşletim sistemi klavyesi seçiliyken üstünde ESC, TAB, CTRL ve ok tuşlarını gösterir. Çubuğu gizlemek için kapatın (yerleşik klavye etkilenmez).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI büyütmesi (sonraki GUI başlangıcından itibaren)</string>
+    <string name="settings_gui_hold_delay">GUI uzun basma: halka görünene kadar bekleme</string>
+    <string name="settings_gui_hold_ring">GUI uzun basma: halkanın dolma süresi (bırakınca sağ tık)</string>
     <string name="settings_clean_install">Temiz kurulum</string>
     <string name="settings_gui_audio">GUI sesi</string>
     <string name="settings_gui_audio_desc">AÇIK: GUI uygulamalarının sesini bu cihazda çalar. PulseAudio ilk kullanımda Linux tarafına kurulur (birkaç MB indirir). KAPALI: ses yok, ek paket yok.</string>

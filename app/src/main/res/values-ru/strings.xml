@@ -189,6 +189,8 @@
     <string name="settings_special_key_bar_desc">Когда выбрана клавиатура ОС, над ней показываются ESC, TAB, CTRL и стрелки. Выключите, чтобы скрыть полосу (встроенная клавиатура не затрагивается).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">Увеличение GUI (со следующего запуска GUI)</string>
+    <string name="settings_gui_hold_delay">Долгое нажатие в GUI: задержка до появления кольца</string>
+    <string name="settings_gui_hold_ring">Долгое нажатие в GUI: время заполнения кольца (отпустить = правый клик)</string>
     <string name="settings_clean_install">Чистая установка</string>
     <string name="settings_gui_audio">Звук GUI</string>
     <string name="settings_gui_audio_desc">ВКЛ: звук GUI-приложений играет на этом устройстве. PulseAudio устанавливается в Linux при первом использовании (скачивается несколько МБ). ВЫКЛ: без звука и без лишних пакетов.</string>

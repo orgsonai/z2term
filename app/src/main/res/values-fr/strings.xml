@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">Avec le clavier du système choisi, affiche ESC, TAB, CTRL et les flèches au-dessus. Désactivez pour masquer la barre (le clavier intégré n’est pas concerné).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">Agrandissement de la GUI (à partir du prochain démarrage de la GUI)</string>
+    <string name="settings_gui_hold_delay">Appui long GUI : délai avant l\'anneau</string>
+    <string name="settings_gui_hold_ring">Appui long GUI : durée de l\'anneau (relâcher = clic droit)</string>
     <string name="settings_clean_install">Réinstallation propre</string>
     <string name="settings_gui_audio">Son de la GUI</string>
     <string name="settings_gui_audio_desc">ON : joue sur cet appareil le son des applis GUI. PulseAudio est installé côté Linux à la première utilisation (télécharge quelques Mo). OFF : pas de son, pas de paquets en plus.</string>

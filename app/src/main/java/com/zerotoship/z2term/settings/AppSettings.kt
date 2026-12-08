@@ -128,6 +128,13 @@ class AppSettings(private val context: Context) {
          */
         val guiMagnification: Float = DEFAULT_GUI_MAGNIFICATION,
         /**
+         * GUI の 1 本指長押し (右クリック): 指を置いてから輪が出始めるまで (ms)。
+         * これより前に離せばタップ、動かせばポインタ移動。
+         */
+        val guiHoldRingDelayMs: Int = DEFAULT_GUI_HOLD_RING_DELAY_MS,
+        /** 同: 輪が出てから一周する (= 右クリックの準備ができる) までの時間 (ms)。 */
+        val guiHoldRingMs: Int = DEFAULT_GUI_HOLD_RING_MS,
+        /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
          */
@@ -603,6 +610,18 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    suspend fun setGuiHoldRingDelayMs(value: Int) {
+        context.dataStore.edit {
+            it[KEY_GUI_HOLD_RING_DELAY] = value.coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS)
+        }
+    }
+
+    suspend fun setGuiHoldRingMs(value: Int) {
+        context.dataStore.edit {
+            it[KEY_GUI_HOLD_RING] = value.coerceIn(MIN_GUI_HOLD_RING_MS, MAX_GUI_HOLD_RING_MS)
+        }
+    }
+
     val flow: Flow<Snapshot> = context.dataStore.data.map { p ->
         Snapshot(
             themeName = p[KEY_THEME_NAME] ?: DEFAULT_THEME,
@@ -637,6 +656,10 @@ class AppSettings(private val context: Context) {
             guiAudioEnabled = p[KEY_GUI_AUDIO] ?: DEFAULT_GUI_AUDIO,
             guiDirect = p[KEY_GUI_DIRECT] ?: true, // 1.1.107 から既定 ON。自分で OFF にした人はそのまま
             guiMagnification = p[KEY_GUI_MAGNIFICATION] ?: DEFAULT_GUI_MAGNIFICATION,
+            guiHoldRingDelayMs = (p[KEY_GUI_HOLD_RING_DELAY] ?: DEFAULT_GUI_HOLD_RING_DELAY_MS)
+                .coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS),
+            guiHoldRingMs = (p[KEY_GUI_HOLD_RING] ?: DEFAULT_GUI_HOLD_RING_MS)
+                .coerceIn(MIN_GUI_HOLD_RING_MS, MAX_GUI_HOLD_RING_MS),
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1218,6 +1241,18 @@ class AppSettings(private val context: Context) {
         /** 0.5 = 仮想画面を 2 倍解像度にして縮小表示 (より細かく・広く)。1.0 が等倍。 */
         const val MIN_GUI_MAGNIFICATION = 0.5f
         const val MAX_GUI_MAGNIFICATION = 3.0f
+        /**
+         * GUI 長押しの「輪が出るまで」。既定 250 は 1.1.113 までの固定値と同じ。
+         * ⚠ 下限は Android のタップ判定 (100ms) を確実に超える値にする — 触れた瞬間に輪が
+         * 光るとうるさい (0.8.433・利用者の指摘)。
+         */
+        const val DEFAULT_GUI_HOLD_RING_DELAY_MS = 250
+        const val MIN_GUI_HOLD_RING_DELAY_MS = 150
+        const val MAX_GUI_HOLD_RING_DELAY_MS = 1500
+        /** GUI 長押しの「輪が一周するまで」。既定 250 は 1.1.113 までの固定値 (500 - 250) と同じ。 */
+        const val DEFAULT_GUI_HOLD_RING_MS = 250
+        const val MIN_GUI_HOLD_RING_MS = 100
+        const val MAX_GUI_HOLD_RING_MS = 1500
         const val MIN_FONT_SIZE_SP = 4f
         const val MAX_FONT_SIZE_SP = 32f
         const val MIN_SCROLLBACK_LINES = 500
@@ -1255,6 +1290,8 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_DIRECT = booleanPreferencesKey("gui_direct")
         private val KEY_GUI_AUDIO = booleanPreferencesKey("gui_audio_enabled")
         private val KEY_GUI_MAGNIFICATION = floatPreferencesKey("gui_magnification")
+        private val KEY_GUI_HOLD_RING_DELAY = intPreferencesKey("gui_hold_ring_delay_ms")
+        private val KEY_GUI_HOLD_RING = intPreferencesKey("gui_hold_ring_ms")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")

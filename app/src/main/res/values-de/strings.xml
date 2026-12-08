@@ -190,6 +190,8 @@
     <string name="settings_special_key_bar_desc">Zeigt bei gewählter System-Tastatur ESC, TAB, CTRL und Pfeiltasten darüber. Ausschalten blendet die Leiste aus (die integrierte Tastatur ist nicht betroffen).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI-Vergrößerung (gilt ab dem nächsten GUI-Start)</string>
+    <string name="settings_gui_hold_delay">GUI langes Drücken: Wartezeit bis zum Ring</string>
+    <string name="settings_gui_hold_ring">GUI langes Drücken: Dauer des Rings (Loslassen = Rechtsklick)</string>
     <string name="settings_clean_install">Neuinstallation</string>
     <string name="settings_gui_audio">GUI-Ton</string>
     <string name="settings_gui_audio_desc">AN: Ton von GUI-Apps auf diesem Gerät abspielen. PulseAudio wird beim ersten Mal auf der Linux-Seite installiert (lädt einige MB). AUS: kein Ton, keine zusätzlichen Pakete.</string>

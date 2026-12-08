@@ -200,6 +200,8 @@
     <string name="settings_special_key_bar_desc">While the OS keyboard is selected, show ESC, TAB, CTRL and arrow keys above it. Turn off to hide the bar (the built-in keyboard is unaffected).</string>
     <string name="settings_section_gui">GUI</string>
     <string name="settings_gui_magnification">GUI magnification (applies from next GUI start)</string>
+    <string name="settings_gui_hold_delay">GUI long press: wait before the ring appears</string>
+    <string name="settings_gui_hold_ring">GUI long press: ring fill time (lift to right-click)</string>
     <string name="settings_clean_install">Clean install</string>
     <string name="settings_gui_audio">GUI audio</string>
     <string name="settings_gui_audio_desc">ON: play sound from GUI apps on this device. PulseAudio is installed into the Linux side on first use (downloads a few MB). OFF: no audio, no extra packages.</string>
