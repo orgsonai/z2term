@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.4 (versionCode 1177)** While the candidate bar is shown and you are at the bottom, the shift now grows as output arrives so new lines do not go under the bar (it never shrinks, and it stops growing once you scroll by hand). A bar that appeared over an empty bottom used to keep a small shift, and later output went under the bar.
+
 **1.2.3 (versionCode 1176)** The shift when the candidate bar appears is now decided at the moment the bar appears, and scrolling by hand while the bar is shown cancels it. It used to be re-measured all the time, so scrolling back by hand was undone and the shifted stretch could not be scrolled.
 
 **1.2.2 (versionCode 1175)** When the candidate bar appears, the terminal now shifts far enough to show the lowest line with text (such as a status line below the input), not just the line being typed. Scrolling back until the line being typed is off screen still shifts nothing.

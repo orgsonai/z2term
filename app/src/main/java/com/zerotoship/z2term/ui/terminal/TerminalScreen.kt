@@ -815,11 +815,14 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             var paneTop by remember { mutableFloatStateOf(0f) }  // 操作中のペインの上端 (ペインの並びの中・ずらす前)
             val shiftMetrics by active.cellMetrics.collectAsState()
             val shiftScroll by active.scrollOffset.collectAsState()
+            val shiftTick by active.redrawTick.collectAsState()
             val barPx = with(LocalDensity.current) { CandidateBarHeight.toPx() }
             // ⭐ ずらす量はバーが出た瞬間だけ決め、消えたら 0 に戻す (1.2.3・利用者の提案)。出ている間ずっと
             // 測り直すと、手でさかのぼろうとしてもずらしが毎回戻され、ずれた分の区間を動かせなかった。
             // 手でスクロールした (さかのぼりの量が変わった) ら、バーが出ていてもずらしをやめる。
-            // 出力でカーソルが動いても追いかけない (バーを出し直せば測り直す)。
+            // 一番下にいて手でスクロールしていない間は、出力が増えたら測り直して、ずらす量を増やすだけ増やす
+            // (1.2.4・利用者の指摘。画面の下が空いているときにバーが出ると、ずらしが小さいまま決まり、
+            // その後の出力で下まで埋まると新しい行がバーの下に隠れていた)。減らさないので出力で上下はしない。
             val barShown = composing.showsCandidateBar && !floatingKeyboard
             fun measureBarNeed(): Float {
                 if (shiftMetrics.lineHeight <= 0f || paneAreaH <= 0) return 0f
@@ -832,12 +835,20 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                 return (paneTop + (last + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
             }
             var barNeed by remember { mutableFloatStateOf(0f) }
-            LaunchedEffect(barShown, active.id) { barNeed = if (barShown) measureBarNeed() else 0f }
-            // 手でのスクロール: 最初の値は覚えるだけ。変わったらずらしをやめる
+            var barCancelled by remember { mutableStateOf(false) }  // バーが出ている間に手でスクロールした
+            LaunchedEffect(barShown, active.id) {
+                barCancelled = false
+                barNeed = if (barShown) measureBarNeed() else 0f
+            }
+            // 手でのスクロール: 最初の値は覚えるだけ。変わったらずらしをやめる (バーが出直すまで)
             val lastScroll = remember(active.id) { intArrayOf(shiftScroll) }
             LaunchedEffect(shiftScroll) {
-                if (shiftScroll != lastScroll[0]) barNeed = 0f
+                if (shiftScroll != lastScroll[0]) { barNeed = 0f; barCancelled = true }
                 lastScroll[0] = shiftScroll
+            }
+            // 出力が増えたら (一番下・手でスクロールしていないときだけ) 測り直して増やす
+            LaunchedEffect(shiftTick) {
+                if (barShown && !barCancelled && shiftScroll == 0) barNeed = maxOf(barNeed, measureBarNeed())
             }
             val barShift by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = barNeed,
