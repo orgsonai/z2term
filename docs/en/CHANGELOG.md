@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.2 (versionCode 1175)** When the candidate bar appears, the terminal now shifts far enough to show the lowest line with text (such as a status line below the input), not just the line being typed. Scrolling back until the line being typed is off screen still shifts nothing.
+
 **1.2.1 (versionCode 1174)** The "engine" line of `z2version` showed the engine of the last tab opened rather than the current one, so a z2root tab could say z2k. Fixed.
 
 **1.2.0 (versionCode 1173)** The default execution engine is now **z2k**. z2k handles system calls inside the process, so it is faster (`git status` 2.5×, `find` 2.2× and so on), and Podman and Docker run. ⚙ Settings › Linux › Execution engine now lists z2k before z2root. **If you picked z2root yourself, you stay on z2root** (only people who never chose an engine move to z2k). The trace log setting (the 7-tap developer setting) now also records to `z2k_trace.log` in z2k tabs; it used to work only for z2root. In apps that clear their history and reprint it on every redraw (TUIs that draw below the prompt without the alt screen), scrolling back while the app was busy moved only the scrollbar thumb, not the content; this is fixed. The engine and trace log descriptions in settings were rewritten in 14 languages, and the README gained an execution engine section with a speed comparison.

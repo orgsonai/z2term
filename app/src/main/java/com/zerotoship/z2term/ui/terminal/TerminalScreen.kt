@@ -800,13 +800,16 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             }
             var paneAreaH by remember { mutableIntStateOf(0) }
             Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { paneAreaH = it.height }) {
-            // 候補バーは端末の下の端に重ねて出す。打っている行 (カーソルの行) がバーに重なるときだけ、
-            // 重なるぶんだけ端末の表示を上へずらす (1.1.133・1.1.134。利用者の報告と選んだ形)。
+            // 候補バーは端末の下の端に重ねて出す。バーの下に隠れる文字があるときだけ、文字のある一番下の行
+            // (カーソルの行か、その下の状態表示など) がバーの上に出るぶんだけ端末の表示を上へずらす
+            // (1.1.133・1.1.134・1.2.1。利用者の報告と選んだ形)。さかのぼってカーソルの行が画面の外へ出たら
+            // ずらさない (一番上まで戻ったとき上の行が隠れないように)。
             // ⭐ 場所は空けない (端末の行数を変えない)。1.0.140〜1.1.131 は予測変換 ON・日本語の面の間だけ
             // 場所を空けていたので、面を切り替えるたびに行数が変わり、alt screen を使わず下に描く形の TUI が
             // 出し直して、さかのぼれる履歴が崩れていた。1.1.132 は英字の面でも空けたが、空いた帯がおかしいとの声で
             // やめた。1.1.133 はバーが出ている間いつもバーの高さだけずらしたので、カーソルが上のほうにあっても
-            // 上の行がタブの下に隠れていた (1.1.134 で必要なぶんだけに)。
+            // 上の行がタブの下に隠れていた (1.1.134 で必要なぶんだけに)。1.1.134 はカーソルの行までしか見せず、
+            // その下の行 (入力欄の下の状態表示など) がバーの下に残っていた (1.2.1 で文字のある一番下の行まで)。
             // 浮かせたキーボードでは、バーはキーボードに付いて動くのでずらさない。
             val panesCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
             var paneTop by remember { mutableFloatStateOf(0f) }  // 操作中のペインの上端 (ペインの並びの中・ずらす前)
@@ -816,10 +819,15 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             val barPx = with(LocalDensity.current) { CandidateBarHeight.toPx() }
             val barNeed = if (composing.showsCandidateBar && !floatingKeyboard && shiftMetrics.lineHeight > 0f && paneAreaH > 0) {
                 shiftTick  // 出力でカーソルが動いたら測り直す
-                // さかのぼっている間はカーソルの行がその分だけ下に描かれる。画面の外なら隠れる行は無い
+                // さかのぼっている間はカーソルの行がその分だけ下に描かれる。画面の外ならずらさない
                 val row = active.emulator.cursorRow + shiftScroll
                 if (row < 0 || row >= shiftMetrics.canvasRows) 0f
-                else (paneTop + (row + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
+                else {
+                    // 文字のある一番下の行 (カーソルより下にもあれば、そちら)。画面からはみ出す分は画面の下端まで
+                    val last = (maxOf(active.emulator.cursorRow, active.emulator.buffer.lastContentScreenRow()) + shiftScroll)
+                        .coerceAtMost(shiftMetrics.canvasRows - 1)
+                    (paneTop + (last + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
+                }
             } else 0f
             val barShift by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = barNeed,
