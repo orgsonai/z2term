@@ -341,11 +341,11 @@
     <string name="settings_engine_z2root">z2root (default, no root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (new, faster, no root)</string>
-    <string name="settings_engine_desc">z2root is the default engine (it watches system calls from outside). z2k is the new engine: it handles system calls inside the process, so it is faster and containers (Podman / Docker) run. If something does not work on z2k, switch back to z2root. New tabs start with the selected engine.</string>
+    <string name="settings_engine_desc">z2k is the default engine: it handles system calls inside the process, so it is fast and containers (Podman / Docker) run. z2root is the earlier engine, which watches system calls from outside. If something does not work on z2k, pick z2root. New tabs start on the selected engine.</string>
     <string name="settings_engine_current">This tab is running on</string>
     <string name="settings_engine_current_starting">starting…</string>
     <string name="settings_trace_log_toggle">Trace log (developer)</string>
-    <string name="settings_trace_log_toggle_desc">Records every z2root syscall into z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Records syscalls into the shared home: z2k_trace.log on z2k, z2root_trace.log on z2root.</string>
     <string name="settings_trace_log_warning">⚠ For development/diagnostics only. Turning it on makes the log grow huge and quickly fills device storage. Keep it OFF in normal use.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Engine</string>

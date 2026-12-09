@@ -16,6 +16,7 @@
 z2term
 ├── Terminal
 │   ├── Linux ............ Alpine / Ubuntu / Arch / Kali, no root
+│   ├── Containers ....... Podman / Docker (on the default engine, z2k)
 │   ├── GUI .............. a Linux desktop in a tab; launch Linux apps
 │   └── Tabs ............. split view; broadcast one input to several tabs
 ├── Connect
@@ -79,6 +80,28 @@ It keeps working with the app closed and across reboots.
     <td align="center" width="25%"><img src="docs/images/readme-edge.png" width="180" alt="An edge panel floating over the screen"><br><sub>Edge panel</sub></td>
   </tr>
 </table>
+
+## Execution engine
+
+The Linux OSes run on execution engines written for z2term (no root). The default is **z2k**.
+
+- **z2k** (default): it catches the system calls a program makes inside that process (seccomp's SIGSYS) and handles them there. That is faster than stopping each call from outside, and Podman / Docker containers, FUSE and writing to USB drives (`z2-disk`) work.
+- **z2root**: the earlier engine, which watches system calls from outside (ptrace). If something does not work on z2k, pick it in ⚙ Settings › Linux › Execution engine.
+
+Medians of the same benchmark run in a z2root tab and a z2k tab (2026-12-09, an Android 16 phone with 8 cores, not charging, Arch Linux).
+
+| Test | z2root | z2k | z2k speed |
+|---|---|---|---|
+| `git status` (this repository) | 352 ms | 140 ms | 2.5× |
+| `find /usr/lib -type f` | 973 ms | 449 ms | 2.2× |
+| Python `stat` of everything in `/usr/lib` | 3616 ms | 1699 ms | 2.1× |
+| `pacman -Qi` | 581 ms | 302 ms | 1.9× |
+| Start `true` 300 times | 5731 ms | 4256 ms | 1.3× |
+| `getcwd` (with path translation) | 71.1 µs | 5.9 µs | 12× |
+| Open and close a file | 75.1 µs | 19.5 µs | 3.8× |
+| `fork` and wait for the child | 1.53 ms | 2.53 ms | 0.6× (z2k is slower) |
+
+How it is measured: [engine/README.md](engine/README.md) and `engine/bench/`.
 
 ## Compared with Termux
 
@@ -172,5 +195,5 @@ Z2_SSHD_LAN=1 sshd  # also works via env
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - reference implementation
-- z2k / z2root — source-built userspace Linux engines included in this repository (z2root by default; z2k can be chosen in ⚙ Settings › Linux › Execution engine)
+- z2k / z2root — source-built userspace Linux engines included in this repository (z2k by default; z2root can be chosen in ⚙ Settings › Linux › Execution engine)
 - [Alpine Linux](https://alpinelinux.org/) - main distro

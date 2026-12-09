@@ -328,11 +328,11 @@
     <string name="settings_engine_z2root">z2root (bawaan, tanpa root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (baru, lebih cepat, tanpa root)</string>
-    <string name="settings_engine_desc">z2root adalah mesin bawaan (mengawasi system call dari luar). z2k adalah mesin baru: menangani system call di dalam proses, jadi lebih cepat dan bisa menjalankan kontainer (Podman / Docker). Jika ada yang tidak berjalan di z2k, kembalikan ke z2root. Tab baru memakai mesin yang dipilih.</string>
+    <string name="settings_engine_desc">z2k adalah mesin bawaan: menangani system call di dalam proses, sehingga cepat dan bisa menjalankan kontainer (Podman / Docker). z2root adalah mesin sebelumnya, yang mengawasi system call dari luar. Jika sesuatu tidak berjalan di z2k, pilih z2root. Tab baru dimulai dengan mesin yang dipilih.</string>
     <string name="settings_engine_current">Tab ini berjalan di</string>
     <string name="settings_engine_current_starting">memulai…</string>
     <string name="settings_trace_log_toggle">Log jejak (pengembang)</string>
-    <string name="settings_trace_log_toggle_desc">Mencatat setiap syscall z2root ke z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Mencatat syscall ke home bersama: z2k_trace.log di z2k, z2root_trace.log di z2root.</string>
     <string name="settings_trace_log_warning">⚠ Hanya untuk pengembangan/diagnostik. Mengaktifkannya membuat log membesar sangat cepat dan memenuhi penyimpanan perangkat. Biarkan NONAKTIF dalam pemakaian normal.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Mesin</string>

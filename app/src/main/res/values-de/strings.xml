@@ -328,11 +328,11 @@
     <string name="settings_engine_z2root">z2root (Standard, ohne Root)</string>
     <string name="settings_engine_chroot">chroot (Root)</string>
     <string name="settings_engine_z2k">z2k (neu, schneller, ohne Root)</string>
-    <string name="settings_engine_desc">z2root ist die Standardumgebung (sie beobachtet Systemaufrufe von außen). z2k ist die neue Umgebung: Sie bearbeitet Systemaufrufe im Prozess selbst, ist dadurch schneller und kann Container (Podman / Docker) ausführen. Wenn etwas mit z2k nicht funktioniert, wechsle zurück zu z2root. Neue Tabs nutzen die gewählte Umgebung.</string>
+    <string name="settings_engine_desc">z2k ist die Standardumgebung: Sie verarbeitet Systemaufrufe im Prozess selbst, ist daher schnell und kann Container (Podman / Docker) ausführen. z2root ist die bisherige Umgebung und beobachtet Systemaufrufe von außen. Wenn etwas unter z2k nicht funktioniert, wähle z2root. Neue Tabs starten mit der gewählten Umgebung.</string>
     <string name="settings_engine_current">Dieser Tab läuft auf</string>
     <string name="settings_engine_current_starting">startet…</string>
     <string name="settings_trace_log_toggle">Trace-Protokoll (Entwickler)</string>
-    <string name="settings_trace_log_toggle_desc">Zeichnet jeden z2root-Systemaufruf in z2root_trace.log auf.</string>
+    <string name="settings_trace_log_toggle_desc">Zeichnet Systemaufrufe im gemeinsamen Home auf: z2k_trace.log unter z2k, z2root_trace.log unter z2root.</string>
     <string name="settings_trace_log_warning">⚠ Nur für Entwicklung/Diagnose. Eingeschaltet wächst das Protokoll stark und füllt schnell den Gerätespeicher. Im normalen Gebrauch AUS lassen.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Umgebung</string>

@@ -16,6 +16,7 @@
 z2term
 ├── ターミナル
 │   ├── Linux ................. Alpine / Ubuntu / Arch / Kali（root 不要）
+│   ├── コンテナ .............. Podman・Docker（既定のエンジン z2k）
 │   ├── GUI ................... Linux のデスクトップをタブで開き、Linux のアプリを起動
 │   └── タブ .................. 分割表示、ブロードキャストで複数のタブへ同時に入力
 ├── 接続
@@ -79,6 +80,28 @@ z2-when charge:start run '~/backup.sh && z2-notify "バックアップ完了"'
     <td align="center" width="25%"><img src="docs/images/readme-edge.png" width="180" alt="画面に浮かべたエッジパネル"><br><sub>エッジパネル</sub></td>
   </tr>
 </table>
+
+## 実行エンジン
+
+Linux の OS は、z2term が自前で作った実行エンジンの上で動きます（root 不要）。既定は **z2k** です。
+
+- **z2k**（既定）: プログラムが出すシステムコールを、そのプロセスの中（seccomp の SIGSYS）で受けて処理します。外から 1 つずつ止めて調べる方式より速く、Podman・Docker のコンテナ、FUSE、USB メモリへの書き込み（`z2-disk`）も動きます。
+- **z2root**: 前からのエンジンで、システムコールを外から（ptrace で）見張ります。z2k でうまく動かないものがあれば、⚙設定 › Linux環境 › 実行エンジン で選べます。
+
+同じ測定を z2root と z2k のタブで流した中央値です（2026-12-09・Android 16 のスマホ・8 コア・充電なし・Arch Linux）。
+
+| 測定 | z2root | z2k | z2k の速さ |
+|---|---|---|---|
+| `git status`（このリポジトリ） | 352 ms | 140 ms | 2.5 倍 |
+| `find /usr/lib -type f` | 973 ms | 449 ms | 2.2 倍 |
+| Python で `/usr/lib` を全部 stat | 3616 ms | 1699 ms | 2.1 倍 |
+| `pacman -Qi` | 581 ms | 302 ms | 1.9 倍 |
+| `true` を 300 回起動 | 5731 ms | 4256 ms | 1.3 倍 |
+| `getcwd`（パスの読み替えあり） | 71.1 µs | 5.9 µs | 12 倍 |
+| ファイルを開いて閉じる | 75.1 µs | 19.5 µs | 3.8 倍 |
+| `fork` して終わりを待つ | 1.53 ms | 2.53 ms | 0.6 倍（z2k が遅い） |
+
+測り方は [engine/README.md](engine/README.md) と `engine/bench/` にあります。
 
 ## Termux との違い
 
@@ -172,5 +195,5 @@ Z2_SSHD_LAN=1 sshd  # env でも可
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - 参考実装
-- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2root。z2k は ⚙設定 › Linux環境 › 実行エンジン で選べる)
+- z2k / z2root — 本リポジトリでソースビルドするユーザー空間Linuxエンジン (既定は z2k。z2root は ⚙設定 › Linux環境 › 実行エンジン で選べる)
 - [Alpine Linux](https://alpinelinux.org/) - メインディストロ

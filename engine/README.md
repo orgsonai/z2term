@@ -7,7 +7,7 @@ z2term の次の実行エンジン（z2root の後継）を作るための場所
 
 - `bench/` と `probe/` はアプリのビルドに含まれない（測定・確認用）。
 - `proto/z2k.c` だけは 1.0.217 からアプリに同梱する（`scripts/build-z2k.sh` → `libz2k.so`、Gradle の `buildZ2kNative`）。
-  裏設定の実行エンジンで「z2k（試作）」を選んだときだけ使われ、既定は z2root のまま。z2root と同じ起動引数を受け付ける。
+  1.2.0 から実行エンジンの既定（それまでは ⚙設定 › Linux環境 › 実行エンジン で選んだときだけ）。z2root と同じ起動引数を受け付ける。
 
 ## 構成
 
@@ -46,6 +46,31 @@ SIGSYS の上乗せだけを見るなら `getppid.forward` と `getppid` の差�
 ⚠ **z2root の上では SIGSYS の数字は上限になる。** z2root はどのシグナルも一度 ptrace で止めてから届ける
 （印付きの SIGSYS はそのまま渡すが、止まる回数は減らない）。本当の SIGSYS の速さは、
 z2root の外（アプリに同梱した実行ファイル）で測る必要がある。
+
+### z2root と z2k の比較（2026-12-09・1.1.133・充電なし・Arch Linux）
+
+既定を z2k にする前に、同じ `run.sh` を z2root と z2k のタブで 1 本ずつ流した中央値（`/root/z2work/z2bench-ab.sh`）。
+11-24 より z2k のフィルタが増えた（`Seccomp_filters` 17 → 22）ぶん、何もしない syscall の上乗せ（`getppid.filter`）は大きくなった。
+
+| 測定名 | z2root | z2k | z2root ÷ z2k |
+|---|---|---|---|
+| `getppid.filter` | 0.42 µs | 1.69 µs | 0.25 |
+| `getppid.sigsys` | 29.0 µs | 6.0 µs | 4.8 |
+| `getcwd`（読み替えあり） | 71.1 µs | 5.9 µs | 12.0 |
+| `open_close`（読み替えあり） | 75.1 µs | 19.5 µs | 3.8 |
+| `fork_wait` | 1.53 ms | 2.53 ms | 0.61 |
+| `fork_exec` | 16.7 ms | 12.0 ms | 1.39 |
+| `thread` | 526 µs | 424 µs | 1.24 |
+| `futex` | 15.9 µs | 3.9 µs | 4.1 |
+| `sh_loop` | 116 ms | 97 ms | 1.2 |
+| `spawn300` | 5731 ms | 4256 ms | 1.35 |
+| `python_x10` | 608 ms | 580 ms | 1.05 |
+| `python_walk` | 3616 ms | 1699 ms | 2.1 |
+| `find_usr` | 973 ms | 449 ms | 2.2 |
+| `pacman_Qi` | 581 ms | 302 ms | 1.9 |
+| `git_status` | 352 ms | 140 ms | 2.5 |
+
+- ⚠ `fork_wait` だけは z2k のほうが遅い（11-24 は z2k のほうが速かった。原因はまだ調べていない）
 
 ### z2root と z2k の比較（2026-11-24・1.0.222・moto g66j・充電なし）
 

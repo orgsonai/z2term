@@ -327,11 +327,11 @@
     <string name="settings_engine_z2root">z2root (varsayılan, root’suz)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (yeni, daha hızlı, root’suz)</string>
-    <string name="settings_engine_desc">z2root varsayılan motordur (sistem çağrılarını dışarıdan izler). z2k yeni motordur: sistem çağrılarını sürecin içinde işler, bu yüzden daha hızlıdır ve kapsayıcıları (Podman / Docker) çalıştırır. z2k ile bir şey çalışmazsa z2root’a geri dönün. Yeni sekmeler seçili motoru kullanır.</string>
+    <string name="settings_engine_desc">z2k varsayılan motordur: sistem çağrılarını sürecin içinde işler, bu yüzden hızlıdır ve kapsayıcıları (Podman / Docker) çalıştırır. z2root önceki motordur ve sistem çağrılarını dışarıdan izler. z2k ile bir şey çalışmazsa z2root\'u seçin. Yeni sekmeler seçilen motorla açılır.</string>
     <string name="settings_engine_current">Bu sekmenin çalıştığı motor</string>
     <string name="settings_engine_current_starting">başlatılıyor…</string>
     <string name="settings_trace_log_toggle">İzleme kaydı (geliştirici)</string>
-    <string name="settings_trace_log_toggle_desc">Her z2root sistem çağrısını z2root_trace.log dosyasına kaydeder.</string>
+    <string name="settings_trace_log_toggle_desc">Sistem çağrılarını ortak ev klasörüne kaydeder: z2k\'da z2k_trace.log, z2root\'ta z2root_trace.log.</string>
     <string name="settings_trace_log_warning">⚠ Yalnızca geliştirme/tanılama içindir. Açmak kaydı çok büyütür ve cihaz depolamasını hızla doldurur. Normal kullanımda KAPALI tutun.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Motor</string>

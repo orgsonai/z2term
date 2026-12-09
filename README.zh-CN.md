@@ -16,6 +16,7 @@
 z2term
 ├── 终端
 │   ├── Linux ............ Alpine / Ubuntu / Arch / Kali，无需 root
+│   ├── 容器 ............. Podman / Docker（默认引擎 z2k）
 │   ├── 图形界面 ......... 在标签页中运行 Linux 桌面；启动 Linux 应用
 │   └── 标签页 ........... 分屏视图；将单次输入广播至多个标签页
 ├── 连接
@@ -80,6 +81,28 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
     <td align="center" width="25%"><img src="docs/images/readme-edge.png" width="180" alt="悬浮在屏幕上的边缘面板"><br><sub>边缘面板</sub></td>
   </tr>
 </table>
+
+## 执行引擎
+
+Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。默认是 **z2k**。
+
+- **z2k**（默认）：在程序自己的进程内（seccomp 的 SIGSYS）接住并处理它发出的系统调用。比从外部逐个拦截更快，还能运行 Podman / Docker 容器、FUSE，以及写入 U 盘（`z2-disk`）。
+- **z2root**：之前的引擎，从外部（ptrace）监视系统调用。如果某些东西在 z2k 上不能正常工作，可以在 ⚙ 设置 › Linux › 执行引擎 中选择它。
+
+在 z2root 和 z2k 的标签页中运行同一测试的中位数（2026-12-09，Android 16 手机，8 核，未充电，Arch Linux）。
+
+| 测试 | z2root | z2k | z2k 的速度 |
+|---|---|---|---|
+| `git status`（本仓库） | 352 ms | 140 ms | 2.5 倍 |
+| `find /usr/lib -type f` | 973 ms | 449 ms | 2.2 倍 |
+| 用 Python 对 `/usr/lib` 全部 stat | 3616 ms | 1699 ms | 2.1 倍 |
+| `pacman -Qi` | 581 ms | 302 ms | 1.9 倍 |
+| 启动 `true` 300 次 | 5731 ms | 4256 ms | 1.3 倍 |
+| `getcwd`（含路径转换） | 71.1 µs | 5.9 µs | 12 倍 |
+| 打开并关闭文件 | 75.1 µs | 19.5 µs | 3.8 倍 |
+| `fork` 后等待子进程结束 | 1.53 ms | 2.53 ms | 0.6 倍（z2k 较慢） |
+
+测量方法见 [engine/README.md](engine/README.md) 和 `engine/bench/`。
 
 ## 与 Termux 的对比
 
@@ -173,5 +196,5 @@ Z2_SSHD_LAN=1 sshd  # 也可以通过环境变量生效
 
 - [Zero to Ship Project](https://github.com/orgsonai)
 - [Termux](https://github.com/termux/termux-app) - 参考实现
-- z2k / z2root — 包含在此仓库中的源码构建用户空间 Linux 引擎（默认 z2root；可以在 ⚙ 设置 › Linux › 执行引擎 中选择 z2k）
+- z2k / z2root — 包含在此仓库中的源码构建用户空间 Linux 引擎（默认 z2k；可以在 ⚙ 设置 › Linux › 执行引擎 中选择 z2root）
 - [Alpine Linux](https://alpinelinux.org/) - 主要发行版

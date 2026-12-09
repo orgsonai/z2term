@@ -306,7 +306,9 @@ private fun drawBuffer(
     //   (buf.rows - canvasRows) 行ぶん下端が飛び、キーボードとの間に隙間が出ていた。
     //   両者を canvasRows に一本化し、resize 同期前でも自己整合させる (飛び/隙間を根治)。
     val bottomAtRest = cursorAbsRow.coerceAtLeast(buf.scrollbackSize + canvasRows - 1)
-    val bottomAbsRow = bottomAtRest - scrollOffset
+    // 履歴が消えてから出し直されるまでの間は、位置が履歴より大きいことがある (TerminalSession の reprinting)。
+    // 描くときだけ履歴の量で抑え、空の行を見せない (位置そのものは保つ)。
+    val bottomAbsRow = bottomAtRest - scrollOffset.coerceIn(0, buf.scrollbackSize)
     val topAbsRow = bottomAbsRow - canvasRows + 1
 
     val totalRows = buf.totalRows

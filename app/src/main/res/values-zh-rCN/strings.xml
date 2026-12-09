@@ -329,11 +329,11 @@
     <string name="settings_engine_z2root">z2root (默认，免 root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (新引擎，更快，免 root)</string>
-    <string name="settings_engine_desc">z2root 是默认引擎（从外部监视系统调用）。z2k 是新引擎，在进程内部处理系统调用，因此更快，也能运行容器（Podman / Docker）。如果在 z2k 上有问题，请切回 z2root。新标签页会用当前选中的引擎启动。</string>
+    <string name="settings_engine_desc">z2k 是默认引擎，在进程内部处理系统调用，因此速度快，也能运行容器（Podman / Docker）。z2root 是之前的引擎，从外部监视系统调用。如果在 z2k 上有问题，请选择 z2root。新标签页会用所选的引擎启动。</string>
     <string name="settings_engine_current">这个标签页实际使用的引擎</string>
     <string name="settings_engine_current_starting">启动中…</string>
     <string name="settings_trace_log_toggle">跟踪日志 (开发用)</string>
-    <string name="settings_trace_log_toggle_desc">把 z2root 的全部系统调用记录到 z2root_trace.log。</string>
+    <string name="settings_trace_log_toggle_desc">把系统调用记录到共享主目录（z2k 为 z2k_trace.log，z2root 为 z2root_trace.log）。</string>
     <string name="settings_trace_log_warning">⚠ 仅供开发和故障排查使用。开启后日志会变得非常庞大，很快就会占满设备的可用空间。平时请保持关闭。</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">引擎</string>

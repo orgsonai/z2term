@@ -327,11 +327,11 @@
     <string name="settings_engine_z2root">z2root (по умолчанию, без root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (новый, быстрее, без root)</string>
-    <string name="settings_engine_desc">z2root — движок по умолчанию (следит за системными вызовами снаружи). z2k — новый движок: обрабатывает системные вызовы внутри процесса, поэтому он быстрее и запускает контейнеры (Podman / Docker). Если что-то не работает на z2k, вернитесь к z2root. Новые вкладки используют выбранный движок.</string>
+    <string name="settings_engine_desc">z2k — движок по умолчанию: обрабатывает системные вызовы внутри процесса, поэтому работает быстро и запускает контейнеры (Podman / Docker). z2root — прежний движок, он следит за системными вызовами снаружи. Если что-то не работает на z2k, выберите z2root. Новые вкладки запускаются на выбранном движке.</string>
     <string name="settings_engine_current">Эта вкладка работает на</string>
     <string name="settings_engine_current_starting">запуск…</string>
     <string name="settings_trace_log_toggle">Журнал трассировки (для разработчиков)</string>
-    <string name="settings_trace_log_toggle_desc">Записывает каждый системный вызов z2root в z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Записывает системные вызовы в общий домашний каталог: z2k_trace.log на z2k, z2root_trace.log на z2root.</string>
     <string name="settings_trace_log_warning">⚠ Только для разработки и диагностики. Если включить, журнал становится огромным и быстро заполняет память устройства. В обычной работе держите ВЫКЛ.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Движок</string>

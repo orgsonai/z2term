@@ -311,10 +311,18 @@ class TerminalBuffer(
         return sb.toString()
     }
 
+    /**
+     * 履歴を消した回数 (1.2.0)。読み込みの側が「この塊で履歴が消えたか」を見分けるのに使う
+     * ([com.zerotoship.z2term.core.TerminalSession] のさかのぼり位置の保ち方)。
+     */
+    @Volatile var scrollbackClears = 0
+        private set
+
     /** スクロールバッククリア */
     @Synchronized
     fun clearScrollback() {
         scrollback.clear()
+        scrollbackClears++
     }
 
     /**

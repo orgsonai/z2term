@@ -670,7 +670,7 @@ class TerminalSession(
     fun setEngineSelectorUnlocked(value: Boolean) { scope.launch { settings.setEngineSelectorUnlocked(value) } }
     fun setRootChrootUnlocked(value: Boolean) { scope.launch { settings.setRootChrootUnlocked(value) } }
     fun setExecutionEngine(value: String) { scope.launch { settings.setExecutionEngine(value) } }
-    /** すべての設定を初期値へ戻す (「初期化」)。エンジンも既定の z2root に戻る。 */
+    /** すべての設定を初期値へ戻す (「初期化」)。エンジンも既定の z2k に戻る (1.2.0。それまでは z2root)。 */
     fun resetSettings() { scope.launch { settings.resetToDefaults() } }
     fun setExternalStorageEnabled(value: Boolean) { scope.launch { settings.setExternalStorageEnabled(value) } }
     fun setAndroidHostBindEnabled(value: Boolean) { scope.launch { settings.setAndroidHostBindEnabled(value) } }
@@ -1151,8 +1151,10 @@ class TerminalSession(
                         // 追加されても視点を固定する。emulator が scrollback に
                         // 押し出した行数だけ scrollOffset を増やして相殺。
                         // scrollOffset = 0 (張り付き mode) ではそのまま最新が下端。
+                        var clearedHere = false
                         val deltaScrollback = withContext(emulatorDispatcher) {
                             val before = emulator.buffer.scrollbackSize
+                            val clearsBefore = emulator.buffer.scrollbackClears
                             emulator.processBytes(chunk, chunk.size)
                             // 端末ログ (⚪) の分岐点。**タブに出るものは必ずここを通る**唯一の場所。
                             // エミュレータに食わせた「後」に渡すのは、alt screen に入ったかどうかが
@@ -1172,9 +1174,17 @@ class TerminalSession(
                                 attachSinks.forEach { sink -> runCatching { sink(chunk) } }
                             }
                             noteOutput(read)
+                            clearedHere = emulator.buffer.scrollbackClears != clearsBefore
                             emulator.buffer.scrollbackSize - before
                         }
-                        if (deltaScrollback > 0) {
+                        // 履歴を消して出し直す TUI (alt screen を使わず、描き直すたびに ESC[3J で履歴ごと消して
+                        // 会話を最初から出し直す形) では、出し直した行の全部が「増えた」に数えられ、さかのぼっている
+                        // 位置が毎回いちばん上へ飛ばされていた。スクロールバーのつまみだけが動いて中身が動かない
+                        // (1.2.0・利用者の報告)。履歴が消えた塊と、その後 1 秒の出力では位置を足さない
+                        // (同じ中身を出し直すので、下からの距離を保てば同じ所が見える)。
+                        if (clearedHere) lastScrollbackClearAt = SystemClock.elapsedRealtime()
+                        val reprinting = SystemClock.elapsedRealtime() - lastScrollbackClearAt < 1000L
+                        if (deltaScrollback > 0 && !reprinting) {
                             val current = _scrollOffset.value
                             if (current > 0) {
                                 _scrollOffset.value =
@@ -1208,6 +1218,9 @@ class TerminalSession(
             }
         }
     }
+
+    /** 最後に履歴が消えた時刻 (elapsedRealtime)。読み込みの処理だけが使う (上の reprinting)。 */
+    @Volatile private var lastScrollbackClearAt = -10_000L
 
     /** 最後に入力を送った時刻 (elapsedRealtime)。ベルが入力への返事かを見分けるのに使う。 */
     @Volatile private var lastInputAt = 0L

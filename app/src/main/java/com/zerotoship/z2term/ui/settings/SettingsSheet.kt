@@ -1092,12 +1092,13 @@ fun SettingsSheet(
                     )
                 }
 
-                // 実行エンジン (1.1.6): 7 回タップを待たずにいつも出す。既定は z2root、z2k は選べる新しいエンジン。
+                // 実行エンジン (1.1.6): 7 回タップを待たずにいつも出す。既定は z2k (1.2.0。1.1.6〜1.1.134 は z2root)、
+                // z2root は選べる前からのエンジン。並びも既定を先に。
                 // chroot だけは開発者向けの 7 回タップで root を確かめたときに足す (下の DEVELOPER)。
                 Section(title = stringResource(R.string.settings_section_engine)) {
                     val engineOptions = buildList {
-                        add(AppSettings.ENGINE_Z2ROOT)
                         add(AppSettings.ENGINE_Z2K)
+                        add(AppSettings.ENGINE_Z2ROOT)
                         if (settings.engineSelectorUnlocked && settings.rootChrootUnlocked) add(AppSettings.ENGINE_CHROOT)
                     }
                     ChipRow(
@@ -1956,9 +1957,10 @@ fun SettingsSheet(
                     onToggle = {
                         // 7タップで開発者向けの設定 (chroot の確かめ・トレースログ) を表示する。
                         if (settings.engineSelectorUnlocked) {
-                            // 解除: 開発者向けの設定を隠す。chroot を選んでいたら隠れるので z2root に戻す
-                            // (z2root / z2k の選択は利用者のものなので残す・1.1.6)。
-                            if (settings.executionEngine == AppSettings.ENGINE_CHROOT) session.setExecutionEngine(AppSettings.ENGINE_Z2ROOT)
+                            // 解除: 開発者向けの設定を隠す。chroot を選んでいたら隠れるので既定の z2k に戻す
+                            // (z2root / z2k の選択は利用者のものなので残す・1.1.6。1.1.6〜1.1.134 は z2root に戻していた。
+                            // 1.2.0 から z2root の保存値は「自分で選んだ」印として扱うので、ここでは書かない)。
+                            if (settings.executionEngine == AppSettings.ENGINE_CHROOT) session.setExecutionEngine(AppSettings.ENGINE_Z2K)
                             session.setEngineSelectorUnlocked(false)
                             Toast.makeText(
                                 context,

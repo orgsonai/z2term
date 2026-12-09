@@ -328,11 +328,11 @@
     <string name="settings_engine_z2root">z2root (predefinito, senza root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (nuovo, più veloce, senza root)</string>
-    <string name="settings_engine_desc">z2root è il motore predefinito (osserva le chiamate di sistema dall’esterno). z2k è il nuovo motore: gestisce le chiamate di sistema dentro il processo, quindi è più veloce ed esegue i container (Podman / Docker). Se qualcosa non funziona con z2k, torna a z2root. Le nuove schede usano il motore selezionato.</string>
+    <string name="settings_engine_desc">z2k è il motore predefinito: gestisce le chiamate di sistema all’interno del processo, quindi è veloce e può eseguire container (Podman / Docker). z2root è il motore precedente, che osserva le chiamate di sistema dall’esterno. Se qualcosa non funziona con z2k, scegli z2root. Le nuove schede partono con il motore scelto.</string>
     <string name="settings_engine_current">Questa scheda gira su</string>
     <string name="settings_engine_current_starting">avvio…</string>
     <string name="settings_trace_log_toggle">Registro di traccia (sviluppatore)</string>
-    <string name="settings_trace_log_toggle_desc">Registra ogni syscall di z2root in z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Registra le syscall nella home condivisa: z2k_trace.log con z2k, z2root_trace.log con z2root.</string>
     <string name="settings_trace_log_warning">⚠ Solo per sviluppo/diagnostica. Attivarlo fa crescere enormemente il registro e riempie in fretta l’archivio del dispositivo. Tienilo DISATTIVATO nell’uso normale.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Motore</string>

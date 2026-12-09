@@ -213,12 +213,12 @@ class AppSettings(private val context: Context) {
          */
         val rootChrootUnlocked: Boolean = false,
         /**
-         * 端末セッションの実行エンジン。"z2root"(既定・非root・自前 ptrace) / "z2k"(非root・SIGSYS・設定で選ぶ) /
+         * 端末セッションの実行エンジン。"z2k"(既定・非root・SIGSYS) / "z2root"(非root・自前 ptrace・設定で選ぶ) /
          * "chroot"(root)。chroot は [rootChrootUnlocked] が true のときだけ有効。
-         * ⚠ 1.1.6 で既定を z2root に戻した (1.1.0〜1.1.5 は z2k。正式版で退行が残っていたときの影響を小さくするため、
-         * z2k は「Linux環境 › 実行エンジン」で選ぶものにした)。保存した値はそのまま使う ([resolveEngine])。
+         * ⚠ 1.2.0 で既定を z2k にした (1.1.0〜1.1.5 も z2k、1.1.6〜1.1.134 は z2root)。保存した値はそのまま使う
+         * ([resolveEngine])。z2root を保存している人 (自分で選んだ人) は z2root のまま。
          */
-        val executionEngine: String = ENGINE_Z2ROOT,
+        val executionEngine: String = ENGINE_Z2K,
         /**
          * 外部 SD カード (`/storage/XXXX-XXXX`) を proot 内へ認識させるか。
          * ON のとき [com.zerotoship.z2term.storage.ExternalStorageDetector] が検出した
@@ -1038,7 +1038,7 @@ class AppSettings(private val context: Context) {
             ENGINE_CHROOT -> ENGINE_CHROOT
             ENGINE_Z2ROOT -> ENGINE_Z2ROOT
             ENGINE_Z2K -> ENGINE_Z2K
-            else -> ENGINE_Z2ROOT
+            else -> ENGINE_Z2K
         }
         context.dataStore.edit { it[KEY_ENGINE] = normalized }
     }
@@ -1236,7 +1236,7 @@ class AppSettings(private val context: Context) {
 
     /**
      * すべての設定を初期値へ戻す (「初期化」= デフォルト設定に戻る)。DataStore の全キーを消すと
-     * [flow] が各 DEFAULT_* / 既定値へフォールバックする (実行エンジンは [ENGINE_Z2ROOT] が既定)。
+     * [flow] が各 DEFAULT_* / 既定値へフォールバックする (実行エンジンは [ENGINE_Z2K] が既定・1.2.0)。
      * 常駐サーバー定義・裏機能の解放フラグ (エンジン選択 / root chroot)・ツールバー並び順・
      * 各種ログ設定も含めてまっさらな初期状態に戻る。OS 本体 (rootfs) や作業ファイルには触れない。
      */
@@ -1298,12 +1298,12 @@ class AppSettings(private val context: Context) {
         /** 補助キーバーは既定 ON (従来どおり OS キーボードの上に表示)。 */
         const val DEFAULT_SPECIAL_KEY_BAR = true
 
-        /** 実行エンジン: 非 root の自前 ptrace エンジン z2root (既定。1.1.0〜1.1.5 だけは z2k が既定だった) */
+        /** 実行エンジン: 非 root の自前 ptrace エンジン z2root (1.1.6〜1.1.134 の既定。1.2.0 からは選んだ人だけ) */
         const val ENGINE_Z2ROOT = "z2root"
         /** 実行エンジン: root で実 chroot (裏機能・要解放) */
         const val ENGINE_CHROOT = "chroot"
         /**
-         * 実行エンジン: z2k (1.1.6 から「Linux環境 › 実行エンジン」で選ぶ。1.1.0〜1.1.5 は既定)。syscall を ptrace ではなく
+         * 実行エンジン: z2k (1.2.0 から既定。1.1.0〜1.1.5 も既定、1.1.6〜1.1.134 は設定で選ぶもの)。syscall を ptrace ではなく
          * プロセスの中の SIGSYS で処理する。起動引数は z2root と同じで、[ProotLauncher.launch] が
          * 起動するファイルを libz2k.so に替える。未同梱か、起動を確かめて失敗したら z2root で起動する。
          */
@@ -1426,11 +1426,16 @@ class AppSettings(private val context: Context) {
         private val KEY_ENGINE_UNLOCKED = booleanPreferencesKey("engine_selector_unlocked")
         private val KEY_ROOT_UNLOCKED = booleanPreferencesKey("root_chroot_unlocked")
         private val KEY_ENGINE = stringPreferencesKey("execution_engine")
-        /** 保存値から実際のエンジンを決める (1.1.6): chroot・z2k はそのまま、ほか (値が無い・z2root・知らない値) は z2root。 */
+        /**
+         * 保存値から実際のエンジンを決める (1.2.0): chroot・z2root・z2k はそのまま、ほか (値が無い・知らない値) は z2k。
+         * ⭐ 値が書かれるのは設定でエンジンを選んだときだけ (1.1.6 から)。z2root を保存している人は自分で選んだ人なので
+         * z2root のまま (利用者の決定: 手で z2root を選んだ人を強制で変えない)。⚠ 1.0 系では 7 回タップの裏設定を
+         * 閉じるだけで z2root が書かれたので、そのころ裏設定を触った人も z2root のまま残る (変わらない側へのずれ)。
+         */
         internal fun resolveEngine(stored: String?): String = when (stored) {
             ENGINE_CHROOT -> ENGINE_CHROOT
-            ENGINE_Z2K -> ENGINE_Z2K
-            else -> ENGINE_Z2ROOT
+            ENGINE_Z2ROOT -> ENGINE_Z2ROOT
+            else -> ENGINE_Z2K
         }
         private val KEY_EXTERNAL_STORAGE = booleanPreferencesKey("external_storage_enabled")
         private val KEY_ANDROID_HOST_BIND = booleanPreferencesKey("android_host_bind_enabled")
@@ -1596,7 +1601,7 @@ class AppSettings(private val context: Context) {
             APP_LOCK_GRACE_IMMEDIATE, 30, 60, 300, APP_LOCK_GRACE_LAUNCH_ONLY
         )
 
-        /** z2root syscall トレースログは既定 OFF (開発者用。ログが膨大で容量を圧迫する)。 */
+        /** syscall トレースログ (z2root・z2k) は既定 OFF (開発者用。ログが膨大で容量を圧迫する)。 */
         const val DEFAULT_TRACE_LOG = false
         /**
          * Kitty graphics `t=f`/`t=t`/`t=s` 経由の外部ファイル読込は **既定 OFF**。

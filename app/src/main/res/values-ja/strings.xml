@@ -334,11 +334,11 @@
     <string name="settings_engine_z2root">z2root (既定・非 root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (新しい・高速・非 root)</string>
-    <string name="settings_engine_desc">z2root は既定のエンジンです (システムコールを外から見張ります)。z2k は新しいエンジンで、システムコールをプロセスの中で処理するので速く、コンテナ (Podman・Docker) も動きます。z2k でうまく動かないときは z2root に戻してください。新しいタブから選択中のエンジンで起動します。</string>
+    <string name="settings_engine_desc">z2k は既定のエンジンです。システムコールをプロセスの中で処理するので速く、コンテナ (Podman・Docker) も動きます。z2root は前からのエンジンで、システムコールを外から見張ります。z2k でうまく動かないときは z2root を選んでください。新しいタブから選択中のエンジンで起動します。</string>
     <string name="settings_engine_current">このタブの実エンジン</string>
     <string name="settings_engine_current_starting">起動中…</string>
     <string name="settings_trace_log_toggle">トレースログ (開発用)</string>
-    <string name="settings_trace_log_toggle_desc">z2root の全 syscall を z2root_trace.log に記録します。</string>
+    <string name="settings_trace_log_toggle_desc">syscall を共有ホームに記録します (z2k は z2k_trace.log、z2root は z2root_trace.log)。</string>
     <string name="settings_trace_log_warning">⚠ 開発・障害調査用です。ON にするとログが膨大になり端末の空き容量をすぐ圧迫します。普段は OFF のままにしてください。</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">エンジン</string>

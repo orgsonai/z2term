@@ -328,11 +328,11 @@
     <string name="settings_engine_z2root">z2root (par défaut, sans root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (nouveau, plus rapide, sans root)</string>
-    <string name="settings_engine_desc">z2root est le moteur par défaut (il surveille les appels système de l’extérieur). z2k est le nouveau moteur : il traite les appels système dans le processus, il est donc plus rapide et fait tourner les conteneurs (Podman / Docker). Si quelque chose ne marche pas avec z2k, revenez à z2root. Les nouveaux onglets utilisent le moteur choisi.</string>
+    <string name="settings_engine_desc">z2k est le moteur par défaut : il traite les appels système dans le processus, il est donc rapide et peut exécuter des conteneurs (Podman / Docker). z2root est le moteur précédent, qui surveille les appels système de l’extérieur. Si quelque chose ne fonctionne pas avec z2k, choisissez z2root. Les nouveaux onglets démarrent avec le moteur choisi.</string>
     <string name="settings_engine_current">Cet onglet tourne sur</string>
     <string name="settings_engine_current_starting">démarrage…</string>
     <string name="settings_trace_log_toggle">Journal de trace (développeur)</string>
-    <string name="settings_trace_log_toggle_desc">Enregistre chaque appel système de z2root dans z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Enregistre les appels système dans le dossier personnel partagé : z2k_trace.log avec z2k, z2root_trace.log avec z2root.</string>
     <string name="settings_trace_log_warning">⚠ Pour le développement/diagnostic uniquement. Activé, le journal grossit énormément et remplit vite le stockage. Laissez-le DÉSACTIVÉ en usage normal.</string>
     <string name="settings_engine_android_sh">sh d’Android</string>
     <string name="tab_popup_engine_label">Moteur</string>

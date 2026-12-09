@@ -327,11 +327,11 @@
     <string name="settings_engine_z2root">z2root (mặc định, không cần root)</string>
     <string name="settings_engine_chroot">chroot (root)</string>
     <string name="settings_engine_z2k">z2k (mới, nhanh hơn, không cần root)</string>
-    <string name="settings_engine_desc">z2root là công cụ mặc định (theo dõi lời gọi hệ thống từ bên ngoài). z2k là công cụ mới: xử lý lời gọi hệ thống ngay trong tiến trình nên nhanh hơn và chạy được container (Podman / Docker). Nếu có gì không chạy trên z2k, hãy chuyển lại z2root. Thẻ mới dùng công cụ đã chọn.</string>
+    <string name="settings_engine_desc">z2k là công cụ mặc định: xử lý lời gọi hệ thống ngay trong tiến trình nên nhanh và chạy được container (Podman / Docker). z2root là công cụ trước đây, theo dõi lời gọi hệ thống từ bên ngoài. Nếu có gì không chạy trên z2k, hãy chọn z2root. Tab mới sẽ khởi động bằng công cụ đã chọn.</string>
     <string name="settings_engine_current">Thẻ này đang chạy trên</string>
     <string name="settings_engine_current_starting">đang khởi động…</string>
     <string name="settings_trace_log_toggle">Nhật ký truy vết (nhà phát triển)</string>
-    <string name="settings_trace_log_toggle_desc">Ghi mọi lời gọi hệ thống của z2root vào z2root_trace.log.</string>
+    <string name="settings_trace_log_toggle_desc">Ghi lời gọi hệ thống vào thư mục home dùng chung: z2k_trace.log với z2k, z2root_trace.log với z2root.</string>
     <string name="settings_trace_log_warning">⚠ Chỉ dành cho phát triển/chẩn đoán. Bật lên sẽ làm nhật ký phình to và nhanh chóng lấp đầy bộ nhớ thiết bị. Hãy để TẮT khi dùng bình thường.</string>
     <string name="settings_engine_android_sh">Android sh</string>
     <string name="tab_popup_engine_label">Công cụ</string>

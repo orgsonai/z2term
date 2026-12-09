@@ -389,11 +389,15 @@ class ProotLauncher(private val context: Context) {
         }
         if (preloads.isNotEmpty()) out.add("LD_PRELOAD=${preloads.joinToString(":")}")
         if (z2usbShim.exists()) out.add("Z2USB_SOCKET=${UsbFdBroker.socketName()}")
-        // [DEBUG] 設定「トレースログ」(エンジン選択と同じ 7タップ裏機能内) が ON のときだけ
-        // z2root の全 syscall を shared_home/z2root_trace.log へ出す。既定 OFF。ログは膨大で
-        // 容量を圧迫するため一般ユーザーは使わない。旧来の .z2root_trace_on sentinel でも有効化できる。
-        if (isTraceLogEnabled() || File(sharedHomeDir, ".z2root_trace_on").exists())
+        // [DEBUG] 設定「トレースログ」(7タップ裏機能内) が ON のときだけ、syscall の記録を共有ホームへ出す。既定 OFF。
+        // ログは膨大で容量を圧迫するため一般ユーザーは使わない。旧来の .z2root_trace_on sentinel でも有効化できる。
+        // z2root は Z2ROOT_TRACE (ホストのパス) で全 syscall を z2root_trace.log へ、z2k は Z2K_TRACE (ゲストのパス。
+        // 共有ホームは /root に差し込む) で z2k が扱った syscall を z2k_trace.log へ (1.2.0。それまで z2k には効かなかった)。
+        // どちらのエンジンでも両方渡す (相手の変数は読まない)。
+        if (isTraceLogEnabled() || File(sharedHomeDir, ".z2root_trace_on").exists()) {
             out.add("Z2ROOT_TRACE=${File(sharedHomeDir, "z2root_trace.log").absolutePath}")
+            out.add("Z2K_TRACE=/root/z2k_trace.log")
+        }
         // [DEBUG] `~/.z2root_env` に `KEY=VALUE` を 1 行ずつ書いておくと、その環境変数を
         // z2root へ渡す (0.8.345)。z2root のスイッチ (`Z2ROOT_NO_READFREE` /
         // `Z2ROOT_NO_SECCOMP` / `Z2ROOT_NO_LOADER` 等) は **起動時にしか効かない**ので、
