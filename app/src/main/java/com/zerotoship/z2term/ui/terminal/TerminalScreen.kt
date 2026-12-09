@@ -799,11 +799,17 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-            // 候補バーは端末の下の端に重ねて出すだけで、端末の側は何もしない (場所を空けない・表示をずらさない)。
-            // 1.2.7・利用者の決定。1.0.140〜1.1.131 は予測変換 ON・日本語の面の間だけ下に場所を空けていたが、
-            // 面を切り替えるたびに端末の行数が変わり、画面全体を描き直すアプリが出し直していた。1.1.132〜1.2.6 で
-            // 英字の面でも空ける・空けずにずらす形を試したが、どれもやめた。バーが出ている間は下の行が隠れる。
-            com.zerotoship.z2term.workspace.SessionPanes(active, Modifier.fillMaxSize()) {
+            // 予測変換が ON で日本語の面を開いている間は、候補バーの場所を端末の下に空けたままにする
+            // (1.0.140)。バーは下の端に重ねて出すので、空けないと打っている行が隠れる。いつも空けて
+            // おけば、バーが出たり消えたりしても端末の表示は上下しない。
+            // ⚠ 面を切り替えると端末の行数が変わり、画面全体を描き直すアプリが出し直す。1.1.132〜1.2.5 で
+            // 空ける範囲を広げる・空けずに表示をずらす形を試したが、OS のキーボードでは行数の変化を避けられない
+            // ので、利用者の判断でこの形に戻した (1.2.6。出し直しはそのまま受け入れる)。
+            val reserveBar = composing.reservesCandidateBar && !floatingKeyboard
+            com.zerotoship.z2term.workspace.SessionPanes(
+                active,
+                Modifier.fillMaxSize().padding(bottom = if (reserveBar) CandidateBarHeight else 0.dp),
+            ) {
             Box(Modifier.fillMaxSize()) {
                 val poppedOut = com.zerotoship.z2term.workspace.TabPopups.isOut(active.id)
                 if (!com.zerotoship.z2term.workspace.Workspace.projected(active.id) && !poppedOut) TerminalRenderer(
