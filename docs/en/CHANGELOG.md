@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.7 (versionCode 1180)** The terminal no longer reserves space for the built-in keyboard's candidate bar. The bar is drawn over the bottom edge of the terminal, so switching faces does not change the terminal's line count; while it shows, the bottom line can be covered.
+
 **1.2.6 (versionCode 1179)** After switching tabs, dragging the scrollbar thumb moved only the thumb and not the content; the scrollbar kept the tab it first appeared with and scrolled that one. Fixed. While pinching to change the text size, the current font size now shows in the middle of the screen. The built-in keyboard's candidate bar is back to how it was up to 1.1.131 (space below the terminal only while predictive input is on and a Japanese face is open); 1.1.132–1.2.5 tried other ways to keep the line count when switching faces, but the system keyboard changes it anyway.
 
 **1.2.5 (versionCode 1178)** The GUI touch defaults are back to the behaviour up to 1.1.113: moving two fingers zooms and pans, moving three fingers scrolls, and everything else (swipes, tap and hold, double-tap and hold) does nothing. The waits are back to 0.25 s too. 1.1.129–1.2.4 used the author's own assignments as the defaults, which changed things for anyone else; in 1.1.115–1.2.4, placing the second finger slowly also dragged instead of panning. To keep those assignments, pick them again in ⚙ Settings › GUI (anything you changed and saved yourself stays).
