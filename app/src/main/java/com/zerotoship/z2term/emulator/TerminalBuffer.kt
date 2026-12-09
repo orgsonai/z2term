@@ -68,22 +68,6 @@ class TerminalBuffer(
         }
     }
 
-    /**
-     * 画面 (いま表示している方) で、文字か背景色のある一番下の行 (0 = 最上行)。無ければ -1 (1.2.1)。
-     * 候補バーで端末の表示を上へずらす量を決めるのに使う (バーの下に隠れる行が残らないように)。
-     */
-    @Synchronized
-    fun lastContentScreenRow(): Int {
-        for (r in rows - 1 downTo 0) {
-            val row = screen[r]
-            for (c in 0 until row.columns) {
-                val cell = row.getCell(c)
-                if (cell.char != ' ' || cell.bgAttr != SgrAttribute.DEFAULT || cell.placeholder != null) return r
-            }
-        }
-        return -1
-    }
-
     /** スクリーン上の行を取得 (0 = 最上行) */
     @Synchronized
     fun getScreenRow(row: Int): TerminalRow {

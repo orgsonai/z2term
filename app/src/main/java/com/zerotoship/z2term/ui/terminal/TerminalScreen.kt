@@ -798,74 +798,19 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            var paneAreaH by remember { mutableIntStateOf(0) }
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { paneAreaH = it.height }) {
-            // 候補バーは端末の下の端に重ねて出す。バーの下に隠れる文字があるときだけ、文字のある一番下の行
-            // (カーソルの行か、その下の状態表示など) がバーの上に出るぶんだけ端末の表示を上へずらす
-            // (1.1.133・1.1.134・1.2.1。利用者の報告と選んだ形)。さかのぼってカーソルの行が画面の外へ出たら
-            // ずらさない (一番上まで戻ったとき上の行が隠れないように)。
-            // ⭐ 場所は空けない (端末の行数を変えない)。1.0.140〜1.1.131 は予測変換 ON・日本語の面の間だけ
-            // 場所を空けていたので、面を切り替えるたびに行数が変わり、alt screen を使わず下に描く形の TUI が
-            // 出し直して、さかのぼれる履歴が崩れていた。1.1.132 は英字の面でも空けたが、空いた帯がおかしいとの声で
-            // やめた。1.1.133 はバーが出ている間いつもバーの高さだけずらしたので、カーソルが上のほうにあっても
-            // 上の行がタブの下に隠れていた (1.1.134 で必要なぶんだけに)。1.1.134 はカーソルの行までしか見せず、
-            // その下の行 (入力欄の下の状態表示など) がバーの下に残っていた (1.2.1 で文字のある一番下の行まで)。
-            // 浮かせたキーボードでは、バーはキーボードに付いて動くのでずらさない。
-            val panesCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-            var paneTop by remember { mutableFloatStateOf(0f) }  // 操作中のペインの上端 (ペインの並びの中・ずらす前)
-            val shiftMetrics by active.cellMetrics.collectAsState()
-            val shiftScroll by active.scrollOffset.collectAsState()
-            val shiftTick by active.redrawTick.collectAsState()
-            val barPx = with(LocalDensity.current) { CandidateBarHeight.toPx() }
-            // ⭐ ずらす量はバーが出た瞬間だけ決め、消えたら 0 に戻す (1.2.3・利用者の提案)。出ている間ずっと
-            // 測り直すと、手でさかのぼろうとしてもずらしが毎回戻され、ずれた分の区間を動かせなかった。
-            // 手でスクロールした (さかのぼりの量が変わった) ら、バーが出ていてもずらしをやめる。
-            // 一番下にいて手でスクロールしていない間は、出力が増えたら測り直して、ずらす量を増やすだけ増やす
-            // (1.2.4・利用者の指摘。画面の下が空いているときにバーが出ると、ずらしが小さいまま決まり、
-            // その後の出力で下まで埋まると新しい行がバーの下に隠れていた)。減らさないので出力で上下はしない。
-            val barShown = composing.showsCandidateBar && !floatingKeyboard
-            fun measureBarNeed(): Float {
-                if (shiftMetrics.lineHeight <= 0f || paneAreaH <= 0) return 0f
-                // さかのぼっている間はカーソルの行がその分だけ下に描かれる。画面の外ならずらさない
-                val row = active.emulator.cursorRow + shiftScroll
-                if (row < 0 || row >= shiftMetrics.canvasRows) return 0f
-                // 文字のある一番下の行 (カーソルより下にもあれば、そちら)。画面からはみ出す分は画面の下端まで
-                val last = (maxOf(active.emulator.cursorRow, active.emulator.buffer.lastContentScreenRow()) + shiftScroll)
-                    .coerceAtMost(shiftMetrics.canvasRows - 1)
-                return (paneTop + (last + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
-            }
-            var barNeed by remember { mutableFloatStateOf(0f) }
-            var barCancelled by remember { mutableStateOf(false) }  // バーが出ている間に手でスクロールした
-            LaunchedEffect(barShown, active.id) {
-                barCancelled = false
-                barNeed = if (barShown) measureBarNeed() else 0f
-            }
-            // 手でのスクロール: 最初の値は覚えるだけ。変わったらずらしをやめる (バーが出直すまで)
-            val lastScroll = remember(active.id) { intArrayOf(shiftScroll) }
-            LaunchedEffect(shiftScroll) {
-                if (shiftScroll != lastScroll[0]) { barNeed = 0f; barCancelled = true }
-                lastScroll[0] = shiftScroll
-            }
-            // 出力が増えたら (一番下・手でスクロールしていないときだけ) 測り直して増やす
-            LaunchedEffect(shiftTick) {
-                if (barShown && !barCancelled && shiftScroll == 0) barNeed = maxOf(barNeed, measureBarNeed())
-            }
-            val barShift by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = barNeed,
-                animationSpec = androidx.compose.animation.core.tween(120),
-                label = "candidateBarShift",
-            )
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+            // 予測変換が ON で日本語の面を開いている間は、候補バーの場所を端末の下に空けたままにする
+            // (1.0.140)。バーは下の端に重ねて出すので、空けないと打っている行が隠れる。いつも空けて
+            // おけば、バーが出たり消えたりしても端末の表示は上下しない。
+            // ⚠ 面を切り替えると端末の行数が変わり、画面全体を描き直すアプリが出し直す。1.1.132〜1.2.5 で
+            // 空ける範囲を広げる・空けずに表示をずらす形を試したが、OS のキーボードでは行数の変化を避けられない
+            // ので、利用者の判断でこの形に戻した (1.2.6。出し直しはそのまま受け入れる)。
+            val reserveBar = composing.reservesCandidateBar && !floatingKeyboard
             com.zerotoship.z2term.workspace.SessionPanes(
                 active,
-                // ⚠ onGloballyPositioned は graphicsLayer の後に置く。操作中のペインと同じずらし方の座標で比べるので、
-                //    ずらした量に関係なくペインの位置が取れる (ずらす量を決めるのにずらした後の位置を使わない)
-                Modifier.fillMaxSize().graphicsLayer { translationY = -barShift }
-                    .onGloballyPositioned { panesCoords[0] = it },
+                Modifier.fillMaxSize().padding(bottom = if (reserveBar) CandidateBarHeight else 0.dp),
             ) {
-            Box(Modifier.fillMaxSize().onGloballyPositioned { c ->
-                val p = panesCoords[0]
-                if (p != null && p.isAttached && c.isAttached) paneTop = p.localPositionOf(c, Offset.Zero).y
-            }) {
+            Box(Modifier.fillMaxSize()) {
                 val poppedOut = com.zerotoship.z2term.workspace.TabPopups.isOut(active.id)
                 if (!com.zerotoship.z2term.workspace.Workspace.projected(active.id) && !poppedOut) TerminalRenderer(
                     session = active,
@@ -916,6 +861,27 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxSize()
                     )
                     ScrollIndicators(session = active, modifier = Modifier.fillMaxSize())
+                    // ピンチで文字サイズを変えている間だけ、真ん中に今の大きさを出す (1.2.6・利用者の要望。
+                    // 設定の文字サイズと同じ見出しと「○ sp」。0.5 刻みなので端数があるときだけ小数で)
+                    val fontHint by active.fontSizeHint.collectAsState()
+                    fontHint?.let { sp ->
+                        val label = if (sp % 1f == 0f) "${sp.toInt()} sp" else "$sp sp"
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ZtsBgCard.copy(alpha = 0.9f))
+                                .border(1.dp, ZtsBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_section_font_size) + "  " + label,
+                                color = ZtsTextPrimary,
+                                fontSize = 16.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
                 }
                 // 画面の明るさ (🔅 のダブルタップで開く)。同じ場所に出る帯の 3 つ目。
                 if (brightnessBarOpen) {
@@ -4593,8 +4559,13 @@ internal fun TerminalScrollbar(
     val redraw by session.redrawTick.collectAsState()
     val selection by session.selection.collectAsState()
     // buffer 値はバッファ更新 (redraw) / スクロールのたびに読み直す。
-    val scrollbackSize = remember(redraw, scrollOffset) { session.emulator.buffer.scrollbackSize }
-    val rows = remember(redraw) { session.emulator.buffer.rows.coerceAtLeast(1) }
+    // ⚠ 鍵に session を入れる。タブを切り替えても同じ部品が使い回されるので、入れないと前のタブの値が残る
+    val scrollbackSize = remember(session, redraw, scrollOffset) { session.emulator.buffer.scrollbackSize }
+    val rows = remember(session, redraw) { session.emulator.buffer.rows.coerceAtLeast(1) }
+    // つまみの処理 (pointerInput(Unit)) は張り替えないので、今のタブはここから読む (1.2.6・利用者の報告)。
+    // 直接 session を使うと、最初に出たときのタブを持ったままになり、タブを切り替えた後は前のタブが
+    // スクロールされて、今のタブはつまみだけが動いた (なぞって選ぶとバーが作り直されて直っていた)
+    val currentSession by rememberUpdatedState(session)
     // 履歴が無い / 選択中 (ハンドル操作と干渉させない) は出さない。
     if (scrollbackSize <= 0 || selection != null) return
 
@@ -4690,7 +4661,7 @@ internal fun TerminalScrollbar(
                             val (sbSize, maxTop, _) = metrics.value
                             if (sbSize <= 0 || maxTop <= 0f) continue
                             var top = (maxTop *
-                                ((sbSize - session.scrollOffset.value).toFloat() / sbSize))
+                                ((sbSize - currentSession.scrollOffset.value).toFloat() / sbSize))
                                 .coerceIn(0f, maxTop)
                             dragTop = top
                             while (true) {
@@ -4709,7 +4680,7 @@ internal fun TerminalScrollbar(
                                 dragTop = top
                                 // frac=0 → offset=scrollbackSize(最上端)、frac=1 → offset=0(最下端)。
                                 val f = (top / mt).coerceIn(0f, 1f)
-                                session.setScrollOffset(
+                                currentSession.setScrollOffset(
                                     (size * (1f - f)).roundToInt().coerceIn(0, size)
                                 )
                             }

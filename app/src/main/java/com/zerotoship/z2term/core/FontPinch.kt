@@ -31,6 +31,7 @@ internal class FontPinch(private val from: TerminalSession) {
 
     fun scale(ratio: Float) {
         tabs.forEach { (tab, startSp) -> tab.setTabFontSize(scaledFontSize(startSp, ratio)) }
+        from.showFontSizeHint(scaledFontSize(fromStartSp, ratio))  // ピンチしたタブの大きさを見せる (1.2.6)
         if (broadcasting) return
         val sp = scaledFontSize(fromStartSp, ratio)
         if (sp == lastBaseSp) return

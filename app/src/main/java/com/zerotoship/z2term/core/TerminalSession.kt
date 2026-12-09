@@ -558,6 +558,19 @@ class TerminalSession(
     /** このタブがいま使っている文字サイズ。 */
     val currentFontSizeSp: Float get() = tabFontSize.value ?: baseFontSizeSp
     val hasTabFontSize: Boolean get() = tabFontSize.value != null
+
+    /**
+     * ピンチで変えている最中の文字サイズ (1.2.6・利用者の要望)。端末の真ん中に出して、大きさを合わせやすくする。
+     * 変わるたびに出し直し、変わらなくなって 1.2 秒で消える (null)。
+     */
+    private val _fontSizeHint = MutableStateFlow<Float?>(null)
+    val fontSizeHint: StateFlow<Float?> = _fontSizeHint.asStateFlow()
+    @Volatile private var fontSizeHintJob: Job? = null
+    fun showFontSizeHint(sp: Float) {
+        _fontSizeHint.value = sp
+        fontSizeHintJob?.cancel()
+        fontSizeHintJob = scope.launch { delay(1200); _fontSizeHint.value = null }
+    }
     fun setTabFontSize(sp: Float?) { tabFontSize.value = sp }
     fun setBaseFontSize(sp: Float) { scope.launch { settings.setFontSize(sp) } }
 
