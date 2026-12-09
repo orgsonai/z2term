@@ -814,21 +814,31 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             val panesCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
             var paneTop by remember { mutableFloatStateOf(0f) }  // 操作中のペインの上端 (ペインの並びの中・ずらす前)
             val shiftMetrics by active.cellMetrics.collectAsState()
-            val shiftTick by active.redrawTick.collectAsState()
             val shiftScroll by active.scrollOffset.collectAsState()
             val barPx = with(LocalDensity.current) { CandidateBarHeight.toPx() }
-            val barNeed = if (composing.showsCandidateBar && !floatingKeyboard && shiftMetrics.lineHeight > 0f && paneAreaH > 0) {
-                shiftTick  // 出力でカーソルが動いたら測り直す
+            // ⭐ ずらす量はバーが出た瞬間だけ決め、消えたら 0 に戻す (1.2.3・利用者の提案)。出ている間ずっと
+            // 測り直すと、手でさかのぼろうとしてもずらしが毎回戻され、ずれた分の区間を動かせなかった。
+            // 手でスクロールした (さかのぼりの量が変わった) ら、バーが出ていてもずらしをやめる。
+            // 出力でカーソルが動いても追いかけない (バーを出し直せば測り直す)。
+            val barShown = composing.showsCandidateBar && !floatingKeyboard
+            fun measureBarNeed(): Float {
+                if (shiftMetrics.lineHeight <= 0f || paneAreaH <= 0) return 0f
                 // さかのぼっている間はカーソルの行がその分だけ下に描かれる。画面の外ならずらさない
                 val row = active.emulator.cursorRow + shiftScroll
-                if (row < 0 || row >= shiftMetrics.canvasRows) 0f
-                else {
-                    // 文字のある一番下の行 (カーソルより下にもあれば、そちら)。画面からはみ出す分は画面の下端まで
-                    val last = (maxOf(active.emulator.cursorRow, active.emulator.buffer.lastContentScreenRow()) + shiftScroll)
-                        .coerceAtMost(shiftMetrics.canvasRows - 1)
-                    (paneTop + (last + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
-                }
-            } else 0f
+                if (row < 0 || row >= shiftMetrics.canvasRows) return 0f
+                // 文字のある一番下の行 (カーソルより下にもあれば、そちら)。画面からはみ出す分は画面の下端まで
+                val last = (maxOf(active.emulator.cursorRow, active.emulator.buffer.lastContentScreenRow()) + shiftScroll)
+                    .coerceAtMost(shiftMetrics.canvasRows - 1)
+                return (paneTop + (last + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
+            }
+            var barNeed by remember { mutableFloatStateOf(0f) }
+            LaunchedEffect(barShown, active.id) { barNeed = if (barShown) measureBarNeed() else 0f }
+            // 手でのスクロール: 最初の値は覚えるだけ。変わったらずらしをやめる
+            val lastScroll = remember(active.id) { intArrayOf(shiftScroll) }
+            LaunchedEffect(shiftScroll) {
+                if (shiftScroll != lastScroll[0]) barNeed = 0f
+                lastScroll[0] = shiftScroll
+            }
             val barShift by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = barNeed,
                 animationSpec = androidx.compose.animation.core.tween(120),

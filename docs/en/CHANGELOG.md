@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.3 (versionCode 1176)** The shift when the candidate bar appears is now decided at the moment the bar appears, and scrolling by hand while the bar is shown cancels it. It used to be re-measured all the time, so scrolling back by hand was undone and the shifted stretch could not be scrolled.
+
 **1.2.2 (versionCode 1175)** When the candidate bar appears, the terminal now shifts far enough to show the lowest line with text (such as a status line below the input), not just the line being typed. Scrolling back until the line being typed is off screen still shifts nothing.
 
 **1.2.1 (versionCode 1174)** The "engine" line of `z2version` showed the engine of the last tab opened rather than the current one, so a z2root tab could say z2k. Fixed.
