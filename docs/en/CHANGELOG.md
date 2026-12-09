@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.133 (versionCode 1171)** The empty strip that 1.1.132 showed on letter and symbol faces is gone. The terminal no longer reserves space for the candidate bar; instead, while the bar is shown, the terminal view shifts up by the bar's height so the line being typed stays visible (the top few lines are out of view for that time). The line count stays the same, so switching faces does not make apps that redraw the whole screen lose their scrollback.
+
 **1.1.132 (versionCode 1170)** With predictive input on, the built-in keyboard now keeps the candidate bar's space reserved on the letter and symbol faces too. It used to be reserved only on Japanese faces, so every face switch changed the terminal's line count and apps that redraw the whole screen lost their scrollback.
 
 **1.1.131 (versionCode 1169)** The z2k engine can now also be built and run on its own on x86_64 (Intel and AMD) Linux (the app itself is still for arm64 phones). Behaviour on the phone is meant to stay the same. It has not been run on an x86_64 machine yet.

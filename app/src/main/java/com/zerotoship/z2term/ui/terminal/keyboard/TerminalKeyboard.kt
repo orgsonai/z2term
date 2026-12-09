@@ -138,8 +138,8 @@ fun TerminalKeyboard(
     // 日本語の面か (1.0.140)。複製した面も元の面の種類を持つので、かな・ローマ字を複製した面も入る。
     // 予測変換が ON の間、候補バーの場所を空けたままにするのに使う ([ComposingState.reservesCandidateBar])。
     val japaneseFace = face == KeyboardFace.KANA || face == KeyboardFace.ROMAJI
-    SideEffect { composing.japaneseFace = japaneseFace; composing.keyboardShown = true }
-    DisposableEffect(composing) { onDispose { composing.japaneseFace = false; composing.keyboardShown = false } }
+    SideEffect { composing.japaneseFace = japaneseFace }
+    DisposableEffect(composing) { onDispose { composing.japaneseFace = false } }
     // 開いているパッド (絵文字 / 貼り付け)。⚠ 入口は**面の切替キーがこの面に無いときだけ**出す。
     // 切替キーがあるときは、その席 (日本語面の「あ」の位置) を切替キーが使うため。
     // 入口はかな面 (ESC の上下フリック) と数字面 (😀 キー) にもある。

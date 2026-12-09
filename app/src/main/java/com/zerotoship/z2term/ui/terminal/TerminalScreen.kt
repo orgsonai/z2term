@@ -798,16 +798,22 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-            // 予測変換が ON で日本語の面を開いている間は、候補バーの場所を端末の下に空けたままにする
-            // (1.0.140)。バーは下の端に重ねて出すので、空けないと打っている行が隠れる。いつも空けて
-            // おけば、バーが出たり消えたりしても端末の表示は上下しない。
-            // 1.1.132 から日本語の面に限らず、予測変換が ON で内蔵キーボードを出している間は空ける
-            // (面を切り替えるたびに行数が変わり、描き直すアプリの履歴が崩れていた。reservesTerminalCandidateBar)。
-            val reserveBar = composing.reservesTerminalCandidateBar && !floatingKeyboard
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            // 候補バーは端末の下の端に重ねて出す。出ている間は、端末の表示をバーの高さだけ上へずらし、
+            // 打っている行がバーに隠れないようにする (1.1.133・利用者の報告と選んだ形。1.1.132 は英字の面でも
+            // 場所を空けたが、空いた帯がおかしいとの声で、空けず・重ねない形にした)。
+            // ⭐ 場所は空けない (端末の行数を変えない)。1.0.140〜1.1.131 は予測変換 ON・日本語の面の間だけ
+            // 場所を空けていたので、面を切り替えるたびに行数が変わり、alt screen を使わず下に描く形の TUI が
+            // 出し直して、さかのぼれる履歴が崩れていた。ずらしている間は上の数行が一時的に見えなくなる。
+            // 浮かせたキーボードでは、バーはキーボードに付いて動くのでずらさない。
+            val barShift by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (composing.showsCandidateBar && !floatingKeyboard) CandidateBarHeight else 0.dp,
+                animationSpec = androidx.compose.animation.core.tween(120),
+                label = "candidateBarShift",
+            )
             com.zerotoship.z2term.workspace.SessionPanes(
                 active,
-                Modifier.fillMaxSize().padding(bottom = if (reserveBar) CandidateBarHeight else 0.dp),
+                Modifier.fillMaxSize().graphicsLayer { translationY = -barShift.toPx() },
             ) {
             Box(Modifier.fillMaxSize()) {
                 val poppedOut = com.zerotoship.z2term.workspace.TabPopups.isOut(active.id)
