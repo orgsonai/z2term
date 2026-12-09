@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.134 (versionCode 1172)** The upward shift when the candidate bar appears now happens only when the line being typed would sit under the bar, and only by that much. 1.1.133 always shifted by the bar's height, so the top lines went under the tab bar even when the line being typed was near the top.
+
 **1.1.133 (versionCode 1171)** The empty strip that 1.1.132 showed on letter and symbol faces is gone. The terminal no longer reserves space for the candidate bar; instead, while the bar is shown, the terminal view shifts up by the bar's height so the line being typed stays visible (the top few lines are out of view for that time). The line count stays the same, so switching faces does not make apps that redraw the whole screen lose their scrollback.
 
 **1.1.132 (versionCode 1170)** With predictive input on, the built-in keyboard now keeps the candidate bar's space reserved on the letter and symbol faces too. It used to be reserved only on Japanese faces, so every face switch changed the terminal's line count and apps that redraw the whole screen lost their scrollback.

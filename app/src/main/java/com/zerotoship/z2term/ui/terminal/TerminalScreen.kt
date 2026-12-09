@@ -798,24 +798,45 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-            // 候補バーは端末の下の端に重ねて出す。出ている間は、端末の表示をバーの高さだけ上へずらし、
-            // 打っている行がバーに隠れないようにする (1.1.133・利用者の報告と選んだ形。1.1.132 は英字の面でも
-            // 場所を空けたが、空いた帯がおかしいとの声で、空けず・重ねない形にした)。
+            var paneAreaH by remember { mutableIntStateOf(0) }
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { paneAreaH = it.height }) {
+            // 候補バーは端末の下の端に重ねて出す。打っている行 (カーソルの行) がバーに重なるときだけ、
+            // 重なるぶんだけ端末の表示を上へずらす (1.1.133・1.1.134。利用者の報告と選んだ形)。
             // ⭐ 場所は空けない (端末の行数を変えない)。1.0.140〜1.1.131 は予測変換 ON・日本語の面の間だけ
             // 場所を空けていたので、面を切り替えるたびに行数が変わり、alt screen を使わず下に描く形の TUI が
-            // 出し直して、さかのぼれる履歴が崩れていた。ずらしている間は上の数行が一時的に見えなくなる。
+            // 出し直して、さかのぼれる履歴が崩れていた。1.1.132 は英字の面でも空けたが、空いた帯がおかしいとの声で
+            // やめた。1.1.133 はバーが出ている間いつもバーの高さだけずらしたので、カーソルが上のほうにあっても
+            // 上の行がタブの下に隠れていた (1.1.134 で必要なぶんだけに)。
             // 浮かせたキーボードでは、バーはキーボードに付いて動くのでずらさない。
-            val barShift by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (composing.showsCandidateBar && !floatingKeyboard) CandidateBarHeight else 0.dp,
+            val panesCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+            var paneTop by remember { mutableFloatStateOf(0f) }  // 操作中のペインの上端 (ペインの並びの中・ずらす前)
+            val shiftMetrics by active.cellMetrics.collectAsState()
+            val shiftTick by active.redrawTick.collectAsState()
+            val shiftScroll by active.scrollOffset.collectAsState()
+            val barPx = with(LocalDensity.current) { CandidateBarHeight.toPx() }
+            val barNeed = if (composing.showsCandidateBar && !floatingKeyboard && shiftMetrics.lineHeight > 0f && paneAreaH > 0) {
+                shiftTick  // 出力でカーソルが動いたら測り直す
+                // さかのぼっている間はカーソルの行がその分だけ下に描かれる。画面の外なら隠れる行は無い
+                val row = active.emulator.cursorRow + shiftScroll
+                if (row < 0 || row >= shiftMetrics.canvasRows) 0f
+                else (paneTop + (row + 1) * shiftMetrics.lineHeight - (paneAreaH - barPx)).coerceIn(0f, barPx)
+            } else 0f
+            val barShift by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = barNeed,
                 animationSpec = androidx.compose.animation.core.tween(120),
                 label = "candidateBarShift",
             )
             com.zerotoship.z2term.workspace.SessionPanes(
                 active,
-                Modifier.fillMaxSize().graphicsLayer { translationY = -barShift.toPx() },
+                // ⚠ onGloballyPositioned は graphicsLayer の後に置く。操作中のペインと同じずらし方の座標で比べるので、
+                //    ずらした量に関係なくペインの位置が取れる (ずらす量を決めるのにずらした後の位置を使わない)
+                Modifier.fillMaxSize().graphicsLayer { translationY = -barShift }
+                    .onGloballyPositioned { panesCoords[0] = it },
             ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().onGloballyPositioned { c ->
+                val p = panesCoords[0]
+                if (p != null && p.isAttached && c.isAttached) paneTop = p.localPositionOf(c, Offset.Zero).y
+            }) {
                 val poppedOut = com.zerotoship.z2term.workspace.TabPopups.isOut(active.id)
                 if (!com.zerotoship.z2term.workspace.Workspace.projected(active.id) && !poppedOut) TerminalRenderer(
                     session = active,
