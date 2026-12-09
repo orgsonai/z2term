@@ -802,7 +802,9 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             // 予測変換が ON で日本語の面を開いている間は、候補バーの場所を端末の下に空けたままにする
             // (1.0.140)。バーは下の端に重ねて出すので、空けないと打っている行が隠れる。いつも空けて
             // おけば、バーが出たり消えたりしても端末の表示は上下しない。
-            val reserveBar = composing.reservesCandidateBar && !floatingKeyboard
+            // 1.1.132 から日本語の面に限らず、予測変換が ON で内蔵キーボードを出している間は空ける
+            // (面を切り替えるたびに行数が変わり、描き直すアプリの履歴が崩れていた。reservesTerminalCandidateBar)。
+            val reserveBar = composing.reservesTerminalCandidateBar && !floatingKeyboard
             com.zerotoship.z2term.workspace.SessionPanes(
                 active,
                 Modifier.fillMaxSize().padding(bottom = if (reserveBar) CandidateBarHeight else 0.dp),

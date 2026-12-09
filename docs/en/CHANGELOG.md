@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.1.132 (versionCode 1170)** With predictive input on, the built-in keyboard now keeps the candidate bar's space reserved on the letter and symbol faces too. It used to be reserved only on Japanese faces, so every face switch changed the terminal's line count and apps that redraw the whole screen lost their scrollback.
+
 **1.1.131 (versionCode 1169)** The z2k engine can now also be built and run on its own on x86_64 (Intel and AMD) Linux (the app itself is still for arm64 phones). Behaviour on the phone is meant to stay the same. It has not been run on an x86_64 machine yet.
 
 **1.1.130 (versionCode 1168)** Pressing the "↑ N lines" label shown at the top right while scrolled back no longer jumps to the top of the history (added in 1.1.118); the label is display-only again. The jump sometimes stopped around 1000 lines and misbehaved in other ways. Drag the scrollbar thumb to the top instead.

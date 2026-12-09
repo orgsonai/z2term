@@ -1508,6 +1508,17 @@ class ComposingState(
      */
     val reservesCandidateBar: Boolean get() = prediction && japaneseFace
 
+    /** 内蔵キーボード (縦画面の下・横画面の横) を出しているか (1.1.132)。キーボードが入れる。 */
+    var keyboardShown by mutableStateOf(false)
+
+    /**
+     * 端末タブで候補バーの場所を空けておくか (1.1.132・利用者の報告)。予測変換が ON で内蔵キーボードを
+     * 出している間は、**面に関係なく**空ける。日本語の面だけで空けると ([reservesCandidateBar])、英字・記号の
+     * 面へ切り替えるたびに端末の行数が変わり、画面全体を描き直すアプリ (alt screen を使わず下に描く形の TUI)
+     * が出し直して、さかのぼれる履歴が崩れていた。英字の面では空いた帯に見える (利用者が選んだ形)。
+     */
+    val reservesTerminalCandidateBar: Boolean get() = prediction && keyboardShown
+
     /** [nextWords] が「何も打っていないときの候補」(定型文・よく使う語) を出しているか。 */
     private var showingIdle = false
 
