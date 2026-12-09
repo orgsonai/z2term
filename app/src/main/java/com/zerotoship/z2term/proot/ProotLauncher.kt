@@ -1651,7 +1651,7 @@ class ProotLauncher(private val context: Context) {
 
     /**
      * `/usr/local/bin/z2version` を配置する。端末から `z2version` でアプリ本体の版数を確認できる
-     * (proot/z2root どちらの実行エンジンでも同じ)。launch 毎に書き直すので、表示は常に「今まさに
+     * (proot/z2root どちらの実行エンジンでも同じ)。engine の行は動かした場で決める (1.2.0)。launch 毎に書き直すので、表示は常に「今まさに
      * 走っているアプリ」の版数＝APK とゲスト側の版数不一致を即座に切り分けられる。
      */
     private fun ensureVersionScript(rootfs: File, engine: String) {
@@ -1669,7 +1669,12 @@ class ProotLauncher(private val context: Context) {
                 fi
                 echo "z2term ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                 echo "package: ${BuildConfig.APPLICATION_ID}"
-                echo "engine : $engine"
+                # engine はこのシェルが実際に動いているもの (1.2.0)。この台本は OS ごとに 1 つで、タブを起こすたびに
+                # 書き直すので、書き込んだ値だと「最後に開いたタブ」のエンジンになっていた。z2k・z2root は exec の
+                # たびに自分 (libz2k.so・libz2root.so) を差し込むので、このシェルの maps で分かる。無ければ書いた値 (chroot)
+                if grep -q 'libz2k\.so' /proc/${'$'}${'$'}/maps 2>/dev/null; then echo "engine : z2k"
+                elif grep -q 'libz2root\.so' /proc/${'$'}${'$'}/maps 2>/dev/null; then echo "engine : z2root"
+                else echo "engine : $engine"; fi
                 echo "rootfs : gen ${DistroBundle.ROOTFS_VERSION}"
                 # 実行中の OS (ゲスト distro) と kernel。/etc/os-release はゲスト自身のファイルを
                 # サブシェルで読むだけ (PRETTY_NAME を取り出す)。uname はゲストから見えるカーネル。

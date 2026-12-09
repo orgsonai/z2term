@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-08 / 対象バージョン: 1.2.0 (versionCode 1173)
+最終更新: 2026-12-08 / 対象バージョン: 1.2.1 (versionCode 1174)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -1573,6 +1573,7 @@ ptrace 越しに数千 syscall になるうえ、常駐中は WakeLock/WifiLock 
 - **マクロ置き場 (`~/.z2term/macros`) はどの OS でも最初から PATH に入っている (0.8.314)**: 0.8.287 で `launch()` が渡す env の PATH **末尾**に足したが、それだけでは足りない経路があった — **ログインシェルは `/etc/profile` で PATH を丸ごと組み立て直す**ので、SSH ログイン (dropbear)・`su -`・GUI 内ターミナルでは足したはずの末尾が消え、`remind.sh help` が `command not found` になる (案内も docs も「名前で打てる」前提で書いてある)。`ensureMacroPathConfig` が rootfs 側にも同じ設定を置く: `/etc/profile.d/z2term-path.sh` (ログインシェル。Alpine/Debian/Arch/Kali いずれも `/etc/profile` が `profile.d` 配下の `.sh` を読む) と `/etc/bash.bashrc` / `/etc/zsh/zshrc` (profile を読まない非ログインの対話シェル)。⚠ **末尾に足す** (同名のコマンドがあったとき OS 側を覆わないため)、⚠ **既に入っていれば足さない** (`case` で判定＝何度読まれても PATH が伸びない)。置き場そのもの (`shared_home/.z2term/macros`) も作る。
 - **利用者が入れたコマンドの置き場 (`~/.local/bin`) もどの OS でも最初から PATH に入っている (0.9.19)**: 各種 CLI の公式インストーラは `~/.local/bin` へ入れて `~/.profile` に PATH を書くが、端末タブは非ログインシェルなので `~/.profile` は読まれず、**入れた直後から `command not found`** になっていた (実機で指摘)。`launch()`/`launchChroot()` の env の PATH **先頭**に `/root/.local/bin` を足し、`ensureUserBinPathConfig` が rootfs 側にも同じ設定を置く (`/etc/profile.d/z2term-userbin.sh` と `/etc/bash.bashrc` / `/etc/zsh/zshrc`)。⚠ **先頭に足す** (自分で入れた版を OS 側より優先する。インストーラが書く並びと同じ)。⚠ マクロ置き場とは**別の目印・別のファイル**にする — `appendOnceWithMarker` は一度書いたら触らないので、同じ目印に足しても既存の rootfs には届かない。`~/.local` は OS ごとに隔離されているので、中身は OS ごとに別。
 - **`z2version` コマンド (0.8.70)**: 端末から `z2version` でアプリ本体の版数 (`versionName`/`versionCode`/flavor/package/実行エンジン/rootfs 世代) を確認できる。launch 毎に書き直すので「今走っているアプリ」の版数が出る＝APK とゲストの版数不一致を即切り分け。`z2version --short` は版数 1 行のみ。proot/z2root/chroot の全起動経路に配置。
+  - **engine の行は動かした場で決める (1.2.1)**: 台本は OS ごとに 1 つで、タブを起こすたびに書き直すので、書き込んだエンジンは「最後に開いたタブ」のものだった (z2root のタブで z2k と出る)。z2k・z2root は exec のたびに自分 (`libz2k.so`・`libz2root.so`) を差し込むので、台本は自分のシェルの `/proc/$$/maps` を見て決め、どちらも無ければ書き込んだ値 (chroot) を出す。
 - **`z2adb` コマンド (0.8.88・セルフ adb)**: PC を繋がず、端末が**自分自身**の adb デーモン (Android のワイヤレスデバッグ) に `localhost` で繋ぐヘルパー (root も USB も不要)。前提は Android 11+ の開発者オプション → ワイヤレスデバッグ ON。実装は [`Z2AdbScript.kt`](../../app/src/main/java/com/zerotoship/z2term/proot/Z2AdbScript.kt)。proot/z2root/chroot の全起動経路に配置。
 
   | サブコマンド | 動作 |
