@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-08 / Target version: 1.2.6 (versionCode 1179)
+Last updated: 2026-12-10 / Target version: 1.2.7 (versionCode 1180)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -415,6 +415,7 @@ not started yet and spawns a run loop for it.
 | `<id>.log` | supervisor | that server's stdout and stderr |
 | `<id>.exits` | supervisor | exit history (`<epoch> <rc>`, last 20 lines) |
 | `<id>.jobstamp` | supervisor | marker for when `.job` was last read (0.8.377). Empty file: **only its mtime matters** |
+| `<id>.pid` | supervisor | `<pid> <start time> <boot_id>` of the running server (1.2.7). The next supervisor reads it to stop a left-behind server. **Not** in the app-side cleanup lists (`STALE_SUFFIXES` / `ORPHAN_SUFFIXES`) |
 
 - **Adding, editing and deleting all apply without stopping the supervisor** (`ServerDaemonManager.syncEntries`).
   An addition is picked up within `POLL` seconds, a changed `<id>.job` restarts just that server, and removing
@@ -427,6 +428,17 @@ not started yet and spawns a run loop for it.
   `.claimed` (the marker saying a run loop was spawned) in particular would mean that id never gets a
   run loop again — a server that **silently never starts**. `.log` and `.exits` are kept, since they
   exist to explain a crash after the fact.
+- **⭐ Do not leave servers behind when stopping (1.2.7, user report)**: stopping only closes the terminal and sends SIGHUP,
+  so the children go down with it only if they exit on SIGHUP or the engine's ptrace kill-on-exit (`PTRACE_O_EXITKILL`) applies.
+  Under chroot, **dockerd — which uses SIGHUP to reload its config —** survived a supervisor restart (re-parented to init), and every
+  new dockerd exited at once with `process with PID … is still running` (`/var/run/docker.pid`), restarting about every 8 seconds
+  forever (`restarts` went past 70). Being outside supervision, the left-behind one did not stop on "Stop" either. Two fixes:
+  - The run loop traps `HUP TERM`, sends TERM to the server it runs, then exits (⚠ during the built-in `sleep` the trap waits until
+    the sleep ends, so up to `POLL` seconds late).
+  - Each start writes `<id>.pid`: pid, start time (field 22 of `/proc/<pid>/stat`, read with the built-in `read`) and `boot_id`.
+    On startup the supervisor sends TERM to any that is **still alive with the same boot and start time**, waits up to 30 s,
+    KILLs what remains, and only then starts the new servers. Comparing start time and `boot_id` keeps it from stopping an
+    unrelated process that reused the pid. ⚠ A command that does not `exec` and leaves a child: only the `sh` stops (as before).
 
 **Watch interval (`POLL` = 5s, 0.8.268)**
 
@@ -478,7 +490,7 @@ Measured (old and new run side by side for 60s on the same device): **44 ticks �
 - The WakeLock is the same `RenewingWakeLock` as in `TerminalService` (a 1-hour timeout renewed every 30 minutes, 1.0.180). Through 1.0.179 it lapsed after 8 hours and was never taken again
 - **`BootReceiver` (`RECEIVE_BOOT_COMPLETED`) auto-starts the daemon right after boot without opening the app** (only when "auto-start on boot" is on and at least one server is enabled)
 - App updates (1.0.204): `BootReceiver` also receives `MY_PACKAGE_REPLACED` and, when `ServerDaemonService.wasRunning` is true, calls `ServerDaemonService.start` (independent of "auto-start on boot"; alarms and `boot` rules are not touched). The mark is `running_when_stopped` in the `server_daemon` SharedPreferences: true once `ACTION_START` has something running, false on `ACTION_STOP` (stopped by the user or `z2-server`). An update kills the process without `ACTION_STOP`, so true remains. `MY_PACKAGE_REPLACED` is one of the exemptions that may start a foreground service from the background
-- Stopping — via the "Stop servers" notification action or the settings — **kills the supervisor engine = stops all servers at once** (children are reaped together)
+- Stopping — via the "Stop servers" notification action or the settings — **kills the supervisor engine = stops all servers at once** (children are reaped together; a server that survives SIGHUP gets TERM from its run loop, 1.2.7 — see "Do not leave servers behind" above)
 - Ports below 1024 cannot be bound by a non-root engine
 
 **Low-power mode (`serversLowPower`, 0.8.148 / 0.8.269 / 0.8.309)**: when on, no WakeLock/WifiLock is held and Doze is allowed (battery over reachability; incoming connections may be delayed/dropped while the screen is off; applies on next start). **Since 0.8.269 the same flag also covers `TerminalService` (the 🔒 keep-alive)** — while resident servers run, two services each hold their own copy of the same WakeLock, so honouring it in only one place left the setting ineffective.

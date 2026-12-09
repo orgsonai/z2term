@@ -1,6 +1,6 @@
 # Display placement and Android input/output
 
-1.2.6 (versionCode 1179). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
+1.2.7 (versionCode 1180). The app supplies session presentation, input routing, document selection and selected-text exchange. Users keep transformations and other task-specific behavior in commands/macros. No new Android library or third-party code is bundled.
 
 ## Split sessions (tab groups)
 

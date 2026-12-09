@@ -115,8 +115,9 @@ class ServerSupervisorScriptTest {
     fun pollsThroughASingleInterval() {
         assertTrue("POLL が定義されていない", script.contains("POLL=${ServerSupervisorScript.POLL_SECONDS}"))
         val hardcoded = script.lines().map { it.trim() }.filter { it.startsWith("sleep ") && it != "sleep \"\$POLL\"" }
-        // 再起動前の待ち (sleep 3) だけは間隔と無関係なので許す。
-        assertEquals("見張りの sleep が POLL を経由していない: $hardcoded", listOf("sleep 3"), hardcoded)
+        // 起動時に前回の置き去りが止まるのを待つ (sleep 1・1.2.7) と、再起動前の待ち (sleep 3) は
+        // 見張りの周期ではないので許す。
+        assertEquals("見張りの sleep が POLL を経由していない: $hardcoded", listOf("sleep 1", "sleep 3"), hardcoded)
     }
 
     /**
@@ -139,6 +140,26 @@ class ServerSupervisorScriptTest {
             "停止中の status 書き込みに変化ガードが無い",
             script.contains("[ \"\$laststop\" != \"\$restarts:\$cmd\" ]")
         )
+    }
+
+    /**
+     * 止めたときにサーバーを置き去りにしないこと (1.2.7)。SIGHUP で終わらないサーバー (dockerd) が
+     * supervisor の再起動をまたいで残り、新しいものが起動に失敗して再起動を繰り返していた。
+     */
+    @Test
+    fun doesNotLeaveServersBehind() {
+        assertTrue("run ループが SIGHUP/TERM でサーバーに TERM を送っていない",
+            script.contains("trap '[ -n \"\$spid\" ] && kill \"\$spid\" 2>/dev/null; exit 0' HUP TERM"))
+        assertTrue("起動したサーバーの pid を残していない",
+            script.contains("printf '%s %s %s\\n' \"\$spid\" \"\$pstart\" \"\$BOOT\" > \"\$pidf\""))
+        assertTrue("前回の置き去りを探していない", script.contains("for pidf in \"\$STATUS_DIR\"/*.pid; do"))
+        assertTrue("pid の使い回しを開始時刻で見分けていない", script.contains("[ \"\$pstart\" = \"\$ostart\" ] || continue"))
+        assertTrue("別の起動の pid を除いていない", script.contains("[ \"\$oboot\" = \"\$BOOT\" ]"))
+        // 置き去りを止めてからでないと新しいものがぶつかるので、監視ループより前で片付けること。
+        assertTrue("置き去りの片付けが監視ループより後にある",
+            script.indexOf("for pidf in \"\$STATUS_DIR\"/*.pid; do") < script.indexOf("run_server \"\$name\" &"))
+        // 起動時の掃除で .pid を消してしまうと、置き去りを見つけられなくなる。
+        assertFalse("起動時の掃除が .pid を消している", script.contains("\"\$STATUS_DIR\"/*.claimed \"\$STATUS_DIR\"/*.pid"))
     }
 
     /** シェバンで始まり、末尾は改行で終わること。 */

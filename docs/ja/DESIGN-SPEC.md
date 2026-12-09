@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-08 / 対象バージョン: 1.2.6 (versionCode 1179)
+最終更新: 2026-12-10 / 対象バージョン: 1.2.7 (versionCode 1180)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -413,6 +413,7 @@ run ループを起こす。
 | `<id>.log` | supervisor | そのサーバーの標準出力・標準エラー |
 | `<id>.exits` | supervisor | 終了の履歴（`<epoch> <rc>` を直近 20 行） |
 | `<id>.jobstamp` | supervisor | `.job` を最後に読んだ印（0.8.377）。中身は空で、**mtime だけ**に意味がある |
+| `<id>.pid` | supervisor | 動かしているサーバーの `<pid> <開始時刻> <boot_id>`（1.2.7）。次の supervisor が置き去りを止めるのに読む。アプリ側の掃除（`STALE_SUFFIXES` / `ORPHAN_SUFFIXES`）には**入れない** |
 
 - **追加・編集・削除のどれも supervisor 全体を止めずに反映される**（`ServerDaemonManager.syncEntries`）。
   追加は `POLL` 秒以内に拾われ、`<id>.job` の中身が変わればそのサーバーだけ再起動し、`<id>.job` を消せば
@@ -424,6 +425,17 @@ run ループを起こす。
 - 起動時は `.status` / `.want` / `.claimed` / `.job` を掃除してから書き直す。とくに `.claimed`（run ループを
   起こした印）が残っていると、その id の run ループが二度と起こされず**黙って起動しない**状態になる。
   `.log` と `.exits` は残す（落ちた理由を後から見るためのもの）。
+- **⭐ 止めたときにサーバーを置き去りにしない（1.2.7・利用者の報告）**: 停止は端末を閉じて SIGHUP を送るだけなので、
+  配下が一緒に終わるのは SIGHUP で終わるサーバーか、ptrace の道連れ（`PTRACE_O_EXITKILL`）が効くエンジンのときに限る。
+  chroot では **SIGHUP を設定の読み直しに使う dockerd** が supervisor の再起動をまたいで生き残り（親は init）、新しい
+  dockerd が `process with PID … is still running`（`/var/run/docker.pid`）で即座に落ちて、約 8 秒ごとの再起動を
+  延々と繰り返していた（`restarts` が 70 を超えた）。置き去りは管理から外れているので「停止」でも止まらなかった。対策は 2 つ:
+  - run ループは `trap … HUP TERM` で、動かしているサーバーに TERM を送ってから抜ける（⚠ 組み込みの `sleep` の最中は
+    trap がその終わりまで待たされるので、最大 `POLL` 秒遅れる）。
+  - サーバーを起こすたびに `<id>.pid` へ pid・開始時刻（`/proc/<pid>/stat` の 22 番目。組み込みの `read` で読む）・
+    `boot_id` を残す。supervisor は起動時、**同じ起動・同じ開始時刻のまま生きている**ものに TERM を送り、最長 30 秒
+    待って残れば KILL してから新しいサーバーを起こす。開始時刻と `boot_id` まで比べるのは、pid を使い回した無関係の
+    プロセスを止めないため。⚠ `exec` せずに子を残す形のコマンドは、止まるのが `sh` だけで子は残る（従来どおり）。
 
 **見張りの間隔（`POLL`＝5 秒、0.8.268）**
 
@@ -475,7 +487,7 @@ supervisor は**エンジン（proot/z2root）の中**で動く。エンジン�
 - WakeLock は `TerminalService` と同じ `RenewingWakeLock`（1 時間の期限を 30 分ごとに取り直す、1.0.180）。1.0.179 までは 8 時間で切れたまま取り直さなかった
 - `BootReceiver`（`RECEIVE_BOOT_COMPLETED`）で端末起動直後にアプリを開かず自動常駐（設定「起動時に自動で常駐」ON かつ enabled サーバーがある時のみ）
 - アプリの入れ替え（1.0.204）: `BootReceiver` は `MY_PACKAGE_REPLACED` も受け、`ServerDaemonService.wasRunning` が true なら `ServerDaemonService.start` で起こし直す（「起動時に自動で常駐」とは独立。予約の貼り直しや `boot` の規則は走らせない）。印は SharedPreferences `server_daemon` の `running_when_stopped`: `ACTION_START` で起動できたら true、`ACTION_STOP`（利用者・`z2-server` の停止）で false。入れ替えはプロセスごと終わるので `ACTION_STOP` を通らず true が残る。`MY_PACKAGE_REPLACED` はバックグラウンドからの FGS 起動が許される例外
-- 停止は通知「サーバー停止」または設定から、**supervisor エンジンを kill = 全サーバー一括停止**（子プロセスがまとめて終了）
+- 停止は通知「サーバー停止」または設定から、**supervisor エンジンを kill = 全サーバー一括停止**（子プロセスがまとめて終了。SIGHUP で終わらないサーバーには run ループが TERM を送る。1.2.7、上の「置き去りにしない」）
 - 1024 未満ポートは非 root エンジンで bind 不可
 
 **省電力モード（`serversLowPower`、0.8.148 / 0.8.269 / 0.8.309）**: ON のとき WakeLock/WifiLock を握らず Doze を許す（電池優先。画面消灯中の着信は遅延・取りこぼしうる。次回起動から反映）。**0.8.269 から `TerminalService`（🔒 常駐）にも同じフラグが効く** — 常駐サーバー稼働中は 2 つのサービスが同じ WakeLock を 1 本ずつ持つため、片方だけ従っても設定が効き切らなかった。

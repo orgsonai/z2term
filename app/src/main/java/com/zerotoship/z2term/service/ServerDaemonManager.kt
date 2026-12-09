@@ -292,10 +292,14 @@ object ServerDaemonManager {
         return File(context.filesDir, "distros/$distroId/${ServerSupervisorScript.STATUS_REL}")
     }
 
-    /** supervisor 起動時に消す残骸 (実行状態を表すもの)。ログと終了履歴は残す。 */
+    /**
+     * supervisor 起動時に消す残骸 (実行状態を表すもの)。ログと終了履歴は残す。
+     * ⚠ `.pid` はここに入れない — 新しい supervisor が前回の置き去りを止めるのに読むため
+     * (読んだら supervisor 自身が消す。[ServerSupervisorScript] 参照)。
+     */
     private val STALE_SUFFIXES = listOf(".status", ".want", ".claimed", ".job", ".jobstamp")
 
-    /** サーバーが一覧から消えたときに片付ける対象。 */
+    /** サーバーが一覧から消えたときに片付ける対象。`.pid` は上と同じ理由で supervisor に任せる。 */
     private val ORPHAN_SUFFIXES =
         listOf(".job", ".want", ".status", ".claimed", ".log", ".exits", ".jobstamp")
 

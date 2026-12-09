@@ -19,6 +19,7 @@ package com.zerotoship.z2term.proot
  * | `<id>.status` | supervisor | `state=` / `pid=` / `restarts=` / `last_exit=` / `cmd=` |
  * | `<id>.log`    | supervisor | そのサーバーの標準出力・標準エラー |
  * | `<id>.exits`  | supervisor | 終了の履歴 (`<epoch> <rc>` を直近 [EXIT_KEEP] 行) |
+ * | `<id>.pid`    | supervisor | 動かしているサーバーの `<pid> <開始時刻> <boot_id>`。次の supervisor が置き去りを止めるのに使う (1.2.7) |
  *
  * supervisor は監視ループで `*.job` を拾い、まだ動かしていないものがあれば run ループを起こす。
  * これにより **サーバーを追加・変更・削除しても supervisor 全体を再起動しなくてよい** (無停止リロード)。
@@ -60,6 +61,21 @@ package com.zerotoship.z2term.proot
  *  - `<id>.job` を**毎周期読まない**。`test -nt` (組み込み) で mtime を見て、動いたときだけ
  *    読み直す。⚠ mtime が完全に並んだ場合の取りこぼしに備えて、[RECHECK_CYCLES] 周期に
  *    1 回は無条件で読み直す (最悪でも `POLL_SECONDS × RECHECK_CYCLES` 秒で必ず追いつく)。
+ *
+ * ## 止めたときにサーバーを置き去りにしない (1.2.7)
+ *
+ * [com.zerotoship.z2term.service.ServerDaemonManager.stop] は端末を閉じて SIGHUP を送るだけで、
+ * 配下が一緒に終わるのは SIGHUP で終わるサーバーか、ptrace の道連れが効くエンジンのときに限る。
+ * chroot では **SIGHUP を設定の読み直しに使う dockerd** が生き残り、supervisor を起動し直すたびに
+ * 新しい dockerd が「前の dockerd がまだ動いている」で即座に落ち、数秒ごとの再起動を延々と
+ * 繰り返していた (1.2.6 まで)。そこで:
+ *
+ *  - run ループは SIGHUP/TERM を受けたら、動かしているサーバーに TERM を送ってから抜ける
+ *  - サーバーを起こすたびに `<id>.pid` へ pid・開始時刻・boot_id を残し、次の supervisor は
+ *    **それがまだ同じ開始時刻のまま生きていれば**止め (最長 30 秒待って KILL)、それから新しいものを起こす
+ *
+ * 開始時刻と boot_id まで比べるのは、pid が使い回された無関係のプロセスを止めないため。
+ * ⚠ `sh -c` のコマンドが `exec` せずに子を残す形だと、止まるのは `sh` だけで子は残る (従来どおり)。
  */
 object ServerSupervisorScript {
 
@@ -138,6 +154,62 @@ object ServerSupervisorScript {
         export Z2_SUPERVISED
 
         mkdir -p "${'$'}STATUS_DIR" 2>/dev/null || true
+
+        # この起動の印 (再起動すると変わる)。<id>.pid が前の起動のものかを見分けるのに使う。
+        BOOT=''
+        read -r BOOT 2>/dev/null < /proc/sys/kernel/random/boot_id
+
+        # /proc/<pid>/stat を組み込みの read で読み、開始時刻 (起動からの tick) を pstart に入れる。
+        # 居ない・回収待ち (Z) のときは空。pid の使い回しを見分けるために開始時刻まで比べる。
+        # ⚠ comm は空白や ')' を含み得るので、最後の ') ' より後ろだけを数える (先頭が state)。
+        proc_start() {
+          pstart=''
+          pline=''
+          read -r pline 2>/dev/null < "/proc/${'$'}1/stat" || return 0
+          set -- ${'$'}{pline##*) }
+          [ "${'$'}#" -ge 20 ] || return 0
+          [ "${'$'}1" = "Z" ] && return 0
+          pstart=${'$'}{20}
+        }
+
+        # ⭐ 前の supervisor が残していったサーバーを止める (1.2.7)。
+        # supervisor を止めるときは端末を閉じて SIGHUP を送るだけなので、SIGHUP で終わらない
+        # サーバー (設定の読み直しに使う dockerd など) は supervisor が消えたあとも動き続ける。
+        # そのまま新しいものを起こすと pid ファイルやポートがぶつかって起動に失敗し、
+        # 数秒ごとの再起動を延々と繰り返す。run ループが <id>.pid に書いた pid が
+        # **同じ起動・同じ開始時刻のまま生きていれば**それは前回のサーバーなので、
+        # TERM で止めて終わるまで待ち (STOP_WAIT 秒)、まだ居れば KILL する。
+        # 新しいサーバーはこのあとで起こすので、ぶつからない。
+        STOP_WAIT=30
+        z2old=''
+        for pidf in "${'$'}STATUS_DIR"/*.pid; do
+          [ -f "${'$'}pidf" ] || continue
+          opid=''; ostart=''; oboot=''
+          read -r opid ostart oboot 2>/dev/null < "${'$'}pidf"
+          rm -f "${'$'}pidf"
+          [ -n "${'$'}opid" ] && [ -n "${'$'}ostart" ] && [ "${'$'}oboot" = "${'$'}BOOT" ] || continue
+          proc_start "${'$'}opid"
+          [ "${'$'}pstart" = "${'$'}ostart" ] || continue
+          kill "${'$'}opid" 2>/dev/null
+          z2old="${'$'}z2old ${'$'}opid:${'$'}ostart"
+        done
+        z2n=0
+        while [ -n "${'$'}z2old" ] && [ "${'$'}z2n" -lt "${'$'}STOP_WAIT" ]; do
+          z2left=''
+          for z2p in ${'$'}z2old; do
+            proc_start "${'$'}{z2p%%:*}"
+            [ "${'$'}pstart" = "${'$'}{z2p#*:}" ] && z2left="${'$'}z2left ${'$'}z2p"
+          done
+          z2old="${'$'}z2left"
+          [ -n "${'$'}z2old" ] || break
+          sleep 1
+          z2n=${'$'}(( z2n + 1 ))
+        done
+        for z2p in ${'$'}z2old; do
+          proc_start "${'$'}{z2p%%:*}"
+          [ "${'$'}pstart" = "${'$'}{z2p#*:}" ] && kill -9 "${'$'}{z2p%%:*}" 2>/dev/null
+        done
+
         # 前回の残骸を掃除する。.claimed が残っていると、その id の run ループが二度と
         # 起こされない (= サーバーが黙って起動しない) ので必ず消す。
         rm -f "${'$'}STATUS_DIR"/*.status "${'$'}STATUS_DIR"/*.claimed "${'$'}STATUS_DIR"/*.jobstamp 2>/dev/null || true
@@ -181,6 +253,13 @@ object ServerSupervisorScript {
           exitf="${'$'}STATUS_DIR/${'$'}name.exits"
           statf="${'$'}STATUS_DIR/${'$'}name.status"
           stampf="${'$'}STATUS_DIR/${'$'}name.jobstamp"
+          pidf="${'$'}STATUS_DIR/${'$'}name.pid"
+          spid=''
+          # supervisor が止められる (端末が閉じて SIGHUP が来る) ときは、動かしているサーバーにも
+          # TERM を送ってから抜ける。SIGHUP で終わらないサーバーを置き去りにしないため (1.2.7)。
+          # <id>.pid は消さずに残す — 次の supervisor が、止まりきるまで待ってから起こせるように。
+          # ⚠ 組み込みの sleep の最中は trap が sleep の終わり (最大 POLL 秒) まで待たされる。
+          trap '[ -n "${'$'}spid" ] && kill "${'$'}spid" 2>/dev/null; exit 0' HUP TERM
           restarts=0
           laststop=''
           # read_job() が使う状態 (run_server はサーバーごとに部分シェルで動くので、
@@ -209,6 +288,9 @@ object ServerSupervisorScript {
             printf 'state=starting\nrestarts=%s\ncmd=%s\n' "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
             sh -c "${'$'}cmd" >> "${'$'}logf" 2>&1 &
             spid=${'$'}!
+            # 次の supervisor が置き去りを見つけられるよう、pid・開始時刻・起動の印を残す。
+            proc_start "${'$'}spid"
+            printf '%s %s %s\n' "${'$'}spid" "${'$'}pstart" "${'$'}BOOT" > "${'$'}pidf"
             printf 'state=running\npid=%s\nrestarts=%s\ncmd=%s\n' "${'$'}spid" "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
             # 動いている間、停止指示 / 削除 / コマンド変更を POLL 秒ごとに見る。
             # kill -0 と read と test は組み込みなので、ここで起こすプロセスは sleep と
@@ -232,6 +314,8 @@ object ServerSupervisorScript {
             # 「そんな子は居ない」で無関係な終了コードを拾ってしまう)。
             wait "${'$'}spid" 2>/dev/null
             rc=${'$'}?
+            spid=''
+            rm -f "${'$'}pidf"
             stamp=`date +%s 2>/dev/null || echo 0`
             printf '%s %s\n' "${'$'}stamp" "${'$'}rc" >> "${'$'}exitf"
             tail -n "${'$'}EXIT_KEEP" "${'$'}exitf" > "${'$'}exitf.tmp" 2>/dev/null && mv "${'$'}exitf.tmp" "${'$'}exitf"
