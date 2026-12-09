@@ -65,8 +65,9 @@ package com.zerotoship.z2term.proot
  * ## 止めたときにサーバーを置き去りにしない (1.2.7)
  *
  * [com.zerotoship.z2term.service.ServerDaemonManager.stop] は端末を閉じて SIGHUP を送るだけで、
- * 配下が一緒に終わるのは SIGHUP で終わるサーバーか、ptrace の道連れが効くエンジンのときに限る。
- * chroot では **SIGHUP を設定の読み直しに使う dockerd** が生き残り、supervisor を起動し直すたびに
+ * 配下が一緒に終わるのは SIGHUP で終わるサーバーか、道連れ (z2root・proot の `--kill-on-exit`) が
+ * 効くエンジンのときに限る。**z2k (1.2.0 からの既定) は `--kill-on-exit` を受け取って無視する** ので
+ * (chroot も道連れは無い)、**SIGHUP を設定の読み直しに使う dockerd** が生き残り、supervisor を起動し直すたびに
  * 新しい dockerd が「前の dockerd がまだ動いている」で即座に落ち、数秒ごとの再起動を延々と
  * 繰り返していた (1.2.6 まで)。そこで:
  *

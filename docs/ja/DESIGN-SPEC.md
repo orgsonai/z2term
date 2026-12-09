@@ -426,8 +426,9 @@ run ループを起こす。
   起こした印）が残っていると、その id の run ループが二度と起こされず**黙って起動しない**状態になる。
   `.log` と `.exits` は残す（落ちた理由を後から見るためのもの）。
 - **⭐ 止めたときにサーバーを置き去りにしない（1.2.7・利用者の報告）**: 停止は端末を閉じて SIGHUP を送るだけなので、
-  配下が一緒に終わるのは SIGHUP で終わるサーバーか、ptrace の道連れ（`PTRACE_O_EXITKILL`）が効くエンジンのときに限る。
-  chroot では **SIGHUP を設定の読み直しに使う dockerd** が supervisor の再起動をまたいで生き残り（親は init）、新しい
+  配下が一緒に終わるのは SIGHUP で終わるサーバーか、ptrace の道連れ（z2root・proot の `--kill-on-exit` ＝ `PTRACE_O_EXITKILL`）が
+  効くエンジンのときに限る。**z2k（1.2.0 からの既定）は `--kill-on-exit` を受け取って無視する**ので（chroot も道連れは無い）、
+  **SIGHUP を設定の読み直しに使う dockerd** が supervisor の再起動をまたいで生き残り（親は init）、新しい
   dockerd が `process with PID … is still running`（`/var/run/docker.pid`）で即座に落ちて、約 8 秒ごとの再起動を
   延々と繰り返していた（`restarts` が 70 を超えた）。置き去りは管理から外れているので「停止」でも止まらなかった。対策は 2 つ:
   - run ループは `trap … HUP TERM` で、動かしているサーバーに TERM を送ってから抜ける（⚠ 組み込みの `sleep` の最中は

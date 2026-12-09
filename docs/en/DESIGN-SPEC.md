@@ -429,8 +429,9 @@ not started yet and spawns a run loop for it.
   run loop again — a server that **silently never starts**. `.log` and `.exits` are kept, since they
   exist to explain a crash after the fact.
 - **⭐ Do not leave servers behind when stopping (1.2.7, user report)**: stopping only closes the terminal and sends SIGHUP,
-  so the children go down with it only if they exit on SIGHUP or the engine's ptrace kill-on-exit (`PTRACE_O_EXITKILL`) applies.
-  Under chroot, **dockerd — which uses SIGHUP to reload its config —** survived a supervisor restart (re-parented to init), and every
+  so the children go down with it only if they exit on SIGHUP or the engine's ptrace kill-on-exit (z2root/proot `--kill-on-exit`,
+  i.e. `PTRACE_O_EXITKILL`) applies. **z2k (the default since 1.2.0) accepts `--kill-on-exit` and ignores it** (chroot has no such
+  kill either), so **dockerd — which uses SIGHUP to reload its config —** survived a supervisor restart (re-parented to init), and every
   new dockerd exited at once with `process with PID … is still running` (`/var/run/docker.pid`), restarting about every 8 seconds
   forever (`restarts` went past 70). Being outside supervision, the left-behind one did not stop on "Stop" either. Two fixes:
   - The run loop traps `HUP TERM`, sends TERM to the server it runs, then exits (⚠ during the built-in `sleep` the trap waits until
