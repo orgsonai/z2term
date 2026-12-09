@@ -20,7 +20,9 @@ case "$("$CC" -dumpmachine)" in
         ARCH_FLAGS="-fpie -fcf-protection=none" ;;
     *) echo "z2k は aarch64 と x86_64 だけ ($("$CC" -dumpmachine))" >&2; exit 1 ;;
 esac
-"$CC" -O2 -Wall -Wextra $ARCH_FLAGS -ffreestanding -fno-stack-protector -fno-builtin -fno-pie -no-pie \
+# $ARCH_FLAGS は -fno-pie より後ろに置く (x86_64 の -fpie が前にあると -fno-pie に打ち消され、リンクで
+# 「relocation truncated to fit」になる)
+"$CC" -O2 -Wall -Wextra -ffreestanding -fno-stack-protector -fno-builtin -fno-pie -no-pie $ARCH_FLAGS \
     -nostdlib -static -Wl,-Ttext-segment=0x5a00000000 -Wl,--build-id=none -Wl,-z,max-page-size=16384 \
     -o "$OUT/z2k" "$HERE/z2k.c"
 echo "できました: $OUT/z2k"

@@ -112,7 +112,7 @@ bash engine/proto/test.sh           # 確認。結果は /tmp/z2bench/results/z2
 
 - **aarch64 と x86_64 で作れる**（1.1.131）。CPU は `cc -dumpmachine` で決まる（x86_64 の PC なら、その PC の gcc で
   `bash engine/proto/build.sh`）。CPU ごとの違いは `probe/z2arch.h` に集め、x86_64 では処理役の入口でレジスタを aarch64 の並びに
-  詰め替え、x86_64 にだけある古い形（open・stat・rename・fork など）を *at・clone の形に読み替える。⚠ x86_64 の実機ではまだ動かしていない。
+  詰め替え、x86_64 にだけある古い形（open・stat・rename・fork など）を *at・clone の形に読み替える。x86_64 の PC (Arch・gcc) で `test.sh` が 16 項目すべて通った (2026-12-10。rootfs の読み替えはイメージが無く未実施)。
   アプリ（`scripts/build-z2k.sh`）は arm64-v8a だけのまま
 - 対象が execve すると、処理役が本物の execve で z2k 自身を起動し直す。フィルタは exec を越えて残り、
   起動し直した z2k は捕まる syscall を呼ぶ前に処理役を入れ直す
