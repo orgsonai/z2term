@@ -98,7 +98,7 @@ static struct {
     unsigned long ino, tp;
 } g_nsov[NS_THR_MAX];  // fd: 表 (最初の名前空間なら /dev/null)
 static int g_nsov_n, g_nsthr_lock, g_nsov_pid;  // g_nsov_pid: 組を作ったプロセス (fork の子では違う)
-static inline unsigned long vnet_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
+static inline unsigned long vnet_tp(void) { return z2arch_tp(); }  // aarch64: tpidr_el0・x86_64: fs のベース (z2arch.h)
 static int vm_shared_with_parent(void);
 static int vnet_fork_fix(int pid, int tid);
 static void netns_slot_free(int i);
@@ -178,7 +178,7 @@ static void vn_retire(struct net_ns *t) {
     if (t) z2_raw_svc(SYS_mmap, (long)t, VN_MAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
 }
 static int netns_map(long fd) {
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct net_ns)) return -1;
     long a = z2_raw_svc(SYS_mmap, 0, VN_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (a < 0 && a > -4096) return -1;
@@ -281,7 +281,7 @@ static long netns_new(void) {
         if (e < 0) { z2_raw_svc(SYS_munmap, a, VN_MAP, 0, 0, 0, 0); return e; }
     }
     vn_retire(g_net);
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     g_net_ino = z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 ? st[1] : 0;
     g_net = n;
     memcpy(g_net_path, path, strlen(path) + 1);
@@ -322,7 +322,7 @@ static void netns_thread_note(void) {
     ns_lock(&g_nsthr_lock);
     for (int i = 0; i < NS_THR_MAX; i++) {  // 居なくなったスレッドの組 (tkill(番号, 0) が ESRCH)
         int t = __atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE);
-        if (t > 0 && z2_raw_svc(130 /* tkill */, t, 0, 0, 0, 0, 0) == -ESRCH) netns_slot_free(i);
+        if (t > 0 && z2_raw_svc(SYS_tkill, t, 0, 0, 0, 0, 0) == -ESRCH) netns_slot_free(i);
     }
     int fi = -1;
     for (int i = 0; i < NS_THR_MAX && fi < 0; i++) if (!g_nsov[i].tid) fi = i;
@@ -463,7 +463,7 @@ static int netns_carry_out(void) {
         return z2_raw_svc(SYS_dup3, g_nsov[ov].fd, NS_NET_FD_P, 0, 0, 0, 0) >= 0;
     }
     if (!g_net) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, NS_NET_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_net_ino) return carry_keep(NS_NET_FD);
     if (g_net_path[0]) {  // 閉じられていた: 覚えたパスから開き直す (mount・IPC と同じ)。同じ名前空間のままか inode で確かめる
         long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)g_net_path, O_RDWR, 0, 0, 0);
@@ -555,7 +555,7 @@ static struct net_ns *vn_host(int create) {
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)base, O_RDWR | O_CLOEXEC | (create ? O_CREAT : 0), 0600, 0, 0);
     if (fd < 0) return 0;
     z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */, 0, 0, 0, 0);  // 作るのは 1 人だけ
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     long a = -1;
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
         ((unsigned long)((long *)st)[6] >= sizeof(struct net_ns) || (create && z2_raw_svc(SYS_ftruncate, fd, VN_MAP, 0, 0, 0, 0) == 0)))
@@ -1366,7 +1366,7 @@ static int vnet_sysctl(char *h, int is_open, long flags, long *ret) {
         long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, flags, 0, 0, 0);
         const char *dv = fd == -EACCES ? vnet_sysctl_dflt(h + 14) : 0;
         if (dv) {
-            fd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-sysctl", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+            fd = z2_raw_svc(SYS_memfd_create, (long)"z2k-sysctl", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
             if (fd >= 0) { z2_raw_svc(SYS_write, fd, (long)dv, (long)strlen(dv), 0, 0, 0); z2_raw_svc(SYS_lseek, fd, 0, 0, 0, 0, 0); }
         }
         *ret = fd;
@@ -1818,7 +1818,7 @@ static int g_vhost_vs;  // このプロセスは host の表のソケットを�
 static int g_vhost_tcpf;  // 上の listen・accept のフィルタを入れた (fork で写る。exec の後は入れ直す: フィルタは残るが受けても害は無い)
 static int vnet_host_tcp_filter(void) {
     if (g_vhost_tcpf) return 0;
-    static const int nrs[] = { 201 /* listen */, 202 /* accept */, 242 /* accept4 */ };
+    static const int nrs[] = { SYS_listen, SYS_accept, SYS_accept4 };
     int e = z2trap_install_filter_tsync(nrs, 3, Z2K_TAG);
     if (e == 0) g_vhost_tcpf = 1;
     return e;
@@ -1906,7 +1906,7 @@ static int vnet_host_vs(long nr, unsigned long long *r) {
     if (g_net || !g_vhost_vs) return 0;
     switch (nr) {
     case SYS_bind: case SYS_connect: case SYS_getsockname: case SYS_getpeername: case SYS_sendto: case SYS_recvfrom:
-    case SYS_sendmsg: case SYS_recvmsg: case 208: case 209: case 201: case 202: case 242: break;
+    case SYS_sendmsg: case SYS_recvmsg: case SYS_setsockopt: case SYS_getsockopt: case SYS_listen: case SYS_accept: case SYS_accept4: break;
     default: return 0;
     }
     struct net_ns *H = vn_host(0);
@@ -1955,7 +1955,7 @@ static long vs_filter(void) {  // 名前空間の中のプロセス (と子孫) 
     int slot = vnet_ov();
     if (g_vs_filter || (slot >= 0 && g_nsov[slot].socket_filter)) return 0;
     // bind・connect・getsockname・getpeername・sendmsg・recvmsg・宛先付きの sendto/recvfrom は rootfs のときもう捕まえている
-    static const int nrs[] = { 198 /* socket */, 201 /* listen */, 202 /* accept */, 242 /* accept4 */, 208 /* setsockopt */, 209 /* getsockopt */ };
+    static const int nrs[] = { SYS_socket, SYS_listen, SYS_accept, SYS_accept4, SYS_setsockopt, SYS_getsockopt };
     if (z2trap_install_filter(nrs, 6, Z2K_TAG) != 0) return -ENOMEM;
     // インターフェースの ioctl (vn_ioctl)。crun は新しい名前空間の lo を SIOCSIFFLAGS で上げる (Podman の --network none)
     if (z2trap_install_argtrap(SYS_ioctl, 1, vn_ioctl_reqs, VN_IOCTL_N, Z2K_TAG) != 0) return -ENOMEM;
@@ -1971,7 +1971,7 @@ static int vs_handle(long nr, unsigned long long *r) {
     uint32_t id;
     switch (nr) {
     case SYS_ioctl: return vn_ioctl(r);
-    case 198: {  // socket(domain, type, protocol)
+    case SYS_socket: {  // socket(domain, type, protocol)
         long dom = (long)(int)r[0], ty = (long)(int)r[1], pr = (long)(int)r[2];
         if (dom != 2 && dom != 10) return 0;
         int base = (int)(ty & 0xf);
@@ -2002,7 +2002,7 @@ static int vs_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 201: {  // listen
+    case SYS_listen: {  // listen
         if (!vs_self((long)(int)r[0], &id)) return 0;
         long e = 0;
         net_lock();
@@ -2089,11 +2089,11 @@ static int vs_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 202: case 242: {  // accept(fd, addr, len)・accept4(…, flags)
+    case SYS_accept: case SYS_accept4: {  // accept(fd, addr, len)・accept4(…, flags)
         long fd = (long)(int)r[0];
         if (!vs_self(fd, &id)) return 0;
         struct vs_un pu; uint32_t pl = sizeof(pu);
-        long nf = z2_raw_svc(242, fd, (long)&pu, (long)&pl, nr == 242 ? (long)(int)r[3] : 0, 0, 0);
+        long nf = z2_raw_svc(SYS_accept4, fd, (long)&pu, (long)&pl, nr == SYS_accept4 ? (long)(int)r[3] : 0, 0, 0);
         if (nf >= 0 && r[1] && r[2]) {
             uint8_t ip[16]; uint16_t port = 0; int fam = 2;
             static const uint8_t lo4[4] = { 127, 0, 0, 1 };
@@ -2254,7 +2254,7 @@ static int vs_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)rr;
         return 1;
     }
-    case 208: {  // setsockopt(fd, level, name, val, len)
+    case SYS_setsockopt: {  // setsockopt(fd, level, name, val, len)
         long fd = (long)(int)r[0];
         int lv = (int)r[1], on = (int)r[2];
         if (lv == 1 /* SOL_SOCKET */ && on != 25 /* SO_BINDTODEVICE */) return 0;
@@ -2268,7 +2268,7 @@ static int vs_handle(long nr, unsigned long long *r) {
         r[0] = 0;  // IP・IPv6・TCP・UDP の設定は受けたことに (AF_UNIX には効かない)
         return 1;
     }
-    case 209: {  // getsockopt(fd, level, name, val, lenp)
+    case SYS_getsockopt: {  // getsockopt(fd, level, name, val, lenp)
         long fd = (long)(int)r[0];
         int lv = (int)r[1], on = (int)r[2];
         if (lv == 1 && on != 39 /* SO_DOMAIN */ && on != 38 /* SO_PROTOCOL */) return 0;

@@ -67,7 +67,7 @@ static struct z2p_ctx *z2p_spare(void) {
 // スタック無しで exit を呼ぶので、捕まえると SIGSYS の記録を積めずにプロセスごと SIGSEGV で落ちた: Alpine の Podman)。
 // 終わったスレッドの組は残るので、同じ番号の別のスレッドとは tp で見分け、居なくなった番号は組を作るときに片付ける
 static struct { int tid, pid, fsp; struct z2p_ctx *c; unsigned long tp; } g_z2pov[Z2P_OV_MAX];  // fsp: unshare(CLONE_FS) した・c: chroot した写し
-static inline unsigned long z2p_tp(void) { unsigned long tp; __asm__ volatile("mrs %0, tpidr_el0" : "=r"(tp)); return tp; }
+static inline unsigned long z2p_tp(void) { return z2arch_tp(); }  // aarch64: tpidr_el0・x86_64: fs のベース (z2arch.h)
 static int g_z2pov_n;  // c を持つ組の数
 // fork/vfork の子の主スレッドは、作成元のスレッドと同じ TLS を持つ。
 // ⚠ 終わったスレッドの組は残る (上) ので、TLS の番地を使い回した別のスレッド (Go は終わった M の領域を再利用する) から起動した
@@ -86,7 +86,7 @@ static int z2p_view_slot(int tid) {
     }
     if (inherited >= 0 && g_z2pov[inherited].pid != tid &&
         (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) == tid &&
-        z2_raw_svc(131 /* tgkill */, g_z2pov[inherited].pid, inh_owner, 0, 0, 0, 0) == 0) return inherited;
+        z2_raw_svc(SYS_tgkill, g_z2pov[inherited].pid, inh_owner, 0, 0, 0, 0) == 0) return inherited;
     return -1;
 }
 static struct z2p_ctx *z2p_cur(void) {

@@ -88,7 +88,7 @@ static long fuse_open_reg(void) {
     long m = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
     if (m >= 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); fd = m; }
     unsigned long sz = (sizeof(struct fuse_reg) + 4095) & ~4095ul;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 && (unsigned long)((long *)st)[6] < sz)
         z2_raw_svc(SYS_ftruncate, fd, (long)sz, 0, 0, 0, 0);
     long a = z2_raw_svc(SYS_mmap, 0, (long)sz, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -180,7 +180,7 @@ static long fdev_open(long flags) {
     long s = z2_raw_svc(SYS_socket, 1 /* AF_UNIX */, 2 /* SOCK_DGRAM */ | 02000000, 0, 0, 0, 0);
     if (s < 0) return s;
     unsigned char rnd[8] = { 0 };
-    z2_raw_svc(278 /* getrandom */, (long)rnd, 8, 1 /* GRND_NONBLOCK */, 0, 0, 0);
+    z2_raw_svc(SYS_getrandom, (long)rnd, 8, 1 /* GRND_NONBLOCK */, 0, 0, 0);
     struct { uint16_t fam; char path[108]; } sa;
     memset(&sa, 0, sizeof(sa));
     sa.fam = 1;
@@ -252,7 +252,7 @@ static int fdev_handle(long nr, unsigned long long *r) {
     long fd = (long)r[0], ret;
     char addr[112];
     uint32_t alen = sizeof(addr);
-    if (g_fdev[k].dead && (nr == SYS_read || nr == SYS_readv || nr == 76)) { r[0] = (unsigned long long)-ENODEV; return 1; }
+    if (g_fdev[k].dead && (nr == SYS_read || nr == SYS_readv || nr == SYS_splice)) { r[0] = (unsigned long long)-ENODEV; return 1; }
     switch (nr) {
     case SYS_read: {
         ret = z2_raw_svc(SYS_recvfrom, fd, (long)r[1], (long)r[2], 0, (long)addr, (long)&alen);
@@ -276,7 +276,7 @@ static int fdev_handle(long nr, unsigned long long *r) {
         }
         break;
     }
-    case 76: {  // splice(fd_in = この fd, off_in, fd_out, off_out, len, flags): 受け取ってパイプへ書く
+    case SYS_splice: {  // splice(fd_in = この fd, off_in, fd_out, off_out, len, flags): 受け取ってパイプへ書く
         // 待つ間は鍵を持たない (ほかのスレッドが答えを書けるように)。入れ物は呼ぶたびに確保する
         unsigned long len = (unsigned long)r[4] < FUSE_BUF ? (unsigned long)r[4] : FUSE_BUF;
         long mb = z2_raw_svc(SYS_mmap, 0, (long)len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -632,16 +632,16 @@ static uint64_t fz_ino(const unsigned char *a, uint64_t node, int mi, const char
     return ino == node && guest ? fz_pino(fz_rel(mi, guest), 0, 0) : ino;
 }
 static void fz_fill_stat(unsigned char *st, const unsigned char *a, int mi, uint64_t node, const char *guest) {
-    memset(st, 0, 128);
+    memset(st, 0, Z2ST_WORDS * 8);  // struct stat (z2arch.h。並びは CPU で違う)
     *(uint64_t *)(st + 0) = 0x2b00u + (unsigned int)mi;
     *(uint64_t *)(st + 8) = fz_ino(a, node, mi, guest);
-    *(uint32_t *)(st + 16) = FA_U32(a, FA_MODE);
-    *(uint32_t *)(st + 20) = FA_U32(a, FA_NLINK);
-    *(uint32_t *)(st + 24) = FA_U32(a, FA_UID);
-    *(uint32_t *)(st + 28) = FA_U32(a, FA_GID);
-    *(uint64_t *)(st + 32) = FA_U32(a, FA_RDEV);
+    z2st_set_mode(st, FA_U32(a, FA_MODE));
+    z2st_set_nlink(st, FA_U32(a, FA_NLINK));
+    z2st_set_uid(st, FA_U32(a, FA_UID));
+    z2st_set_gid(st, FA_U32(a, FA_GID));
+    z2st_set_rdev(st, FA_U32(a, FA_RDEV));
     *(int64_t *)(st + 48) = (int64_t)FA_U64(a, FA_SIZE);
-    *(int32_t *)(st + 56) = FA_U32(a, FA_BLKSIZE) ? (int32_t)FA_U32(a, FA_BLKSIZE) : 4096;
+    z2st_set_blksize(st, FA_U32(a, FA_BLKSIZE) ? (int32_t)FA_U32(a, FA_BLKSIZE) : 4096);
     *(int64_t *)(st + 64) = (int64_t)FA_U64(a, FA_BLOCKS);
     *(int64_t *)(st + 72) = (int64_t)FA_U64(a, FA_ATIME); *(int64_t *)(st + 80) = FA_U32(a, FA_ATIMENS);
     *(int64_t *)(st + 88) = (int64_t)FA_U64(a, FA_MTIME); *(int64_t *)(st + 96) = FA_U32(a, FA_MTIMENS);
@@ -714,7 +714,7 @@ static int g_fuse_carry;                              // exec で表を受け取
 static const int g_fz_fdnrs[] = {
     SYS_read, SYS_write, SYS_readv, SYS_writev, SYS_pread64, SYS_pwrite64, SYS_preadv, SYS_pwritev, SYS_lseek, SYS_fstat,
     SYS_getdents64, SYS_close, SYS_fsync, SYS_fdatasync, SYS_ftruncate, SYS_fchmod, SYS_fchown, SYS_fchdir, SYS_fstatfs,
-    SYS_fcntl, SYS_dup, SYS_dup3, SYS_ioctl, SYS_flock, SYS_fallocate, 285 /* copy_file_range */, 76 /* splice */,
+    SYS_fcntl, SYS_dup, SYS_dup3, SYS_ioctl, SYS_flock, SYS_fallocate, SYS_copy_file_range, SYS_splice,
     SYS_fsetxattr, SYS_fgetxattr, SYS_flistxattr, SYS_fremovexattr,
 };
 #define FZ_NFDNRS ((int)(sizeof(g_fz_fdnrs) / sizeof(g_fz_fdnrs[0])))
@@ -723,13 +723,13 @@ static const int g_fz_fdnrs[] = {
 // (tsync なら全スレッドへ)。dup3 は見せかけの fd にほかの fd が重ねられた (シェルが 1 番を元へ戻すなど) ことに気付くため、
 // mmap は見せかけの fd を写すため (fz_mmap)。フィルタは syscall のたびに全部通るので、1 つにまとめている
 static long fz_add_argfd_filter(uint32_t lo, uint32_t hi, int tsync) {
-    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + Z2_SVC_TAIL;
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer);
     const uint32_t a1_lo = offsetof(struct seccomp_data, args) + 8, a4_lo = offsetof(struct seccomp_data, args) + 32;
     struct sock_filter prog[24];  // 22 個。飛び先は [番号] で数える (jt・jf は次の命令からの数)
     int p = 0;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));   // [0]
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 3);            // [1] 違えば [5]
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, Z2_AUDIT_ARCH, 0, 3);            // [1] 違えば [5]
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));     // [2]
     prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_dup3, 2, 0);            // [3] dup3 → [6]
     prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)SYS_mmap, 5, 0);            // [4] mmap → [10]
@@ -760,12 +760,12 @@ static long fz_add_argfd_filter(uint32_t lo, uint32_t hi, int tsync) {
 static long fz_add_fd_filter(int fd) {
     for (int i = 0; i < g_nfdynf; i++) if (g_fdynf[i] == fd) return 0;
     if (g_nfdynf >= 64) return -EMFILE;
-    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + Z2_SVC_TAIL;
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), a0_lo = offsetof(struct seccomp_data, args);
     struct sock_filter prog[16 + 32];
     int p = 0, n = FZ_NFDNRS;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
-    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(n + 1));
+    prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, Z2_AUDIT_ARCH, 0, (uint8_t)(n + 1));
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
     for (int i = 0; i < n; i++) prog[p++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)g_fz_fdnrs[i], (uint8_t)(n - i), 0);
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
@@ -795,7 +795,7 @@ static int fz_of_of_fd(long fd) {
     if (fd >= FUSE_FD_LO && fd < FUSE_FD_HI) of = g_fdmap[fd - FUSE_FD_LO] - 1;
     else for (int i = 0; i < 32; i++) if (g_fdyn[i].of && g_fdyn[i].fd == fd) { of = g_fdyn[i].of - 1; dyn = i; break; }
     if (of < 0 || !g_fof[of].used) return -1;
-    unsigned long st[16];  // その番号がまだ見せかけの memfd か (dup3 などで差し替えられていないか)
+    unsigned long st[Z2ST_WORDS];  // その番号がまだ見せかけの memfd か (dup3 などで差し替えられていないか)
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || st[1] != g_fof[of].ino) {
         if (dyn >= 0) g_fdyn[dyn].of = 0; else g_fdmap[fd - FUSE_FD_LO] = 0;
         g_fz_nfds--;
@@ -849,9 +849,9 @@ static void fz_wit_new(struct fz_of *o) {
 static int fz_wit_ok(const struct fz_of *o, long *r, long *w) {
     if (!o->off) return 0;
     *r = (long)(uint32_t)o->off - 1; *w = (long)(o->off >> 32) - 1;
-    unsigned long a[16], b[16];
+    unsigned long a[Z2ST_WORDS], b[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, *r, (long)a, 0, 0, 0, 0) < 0 || z2_raw_svc(SYS_fstat, *w, (long)b, 0, 0, 0, 0) < 0) return 0;
-    return ((uint32_t)a[2] & 0170000) == 0010000 && a[1] == b[1] && a[0] == b[0];
+    return (z2st_mode(a) & 0170000) == 0010000 && a[1] == b[1] && a[0] == b[0];
 }
 // exec の前後で証人を渡す (cloexec = 0) か閉じさせる (1)
 static int fz_lk_ok(const struct fz_of *o);
@@ -901,13 +901,13 @@ static long fz_new_fd(int mi, uint64_t node, uint64_t fh, int isdir, long flags,
     int of = -1;
     for (int i = 0; i < FUSE_MAXOF; i++) if (!g_fof[i].used) { of = i; break; }
     if (of < 0) return -ENFILE;
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-fuse", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-fuse", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     long fd = z2_raw_svc(SYS_fcntl, mfd, (flags & O_CLOEXEC) ? 1030 : 0, FUSE_FD_LO, 0, 0, 0);
     z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
     if (fd < 0) return fd;
     if (fd >= FUSE_FD_HI) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return -EMFILE; }
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0);
     struct fz_of *o = &g_fof[of];
     memset(o, 0, sizeof(*o));
@@ -927,8 +927,8 @@ static long fz_new_fd(int mi, uint64_t node, uint64_t fh, int isdir, long flags,
 // POSIX ロックはプロセスと inode ごと、flock は開いたもの (fz_of) ごと: どちらもカーネルがそのまま正しく扱う
 static int fz_lk_ok(const struct fz_of *o) {
     if (!o->lkfd) return 0;
-    unsigned long st[16];
-    return z2_raw_svc(SYS_fstat, o->lkfd - 1, (long)st, 0, 0, 0, 0) == 0 && st[1] == o->lkino && ((uint32_t)st[2] & 0170000) == 0100000;
+    unsigned long st[Z2ST_WORDS];
+    return z2_raw_svc(SYS_fstat, o->lkfd - 1, (long)st, 0, 0, 0, 0) == 0 && st[1] == o->lkino && (z2st_mode(st) & 0170000) == 0100000;
 }
 static long fz_lk_fd(struct fz_of *o, uint64_t *size) {
     unsigned char at[88];
@@ -952,7 +952,7 @@ static long fz_lk_fd(struct fz_of *o, uint64_t *size) {
     long m = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
     z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
     if (m < 0) return m;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     z2_raw_svc(SYS_fstat, m, (long)st, 0, 0, 0, 0);
     o->lkfd = (int)m + 1; o->lkino = st[1];
     return m;
@@ -1292,8 +1292,8 @@ static int fz_fd_handle(long nr, unsigned long long *r) {
     case SYS_flistxattr: ret = fz_xattr(o->mi, o->node, 2, 0, (void *)r[1], (size_t)r[2], 0); break;
     case SYS_fremovexattr: ret = fz_xattr(o->mi, o->node, 3, (const char *)r[1], 0, 0, 0); break;
     case SYS_fallocate: ret = -EOPNOTSUPP; break;
-    case 285: ret = -EXDEV; break;  // copy_file_range: 呼んだ側は read・write に切り替える
-    case 76: ret = -EINVAL; break;  // splice
+    case SYS_copy_file_range: ret = -EXDEV; break;  // copy_file_range: 呼んだ側は read・write に切り替える
+    case SYS_splice: ret = -EINVAL; break;  // splice
     default:
         fz_unlock(&g_fuse_mu);
         return 0;
@@ -1444,7 +1444,7 @@ static long fz_exec_file(const char *guest, char *host, long *mfd) {
         else if (!(md & 0111)) e = -EACCES;          // どの実行ビットも無い
     }
     if (e == 0) {
-        long m = z2_raw_svc(279 /* memfd_create */, (long)"z2k-fuse-exec", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+        long m = z2_raw_svc(SYS_memfd_create, (long)"z2k-fuse-exec", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
         if (m < 0) e = m;
         else {
             out = z2_raw_svc(SYS_fcntl, m, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
@@ -1668,9 +1668,9 @@ static int fz_mount(unsigned long long *r) {
     if (k < 0) { r[0] = (unsigned long long)-EINVAL; return 1; }
     char host[Z2P_MAX], guest[Z2P_MAX];
     if ((ret = z2p_resolve_at2(AT_FDCWD, (const char *)r[1], 1, host, guest)) < 0) { r[0] = (unsigned long long)ret; return 1; }
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if ((ret = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0)) < 0) { r[0] = (unsigned long long)ret; return 1; }
-    if ((((unsigned int *)st)[4] & 0170000) != 0040000) { r[0] = (unsigned long long)-ENOTDIR; return 1; }
+    if ((z2st_mode(st) & 0170000) != 0040000) { r[0] = (unsigned long long)-ENOTDIR; return 1; }
     if (strlen(guest) >= sizeof(g_fuse_reg->m[0].mnt)) { r[0] = (unsigned long long)-ENAMETOOLONG; return 1; }
     if ((ret = fuse_open_reg()) < 0) { r[0] = (unsigned long long)ret; return 1; }
     fuse_reg_lock(1);
@@ -1749,7 +1749,7 @@ static int fz_carry_out(void) {
     uint32_t cwl = 0;  // FUSE の中の作業フォルダ (z2p_vcwd) も渡す。まだ本物がマウント先にあるときだけ (z2p_guest_cwd で確かめる)
     if (z2p_vcwd[0] && z2p_guest_cwd(cw) == 0 && z2p_vcwd[0]) cwl = (uint32_t)strlen(cw);
     if (!g_fz_nfds && !cwl) return 0;
-    long mfd = z2_raw_svc(279, (long)"z2k-fuse-carry", 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-fuse-carry", 0, 0, 0, 0, 0);
     if (mfd < 0) return 0;
     uint32_t hd[4] = { FZ_CARRY_MAGIC, 0, (uint32_t)g_nfdynf, 0 };
     z2_raw_svc(SYS_write, mfd, (long)hd, sizeof(hd), 0, 0, 0);
@@ -1782,7 +1782,7 @@ static void fz_carry_undo(void) {
 }
 // 起動し直した z2k が、プログラムを動かす前に呼ぶ
 static void fz_carry_in(void) {
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, FUSE_CARRY_FD, (long)st, 0, 0, 0, 0) < 0) return;
     uint32_t hd[4];
     if (z2_raw_svc(SYS_pread64, FUSE_CARRY_FD, (long)hd, sizeof(hd), 0, 0, 0) != (long)sizeof(hd) || hd[0] != FZ_CARRY_MAGIC) return;
@@ -1852,7 +1852,7 @@ static long fz_mounts_open(int kind, long flags) {
 #undef ADD
         n = (long)o;
     }
-    long mfd = z2_raw_svc(279, (long)"z2k-mounts", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-mounts", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     for (long w = 0; w < n;) { long x = z2_raw_svc(SYS_write, mfd, (long)(buf + w), n - w, 0, 0, 0); if (x <= 0) break; w += x; }
     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);

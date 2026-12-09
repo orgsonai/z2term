@@ -1,4 +1,5 @@
-// z2k — 新エンジンの試作: exec した先でも処理役 (SIGSYS) を続けさせるローダー (aarch64 / Linux)
+// z2k — 新エンジンの試作: exec した先でも処理役 (SIGSYS) を続けさせるローダー (aarch64・x86_64 / Linux)
+//   CPU ごとの違いは ../probe/z2arch.h にまとめ、ここでは #if defined(__x86_64__) の所だけ分ける
 //   名前は「z2 (z2term の z2root・z2c・z2-* と同じ並び) + k (kernel)」。ユーザー空間で Linux カーネルの
 //   互換機能を受け持つエンジンを目指しているため
 //
@@ -202,15 +203,15 @@ static int nofile_handle(long nr, unsigned long long *r) {
             return 0;
         }
         nw = (const unsigned long *)r[2]; old = (unsigned long *)r[3];
-    } else if (nr == 163 /* getrlimit */ || nr == 164 /* setrlimit */) {
+    } else if (nr == SYS_getrlimit || nr == SYS_setrlimit) {
         if ((int)r[0] != 7) {
             long ret;
-            if (nr == 164 && rlimit_raise((int)r[0], 0, (const unsigned long *)r[1], 0, &ret)) { r[0] = (unsigned long long)ret; return 1; }
+            if (nr == SYS_setrlimit && rlimit_raise((int)r[0], 0, (const unsigned long *)r[1], 0, &ret)) { r[0] = (unsigned long long)ret; return 1; }
             return 0;
         }
-        nw = nr == 164 ? (const unsigned long *)r[1] : 0;
-        old = nr == 163 ? (unsigned long *)r[1] : 0;
-        if (nr == 164 && !nw) { r[0] = (unsigned long long)-EFAULT; return 1; }
+        nw = nr == SYS_setrlimit ? (const unsigned long *)r[1] : 0;
+        old = nr == SYS_getrlimit ? (unsigned long *)r[1] : 0;
+        if (nr == SYS_setrlimit && !nw) { r[0] = (unsigned long long)-EFAULT; return 1; }
     } else return 0;
     unsigned long cur[2];
     long e = z2_raw_svc(SYS_prlimit64, 0, 7, 0, (long)cur, 0, 0);
@@ -295,7 +296,7 @@ __attribute__((noinline, used)) void z2k_loaded_hook(void) { __asm__ volatile(""
 static int remote_info(long pid, struct z2k_info *out) {
     if (pid == sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) { memcpy(out, &g_info, sizeof(*out)); return g_info.loaded == 1; }
     struct { void *b; unsigned long l; } lo = { out, sizeof(*out) }, re = { &g_info, sizeof(*out) };
-    long n = z2_raw_svc(270 /* process_vm_readv */, pid, (long)&lo, 1, (long)&re, 1, 0);
+    long n = z2_raw_svc(SYS_process_vm_readv, pid, (long)&lo, 1, (long)&re, 1, 0);
     return n == (long)sizeof(*out) && out->magic == Z2K_INFO_MAGIC && out->loaded == 1;
 }
 // ほかのプロセスの上限を設定する prlimit64(pid, 資源, 新しい値, …) (1.1.32)。runc は起動した子の上限を親から prlimit(pid) で
@@ -317,10 +318,10 @@ static int rlimit_other(long pid, int res, const unsigned long *nw, unsigned lon
     unsigned int m = 0;
     struct { void *b; unsigned long l; } lv = { (void *)nw, 2 * sizeof(unsigned long) }, rv = { g_rlpend[res], 2 * sizeof(unsigned long) },
                                          lm = { &m, sizeof(m) }, rm = { &g_rlpend_mask, sizeof(g_rlpend_mask) };
-    if (z2_raw_svc(271 /* process_vm_writev */, rp, (long)&lv, 1, (long)&rv, 1, 0) != (long)(2 * sizeof(unsigned long))) return 0;
-    if (z2_raw_svc(270 /* process_vm_readv */, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
+    if (z2_raw_svc(SYS_process_vm_writev, rp, (long)&lv, 1, (long)&rv, 1, 0) != (long)(2 * sizeof(unsigned long))) return 0;
+    if (z2_raw_svc(SYS_process_vm_readv, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
     m |= 1u << res;
-    if (z2_raw_svc(271, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
+    if (z2_raw_svc(SYS_process_vm_writev, rp, (long)&lm, 1, (long)&rm, 1, 0) != (long)sizeof(m)) return 0;
     if (old) { old[0] = nw[0]; old[1] = nw[1]; }  // 前の値は読めない
     *ret = 0;
     return 1;
@@ -370,15 +371,15 @@ static int stopped_at_z2k_entry(long pid) {
     unsigned long regs[34];
     struct { void *b; unsigned long l; } iov = { regs, sizeof(regs) };
     if (z2_raw_svc(SYS_ptrace, 0x4204 /* PTRACE_GETREGSET */, pid, 1 /* NT_PRSTATUS */, (long)&iov, 0, 0) != 0) return 0;
-    return regs[32] == (unsigned long)(void *)_start;
+    return regs[Z2_PTRACE_PC] == (unsigned long)(void *)_start;
 }
 static long exec_hold(long pid, int *status) {
     struct z2k_info ri;
     struct { void *b; unsigned long l; } lo = { &ri, 16 }, re = { &g_info, 16 };
-    if (z2_raw_svc(270, pid, (long)&lo, 1, (long)&re, 1, 0) != 16 || ri.magic != Z2K_INFO_MAGIC) return 0;
+    if (z2_raw_svc(SYS_process_vm_readv, pid, (long)&lo, 1, (long)&re, 1, 0) != 16 || ri.magic != Z2K_INFO_MAGIC) return 0;
     unsigned long addr = (unsigned long)(void *)z2k_loaded_hook, orig = 0;
     if (z2_raw_svc(SYS_ptrace, 1 /* PTRACE_PEEKTEXT */, pid, (long)addr, (long)&orig, 0, 0) < 0) return 0;
-    unsigned long brk = (orig & ~0xffffffffull) | 0xd4200000ull;  // BRK #0
+    unsigned long brk = Z2_BRK_INSN(orig);  // aarch64: BRK #0・x86_64: int3
     if (z2_raw_svc(SYS_ptrace, 4 /* PTRACE_POKETEXT */, pid, (long)addr, (long)brk, 0, 0) < 0) return 0;
     long sig = 0;
     for (;;) {
@@ -392,8 +393,12 @@ static long exec_hold(long pid, int *status) {
             unsigned long regs[34];
             struct { void *b; unsigned long l; } iov = { regs, sizeof(regs) };
             if (z2_raw_svc(SYS_ptrace, 0x4204 /* PTRACE_GETREGSET */, pid, 1 /* NT_PRSTATUS */, (long)&iov, 0, 0) == 0 &&
-                regs[32] == addr) {  // pc
+                regs[Z2_PTRACE_PC] == addr + Z2_BRK_PC_ADJ) {  // pc (x86_64 は int3 の次で止まる)
                 z2_raw_svc(SYS_ptrace, 4, pid, (long)addr, (long)orig, 0, 0);
+#if defined(__x86_64__)
+                regs[Z2_PTRACE_PC] = addr;  // int3 を元の命令に戻したので、その命令からやり直させる
+                z2_raw_svc(SYS_ptrace, 0x4205 /* PTRACE_SETREGSET */, pid, 1 /* NT_PRSTATUS */, (long)&iov, 0, 0);
+#endif
                 return 0;  // 呼んだ側には元の exec の知らせを見せる
             }
         }
@@ -523,7 +528,7 @@ static int g_rob_lock;
 static int rob_trylock(int spins) {
     for (int k = 0; k < spins; k++) {
         if (!__atomic_exchange_n(&g_rob_lock, 1, __ATOMIC_ACQUIRE)) return 1;
-        z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0);
+        z2_raw_svc(SYS_sched_yield, 0, 0, 0, 0, 0, 0);
     }
     return 0;  // fork の時にほかのスレッドが持っていた写しなど
 }
@@ -559,7 +564,7 @@ static long rob_get(long pid, unsigned long *headp, unsigned long *lenp) {
 }
 static int rob_rd(unsigned long a, unsigned long *v) {  // 壊れた番地でも落ちないように process_vm_readv で読む
     struct { void *b; unsigned long l; } li = { v, 8 }, ri = { (void *)a, 8 };
-    long n = z2_raw_svc(270 /* process_vm_readv */, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), (long)&li, 1, (long)&ri, 1, 0);
+    long n = z2_raw_svc(SYS_process_vm_readv, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), (long)&li, 1, (long)&ri, 1, 0);
     if (n == 8) return 1;
     if (n == -ENOSYS || n == -EPERM || n == -EACCES) { *v = *(volatile unsigned long *)a; return 1; }  // 使えない端末
     return 0;
@@ -577,7 +582,7 @@ static void rob_death_pi(unsigned long ua, int tid, int pi) {
         if ((v & 0x3fffffffu) != (uint32_t)tid) return;
         uint32_t nv = (v & 0x80000000u /* FUTEX_WAITERS */) | 0x40000000u /* FUTEX_OWNER_DIED */;
         if (__atomic_compare_exchange_n(u, &v, nv, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) {
-            if (!pi && (v & 0x80000000u)) z2_raw_svc(98 /* futex */, ua, 1 /* FUTEX_WAKE (共有) */, 1, 0, 0, 0);
+            if (!pi && (v & 0x80000000u)) z2_raw_svc(SYS_futex, ua, 1 /* FUTEX_WAKE (共有) */, 1, 0, 0, 0);
             return;
         }
     }
@@ -640,13 +645,13 @@ static int rob_futex_wait(unsigned long long *r) {
     // カーネルは ESRCH を返す (本物は robust list の片付けで OWNER_DIED が立っているので起きない。glibc は assert で落ちる)。
     // 持ち主が居ない (ゾンビも) なら片付けて取り直す
     if (op == 6 || op == 8 || op == 13 || op == 269) {
-        long e = z2trap_fwd6(98, r);
+        long e = z2trap_fwd6(SYS_futex, r);
         for (int t = 0; e == -ESRCH && t < 4 && ua && !(ua & 3); t++) {
             uint32_t v = __atomic_load_n((uint32_t *)ua, __ATOMIC_RELAXED);
             int tid = (int)(v & 0x3fffffffu);
             if (!tid || (v & 0x40000000u) || !rob_owner_gone(tid)) break;
             rob_death_pi(ua, tid, 1);
-            e = z2trap_fwd6(98, r);
+            e = z2trap_fwd6(SYS_futex, r);
         }
         r[0] = (unsigned long long)e;
         return 1;
@@ -667,7 +672,7 @@ static int rob_futex_wait(unsigned long long *r) {
         for (;;) {
             struct z2ts sl = { now.s + 1, now.ns };
             if (sl.s > dl.s || (sl.s == dl.s && sl.ns > dl.ns)) sl = dl;
-            long e = z2_raw_svc(98 /* futex */, (long)ua, wop, (long)(uint32_t)r[2], (long)&sl, 0, (long)bits);
+            long e = z2_raw_svc(SYS_futex, (long)ua, wop, (long)(uint32_t)r[2], (long)&sl, 0, (long)bits);
             if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
             if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
             if (z2_raw_svc(SYS_clock_gettime, clk, (long)&now, 0, 0, 0, 0) < 0 || now.s > dl.s || (now.s == dl.s && now.ns >= dl.ns)) {
@@ -677,7 +682,7 @@ static int rob_futex_wait(unsigned long long *r) {
     }
     for (;;) {
         struct { long s, ns; } ts = { 1, 0 };
-        long e = z2_raw_svc(98 /* futex */, (long)ua, 0 /* FUTEX_WAIT (共有) */, (long)(uint32_t)r[2], (long)&ts, 0, 0);
+        long e = z2_raw_svc(SYS_futex, (long)ua, 0 /* FUTEX_WAIT (共有) */, (long)(uint32_t)r[2], (long)&ts, 0, 0);
         if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
         if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
     }
@@ -717,7 +722,7 @@ static void fs_slot_free(int i) {  // 組を手放す (写しのメモリも)
 static void fs_slots_reap(void) {
     for (int i = 0; i < Z2P_OV_MAX; i++) {
         int t = __atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE);
-        if (t > 0 && z2_raw_svc(130 /* tkill */, t, 0, 0, 0, 0, 0) == -ESRCH) fs_slot_free(i);
+        if (t > 0 && z2_raw_svc(SYS_tkill, t, 0, 0, 0, 0, 0) == -ESRCH) fs_slot_free(i);
     }
 }
 static void fs_thread_mark(void) {  // unshare(CLONE_FS): 主スレッドでなければ、この後の chroot はこのスレッドだけ
@@ -773,7 +778,7 @@ static int vm_shared_with_parent(void) {
     probe[0] = tid ^ 0x5a4b7a326b766d70L; probe[1] = (long)(uintptr_t)&probe[0];  // 印: tid と番地 (親の古い値と重ならない)
     long want0 = probe[0], want1 = probe[1], got[2] = { 0, 0 };
     struct { void *b; unsigned long l; } li = { got, sizeof(got) }, ri = { (void *)probe, sizeof(got) };
-    long n = z2_raw_svc(270 /* process_vm_readv */, pp, (long)&li, 1, (long)&ri, 1, 0);
+    long n = z2_raw_svc(SYS_process_vm_readv, pp, (long)&li, 1, (long)&ri, 1, 0);
     (void)v;
     return n == (long)sizeof(got) && got[0] == want0 && got[1] == want1;
 }
@@ -824,7 +829,7 @@ static void xbuf_reap(void) {
         int t = __atomic_load_n(&g_xbuf[k].tid, __ATOMIC_ACQUIRE);
         if (t <= 0) continue;
         int g = g_xbuf[k].tgid;
-        if (g <= 0 || sc(131 /* tgkill */, g, t, 0, 0, 0, 0) != -ESRCH) continue;
+        if (g <= 0 || sc(SYS_tgkill, g, t, 0, 0, 0, 0) != -ESRCH) continue;
         if (!__atomic_compare_exchange_n(&g_xbuf[k].tid, &t, XB_BUSY, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
         sc(SYS_munmap, (long)g_xbuf[k].base, (long)g_xbuf[k].size, 0, 0, 0, 0);
         g_xbuf[k].base = 0;
@@ -867,9 +872,9 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     if (pre < 0) { if (switched) restore_rootfs(old_root); return pre; }
     int setid = 0;  // 実行ファイルの setuid(1)・setgid(2) ビット (setgid はグループの実行ビットがあるときだけ。カーネルと同じ)
     if (g_fakeroot) {
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0) == 0) {
-            unsigned int m = ((unsigned int *)st)[4];
+            unsigned int m = z2st_mode(st);
             if (m & 04000) setid |= 1;
             if ((m & 02010) == 02010) setid |= 2;
         }
@@ -1005,7 +1010,7 @@ static long ro_check(long dirfd, const char *p, int follow, int exist_ok) {
     const struct z2p_bind *b = z2p_find_bind(gg);
     if (!b || !b->ro) return 0;
     if (exist_ok) {
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (sc(SYS_newfstatat, AT_FDCWD, (long)hh, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0) return 0;
     }
     return -EROFS;
@@ -1162,7 +1167,7 @@ static long cap_get(const unsigned long long *r) {
         int ok = remote_cred(pid, &rc);
         if (ok) { e = rc.cap_eff; p = rc.cap_prm; i = rc.cap_inh; }
         __atomic_store_n(&lk, 0, __ATOMIC_RELEASE);
-        if (!ok) return z2_raw_svc(90, (long)r[0], (long)r[1], 0, 0, 0, 0);
+        if (!ok) return z2_raw_svc(SYS_capget, (long)r[0], (long)r[1], 0, 0, 0, 0);
     }
     unsigned int *d = (unsigned int *)r[1];  // { effective, permitted, inheritable } × n
     for (int k = 0; k < n; k++) { d[k * 3] = (unsigned int)(e >> (32 * k)); d[k * 3 + 1] = (unsigned int)(p >> (32 * k)); d[k * 3 + 2] = (unsigned int)(i >> (32 * k)); }
@@ -1413,7 +1418,7 @@ static int userns_proc_open(const char *h, long flags, long *ret) {
     int k = streq(q, "uid_map") ? 0 : streq(q, "gid_map") ? 1 : streq(q, "setgroups") ? 2 : -1;
     if (k < 0) return 0;
     userns_apply();
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-userns", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-userns", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) { *ret = mfd; return 1; }
     if ((flags & O_ACCMODE) == O_RDONLY) {  // 読む: 覚えた対応 (本物と同じ幅の欄)
         char out[256];
@@ -1527,7 +1532,7 @@ static int remote_cred(long pid, __typeof__(g_cred) *out) {
     int fr = 0;
     struct { void *b; unsigned long l; } lo[3] = { { &hd, sizeof(hd) }, { out, sizeof(*out) }, { &fr, sizeof(fr) } },
                                          re[3] = { { &g_info, sizeof(hd) }, { &g_cred, sizeof(*out) }, { &g_fakeroot, sizeof(fr) } };
-    long n = z2_raw_svc(270 /* process_vm_readv */, pid, (long)lo, 3, (long)re, 3, 0);
+    long n = z2_raw_svc(SYS_process_vm_readv, pid, (long)lo, 3, (long)re, 3, 0);
     return n == (long)(sizeof(hd) + sizeof(*out) + sizeof(fr)) && hd.magic == Z2K_INFO_MAGIC && hd.loaded == 1 && fr &&
            out->ngroups >= 0 && out->ngroups <= CRED_NGROUPS;
 }
@@ -1612,7 +1617,7 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
         }
     }
     if (kind == 2 && n > 0 && in[n - 1] == '\n') out[o++] = '\n';
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     for (size_t w = 0; w < o;) {
         long r = z2_raw_svc(SYS_write, mfd, (long)(out + w), (long)(o - w), 0, 0, 0);
@@ -1632,10 +1637,10 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
 static long dac_mk(long nr, long a0, long a1, long a2, long a3, const char *h);
 static int dac_root(void);
 static long link_copy(const char *hold, const char *hnew, int follow) {
-    unsigned long st[16];  // struct stat (aarch64: 128 バイト。st_mode は 16 バイト目)
+    unsigned long st[Z2ST_WORDS];  // struct stat (並びは CPU で違う。z2arch.h)
     long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)hold, (long)st, follow ? 0 : AT_SYMLINK_NOFOLLOW, 0, 0);
     if (e < 0) return e;
-    unsigned int mode = ((unsigned int *)st)[4];
+    unsigned int mode = z2st_mode(st);
     if ((mode & 0170000) == 0040000) return -EPERM;  // フォルダにはハードリンクを張れない
     if ((mode & 0170000) == 0120000) {
         char lk[Z2P_MAX];
@@ -1699,7 +1704,7 @@ static int g_lc_n, g_lc_next, g_lc_lock;
 static void lc_record(const char *src, const char *dst) {
     size_t sl = strlen(src), dl = strlen(dst);
     if (sl >= LC_PATH || dl >= LC_PATH) return;
-    unsigned long st[16], dt[16];
+    unsigned long st[Z2ST_WORDS], dt[16];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)dst, (long)dt, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
     while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
@@ -1724,14 +1729,14 @@ static int lc_links_of(const char *src, unsigned long ino) {
     int n = 0;
     for (int i = 0; i < g_lc_n; i++) {
         if (g_lc[i].ino != ino || !streq(g_lc[i].src, src)) continue;
-        unsigned long st[16];  // コピー先が今もその写し (inode が同じ) のときだけ (消して別のものを置いた後は数えない)
+        unsigned long st[Z2ST_WORDS];  // コピー先が今もその写し (inode が同じ) のときだけ (消して別のものを置いた後は数えない)
         if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)g_lc[i].dst, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 && st[1] == g_lc[i].dino) n++;
     }
     return n;
 }
-// struct stat の st_nlink (+20・4 バイト) / struct statx の stx_nlink (+16・STATX_NLINK のとき) を n にする
+// struct stat の st_nlink (z2arch.h) / struct statx の stx_nlink (+16・STATX_NLINK のとき) を n にする
 static void lc_set_nlink(long nr, unsigned long long buf, unsigned int n) {
-    if (nr == SYS_newfstatat) *(unsigned int *)(buf + 20) = n;
+    if (nr == SYS_newfstatat) z2st_set_nlink((void *)buf, n);
     else if (*(unsigned int *)buf & 0x4 /* STATX_NLINK */) *(unsigned int *)(buf + 16) = n;
 }
 // host を stat した結果 (newfstatat の struct stat / statx の struct statx) の inode を、
@@ -1753,19 +1758,19 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
         int n = self ? lc_links_of(host, self) : 0;
         __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
         if (n > 0) {
-            unsigned int cur = nr == SYS_newfstatat ? *(unsigned int *)(buf + 20) : *(unsigned int *)(buf + 16);
+            unsigned int cur = nr == SYS_newfstatat ? (unsigned int)z2st_nlink((const void *)buf) : *(unsigned int *)(buf + 16);
             lc_set_nlink(nr, buf, cur + (unsigned int)n);
         }
         return;
     }
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     int ok = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 && st[1] == ino;
     int n = ok ? lc_links_of(src, ino) : 0;
     __atomic_store_n(&g_lc_lock, 0, __ATOMIC_RELEASE);
     if (!ok) return;
     if (nr == SYS_newfstatat) *(unsigned long *)(buf + 8) = ino;                       // st_ino
     else if (*(unsigned int *)buf & 0x100 /* STATX_INO */) *(unsigned long long *)(buf + 32) = ino;  // stx_ino
-    lc_set_nlink(nr, buf, ((unsigned int *)st)[5] + (unsigned int)n);  // リンク元の本物の数 + コピーの数
+    lc_set_nlink(nr, buf, (unsigned int)z2st_nlink(st) + (unsigned int)n);  // リンク元の本物の数 + コピーの数
 }
 
 // ---- §dac: root は権限ビットに縛られない (z2root と同じ) ------------------------------------------
@@ -1778,9 +1783,9 @@ static void lc_fake(long nr, const char *host, unsigned long long buf) {
 // 触るのは自分 (本物の uid) が持ち主の通常ファイルとフォルダだけ。/proc・/sys・/dev は対象外。
 static int dac_grant(const char *h, unsigned int bits, unsigned int *old) {
     if (startswith(h, "/proc/") || startswith(h, "/sys/") || startswith(h, "/dev/")) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0) return 0;
-    unsigned int mode = ((unsigned int *)st)[4], uid = ((unsigned int *)st)[6];
+    unsigned int mode = z2st_mode(st), uid = z2st_uid(st);
     if (uid != (unsigned int)g_real_uid) return 0;
     if ((mode & 0170000) != 0100000 && (mode & 0170000) != 0040000) return 0;
     if ((mode & bits) == bits) return 0;  // ビットは足りている = 断られた理由は別 (SELinux など)
@@ -1854,7 +1859,7 @@ static long dac_retry(long nr, unsigned long long *a, const char *h, long ret) {
         if (fl & 010000000 /* O_PATH */) return ret;
         int acc = (int)(fl & O_ACCMODE);
         unsigned int bits = (acc == O_RDONLY ? 0400 : acc == O_WRONLY ? 0200 : 0600) | ((fl & O_TRUNC) ? 0200 : 0);
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0)
             return (fl & O_CREAT) ? dac_retry_parent(nr, a, h, ret) : ret;  // 無いものを作る: 親へ書く
         if (!dac_grant(h, bits, &old)) return ret;
@@ -1953,7 +1958,7 @@ static long proc_sys_open(int kind, long flags) {
         o += put_str(out + o, u + 130); o += put_str(out + o, " (z2term) ");
         o += put_str(out + o, u + 195); out[o++] = '\n';
     }
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     if (z2_raw_svc(SYS_write, mfd, (long)out, (long)o, 0, 0, 0) != (long)o) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return -EIO; }
     z2_raw_svc(SYS_lseek, mfd, 0, 0 /* SEEK_SET */, 0, 0, 0);
@@ -1974,7 +1979,7 @@ static int endswith_path(const char *s, const char *tail) {
 static long gdbinit_open(const char *h, long flags) {
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     if (fd < 0) return fd;  // 無ければ本物と同じ答え
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"gdbinit", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"gdbinit", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return mfd; }
     char buf[4096];
     long n;
@@ -2009,7 +2014,7 @@ static long sock_short(const char *host, char *out) {
     par[pl] = 0;
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)par, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
     if (fd < 0) return fd;
-    unsigned long st[16], cst[16];
+    unsigned long st[Z2ST_WORDS], cst[16];
     long e = z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0);
     if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return e; }
     long use = -1;
@@ -2272,7 +2277,7 @@ static long g_cgk_log = -2;
 // 指すので、生きていて、かつ cgroup.procs が最後に書かれた時刻 (mtime) より前に生まれたものだけを仲間とする
 // (本当の仲間は書かれたときに生きている。生まれた時刻は /proc/<pid>/stat の starttime = 起動からの経過 → 壁時計へ直す)
 static long cg_file_mtime(const char *h) {
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0) return 0;
     return (long)st[11];  // aarch64 の struct stat の st_mtime (88 バイト目)
 }
@@ -2670,7 +2675,7 @@ static long cmdline_open(const char *h, long flags) {
         char nm[40];
         size_t no = put_str_raw(nm, "z2k-cmdline-");
         nm[no + put_dec(nm + no, (unsigned long)pid)] = 0;
-        long mfd = z2_raw_svc(279 /* memfd_create */, (long)nm, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+        long mfd = z2_raw_svc(SYS_memfd_create, (long)nm, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
         if (mfd >= 0 && (z2_raw_svc(SYS_write, mfd, (long)buf, len, 0, 0, 0) != len || z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0) < 0)) {
             z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
             mfd = -EIO;
@@ -2688,7 +2693,7 @@ static void cmdline_reopen_fds(void) {
     if (d < 0) return;
     char db[2048];
     long n;
-    while ((n = z2_raw_svc(61 /* getdents64 */, d, (long)db, sizeof(db), 0, 0, 0)) > 0) {
+    while ((n = z2_raw_svc(SYS_getdents64, d, (long)db, sizeof(db), 0, 0, 0)) > 0) {
         for (long o = 0; o < n;) {
             unsigned short rl = *(unsigned short *)(db + o + 16);
             const char *nm = db + o + 19;
@@ -2800,7 +2805,7 @@ static long cg_procs_open(const char *h, long flags) {
         while (*c >= '0' && *c <= '9') pid = pid * 10 + (*c++ - '0');
         if (pid && cg_member(pid, mt) && ol + 24 < sizeof(o)) { ol += put_dec(o + ol, (unsigned long)pid); o[ol++] = '\n'; }
     }
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)CG_PROCS_MEMFD, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)CG_PROCS_MEMFD, (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     if (ol) z2_raw_svc(SYS_write, mfd, (long)o, (long)ol, 0, 0, 0);
     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
@@ -2864,7 +2869,7 @@ static long cg_proc_open(const char *h, long flags) {
         }
     }
     line[ll++] = '\n';
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-cgroup", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-cgroup", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     z2_raw_svc(SYS_write, mfd, (long)line, (long)ll, 0, 0, 0);
     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
@@ -2914,12 +2919,12 @@ static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
                     : z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)tpl[t], (long)buf, 0, 0, 0);
             if (e < 0) {
                 unsigned char *z = (unsigned char *)buf;
-                for (unsigned j = 0; j < (nr == SYS_statx ? 256u : 128u); j++) z[j] = 0;
+                for (unsigned j = 0; j < (nr == SYS_statx ? 256u : Z2ST_WORDS * 8u); j++) z[j] = 0;
                 if (nr == SYS_statx) { *(unsigned int *)buf = 0x7ff; *(unsigned int *)(buf + 4) = 1024; *(unsigned int *)(buf + 16) = 1; }
-                else { ((unsigned int *)buf)[5] = 1; ((int *)buf)[14] = 1024; }  // st_nlink・st_blksize
+                else { z2st_set_nlink((void *)buf, 1); z2st_set_blksize((void *)buf, 1024); }  // st_nlink・st_blksize
             }
             if (nr == SYS_statx) *(unsigned short *)(buf + 28) = (unsigned short)mode;
-            else ((unsigned int *)buf)[4] = mode;
+            else z2st_set_mode((void *)buf, mode);
             return 0;
         }
     }
@@ -2937,11 +2942,10 @@ static long dev_fake_stat(long nr, const char *host, unsigned long long buf) {
     }
     long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)"/dev/null", (long)buf, 0, 0, 0);
     if (e < 0) return e;
-    unsigned int *w = (unsigned int *)buf;
-    w[4] = 0020666;  // st_mode
-    w[6] = 0;        // st_uid
-    w[7] = 0;        // st_gid
-    *(unsigned long *)(buf + 32) = ((unsigned long)ma << 8) | (mi & 0xff) | ((unsigned long)(mi & ~0xffu) << 12);  // st_rdev
+    z2st_set_mode((void *)buf, 0020666);
+    z2st_set_uid((void *)buf, 0);
+    z2st_set_gid((void *)buf, 0);
+    z2st_set_rdev((void *)buf, ((unsigned long)ma << 8) | (mi & 0xff) | ((unsigned long)(mi & ~0xffu) << 12));
     return 0;
 }
 // fd の指す装置について dev_fake_stat (fstat・statx などの AT_EMPTY_PATH が EACCES で断られたとき)。nr は書く形
@@ -3043,14 +3047,14 @@ static long faccessat2_emul(const unsigned long long *a) {
     if (mode & ~7L) return -EINVAL;
     if (!p) return -EFAULT;
     if (!(fl & 0x1100)) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     long e = sc(SYS_newfstatat, dfd, (long)p, (long)st, fl & 0x1100, 0, 0);
     // Android は /proc/stat などの stat を SELinux で断る (EACCES) が、faccessat (たどる形) なら答える。
     // libpathrs は faccessat2(/proc の fd, "stat", F_OK, AT_SYMLINK_NOFOLLOW) で subset=pid かを見分けていて、
     // EACCES だと subset と誤り、無いファイル (/proc/self/setgroups) で「subset でない /proc」を開き直し続けて fd を使い切った
     if (e == -EACCES && p[0]) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
     if (e < 0 || !mode) return e;
-    if ((((unsigned int *)st)[4] & 0170000) == 0120000) return 0;  // AT_SYMLINK_NOFOLLOW でリンクそのもの
+    if ((z2st_mode(st) & 0170000) == 0120000) return 0;  // AT_SYMLINK_NOFOLLOW でリンクそのもの
     if (p[0]) return sc(SYS_faccessat, dfd, (long)p, mode, 0, 0, 0);
     char fp[40];  // AT_EMPTY_PATH: dirfd そのもの
     size_t fo = 0;
@@ -3271,10 +3275,10 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             *ret = dac_retry_parent2(nr, a, h1, h2, *ret);
             // フォルダを別の親へ動かすときは、そのフォルダ自体にも書く (中の ".." を書き換える。podman は層を展開した
             // 一時フォルダを置き場へ rename する。alpine の層の / は 0555 のことがある)
-            unsigned long st[16];
+            unsigned long st[Z2ST_WORDS];
             unsigned int o3 = 0;
             if (*ret == -EACCES && z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h1, (long)st, 0x100 /* AT_SYMLINK_NOFOLLOW */, 0, 0) == 0 &&
-                (((unsigned int *)st)[4] & 0170000) == 0040000 && dac_grant(h1, 0200, &o3)) {
+                (z2st_mode(st) & 0170000) == 0040000 && dac_grant(h1, 0200, &o3)) {
                 *ret = dac_retry_parent2(nr, a, h1, h2, *ret);
                 if (*ret == -EACCES) *ret = z2trap_fwd6(nr, a);  // 親には足さなくてよかったとき
                 if (*ret == 0) {  // 動いた先で権限を戻す
@@ -3447,7 +3451,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             long apid = proc_pid_of(h1, "auxv");  // z2k が組んだ auxv を返す (カーネルのものは z2k 本体の)
             struct z2k_info ri;
             if (apid > 0 && remote_info(apid, &ri)) {
-                long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-auxv", (a[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+                long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-auxv", (a[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
                 if (mfd >= 0) {
                     z2_raw_svc(SYS_write, mfd, (long)ri.auxv, (long)(ri.nauxv * 8), 0, 0, 0);
                     z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0);
@@ -3480,11 +3484,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             if (nr == SYS_faccessat || nr == 439 /* faccessat2 */) {
                 // 読み書きの可否だけを聞かれたら、root は常に可 (実行の可否は本当のビットで答える)
                 int m = (int)a[2];
-                unsigned long st[16];
+                unsigned long st[Z2ST_WORDS];
                 if (m && !(m & 1 /* X_OK */) && !startswith(h1, "/proc/") && !startswith(h1, "/sys/") && !startswith(h1, "/dev/") &&
                     z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h1, (long)st, 0, 0, 0) == 0 &&
-                    ((unsigned int *)st)[6] == (unsigned int)g_real_uid &&
-                    ((((unsigned int *)st)[4] & 0170000) == 0100000 || (((unsigned int *)st)[4] & 0170000) == 0040000))
+                    z2st_uid(st) == (unsigned int)g_real_uid &&
+                    ((z2st_mode(st) & 0170000) == 0100000 || (z2st_mode(st) & 0170000) == 0040000))
                     *ret = 0;
             } else {
                 *ret = dac_retry(nr, a, h1, *ret);
@@ -4050,7 +4054,7 @@ static unsigned int scm_view_pid(unsigned int real) { return g_pid.t ? (unsigned
 #include "z2ovl.h"  // OverlayFS (§ovl・段階 4)。§ns (z2ns.h) の mount の表を使う
 #include "z2nft.h"  // nftables の代わり (§nft)。§vnet (z2net.h) の置き場と §nl の答えの道具を使う
 
-static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv);
+static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long long *r, long nr);
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv);
 
 // ---- 名前空間ごとの sysctl の fd を procfs に見せる (1.1.32) ----------------------------------------
@@ -4136,7 +4140,7 @@ static unsigned long hstack_take_dead(void) {
         if (t <= 0) continue;
         unsigned long b = __atomic_load_n(&g_hstack[k].base, __ATOMIC_ACQUIRE);  // 0 = 作っている途中
         int g = g_hstack[k].tgid;
-        if (!b || g <= 0 || sc(131 /* tgkill */, g, t, 0, 0, 0, 0) != -ESRCH) continue;
+        if (!b || g <= 0 || sc(SYS_tgkill, g, t, 0, 0, 0, 0) != -ESRCH) continue;
         if (!__atomic_compare_exchange_n(&g_hstack[k].tid, &t, HS_BUSY, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue;
         __atomic_store_n(&g_hstack[k].base, 0, __ATOMIC_RELEASE);
         __atomic_store_n(&g_hstack[k].tid, HS_GONE, __ATOMIC_RELEASE);
@@ -4180,6 +4184,26 @@ static unsigned long hstack_top(void) {
 
 // fn(a0, a1, a2) を、top を頂上とするスタックの上で呼ぶ
 extern void z2k_call_on_stack(unsigned long top, void *fn, long a0, long a1, long a2);
+#if defined(__x86_64__)
+// rdi = top, rsi = fn, rdx = a0, rcx = a1, r8 = a2。元の rsp を新しいスタックに置き、戻ったら戻す。
+// 呼ぶ直前の rsp は 16 の倍数 (rbp を積んだ後に揃え、元の rsp を 16 バイトで置く)
+__asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on_stack:\n"
+        "  push %rbp\n"
+        "  mov %rsp, %rbp\n"
+        "  and $-16, %rdi\n"
+        "  mov %rsp, %rax\n"
+        "  mov %rdi, %rsp\n"
+        "  sub $16, %rsp\n"
+        "  mov %rax, (%rsp)\n"
+        "  mov %rsi, %rax\n"
+        "  mov %rdx, %rdi\n"
+        "  mov %rcx, %rsi\n"
+        "  mov %r8, %rdx\n"
+        "  call *%rax\n"
+        "  mov (%rsp), %rsp\n"
+        "  pop %rbp\n"
+        "  ret\n");
+#else
 __asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on_stack:\n"
         "  stp x29, x30, [sp, #-16]!\n"
         "  mov x29, sp\n"
@@ -4197,6 +4221,7 @@ __asm__(".text\n.globl z2k_call_on_stack\n.hidden z2k_call_on_stack\nz2k_call_on
         "  mov sp, x9\n"
         "  ldp x29, x30, [sp], #16\n"
         "  ret\n");
+#endif
 
 // プログラムのシグナル専用スタックの上で届いたときは、乗り換えた先 (z2k の専用スタック) を
 // 処理の間だけシグナル専用スタックとして登録する。
@@ -4266,7 +4291,7 @@ static long install_guest_filter(long nr, const unsigned long long *r) {
         prog[p++] = (struct sf){ 0x35, 1, 0, (unsigned)(end) };                    /* 上なら次へ */ \
         prog[p++] = (struct sf){ 0x06 /* RET|K */, 0, 0, 0x7fff0000u /* SECCOMP_RET_ALLOW */ };   \
     } while (0)
-    NEST_ALLOW_RANGE((uintptr_t)(void *)z2_raw_svc, (uintptr_t)(void *)z2_raw_svc_end + 4);
+    NEST_ALLOW_RANGE((uintptr_t)(void *)z2_raw_svc, (uintptr_t)(void *)z2_raw_svc_end + Z2_SVC_TAIL);
     // 処理役から戻る rt_sigreturn は z2k_restorer から出る (z2_raw_svc の外)。これも通さないと、
     // rt_sigreturn を許さない守り (openssh の権限分離の子・sshd-auth など) では、z2k が受け持った
     // syscall から戻るたびに守りに殺される — 守りを付ける prctl 自身も z2k が受けるので、付けた瞬間に死ぬ。
@@ -4319,7 +4344,7 @@ static const struct { short nr; const char *name; } kScName[] = {
     { SYS_rt_sigprocmask, "rt_sigprocmask" }, { SYS_rt_sigaction, "rt_sigaction" }, { SYS_rt_sigsuspend, "rt_sigsuspend" },
     { SYS_ppoll, "ppoll" }, { SYS_pselect6, "pselect6" }, { SYS_epoll_pwait, "epoll_pwait" }, { 441, "epoll_pwait2" },
     { SYS_accept, "accept" }, { SYS_chroot, "chroot" }, { SYS_getppid, "getppid" },
-    { 39, "umount2" }, { 40, "mount" }, { 41, "pivot_root" }, { 268, "setns" }, { 436, "close_range" },
+    { SYS_umount2, "umount2" }, { SYS_mount, "mount" }, { SYS_pivot_root, "pivot_root" }, { SYS_setns, "setns" }, { 436, "close_range" },
     { SYS_sendmsg, "sendmsg" }, { SYS_recvmsg, "recvmsg" }, { SYS_getsockname, "getsockname" },
     { SYS_getpeername, "getpeername" },
 };
@@ -4371,7 +4396,7 @@ static void trace_line(long nr, const unsigned long long *a, long ret) {
         }
     }
     o += put_str(b + o, ")");
-    if (nr == 40 /* mount */) {  // 行き先と指定 (読み専用の付け直しなどを追えるように。1.1.27)
+    if (nr == SYS_mount) {  // 行き先と指定 (読み専用の付け直しなどを追えるように。1.1.27)
         o += put_str(b + o, " [tgt=\"");
         const char *s = (const char *)a[1];
         for (size_t k = 0; s && s[k] && k < 300 && o < sizeof(b) - 120; k++) b[o++] = s[k];
@@ -4426,49 +4451,163 @@ static void trace_open(char **envp) {
     }
 }
 
+#if defined(__x86_64__)
+// ---- x86_64: レジスタの詰め替えと古い形の syscall の読み替え (z2arch.h の「共通の形」) ----------------
+// ucontext の gregs の並び (REG_R8 = 0 … REG_RIP = 16)
+enum { XG_R8 = 0, XG_R9 = 1, XG_R10 = 2, XG_RDI = 8, XG_RSI = 9, XG_RDX = 12, XG_RAX = 13, XG_RSP = 15, XG_RIP = 16 };
+struct x86_vregs {
+    unsigned long long r[34];  // aarch64 の並び: r[0]〜r[5] 引数・r[0] 戻り値・r[31] sp・r[32] pc
+    long nr;                   // 読み替えた後の番号
+    int legacy;                // 古い形を読み替えた (引数のレジスタは書き戻さない)
+    int done;                  // 読み替えの時点で答えが決まった (dup2 の同じ番号)
+    struct { long s, ns; } ts[2];  // utime・utimes・futimesat の時刻を timespec にした写し
+};
+// timeval[2] (秒・マイクロ秒) を timespec[2] へ。NULL はそのまま (今の時刻)
+static unsigned long long x86_tv_to_ts(struct x86_vregs *v, unsigned long long tv) {
+    if (!tv) return 0;
+    const long *t = (const long *)tv;
+    for (int i = 0; i < 2; i++) { v->ts[i].s = t[2 * i]; v->ts[i].ns = t[2 * i + 1] * 1000; }
+    return (unsigned long long)(uintptr_t)v->ts;
+}
+// x86_64 にだけある古い形を、z2k が受け持つ *at の形 (aarch64 と同じ) に読み替える。
+// 読み替えた引数で本物を呼んでも同じ意味になる (rename → renameat (AT_FDCWD, …) など)
+static void x86_legacy_to_at(struct x86_vregs *v) {
+    unsigned long long *r = v->r, a0 = r[0], a1 = r[1], a2 = r[2], a3 = r[3];
+    const unsigned long long cwd = (unsigned long long)(long)AT_FDCWD;
+    long nr = v->nr;
+    v->legacy = 1;
+    if (nr == SYS_open) { v->nr = SYS_openat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = a2; }
+    else if (nr == SYS_creat) { v->nr = SYS_openat; r[0] = cwd; r[1] = a0; r[2] = O_CREAT | O_WRONLY | O_TRUNC; r[3] = a1; }
+    else if (nr == SYS_stat || nr == SYS_lstat) {
+        v->nr = SYS_newfstatat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = nr == SYS_lstat ? AT_SYMLINK_NOFOLLOW : 0;
+    }
+    else if (nr == SYS_access) { v->nr = SYS_faccessat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = 0; }
+    else if (nr == SYS_readlink) { v->nr = SYS_readlinkat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = a2; }
+    else if (nr == SYS_mkdir) { v->nr = SYS_mkdirat; r[0] = cwd; r[1] = a0; r[2] = a1; }
+    else if (nr == SYS_mknod) { v->nr = SYS_mknodat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = a2; }
+    else if (nr == SYS_rmdir || nr == SYS_unlink) {
+        v->nr = SYS_unlinkat; r[0] = cwd; r[1] = a0; r[2] = nr == SYS_rmdir ? AT_REMOVEDIR : 0;
+    }
+    else if (nr == SYS_rename) { v->nr = SYS_renameat; r[0] = cwd; r[1] = a0; r[2] = cwd; r[3] = a1; }
+    else if (nr == SYS_link) { v->nr = SYS_linkat; r[0] = cwd; r[1] = a0; r[2] = cwd; r[3] = a1; r[4] = 0; }
+    else if (nr == SYS_symlink) { v->nr = SYS_symlinkat; r[0] = a0; r[1] = cwd; r[2] = a1; }
+    else if (nr == SYS_chmod) { v->nr = SYS_fchmodat; r[0] = cwd; r[1] = a0; r[2] = a1; }
+    else if (nr == SYS_chown || nr == SYS_lchown) {
+        v->nr = SYS_fchownat; r[0] = cwd; r[1] = a0; r[2] = a1; r[3] = a2; r[4] = nr == SYS_lchown ? AT_SYMLINK_NOFOLLOW : 0;
+    }
+    else if (nr == SYS_utime) {  // (path, struct utimbuf { actime, modtime } *)
+        unsigned long long ts = 0;
+        if (a1) {
+            const long *u = (const long *)a1;
+            v->ts[0].s = u[0]; v->ts[0].ns = 0; v->ts[1].s = u[1]; v->ts[1].ns = 0;
+            ts = (unsigned long long)(uintptr_t)v->ts;
+        }
+        v->nr = SYS_utimensat; r[0] = cwd; r[1] = a0; r[2] = ts; r[3] = 0;
+    }
+    else if (nr == SYS_utimes) { v->nr = SYS_utimensat; r[0] = cwd; r[1] = a0; r[2] = x86_tv_to_ts(v, a1); r[3] = 0; }
+    else if (nr == SYS_futimesat) { v->nr = SYS_utimensat; r[0] = a0; r[1] = a1; r[2] = x86_tv_to_ts(v, a2); r[3] = 0; }
+    else if (nr == SYS_dup2) {
+        // dup3 は同じ番号を EINVAL で断るが、dup2 は「開いていればその番号」を返す
+        if (a0 == a1) {
+            long fl = z2_raw_svc(SYS_fcntl, (long)(int)a0, 1 /* F_GETFD */, 0, 0, 0, 0);
+            r[0] = (unsigned long long)(fl < 0 ? fl : (long)(int)a0);
+            v->done = 1;
+            return;
+        }
+        v->nr = SYS_dup3; r[2] = 0;
+    }
+    else if (nr == SYS_getpgrp) { v->nr = SYS_getpgid; r[0] = 0; }
+    // musl は x86_64 では fork・vfork を専用の番号で呼ぶ (aarch64 には無く、clone を使う)。pid の名前空間の中では
+    // 捕まえて clone の形 (aarch64 の順) にし、ns_handle の pid_clone に通す (vfork の形も fork にして受ける)
+    else if (nr == SYS_fork || nr == SYS_vfork) {
+        v->nr = SYS_clone;
+        r[0] = 17 /* SIGCHLD */ | (nr == SYS_vfork ? 0x100 /* CLONE_VM */ | 0x4000 /* CLONE_VFORK */ : 0);
+        r[1] = r[2] = r[3] = r[4] = 0;
+    }
+    else v->legacy = 0;
+    (void)a3;
+}
+// 捕まえる古い形 (install_filter の x86_64 の分)。読み替え先を捕まえるときだけ入れる
+static const int g_x86_path_legacy[] = {
+    SYS_open, SYS_creat, SYS_stat, SYS_lstat, SYS_access, SYS_mkdir, SYS_mknod, SYS_rmdir, SYS_unlink,
+    SYS_rename, SYS_link, SYS_symlink, SYS_chmod, SYS_chown, SYS_lchown, SYS_utime, SYS_utimes, SYS_futimesat,
+};
+static void x86_regs_load(void *ucv, const siginfo_t *si, struct x86_vregs *v) {
+    const greg_t *g = ((ucontext_t *)ucv)->uc_mcontext.gregs;
+    memset(v, 0, sizeof(*v));
+    v->r[0] = (unsigned long long)g[XG_RDI]; v->r[1] = (unsigned long long)g[XG_RSI]; v->r[2] = (unsigned long long)g[XG_RDX];
+    v->r[3] = (unsigned long long)g[XG_R10]; v->r[4] = (unsigned long long)g[XG_R8]; v->r[5] = (unsigned long long)g[XG_R9];
+    v->r[31] = (unsigned long long)g[XG_RSP]; v->r[32] = (unsigned long long)g[XG_RIP];
+    v->nr = si->si_syscall;
+    if (v->nr == SYS_clone) {  // x86_64 の clone は (flags, stack, ptid, ctid, tls)。aarch64 の順 (…, tls, ctid) へ
+        unsigned long long t = v->r[3]; v->r[3] = v->r[4]; v->r[4] = t;
+    }
+    x86_legacy_to_at(v);
+}
+// 戻り値 (rax) と sp だけ書き戻す。引数のレジスタは本物の syscall と同じく変えない (rcx・r11 以外は保たれる)
+static void x86_regs_store(void *ucv, const struct x86_vregs *v) {
+    greg_t *g = ((ucontext_t *)ucv)->uc_mcontext.gregs;
+    g[XG_RAX] = (greg_t)v->r[0];
+    g[XG_RSP] = (greg_t)v->r[31];
+}
+#endif
+
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
+#if defined(__x86_64__)
+    // z2k の目印 (と Android のアプリ用フィルタの 0) のときだけ詰め替える。よその目印はプログラムの処理役へ
+    // 文脈ごと渡すので、レジスタに触らない (on_sigsys_inner の §nest)
+    struct x86_vregs v;
+    int conv = si->si_code == 1 /* SYS_SECCOMP */ && (si->si_errno == (int)Z2K_TAG || si->si_errno == 0);
+    if (conv) {
+        x86_regs_load(ucv, si, &v);
+        if (v.done) { x86_regs_store(ucv, &v); return; }
+    } else memset(&v, 0, sizeof(v));
+    unsigned long long *r = v.r;
+    long nr = conv ? v.nr : si->si_syscall;
+#else
+    unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs;
+    long nr = si->si_syscall;
+#endif
     if (g_trace_fd >= 0 && si->si_code == 1 /* SYS_SECCOMP */) {
-        unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs, a[6];
+        unsigned long long a[6];
         memcpy(a, r, sizeof(a));
-        long nr = si->si_syscall;
         // 成功した execve は戻ってこないので、呼ぶ前に成功として書く (失敗して戻ったらもう 1 行書く)
         if (nr == SYS_execve || nr == SYS_execveat) trace_line(nr, a, 0);
         trace_enter(nr);
-        on_sigsys_inner(sig, si, ucv);
+        on_sigsys_inner(sig, si, ucv, r, nr);
         if ((nr != SYS_execve && nr != SYS_execveat) || (long)r[0] != 0) trace_line(nr, a, (long)r[0]);
-        return;
-    }
-    if (g_debug) {
-        unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs;
-        put("z2k: nr="); put_num(si->si_syscall);
-        if (si->si_syscall == SYS_openat || si->si_syscall == SYS_newfstatat || si->si_syscall == SYS_readlinkat ||
-            si->si_syscall == SYS_faccessat || si->si_syscall == SYS_statx) { put(" "); put((const char *)r[1]); }
-        if (si->si_syscall == SYS_execve) { put(" "); put((const char *)r[0]); }
-        on_sigsys_inner(sig, si, ucv);
+    } else if (g_debug) {
+        put("z2k: nr="); put_num(nr);
+        if (nr == SYS_openat || nr == SYS_newfstatat || nr == SYS_readlinkat ||
+            nr == SYS_faccessat || nr == SYS_statx) { put(" "); put((const char *)r[1]); }
+        if (nr == SYS_execve) { put(" "); put((const char *)r[0]); }
+        on_sigsys_inner(sig, si, ucv, r, nr);
         put(" -> "); put_num((long)r[0]); put("\n");
-        return;
+    } else {
+        on_sigsys_inner(sig, si, ucv, r, nr);
     }
-    on_sigsys_inner(sig, si, ucv);
+#if defined(__x86_64__)
+    if (conv) x86_regs_store(ucv, &v);
+#endif
 }
-static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
+static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long long *r, long nr) {
     (void)sig;
     ucontext_t *uc = (ucontext_t *)ucv;
-    unsigned long long *r = uc->uc_mcontext.regs;
     if (si->si_code != 1 /* SYS_SECCOMP */) return;      // アプリ自身が出した SIGSYS は無視
     mnt_sync();  // 同じ mount の名前空間のほかのプロセスが表を書き換えていたら写し直す (§ns)
     userns_apply();  // uid_map などへ書かれた中身を当てる (§userns。書き込み待ちが無ければ何もしない)
     if (si->si_errno == (int)Z2K_GUEST0_TAG) si->si_errno = 0;  // プログラムの守りの目印 0 (下の「よそ」へ)
     else if (si->si_errno == 0) {  // Android のアプリ用フィルタが止めた syscall (z2root と同じ答え)
-        long anr = si->si_syscall;
+        long anr = nr;
         if (sysv_handle(anr, r) || mq_handle(anr, r)) return;
-        if ((anr == 40 && (fz_mount(r) || mnt_mount(r))) || (anr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
-        if (anr == 99) { r[0] = (unsigned long long)rob_set((unsigned long)r[0], (unsigned long)r[1]); return; }  // set_robust_list (§robust)
-        if (anr == 100) { r[0] = (unsigned long long)rob_get((long)(int)r[0], (unsigned long *)r[1], (unsigned long *)r[2]); return; }  // get_robust_list
-        if (anr == 202) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
+        if ((anr == SYS_mount && (fz_mount(r) || mnt_mount(r))) || (anr == SYS_umount2 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE (§fuse)  // SysV IPC・POSIX のキュー (§ipc): Android はアプリに許さない
+        if (anr == SYS_set_robust_list) { r[0] = (unsigned long long)rob_set((unsigned long)r[0], (unsigned long)r[1]); return; }  // set_robust_list (§robust)
+        if (anr == SYS_get_robust_list) { r[0] = (unsigned long long)rob_get((long)(int)r[0], (unsigned long *)r[1], (unsigned long *)r[2]); return; }  // get_robust_list
+        if (anr == SYS_accept) {  // accept: bionic は accept4 しか使わないので Android は accept を止める。同じ意味の accept4 で
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
         }
-        if (anr == 51) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
+        if (anr == SYS_chroot) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
             if (!g_fakeroot || !g_z2p.root_len) { r[0] = (unsigned long long)-EPERM; return; }
             int thr = fs_thread_private();  // unshare(CLONE_FS) したスレッド: そのスレッドの写しを付け替える (z2path.h の g_z2pov)
             if (!thr && vm_shared_with_parent()) thr = fs_child_private();  // vfork の子 (上の vm_shared_with_parent)
@@ -4488,8 +4627,10 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
             r[0] = (unsigned long long)e;
             return;
         }
-        int priv = (anr >= 143 && anr <= 152 && anr != 148 && anr != 150) || anr == 159 ||  // set*id・setgroups
-                   anr == 54 || anr == 55 || anr == 52 || anr == 53;                        // chown・chmod 系
+        int priv = anr == SYS_setregid || anr == SYS_setgid || anr == SYS_setreuid || anr == SYS_setuid ||
+                   anr == SYS_setresuid || anr == SYS_setresgid || anr == SYS_setfsuid || anr == SYS_setfsgid ||
+                   anr == SYS_setgroups ||  // set*id・setgroups
+                   anr == SYS_fchownat || anr == SYS_fchown || anr == SYS_fchmod || anr == SYS_fchmodat;                        // chown・chmod 系
         if (priv && g_fakeroot && cred_is_setter(anr)) { r[0] = (unsigned long long)cred_set(anr, r); return; }
         r[0] = priv && g_fakeroot ? 0 : (unsigned long long)-ENOSYS;
         return;
@@ -4513,7 +4654,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         z2_raw_svc(SYS_tgkill, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), SIGSYS, 0, 0, 0);
         return;
     }
-    long nr = si->si_syscall, ret;
+    long ret;
     if (nr == SYS_rt_sigaction && g_pid.t && (int)r[0] > 0 && (int)r[0] < 65 && (int)r[0] != SIGSYS && r[3] == 8) {
         // pid の名前空間の中: SA_SIGINFO の受け手は si_pid を直す包みに (z2ns.h の pid_sigwrap)。問い合わせには本来の受け手を返す
         int sg = (int)r[0];
@@ -4527,19 +4668,19 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
                 r[1] = (unsigned long long)(uintptr_t)act;
             }
         }
-        int done = z2trap_guard(nr, uc, &ret);
+        int done = z2trap_guard_r(nr, r, uc, &ret);
         if (!done) ret = z2trap_fwd6(nr, r);
         r[1] = keep;
         if (ret == 0 && uo && uo[0] == (unsigned long long)(uintptr_t)pid_sigwrap && prev) uo[0] = (unsigned long long)(uintptr_t)prev;
         r[0] = (unsigned long long)ret;
         return;
     }
-    if (z2trap_guard(nr, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
+    if (z2trap_guard_r(nr, r, uc, &ret)) { r[0] = (unsigned long long)ret; return; }
     // getdents64 は pid の名前空間 (/proc の一覧) と FUSE の両方が捕まえる。FUSE の fd ならそちらが先 (§fuse)
     if (nr == SYS_getdents64 && g_fuse_on && fz_fd_handle(nr, r)) return;
-    if (nr == 98 && rob_futex_wait(r)) return;  // 共有の futex の待ち: 居なくなった持ち主の robust mutex (§robust)
-    if (nr == 94) rob_exit_all();  // exit_group: robust list の片付け (§robust)。exit_group は本物へ
-    if (nr == 93) { netns_thread_exit(); fs_thread_exit(); }  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
+    if (nr == SYS_futex && rob_futex_wait(r)) return;  // 共有の futex の待ち: 居なくなった持ち主の robust mutex (§robust)
+    if (nr == SYS_exit_group) rob_exit_all();  // exit_group: robust list の片付け (§robust)。exit_group は本物へ
+    if (nr == SYS_exit) { netns_thread_exit(); fs_thread_exit(); }  // スレッドの exit: net の名前空間をスレッドが変える前へ (§vnet・z2net.h の g_nsthr)。exit は本物へ
     if (pid_handle(nr, r)) return;  // pid の名前空間の中 (§ns)。引数だけ読み替えて続けるものもある
     if (g_net && vs_handle(nr, r)) return;  // net の名前空間の中の TCP・UDP (§vnet N2・z2net.h)
     if (vnet_loop_dns(nr, r)) return;  // 名前空間から戻った内蔵 DNS の UDP
@@ -4552,7 +4693,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     // (crun は Docker の spec の oomScoreAdj を書いて、失敗するとコンテナを作れない・1.0.314)
     if (nr == SYS_openat && g_fakeroot && r[1] && ((long)r[2] & O_ACCMODE) != O_RDONLY && oom_adj_path((long)(int)r[0], (const char *)r[1])) {
         // (開くのは許すが、今より低い値を書くと EACCES。書く前には分からないので、書き込みの open は受け取るだけの memfd にする)
-        r[0] = (unsigned long long)z2_raw_svc(279 /* memfd_create */, (long)"z2k-oom", ((long)r[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+        r[0] = (unsigned long long)z2_raw_svc(SYS_memfd_create, (long)"z2k-oom", ((long)r[2] & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
         return;
     }
     if (nr == SYS_readlinkat && r[1] && ns_readlink((const char *)r[1], (char *)r[2], (size_t)r[3], &ret)) { r[0] = (unsigned long long)ret; return; }
@@ -4615,14 +4756,14 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
     if (g_nl_on && nl_handle(nr, r)) return;  // netlink の代わりの fd (§nl)
     if (g_fuse_on && (fdev_handle(nr, r) || fz_fd_handle(nr, r))) return;  // FUSE の fd (§fuse)
     if (cg_freeze_write(nr, r)) return;  // §cg: cgroup.freeze へ書いた時点で停止・再開する
-    if ((nr == 40 && (fz_mount(r) || mnt_mount(r))) || (nr == 39 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE の mount・umount2
+    if ((nr == SYS_mount && (fz_mount(r) || mnt_mount(r))) || (nr == SYS_umount2 && (fz_umount(r) || mnt_umount(r)))) return;  // FUSE の mount・umount2
     if (sysv_handle(nr, r) || mq_handle(nr, r)) return;  // SysV IPC・POSIX のキュー (§ipc)
     if (nofile_handle(nr, r)) return;  // RLIMIT_NOFILE (§nofile)
-    if (nr == 280 /* bpf */ && g_fakeroot) {
+    if (nr == SYS_bpf && g_fakeroot) {
         // cgroup の装置の制限 (BPF_PROG_TYPE_CGROUP_DEVICE。crun は cgroup を使うとき作る)。cgroup は §cg の見せかけで
         // 制限は効かないので、読み込み・取り付けは受けたことにする (下のフィルタで捕まえる番号だけ来る)
         long cmd = (long)r[0];
-        if (cmd == 5 /* BPF_PROG_LOAD */) r[0] = (unsigned long long)z2_raw_svc(279 /* memfd_create */, (long)"z2k-bpf", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+        if (cmd == 5 /* BPF_PROG_LOAD */) r[0] = (unsigned long long)z2_raw_svc(SYS_memfd_create, (long)"z2k-bpf", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
         else if (cmd == 16 /* BPF_PROG_QUERY */) {
             if (r[1] && r[2] >= 28) *(uint32_t *)((char *)r[1] + 24) = 0;  // query.prog_cnt (u32 が 4 つ・u64 の prog_ids の後)
             r[0] = r[1] ? 0 : (unsigned long long)-EFAULT;
@@ -4684,17 +4825,17 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         case SYS_setuid: case SYS_setgid: case SYS_setreuid: case SYS_setregid:
         case SYS_setresuid: case SYS_setresgid: case SYS_setfsuid: case SYS_setfsgid: case SYS_setgroups:
             r[0] = (unsigned long long)cred_set(nr, r); return;
-        case 90: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
-        case 91: r[0] = (unsigned long long)cap_set(r); return;  // capset
-        case 138: {  // rt_sigqueueinfo(tgid, sig, info): 名前空間の init の守り (1.0.331)
+        case SYS_capget: r[0] = (unsigned long long)cap_get(r); return;  // capget (§cap)
+        case SYS_capset: r[0] = (unsigned long long)cap_set(r); return;  // capset
+        case SYS_rt_sigqueueinfo: {  // rt_sigqueueinfo(tgid, sig, info): 名前空間の init の守り (1.0.331)
             if ((long)(int)r[0] > 1 && pid_init_sig_drop((long)(int)r[0], (int)r[1])) { r[0] = 0; return; }
             r[0] = (unsigned long long)z2trap_fwd6(nr, r);
             return;
         }
-        case 130: case 131: case 240: {  // tkill(tid, sig)・tgkill(tgid, tid, sig)・rt_tgsigqueueinfo(tgid, tid, sig, info): 名前空間の init の守り
+        case SYS_tkill: case SYS_tgkill: case SYS_rt_tgsigqueueinfo: {  // tkill(tid, sig)・tgkill(tgid, tid, sig)・rt_tgsigqueueinfo(tgid, tid, sig, info): 名前空間の init の守り
             // (1.1.1。外から送るときはここだけ・中から送るときは pid_handle が番号を本物に直してからここへ来る)
             long tp = (long)(int)r[0];
-            int sg = (int)(nr == 130 ? r[1] : r[2]);
+            int sg = (int)(nr == SYS_tkill ? r[1] : r[2]);
             if (tp > 1 && pid_init_sig_drop(tp, sg)) { r[0] = 0; return; }
             r[0] = (unsigned long long)z2trap_fwd6(nr, r);
             return;
@@ -4739,7 +4880,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = (unsigned long long)ret;
         if (g_fakeroot && ret == 0) {  // stat の持ち主: 本物の uid・gid を 0 に見せる
             unsigned int *u = 0, *gid = 0;
-            if (nr == SYS_newfstatat) { u = (unsigned int *)(r[2] + 24); gid = (unsigned int *)(r[2] + 28); }
+            if (nr == SYS_newfstatat) { u = (unsigned int *)(r[2] + Z2ST_OFF_UID); gid = (unsigned int *)(r[2] + Z2ST_OFF_GID); }
             // struct statx: mask(4) blksize(4) attributes(8) nlink(4) uid(4) gid(4)
             else if (nr == SYS_statx) { u = (unsigned int *)(r[4] + 20); gid = (unsigned int *)(r[4] + 24); }
             if (u && *u == (unsigned int)g_real_uid) *u = 0;
@@ -4751,7 +4892,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         ret = z2trap_fwd6(nr, r);
         if (ret == -EACCES) ret = dev_fake_fstat((long)(int)r[0], r[1]);  // stat を断られる装置 (dev_fake_stat)
         if (ret == 0) {
-            unsigned int *u = (unsigned int *)(r[1] + 24), *gid = (unsigned int *)(r[1] + 28);
+            unsigned int *u = (unsigned int *)(r[1] + Z2ST_OFF_UID), *gid = (unsigned int *)(r[1] + Z2ST_OFF_GID);
             if (*u == (unsigned int)g_real_uid) *u = 0;
             if (*gid == (unsigned int)g_real_gid) *gid = 0;
         }
@@ -4763,6 +4904,12 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
         r[0] = (unsigned long long)((ret == -EPERM || ret == -EACCES) && g_cred.uid[CR_EFF] == 0 ? 0 : ret);
         return;
     }
+#if defined(__x86_64__)
+    // 名前空間で受け持たなかった clone (r[] は aarch64 の順)。新しいスタックを渡す形は、処理役の中で呼ぶと子が
+    // 新しいスタックから戻り先を読んで落ちる (aarch64 は戻り先がレジスタにある) ので、受けずに EPERM
+    // (Android の上ではカーネルも EPERM で断る名前空間のビット付きの clone だけがここへ来る)
+    if (nr == SYS_clone) { r[0] = (unsigned long long)(r[1] ? -EPERM : z2_clone5(r[0], 0, r[2], r[3], r[4])); return; }
+#endif
     switch (nr) {
     case SYS_execve:
         ret = exec_via_self((const char *)r[0], (char *const *)r[1], (char *const *)r[2]);
@@ -4789,7 +4936,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
                 // z2k の bind は読み専用を強制しないので、memfd にしないと写し直しを繰り返す)
                 long src = z2_raw_svc(SYS_openat, AT_FDCWD, (long)lnk, O_RDONLY | O_CLOEXEC, 0, 0, 0);  // O_PATH の fd でも読めるように開き直す
                 if (src < 0) { ret = src; break; }
-                long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-exec", 1 /* MFD_CLOEXEC */ | 2 /* MFD_ALLOW_SEALING */, 0, 0, 0, 0);
+                long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-exec", 1 /* MFD_CLOEXEC */ | 2 /* MFD_ALLOW_SEALING */, 0, 0, 0, 0);
                 if (mfd < 0) { z2_raw_svc(SYS_close, src, 0, 0, 0, 0, 0); ret = mfd; break; }
                 const size_t copy_size = 65536;
                 long cbuf = sc(SYS_mmap, 0, copy_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -4852,7 +4999,12 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv) {
 }
 
 // rt_sigreturn の踏み台 (SA_RESTORER)。libc が無いので自前で持つ。§nest の守りの前置きはこの番地を通す
+#if defined(__x86_64__)
+// x86_64 は SA_RESTORER が必須 (カーネルは踏み台を用意しない)。rt_sigreturn は 15
+__asm__(".text\n.globl z2k_restorer\n.hidden z2k_restorer\nz2k_restorer:\n  mov $15, %eax\n  syscall\n");
+#else
 __asm__(".text\n.globl z2k_restorer\n.hidden z2k_restorer\nz2k_restorer:\n  mov x8, #139\n  svc #0\n");
+#endif
 
 static void install_handler(void) {
     struct { void *h; unsigned long flags; void *restorer; uint64_t mask; } ka;
@@ -4913,11 +5065,12 @@ static void install_filter(const char *trap_spec) {
     base[n++] = SYS_readlinkat;  // /proc/self/exe を、z2k ではなく動いているプログラムにする
     base[n++] = SYS_seccomp;     // プログラム自身が入れる seccomp の守り (処理役ごと止められるため)
     base[n++] = SYS_wait4;       // デバッガ側で z2k の子の exec の知らせを預かる (exec_hold)
-    for (int k = 180; k <= 197; k++) base[n++] = k;  // POSIX のキュー 180〜185・SysV IPC 186〜197 (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
-    base[n++] = 39; base[n++] = 40;  // umount2・mount (FUSE §fuse・mount の名前空間 §ns)
-    base[n++] = 41;                  // pivot_root (§ns)
-    base[n++] = 268;                 // setns (§ns)
-    base[n++] = 94;                  // exit_group (§robust: robust list の片付け)
+    // POSIX のキュー (mq_*)・SysV IPC (msg*・sem*・shm*) (§ipc。Android のフィルタが止めるものも自分の目印で受ける)
+    for (int k = 0; k < IPC_NNRS; k++) base[n++] = g_ipc_nrs[k];
+    base[n++] = SYS_umount2; base[n++] = SYS_mount;  // umount2・mount (FUSE §fuse・mount の名前空間 §ns)
+    base[n++] = SYS_pivot_root;      // pivot_root (§ns)
+    base[n++] = SYS_setns;           // setns (§ns)
+    base[n++] = SYS_exit_group;      // exit_group (§robust: robust list の片付け)
     base[n++] = SYS_sendfile;        // FUSE のファイルから読む sendfile (in_fd は 2 番目の引数なので範囲で捕まえられない)
     base[n++] = SYS_exit_group;      // 終わるときに FUSE の開いたままのファイルを閉じたことに
     base[n++] = 436;                 // close_range: z2k が exec の後へ渡す fd を残す (close_range_do)
@@ -4925,7 +5078,7 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const int fr[] = { SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid, SYS_getresuid, SYS_getresgid, SYS_getgroups, SYS_fstat, SYS_kill, SYS_fchown, SYS_fchmod,
                                   SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
-                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg, 424 /* pidfd_send_signal */, 138 /* rt_sigqueueinfo */ };
+                                  SYS_setfsuid, SYS_setfsgid, SYS_setgroups, SYS_sendmsg, SYS_recvmsg, 424 /* pidfd_send_signal */, SYS_rt_sigqueueinfo };
         for (unsigned i = 0; i < sizeof(fr) / sizeof(fr[0]); i++) base[n++] = fr[i];
     }
     if (g_z2p.root_len) {
@@ -4954,6 +5107,19 @@ static void install_filter(const char *trap_spec) {
     uintptr_t xlo, xhi;
     find_z2root_loader(&xlo, &xhi);
     if (m < 0 || z2trap_install_filter2(all, m, Z2K_TAG, xlo, xhi) != 0) die("フィルタを入れられない", 0, 0);
+#if defined(__x86_64__)
+    // x86_64 にだけある古い形 (open・stat・rename など)。上の表は 96 個の上限があるので別のフィルタで。
+    // 入口で *at の形に読み替える (x86_legacy_to_at)。読み替え先を捕まえるときだけ入れる
+    {
+        int leg[Z2TRAP_MAX_NRS], nl = 0;
+        leg[nl++] = SYS_readlink;  // readlinkat は上で必ず捕まえる (/proc/self/exe)
+        if (g_z2p.root_len) {
+            for (unsigned i = 0; i < sizeof(g_x86_path_legacy) / sizeof(g_x86_path_legacy[0]); i++) leg[nl++] = g_x86_path_legacy[i];
+            leg[nl++] = SYS_dup2;  // dup3 と同じくゲストのパスを継ぐ (下の fsn)
+        }
+        if (z2trap_install_filter(leg, nl, Z2K_TAG) != 0) die("古い形の syscall のフィルタを入れられない", 0, 0);
+    }
+#endif
     // 待つ syscall はマスクを渡したときだけ (z2trap.h の守り)
     if (z2trap_install_mask_guard(Z2K_TAG) != 0) die("待つ syscall のフィルタを入れられない", 0, 0);
     // clone3: CLONE_CLEAR_SIGHAND が子の処理役を外すため (C ライブラリは clone に切り替える)
@@ -4992,7 +5158,7 @@ static void install_filter(const char *trap_spec) {
     if (g_fakeroot) {
         static const uint32_t peercred[] = { 17 /* SO_PEERCRED */ };
         if (z2trap_install_argtrap(SYS_getsockopt, 2, peercred, 1, Z2K_TAG) != 0) die("getsockopt のフィルタを入れられない", 0, 0);
-        static const int capn[] = { 90 /* capget */, 91 /* capset */ };  // §cap
+        static const int capn[] = { SYS_capget, SYS_capset };  // §cap
         if (z2trap_install_filter(capn, 2, Z2K_TAG) != 0) die("capget のフィルタを入れられない", 0, 0);
     }
     if (g_z2p.root_len) {  // §cg の置き場を指す fd の fstatfs を cgroup2 に見せる・§selx (handle_path)。⚠ 上の表は 96 個の上限ちょうどなので別のフィルタで
@@ -5003,16 +5169,16 @@ static void install_filter(const char *trap_spec) {
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)
     // + CLONE_PARENT (0x8000・1.1.32): 子を親の cgroup に足す (z2ns.h の ns_handle・z2k.c の cg_adopt_child)
-    static const struct z2trap_argeq nsf[] = { { 220 /* clone */, 0, 0x7e028000u, 1 }, { 97 /* unshare */, 0, 0x7e020280u /* + CLONE_FS (fs_thread_mark)・CLONE_NEWTIME */, 1 } };
+    static const struct z2trap_argeq nsf[] = { { SYS_clone, 0, 0x7e028000u, 1 }, { SYS_unshare, 0, 0x7e020280u /* + CLONE_FS (fs_thread_mark)・CLONE_NEWTIME */, 1 } };
     if (z2trap_install_argeq(nsf, 2, Z2K_TAG) != 0) die("clone のフィルタを入れられない", 0, 0);
     // RLIMIT_NOFILE (7) の読み書きだけ (§nofile)・プロセスをまたぐ futex の待ち (§robust の rob_futex_wait。フィルタを増やさないよう同じものに)
-    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { 163 /* getrlimit */, 0, 7, 0 }, { 164 /* setrlimit */, 0, 7, 0 },
-                                                  { 98 /* futex */, 1, 0, 0 }, { 98, 1, 9, 0 }, { 98, 1, 265, 0 },
-                                                  { 98, 1, 6, 0 }, { 98, 1, 8, 0 }, { 98, 1, 13, 0 }, { 98, 1, 269, 0 },  // 共有の PI の lock (§robust・1.0.333)
+    static const struct z2trap_argeq nofile[] = { { SYS_prlimit64, 1, 7, 0 }, { SYS_getrlimit, 0, 7, 0 }, { SYS_setrlimit, 0, 7, 0 },
+                                                  { SYS_futex, 1, 0, 0 }, { SYS_futex, 1, 9, 0 }, { SYS_futex, 1, 265, 0 },
+                                                  { SYS_futex, 1, 6, 0 }, { SYS_futex, 1, 8, 0 }, { SYS_futex, 1, 13, 0 }, { SYS_futex, 1, 269, 0 },  // 共有の PI の lock (§robust・1.0.333)
                                                   // 名前空間の外からの tkill・tgkill・rt_tgsigqueueinfo の init の守り (1.1.1。SIGHUP・SIGINT・SIGQUIT・SIGTERM だけ:
                                                   // 全部捕まえると Go の SIGURG の横取り (tgkill) が毎回処理役を通る)。root の見せかけのときだけ (kill と同じ)
-                                                  { 130, 1, 1, 0 }, { 130, 1, 2, 0 }, { 130, 1, 3, 0 }, { 130, 1, 15, 0 },
-                                                  { 131, 2, 1, 0 }, { 131, 2, 2, 0 }, { 131, 2, 3, 0 }, { 131, 2, 15, 0 }, { 240, 2, 15, 0 } };
+                                                  { SYS_tkill, 1, 1, 0 }, { SYS_tkill, 1, 2, 0 }, { SYS_tkill, 1, 3, 0 }, { SYS_tkill, 1, 15, 0 },
+                                                  { SYS_tgkill, 2, 1, 0 }, { SYS_tgkill, 2, 2, 0 }, { SYS_tgkill, 2, 3, 0 }, { SYS_tgkill, 2, 15, 0 }, { SYS_rt_tgsigqueueinfo, 2, 15, 0 } };
     // fcntl の F_DUPFD (0)・F_DUPFD_CLOEXEC (1030) も rootfs のときだけ (g_fdg を継ぐ・1.1.32。フィルタを増やさないよう同じものに)
     struct z2trap_argeq nfz[24];
     int nn = 0;
@@ -5106,7 +5272,7 @@ static int load_img(const char *path, struct img *out, unsigned long pagesz) {
     if (fd < 0) return (int)fd;
     Elf64_Ehdr eh;
     if (xpread((int)fd, &eh, sizeof(eh), 0) != (long)sizeof(eh) || memcmp(eh.e_ident, ELFMAG, SELFMAG) != 0 ||
-        eh.e_machine != EM_AARCH64 || eh.e_phnum > 64) {
+        eh.e_machine != Z2_EM_MACHINE || eh.e_phnum > 64) {
         sc(SYS_close, fd, 0, 0, 0, 0, 0);
         return -ENOEXEC;
     }
@@ -5554,8 +5720,18 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         z2k_loaded_hook();
     }
 
+#if defined(__x86_64__)
+    // x86_64 の入口の約束: rsp は argc を指し、rdx は終わりに呼ぶ関数 (無ければ 0)
+    __asm__ volatile("mov %0, %%rsp\n  xor %%edx, %%edx\n  xor %%ebp, %%ebp\n  jmp *%1\n" : : "r"(nsp), "r"(entry) : "memory", "rdx");
+#else
     __asm__ volatile("mov sp, %0\n  mov x0, #0\n  br %1\n" : : "r"(nsp), "r"(entry) : "memory", "x0");
+#endif
     __builtin_unreachable();
 }
 
+#if defined(__x86_64__)
+// カーネルから来たときの rsp は argc を指し、16 の倍数。call で戻り先を積み、ふつうの関数の入口と同じ揃えにする
+__asm__(".text\n.globl _start\n_start:\n  xor %ebp, %ebp\n  mov %rsp, %rdi\n  and $-16, %rsp\n  call z2k_main\n  hlt\n");
+#else
 __asm__(".text\n.globl _start\n_start:\n  mov x0, sp\n  b z2k_main\n");
+#endif

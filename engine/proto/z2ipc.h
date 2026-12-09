@@ -24,6 +24,23 @@
 #define IPC_SHMMAX (~0ul - (1ul << 24))
 enum { IK_SHM, IK_SEM, IK_MSG };
 
+// 受け持つ syscall。aarch64 では mq_* が 180〜185・SysV が 186〜197 と並ぶが、x86_64 はばらばら
+// (shmget 29・semget 64・msgget 68・mq_open 240 など) なので名前の一覧で見る
+static const int g_ipc_nrs[] = {
+    SYS_mq_open, SYS_mq_unlink, SYS_mq_timedsend, SYS_mq_timedreceive, SYS_mq_notify, SYS_mq_getsetattr,
+    SYS_msgget, SYS_msgctl, SYS_msgrcv, SYS_msgsnd, SYS_semget, SYS_semctl, SYS_semtimedop, SYS_semop,
+    SYS_shmget, SYS_shmctl, SYS_shmat, SYS_shmdt,
+};
+#define IPC_NNRS ((int)(sizeof(g_ipc_nrs) / sizeof(g_ipc_nrs[0])))
+static inline int ipc_is_mq(long nr) {
+    return nr == SYS_mq_open || nr == SYS_mq_unlink || nr == SYS_mq_timedsend || nr == SYS_mq_timedreceive ||
+           nr == SYS_mq_notify || nr == SYS_mq_getsetattr;
+}
+static inline int ipc_is_sysv(long nr) {
+    for (int i = 6; i < IPC_NNRS; i++) if (g_ipc_nrs[i] == nr) return 1;
+    return 0;
+}
+
 struct ipc_ent {
     int used, removed;
     int key;
@@ -83,7 +100,7 @@ static long ipc_open(void) {
     long m = z2_raw_svc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 980, 0, 0, 0);
     if (m >= 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); fd = m; }
     unsigned long sz = (sizeof(struct ipc_reg) + 4095) & ~4095ul;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 && (unsigned long)((long *)st)[6] < sz)  // st_size
         z2_raw_svc(SYS_ftruncate, fd, (long)sz, 0, 0, 0, 0);
     long a = z2_raw_svc(SYS_mmap, 0, (long)sz, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -534,10 +551,19 @@ static long sem_op(long id, const unsigned char *sops, unsigned long nsops, cons
         }
     }
 }
+// struct semid64_ds。aarch64 (asm-generic の 64 ビット): otime 48・ctime 56・nsems 64 (88 バイト)。
+// x86_64 は otime と ctime の後ろに空きがある: otime 48・ctime 64・nsems 80 (104 バイト)。
+// msqid64_ds・shmid64_ds は x86_64 も asm-generic と同じ並び
 static void sem_fill(unsigned char *o, const struct ipc_ent *e) {
+#if defined(__x86_64__)
+    memset(o, 0, 104);
+    ipc_put_perm(o, e);
+    *(long *)(o + 48) = e->t1; *(long *)(o + 64) = e->ctime; *(unsigned long *)(o + 80) = e->n;
+#else
     memset(o, 0, 88);
     ipc_put_perm(o, e);
     *(long *)(o + 48) = e->t1; *(long *)(o + 56) = e->ctime; *(unsigned long *)(o + 64) = e->n;
+#endif
 }
 static long sem_ctl(long id, long num, long cmd, unsigned long arg) {
     cmd &= ~0x100l;
@@ -768,29 +794,29 @@ static long msg_ctl(long id, long cmd, unsigned char *buf) {
     return -EINVAL;
 }
 
-// SysV IPC の syscall (aarch64: msgget 186 〜 shmdt 197) を受け持つ。受け持ったら 1
+// SysV IPC の syscall (msgget〜shmdt。g_ipc_nrs) を受け持つ。受け持ったら 1
 static int sysv_handle(long nr, unsigned long long *r) {
-    if (nr < 186 || nr > 197) return 0;
+    if (!ipc_is_sysv(nr)) return 0;
     long ret;
     // 待つことのある semop・semtimedop・msgsnd・msgrcv は、鍵を自分で取り外しする
-    if (nr == 193 /* semop */ || nr == 192 /* semtimedop */) {
-        ret = sem_op((long)r[0], (const unsigned char *)r[1], (unsigned long)r[2], nr == 192 ? (const long *)r[3] : 0);
+    if (nr == SYS_semop || nr == SYS_semtimedop) {
+        ret = sem_op((long)r[0], (const unsigned char *)r[1], (unsigned long)r[2], nr == SYS_semtimedop ? (const long *)r[3] : 0);
         r[0] = (unsigned long long)ret;
         return 1;
     }
-    if (nr == 189 /* msgsnd */) { r[0] = (unsigned long long)msg_snd((long)r[0], (const unsigned char *)r[1], (unsigned long)r[2], (long)r[3]); return 1; }
-    if (nr == 188 /* msgrcv */) { r[0] = (unsigned long long)msg_rcv((long)r[0], (unsigned char *)r[1], (unsigned long)r[2], (long)r[3], (long)r[4]); return 1; }
+    if (nr == SYS_msgsnd) { r[0] = (unsigned long long)msg_snd((long)r[0], (const unsigned char *)r[1], (unsigned long)r[2], (long)r[3]); return 1; }
+    if (nr == SYS_msgrcv) { r[0] = (unsigned long long)msg_rcv((long)r[0], (unsigned char *)r[1], (unsigned long)r[2], (long)r[3], (long)r[4]); return 1; }
     ret = ipc_lock();
     if (ret == 0) {
         switch (nr) {
-        case 194: /* shmget */ ret = shm_get((long)(int)r[0], (unsigned long)r[1], (long)r[2]); break;
-        case 196: /* shmat */  ret = shm_at((long)(int)r[0], (unsigned long)r[1], (long)r[2]); break;
-        case 197: /* shmdt */  ret = shm_dt((unsigned long)r[0]); break;
-        case 195: /* shmctl */ ret = shm_ctl((long)(int)r[0], (long)(int)r[1], (unsigned char *)r[2]); break;
-        case 190: /* semget */ ret = sem_get((long)(int)r[0], (long)(int)r[1], (long)r[2]); break;
-        case 191: /* semctl */ ret = sem_ctl((long)(int)r[0], (long)(int)r[1], (long)(int)r[2], (unsigned long)r[3]); break;
-        case 186: /* msgget */ ret = msg_get((long)(int)r[0], (long)r[1]); break;
-        case 187: /* msgctl */ ret = msg_ctl((long)(int)r[0], (long)(int)r[1], (unsigned char *)r[2]); break;
+        case SYS_shmget: ret = shm_get((long)(int)r[0], (unsigned long)r[1], (long)r[2]); break;
+        case SYS_shmat:  ret = shm_at((long)(int)r[0], (unsigned long)r[1], (long)r[2]); break;
+        case SYS_shmdt:  ret = shm_dt((unsigned long)r[0]); break;
+        case SYS_shmctl: ret = shm_ctl((long)(int)r[0], (long)(int)r[1], (unsigned char *)r[2]); break;
+        case SYS_semget: ret = sem_get((long)(int)r[0], (long)(int)r[1], (long)r[2]); break;
+        case SYS_semctl: ret = sem_ctl((long)(int)r[0], (long)(int)r[1], (long)(int)r[2], (unsigned long)r[3]); break;
+        case SYS_msgget: ret = msg_get((long)(int)r[0], (long)r[1]); break;
+        case SYS_msgctl: ret = msg_ctl((long)(int)r[0], (long)(int)r[1], (unsigned char *)r[2]); break;
         default: ret = -ENOSYS;
         }
         ipc_unlock();
@@ -838,7 +864,7 @@ static unsigned long mq_size(long maxmsg, long msgsize) {
 }
 // fd のキューを写す。キューでなければ 0
 static struct mq_file *mq_of_fd(long fd) {
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (fd < 0 || z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0) return 0;
     unsigned long dev = st[0], ino = st[1], size = (unsigned long)((long *)st)[6];
     for (int i = 0; i < 16; i++) if (g_mq_map[i].p && g_mq_map[i].dev == dev && g_mq_map[i].ino == ino) return (struct mq_file *)g_mq_map[i].p;
@@ -1004,19 +1030,19 @@ static long mq_getsetattr_(long fd, const long *nw, long *old) {
     }
     return 0;
 }
-// mq_* (180〜185) を受け持つ。受け持ったら 1
+// mq_* (mq_open〜mq_getsetattr) を受け持つ。受け持ったら 1
 static int mq_handle(long nr, unsigned long long *r) {
-    if (nr < 180 || nr > 185) return 0;
+    if (!ipc_is_mq(nr)) return 0;
     long ret;
     switch (nr) {
-    case 180: {  // mq_open (name, oflag, mode, attr): 名前は C ライブラリが先頭の / を外して渡す
+    case SYS_mq_open: {  // mq_open (name, oflag, mode, attr): 名前は C ライブラリが先頭の / を外して渡す
         long e = ipc_lock();
         if (e < 0) { ret = e; break; }
         ret = mq_open_((const char *)r[0], (long)(int)r[1], (long)r[2], (const long *)r[3]);
         ipc_unlock();
         break;
     }
-    case 181: {  // mq_unlink
+    case SYS_mq_unlink: {  // mq_unlink
         char p[Z2P_MAX];
         long e = ipc_lock();
         if (e < 0) { ret = e; break; }
@@ -1025,9 +1051,9 @@ static int mq_handle(long nr, unsigned long long *r) {
         ipc_unlock();
         break;
     }
-    case 182: ret = mq_send((long)(int)r[0], (const unsigned char *)r[1], (unsigned long)r[2], (unsigned long)(unsigned int)r[3], (const long *)r[4]); break;
-    case 183: ret = mq_recv((long)(int)r[0], (unsigned char *)r[1], (unsigned long)r[2], (unsigned int *)r[3], (const long *)r[4]); break;
-    case 184: ret = r[1] ? -ENOSYS : 0; break;  // mq_notify
+    case SYS_mq_timedsend: ret = mq_send((long)(int)r[0], (const unsigned char *)r[1], (unsigned long)r[2], (unsigned long)(unsigned int)r[3], (const long *)r[4]); break;
+    case SYS_mq_timedreceive: ret = mq_recv((long)(int)r[0], (unsigned char *)r[1], (unsigned long)r[2], (unsigned int *)r[3], (const long *)r[4]); break;
+    case SYS_mq_notify: ret = r[1] ? -ENOSYS : 0; break;  // mq_notify
     default:  ret = mq_getsetattr_((long)(int)r[0], (const long *)r[1], (long *)r[2]); break;
     }
     r[0] = (unsigned long long)ret;

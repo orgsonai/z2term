@@ -76,10 +76,10 @@ static const struct ovl_desc *ovl_get(const char *desc) {
     return d->desc[0] ? d : 0;
 }
 
-static unsigned int ovl_mode(const unsigned long *st) { return ((const unsigned int *)st)[4]; }
+static unsigned int ovl_mode(const unsigned long *st) { return z2st_mode(st); }
 static int ovl_whiteout_st(const char *p, const unsigned long *st) {  // p (lstat 済み) が whiteout か
     unsigned int m = ovl_mode(st) & 0170000;
-    if (m == 0020000 && st[4] == 0) return 1;  // 本物の形: 0:0 の文字の装置 (st_rdev)
+    if (m == 0020000 && z2st_rdev(st) == 0) return 1;  // 本物の形: 0:0 の文字の装置 (st_rdev)
     if (m != 0100000 || ((const long *)st)[6] != 0) return 0;  // 空のファイルだけ
     char v[4];
     return z2_raw_svc(SYS_lgetxattr, (long)p, (long)"user.overlay.whiteout", (long)v, sizeof(v), 0, 0) >= 0;
@@ -96,7 +96,7 @@ static int ovl_walk(const char *base, const char *tail, char *out, int *cut) {
     if (bl + tl + 1 > Z2P_MAX) return 1;
     memcpy(out, base, bl); memcpy(out + bl, tail, tl + 1);
     if (!tl) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     size_t i = bl + 1;  // tail の 1 つ目の部分の後ろを探す
     for (;;) {
         while (out[i] && out[i] != '/') i++;
@@ -196,7 +196,7 @@ static long ovl_list(const struct ovl_desc *d, const char *tail, struct ovl_lst 
         int r = ovl_walk(li < 0 ? d->upper : d->lower[li], tail, p, &c2);
         if (r == 2) break;                     // 隠れている: 下の層も見ない
         if (r != 0) { if (c2) break; continue; }  // この層には無い (途中がファイルか opaque なら下も見ない)
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)p, (long)st, 0, 0, 0) < 0 || (ovl_mode(st) & 0170000) != 0040000) break;
         *sig = ovl_fnv(*sig, &li, sizeof(li));
         *sig = ovl_fnv(*sig, &st[1], 8);    // st_ino
@@ -208,7 +208,7 @@ static long ovl_list(const struct ovl_desc *d, const char *tail, struct ovl_lst 
         char db[4096];
         size_t pl = strlen(p);
         long n;
-        while ((n = z2_raw_svc(61 /* getdents64 */, fd, (long)db, sizeof(db), 0, 0, 0)) > 0) {
+        while ((n = z2_raw_svc(SYS_getdents64, fd, (long)db, sizeof(db), 0, 0, 0)) > 0) {
             for (long o = 0; o < n;) {
                 unsigned short rl = *(unsigned short *)(db + o + 16);
                 unsigned char ty = (unsigned char)db[o + 18];
@@ -217,7 +217,7 @@ static long ovl_list(const struct ovl_desc *d, const char *tail, struct ovl_lst 
                 o += rl;
                 if ((nl == 1 && nm[0] == '.') || (nl == 2 && nm[0] == '.' && nm[1] == '.')) continue;
                 // 種類と whiteout は lstat で見る (d_type が無い・whiteout の形は d_type では分からない)
-                unsigned long es[16];
+                unsigned long es[Z2ST_WORDS];
                 if (pl + 1 + nl + 1 > sizeof(p)) continue;
                 p[pl] = '/'; memcpy(p + pl + 1, nm, nl + 1);
                 int wh = 0;
@@ -260,7 +260,7 @@ static long ovl_view(const struct ovl_desc *d, const char *tail, unsigned int mo
     memcpy(vd, d->desc, dl); memcpy(vd + dl, "/v", 3);
     z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)vd, 0700, 0, 0, 0);
     vd[dl + 2] = '/'; memcpy(vd + dl + 3, nm, 34);
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)vd, (long)st, 0, 0, 0) == 0) {  // 同じ中身の分がある
         ovl_lst_free(&l);
         memcpy(out, vd, strlen(vd) + 1);
@@ -356,7 +356,7 @@ static long ovl_mk(long nr, long a0, long a1, long a2, long a3, const char *up) 
 static long ovl_put_whiteout(const char *p) {
     long f = ovl_mk(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600, p);
     if (f < 0) return f;
-    long e = z2_raw_svc(7 /* fsetxattr */, f, (long)"user.overlay.whiteout", (long)"y", 1, 0, 0);
+    long e = z2_raw_svc(SYS_fsetxattr, f, (long)"user.overlay.whiteout", (long)"y", 1, 0, 0);
     z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
     if (e < 0) z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)p, 0, 0, 0, 0);
     return e;
@@ -371,7 +371,7 @@ static long ovl_parents(const struct ovl_desc *d, const char *tail) {
         if (t[i] != '/') continue;
         t[i] = 0;
         if (!ovl_cat(up, d->upper, t)) return -ENAMETOOLONG;
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)up, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0);
         if (e == -ENOENT) {
             int layer;
@@ -393,7 +393,7 @@ static long ovl_copy_up(const struct ovl_desc *d, const char *tail, const char *
     if (e < 0) return e;
     char up[Z2P_MAX];
     if (!ovl_cat(up, d->upper, tail)) return -ENAMETOOLONG;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if ((e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0)) < 0) return e;
     unsigned int m = ovl_mode(st), ty = m & 0170000;
     if (ty == 0040000) {
@@ -459,7 +459,7 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
     int layer = 0;
     int found = ovl_find(d, tail, real, &layer) == 0;
     if (op == OV_VIEW) {
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (!found || z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)real, (long)st, 0, 0, 0) < 0 || (ovl_mode(st) & 0170000) != 0040000) return 0;
         char v[Z2P_MAX];
         if (ovl_view(d, tail, ovl_mode(st), v) == 0) memcpy(host, v, strlen(v) + 1);
@@ -478,7 +478,7 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
     case OV_WRITE: case OV_RENSRC:
         if (!found) return 0;  // 無い: そのまま (ENOENT)
         if (op == OV_RENSRC) {  // 下の層とつながったフォルダは動かせない (上の層だけ・opaque のものは動かせる)
-            unsigned long st[16];
+            unsigned long st[Z2ST_WORDS];
             if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)real, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 &&
                 (ovl_mode(st) & 0170000) == 0040000 && (layer >= 0 || (ovl_in_lower(d, tail) && !ovl_opaque(up)))) return -EXDEV;
         }
@@ -500,7 +500,7 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
         }
         if ((e = ovl_parents(d, tail)) < 0) return e;
         {
-            unsigned long st[16];
+            unsigned long st[Z2ST_WORDS];
             if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)up, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 && ovl_whiteout_st(up, st)) {
                 z2_raw_svc(SYS_unlinkat, AT_FDCWD, (long)up, 0, 0, 0, 0);
                 if (op == OV_MKDIR) { post->kind = 2; memcpy(post->path, up, strlen(up) + 1); }  // 消した名前の下は見せない
@@ -511,13 +511,13 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
     case OV_DELETE: case OV_RMDIR: {
         if (!found) return 0;
         if (op == OV_DELETE && layer >= 0) {  // unlink でフォルダは消せない (本物と同じ)
-            unsigned long st[16];
+            unsigned long st[Z2ST_WORDS];
             if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)real, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 &&
                 (ovl_mode(st) & 0170000) == 0040000) { post->kind = 1; post->ret = -EISDIR; return 0; }
         }
         int lower = ovl_in_lower(d, tail);
         if (op == OV_RMDIR) {  // 合わせた見え方で空か
-            unsigned long rs[16];
+            unsigned long rs[Z2ST_WORDS];
             if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)real, (long)rs, AT_SYMLINK_NOFOLLOW, 0, 0) == 0 &&
                 (ovl_mode(rs) & 0170000) != 0040000) { post->kind = 1; post->ret = -ENOTDIR; return 0; }
             struct ovl_lst l;
@@ -593,7 +593,7 @@ static long ovl_mount(const char *tg, const char *data) {
     if ((e = z2_raw_svc(SYS_mkdirat, AT_FDCWD, (long)desc, 0700, 0, 0, 0)) < 0) { mnt_drop_backing(bk); return e; }
     static char out[OVL_MAXL * OVL_PLEN + 2 * OVL_PLEN + 8];
     size_t o = 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (has_up) {
         if ((e = z2p_resolve_at2(AT_FDCWD, uv, 1, h, g)) < 0) goto fail;
         if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)h, (long)st, 0, 0, 0) < 0 || (ovl_mode(st) & 0170000) != 0040000) { e = -ENOENT; goto fail; }

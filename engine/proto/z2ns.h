@@ -76,9 +76,9 @@ static int ns_lkm_slot(int tid, int add) {  // シグナルを止めてから呼
     return -1;
 }
 static void ns_lock(int *l) {
-    int me = (int)z2_raw_svc(178 /* gettid */, 0, 0, 0, 0, 0, 0);
+    int me = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     unsigned long all = ~0ul, old = 0;
-    z2_raw_svc(135 /* rt_sigprocmask */, 0 /* SIG_BLOCK */, (long)&all, (long)&old, 8, 0, 0);
+    z2_raw_svc(SYS_rt_sigprocmask, 0 /* SIG_BLOCK */, (long)&all, (long)&old, 8, 0, 0);
     int si = ns_lkm_slot(me, 1);
     if (si >= 0) { if (g_lkm[si].depth++ == 0) g_lkm[si].mask = old; }
     for (unsigned k = 1;; k++) {
@@ -86,18 +86,18 @@ static void ns_lock(int *l) {
         if (__atomic_compare_exchange_n(l, &c, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
         if (!(k & 255) && c > 1 && ns_owner_dead(c) &&
             __atomic_compare_exchange_n(l, &c, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
-        z2_raw_svc(124 /* sched_yield */, 0, 0, 0, 0, 0, 0);
+        z2_raw_svc(SYS_sched_yield, 0, 0, 0, 0, 0, 0);
     }
 }
 static void ns_unlock(int *l) {
     __atomic_store_n(l, 0, __ATOMIC_RELEASE);
-    int me = (int)z2_raw_svc(178 /* gettid */, 0, 0, 0, 0, 0, 0);
+    int me = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     int si = ns_lkm_slot(me, 0);
     if (si < 0 || g_lkm[si].depth <= 0) return;  // (表が溢れていたら止めたまま: 処理役から戻るときに元のマスクに戻る)
     if (--g_lkm[si].depth == 0) {
         unsigned long m = g_lkm[si].mask;
         g_lkm[si].tid = 0;
-        z2_raw_svc(135 /* rt_sigprocmask */, 2 /* SIG_SETMASK */, (long)&m, 0, 8, 0, 0);
+        z2_raw_svc(SYS_rt_sigprocmask, 2 /* SIG_SETMASK */, (long)&m, 0, 8, 0, 0);
     }
 }
 
@@ -112,7 +112,7 @@ static void uts_unlock(void) { ns_unlock(&g_uts->lock); }
 static int ns_priv(void) { return g_fakeroot && (g_cred.capeff || g_cred.uid[CR_EFF] == 0); }  // CAP_SYS_ADMIN の代わり
 
 static int uts_map(long fd) {  // fd の memfd を写す。中身が UTS の名前空間でなければ -1
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct uts_ns)) return -1;
     long a = z2_raw_svc(SYS_mmap, 0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (a < 0 && a > -4096) return -1;
@@ -125,7 +125,7 @@ static int uts_map(long fd) {  // fd の memfd を写す。中身が UTS の名�
 
 static long uts_filter(void) {  // このプロセス (と子孫) の uname などを捕まえる
     if (g_uts_filter) return 0;
-    static const int nrs[] = { 160 /* uname */, 161 /* sethostname */, 162 /* setdomainname */ };
+    static const int nrs[] = { SYS_uname, SYS_sethostname, SYS_setdomainname };
     if (z2trap_install_filter(nrs, 3, Z2K_TAG) != 0) return -ENOMEM;
     g_uts_filter = 1;
     return 0;
@@ -143,7 +143,7 @@ static long uts_new(void) {
         memcpy(host, u + 65, 65); memcpy(dom, u + 325, 65);
         host[64] = dom[64] = 0;
     }
-    long fd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-uts", 0, 0, 0, 0, 0);  // CLOEXEC なし (exec で引き継ぐ)
+    long fd = z2_raw_svc(SYS_memfd_create, (long)"z2k-uts", 0, 0, 0, 0, 0);  // CLOEXEC なし (exec で引き継ぐ)
     if (fd < 0) return fd;
     long e = z2_raw_svc(SYS_ftruncate, fd, 4096, 0, 0, 0, 0);
     long a = e < 0 ? e : z2_raw_svc(SYS_mmap, 0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -158,7 +158,7 @@ static long uts_new(void) {
     }
     if ((e = uts_filter()) < 0) { z2_raw_svc(SYS_munmap, a, 4096, 0, 0, 0, 0); return e; }
     if (g_uts) z2_raw_svc(SYS_munmap, (long)g_uts, 4096, 0, 0, 0, 0);  // 前の名前空間 (ほかのプロセスはそのまま使う)
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     g_uts_ino = z2_raw_svc(SYS_fstat, NS_UTS_FD, (long)st, 0, 0, 0, 0) == 0 ? st[1] : 0;
     g_uts = u;
     return 0;
@@ -174,7 +174,7 @@ static void uts_carry_in(void) {
 // (同じ名前空間の仲間とは分かれるが、ホスト名は続く)。起動し直しへ "U" を付けるか
 static int uts_carry_out(void) {
     if (!g_uts) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, NS_UTS_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_uts_ino) return carry_keep(NS_UTS_FD);
     return uts_new() == 0;
 }
@@ -281,7 +281,7 @@ static int ipcns_adopt(long fd) {
     path[n] = 0;
     if (!streq(path + n - 6, "/alive")) return -1;
     path[n - 6] = 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0) return -1;
     ipc_reset();
     memcpy(g_ipcns_dir, path, (size_t)(n - 6) + 1);
@@ -337,7 +337,7 @@ static void ipcns_carry_in(void) {
 // exec の前: NS_IPC_FD が閉じられていたら置き場の alive を開き直す (共有ロックも持ち直す)。"I" を付けるか
 static int ipcns_carry_out(void) {
     if (!g_ipcns_dir[0]) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, NS_IPC_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_ipcns_ino) return carry_keep(NS_IPC_FD);
     char p[Z2P_MAX];
     size_t l = strlen(g_ipcns_dir);
@@ -448,7 +448,7 @@ static int mnt_adopt(long fd) {
     if (n <= 6) return -1;
     path[n] = 0;
     if (!streq(path + n - 6, "/alive")) return -1;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct mnt_shared)) return -1;
     long a = z2_raw_svc(SYS_mmap, 0, (long)NS_MNT_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (a < 0 && a > -4096) return -1;
@@ -470,7 +470,7 @@ static long pid_thread_view_join(int i, const char *path);  // §pid
 static long mnt_thread_join(long fd) {
     int i = fs_thread_slot();
     if (i < 0 || !g_z2pov[i].c) return -EINVAL;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct mnt_shared)) return -EINVAL;
     long a = z2_raw_svc(SYS_mmap, 0, (long)NS_MNT_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (a < 0 && a > -4096) return -EINVAL;
@@ -667,8 +667,8 @@ static long mntns_join_host(void) {
         long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR, 0, 0, 0);  // CLOEXEC なし (exec の後も持つ。mntns_new と同じ)
         if (fd >= 0) {
             z2_raw_svc(SYS_flock, fd, 1 /* LOCK_SH */, 0, 0, 0, 0);
-            unsigned long st[16];
-            if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || ((unsigned int *)st)[5] == 0) {  // 片付けられた後に開いた
+            unsigned long st[Z2ST_WORDS];
+            if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || z2st_nlink(st) == 0) {  // 片付けられた後に開いた
                 z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
                 continue;
             }
@@ -703,7 +703,7 @@ static void mnt_carry_in(void) {
 // exec の前: NS_MNT_FD が閉じられていたら alive を開き直す (共有ロックも持ち直す)。"M" を付けるか
 static int mnt_carry_out(void) {
     if (!g_mnt_dir[0]) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, NS_MNT_FD, (long)st, 0, 0, 0, 0) == 0 && st[1] == g_mnt_ino) return carry_keep(NS_MNT_FD);
     char p[Z2P_MAX];
     size_t l = strlen(g_mnt_dir);
@@ -780,7 +780,7 @@ static long mnt_add(const char *host, const char *guest, int raw) {
     return z2p_add_bind_m(host, guest, raw, 0, 1) == 0 ? 0 : -ENOMEM;  // mount(2) の印 (z2k.c の mnt_busy)
 }
 static int mnt_exists(const char *host) {
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     long e = z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)host, (long)st, 0, 0, 0);
     return e == 0 || e == -EACCES;  // Android が stat だけ断るもの (/proc/keys など) もある
 }
@@ -1015,8 +1015,8 @@ static long mnt_pivot_do(const char *newp, const char *oldp) {
     if (e < 0) return e;
     size_t nl = strlen(ng), ol = strlen(og);
     if (!(nl == 1 || prefix_of(og, ng, nl))) return -EINVAL;  // put_old は new_root の下
-    unsigned long st[16];
-    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)nh, (long)st, 0, 0, 0) < 0 || (((unsigned int *)st)[4] & 0170000) != 0040000) return -ENOTDIR;
+    unsigned long st[Z2ST_WORDS];
+    if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)nh, (long)st, 0, 0, 0) < 0 || (z2st_mode(st) & 0170000) != 0040000) return -ENOTDIR;
     char old_root[Z2P_MAX], rel[Z2P_MAX];
     memcpy(old_root, g_z2p.root, g_z2p.root_len + 1);
     if (nl == 1) memcpy(rel, og, ol + 1);
@@ -1173,7 +1173,7 @@ static int pid_is_own_thread(long tid) {
     size_t o = put_str_raw(p, "/proc/self/task/");
     o += put_dec(p + o, (unsigned long)tid);
     p[o] = 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     return z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)p, (long)st, 0, 0, 0) == 0;
 }
 // 引数の pid (> 0) を本物へ。名前空間の中に無ければ -ESRCH。見せる pid に当たらない本物の番号は、
@@ -1228,7 +1228,7 @@ static int pid_is_ns_init(long real, unsigned long *ino) {
     p[o] = 0;  // put_dec は NUL を書かない
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     if (fd < 0) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     int r = 0;
     struct pidns h;
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
@@ -1293,7 +1293,7 @@ static int pid_adopt(long fd, struct pidns_ref *ref) {  // fd (alive) を写す
     if (n <= 6) return -1;
     path[n] = 0;
     if (!streq(path + n - 6, "/alive")) return -1;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0 || (unsigned long)((long *)st)[6] < sizeof(struct pidns)) return -1;
     long a = z2_raw_svc(SYS_mmap, 0, (long)PIDNS_MAP, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (a < 0 && a > -4096) return -1;
@@ -1358,7 +1358,7 @@ static long pidns_new(struct pidns_ref *ref, long fd_at) {
 // exec の前: fd が閉じられていたら alive を開き直す (共有ロックも持ち直す)
 static int pid_carry_ref(struct pidns_ref *ref, long fd_at) {
     if (!ref->t) return 0;
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     if (z2_raw_svc(SYS_fstat, fd_at, (long)st, 0, 0, 0, 0) == 0 && st[1] == ref->ino) return carry_keep(fd_at);
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)ref->dir, O_RDWR, 0, 0, 0);
     if (fd < 0) return 0;
@@ -1380,12 +1380,18 @@ static void pid_carry_in(void) {
 // 名前空間の中のプロセスにだけ足すフィルタ。clone はスレッドの形でないときだけ、ioctl は端末のプロセスグループだけ
 static long pid_filter(void) {
     if (g_pid_filter) return 0;
-    static const int nrs[] = { 172 /* getpid */, 173 /* getppid */, 129 /* kill */, 130 /* tkill */,
-        131 /* tgkill */, 260 /* wait4 */, 95 /* waitid */, 154 /* setpgid */, 155 /* getpgid */, 156 /* getsid */,
-        157 /* setsid */, 138 /* rt_sigqueueinfo */, 240 /* rt_tgsigqueueinfo */, 434 /* pidfd_open */, 61 /* getdents64 */,
-        118, 119, 120, 121, 122, 123 /* sched_* */, 140 /* setpriority */, 141 /* getpriority */, 94 /* exit_group */ };
+    static const int nrs[] = { SYS_getpid, SYS_getppid, SYS_kill, SYS_tkill,
+        SYS_tgkill, SYS_wait4, SYS_waitid, SYS_setpgid, SYS_getpgid, SYS_getsid,
+        SYS_setsid, SYS_rt_sigqueueinfo, SYS_rt_tgsigqueueinfo, 434 /* pidfd_open */, SYS_getdents64,
+        SYS_sched_setparam, SYS_sched_setscheduler, SYS_sched_getscheduler, SYS_sched_getparam,
+        SYS_sched_setaffinity, SYS_sched_getaffinity, SYS_setpriority, SYS_getpriority, SYS_exit_group,
+#if defined(__x86_64__)
+        // x86_64 だけの古い形。入口で getpgid(0)・clone の形に読み替える (z2k.c の x86_legacy_to_at)
+        SYS_getpgrp, SYS_fork, SYS_vfork,
+#endif
+    };
     enum { N = (int)(sizeof(nrs) / sizeof(nrs[0])) };
-    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + 4;
+    uintptr_t start = (uintptr_t)(void *)z2_raw_svc, end = (uintptr_t)(void *)z2_raw_svc_end + Z2_SVC_TAIL;
     if ((start >> 32) != (end >> 32)) return -EINVAL;
     const uint32_t ip_lo = offsetof(struct seccomp_data, instruction_pointer), ip_hi = ip_lo + 4;
     const uint32_t a0 = offsetof(struct seccomp_data, args), a1 = a0 + 8;
@@ -1401,11 +1407,11 @@ static long pid_filter(void) {
     const int CL = 7 + N, IO = CL + 2, GT = IO + 5, ALLOW = GT + 4, TRAPIP = ALLOW + 1;
     int p = 0;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
-    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, (uint8_t)(ALLOW - p - 1)); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, Z2_AUDIT_ARCH, 0, (uint8_t)(ALLOW - p - 1)); p++;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
-    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 220, (uint8_t)(CL - p - 1), 0); p++;
-    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 29, (uint8_t)(IO - p - 1), 0); p++;
-    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 178 /* gettid */, (uint8_t)(GT - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_clone, (uint8_t)(CL - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_ioctl, (uint8_t)(IO - p - 1), 0); p++;
+    prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_gettid, (uint8_t)(GT - p - 1), 0); p++;
     for (int i = 0; i < N; i++) { prog[p] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)nrs[i], (uint8_t)(TRAPIP - p - 1), 0); p++; }
     prog[p] = (struct sock_filter)BPF_STMT(BPF_JMP | BPF_JA, (uint32_t)(ALLOW - p - 1)); p++;
     prog[p++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, a0);                                       // [CL]
@@ -1502,21 +1508,21 @@ static long pidns_unshare(void) {
 static void pid_watch_start(struct pidns *t) {
     long init = z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     long pfd = z2_raw_svc(434 /* pidfd_open */, init, 0, 0, 0, 0, 0);
-    long a = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
+    long a = z2_raw_svc(SYS_clone, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
     if (a == 0) {
-        if (z2_raw_svc(220, 17, 0, 0, 0, 0, 0) != 0) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);  // 間の子
-        z2_raw_svc(157 /* setsid */, 0, 0, 0, 0, 0, 0);
+        if (z2_raw_svc(SYS_clone, 17, 0, 0, 0, 0, 0) != 0) z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);  // 間の子
+        z2_raw_svc(SYS_setsid, 0, 0, 0, 0, 0, 0);
         uint64_t all = ~0ull;
         z2_raw_svc(SYS_rt_sigprocmask, 0 /* SIG_BLOCK */, (long)&all, 0, 8, 0, 0);
         if (pfd >= 0) {
             if (pfd > 0) z2_raw_svc(436 /* close_range */, 0, pfd - 1, 0, 0, 0, 0);
             z2_raw_svc(436, pfd + 1, ~0u, 0, 0, 0, 0);
             struct { int fd; short ev, rev; } pf = { (int)pfd, 1 /* POLLIN */, 0 };
-            while (z2_raw_svc(73 /* ppoll */, (long)&pf, 1, 0, 0, 8, 0) <= 0 || !pf.rev) {}
+            while (z2_raw_svc(SYS_ppoll, (long)&pf, 1, 0, 0, 8, 0) <= 0 || !pf.rev) {}
         } else {
             z2_raw_svc(436, 0, ~0u, 0, 0, 0, 0);
             struct { long s, ns; } one = { 1, 0 };
-            while (z2_raw_svc(SYS_kill, init, 0, 0, 0, 0, 0) != -ESRCH) z2_raw_svc(101 /* nanosleep */, (long)&one, 0, 0, 0, 0, 0);
+            while (z2_raw_svc(SYS_kill, init, 0, 0, 0, 0, 0) != -ESRCH) z2_raw_svc(SYS_nanosleep, (long)&one, 0, 0, 0, 0, 0);
         }
         pid_lock(t);
         if (!t->init_gone) {  // exit_group を通って終わったなら、もう送ってある (pid_handle)
@@ -1526,7 +1532,7 @@ static void pid_watch_start(struct pidns *t) {
         pid_unlock(t);
         z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
     }
-    if (a > 0) z2_raw_svc(260 /* wait4 */, a, 0, 0x40000000 /* __WALL */, 0, 0, 0);
+    if (a > 0) z2_raw_svc(SYS_wait4, a, 0, 0x40000000 /* __WALL */, 0, 0, 0);
     if (pfd >= 0) z2_raw_svc(SYS_close, pfd, 0, 0, 0, 0, 0);
 }
 
@@ -1559,7 +1565,7 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
     long nfd = -1;
     if (fl & CLONE_NEWPID_) {
         if (g_pid.t) { r[0] = (unsigned long long)-EPERM; return; }  // ⚠ 入れ子はまだ
-        long tmpfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-tmp", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);  // 空いた番号を 1 つ取る (本物の / は Android が開かせない)
+        long tmpfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-tmp", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);  // 空いた番号を 1 つ取る (本物の / は Android が開かせない)
         if (tmpfd < 0) { r[0] = (unsigned long long)tmpfd; return; }
         nfd = z2_raw_svc(SYS_fcntl, tmpfd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
         z2_raw_svc(SYS_close, tmpfd, 0, 0, 0, 0, 0);
@@ -1571,9 +1577,9 @@ static void pid_clone(unsigned long fl, unsigned long long *r, long (*enter)(uns
     struct pidns *tgt = nn.t ? nn.t : g_pidc.t ? g_pidc.t : g_pid.t;  // 子が入る名前空間
     if (tgt && !nn.t && __atomic_load_n(&tgt->init_gone, __ATOMIC_ACQUIRE)) { r[0] = (unsigned long long)-ENOMEM; return; }  // init が終わった名前空間 (本物と同じ)
     unsigned long kfl = fl & ~(NS_SUP_ | CLONE_NEWPID_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_ | 0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */);
-    long c = z2_raw_svc(220, (long)kfl, 0, (long)r[2], (long)r[3], (long)r[4], 0);
+    long c = z2_clone5(kfl, 0, r[2], r[3], r[4]);
     if (c == 0) {  // 子
-        if (r[1]) { r[31] = r[1]; child_altstack(); }  // 新しいスタック (struct sigcontext: regs[31] の次が sp)
+        if (r[1]) { r[31] = r[1]; child_altstack(); }  // 新しいスタック (r[31] が sp。aarch64 の struct sigcontext の regs[31] の次・x86_64 は入口で詰め替えた写し)
         if (nn.t) {
             z2_raw_svc(SYS_dup3, nfd, NS_PID_FD, 0, 0, 0, 0);
             z2_raw_svc(SYS_close, nfd, 0, 0, 0, 0, 0);
@@ -1669,7 +1675,7 @@ static long pid_proc_rewrite(const char *h, int status, long flags) {
             q = e;
         }
     }
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd >= 0 && (z2_raw_svc(SYS_write, mfd, (long)out, (long)o, 0, 0, 0) != (long)o ||
                      z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0) < 0)) {
         z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
@@ -1778,18 +1784,18 @@ static long pid_dents(long fd, unsigned char *buf, long n) {
 static int pid_handle(long nr, unsigned long long *r) {
     if (!g_pid.t && !(nr == SYS_getdents64 && pid_proc_t())) return 0;  // /proc の一覧だけ見え方に従う
     switch (nr) {
-    case 172: r[0] = (unsigned long long)pid_self_v(); return 1;  // getpid
-    case 178: {  // gettid: 主スレッドだけ見せる pid
+    case SYS_getpid: r[0] = (unsigned long long)pid_self_v(); return 1;  // getpid
+    case SYS_gettid: {  // gettid: 主スレッドだけ見せる pid
         long tid = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
         r[0] = (unsigned long long)(tid == z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0) ? pid_self_v() : tid);
         return 1;
     }
-    case 173: {  // getppid: 外の親なら 0 (本物の init の親と同じ)
+    case SYS_getppid: {  // getppid: 外の親なら 0 (本物の init の親と同じ)
         long pp = z2_raw_svc(SYS_getppid, 0, 0, 0, 0, 0, 0);
         r[0] = (unsigned long long)pid_v_of((int)pp);
         return 1;
     }
-    case 94:  // exit_group: init が終わると仲間も終わる
+    case SYS_exit_group:  // exit_group: init が終わると仲間も終わる
         if (pid_v_of((int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0)) == 1) {
             struct pidns *t = g_pid.t;
             int self = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
@@ -1799,7 +1805,7 @@ static int pid_handle(long nr, unsigned long long *r) {
             pid_unlock(t);
         }
         return 0;
-    case 129: {  // kill(pid, sig)
+    case SYS_kill: {  // kill(pid, sig)
         long p = (long)(int)r[0];
         if (p == -1) {  // 仲間全員 (init と自分は除く)
             struct pidns *t = g_pid.t;
@@ -1821,18 +1827,18 @@ static int pid_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)(p < -1 ? -q : q);
         return 0;  // 本物を呼ぶ (root の見せかけの EPERM → ESRCH も)
     }
-    case 130: case 138: case 434: case 118: case 119: case 120: case 121: case 122: case 123: {
+    case SYS_tkill: case SYS_rt_sigqueueinfo: case 434: case SYS_sched_setparam: case SYS_sched_setscheduler: case SYS_sched_getscheduler: case SYS_sched_getparam: case SYS_sched_setaffinity: case SYS_sched_getaffinity: {
         // tkill(tid)・rt_sigqueueinfo(tgid)・pidfd_open(pid)・sched_*(pid): 1 番目の引数 (0 = 自分)
         long p = (long)(int)r[0];
         if (p <= 0) return 0;
         long q = pid_r_of(p);
         if (q < 0) { r[0] = (unsigned long long)q; return 1; }
         // tkill・rt_sigqueueinfo: 名前空間の init の守り (1.0.331。表にはプロセスの番号だけなので、主スレッドでないスレッド宛ての tkill は守らない = 本物と同じくそのスレッドにも効くのはプロセスの守りなので ⚠)
-        if ((nr == 130 || nr == 138) && pid_init_sig_drop(q, (int)r[1])) { r[0] = 0; return 1; }
+        if ((nr == SYS_tkill || nr == SYS_rt_sigqueueinfo) && pid_init_sig_drop(q, (int)r[1])) { r[0] = 0; return 1; }
         r[0] = (unsigned long long)q;
         return 0;
     }
-    case 131: case 240: {  // tgkill(tgid, tid)・rt_tgsigqueueinfo
+    case SYS_tgkill: case SYS_rt_tgsigqueueinfo: {  // tgkill(tgid, tid)・rt_tgsigqueueinfo
         long tg = (long)(int)r[0], tid = (long)(int)r[1];
         long q = tg > 0 ? pid_r_of(tg) : tg;
         if (q < 0) { r[0] = (unsigned long long)q; return 1; }
@@ -1844,7 +1850,7 @@ static int pid_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)q; r[1] = (unsigned long long)tid;
         return 0;
     }
-    case 140: case 141: {  // set/getpriority(which, who): PRIO_PROCESS (0)・PRIO_PGRP (1)
+    case SYS_setpriority: case SYS_getpriority: {  // set/getpriority(which, who): PRIO_PROCESS (0)・PRIO_PGRP (1)
         long w = (long)(int)r[1];
         if ((r[0] == 0 || r[0] == 1) && w > 0) {
             long q = pid_r_of(w);
@@ -1853,26 +1859,26 @@ static int pid_handle(long nr, unsigned long long *r) {
         }
         return 0;
     }
-    case 154: {  // setpgid(pid, pgid)
+    case SYS_setpgid: {  // setpgid(pid, pgid)
         long p = (long)(int)r[0], g = (long)(int)r[1];
         if (p > 0 && (p = pid_r_of(p)) < 0) { r[0] = (unsigned long long)p; return 1; }
         if (g > 0 && (g = pid_r_of(g)) < 0) { r[0] = (unsigned long long)-EPERM; return 1; }
-        r[0] = (unsigned long long)z2_raw_svc(154, p, g, 0, 0, 0, 0);
+        r[0] = (unsigned long long)z2_raw_svc(SYS_setpgid, p, g, 0, 0, 0, 0);
         return 1;
     }
-    case 155: case 156: {  // getpgid(pid)・getsid(pid): 答えも見せる番号 (外のグループなら 0)
+    case SYS_getpgid: case SYS_getsid: {  // getpgid(pid)・getsid(pid): 答えも見せる番号 (外のグループなら 0)
         long p = (long)(int)r[0];
         if (p > 0 && (p = pid_r_of(p)) < 0) { r[0] = (unsigned long long)p; return 1; }
         long e = z2_raw_svc(nr, p, 0, 0, 0, 0, 0);
         r[0] = (unsigned long long)(e > 0 ? pid_v_of((int)e) : e);
         return 1;
     }
-    case 157: {  // setsid: 新しいセッションの番号は自分の pid
-        long e = z2_raw_svc(157, 0, 0, 0, 0, 0, 0);
+    case SYS_setsid: {  // setsid: 新しいセッションの番号は自分の pid
+        long e = z2_raw_svc(SYS_setsid, 0, 0, 0, 0, 0, 0);
         r[0] = (unsigned long long)(e > 0 ? pid_v_of((int)e) : e);
         return 1;
     }
-    case 29: {  // ioctl: TIOCGPGRP・TIOCSPGRP・TIOCGSID (pid_filter が捕まえるもの)
+    case SYS_ioctl: {  // ioctl: TIOCGPGRP・TIOCSPGRP・TIOCGSID (pid_filter が捕まえるもの)
         // ほかのフィルタも ioctl を捕まえる (§vnet の SIOC*IF*・termios2)。それは後ろの処理へ渡す
         uint32_t req = (uint32_t)r[1];
         if (req != 0x540f && req != 0x5410 && req != 0x5429) return 0;
@@ -1890,7 +1896,7 @@ static int pid_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 95: {  // waitid(idtype, id, infop, options, rusage)
+    case SYS_waitid: {  // waitid(idtype, id, infop, options, rusage)
         long id = (long)(int)r[1];
         if ((r[0] == 1 /* P_PID */ || r[0] == 2 /* P_PGID */) && id > 0) {
             long q = pid_r_of(id);
@@ -1899,7 +1905,7 @@ static int pid_handle(long nr, unsigned long long *r) {
         }
         unsigned char si[128];
         unsigned char *ip = r[2] ? (unsigned char *)r[2] : si;
-        long e = z2_raw_svc(95, (long)r[0], id, (long)ip, (long)r[3], (long)r[4], 0);
+        long e = z2_raw_svc(SYS_waitid, (long)r[0], id, (long)ip, (long)r[3], (long)r[4], 0);
         if (e == 0) {
             int *spid = (int *)(ip + 16), code = *(int *)(ip + 8);
             int real = *spid;
@@ -1912,7 +1918,7 @@ static int pid_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 61: {  // getdents64(fd, buf, n): /proc の一覧だけ書き換える
+    case SYS_getdents64: {  // getdents64(fd, buf, n): /proc の一覧だけ書き換える
         for (;;) {
             long e = z2_raw_svc(SYS_getdents64, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             if (e <= 0) { r[0] = (unsigned long long)e; return 1; }
@@ -1956,8 +1962,8 @@ static long ns_enter(unsigned long fl) {
 static int ns_setns(unsigned long long *r);
 static int ns_handle(long nr, unsigned long long *r) {
     switch (nr) {
-    case 268: return ns_setns(r);  // setns (下の節)
-    case 97: {  // unshare(flags): 受け持つ名前空間のビット・CLONE_FS を付けたときだけ捕まえている
+    case SYS_setns: return ns_setns(r);  // setns (下の節)
+    case SYS_unshare: {  // unshare(flags): 受け持つ名前空間のビット・CLONE_FS を付けたときだけ捕まえている
         unsigned long fl = r[0];
         if (fl & 0x80 /* CLONE_NEWTIME */) {  // time 名前空間: 受けるが何もしない (ずらし (timens_offsets) が無ければ外と同じ。Docker 29 は既定で作る・1.0.314)
             fl &= ~0x80ul;
@@ -1970,7 +1976,7 @@ static int ns_handle(long nr, unsigned long long *r) {
         if ((fl & CLONE_NEWPID_) && g_pid.t) { r[0] = (unsigned long long)-EPERM; return 1; }  // ⚠ pid の入れ子はまだ
         if (fl & CLONE_NEWNS_) fl |= 0x200 /* CLONE_FS */;  // Linux は unshare(CLONE_NEWNS) に CLONE_FS を足す
         if (fl & ~NS_SUP4_) {  // CLONE_FS・CLONE_FILES・CLONE_SYSVSEM などは本物で
-            long e = z2_raw_svc(97, (long)(fl & ~NS_SUP4_), 0, 0, 0, 0, 0);
+            long e = z2_raw_svc(SYS_unshare, (long)(fl & ~NS_SUP4_), 0, 0, 0, 0, 0);
             if (e < 0) { r[0] = (unsigned long long)e; return 1; }
             if (fl & 0x200 /* CLONE_FS */) fs_thread_mark();
         }
@@ -1984,7 +1990,7 @@ static int ns_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 220: {  // clone(flags, stack, ptid, tls, ctid): 名前空間のビットを付けたとき・pid の名前空間の中のスレッドでない形
+    case SYS_clone: {  // clone(flags, stack, ptid, tls, ctid): 名前空間のビットを付けたとき・pid の名前空間の中のスレッドでない形
         unsigned long fl = r[0];
         int pidwork = g_pid.t || g_pidc.t || (fl & CLONE_NEWPID_);
         if (fl & NS_CLONE_ & ~NS_SUP4_) return 0;  // まだ無い名前空間もある
@@ -1998,8 +2004,8 @@ static int ns_handle(long nr, unsigned long long *r) {
             // CLONE_PARENT (1.1.32): 子を自分の cgroup に足す (z2k.c の cg_adopt_child)。runc の init は最初の段から
             // CLONE_PARENT で次の段を作るので、親子をたどれずコンテナが cgroup から外れていた。形は pid_clone と同じ
             // (処理役の中で呼ぶので、メモリを共有する vfork の形も fork にして受ける)
-            long c = z2_raw_svc(220, (long)(fl & ~(0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
-            if (c == 0) { if (r[1]) { r[31] = r[1]; child_altstack(); } r[0] = 0; return 1; }  // 子: 新しいスタック (struct sigcontext の regs[31] の次が sp)
+            long c = z2_clone5(fl & ~(0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */), 0, r[2], r[3], r[4]);
+            if (c == 0) { if (r[1]) { r[31] = r[1]; child_altstack(); } r[0] = 0; return 1; }  // 子: 新しいスタック (r[31] が sp。z2arch.h)
             if (c > 0) cg_adopt_child(c);
             r[0] = (unsigned long long)c;
             return 1;
@@ -2009,14 +2015,14 @@ static int ns_handle(long nr, unsigned long long *r) {
         // や新しいスタックでは、処理役のフレームを親と取り合うので受けない (カーネルに任せて EPERM)
         if ((fl & (0x100ul /* CLONE_VM */ | 0x4000ul /* CLONE_VFORK */ | 0x10000ul /* CLONE_THREAD */)) || r[1]) return 0;
         if (!(fl & CLONE_NEWUSER_) && !ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
-        long c = z2_raw_svc(220, (long)(fl & ~(NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_)), 0, (long)r[2], (long)r[3], (long)r[4], 0);
+        long c = z2_clone5(fl & ~(NS_SUP_ | CLONE_NEWUSER_ | CLONE_NEWCGROUP_), 0, r[2], r[3], r[4]);
         if (c == 0 && ns_enter(fl) < 0) z2_raw_svc(SYS_exit_group, 127, 0, 0, 0, 0, 0);  // 子: 名前空間に入れなければ続けられない
         r[0] = (unsigned long long)c;
         return 1;
     }
-    case 41: return mnt_pivot(r);  // pivot_root (§ns の mount)
-    case 160: {  // uname(buf): 新しい UTS 名前空間のときだけ捕まえている
-        long e = z2_raw_svc(160, (long)r[0], 0, 0, 0, 0, 0);
+    case SYS_pivot_root: return mnt_pivot(r);  // pivot_root (§ns の mount)
+    case SYS_uname: {  // uname(buf): 新しい UTS 名前空間のときだけ捕まえている
+        long e = z2_raw_svc(SYS_uname, (long)r[0], 0, 0, 0, 0, 0);
         if (e == 0 && g_uts) {
             char *u = (char *)r[0];
             uts_lock(); memcpy(u + 65, g_uts->host, 65); memcpy(u + 325, g_uts->dom, 65); uts_unlock();
@@ -2024,14 +2030,14 @@ static int ns_handle(long nr, unsigned long long *r) {
         r[0] = (unsigned long long)e;
         return 1;
     }
-    case 161: case 162: {  // sethostname / setdomainname (name, len)
+    case SYS_sethostname: case SYS_setdomainname: {  // sethostname / setdomainname (name, len)
         if (!g_uts) return 0;  // 最初の名前空間は本物 (Android は断る)
         if (!ns_priv()) { r[0] = (unsigned long long)-EPERM; return 1; }
         long len = (long)r[1];
         if (len < 0 || len > 64) { r[0] = (unsigned long long)-EINVAL; return 1; }
         if (len && !r[0]) { r[0] = (unsigned long long)-EFAULT; return 1; }
         uts_lock();
-        char *d = nr == 161 ? g_uts->host : g_uts->dom;
+        char *d = nr == SYS_sethostname ? g_uts->host : g_uts->dom;
         memcpy(d, (const void *)r[0], (size_t)len);
         memset(d + len, 0, (size_t)(65 - len));
         uts_unlock();
@@ -2054,7 +2060,7 @@ static int ns_proc_open(const char *h, long flags, long *ret) {
     uts_unlock();
     if (k == 2 && n == 0) { memcpy(out, "(none)", 6); n = 6; }
     out[n++] = '\n';
-    long mfd = z2_raw_svc(279 /* memfd_create */, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 : 0, 0, 0, 0, 0);
     if (mfd >= 0 && (z2_raw_svc(SYS_write, mfd, (long)out, (long)n, 0, 0, 0) != (long)n ||
                      z2_raw_svc(SYS_lseek, mfd, 0, 0, 0, 0, 0) < 0)) {
         z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
@@ -2245,7 +2251,7 @@ static int ns_readlink(const char *p, char *buf, size_t cap, long *ret) {
         else if (k == NSK_PIDC && (g_pidc.t || g_pid.t)) ino = g_pidc.t ? g_pidc.ino : g_pid.ino;
     } else {
         char path[64];
-        unsigned long st[16];
+        unsigned long st[Z2ST_WORDS];
         if (z2_raw_svc(SYS_kill, real, 0, 0, 0, 0, 0) == -ESRCH) { *ret = -ENOENT; return 1; }
         if (ns_other_path(real, k, path) && z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)path, (long)st, 0, 0, 0) == 0) ino = st[1];
     }
@@ -2288,7 +2294,7 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
         char nm[40];
         size_t o = put_str_raw(nm, "z2k-nsinit-");
         put_str_raw(nm + o, g_nsk_name[nsk_base(k)]);
-        fd = z2_raw_svc(279 /* memfd_create */, (long)nm, cloexec ? 1 : 0, 0, 0, 0, 0);
+        fd = z2_raw_svc(SYS_memfd_create, (long)nm, cloexec ? 1 : 0, 0, 0, 0, 0);
     }
     *ret = fd;
     return 1;
@@ -2381,7 +2387,7 @@ static long ns_join(int k, long fd, int init) {
             if (g_pidc.t) pid_drop(&g_pidc, NS_PIDC_FD);
             break;
         } else {
-            unsigned long st[16];
+            unsigned long st[Z2ST_WORDS];
             if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) < 0) { e = -EBADF; break; }
             if (g_pid.t && st[1] == g_pid.ino) { if (g_pidc.t) pid_drop(&g_pidc, NS_PIDC_FD); break; }
             if (g_pid.t) { e = -EINVAL; break; }  // ⚠ 入れ子はまだ

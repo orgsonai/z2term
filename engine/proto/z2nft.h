@@ -57,7 +57,7 @@ static struct nft_store *nft_store_get(void) {
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | O_CREAT | O_CLOEXEC, 0600, 0, 0);
     if (fd < 0) return 0;
     z2_raw_svc(SYS_flock, fd, 2 /* LOCK_EX */, 0, 0, 0, 0);  // 作るのは 1 人だけ
-    unsigned long st[16];
+    unsigned long st[Z2ST_WORDS];
     long a = -1;
     if (z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0) == 0 &&
         ((unsigned long)((long *)st)[6] >= NFT_MAP || z2_raw_svc(SYS_ftruncate, fd, NFT_MAP, 0, 0, 0, 0) == 0))
@@ -977,7 +977,7 @@ static void nft_proxy_run(struct nft_store *S, struct nft_map m) {
         //   前の回の pf の残り (前の接続の rev) で「読める」と取り違えて、nginx 側から読もうとして止まった (2 本目から届かない)
         int npoll = np;
         if ((pf[0].rev & 1) && np < PMAX) {
-            long c = z2_raw_svc(242 /* accept4 */, ls, 0, 0, 02000000, 0, 0);
+            long c = z2_raw_svc(SYS_accept4, ls, 0, 0, 02000000, 0, 0);
             if (c >= 0) {
                 // 中の待ち受けへ: host の表のソケットの代わりを作り、§vnet の connect (vs_handle) で繋ぐ。行き先が名前空間の中で
                 // なければ (居ない IP) 繋がない (本物のソケットで外へ出て、繋がるまで中継ごと止まる)
@@ -1095,10 +1095,10 @@ static void nft_proxies_sync(struct nft_store *S) {
     nft_proxies_stop_stale(ms, n);
     for (int k = 0; k < n; k++) {
         if (ms[k].proto != 6 && ms[k].proto != 17) continue;
-        long c = z2_raw_svc(220 /* clone */, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
+        long c = z2_raw_svc(SYS_clone, 17 /* SIGCHLD */, 0, 0, 0, 0, 0);
         if (c < 0) nft_plog("clone", &ms[k], c);
         if (c == 0) {
-            long g = z2_raw_svc(220, 17, 0, 0, 0, 0, 0);
+            long g = z2_raw_svc(SYS_clone, 17, 0, 0, 0, 0, 0);
             if (g == 0) nft_proxy_run(S, ms[k]);
             if (g < 0) nft_plog("clone2", &ms[k], g);
             z2_raw_svc(SYS_exit_group, 0, 0, 0, 0, 0, 0);
