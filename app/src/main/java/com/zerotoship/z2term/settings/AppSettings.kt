@@ -1324,8 +1324,8 @@ class AppSettings(private val context: Context) {
          * ⚠ 下限は Android のタップ判定 (100ms) を確実に超える値にする — 触れた瞬間に輪が
          * 光るとうるさい (0.8.433・利用者の指摘)。
          */
-        // 1.1.129 から 400 (利用者が実機で使っている値を既定にした。それまでは 250)。
-        const val DEFAULT_GUI_HOLD_RING_DELAY_MS = 400
+        // 250 (1.1.113 までの固定値と同じ。1.1.129〜1.2.4 は利用者の値 400 を既定にしていたが、1.2.5 で戻した)。
+        const val DEFAULT_GUI_HOLD_RING_DELAY_MS = 250
         const val MIN_GUI_HOLD_RING_DELAY_MS = 150
         const val MAX_GUI_HOLD_RING_DELAY_MS = 1500
         /** GUI 長押しの「輪が一周するまで」。既定 250 は 1.1.113 までの固定値 (500 - 250) と同じ。 */
@@ -1338,8 +1338,8 @@ class AppSettings(private val context: Context) {
          * ずれて置かれたとき、先の指が「タップしたまま」と取られやすい。ふつうに 2 本置くずれは
          * 数十 ms なので、下限は 50ms にする。
          */
-        // 1.1.129 から 50 (利用者が実機で使っている値を既定にした。1.1.127〜1.1.128 は 250)。
-        const val DEFAULT_GUI_ANCHOR_DELAY_MS = 50
+        // 250 (1.1.127〜1.1.128 と同じ。1.1.129〜1.2.4 は利用者の値 50 を既定にしていたが、1.2.5 で戻した)。
+        const val DEFAULT_GUI_ANCHOR_DELAY_MS = 250
         const val MIN_GUI_ANCHOR_DELAY_MS = 50
         const val MAX_GUI_ANCHOR_DELAY_MS = 1000
         /** GUI ポインターの速さ。既定 1.0 = 1.1.114 までと同じ (指の移動量そのまま)。 */

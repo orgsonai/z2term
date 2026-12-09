@@ -21,9 +21,7 @@ import com.zerotoship.z2term.settings.AppSettings
  * [GuiScreen] の Compose Canvas の上に透明で重ね、タッチとキーを
  * [RemoteDesktopClient.sendPointerEvent] / [RemoteDesktopClient.sendKeyEvent] へ変換して送る。
  *
- * ⚠ 1.1.129 で既定を変えた (2 本指移動 = スクロール・3 本指移動 = 何もしない・2 本指で右 / 左へ払う =
- * Alt+Left / Alt+Right・タップしたまま + もう 2 本で動かす = 拡大と移動、[GuiGestures])。下の一覧のうち
- * ピンチ / 2 本指 / 3 本指の行は、それより前の既定のまま残している。
+ * ⚠ 既定は 1.1.113 までの動き (1.2.5 で戻した。1.1.129〜1.2.4 は利用者の割り当てが既定だった・[GuiGestures])。
  * ⭐ **下に書くのは既定の動き。** 1 本指でポインタを動かす以外のジェスチャーは、⚙設定 › GUI の
  * タッチ操作で動きを変えられる（1.1.116・[GuiGestures]。ローカル GUI・VNC・RDP・仮想マシンで共通）。
  * 判定（どのジェスチャーか）はここで固定し、成立したら [gestures] を引いて [perform] で実行する。

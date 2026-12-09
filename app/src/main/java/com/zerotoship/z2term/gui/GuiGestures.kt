@@ -13,10 +13,11 @@ package com.zerotoship.z2term.gui
  * 設定画面の見出しも種類ごとに分かれていて設定しにくかった)。
  *
  * 保存は `AppSettings.guiGestures` の文字列 1 つ。1 行 1 件の `ジェスチャー id=動き id[:キー]`。
- * **書かれていないジェスチャーは既定** ([GuiGesture.default])。⭐ 1.1.129 で利用者が実機で使っている
- * 割り当てを既定にした (2 本指で動かす = スクロール・3 本指で動かす = 何もしない・2 本指で右 / 左へ払う =
- * Alt+Left / Alt+Right・タップしたまま + もう 2 本で動かす = 拡大・縮小と表示の移動)。それより前は
- * 1.1.124 までの動き (2 本指 = 拡大と移動・3 本指 = スクロール・払うは何もしない) が既定だった。
+ * **書かれていないジェスチャーは既定** ([GuiGesture.default])。⭐ 既定は 1.1.113 までの動き (ピンチ = 拡大・縮小、
+ * 2 本指で動かす = 表示の移動、3 本指で動かす = スクロール、ほかは何もしない) (1.2.5・利用者の決定)。
+ * ⛔ 既定を特定の利用者の好みに合わせない: 1.1.129 で利用者が実機で使っている割り当てを既定にしたら、
+ * 別の人が使うと動きが変わって困ると分かり戻した。1.1.115〜1.2.4 は片指押さえのドラッグ・右クリックも既定で
+ * 有効だった (ゆっくり 2 本目を置くと表示の移動ではなくドラッグになっていた)。好みの割り当ては設定で選ぶ。
  * 「既定に戻す」は空文字を保存するだけで済む。id は 1.1.124 までのものをそのまま使うので、
  * 保存済みの割り当ては読み替えずにそのまま効く。
  */
@@ -36,28 +37,30 @@ enum class GuiGesture(
     THREE_FINGER_TAP("three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     /** 4 本指タップ (1.1.119・利用者の要望)。キーボードを出す・Super キーなどを置く枠。 */
     FOUR_FINGER_TAP("four_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
-    // 1.1.129 から既定は 2 本指 = スクロール・3 本指 = 何もしない (拡大と移動は「タップしたまま + もう 2 本で動かす」)。
-    TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
-    THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    // 既定は 1.1.113 までと同じ 2 本指 = 拡大と移動・3 本指 = スクロール (1.2.5。1.1.129〜1.2.4 は 2 本指 = スクロール・3 本指 = 何もしない)。
+    TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN)),
+    THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
 
     // 2 本指 / 3 本指で左右へ払う (1.1.119・利用者の要望)。払った向きごとに 1 回だけ動く
     // (例: Alt+Tab でウィンドウ切り替え、Alt+Left でブラウザの戻る)。既定は「何もしない」で、
     // そのときは払っても今までどおり上の「動かす」になる。割り当てた向きへ横に払ったときだけ入る。
-    // 1.1.129 から 2 本指の払いは既定で割り当てる (右へ = Alt+Left・左へ = Alt+Right)。
-    TWO_FINGER_SWIPE_LEFT("two_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.KEY, "Alt+Right")),
-    TWO_FINGER_SWIPE_RIGHT("two_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.KEY, "Alt+Left")),
+    // 既定は何もしない (1.2.5。1.1.129〜1.2.4 は右へ = Alt+Left・左へ = Alt+Right)。
+    TWO_FINGER_SWIPE_LEFT("two_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
+    TWO_FINGER_SWIPE_RIGHT("two_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     THREE_FINGER_SWIPE_LEFT("three_finger_swipe_left", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
     THREE_FINGER_SWIPE_RIGHT("three_finger_swipe_right", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE)),
 
     // --- タップしたまま (1 本目を [GuiInputView.holdRingDelayMs] 以上置いてから) + もう一方の指 (1.1.115) ---
     // 1 回叩く・ピンチは 1.1.125 で足した (既定は何もしない = 1.1.124 までと同じ)。
     ANCHOR_TAP("anchor_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
-    ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.RIGHT_CLICK), Hold.TAP),
-    ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.LEFT_DRAG), Hold.TAP),
+    // 既定は何もしない (1.2.5。1.1.115〜1.2.4 は 2 回叩く = 右クリック・スワイプ = 左ドラッグ)。押さえたままの操作が
+    // どれも何もしないなら片指押さえには入らず、ゆっくり 2 本目を置いても 1.1.113 までと同じ拡大と移動になる (holdUsed)。
+    ANCHOR_DOUBLE_TAP("anchor_double_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
+    ANCHOR_SWIPE("anchor_swipe", Kind.MOVE_ONE, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     // もう 2 本 / 3 本の指で叩く・動かす (1.1.128・利用者の要望。例: タップしたまま 2 本指で動かして
     // 拡大・縮小と表示の移動)。ピンチと同じく押さえた指のほかに置く。既定は何もしない。
     ANCHOR_TWO_FINGER_TAP("anchor_two_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
-    ANCHOR_TWO_FINGER_MOVE("anchor_two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN), Hold.TAP),
+    ANCHOR_TWO_FINGER_MOVE("anchor_two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     ANCHOR_PINCH("anchor_pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     ANCHOR_THREE_FINGER_TAP("anchor_three_finger_tap", Kind.TAP, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
     ANCHOR_THREE_FINGER_MOVE("anchor_three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.NONE), Hold.TAP),
