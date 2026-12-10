@@ -92,6 +92,32 @@ class TerminalEmulator(
         private set
 
     /**
+     * 同期出力 (DECSET 2026・1.2.8)。ON の間、アプリは画面をまとめて描き直している途中なので、
+     * 読み込みの側 ([com.zerotoship.z2term.core.TerminalSession]) は描画の合図を止め、OFF になったときに
+     * 出来上がった画面を一度に見せる。アプリが落ちて OFF が来ないこともあるので、止めるのは
+     * [synchronizedOutputSinceNanos] から一定時間まで (TerminalSession 側で見る)。
+     */
+    @Volatile var synchronizedOutput: Boolean = false
+        private set
+
+    /** [synchronizedOutput] が ON になった時刻 ([System.nanoTime])。 */
+    @Volatile var synchronizedOutputSinceNanos: Long = 0L
+        private set
+
+    /**
+     * この時刻 ([System.nanoTime]) までに届いた「履歴を消して」(ED 3) は、履歴を消さずに残す (1.2.8)。
+     * [resize] で行数・列数が変わったときに少し先へ置く。
+     *
+     * 利用者の報告: alt screen を使わない対話型 CLI の一部は、端末の大きさが変わると ED 3 で履歴を
+     * 全部消してから**直近の会話だけ**を出し直す (古い分は「全文は別のキーで見られる」という 1 行に
+     * なる)。キーボードの面を切り替えて行数が変わるたびに、z2term の履歴が 1000 行未満まで
+     * 減っていた。大きさを変えた直後の ED 3 だけ従わないことで、それまでの履歴を残す
+     * (その下に出し直した分がもう一度並ぶ)。自分で `clear` を打ったときなど、大きさを変えて
+     * いないときの ED 3 は今までどおり消す。
+     */
+    @Volatile var keepScrollbackUntilNanos: Long = 0L
+
+    /**
      * Alternate scroll (DECSET 1007)。**alt screen 表示中でマウスレポートが OFF のとき**、
      * ホイール (本アプリではスワイプ) を **カーソルキー上下** に読み替えて PTY へ送ってよいか。
      *
@@ -960,7 +986,12 @@ class TerminalEmulator(
                         // 全画面 (3 はスクロールバックも)
                         buffer.clearScreen(currentFg, currentBg)
                         if (getCsiParamRaw(0) == 3) {
-                            buffer.clearScrollback()
+                            // 大きさを変えた直後は残す ([keepScrollbackUntilNanos]・1.2.8)。
+                            if (keepScrollbackUntilNanos != 0L && System.nanoTime() - keepScrollbackUntilNanos < 0) {
+                                buffer.noteScrollbackClearKept()
+                            } else {
+                                buffer.clearScrollback()
+                            }
                         }
                     }
                 }
@@ -1201,6 +1232,11 @@ class TerminalEmulator(
                 2004 -> {
                     // bracketed paste mode。ペースト送出時に 200~/201~ で囲むか決める。
                     bracketedPasteMode = set
+                }
+                2026 -> {
+                    // 同期出力 (1.2.8)。[synchronizedOutput] を参照。
+                    if (set && !synchronizedOutput) synchronizedOutputSinceNanos = System.nanoTime()
+                    synchronizedOutput = set
                 }
                 else -> {}
             }
@@ -1560,6 +1596,7 @@ class TerminalEmulator(
         insertMode = false
         cursorVisible = true
         bracketedPasteMode = false
+        synchronizedOutput = false
         alternateScrollMode = true
         utf8.reset()
         // Alt → Primary に戻して両方クリア
@@ -1573,6 +1610,9 @@ class TerminalEmulator(
         // 上方を scrollback に押し出す。拡大時は逆に scrollback から行を戻す。
         // その補正量 (push は正・pull は負) を cursorRow に反映し、画面上の
         // カーソル位置を保つ。
+        if (rows != buffer.rows || columns != buffer.columns) {
+            keepScrollbackUntilNanos = System.nanoTime() + KEEP_SCROLLBACK_AFTER_RESIZE_NANOS
+        }
         val pushed = buffer.resize(rows, columns, cursorRow)
         // scroll region は無条件にフルリセット。TUI アプリ (vim/less/htop) は
         // SIGWINCH 受信後すぐ DECSTBM を再送するが、その隙間に届くバイトが
@@ -1669,6 +1709,12 @@ class TerminalEmulator(
 
     companion object {
         private const val TAG = "TerminalEmulator"
+
+        /**
+         * 大きさを変えてから、届いた「履歴を消して」を残す間 ([keepScrollbackUntilNanos]・1.2.8)。
+         * 大きさの変化を受けたアプリが出し直しを始めるまでの余裕。
+         */
+        private const val KEEP_SCROLLBACK_AFTER_RESIZE_NANOS = 2_000_000_000L
 
         /** マウスボタンコード定数 (SGR/URxvt/Legacy 共通の基底値) */
         const val MOUSE_BTN_LEFT = 0

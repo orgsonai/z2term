@@ -313,7 +313,9 @@ class TerminalBuffer(
 
     /**
      * 履歴を消した回数 (1.2.0)。読み込みの側が「この塊で履歴が消えたか」を見分けるのに使う
-     * ([com.zerotoship.z2term.core.TerminalSession] のさかのぼり位置の保ち方)。
+     * ([com.zerotoship.z2term.core.TerminalSession] のさかのぼり位置の保ち方・出し直しの間の表示の据え置き)。
+     * 1.2.8 からは、消さずに残した「消して」([noteScrollbackClearKept]) も数える
+     * (この後に同じ中身の出し直しが来ることに変わりはないため)。
      */
     @Volatile var scrollbackClears = 0
         private set
@@ -322,6 +324,12 @@ class TerminalBuffer(
     @Synchronized
     fun clearScrollback() {
         scrollback.clear()
+        scrollbackClears++
+    }
+
+    /** 「履歴を消して」を受けたが残したとき (1.2.8)。履歴はそのままで、回数だけ進める。 */
+    @Synchronized
+    fun noteScrollbackClearKept() {
         scrollbackClears++
     }
 

@@ -1205,7 +1205,7 @@ class TerminalSession(
                                         .coerceAtMost(emulator.buffer.scrollbackSize)
                             }
                         }
-                        bumpRedraw()
+                        requestRedrawAfterOutput(reprinting)
                     }
                 }
             } catch (e: Exception) {
@@ -1234,6 +1234,49 @@ class TerminalSession(
 
     /** 最後に履歴が消えた時刻 (elapsedRealtime)。読み込みの処理だけが使う (上の reprinting)。 */
     @Volatile private var lastScrollbackClearAt = -10_000L
+
+    /** 据え置いている間の「最後にまとめて描く」予約 ([requestRedrawAfterOutput])。 */
+    @Volatile private var heldRedrawJob: Job? = null
+
+    /**
+     * 出力を受けた後の描画の合図 (1.2.8)。画面をまとめて描き直している途中は合図を止め、
+     * 出来上がった画面を一度に見せる。
+     *
+     * 利用者の報告: 行数が変わると履歴ごと出し直す TUI では、何万行の出し直しが 1 秒に 60 回の
+     * 描画でそのまま見え、空になった画面を会話が流れていくリフレッシュが気になっていた。
+     * - 同期出力 (DECSET 2026) が ON の間: 止める。OFF が来たら次の塊で描く。OFF が来なくても
+     *   [SYNC_HOLD_MAX_MS] で描く。
+     * - 同期出力を使わないアプリで、履歴を消した直後 ([reprinting]・最大 1 秒): 出力が
+     *   [REPRINT_IDLE_MS] 途切れたら描く。
+     * ⚠ 止めるのは redrawTick だけ。選択・さかのぼり・入力中の文字など他の理由で描かれたときは
+     *   途中の画面が見えうる (据え置きの間は短いので画面の写しは取らない)。
+     */
+    private fun requestRedrawAfterOutput(reprinting: Boolean) {
+        val nowNanos = System.nanoTime()
+        val syncSince = emulator.synchronizedOutputSinceNanos
+        val syncElapsedMs = (nowNanos - syncSince) / 1_000_000L
+        if (emulator.synchronizedOutput && syncElapsedMs < SYNC_HOLD_MAX_MS) {
+            scheduleHeldRedraw(SYNC_HOLD_MAX_MS - syncElapsedMs)
+            return
+        }
+        // 直前まで同期出力を使っていたアプリは、OFF が来た時点で出来上がっている。
+        val appUsesSync = syncSince != 0L && syncElapsedMs < 1000L
+        if (reprinting && !appUsesSync) {
+            scheduleHeldRedraw(REPRINT_IDLE_MS)
+            return
+        }
+        heldRedrawJob?.cancel()
+        heldRedrawJob = null
+        bumpRedraw()
+    }
+
+    private fun scheduleHeldRedraw(delayMs: Long) {
+        heldRedrawJob?.cancel()
+        heldRedrawJob = scope.launch {
+            delay(delayMs.coerceAtLeast(1L))
+            bumpRedrawImmediate()
+        }
+    }
 
     /** 最後に入力を送った時刻 (elapsedRealtime)。ベルが入力への返事かを見分けるのに使う。 */
     @Volatile private var lastInputAt = 0L
@@ -1744,6 +1787,10 @@ class TerminalSession(
         private const val INIT_DELAY_MS = 400L
         /** redraw 通知の最短間隔 (~60fps) */
         private const val REDRAW_INTERVAL_MS = 16L
+        /** 同期出力 (DECSET 2026) で描画を止めておく上限 (1.2.8)。OFF が来ないときの保険。 */
+        private const val SYNC_HOLD_MAX_MS = 1000L
+        /** 履歴を消した直後、出力がこれだけ途切れたら出し直しが終わったとみて描く (1.2.8)。 */
+        private const val REPRINT_IDLE_MS = 100L
         /** 端末ログの「今のサイズ」表示を更新する間隔 (ローテーションしないので必ず見せる) */
         private const val LOG_SIZE_POLL_MS = 1000L
         /** ログのファイル名に使えない文字 (タブ名から作る部分に適用)。 */
