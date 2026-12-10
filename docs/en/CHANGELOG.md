@@ -2,7 +2,7 @@
 
 Changes in each version, newest first.
 
-**1.2.7 (versionCode 1180)** A dockerd run as a resident server could restart every few seconds forever. When the resident servers were started again, the previous dockerd kept running, and each new one failed because "the old one is still running". Stopping now also sends each server a stop request, and starting waits for any left-behind server from the last run to stop first. A left-behind dockerd also ignored "Stop"; it now stops.
+**1.2.7 (versionCode 1180)** A dockerd run as a resident server could restart every few seconds forever. When the resident servers were started again, the previous dockerd kept running, and each new one failed because "the old one is still running". Stopping now also sends each server a stop request, and starting waits for any left-behind server from the last run to stop first. A left-behind dockerd also ignored "Stop"; it now stops. Stopping a resident server now also stops the other programs its command started (the parts of `cd dir && command` or `a & b`); before, only the outer shell stopped and the rest kept running, piling up with every restart.
 
 **1.2.6 (versionCode 1179)** After switching tabs, dragging the scrollbar thumb moved only the thumb and not the content; the scrollbar kept the tab it first appeared with and scrolled that one. Fixed. While pinching to change the text size, the current font size now shows in the middle of the screen. The built-in keyboard's candidate bar is back to how it was up to 1.1.131 (space below the terminal only while predictive input is on and a Japanese face is open); 1.1.132–1.2.5 tried other ways to keep the line count when switching faces, but the system keyboard changes it anyway.
 

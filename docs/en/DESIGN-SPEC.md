@@ -439,7 +439,14 @@ not started yet and spawns a run loop for it.
   - Each start writes `<id>.pid`: pid, start time (field 22 of `/proc/<pid>/stat`, read with the built-in `read`) and `boot_id`.
     On startup the supervisor sends TERM to any that is **still alive with the same boot and start time**, waits up to 30 s,
     KILLs what remains, and only then starts the new servers. Comparing start time and `boot_id` keeps it from stopping an
-    unrelated process that reused the pid. ⚠ A command that does not `exec` and leaves a child: only the `sh` stops (as before).
+    unrelated process that reused the pid.
+  - Each server is **started in its own process group with `setsid`**, and every stop (trap, per-server stop, delete, edit, startup cleanup)
+    sends **TERM to the whole group** (the group id is read from `/proc/<pid>/stat` at the moment of stopping; right after the start `setsid`
+    may not have run yet). A command that does not `exec` (`cd x && foo`, `foo & bar`) used to stop only its `sh`, leaving the rest
+    running and piling up with every restart. When the main process exits first and children remain in its group, they are stopped before
+    the restart (a group id is not reused while anything is in it). A background child of the script is not a group leader, so `setsid`
+    execs in place without forking (`$!` is the server itself). Trade-off: closing the terminal no longer delivers SIGHUP to servers
+    (the trap and the startup cleanup stop them). Without `setsid` in the rootfs, the old behaviour stays.
 
 **Watch interval (`POLL` = 5s, 0.8.268)**
 

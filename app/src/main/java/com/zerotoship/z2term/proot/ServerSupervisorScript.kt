@@ -76,7 +76,12 @@ package com.zerotoship.z2term.proot
  *    **それがまだ同じ開始時刻のまま生きていれば**止め (最長 30 秒待って KILL)、それから新しいものを起こす
  *
  * 開始時刻と boot_id まで比べるのは、pid が使い回された無関係のプロセスを止めないため。
- * ⚠ `sh -c` のコマンドが `exec` せずに子を残す形だと、止まるのは `sh` だけで子は残る (従来どおり)。
+ *
+ * さらに各サーバーを **`setsid` で自分のまとまり (プロセスグループ) にして起こし、止めるときはまとまりごと
+ * TERM を送る**。`exec` しない形のコマンド (`cd x && foo`、`foo & bar` など) は、以前は止まるのが `sh` だけで
+ * 中身が残り、再起動のたびに増えていた。本体が先に終わってまとまりに子が残ったときも、起こし直す前に止める。
+ * 代償として、端末を閉じたときの SIGHUP はサーバーに届かなくなる (止めるのは上の trap と起動時の片付け)。
+ * `setsid` が無い rootfs では今までどおり (本体だけを止める)。
  */
 object ServerSupervisorScript {
 
@@ -162,15 +167,39 @@ object ServerSupervisorScript {
 
         # /proc/<pid>/stat を組み込みの read で読み、開始時刻 (起動からの tick) を pstart に入れる。
         # 居ない・回収待ち (Z) のときは空。pid の使い回しを見分けるために開始時刻まで比べる。
+        # ppgrp にはプロセスグループ (まとまり) の番号を入れる。
         # ⚠ comm は空白や ')' を含み得るので、最後の ') ' より後ろだけを数える (先頭が state)。
         proc_start() {
           pstart=''
+          ppgrp=''
           pline=''
           read -r pline 2>/dev/null < "/proc/${'$'}1/stat" || return 0
           set -- ${'$'}{pline##*) }
           [ "${'$'}#" -ge 20 ] || return 0
           [ "${'$'}1" = "Z" ] && return 0
+          ppgrp=${'$'}3
           pstart=${'$'}{20}
+        }
+
+        # ⭐ サーバーごとに自分のまとまり (setsid) で起こす (1.2.7)。止めるときにまとまりごと TERM を
+        # 送れるので、`exec` しない形のコマンド (`cd x && foo` など) の中身も一緒に止まる。
+        # ⚠ 背景で起こした子はこのシェルのまとまりに入っていて頭ではないので、setsid は fork せずに
+        #   その場で抜けて exec する (= $${'$'}! がそのままサーバーの pid)。
+        # ⚠ setsid が無い環境 (最小の rootfs) では今までどおり (Z2SID が空なら素の sh -c)。
+        # 代償: 端末を閉じたときの SIGHUP は届かなくなる。止めるのは下の trap と起動時の片付け。
+        Z2SID=''
+        command -v setsid >/dev/null 2>&1 && Z2SID=setsid
+
+        # サーバーを止める。そのサーバーが自分のまとまりの頭なら、まとまりごと TERM を送る。
+        # まとまりの番号は止める瞬間に読む (起こした直後はまだ setsid が済んでいないことがある)。
+        stop_server() {
+          [ -n "${'$'}1" ] || return 0
+          proc_start "${'$'}1"
+          if [ -n "${'$'}ppgrp" ] && [ "${'$'}ppgrp" = "${'$'}1" ]; then
+            kill -TERM -"${'$'}1" 2>/dev/null || kill "${'$'}1" 2>/dev/null
+          else
+            kill "${'$'}1" 2>/dev/null
+          fi
         }
 
         # ⭐ 前の supervisor が残していったサーバーを止める (1.2.7)。
@@ -191,7 +220,7 @@ object ServerSupervisorScript {
           [ -n "${'$'}opid" ] && [ -n "${'$'}ostart" ] && [ "${'$'}oboot" = "${'$'}BOOT" ] || continue
           proc_start "${'$'}opid"
           [ "${'$'}pstart" = "${'$'}ostart" ] || continue
-          kill "${'$'}opid" 2>/dev/null
+          stop_server "${'$'}opid"
           z2old="${'$'}z2old ${'$'}opid:${'$'}ostart"
         done
         z2n=0
@@ -208,7 +237,8 @@ object ServerSupervisorScript {
         done
         for z2p in ${'$'}z2old; do
           proc_start "${'$'}{z2p%%:*}"
-          [ "${'$'}pstart" = "${'$'}{z2p#*:}" ] && kill -9 "${'$'}{z2p%%:*}" 2>/dev/null
+          [ "${'$'}pstart" = "${'$'}{z2p#*:}" ] || continue
+          if [ "${'$'}ppgrp" = "${'$'}{z2p%%:*}" ]; then kill -9 -"${'$'}ppgrp" 2>/dev/null; else kill -9 "${'$'}{z2p%%:*}" 2>/dev/null; fi
         done
 
         # 前回の残骸を掃除する。.claimed が残っていると、その id の run ループが二度と
@@ -260,7 +290,7 @@ object ServerSupervisorScript {
           # TERM を送ってから抜ける。SIGHUP で終わらないサーバーを置き去りにしないため (1.2.7)。
           # <id>.pid は消さずに残す — 次の supervisor が、止まりきるまで待ってから起こせるように。
           # ⚠ 組み込みの sleep の最中は trap が sleep の終わり (最大 POLL 秒) まで待たされる。
-          trap '[ -n "${'$'}spid" ] && kill "${'$'}spid" 2>/dev/null; exit 0' HUP TERM
+          trap 'stop_server "${'$'}spid"; exit 0' HUP TERM
           restarts=0
           laststop=''
           # read_job() が使う状態 (run_server はサーバーごとに部分シェルで動くので、
@@ -287,7 +317,7 @@ object ServerSupervisorScript {
             laststop=''
             trim_log "${'$'}logf"
             printf 'state=starting\nrestarts=%s\ncmd=%s\n' "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
-            sh -c "${'$'}cmd" >> "${'$'}logf" 2>&1 &
+            ${'$'}Z2SID sh -c "${'$'}cmd" >> "${'$'}logf" 2>&1 &
             spid=${'$'}!
             # 次の supervisor が置き去りを見つけられるよう、pid・開始時刻・起動の印を残す。
             proc_start "${'$'}spid"
@@ -300,13 +330,13 @@ object ServerSupervisorScript {
               now=''
               read now < "${'$'}wantf" 2>/dev/null
               if [ "${'$'}now" != "1" ] || [ ! -f "${'$'}jobf" ]; then
-                kill "${'$'}spid" 2>/dev/null
+                stop_server "${'$'}spid"
                 break
               fi
               read_job
               newcmd="${'$'}jobcmd"
               if [ "${'$'}newcmd" != "${'$'}cmd" ]; then
-                kill "${'$'}spid" 2>/dev/null
+                stop_server "${'$'}spid"
                 break
               fi
               sleep "${'$'}POLL"
@@ -315,6 +345,9 @@ object ServerSupervisorScript {
             # 「そんな子は居ない」で無関係な終了コードを拾ってしまう)。
             wait "${'$'}spid" 2>/dev/null
             rc=${'$'}?
+            # 頭が終わっても、まとまりに残った子 (exec しない形のコマンドが背景に起こしたもの) は止める。
+            # 残すと再起動のたびに増えていく。まとまりの番号は中に誰か居る間は使い回されない。
+            [ -n "${'$'}Z2SID" ] && kill -0 -"${'$'}spid" 2>/dev/null && kill -TERM -"${'$'}spid" 2>/dev/null
             spid=''
             rm -f "${'$'}pidf"
             stamp=`date +%s 2>/dev/null || echo 0`

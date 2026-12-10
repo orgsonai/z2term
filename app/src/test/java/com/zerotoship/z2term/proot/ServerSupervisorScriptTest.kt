@@ -149,7 +149,7 @@ class ServerSupervisorScriptTest {
     @Test
     fun doesNotLeaveServersBehind() {
         assertTrue("run ループが SIGHUP/TERM でサーバーに TERM を送っていない",
-            script.contains("trap '[ -n \"\$spid\" ] && kill \"\$spid\" 2>/dev/null; exit 0' HUP TERM"))
+            script.contains("trap 'stop_server \"\$spid\"; exit 0' HUP TERM"))
         assertTrue("起動したサーバーの pid を残していない",
             script.contains("printf '%s %s %s\\n' \"\$spid\" \"\$pstart\" \"\$BOOT\" > \"\$pidf\""))
         assertTrue("前回の置き去りを探していない", script.contains("for pidf in \"\$STATUS_DIR\"/*.pid; do"))
@@ -160,6 +160,21 @@ class ServerSupervisorScriptTest {
             script.indexOf("for pidf in \"\$STATUS_DIR\"/*.pid; do") < script.indexOf("run_server \"\$name\" &"))
         // 起動時の掃除で .pid を消してしまうと、置き去りを見つけられなくなる。
         assertFalse("起動時の掃除が .pid を消している", script.contains("\"\$STATUS_DIR\"/*.claimed \"\$STATUS_DIR\"/*.pid"))
+    }
+
+    /**
+     * サーバーを自分のまとまり (setsid) で起こし、止めるときはまとまりごと止めること (1.2.7)。
+     * `exec` しない形のコマンドの中身が残り、再起動のたびに増えていた。
+     */
+    @Test
+    fun stopsTheWholeProcessGroup() {
+        assertTrue("setsid で起こしていない", script.contains("\$Z2SID sh -c \"\$cmd\" >> \"\$logf\" 2>&1 &"))
+        assertTrue("setsid が無い環境の逃げ道が無い", script.contains("command -v setsid >/dev/null 2>&1 && Z2SID=setsid"))
+        assertTrue("まとまりごと TERM を送っていない", script.contains("kill -TERM -\"\$1\" 2>/dev/null"))
+        assertTrue("本体が終わった後に残った子を止めていない",
+            script.contains("[ -n \"\$Z2SID\" ] && kill -0 -\"\$spid\" 2>/dev/null && kill -TERM -\"\$spid\" 2>/dev/null"))
+        // run ループの止め方はすべて stop_server を通す (素の kill "$spid" に戻すと中身が残る)。
+        assertFalse("素の kill で本体だけを止めている所がある", script.contains("kill \"\$spid\" 2>/dev/null"))
     }
 
     /** シェバンで始まり、末尾は改行で終わること。 */
