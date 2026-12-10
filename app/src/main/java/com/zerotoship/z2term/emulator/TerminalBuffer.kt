@@ -23,7 +23,7 @@ class TerminalBuffer(
     var scrollbackCapacity: Int = scrollbackCapacity
         set(value) {
             field = value.coerceAtLeast(0)
-            while (scrollback.size > field) scrollback.removeFirst()
+            while (scrollback.size > field) { scrollback.removeFirst(); scrollbackDropped++ }
         }
     var rows: Int = initialRows
         private set
@@ -111,7 +111,7 @@ class TerminalBuffer(
 
     private fun appendScrollback(row: TerminalRow) {
         if (!primaryActive || scrollbackCapacity <= 0) return
-        if (scrollback.size >= scrollbackCapacity) scrollback.removeFirst()
+        if (scrollback.size >= scrollbackCapacity) { scrollback.removeFirst(); scrollbackDropped++ }
         scrollback.addLast(row)
     }
 
@@ -325,12 +325,80 @@ class TerminalBuffer(
     fun clearScrollback() {
         scrollback.clear()
         scrollbackClears++
+        keptClearMark = -1
     }
 
-    /** 「履歴を消して」を受けたが残したとき (1.2.8)。履歴はそのままで、回数だけ進める。 */
+    /** 上限で履歴の頭から捨てた行の通算 (1.2.8)。[keptClearMark] の位置を補正するのに使う。 */
+    private var scrollbackDropped = 0L
+
+    /**
+     * 消さずに残した「消して」を受けた時点の履歴の行数 (1.2.8)。ここから後ろがアプリの出し直した分。
+     * まだ [mergeKeptReprint] で古い側とのかぶりを削っていなければ 0 以上、無ければ -1。
+     */
+    private var keptClearMark = -1
+    private var keptClearDroppedBase = 0L
+
+    /**
+     * 「履歴を消して」を受けたが残したとき (1.2.8)。履歴はそのままで、回数だけ進め、
+     * 出し直しが始まる位置を覚える ([mergeKeptReprint] で古い側とのかぶりを削る)。
+     */
     @Synchronized
     fun noteScrollbackClearKept() {
         scrollbackClears++
+        keptClearMark = scrollback.size
+        keptClearDroppedBase = scrollbackDropped
+    }
+
+    /**
+     * 残した履歴と、アプリが出し直した分のかぶりを削る (1.2.8・利用者の報告)。
+     *
+     * 大きさが変わると履歴を消して**直近の会話だけ**を出し直すアプリでは、履歴を残すと出し直すたびに
+     * 直近の会話がもう一度並び、履歴が膨らんでいった。出し直した分の頭 (いちばん古い所) は、残した
+     * 履歴の後ろのほうと同じ文字のはずなので、出し直しの頭から [MERGE_ANCHOR_LINES] 行 (空でない) を
+     * 目印にして残した側を後ろから探し、見つかった所から後ろ (= 出し直しとかぶる分) を残した側から削る。
+     * 出し直しの頭にある目印より前の行 (「古い分は別のキーで見られる」という 1 行など。残した側に
+     * 無いので目印にならなかった行) も、履歴にあるものは削る。
+     *
+     * 読み込みの側が塊ごとに呼ぶ。出し直しが目印を探せる行数に届くまでは何もせず待つ。
+     * 見つからなければ何もしない (残したまま)。⚠ 列数が変わったとき (画面の回転) は折り返しが
+     * 変わって一致しないので、かぶりは残る。
+     *
+     * @param screenRowsUsed 画面のうち出し直しが書かれている行数 (カーソル行 + 1)。
+     * @return 削った行数 (0 = 何もしていない)
+     */
+    @Synchronized
+    fun mergeKeptReprint(screenRowsUsed: Int): Int {
+        if (keptClearMark < 0) return 0
+        if (!primaryActive) return 0
+        val mark = keptClearMark - (scrollbackDropped - keptClearDroppedBase).toInt()
+        if (mark <= 0) { keptClearMark = -1; return 0 }
+        val inScrollback = scrollback.size - mark
+        val reprintCount = inScrollback + screenRowsUsed.coerceIn(0, rows)
+        val need = MERGE_SEARCH_START_LINES + MERGE_ANCHOR_LINES
+        if (reprintCount < need) return 0  // まだ出し直しの途中。次の塊で試す
+        keptClearMark = -1
+        fun reprintText(i: Int): String =
+            (if (i < inScrollback) scrollback[mark + i] else screen[i - inScrollback]).toText()
+        val lowest = (mark - reprintCount - MERGE_SEARCH_SLACK_LINES).coerceAtLeast(0)
+        for (start in 0 until MERGE_SEARCH_START_LINES) {
+            val anchor = List(MERGE_ANCHOR_LINES) { reprintText(start + it) }
+            if (anchor.sumOf { line -> line.count { !it.isWhitespace() } } < MERGE_ANCHOR_MIN_CHARS) continue
+            var p = mark - MERGE_ANCHOR_LINES
+            while (p >= lowest) {
+                if (scrollback[p].toText() == anchor[0] &&
+                    (1 until MERGE_ANCHOR_LINES).all { scrollback[p + it].toText() == anchor[it] }
+                ) {
+                    // 出し直しの頭の目印より前 (履歴にある分だけ) → 残した側のかぶり、の順で
+                    // 後ろから削る (前を先に削ると後ろの位置がずれる)。
+                    val headDrop = minOf(start, inScrollback)
+                    if (headDrop > 0) scrollback.subList(mark, mark + headDrop).clear()
+                    scrollback.subList(p, mark).clear()
+                    return headDrop + (mark - p)
+                }
+                p--
+            }
+        }
+        return 0
     }
 
     /**
@@ -525,5 +593,16 @@ class TerminalBuffer(
         val idx = state.currentFrame - 1
         if (idx !in frames.indices) return imageCache[imageId]
         return frames[idx].bitmap
+    }
+
+    private companion object {
+        /** かぶりの目印にする出し直しの行数 (1.2.8・[mergeKeptReprint])。 */
+        const val MERGE_ANCHOR_LINES = 3
+        /** 目印の 3 行に要る、空白でない文字の数。空行や罫線だけでは決めない。 */
+        const val MERGE_ANCHOR_MIN_CHARS = 12
+        /** 目印を出し直しの頭から何行目まで探すか。 */
+        const val MERGE_SEARCH_START_LINES = 30
+        /** 残した側を、出し直しの行数よりどれだけ余分にさかのぼって探すか。 */
+        const val MERGE_SEARCH_SLACK_LINES = 2000
     }
 }

@@ -1605,6 +1605,12 @@ class TerminalEmulator(
         buffer.clearScrollback()
     }
 
+    /**
+     * 大きさを変えた直後に残した履歴と、アプリが出し直した分のかぶりを削る (1.2.8)。
+     * [TerminalBuffer.mergeKeptReprint] を参照。読み込みの側が塊を食わせるたびに呼ぶ (待つものが無ければすぐ戻る)。
+     */
+    fun mergeKeptReprint(): Int = synchronized(buffer) { buffer.mergeKeptReprint(cursorRow + 1) }
+
     fun resize(rows: Int, columns: Int): Unit = synchronized(buffer) {
         // buffer 側でカーソル行を残すよう下方の空行を先に捨て、足りなければ
         // 上方を scrollback に押し出す。拡大時は逆に scrollback から行を戻す。

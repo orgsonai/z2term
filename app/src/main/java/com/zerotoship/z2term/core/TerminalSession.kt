@@ -1169,6 +1169,8 @@ class TerminalSession(
                             val before = emulator.buffer.scrollbackSize
                             val clearsBefore = emulator.buffer.scrollbackClears
                             emulator.processBytes(chunk, chunk.size)
+                            // 大きさを変えた直後に残した履歴と、出し直した分のかぶりを削る (1.2.8)。
+                            emulator.mergeKeptReprint()
                             // 端末ログ (⚪) の分岐点。**タブに出るものは必ずここを通る**唯一の場所。
                             // エミュレータに食わせた「後」に渡すのは、alt screen に入ったかどうかが
                             // この塊を処理した後でないと正しく判定できないため。
