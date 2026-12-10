@@ -180,6 +180,12 @@ fun GuiTouchSettings(settings: AppSettings.Snapshot, session: TerminalSession) {
                     checked = settings.guiScrollReverse,
                     onChange = { session.setGuiScrollReverse(it) }
                 )
+                ToggleField(
+                    title = stringResource(R.string.settings_gui_scroll_fling),
+                    description = stringResource(R.string.settings_gui_scroll_fling_desc),
+                    checked = settings.guiScrollFling,
+                    onChange = { session.setGuiScrollFling(it) }
+                )
             }
         }
         ActionButton(label = stringResource(R.string.gui_gestures_reset)) { confirmReset = true }

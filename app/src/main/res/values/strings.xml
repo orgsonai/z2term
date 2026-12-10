@@ -1595,4 +1595,6 @@ Fonts: %14$d</string>
     <string name="settings_mozc_dict_remove_title">Delete the larger dictionary?</string>
     <string name="settings_mozc_dict_remove_msg">Conversion returns to the built-in dictionary. Using it again needs another download.</string>
     <string name="oss_purpose_mozc_dict">Words and part-of-speech connection costs of the optional conversion dictionary (only when installed with “Improve Japanese conversion”)</string>
+    <string name="settings_gui_scroll_fling">GUI keep scrolling after lifting the finger</string>
+    <string name="settings_gui_scroll_fling_desc">On: flick and the scrolling carries on at that speed, slowing down until it stops (as on a phone). Touch the screen to stop it (that touch is not a click). Off: scrolling stops when you lift your finger.</string>
 </resources>

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.14 (versionCode 1187)** Scrolling with fingers in a GUI tab scrolled whatever was under the finger instead of under the pointer. When fingers move the pointer like a touchpad (relative), scrolling now goes to the pointer position; before, the pointer also jumped to the finger. Flick and release, and the scrolling now carries on at that speed, slowing down until it stops (Settings › GUI touch › “GUI keep scrolling after lifting the finger”, on by default). Touch the screen to stop it; that touch is not a click. Scrolling with several fingers no longer jumps a little each time one finger is lifted.
+
 **1.2.13 (versionCode 1186)** A larger Japanese conversion dictionary can now be added later. Under Settings › Keyboard & input › Japanese input, “Improve Japanese conversion” downloads a dictionary of about 1.28 million words (the Mozc dictionary; about 20 MB, about 57 MB on the phone), and conversion then uses it. The app itself does not grow; only people who install it use the space. On the sample sentences, the top conversion (before learning and reordering) is right for 104 of 134 sentences instead of 57. Learned conversions and user dictionaries keep working. Deleting it returns to the built-in dictionary. The dictionary's licenses (BSD-3-Clause, NAIST) are listed under Settings › OSS licenses.
 
 **1.2.12 (versionCode 1185)** The tab long-press pop-up is more compact: the `list:` number and a GUI tab's `DISPLAY:` share one line, and the gaps between lines are smaller.

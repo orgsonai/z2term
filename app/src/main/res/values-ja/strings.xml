@@ -1573,4 +1573,6 @@ SSH 接続先 %3$d 件
     <string name="settings_mozc_dict_remove_title">大きな辞書を削除しますか？</string>
     <string name="settings_mozc_dict_remove_msg">変換は元の辞書に戻ります。もう一度使うときは、またダウンロードが要ります。</string>
     <string name="oss_purpose_mozc_dict">後から入れる変換辞書の語と品詞接続コスト（「日本語変換の精度を上げる」で入れた人だけ）</string>
+    <string name="settings_gui_scroll_fling">GUI スクロールを指を離した後も続ける</string>
+    <string name="settings_gui_scroll_fling_desc">ON は、はらうように離すとその速さのままスクロールが続き、だんだん遅くなって止まります（スマホと同じ）。滑っている間に画面を触ると止まります（その指はクリックになりません）。OFF は指を離したところで止まります。</string>
 </resources>

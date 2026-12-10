@@ -297,6 +297,45 @@ class GuiInputView(context: Context) : View(context) {
     /** スクロールの向きを逆にするか。⚙設定 `guiScrollReverse` (1.1.119)。 */
     var scrollReverse: Boolean = false
 
+    /**
+     * 指を離した後も、離す直前の速さでスクロールを続け、だんだん遅くして止める (慣性・1.2.14)。
+     * ⚙設定 `guiScrollFling`。⚠ 相手に送れるのはホイールの 1 ノッチ単位だけなので、
+     * 「ノッチを送る間隔がだんだん空いていく」形で減速する (1 ノッチより細かくは動かせない)。
+     */
+    var scrollFling: Boolean = true
+
+    // --- 慣性スクロール (1.2.14) ---
+    /** 最近のスクロール量 (時刻 ms, 画面 px)。指を離したときの速さを出すのに使う。 */
+    private val scrollSamples = ArrayDeque<Pair<Long, Float>>()
+    private var flingFx = 0
+    private var flingFy = 0
+    /** いまの慣性の速さ (画面 px / ms)。0 なら止まっている。 */
+    private var flingVelocity = 0f
+    private var flingLastFrameNs = 0L
+    private var flinging = false
+    private val flingFrame = object : Runnable {
+        override fun run() {
+            if (!flinging) return
+            val now = System.nanoTime()
+            val dtMs = ((now - flingLastFrameNs) / 1_000_000f).coerceIn(1f, 50f)
+            flingLastFrameNs = now
+            // 速さは指数で減らす (スマホのスクロールと同じ減り方)。
+            flingVelocity *= kotlin.math.exp(-dtMs / FLING_DECAY_MS)
+            if (kotlin.math.abs(flingVelocity) < FLING_STOP_PX_PER_MS) { stopFling(); return }
+            flingSending = true
+            try {
+                accumulateWheelFb(flingVelocity * dtMs, flingFx, flingFy)
+            } finally {
+                flingSending = false
+            }
+            postOnAnimation(this)
+        }
+    }
+    /** 慣性で送っている最中か (その量を速さの記録に入れない)。 */
+    private var flingSending = false
+    /** 慣性を止めるために触った指。離すまで何も送らない。 */
+    private var swallowTouch = false
+
     // --- 3 本指ジェスチャ (アプリ内スクロール) ---
     private var scrollGesture = false    // 一度 3 本指になったら全指が離れるまでスクロール扱い
     private var prevCx3 = 0f
@@ -323,6 +362,7 @@ class GuiInputView(context: Context) : View(context) {
         cancelHoldSingle()
         endAnchor()
         releaseDrag()
+        stopFling()
         super.onDetachedFromWindow()
     }
 
@@ -559,6 +599,18 @@ class GuiInputView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
+        // 慣性スクロール (1.2.14): 滑っている間に触れたら止めるだけにして、その指は離すまで何もしない
+        // (止めるために触った指がクリックにならないように。スマホのスクロールと同じ)。
+        if (action == MotionEvent.ACTION_DOWN) {
+            scrollSamples.clear()
+            if (flinging) { stopFling(); swallowTouch = true; return true }
+        }
+        if (swallowTouch) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowTouch = false
+            return true
+        }
+        // 最後の指を離したら、直前の速さで続ける。
+        if (action == MotionEvent.ACTION_UP) maybeStartFling(event.eventTime)
 
         // 片指で押さえて、もう一方の指で操作 (1.1.115)。始まったら全部の指が離れるまでここで扱う。
         if (anchorMode) {
@@ -592,6 +644,10 @@ class GuiInputView(context: Context) : View(context) {
                 // 指が増えた: 重心の基準を取り直す (指 1 本ぶん重心が跳んだのを移動と数えない)。
                 val a = avgCentroid(event); prevCx3 = a.first; prevCy3 = a.second
                 if (multiMode != MultiMode.SWIPE) startMultiDecision(event)
+            } else if (action == MotionEvent.ACTION_POINTER_UP) {
+                // 指が減る: 離れる指を除いた重心で基準を取り直す。取り直さないと、次の MOVE で重心が
+                // 指 1 本ぶん跳び、指を離すたびにスクロールが余分に進んでいた (1.2.14)。
+                val a = avgCentroidWithout(event, event.actionIndex); prevCx3 = a.first; prevCy3 = a.second
             } else if (action == MotionEvent.ACTION_MOVE && !multiMoved) {
                 for (i in 0 until event.pointerCount) {
                     val d = multiDown[event.getPointerId(i)] ?: continue
@@ -1143,6 +1199,16 @@ class GuiInputView(context: Context) : View(context) {
     }
 
     /** 全ポインタの重心 (3 本指スクロール用)。 */
+    /** [skip] 番目の指を除いた重心 (その指が離れた後の重心)。 */
+    private fun avgCentroidWithout(e: MotionEvent, skip: Int): Pair<Float, Float> {
+        var sx = 0f; var sy = 0f; var n = 0
+        for (i in 0 until e.pointerCount) {
+            if (i == skip) continue
+            sx += e.getX(i); sy += e.getY(i); n++
+        }
+        return if (n == 0) avgCentroid(e) else (sx / n) to (sy / n)
+    }
+
     private fun avgCentroid(e: MotionEvent): Pair<Float, Float> {
         val n = e.pointerCount
         if (n <= 0) return e.x to e.y
@@ -1206,10 +1272,50 @@ class GuiInputView(context: Context) : View(context) {
         return panX.coerceIn(-maxX, maxX) to panY.coerceIn(-maxY, maxY)
     }
 
-    /** 3 本指の縦移動 (画面 px) を貯めて一定量ごとにホイール 1 ノッチを送る。 */
+    /**
+     * 指の縦移動 (画面 px) を貯めて一定量ごとにホイール 1 ノッチを送る。
+     *
+     * ⚠ 送る場所: 相対 (タッチパッド) のときは**ポインターの位置**、絶対のときは指の位置 (1.2.14)。
+     * 以前は相対でも指の位置へ送っていたので、ポインターの下ではなく指を置いた所がスクロールし、
+     * ホイールと一緒に送る位置でポインターまで指の所へ飛んでいた。
+     */
     private fun accumulateWheel(dyScreen: Float, cx: Float, cy: Float) {
+        if (relativeTouch()) {
+            val pos = ensureCursor() ?: return
+            accumulateWheelFb(dyScreen, pos.x.toInt(), pos.y.toInt())
+            return
+        }
         val (fx, fy) = toFb(cx, cy) ?: return
         accumulateWheelFb(dyScreen, fx, fy)
+    }
+
+    /** 指でポインターを動かす (タッチパッドの) 使い方か。絶対座標モードでなければそう。 */
+    private fun relativeTouch(): Boolean =
+        forceRelativeTouch || cursor?.snapshot()?.mode != GuiCursor.Mode.ABSOLUTE
+
+    /** 最後の指を離したとき、直前のスクロールが速ければ慣性で続ける。 */
+    private fun maybeStartFling(upTime: Long) {
+        val samples = scrollSamples.toList()
+        scrollSamples.clear()
+        if (!scrollFling || samples.isEmpty()) return
+        // 離す前に指が止まっていたら続けない (止めてから離したのに流れるのを防ぐ)。
+        if (upTime - samples.last().first > FLING_IDLE_MS) return
+        val from = samples.first().first
+        val span = (upTime - from).coerceAtLeast(16L)
+        val v = samples.sumOf { it.second.toDouble() }.toFloat() / span
+        if (kotlin.math.abs(v) < FLING_START_PX_PER_MS) return
+        flingVelocity = v.coerceIn(-FLING_MAX_PX_PER_MS, FLING_MAX_PX_PER_MS)
+        flingLastFrameNs = System.nanoTime()
+        flinging = true
+        postOnAnimation(flingFrame)
+    }
+
+    private fun stopFling() {
+        if (!flinging) return
+        flinging = false
+        flingVelocity = 0f
+        removeCallbacks(flingFrame)
+        scrollAccumY = 0f
     }
 
     /**
@@ -1221,6 +1327,13 @@ class GuiInputView(context: Context) : View(context) {
         // 速さ・向き (1.1.119)。⚠ Ctrl+ホイール (ピンチの拡大・縮小) の向きは変えない —
         // 逆にすると「広げたのに縮む」になる。速さは指の移動量を何 px で 1 ノッチにするか。
         val step = WHEEL_STEP / scrollSpeed.coerceIn(AppSettings.MIN_GUI_SCROLL_SPEED, AppSettings.MAX_GUI_SCROLL_SPEED)
+        // 指で動かした分を速さの記録に入れる (Ctrl+ホイールの拡大・縮小と、慣性で送る分は入れない)。
+        if (!ctrl && !flingSending) {
+            val now = SystemClock.uptimeMillis()
+            scrollSamples.addLast(now to dyScreen)
+            while (scrollSamples.isNotEmpty() && now - scrollSamples.first().first > FLING_WINDOW_MS) scrollSamples.removeFirst()
+            flingFx = fx; flingFy = fy
+        }
         scrollAccumY += if (scrollReverse && !ctrl) -dyScreen else dyScreen
         while (scrollAccumY <= -step) {     // 指を上へ → コンテンツ下スクロール
             wheelNotch(c, RemoteDesktopClient.BUTTON_WHEEL_DOWN, fx, fy, ctrl)
@@ -1302,6 +1415,17 @@ class GuiInputView(context: Context) : View(context) {
         const val MAX_ZOOM = 5f
         /** 2 本指 / 3 本指で左右へ払ったとみなす、重心の横の移動量 (dp)。 */
         const val SWIPE_DISTANCE_DP = 48f
+        /** 慣性: 離す直前のこの時間 (ms) の動きから速さを出す。 */
+        const val FLING_WINDOW_MS = 100L
+        /** 慣性: 最後の動きから離すまでがこれより長ければ (指を止めてから離した) 続けない。 */
+        const val FLING_IDLE_MS = 80L
+        /** 慣性: これより遅ければ始めない / これより遅くなったら止める (画面 px / ms)。 */
+        const val FLING_START_PX_PER_MS = 0.3f
+        const val FLING_STOP_PX_PER_MS = 0.05f
+        /** 慣性: 速さの上限 (画面 px / ms)。 */
+        const val FLING_MAX_PX_PER_MS = 8f
+        /** 慣性: 速さが 1/e になるまでの時間 (ms)。大きいほど長く滑る。 */
+        const val FLING_DECAY_MS = 325f
     }
 
     /** IME の確定文字を keysym で送る InputConnection。 */

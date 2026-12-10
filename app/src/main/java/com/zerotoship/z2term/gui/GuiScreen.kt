@@ -188,6 +188,7 @@ fun GuiScreen(
                         it.multiTapMs = settings.guiMultiTapMs.toLong()
                         it.scrollSpeed = settings.guiScrollSpeed
                         it.scrollReverse = settings.guiScrollReverse
+                        it.scrollFling = settings.guiScrollFling
                     }
                 },
                 update = {
@@ -207,6 +208,7 @@ fun GuiScreen(
                     it.multiTapMs = settings.guiMultiTapMs.toLong()
                     it.scrollSpeed = settings.guiScrollSpeed
                     it.scrollReverse = settings.guiScrollReverse
+                    it.scrollFling = settings.guiScrollFling
                     if (manageIme) { if (imeVisible) it.showIme() else it.hideIme() }
                 },
                 modifier = Modifier.fillMaxSize(),

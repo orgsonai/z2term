@@ -154,6 +154,8 @@ class AppSettings(private val context: Context) {
         val guiScrollSpeed: Float = DEFAULT_GUI_SCROLL_SPEED,
         /** GUI のスクロールの向きを逆にするか (true = マウスのホイールと同じ向き)。1.1.119。 */
         val guiScrollReverse: Boolean = false,
+        /** GUI のスクロールを、指を離した後も減速しながら続けるか (慣性)。1.2.14。 */
+        val guiScrollFling: Boolean = true,
         /**
          * 横画面時のキーボード配置 ("left" / "bottom" / "right")。
          * 縦画面のときはこの値に関わらず常に下に出る。
@@ -665,6 +667,10 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_GUI_SCROLL_REVERSE] = value }
     }
 
+    suspend fun setGuiScrollFling(value: Boolean) {
+        context.dataStore.edit { it[KEY_GUI_SCROLL_FLING] = value }
+    }
+
     suspend fun setGuiGestures(encoded: String) {
         context.dataStore.edit { it[KEY_GUI_GESTURES] = encoded }
     }
@@ -688,6 +694,7 @@ class AppSettings(private val context: Context) {
             it[KEY_GUI_MULTI_TAP] = DEFAULT_GUI_MULTI_TAP_MS
             it[KEY_GUI_SCROLL_SPEED] = DEFAULT_GUI_SCROLL_SPEED
             it[KEY_GUI_SCROLL_REVERSE] = false
+            it[KEY_GUI_SCROLL_FLING] = true
             it[KEY_GUI_POINTER_SPEED] = DEFAULT_GUI_POINTER_SPEED
             it[KEY_GUI_POINTER_ACCEL] = DEFAULT_GUI_POINTER_ACCEL
         }
@@ -747,6 +754,7 @@ class AppSettings(private val context: Context) {
             guiScrollSpeed = (p[KEY_GUI_SCROLL_SPEED] ?: DEFAULT_GUI_SCROLL_SPEED)
                 .coerceIn(MIN_GUI_SCROLL_SPEED, MAX_GUI_SCROLL_SPEED),
             guiScrollReverse = p[KEY_GUI_SCROLL_REVERSE] ?: false,
+            guiScrollFling = p[KEY_GUI_SCROLL_FLING] ?: true,
             landscapeKeyboardPosition = p[KEY_LANDSCAPE_KB_POS] ?: DEFAULT_LANDSCAPE_KEYBOARD_POSITION,
             landscapeRailPosition = p[KEY_LANDSCAPE_RAIL_POS] ?: DEFAULT_LANDSCAPE_RAIL_POSITION,
             landscapeKeyboardWidthDp = p[KEY_LANDSCAPE_KB_WIDTH] ?: DEFAULT_LANDSCAPE_KEYBOARD_WIDTH_DP,
@@ -1411,6 +1419,7 @@ class AppSettings(private val context: Context) {
         private val KEY_GUI_MULTI_TAP = intPreferencesKey("gui_multi_tap_ms")
         private val KEY_GUI_SCROLL_SPEED = floatPreferencesKey("gui_scroll_speed")
         private val KEY_GUI_SCROLL_REVERSE = booleanPreferencesKey("gui_scroll_reverse")
+        private val KEY_GUI_SCROLL_FLING = booleanPreferencesKey("gui_scroll_fling")
         private val KEY_LANDSCAPE_KB_POS = stringPreferencesKey("landscape_kb_position")
         private val KEY_LANDSCAPE_RAIL_POS = stringPreferencesKey("landscape_rail_position")
         private val KEY_LANDSCAPE_KB_WIDTH = floatPreferencesKey("landscape_kb_width_dp")
