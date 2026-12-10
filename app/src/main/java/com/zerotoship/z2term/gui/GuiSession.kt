@@ -43,7 +43,8 @@ import java.security.cert.CertificateException
  *     Xvnc + openbox を起動し、`wait` でブロックし続ける（proot が生き続ける）。
  *  2. RFB ポート (127.0.0.1:5901) が開くのを待つ。
  *  3. [RemoteDesktopClient] で接続し、受信ループを IO で回す → frame が更新され GuiScreen が描画。
- *  4. [stop] で PtyProcess を閉じる → proot 終了 → `--kill-on-exit` で Xvnc も停止。
+ *  4. [stop] で別に `z2gui stop` を流して Xvnc/WM を止めてから PtyProcess を閉じる。
+ *     ⚠ `--kill-on-exit` の道連れには頼らない (z2k はこれを無視する。[stop] のコメント参照)。
  *
  * 入力（ポインタ/キー）は M8-3、タブ統合・ズーム/パン等は M8-4。
  *

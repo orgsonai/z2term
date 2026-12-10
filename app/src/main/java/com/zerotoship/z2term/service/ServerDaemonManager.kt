@@ -17,9 +17,14 @@ import java.io.File
  * 常駐サーバーの起動/停止を司るプロセス管理。UI・対話セッションから独立して 1 本の
  * **supervisor エンジンプロセス**を保持する ([ServerSupervisorScript] 参照)。
  *
- * proot/z2root では全プロセスがエンジンプロセスの子になるため、この 1 本を生かし続ければ
- * 全サーバーが常駐し、[stop] で kill すればまとめて止まる。前面維持 (Android にプロセスを
- * 殺されない) は [ServerDaemonService] のフォアグラウンド化が担う。
+ * 全サーバーがこの 1 本の子になるので、これを生かし続ければ全サーバーが常駐する。前面維持
+ * (Android にプロセスを殺されない) は [ServerDaemonService] のフォアグラウンド化が担う。
+ *
+ * ⚠ [stop] で 1 本を止めたときに配下が一緒に止まる仕組みはエンジンで違う。proot/z2root は
+ * `--kill-on-exit` の道連れで止まるが、**z2k (1.2.0 からの既定) はこれを無視し、chroot にも
+ * 道連れは無い**。そこでは端末を閉じたときの SIGHUP しか届かず、SIGHUP で終わらないサーバー
+ * (dockerd など) が残っていた。今は supervisor の台本が自分で TERM を送り、次の起動で残りを
+ * 片付ける (1.2.7・[ServerSupervisorScript] の「止めたときにサーバーを置き去りにしない」)。
  */
 object ServerDaemonManager {
 
@@ -146,7 +151,7 @@ object ServerDaemonManager {
         if (activeDistroId == distroId) stopLocked()
     }
 
-    /** 全サーバーを停止 (supervisor エンジンを kill)。 */
+    /** 全サーバーを停止 (supervisor エンジンを kill。配下を止めるのは台本の trap。冒頭の ⚠ 参照)。 */
     fun stop() = synchronized(this) { stopLocked() }
 
     /**

@@ -34,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap
  * カーネルに殺される — だから終了後は [PtyProcess.close] ではなく
  * [PtyProcess.waitFor] → [PtyProcess.detach] で畳む。明示的に止めるのは [stop] だけ。
  * ⚠ デーモンはアプリのプロセスが生きている間だけ生き残る (proot ルートの子であるため)。
+ *   z2k (1.2.0 からの既定) は `--kill-on-exit` を無視するので、z2k ではルートを kill しても
+ *   配下は道連れにならない (残すための detach は z2k でも害は無い)。
  */
 object HeadlessRun {
 
