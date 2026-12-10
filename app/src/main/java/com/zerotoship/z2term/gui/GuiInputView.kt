@@ -333,8 +333,8 @@ class GuiInputView(context: Context) : View(context) {
     }
     /** 慣性で送っている最中か (その量を速さの記録に入れない)。 */
     private var flingSending = false
-    /** 慣性を止めるために触った指。離すまで何も送らない。 */
-    private var swallowTouch = false
+    /** 慣性を止めるために触った指か。動かせばポインターは動くが、タップ・長押しのクリックにはしない。 */
+    private var flingStopTouch = false
 
     // --- 3 本指ジェスチャ (アプリ内スクロール) ---
     private var scrollGesture = false    // 一度 3 本指になったら全指が離れるまでスクロール扱い
@@ -599,15 +599,13 @@ class GuiInputView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
-        // 慣性スクロール (1.2.14): 滑っている間に触れたら止めるだけにして、その指は離すまで何もしない
-        // (止めるために触った指がクリックにならないように。スマホのスクロールと同じ)。
+        // 慣性スクロール (1.2.14): 滑っている間に触れたら止める。その指はそのままポインターを動かせるが、
+        // 動かさずに離してもクリックにはしない (止めるための指。1.2.15・利用者の要望。1.2.14 は離すまで
+        // 何も受け付けず、滑っている間にポインターを動かせなかった)。
         if (action == MotionEvent.ACTION_DOWN) {
             scrollSamples.clear()
-            if (flinging) { stopFling(); swallowTouch = true; return true }
-        }
-        if (swallowTouch) {
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowTouch = false
-            return true
+            flingStopTouch = flinging
+            stopFling()
         }
         // 最後の指を離したら、直前の速さで続ける。
         if (action == MotionEvent.ACTION_UP) maybeStartFling(event.eventTime)
@@ -727,7 +725,7 @@ class GuiInputView(context: Context) : View(context) {
                 // 別のタップなら取りこぼさないよう**その場で送る**
                 // (⚠ 絶対座標モードでカーソルを動かす前に送る。動かした後だと、
                 //  保留していたクリックが今触った場所へ飛んでしまう)。
-                if (needsDoubleTap() && isSecondTap(event)) {
+                if (needsDoubleTap() && !flingStopTouch && isSecondTap(event)) {
                     cancelPendingClick()
                     ensureCursor()
                     dtHolding = true
@@ -739,8 +737,8 @@ class GuiInputView(context: Context) : View(context) {
                     moveCursorTo(event.x, event.y)
                 }
                 // ダブルタップの 2 回目はドラッグ / ダブルクリックの判定に任せる
-                // (長押し右クリックはここでは始めない)。
-                if (!dtHolding) beginHoldClick(event)
+                // (長押し右クリックはここでは始めない)。慣性を止めた指も始めない (1.2.15)。
+                if (!dtHolding && !flingStopTouch) beginHoldClick(event)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!movedFar &&
@@ -804,6 +802,8 @@ class GuiInputView(context: Context) : View(context) {
                     perform(gestures[GuiGesture.LONG_PRESS])
                 }
                 cancelHoldClick()   // 時間前に離した = 長押しではない。輪を消す
+                // 慣性を止めた指は、動かさずに離してもクリックにしない (1.2.15)。
+                if (flingStopTouch) { holdFired = true; flingStopTouch = false }
                 when {
                     dragHeld -> releaseDrag() // ドラッグ保持の終了 = 左ボタン解放
                     dtHolding -> {
