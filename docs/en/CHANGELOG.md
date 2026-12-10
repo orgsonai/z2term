@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.12 (versionCode 1185)** The tab long-press pop-up is more compact: the `list:` number and a GUI tab's `DISPLAY:` share one line, and the gaps between lines are smaller.
+
 **1.2.11 (versionCode 1184)** Long-pressing a tab now also shows its number in `z2-session list` (such as `list: 3`) in the pop-up, handy when you name the tab by number, as in `z2-session attach 3`.
 
 **1.2.10 (versionCode 1183)** Long-pressing a tab now also shows the tab's id in the pop-up (usable as-is as a `z2-session` target). A GUI tab also shows its display number (such as `DISPLAY: :1`). While **Edit** is on in the command sheet, swiping down or tapping outside no longer closes the sheet (in the snippet, connection, resident server and automation rule lists). Back acts as **Done** meanwhile; only tapping the handle at the top closes the sheet.

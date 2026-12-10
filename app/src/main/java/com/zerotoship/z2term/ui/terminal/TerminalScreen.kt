@@ -3969,6 +3969,8 @@ private fun TabInfoPopup(
         popupPositionProvider = positionProvider,
         properties = PopupProperties(focusable = false, clippingEnabled = false)
     ) {
+        // ⚠ 各行に lineHeight を明示する。Material の Text は既定の文字スタイル (bodyLarge・行の高さ 22sp) を継ぐので、
+        // 10〜12sp の字でも 1 行が 22sp になり、行の間が大きく空いていた (1.2.12)。
         Column(
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
@@ -3980,6 +3982,7 @@ private fun TabInfoPopup(
                 text = name,
                 color = ZtsTextPrimary,
                 fontSize = 12.sp,
+                lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
@@ -3990,20 +3993,17 @@ private fun TabInfoPopup(
                 text = "${stringResource(R.string.tab_popup_engine_label)}: $engine",
                 color = ZtsGreen,
                 fontSize = 11.sp,
+                lineHeight = 14.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
             )
-            if (display != null) Text(
-                text = "DISPLAY: :$display",
+            // list の番号と GUI の画面番号は短いので 1 行にまとめる (1.2.12。行が多く縦に間延びしていた)。
+            val refs = listOfNotNull(number?.let { "list: $it" }, display?.let { "DISPLAY: :$it" })
+            if (refs.isNotEmpty()) Text(
+                text = refs.joinToString("  "),
                 color = ZtsTextSecondary,
                 fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1
-            )
-            if (number != null) Text(
-                text = "list: $number",
-                color = ZtsTextSecondary,
-                fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
             )
@@ -4011,6 +4011,7 @@ private fun TabInfoPopup(
                 text = "id: $id",
                 color = ZtsTextSecondary,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
             )
