@@ -1,6 +1,6 @@
 1.2.7
 
-- z2k is now the default execution engine. It is faster and runs Podman and Docker. If you chose z2root yourself, it stays z2root.
-- GUI touch gestures are now configurable: assign clicks or keys to taps and multi-finger gestures, and adjust pointer speed and long-press timing. The defaults match 1.1.113.
-- Fixed a resident dockerd that could keep restarting. Stopping a resident server now also stops the other programs its command started.
-- Fixed the scrollbar moving the previous tab after switching tabs. The font size is shown while pinching.
+- z2k is now the default engine: faster, and runs Podman and Docker. If you chose z2root yourself, it stays.
+- GUI touch gestures are configurable: assign clicks or keys to taps and multi-finger gestures, and tune pointer speed and long-press timing. Defaults match 1.1.113.
+- Fixed a resident dockerd that kept restarting. Stopping a resident server also stops the programs its command started.
+- Fixed the scrollbar moving the previous tab after switching. The font size shows while pinching.
