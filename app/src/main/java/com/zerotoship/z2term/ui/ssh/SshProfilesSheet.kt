@@ -79,6 +79,7 @@ import com.zerotoship.z2term.ui.theme.ZtsBorder
 import com.zerotoship.z2term.ui.components.ConfirmDialog
 import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
 import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.ReportArranging
 import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.rememberReorderState
 import com.zerotoship.z2term.ui.components.ReorderHandle
@@ -172,6 +173,8 @@ fun SshProfilesBody(
                     reorder.arranging = !reorder.arranging
                 },
             )
+            // 「編集」中はコマンド一覧を閉じない。戻るは「完了」と同じ (1.2.10)。
+            ReportArranging(reorder.arranging) { deleteRemoved(reorder.removals.take()); reorder.arranging = false }
             if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
             if (profiles.isEmpty()) {
                 EmptyState()

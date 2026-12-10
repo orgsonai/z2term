@@ -61,6 +61,7 @@ import com.zerotoship.z2term.service.ServerDaemonService
 import com.zerotoship.z2term.settings.ServerEntry
 import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
 import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.ReportArranging
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
 import com.zerotoship.z2term.ui.components.ProvideStickyFooter
@@ -268,6 +269,8 @@ fun ServersBody(session: TerminalSession) {
             onChange = { session.setServersAutostartOnBoot(it) }
         )
 
+        // 「編集」中はコマンド一覧を閉じない。戻るは「完了」と同じ (1.2.10)。
+        ReportArranging(reorder.arranging) { deleteRemoved(reorder.removals.take()); reorder.arranging = false }
         if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
         if (entries.isEmpty()) {
             HintBox(stringResource(R.string.servers_empty))

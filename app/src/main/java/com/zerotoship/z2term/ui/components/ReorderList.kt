@@ -567,3 +567,22 @@ fun ArrangeUndoBar(removals: PendingRemovals, onUndo: () -> Unit) {
         }
     }
 }
+
+/**
+ * 「編集」中の一覧を持つシートへ、編集中かどうかと「編集を終える」処理を知らせる先 (1.2.10)。
+ * コマンド一覧のシートが渡し、編集の間は下スワイプ・外側のタップで閉じず、戻るは「完了」と同じにする
+ * (行を動かしている指でシートごと閉じてしまうため。利用者の要望)。
+ * 渡されていない所 (単独のシート) では何もしない。引数 null = 編集していない。
+ */
+val LocalArrangeGuard = androidx.compose.runtime.staticCompositionLocalOf<((() -> Unit)?) -> Unit> { {} }
+
+/** [arranging] の間、[LocalArrangeGuard] に [finish] (「完了」と同じ処理) を知らせる。 */
+@Composable
+fun ReportArranging(arranging: Boolean, finish: () -> Unit) {
+    val report = LocalArrangeGuard.current
+    val latestFinish by rememberUpdatedState(finish)
+    androidx.compose.runtime.LaunchedEffect(arranging, report) {
+        report(if (arranging) ({ latestFinish() }) else null)
+    }
+    androidx.compose.runtime.DisposableEffect(report) { onDispose { report(null) } }
+}

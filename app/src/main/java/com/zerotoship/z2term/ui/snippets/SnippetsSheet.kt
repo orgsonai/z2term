@@ -76,6 +76,8 @@ import com.zerotoship.z2term.snippets.SnippetTemplate
 import com.zerotoship.z2term.snippets.SnippetStore
 import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
 import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.LocalArrangeGuard
+import com.zerotoship.z2term.ui.components.ReportArranging
 import com.zerotoship.z2term.ui.components.PendingRemovals
 import com.zerotoship.z2term.ui.components.REORDER_SETTLE_MS
 import com.zerotoship.z2term.ui.components.ReorderState
@@ -147,11 +149,18 @@ fun SnippetsSheet(
     val scrollState = rememberScrollState()
     val actionMacros = rememberSaveable(saver = ActionMacrosState.saver) { ActionMacrosState() }
     var forceClose by remember { mutableStateOf(false) }
+    // 一覧の「編集」を終える処理 (編集中だけ null 以外。1.2.10)。編集の間は下スワイプ・外側のタップで
+    // 閉じず、戻るは「完了」と同じにする (行を動かす指でシートごと閉じてしまうため。利用者の要望)。
+    // 取っ手のタップ (はっきり閉じる操作) では閉じる。外したものはそのとき消える (今までどおり)。
+    var finishArranging by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // ⚠ 同じ関数を渡し続ける (毎回作ると、知らせる → 描き直し → 知らせ直し、が止まらない)。
+    val arrangeGuard = remember<((() -> Unit)?) -> Unit> { { f -> finishArranging = f } }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         // 最上部だけスワイプ閉じを許可。マクロ編集中は閉じるボタン・戻るから未保存確認を通す。
         confirmValueChange = { target ->
             if (target != SheetValue.Hidden || forceClose) true
+            else if (finishArranging != null) false
             else actionMacros.editor?.let { !it.editing && it.scrollY == 0 } ?: (scrollState.value == 0)
         }
     )
@@ -163,7 +172,7 @@ fun SnippetsSheet(
     var tab by rememberSaveable { mutableStateOf(ToolsTab.SNIPPETS) }
     var automationTab by rememberSaveable { mutableStateOf(AutomationTab.RULES) }
     ModalBottomSheet(
-        onDismissRequest = requestClose,
+        onDismissRequest = { if (finishArranging == null) requestClose() },
         sheetState = sheetState,
         containerColor = ZtsBgPrimary,
         contentColor = ZtsTextPrimary,
@@ -174,8 +183,14 @@ fun SnippetsSheet(
     ) {
         BackHandler {
             val editor = actionMacros.editor
-            if (editor?.editing == true) editor.leave() else requestClose()
+            val finish = finishArranging
+            when {
+                finish != null -> finish()
+                editor?.editing == true -> editor.leave()
+                else -> requestClose()
+            }
         }
+        androidx.compose.runtime.CompositionLocalProvider(LocalArrangeGuard provides arrangeGuard) {
         Column(Modifier.fillMaxWidth().weight(1f)) {
             ToolsTabBar(
                 selected = tab, showSsh = showSshTab, showServers = serverSession != null,
@@ -230,6 +245,7 @@ fun SnippetsSheet(
                     StickyFooterSlot(footer)
                 }
             }
+        }
         }
     }
 }
@@ -403,6 +419,8 @@ private fun SnippetsBody(
         scope.launch { store.reorderGroups(ids) }
     }
     LaunchedEffect(arranging) { groupReorder.arranging = arranging }
+    // 「編集」中はシートを閉じない。戻るは「完了」と同じ (1.2.10)。
+    ReportArranging(arranging) { deleteRemoved(removals.take()); arranging = false }
     var dragDy by remember { mutableStateOf(0f) }
     var order by remember { mutableStateOf<List<Snippet>>(emptyList()) }
     // 指を離したあと、半端に残ったズレを 0 まで滑らせている最中の行 (0.8.272)。

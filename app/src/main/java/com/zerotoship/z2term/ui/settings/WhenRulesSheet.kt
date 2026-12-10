@@ -96,6 +96,7 @@ import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
 import com.zerotoship.z2term.ui.theme.ZtsWarning
 import com.zerotoship.z2term.ui.components.ArrangeDeleteButton
 import com.zerotoship.z2term.ui.components.ArrangeUndoBar
+import com.zerotoship.z2term.ui.components.ReportArranging
 import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.components.StickyFooterSlot
@@ -312,6 +313,8 @@ fun WhenRulesBody() {
             )
         }
 
+        // 「編集」中はコマンド一覧を閉じない。戻るは「完了」と同じ (1.2.10)。
+        ReportArranging(reorder.arranging) { deleteRemoved(reorder.removals.take()); reorder.arranging = false }
         if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
         if (rules.isEmpty()) {
             HintBox(stringResource(R.string.when_empty))
