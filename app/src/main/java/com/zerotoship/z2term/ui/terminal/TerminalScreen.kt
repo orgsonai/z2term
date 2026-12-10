@@ -3787,7 +3787,10 @@ private fun TabChip(
             // id は z2-session の <先> にそのまま使える値。ローカル GUI は X の画面番号 (DISPLAY) も出す (1.2.10)。
             val guiDisplay = (session as? com.zerotoship.z2term.gui.GuiSession)
                 ?.takeIf { it.remote == null }?.display
-            TabInfoPopup(name = label, engine = engineText, id = session.id, display = guiDisplay)
+            // list の番号は `z2-session list` と同じ数え方 (全タブの並び順で 1 から)。attach 等の <先> に使える (1.2.11)。
+            val allSessions by SessionManager.sessions.collectAsState()
+            val listNumber = allSessions.indexOfFirst { it.id == session.id }.takeIf { it >= 0 }?.plus(1)
+            TabInfoPopup(name = label, engine = engineText, id = session.id, display = guiDisplay, number = listNumber)
         }
         androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             menu { menuOpen = false }
@@ -3936,7 +3939,9 @@ private fun GroupChip(
 
 /** タブ長押し中にチップ直下へ出す「タブ名 + 実行エンジン」ポップアップ (要望)。 */
 @Composable
-private fun TabInfoPopup(name: String, engine: String, id: String? = null, display: Int? = null) {
+private fun TabInfoPopup(
+    name: String, engine: String, id: String? = null, display: Int? = null, number: Int? = null
+) {
     val density = LocalDensity.current
     // チップの下端に少し被せて出す量と、画面端からの最小マージン。
     val overlapPx = with(density) { 2.dp.roundToPx() }
@@ -3990,6 +3995,13 @@ private fun TabInfoPopup(name: String, engine: String, id: String? = null, displ
             )
             if (display != null) Text(
                 text = "DISPLAY: :$display",
+                color = ZtsTextSecondary,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1
+            )
+            if (number != null) Text(
+                text = "list: $number",
                 color = ZtsTextSecondary,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,

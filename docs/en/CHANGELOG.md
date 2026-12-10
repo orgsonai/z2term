@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.11 (versionCode 1184)** Long-pressing a tab now also shows its number in `z2-session list` (such as `list: 3`) in the pop-up, handy when you name the tab by number, as in `z2-session attach 3`.
+
 **1.2.10 (versionCode 1183)** Long-pressing a tab now also shows the tab's id in the pop-up (usable as-is as a `z2-session` target). A GUI tab also shows its display number (such as `DISPLAY: :1`). While **Edit** is on in the command sheet, swiping down or tapping outside no longer closes the sheet (in the snippet, connection, resident server and automation rule lists). Back acts as **Done** meanwhile; only tapping the handle at the top closes the sheet.
 
 **1.2.9 (versionCode 1182)** The history kept since 1.2.8 grew with every reprint, because the app's reprint of the recent conversation was appended in full each time. Fixed: the lines at the head of the reprint are looked up near the end of the kept history, and the overlapping part is removed from the kept side (the line at the top of the reprint saying the older part is available under another key is removed too). When rotating the screen changes the width, the wrapping changes and no match is found, so the overlap stays.
