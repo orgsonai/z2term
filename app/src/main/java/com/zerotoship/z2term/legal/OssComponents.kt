@@ -251,6 +251,18 @@ object OssComponents {
             licenseAsset = "IPADIC-NAIST",
         ),
         OssComponent(
+            // 後から入れる変換辞書 (1.2.13)。APK には入らず、「日本語変換の精度を上げる」で入れた人だけが持つ。
+            // 中身は Mozc の src/data/dictionary_oss を並べ替えたもの (scripts/build-mozc-dict.sh)。
+            // 本文は Mozc の LICENSE (BSD-3-Clause + IPADIC 由来の語の NAIST) と、辞書の README (沖縄辞書は Public Domain)。
+            name = "Mozc の辞書（後から入れる変換辞書 kkc_mozc.dic の元）",
+            licenseId = "BSD-3-Clause",
+            copyright = "Copyright 2010-2018, Google Inc. / " +
+                "Copyright 2000, 2001, 2002, 2003 Nara Institute of Science and Technology. All Rights Reserved.",
+            sourceUrl = "https://github.com/google/mozc/tree/master/src/data/dictionary_oss",
+            purposeRes = R.string.oss_purpose_mozc_dict,
+            licenseAsset = "Mozc-dictionary",
+        ),
+        OssComponent(
             // 共起 2-gram を頻度で足切りして Bloom フィルタ化したもの (原文は保持しない)。
             // 生成手順は scripts/build-collocation.sh。
             // 頻度補正 kkc_freq.tsv も同じ記事から語を数えて作った (scripts/build-kkc-freq.sh)。

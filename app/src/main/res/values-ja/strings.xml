@@ -1561,4 +1561,16 @@ SSH 接続先 %3$d 件
     <string name="banner_serial_tcp_lost">⚠ シリアル: 接続が切れました。3 秒ごとにつなぎ直します。</string>
     <string name="banner_serial_tcp_failed">✗ シリアル: つなげません: %1$s (3 秒ごとにもう一度試します)</string>
     <string name="oss_purpose_usb_serial">USB シリアル接続 (USB シリアル変換チップと CDC-ACM のボード)</string>
+    <string name="settings_section_mozc_dict">日本語変換の精度を上げる</string>
+    <string name="settings_mozc_dict_desc">変換に使う辞書を、約 128 万語の大きな辞書（Mozc の辞書）に替えます。アプリには入っておらず、押した人だけがダウンロードします（約 %1$s。スマホの中では約 57MB）。削除すると元の辞書に戻ります。学習した変換とユーザー辞書はそのまま使えます。</string>
+    <string name="settings_mozc_dict_install">ダウンロードして入れる（%1$s）</string>
+    <string name="settings_mozc_dict_downloading">ダウンロード中 %1$d%%（%2$s / %3$s）</string>
+    <string name="settings_mozc_dict_installing">確かめて入れています…</string>
+    <string name="settings_mozc_dict_installed">入れてあります（%1$s を使用）。変換はこの辞書で行っています。</string>
+    <string name="settings_mozc_dict_failed">入れられませんでした: %1$s</string>
+    <string name="settings_mozc_dict_cancel">中止</string>
+    <string name="settings_mozc_dict_remove">削除して元の辞書に戻す</string>
+    <string name="settings_mozc_dict_remove_title">大きな辞書を削除しますか？</string>
+    <string name="settings_mozc_dict_remove_msg">変換は元の辞書に戻ります。もう一度使うときは、またダウンロードが要ります。</string>
+    <string name="oss_purpose_mozc_dict">後から入れる変換辞書の語と品詞接続コスト（「日本語変換の精度を上げる」で入れた人だけ）</string>
 </resources>

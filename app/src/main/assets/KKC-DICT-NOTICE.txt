@@ -1,7 +1,7 @@
 かな漢字変換アセットの出典と著作権表示
 ======================================
 
-z2term (GPL-3.0) が同梱する、かな漢字変換用データ 8 点の出所です。
+z2term (GPL-3.0) が同梱する、かな漢字変換用データ 8 点と、後から入れる辞書 1 点 (8.) の出所です。
 ライセンス全文は assets/licenses/ に置いてあり、アプリの
 設定 →「OSS ライセンス / 対応ソース」からも読めます。
 
@@ -130,3 +130,23 @@ scripts/build-kkc-freq.sh にある。
 原文は保持しない。生成手順は scripts/build-kkc-freq.sh にある。
 
 出典・著者・ライセンス全文は 3. と同じ。
+
+
+------------------------------------------------------------------
+8. kkc_mozc.dic — Mozc の辞書 (APK には入っていない)
+------------------------------------------------------------------
+
+- 設定 › キーボード・入力 › 日本語入力 の「日本語変換の精度を上げる」で
+  入れた人だけが、z2term の GitHub リリース (dict-mozc-<版>) から取りに行く。
+  Mozc の src/data/dictionary_oss を z2term の形式に並べ替えたもの
+  (語・コストは変えていない。作り方は scripts/build-mozc-dict.sh)。
+- 配布する zip に MOZC-DICT-NOTICE.txt (Mozc の LICENSE と辞書の README) を同梱し、
+  同じ本文を assets/licenses/Mozc-dictionary.txt に置いて設定 → OSS ライセンスから読めるようにした。
+
+出典: https://github.com/google/mozc (src/data/dictionary_oss)
+ライセンス全文: assets/licenses/Mozc-dictionary.txt
+  (BSD-3-Clause。IPADIC 由来の語は NAIST ライセンス、沖縄辞書由来の語は Public Domain)
+
+  Copyright 2010-2018, Google Inc.
+  Copyright 2000, 2001, 2002, 2003 Nara Institute of Science
+  and Technology.  All Rights Reserved.

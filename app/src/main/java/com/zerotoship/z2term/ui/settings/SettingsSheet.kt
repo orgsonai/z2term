@@ -755,6 +755,9 @@ fun SettingsSheet(
                         checked = settings.imePrediction,
                         onChange = { session.setImePrediction(it) }
                     )
+                    // 後から入れる変換辞書 (Mozc・1.2.13)。APK に入れず、押した人だけが取りに行く。
+                    // 日本語の面を使わない人にはこの枠ごとたたまれているので、目に入るのは使う人だけ。
+                    MozcDictSection()
                     // IME 学習履歴 (キーボードパッチ): 件数表示 + 管理ボタン (シートを開く)
                     Section(title = stringResource(R.string.settings_section_ime_history)) {
                         val historyVersion by com.zerotoship.z2term.ui.terminal.keyboard.ImeHistoryStore.versionFlow.collectAsState()
@@ -4250,5 +4253,82 @@ private fun OsDataRow(
                 fontFamily = FontFamily.Monospace
             )
         }
+    }
+}
+
+/**
+ * 「日本語変換の精度を上げる」(1.2.13)。後から入れる Mozc の辞書 ([MozcDict]) を入れる・消す。
+ * 取りに行っている最中に設定を閉じても続く (状態は [MozcDict.state] が持つ)。
+ */
+@Composable
+private fun MozcDictSection() {
+    val context = LocalContext.current
+    val dictState by com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.state.collectAsState()
+    var confirmRemove by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.refresh(context) }
+    fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
+    val packSize = size(com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.SIZE)
+    Section(title = stringResource(R.string.settings_section_mozc_dict)) {
+        Text(
+            text = stringResource(R.string.settings_mozc_dict_desc, packSize),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        when (val st = dictState) {
+            is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Absent,
+            is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Failed -> {
+                if (st is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Failed) Text(
+                    text = stringResource(R.string.settings_mozc_dict_failed, st.message),
+                    color = ZtsError,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                ActionButton(label = stringResource(R.string.settings_mozc_dict_install, packSize)) {
+                    com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.install(context)
+                }
+            }
+            is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Downloading -> {
+                val pct = if (st.total > 0) ((st.done * 100) / st.total).toInt().coerceIn(0, 100) else 0
+                Text(
+                    text = stringResource(R.string.settings_mozc_dict_downloading, pct, size(st.done), size(st.total)),
+                    color = ZtsTextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                ActionButton(label = stringResource(R.string.settings_mozc_dict_cancel)) {
+                    com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.remove(context)
+                }
+            }
+            is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Installing -> Text(
+                text = stringResource(R.string.settings_mozc_dict_installing),
+                color = ZtsTextPrimary,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            is com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.State.Installed -> {
+                Text(
+                    text = stringResource(R.string.settings_mozc_dict_installed, size(st.bytes)),
+                    color = ZtsTextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                ActionButton(label = stringResource(R.string.settings_mozc_dict_remove), danger = true) {
+                    confirmRemove = true
+                }
+            }
+        }
+    }
+    if (confirmRemove) {
+        com.zerotoship.z2term.ui.components.ConfirmDialog(
+            title = stringResource(R.string.settings_mozc_dict_remove_title),
+            message = stringResource(R.string.settings_mozc_dict_remove_msg),
+            confirmLabel = stringResource(R.string.settings_mozc_dict_remove),
+            onConfirm = {
+                confirmRemove = false
+                com.zerotoship.z2term.ui.terminal.keyboard.MozcDict.remove(context)
+            },
+            onCancel = { confirmRemove = false }
+        )
     }
 }

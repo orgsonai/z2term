@@ -26,18 +26,54 @@ import java.nio.ByteOrder
  *                       接続コスト(左ノードの右ID lr, 右ノードの左ID rl) = matrix[lr + rl*lsize]。
  *
  * 文節 ([bunsetsu]) は「内容語 + 後続のひらがな(助詞/助動詞)」でまとめ、ブロックごと変換 UI に使う。
+ *
+ * ⭐ **後から入れる辞書 (1.2.13)**: 設定で「日本語変換の精度を上げる」を入れた人だけ、語と接続コストを
+ * Mozc の辞書 ([MozcDict]・約 128 万語) に替える。APK の大きさを変えないためダウンロード式。
+ * 入っていればそちらだけを読み、IPADIC 一式 (`kkc_lex.tsv` 等) は読まない (メモリを二重に使わない)。
+ * ⚠ IPADIC 用の補正 (頻度補正・地名・カタカナ化の抑止などの読み込み時ペナルティ) は Mozc には掛けない —
+ * 文脈 ID が別物で、評価セットでも掛けて正解数が変わらなかった (Mozc のコストは最初から変換用)。
+ * 共起・補完・次の語・学習は表層だけで引くので、どちらの辞書でも同じに効く。
  */
 object KkcConverter {
 
     /** 1 語彙エントリ。surface=表層, lc/rc=左右文脈ID, cost=単語生起コスト。 */
-    private class Entry(val surface: String, val lc: Int, val rc: Int, val cost: Int)
+    internal class Entry(val surface: String, val lc: Int, val rc: Int, val cost: Int)
 
-    @Volatile private var lex: Map<String, List<Entry>> = emptyMap()
-    private var matrix: ShortArray = ShortArray(0)
-    private var lsize: Int = 0
+    /** 語と接続コストの引き先。同梱の IPADIC ([MapDict]) か、後から入れた Mozc ([MozcDict.Mapped])。 */
+    internal interface Dict {
+        /** 読みに完全一致する語。無ければ null。 */
+        fun lookup(reading: String): List<Entry>?
+        /** 接続コスト。左ノードの右文脈 [leftRc] → 右ノードの左文脈 [rightLc]。 */
+        fun conn(leftRc: Int, rightLc: Int): Int
+        /** Mozc の辞書なら true (設定画面の表示用)。 */
+        val isMozc: Boolean
+    }
 
-    @Volatile var loaded: Boolean = false
-        private set
+    /** 同梱の IPADIC。読み込み時の補正を済ませた表をメモリに持つ。 */
+    private class MapDict(
+        private val lex: Map<String, List<Entry>>,
+        private val matrix: ShortArray,
+        private val lsize: Int,
+    ) : Dict {
+        override fun lookup(reading: String): List<Entry>? = lex[reading]
+        override fun conn(leftRc: Int, rightLc: Int): Int {
+            if (matrix.isEmpty()) return 0
+            val idx = leftRc + rightLc * lsize
+            return if (idx in matrix.indices) matrix[idx].toInt() else 0
+        }
+        override val isMozc: Boolean get() = false
+    }
+
+    /** 今使っている辞書。差し替えは丸ごと 1 回の代入で行う (変換の途中で語と行列が食い違わないように)。 */
+    @Volatile private var dict: Dict? = null
+
+    val loaded: Boolean get() = dict != null
+
+    /** 後から入れた Mozc の辞書で変換しているか。 */
+    val usingMozc: Boolean get() = dict?.isMozc == true
+
+    private val loadLock = Any()
+    @Volatile private var auxLoaded = false
 
     /** 未知かな (辞書に無い読み) 1 文字を残すときのコスト。実語より十分高くしておく。 */
     private const val UNK_COST = 17000
@@ -198,22 +234,52 @@ object KkcConverter {
         private set
 
     suspend fun ensureLoaded(context: Context) {
-        if (loaded) return
+        if (loaded && auxLoaded) return
         withContext(Dispatchers.IO) {
-            if (loaded) return@withContext
-            // 頻度補正は無くても動く (古い APK の資産構成や、取り出し損ねでも変換は止めない)。
-            val freq = runCatching { context.assets.open("kkc_freq.tsv").bufferedReader(Charsets.UTF_8) }.getOrNull()
-            val names = runCatching { context.assets.open("kkc_names.tsv").bufferedReader(Charsets.UTF_8) }.getOrNull()
-            try {
-                context.assets.open("kkc_matrix.bin").use { ms ->
-                    context.assets.open("kkc_lex.tsv").bufferedReader(Charsets.UTF_8).use { lr ->
-                        loadFromStreams(ms, lr, freq, names)
-                    }
-                }
-            } finally {
-                runCatching { freq?.close() }
-                runCatching { names?.close() }
+            synchronized(loadLock) {
+                if (dict == null) dict = MozcDict.open(context) ?: loadBundled(context)
+                if (!auxLoaded) { loadAux(context); auxLoaded = true }
             }
+        }
+    }
+
+    /**
+     * 辞書を選び直す (後から入れる辞書を入れた・消した直後)。読み終えてから 1 回で差し替えるので、
+     * 読んでいる間も変換は前の辞書で動き続ける。
+     */
+    suspend fun reloadDictionary(context: Context) {
+        withContext(Dispatchers.IO) {
+            synchronized(loadLock) {
+                dict = MozcDict.open(context) ?: (dict?.takeIf { !it.isMozc } ?: loadBundled(context))
+            }
+        }
+    }
+
+    /** 後から入れる辞書のファイルを直接開いて使う (JVM ユニットテスト用)。 */
+    internal fun loadMozcFile(file: java.io.File) {
+        dict = MozcDict.Mapped.open(file)
+    }
+
+    /** 同梱の IPADIC 一式を読む。 */
+    private fun loadBundled(context: Context): Dict {
+        // 頻度補正は無くても動く (古い APK の資産構成や、取り出し損ねでも変換は止めない)。
+        val freq = runCatching { context.assets.open("kkc_freq.tsv").bufferedReader(Charsets.UTF_8) }.getOrNull()
+        val names = runCatching { context.assets.open("kkc_names.tsv").bufferedReader(Charsets.UTF_8) }.getOrNull()
+        try {
+            context.assets.open("kkc_matrix.bin").use { ms ->
+                context.assets.open("kkc_lex.tsv").bufferedReader(Charsets.UTF_8).use { lr ->
+                    return buildBundled(ms, lr, freq, names)
+                }
+            }
+        } finally {
+            runCatching { freq?.close() }
+            runCatching { names?.close() }
+        }
+    }
+
+    /** 辞書によらない表 (共起・補完・次の語)。1 回だけ読む。 */
+    private fun loadAux(context: Context) {
+        run {
             runCatching {
                 context.assets.open("kkc_colloc.bloom").use { collocationFilter = ExistenceFilter.load(it) }
             }
@@ -261,13 +327,22 @@ object KkcConverter {
         freqReader: BufferedReader? = null,
         namesReader: BufferedReader? = null,
     ) {
+        dict = buildBundled(matrixStream, lexReader, freqReader, namesReader)
+    }
+
+    /** [loadFromStreams] の中身。読んだ辞書を返すだけで、差し替えは呼び出し側が行う。 */
+    private fun buildBundled(
+        matrixStream: InputStream,
+        lexReader: BufferedReader,
+        freqReader: BufferedReader?,
+        namesReader: BufferedReader?,
+    ): Dict {
         val bytes = matrixStream.readBytes()
         val bb = java.nio.ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        lsize = bb.short.toInt() and 0xFFFF
+        val lsize = bb.short.toInt() and 0xFFFF
         val rsize = bb.short.toInt() and 0xFFFF
         val arr = ShortArray(lsize * rsize)
         bb.asShortBuffer().get(arr)
-        matrix = arr
 
         // 頻度補正: 「読み\t表層\t左文脈ID」→ 足すコスト。lex の行の先頭 3 列をそのまま鍵にする。
         val freq = HashMap<String, Int>()
@@ -344,15 +419,7 @@ object KkcConverter {
                 if (entries.none { it.surface == p[1] && it.lc == lc }) entries.add(Entry(p[1], lc, rc, cost))
             }
         }
-        lex = map
-        loaded = true
-    }
-
-    /** 接続コスト。左ノードの右文脈 [leftRc] → 右ノードの左文脈 [rightLc]。 */
-    private fun conn(leftRc: Int, rightLc: Int): Int {
-        if (matrix.isEmpty()) return 0
-        val idx = leftRc + rightLc * lsize
-        return if (idx in matrix.indices) matrix[idx].toInt() else 0
+        return MapDict(map, arr, lsize)
     }
 
     private fun isHira(c: Char): Boolean = c in 'ぁ'..'ゖ' || c == 'ー' || c == 'ゔ'
@@ -364,7 +431,8 @@ object KkcConverter {
      * セグメントは IPADIC の単語単位 (今日 / の / 天気 / は / …)。
      */
     fun segments(reading: String): List<Pair<String, String>> {
-        if (reading.isEmpty() || !loaded) return emptyList()
+        val d = dict
+        if (reading.isEmpty() || d == null) return emptyList()
         val n = reading.length
         val INF = Int.MAX_VALUE / 4
         val best = IntArray(n + 1) { INF }; best[0] = 0
@@ -376,9 +444,9 @@ object KkcConverter {
             if (best[i] == INF) continue
             for (j in i + 1..n) {
                 val r = reading.substring(i, j)
-                val entries = lex[r] ?: continue
+                val entries = d.lookup(r) ?: continue
                 for (e in entries) {
-                    val c = best[i] + conn(rcat[i], e.lc) + e.cost
+                    val c = best[i] + d.conn(rcat[i], e.lc) + e.cost
                     if (c < best[j]) {
                         best[j] = c; bpPos[j] = i; bpSurf[j] = e.surface; bpRead[j] = r; rcat[j] = e.rc
                     }
@@ -483,7 +551,8 @@ object KkcConverter {
      * 未ロード/変換不能なら空。最後に [reranker] を通す。
      */
     fun nbest(reading: String, k: Int, context: KkcContext = KkcContext.EMPTY): List<Candidate> {
-        if (reading.isEmpty() || !loaded || k <= 0) return emptyList()
+        val d = dict
+        if (reading.isEmpty() || d == null || k <= 0) return emptyList()
         val n = reading.length
         val INF = Int.MAX_VALUE / 4
 
@@ -503,7 +572,7 @@ object KkcConverter {
                 // 学習が無ければユーザー辞書を見る (登録語も文の中で 1 ブロックとして拾えるように)。
                 val learned = if (j - i >= 2) (blockFn?.invoke(r) ?: userFn?.invoke(r)) else null
                 val bonus = learned?.second ?: 0
-                val entries = lex[r]
+                val entries = d.lookup(r)
                 if (entries != null) {
                     for (e in entries) {
                         // 学習ボーナスは「ユーザーが実際に確定した表層」だけに効かせる。
@@ -547,7 +616,7 @@ object KkcConverter {
                 for (prev in endsAt[i]) {
                     val f = forward[prev] ?: continue
                     if (f >= INF) continue
-                    val c = f + conn(prev.rc, nd.lc)
+                    val c = f + d.conn(prev.rc, nd.lc)
                     if (c < bestPrev) bestPrev = c
                 }
                 forward[nd] = if (bestPrev >= INF) INF else bestPrev + nd.cost
@@ -589,7 +658,7 @@ object KkcConverter {
             for (left in endsAt[cur.begin]) {
                 val fLeft = forward[left] ?: continue
                 if (fLeft >= INF) continue
-                val connCost = if (cur === eos) 0 else conn(left.rc, cur.lc)
+                val connCost = if (cur === eos) 0 else d.conn(left.rc, cur.lc)
                 pq.add(PP(left, p.g + connCost + left.cost, p))
             }
         }
@@ -609,8 +678,9 @@ object KkcConverter {
      * 表層の重複 (同じ表層で品詞違いの複数エントリ) は最小コストのものだけ残す。
      */
     fun wordsFor(reading: String, limit: Int = 12): List<String> {
-        if (reading.isEmpty() || !loaded || limit <= 0) return emptyList()
-        val entries = lex[reading] ?: return emptyList()
+        val d = dict
+        if (reading.isEmpty() || d == null || limit <= 0) return emptyList()
+        val entries = d.lookup(reading) ?: return emptyList()
         return entries.sortedBy { it.cost }
             .map { it.surface }
             .distinct()

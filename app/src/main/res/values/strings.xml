@@ -1583,4 +1583,16 @@ Fonts: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Serial: the connection dropped. Reconnecting every 3 seconds.</string>
     <string name="banner_serial_tcp_failed">✗ Serial: cannot connect: %1$s (trying again every 3 seconds)</string>
     <string name="oss_purpose_usb_serial">USB serial connections (USB-to-serial chips and CDC-ACM boards)</string>
+    <string name="settings_section_mozc_dict">Improve Japanese conversion</string>
+    <string name="settings_mozc_dict_desc">Switches conversion to a larger dictionary of about 1.28 million words (the Mozc dictionary). It is not part of the app; only people who tap the button download it (about %1$s, about 57 MB on the phone). Deleting it returns to the built-in dictionary. Learned conversions and user dictionaries keep working.</string>
+    <string name="settings_mozc_dict_install">Download and install (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Downloading %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Checking and installing…</string>
+    <string name="settings_mozc_dict_installed">Installed (%1$s used). Conversion uses this dictionary.</string>
+    <string name="settings_mozc_dict_failed">Could not install: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Cancel</string>
+    <string name="settings_mozc_dict_remove">Delete and return to the built-in dictionary</string>
+    <string name="settings_mozc_dict_remove_title">Delete the larger dictionary?</string>
+    <string name="settings_mozc_dict_remove_msg">Conversion returns to the built-in dictionary. Using it again needs another download.</string>
+    <string name="oss_purpose_mozc_dict">Words and part-of-speech connection costs of the optional conversion dictionary (only when installed with “Improve Japanese conversion”)</string>
 </resources>

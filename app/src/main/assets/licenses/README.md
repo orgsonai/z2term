@@ -28,6 +28,7 @@
 | `SLF4J-MIT.txt` | SLF4J 2.0.18 公式 LICENSE.txt |
 | `JZlib-BSD-3-Clause.txt` | JSch 同梱 `META-INF/LICENSE.JZlib.txt` |
 | `jBCrypt-ISC.txt` | JSch 同梱 `META-INF/LICENSE.jBCrypt.txt` |
+| `Mozc-dictionary.txt` | Mozc の `LICENSE` と `src/data/dictionary_oss/README.txt` を続けたもの （後から入れる変換辞書 `kkc_mozc.dic` 用。BSD-3-Clause・IPADIC 由来の語の NAIST・沖縄辞書の Public Domain） |
 | `usb-serial-for-android-MIT.txt` | usb-serial-for-android 3.12.0 の `LICENSE.txt`（https://raw.githubusercontent.com/mik3y/usb-serial-for-android/3.12.0/LICENSE.txt） |
 
 ## 一括取得スクリプト (リポジトリルートで実行)
