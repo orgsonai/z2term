@@ -1686,6 +1686,14 @@ fun SettingsSheet(
                     checked = settings.edgeOutsideLongPressSettings,
                     onChange = { session.setEdgeOutsideLongPressSettings(it) }
                 )
+                // フリーフォームでしまったアプリをアイコンで浮かべるか (1.2.17・利用者の指定。既定 ON)。
+                Spacer(modifier = Modifier.height(8.dp))
+                ToggleField(
+                    title = stringResource(R.string.settings_freeform_dock),
+                    description = stringResource(R.string.settings_freeform_dock_desc),
+                    checked = settings.freeformDock,
+                    onChange = { session.setFreeformDock(it) }
+                )
                 // QR ツール (0.8.602)。1.1.118 で独立した見出しからここへ (利用者の判断)。
                 // どちらも画面の外から呼ぶ道具の入口なので並べる。
                 Spacer(modifier = Modifier.height(8.dp))

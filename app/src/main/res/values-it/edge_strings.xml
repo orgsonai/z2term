@@ -236,6 +236,9 @@
     <string name="settings_edge_hint">Funziona anche con i pannelli disattivati: la barra laterale resta nascosta e i pannelli restano disattivati dopo la chiusura. Se non c’è ancora nessun pannello, si apre la guida di configurazione.</string>
     <string name="settings_edge_outside_long_press">Tieni premuto fuori da un pannello aperto per aprirne le impostazioni</string>
     <string name="settings_edge_outside_long_press_desc">Se disattivato, tenere premuto fuori dal pannello lo chiude soltanto, come un tocco. Le impostazioni si aprono comunque da “Apri le impostazioni del pannello laterale” qui sopra, o dall’⚙ del pannello se è mostrato.</string>
+    <string name="settings_freeform_dock">Fai fluttuare le app riposte da una finestra libera</string>
+    <string name="settings_freeform_dock_desc">Quando un\'app aperta in finestra libera (dal pannello laterale o con z2-intent --window freeform) viene riposta con il pulsante − della finestra, la sua icona fluttua sullo schermo. Toccala per riaprire la finestra, trascinala per spostarla, tieni premuto per rimuoverla. Compare anche dopo × o il ritorno alla home, perché z2term non può distinguerli. Richiede il servizio di accessibilità.</string>
+    <string name="freeform_dock_restore">Riapri %1$s</string>
     <string name="settings_edge_overlay">Consenti a z2term di essere visualizzata sopra altre app, poi tocca di nuovo.</string>
     <string name="edge_section_colors">Colori</string>
     <string name="edge_scheme">Schema di colori</string>

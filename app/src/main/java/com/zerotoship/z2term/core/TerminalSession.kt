@@ -698,6 +698,11 @@ class TerminalSession(
     fun setAppLockEnabled(enabled: Boolean) { scope.launch { settings.setAppLockEnabled(enabled) } }
     fun setAppLockGraceSec(seconds: Int) { scope.launch { settings.setAppLockGraceSec(seconds) } }
     fun setEdgeOutsideLongPressSettings(enabled: Boolean) { scope.launch { settings.setEdgeOutsideLongPressSettings(enabled) } }
+    /** 切ったら、いま浮かべているアイコンも消す ([com.zerotoship.z2term.edge.FreeformDock])。 */
+    fun setFreeformDock(enabled: Boolean) {
+        scope.launch { settings.setFreeformDock(enabled) }
+        if (!enabled) com.zerotoship.z2term.edge.FreeformDock.clear()
+    }
     fun setNotificationCaptureEnabled(enabled: Boolean) { scope.launch { settings.setNotificationCaptureEnabled(enabled) } }
     fun setNotificationLogEnabled(enabled: Boolean) { scope.launch { settings.setNotificationLogEnabled(enabled) } }
     fun setNotificationLogFormat(template: String) { scope.launch { settings.setNotificationLogFormat(template) } }

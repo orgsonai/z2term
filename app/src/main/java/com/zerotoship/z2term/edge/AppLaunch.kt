@@ -70,9 +70,13 @@ object AppLaunch {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
             runCatching { Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1 }.getOrDefault(false)
 
-    /** [user] is another profile ([AppProfiles]); its launch goes through LauncherApps, which cannot open a split pane. */
+    /**
+     * [user] is another profile ([AppProfiles]); its launch goes through LauncherApps, which cannot open a split pane.
+     * A freeform launch is handed to [FreeformDock] so the app floats as an icon once its window is put away;
+     * [track] is false when the dock itself reopens it.
+     */
     fun launch(context: Context, target: Intent, mode: String, freeform: FreeformOptions = FreeformOptions(),
-        user: UserHandle? = null) {
+        user: UserHandle? = null, track: Boolean = true) {
         freeform.validate(mode)
         require(mode in modes) { "window: full|freeform|split|ask" }
         require(user == null || mode != "split") { "Split screen cannot open an app in another profile" }
@@ -131,5 +135,6 @@ object AppLaunch {
         }
         if (user != null) AppProfiles.start(context, requireNotNull(intent.component), user, bundle)
         else context.startActivity(intent, bundle)
+        if (mode == "freeform" && track) FreeformDock.track(context, target, freeform, user)
     }
 }

@@ -83,6 +83,31 @@ class AndroidActions : AccessibilityService() {
         } finally { current.forEach { it.recycle() } }
     }
 
+    /**
+     * 画面に出ているアプリの窓 (既定の画面のみ): パッケージ → 画面いっぱいか (1.2.17、[FreeformDock])。
+     * 同じアプリの窓が複数あれば、1 つでも画面いっぱいなら true。z2term 自身の窓は含めない。メインスレッド。
+     */
+    @Suppress("DEPRECATION")
+    internal fun appWindows(): Map<String, Boolean> {
+        val screen = com.zerotoship.z2term.automation.ActionRuntime.screen(this)
+        val current = windows
+        val found = try {
+            current.filter {
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    (Build.VERSION.SDK_INT < 30 || it.displayId == android.view.Display.DEFAULT_DISPLAY)
+            }.map { it.id to Rect().also { r -> it.getBoundsInScreen(r) } }
+        } finally { current.forEach { it.recycle() } }
+        val result = linkedMapOf<String, Boolean>()
+        for ((id, bounds) in found) {
+            val pkg = packageOf(id) ?: continue
+            if (pkg == packageName) continue
+            // 端末によってはシステムバーの分だけ窓が短い。幅いっぱいで高さが 85% 以上なら画面いっぱいと見る。
+            val full = bounds.width() >= screen.width - 1 && bounds.height() >= screen.height * 85 / 100
+            result[pkg] = result[pkg] == true || full
+        }
+        return result
+    }
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
         active = this
@@ -94,6 +119,8 @@ class AndroidActions : AccessibilityService() {
             while (windowPackages.size > 64) windowPackages.remove(windowPackages.keys.first())
             event.packageName?.toString()?.let { if (it != foregroundApp) noteForegroundApp(it, event.windowId) }
         }
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) FreeformDock.onWindowsChanged()
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) nodeScroll.onScrolled(event)
         if ((autoScroll.running || nodeScroll.running) && (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
                 event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
@@ -145,6 +172,7 @@ class AndroidActions : AccessibilityService() {
         if (active === this) {
             com.zerotoship.z2term.automation.ActionCoordinatePicker.cancel()
             RegionShot.cancel()
+            FreeformDock.clear()
             active = null
             EdgeRuntime.refreshHandleContrast()
         }
@@ -156,6 +184,7 @@ class AndroidActions : AccessibilityService() {
         if (active === this) {
             com.zerotoship.z2term.automation.ActionCoordinatePicker.cancel()
             RegionShot.cancel()
+            FreeformDock.clear()
             active = null
             EdgeRuntime.refreshHandleContrast()
         }

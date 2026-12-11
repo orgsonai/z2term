@@ -223,6 +223,9 @@
     <string name="settings_edge_hint">에지 패널이 꺼져 있어도 열 수 있습니다. 이때는 가장자리 막대를 표시하지 않으며, 닫은 뒤에도 꺼진 상태로 남습니다. 패널이 아직 없으면 만들기 안내를 엽니다.</string>
     <string name="settings_edge_outside_long_press">열린 패널 바깥을 길게 눌러 설정 열기</string>
     <string name="settings_edge_outside_long_press_desc">끄면 패널 바깥을 길게 눌러도 탭과 같이 패널이 닫히기만 합니다. 설정은 위의 「에지 패널 설정 열기」나, 표시되어 있다면 패널의 ⚙에서 열 수 있습니다.</string>
+    <string name="settings_freeform_dock">자유 창에서 내려 둔 앱 띄우기</string>
+    <string name="settings_freeform_dock_desc">가장자리 패널이나 z2-intent --window freeform으로 자유 창에 연 앱을 창의 − 버튼으로 내려 두면 그 앱의 아이콘이 화면에 떠 있습니다. 탭하면 창으로 돌아가고, 끌면 옮겨지고, 길게 누르면 사라집니다. z2term은 구별할 수 없어서 × 나 홈으로 갔을 때에도 뜹니다. 접근성 서비스가 필요합니다.</string>
+    <string name="freeform_dock_restore">%1$s 다시 열기</string>
     <string name="settings_edge_overlay">다른 앱 위에 표시를 허용한 후 다시 누르세요.</string>
     <string name="edge_section_colors">색 구성</string>
     <string name="edge_scheme">패널 색 구성</string>

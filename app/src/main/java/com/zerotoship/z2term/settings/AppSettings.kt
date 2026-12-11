@@ -569,7 +569,12 @@ class AppSettings(private val context: Context) {
          * OFF でも、設定 › エッジパネル の入口と、パネルの ⚙ (表示していれば) からは開ける。
          * ⚠ パネルの中の空いたところの長押しはこの設定に関係なく開く (外側だけの話)。
          */
-        val edgeOutsideLongPressSettings: Boolean = DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS
+        val edgeOutsideLongPressSettings: Boolean = DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS,
+        /**
+         * フリーフォームで開いたアプリの窓をしまったら、アイコンにして画面に浮かべるか
+         * ([com.zerotoship.z2term.edge.FreeformDock]、1.2.17・利用者の指定。既定 ON)。
+         */
+        val freeformDock: Boolean = DEFAULT_FREEFORM_DOCK
     )
 
     suspend fun setToolbarOrder(csv: String) {
@@ -845,7 +850,8 @@ class AppSettings(private val context: Context) {
             appLockEnabled = p[KEY_APP_LOCK] ?: DEFAULT_APP_LOCK,
             appLockGraceSec = p[KEY_APP_LOCK_GRACE] ?: DEFAULT_APP_LOCK_GRACE,
             edgeOutsideLongPressSettings = p[KEY_EDGE_OUTSIDE_LONG_PRESS_SETTINGS]
-                ?: DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS
+                ?: DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS,
+            freeformDock = p[KEY_FREEFORM_DOCK] ?: DEFAULT_FREEFORM_DOCK
         )
     }.onEach { lastKnown = it }
 
@@ -1024,6 +1030,10 @@ class AppSettings(private val context: Context) {
 
     suspend fun setEdgeOutsideLongPressSettings(enabled: Boolean) {
         context.dataStore.edit { it[KEY_EDGE_OUTSIDE_LONG_PRESS_SETTINGS] = enabled }
+    }
+
+    suspend fun setFreeformDock(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_FREEFORM_DOCK] = enabled }
     }
 
     suspend fun setKittyExternalFileEnabled(value: Boolean) {
@@ -1571,6 +1581,7 @@ class AppSettings(private val context: Context) {
         private val KEY_APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         private val KEY_APP_LOCK_GRACE = intPreferencesKey("app_lock_grace_sec")
         private val KEY_EDGE_OUTSIDE_LONG_PRESS_SETTINGS = booleanPreferencesKey("edge_outside_long_press_settings")
+        private val KEY_FREEFORM_DOCK = booleanPreferencesKey("freeform_dock")
         private val KEY_SMS_LOG_FORMAT = stringPreferencesKey("sms_log_format")
         private val KEY_SMS_LOG_PREPEND = booleanPreferencesKey("sms_log_prepend")
         private val KEY_SMS_LOG_KEEP_DAYS = intPreferencesKey("sms_log_keep_days")
@@ -1612,6 +1623,7 @@ class AppSettings(private val context: Context) {
 
         /** エッジパネルの外側の長押しで設定を開く。既定 ON (1.0.84 までの動き)。 */
         const val DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS = true
+        const val DEFAULT_FREEFORM_DOCK = true
 
         /** 猶予の選択肢 (秒)。`-1` は「アプリの起動時だけ」。 */
         const val APP_LOCK_GRACE_LAUNCH_ONLY = -1

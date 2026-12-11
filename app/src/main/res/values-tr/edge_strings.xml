@@ -236,6 +236,9 @@
     <string name="settings_edge_hint">Paneller kapalıyken de çalışır: kenar çubuğu gizli kalır ve kapattıktan sonra kapalı kalırlar. Henüz panel yoksa bunun yerine kurulum rehberi açılır.</string>
     <string name="settings_edge_outside_long_press">Açık bir panelin dışına uzun basınca ayarlarını aç</string>
     <string name="settings_edge_outside_long_press_desc">Kapalıyken panelin dışına uzun basmak paneli dokunma gibi kapatır. Ayarları yine de yukarıdaki Kenar paneli ayarlarını aç’tan veya gösteriliyorsa panelin ⚙ simgesinden açabilirsiniz.</string>
+    <string name="settings_freeform_dock">Serbest pencereden kaldırılan uygulamaları yüzdür</string>
+    <string name="settings_freeform_dock_desc">Serbest pencerede açılan bir uygulama (kenar panelinden veya z2-intent --window freeform ile) pencerenin − düğmesiyle kaldırıldığında simgesi ekranda yüzer. Pencereyi yeniden açmak için dokunun, taşımak için sürükleyin, kaldırmak için uzun basın. z2term bunları ayırt edemediğinden × veya ana ekrana dönüşten sonra da görünür. Erişilebilirlik hizmeti gerekir.</string>
+    <string name="freeform_dock_restore">%1$s uygulamasını yeniden aç</string>
     <string name="settings_edge_overlay">z2term’ün diğer uygulamaların üzerinde gösterilmesine izin verin, sonra yeniden dokunun.</string>
     <string name="edge_section_colors">Renkler</string>
     <string name="edge_scheme">Renk şeması</string>

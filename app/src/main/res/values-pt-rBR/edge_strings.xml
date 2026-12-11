@@ -236,6 +236,9 @@
     <string name="settings_edge_hint">Funciona com os painéis desativados: a barra da borda fica oculta e eles continuam desativados depois de fechar. Se ainda não houver painel, abre o guia de configuração.</string>
     <string name="settings_edge_outside_long_press">Manter pressionado fora de um painel aberto abre as configurações dele</string>
     <string name="settings_edge_outside_long_press_desc">Desativado, manter pressionado fora do painel só o fecha, como um toque. As configurações continuam abrindo por “Abrir as configurações dos painéis laterais”, acima, ou pelo ⚙ do painel, se estiver visível.</string>
+    <string name="settings_freeform_dock">Deixar flutuando apps guardados de uma janela livre</string>
+    <string name="settings_freeform_dock_desc">Quando um app aberto em janela livre (pelo painel lateral ou z2-intent --window freeform) é guardado com o botão − da janela, o ícone dele flutua na tela. Toque para reabrir a janela, arraste para mover, toque e segure para remover. Ele também aparece após × ou ao ir para a tela inicial, porque o z2term não consegue diferenciar. Requer o serviço de acessibilidade.</string>
+    <string name="freeform_dock_restore">Reabrir %1$s</string>
     <string name="settings_edge_overlay">Permita que o z2term se sobreponha a outros apps e toque de novo.</string>
     <string name="edge_section_colors">Cores</string>
     <string name="edge_scheme">Esquema de cores</string>

@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-11 / Target version: 1.2.16 (versionCode 1189)
+Last updated: 2026-12-11 / Target version: 1.2.17 (versionCode 1190)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -3010,6 +3010,10 @@ Reported differences include OS-standard windows scaling the entire content whil
 No external app or root is used. Freeform requests the non-public AOSP Bundle key `android.activity.windowingMode=5`, whose support depends on the OS. `ActivityOptions.setLaunchBounds` is used only for explicit `--bounds-only` requests. Split requests `FLAG_ACTIVITY_LAUNCH_ADJACENT`.
 The Motorola extension is the non-public Bundle key `key_moto_flags` with `0x100000` (inheritable global freeform). Its value, task classification and inheritance were checked in the Android 16 framework implementation; support on future OS versions or other models is not guaranteed. No external service, signature permission or hidden method invocation is used.
 Freeform fails if not enabled on the device. Entering split screen is supported from Android 12L; earlier versions require an existing split session.
+
+**Floating apps you put away (1.2.17)**: when an app opened in a freeform window (an edge panel item or `z2-intent --window freeform`) is put away with the window's − button, its icon floats on the screen. **Tap** it to bring the freeform window back, **drag** it to move it (the place is remembered per app), **long-press** it to remove it. Each app you put away gets its own icon. z2term cannot tell − from ×, so the icon also appears after closing with × or going home (long-press it if you do not need it). Opening the app full screen again stops floating it. Needs the accessibility service (z2term Android actions). Turn it off with “Float apps put away from a freeform window” under ⚙ Settings › Edge panel (on by default).
+
+Implemented in `edge/FreeformDock`. Right after `AppLaunch.launch` opens a freeform window it records the package (with the profile number for another profile), the Intent and the freeform options (not when `AppSettings.freeformDock` is off, and never for z2term itself). Each `TYPE_WINDOWS_CHANGED` / `TYPE_WINDOW_STATE_CHANGED` seen by `AndroidActions` schedules a check 400 ms later that reads the default display's `TYPE_APPLICATION` windows through `appWindows()` (package → full screen or not; full width and at least 85% of the height counts as full screen). A full-screen window ends the watch, a smaller one marks the app as seen, and a seen app whose window is gone gets an icon. A window that has not appeared 15 s after the launch ends the watch. Nothing is judged while the screen is off or locked. The icon is an accessibility overlay (`TYPE_ACCESSIBILITY_OVERLAY`, 48 dp, not focusable) that ignores synthetic input (macro and AI fingers). A tap reopens the same Intent with the same freeform options (`track=false`). The OS caption's − cannot be detected; only the disappearance of the window is observed. Turning the setting off or losing the accessibility service removes every icon.
 The OS controls the final mode and reuse of existing tasks. Full screen means ordinary launch, not forced maximization of an existing window.
 
 Use “+ Tab” in settings or `z2-edge tab main work Work`. Each tab is a panel referenced by the parent’s `tabs=work,home`.
