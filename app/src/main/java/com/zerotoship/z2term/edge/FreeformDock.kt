@@ -39,7 +39,10 @@ import kotlin.math.abs
  *
  * ⚠ OS の枠の「−」(しまう) は z2term からは見えない。見ているのは「窓が画面から消えた」ことだけなので、
  * 「×」(閉じる) やホームへ戻ったときにも浮かぶ (利用者の判断: 出てよい、自分で消す)。
- * そのアプリが画面いっぱいで出てきたら (ふつうに開き直した・最大化した)、フリーフォームではなくなったので見張りをやめる。
+ * 小さい窓で見えていたアプリが画面いっぱいになったら (最大化した)、フリーフォームではなくなったので見張りをやめる。
+ * ⚠ 最初から画面いっぱいに見える窓では見張りをやめない (1.2.19)。端末の縮小表示のフリーフォームは、
+ * アプリによって「画面いっぱいの窓を縮めて見せる」形になり、ユーザー補助からは画面いっぱいの大きさに見える。
+ * 1.2.17 はそれを「フリーフォームではない」と数えて開いた直後に見張りをやめ、特定のアプリしか浮かばなかった。
  *
  * 窓の一覧はユーザー補助 ([AndroidActions]) から読み、アイコンもその重ね窓に出す
  * (「他のアプリの上に表示」の許可は要らない)。ユーザー補助が無ければ何も出さない。
@@ -49,8 +52,14 @@ import kotlin.math.abs
 @SuppressLint("StaticFieldLeak") // Views belong to the accessibility service and are removed with it.
 internal object FreeformDock {
     private const val PREFS = "freeform_dock"
-    /** 窓の出入りが落ち着くまで待つ (起動・大きさの変更の途中で一瞬消えることがある)。 */
-    private const val SETTLE_MS = 400L
+    /**
+     * 窓が替わった知らせから見直すまで (1.2.19)。
+     * ⚠ 知らせのたびに待ちをやり直さない。1.2.17 はやり直していたので、時計や動画のように画面が動き続けるアプリが
+     * あると知らせが途切れず、アイコンがなかなか出なかった。最初の知らせから数えて 1 回だけ見直す。
+     */
+    private const val CHECK_MS = 150L
+    /** 消えたと決めるまで。窓の出入りの途中で一瞬だけ一覧から外れることがあるので、もう 1 回見て確かめる。 */
+    private const val GONE_MS = 200L
     /** 開いてからこの時間内に窓が出てこなければ、見張りをやめる (開けなかった)。 */
     private const val APPEAR_MS = 15_000L
     private const val ICON_DP = 48
@@ -59,7 +68,11 @@ internal object FreeformDock {
         val user: UserHandle?, val profile: Long?) {
         /** フリーフォームの窓を一度見たか。見るまでは消えても浮かべない。 */
         var seen = false
+        /** 画面いっぱいではない窓で見たか。見たあとで画面いっぱいになったら最大化したと見る。 */
+        var small = false
         var since = SystemClock.elapsedRealtime()
+        /** 窓が見えなくなった時刻 (見えていれば 0)。 */
+        var goneAt = 0L
         var icon: View? = null
         var params: WindowManager.LayoutParams? = null
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
@@ -67,7 +80,9 @@ internal object FreeformDock {
 
     private val main = Handler(Looper.getMainLooper())
     private val entries = linkedMapOf<String, Entry>()
-    private val check = Runnable { evaluate() }
+    private var pending = false
+    private var dueAt = 0L
+    private val check = Runnable { pending = false; evaluate() }
 
     /** 設定の値。読めなければ既定 (浮かべる)。 */
     fun enabled(context: Context): Boolean = runCatching {
@@ -95,15 +110,19 @@ internal object FreeformDock {
     /** 設定を切ったとき・ユーザー補助が外れたとき。浮かべているアイコンを全部消し、見張りもやめる。 */
     fun clear() {
         main.post {
-            main.removeCallbacks(check)
+            main.removeCallbacks(check); pending = false
             entries.values.forEach { removeIcon(it) }
             entries.clear()
         }
     }
 
-    private fun schedule() {
+    /** 見直しの予定。もっと早い予定が既にあればそのまま、遅い予定 (窓が出るのを待つ 1 秒など) なら早める。 */
+    private fun schedule(ms: Long = CHECK_MS) {
+        val at = SystemClock.uptimeMillis() + ms
+        if (pending && dueAt <= at) return
         main.removeCallbacks(check)
-        main.postDelayed(check, SETTLE_MS)
+        pending = true; dueAt = at
+        main.postAtTime(check, at)
     }
 
     private fun evaluate() {
@@ -114,20 +133,29 @@ internal object FreeformDock {
         if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) return
         val shown = runCatching { service.appWindows() }.getOrNull() ?: return
         val now = SystemClock.elapsedRealtime()
-        var waiting = false
+        var again = 0L
         for (entry in entries.values.toList()) {
             val full = shown[entry.pkg]
             when {
-                // 画面いっぱいで出ている = もうフリーフォームではない。見張りをやめる。
-                full == true -> { removeIcon(entry); entries.remove(entry.key) }
-                full == false -> { entry.seen = true; entry.since = now; removeIcon(entry) }
-                entry.seen -> if (entry.icon == null) showIcon(service, entry)
+                // 小さい窓で見ていたアプリが画面いっぱいになった = 最大化した。見張りをやめる。
+                full == true && entry.small -> { removeIcon(entry); entries.remove(entry.key) }
+                full != null -> {
+                    entry.seen = true; entry.since = now; entry.goneAt = 0L
+                    if (full == false) entry.small = true
+                    removeIcon(entry)
+                }
+                entry.seen -> if (entry.icon == null) {
+                    if (entry.goneAt == 0L) entry.goneAt = now
+                    // 一度だけ見えなかったのでは決めない。少し後にもう 1 回見て、まだ無ければ浮かべる。
+                    if (now - entry.goneAt >= GONE_MS) showIcon(service, entry)
+                    else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
+                }
                 now - entry.since > APPEAR_MS -> entries.remove(entry.key)
-                else -> waiting = true
+                // 開いた窓がまだ出てこない間は、窓の知らせが来なくても見直す。
+                else -> if (again == 0L) again = 1_000L
             }
         }
-        // 開いた窓がまだ出てこない間は、窓の知らせが来なくても見直す。
-        if (waiting) main.postDelayed(check, 1_000L)
+        if (again > 0L) schedule(again)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -210,7 +238,7 @@ internal object FreeformDock {
     private fun restore(entry: Entry) {
         val service = AndroidActions.overlayHost() ?: return
         removeIcon(entry)
-        entry.seen = false; entry.since = SystemClock.elapsedRealtime()
+        entry.seen = false; entry.goneAt = 0L; entry.since = SystemClock.elapsedRealtime()
         runCatching { AppLaunch.launch(service, Intent(entry.target), "freeform", entry.options, entry.user, track = false) }
             .onFailure {
                 entries.remove(entry.key)

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.19 (versionCode 1192)** The icon of an app put away from a freeform window floated only for some apps. With the device's scaled freeform, some apps' windows look full screen, so they were taken for full-screen launches and no longer watched. The icon was also slow to appear: while an app kept the screen changing (a clock, a video), the check kept being postponed. It now appears about half a second after the window goes away.
+
 **1.2.18 (versionCode 1191)** A floating icon of an app put away from a freeform window is now removed by dragging it to the ✕ that appears at the bottom, not by a long press. Pressing a moment before moving used to remove it when you only meant to move it. The ✕ appears once you start moving and turns red when your finger is over it. Holding before moving still just moves the icon.
 
 **1.2.17 (versionCode 1190)** An app opened in a freeform window from the edge panel (or `z2-intent --window freeform`) now floats as its icon when you put it away with the window's − button. Tap the icon to bring the freeform window back, drag it to move it (the place is remembered per app), long-press it to remove it. z2term cannot tell − from ×, so the icon also appears after closing with × or going home. Needs the accessibility service. Turn it off with “Float apps put away from a freeform window” under Settings › Edge panel (on by default).
