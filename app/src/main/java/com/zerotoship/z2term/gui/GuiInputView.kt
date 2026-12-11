@@ -321,7 +321,12 @@ class GuiInputView(context: Context) : View(context) {
             flingLastFrameNs = now
             // 速さは指数で減らす (スマホのスクロールと同じ減り方)。
             flingVelocity *= kotlin.math.exp(-dtMs / FLING_DECAY_MS)
-            if (kotlin.math.abs(flingVelocity) < FLING_STOP_PX_PER_MS) { stopFling(); return }
+            // 次のノッチまで [FLING_TAIL_MS] より空く速さになったら止める (1.2.25)。
+            // ⚠ 見た目が止まった後も滑っている扱いを残さない。1.2.14〜1.2.24 は 0.05 px/ms まで続け、ノッチが
+            // 0.8 秒に 1 回しか出ない「見えない滑り」が最大 1.6 秒ほど残った。その間に押した指は止めるための指
+            // ([flingStopTouch]) になり、長押し・押したままのドラッグが始まらなかった (利用者の指摘)。
+            val stop = maxOf(FLING_STOP_PX_PER_MS, wheelStep() / FLING_TAIL_MS)
+            if (kotlin.math.abs(flingVelocity) < stop) { stopFling(); return }
             flingSending = true
             try {
                 accumulateWheelFb(flingVelocity * dtMs, flingFx, flingFy)
@@ -1326,7 +1331,7 @@ class GuiInputView(context: Context) : View(context) {
         val c = desktopClient ?: return
         // 速さ・向き (1.1.119)。⚠ Ctrl+ホイール (ピンチの拡大・縮小) の向きは変えない —
         // 逆にすると「広げたのに縮む」になる。速さは指の移動量を何 px で 1 ノッチにするか。
-        val step = WHEEL_STEP / scrollSpeed.coerceIn(AppSettings.MIN_GUI_SCROLL_SPEED, AppSettings.MAX_GUI_SCROLL_SPEED)
+        val step = wheelStep()
         // 指で動かした分を速さの記録に入れる (Ctrl+ホイールの拡大・縮小と、慣性で送る分は入れない)。
         if (!ctrl && !flingSending) {
             val now = SystemClock.uptimeMillis()
@@ -1344,6 +1349,10 @@ class GuiInputView(context: Context) : View(context) {
             scrollAccumY -= step
         }
     }
+
+    /** ホイール 1 ノッチにする指の移動量 (画面 px)。 */
+    private fun wheelStep(): Float =
+        WHEEL_STEP / scrollSpeed.coerceIn(AppSettings.MIN_GUI_SCROLL_SPEED, AppSettings.MAX_GUI_SCROLL_SPEED)
 
     private fun wheelNotch(c: RemoteDesktopClient, button: Int, fx: Int, fy: Int, ctrl: Boolean) {
         if (ctrl) c.sendKeyEvent(GuiKeyMapper.XK_Control_L, down = true)
@@ -1426,6 +1435,8 @@ class GuiInputView(context: Context) : View(context) {
         const val FLING_MAX_PX_PER_MS = 8f
         /** 慣性: 速さが 1/e になるまでの時間 (ms)。大きいほど長く滑る。 */
         const val FLING_DECAY_MS = 325f
+        /** 慣性: ノッチの間隔がこれ (ms) より空く速さになったら、もう滑って見えないので止める (1.2.25)。 */
+        const val FLING_TAIL_MS = 250f
     }
 
     /** IME の確定文字を keysym で送る InputConnection。 */
