@@ -284,7 +284,8 @@ class GuiInputView(context: Context) : View(context) {
     // (|横| ≥ 2×|縦|) で、指の間隔がそれほど変わらず (ピンチでない)、その向きに動きがあれば払う。
     // それ以外は今までどおり動かす (ズーム / パン / スクロール)。待っていた間の移動は、
     // 動かすと決まった最初のフレームでまとめて反映される (前回位置を更新していないため)。
-    private enum class MultiMode { UNDECIDED, MOVE, SWIPE }
+    // PINCH (1.2.28): 2 本指の間隔を変える操作に動きを割り当てたときだけ、間隔の変化が重心の移動より大きければピンチ。
+    private enum class MultiMode { UNDECIDED, MOVE, SWIPE, PINCH }
     private var multiMode = MultiMode.MOVE
     private var multiBaseX = 0f
     private var multiBaseY = 0f
@@ -679,6 +680,7 @@ class GuiInputView(context: Context) : View(context) {
                 if (multiMode == MultiMode.UNDECIDED) decideMulti(event)
                 when (multiMode) {
                     MultiMode.SWIPE -> handleMultiSwipe(event)
+                    MultiMode.PINCH -> handlePinch(event)
                     MultiMode.UNDECIDED -> Unit
                     MultiMode.MOVE -> {
                         val g = if (scrollGesture) GuiGesture.THREE_FINGER_MOVE else GuiGesture.TWO_FINGER_MOVE
@@ -1153,7 +1155,7 @@ class GuiInputView(context: Context) : View(context) {
 
     /** 「動かす」か「払う」かの見分けを (やり直し) 始める。基準 = いまの重心と指の間隔。 */
     private fun startMultiDecision(event: MotionEvent) {
-        multiMode = if (multiSwipeUsed()) MultiMode.UNDECIDED else MultiMode.MOVE
+        multiMode = if (multiSwipeUsed() || pinchUsed()) MultiMode.UNDECIDED else MultiMode.MOVE
         val (cx, cy) = avgCentroid(event)
         multiBaseX = cx
         multiBaseY = cy
@@ -1165,9 +1167,16 @@ class GuiInputView(context: Context) : View(context) {
         val (cx, cy) = avgCentroid(event)
         val dx = cx - multiBaseX
         val dy = cy - multiBaseY
-        if (kotlin.math.hypot(dx, dy) <= touchSlop) return
+        val spanDelta = kotlin.math.abs(spanOf(event) - multiBaseSpan)
+        // ピンチは重心がほとんど動かないので、間隔の変化でも決める (1.2.28)。
+        if (kotlin.math.hypot(dx, dy) <= touchSlop && (!pinchUsed() || spanDelta <= touchSlop)) return
+        // 2 本指で、間隔の変化が重心の移動より大きければピンチ (割り当てがあるときだけ)。
+        if (pinchUsed() && !scrollGesture && event.pointerCount == 2 && spanDelta >= kotlin.math.hypot(dx, dy)) {
+            multiMode = MultiMode.PINCH
+            return
+        }
         val horizontal = kotlin.math.abs(dx) >= 2f * kotlin.math.abs(dy)
-        val pinching = kotlin.math.abs(spanOf(event) - multiBaseSpan) >= kotlin.math.abs(dx)
+        val pinching = spanDelta >= kotlin.math.abs(dx)
         val g = swipeGestureOf(scrollGesture, dx < 0f)
         multiMode = if (horizontal && !pinching && !gestures[g].isNone) MultiMode.SWIPE else MultiMode.MOVE
     }
@@ -1180,6 +1189,31 @@ class GuiInputView(context: Context) : View(context) {
         multiSwipeFired = true
         val a = gestures[swipeGestureOf(scrollGesture, dx < 0f)]
         if (!a.isNone) perform(a)
+    }
+
+    /** 「2 本指でピンチイン・アウト」([GuiGesture.PINCH]、1.2.28) に動きがあるか。無ければ今までどおり 2 本指で動かすに含める。 */
+    private fun pinchUsed(): Boolean = !gestures[GuiGesture.PINCH].isNone
+
+    /**
+     * ピンチと決まった後の 1 フレーム (1.2.28)。間隔の変化ぶんを、割り当てた動きにする。
+     * 見分けるまでに変わったぶんも、最初のフレームでまとめて反映する ([prevSpan] は 2 本になった時点のまま)。
+     */
+    private fun handlePinch(event: MotionEvent) {
+        if (event.pointerCount < 2) return
+        val span = spanOf(event)
+        val (cx, cy) = centroidOf(event)
+        when (gestures[GuiGesture.PINCH].type) {
+            GuiGestureAction.Type.ZOOM -> viewport?.let { vp ->
+                if (prevSpan > 0f && span > 0f) {
+                    val newScale = (vp.scale * (span / prevSpan)).coerceIn(1f, MAX_ZOOM)
+                    if (newScale != vp.scale) zoomAround(vp, newScale, cx, cy)
+                }
+            }
+            GuiGestureAction.Type.CTRL_SCROLL -> wheelAtCursor(span - prevSpan, ctrl = true)
+            GuiGestureAction.Type.SCROLL -> wheelAtCursor(span - prevSpan)
+            else -> Unit
+        }
+        prevSpan = span; prevCx = cx; prevCy = cy
     }
 
     /** 2 本指の移動 1 フレーム分を処理: ピンチでズーム、並進でパン。ホイールは3本指だけ。 */

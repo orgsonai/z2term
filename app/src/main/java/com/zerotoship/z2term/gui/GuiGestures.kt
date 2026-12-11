@@ -40,6 +40,13 @@ enum class GuiGesture(
     // 既定は 1.1.113 までと同じ 2 本指 = 拡大と移動・3 本指 = スクロール (1.2.5。1.1.129〜1.2.4 は 2 本指 = スクロール・3 本指 = 何もしない)。
     TWO_FINGER_MOVE("two_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.ZOOM_PAN)),
     THREE_FINGER_MOVE("three_finger_move", Kind.MOVE_MANY, GuiGestureAction(GuiGestureAction.Type.SCROLL)),
+    /**
+     * 2 本指の間隔を変える (1.2.28・利用者の要望「押したまま無しでピンチが無い」)。
+     * ⛔ 1 本指で動かす (スワイプ) は足さない (利用者の判断)。タッチパッドの使い方ではポインターを動かす唯一の手段なので、
+     * 割り当てを変えるとポインターを動かせなくなる (1.1.116 の「1 本指でポインタを動かすのは割り当ての外」)。既定は何もしない = 今までどおり「2 本指で動かす」に含める
+     * (既定では拡大と表示の移動)。動きを割り当てたときだけ、間隔の変化が重心の移動より大きければこちらになる。
+     */
+    PINCH("pinch", Kind.PINCH, GuiGestureAction(GuiGestureAction.Type.NONE)),
 
     // 2 本指 / 3 本指で左右へ払う (1.1.119・利用者の要望)。払った向きごとに 1 回だけ動く
     // (例: Alt+Tab でウィンドウ切り替え、Alt+Left でブラウザの戻る)。既定は「何もしない」で、

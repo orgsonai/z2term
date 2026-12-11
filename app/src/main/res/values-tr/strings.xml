@@ -237,6 +237,7 @@
     <string name="gui_gesture_double_tap_drag">Çift dokun, sonra hareket et</string>
     <string name="gui_gesture_two_finger_move">İki parmağı hareket ettir</string>
     <string name="gui_gesture_three_finger_move">Üç parmağı hareket ettir</string>
+    <string name="gui_gesture_pinch">İki parmakla sıkıştır / aç</string>
     <string name="gui_gesture_two_finger_swipe_left">İki parmakla sola kaydır</string>
     <string name="gui_gesture_two_finger_swipe_right">İki parmakla sağa kaydır</string>
     <string name="gui_gesture_three_finger_swipe_left">Üç parmakla sola kaydır</string>

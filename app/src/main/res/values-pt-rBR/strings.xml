@@ -238,6 +238,7 @@
     <string name="gui_gesture_double_tap_drag">Toque duplo e mover</string>
     <string name="gui_gesture_two_finger_move">Mover dois dedos</string>
     <string name="gui_gesture_three_finger_move">Mover três dedos</string>
+    <string name="gui_gesture_pinch">Pinçar com dois dedos</string>
     <string name="gui_gesture_two_finger_swipe_left">Deslizar dois dedos para a esquerda</string>
     <string name="gui_gesture_two_finger_swipe_right">Deslizar dois dedos para a direita</string>
     <string name="gui_gesture_three_finger_swipe_left">Deslizar três dedos para a esquerda</string>

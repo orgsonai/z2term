@@ -237,6 +237,7 @@
     <string name="gui_gesture_double_tap_drag">Двойное касание и движение</string>
     <string name="gui_gesture_two_finger_move">Движение двумя пальцами</string>
     <string name="gui_gesture_three_finger_move">Движение тремя пальцами</string>
+    <string name="gui_gesture_pinch">Сводить / разводить двумя пальцами</string>
     <string name="gui_gesture_two_finger_swipe_left">Свайп двумя пальцами влево</string>
     <string name="gui_gesture_two_finger_swipe_right">Свайп двумя пальцами вправо</string>
     <string name="gui_gesture_three_finger_swipe_left">Свайп тремя пальцами влево</string>

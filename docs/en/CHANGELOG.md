@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.28 (versionCode 1201)** In the GUI touch settings, “Pinch in / out with two fingers” with no holding can now have its own action: zoom (the local view only) / Ctrl+wheel / scroll / nothing. The default is nothing, which keeps it part of “move two fingers” (zoom and pan) as before.
+
 **1.2.27 (versionCode 1200)** To investigate z2term keys being pressed by two-finger use in GUI tabs, the coordinates of a second finger on the GUI and the position a key received at that time are recorded in `~/.z2term/touch-probe.log`. Behaviour is unchanged. This will be removed once the cause is found.
 
 **1.2.26 (versionCode 1199)** In GUI tabs, using two fingers (pinching or moving with two fingers) pressed the z2term keyboard keys below the fingers even though they were outside the keyboard. A key now only accepts a finger put down inside it.

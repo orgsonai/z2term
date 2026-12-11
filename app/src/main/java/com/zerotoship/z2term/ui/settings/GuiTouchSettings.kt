@@ -448,6 +448,7 @@ private fun gestureLabel(g: GuiGesture): String = stringResource(
         GuiGesture.DOUBLE_TAP_DRAG -> R.string.gui_gesture_double_tap_drag
         GuiGesture.TWO_FINGER_MOVE -> R.string.gui_gesture_two_finger_move
         GuiGesture.THREE_FINGER_MOVE -> R.string.gui_gesture_three_finger_move
+        GuiGesture.PINCH -> R.string.gui_gesture_pinch
         GuiGesture.TWO_FINGER_SWIPE_LEFT -> R.string.gui_gesture_two_finger_swipe_left
         GuiGesture.TWO_FINGER_SWIPE_RIGHT -> R.string.gui_gesture_two_finger_swipe_right
         GuiGesture.THREE_FINGER_SWIPE_LEFT -> R.string.gui_gesture_three_finger_swipe_left

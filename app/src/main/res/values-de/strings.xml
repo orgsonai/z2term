@@ -238,6 +238,7 @@
     <string name="gui_gesture_double_tap_drag">Doppeltippen, dann bewegen</string>
     <string name="gui_gesture_two_finger_move">Zwei Finger bewegen</string>
     <string name="gui_gesture_three_finger_move">Drei Finger bewegen</string>
+    <string name="gui_gesture_pinch">Mit zwei Fingern auf- / zuziehen</string>
     <string name="gui_gesture_two_finger_swipe_left">Mit zwei Fingern nach links wischen</string>
     <string name="gui_gesture_two_finger_swipe_right">Mit zwei Fingern nach rechts wischen</string>
     <string name="gui_gesture_three_finger_swipe_left">Mit drei Fingern nach links wischen</string>

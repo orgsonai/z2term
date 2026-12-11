@@ -241,6 +241,7 @@
     <string name="gui_gesture_double_tap_drag">ダブルタップして動かす</string>
     <string name="gui_gesture_two_finger_move">2 本指で動かす</string>
     <string name="gui_gesture_three_finger_move">3 本指で動かす</string>
+    <string name="gui_gesture_pinch">2 本指でピンチイン・アウト</string>
     <string name="gui_gesture_two_finger_swipe_left">2 本指で左へ払う</string>
     <string name="gui_gesture_two_finger_swipe_right">2 本指で右へ払う</string>
     <string name="gui_gesture_three_finger_swipe_left">3 本指で左へ払う</string>

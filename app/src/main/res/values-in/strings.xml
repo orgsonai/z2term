@@ -238,6 +238,7 @@
     <string name="gui_gesture_double_tap_drag">Ketuk dua kali lalu gerakkan</string>
     <string name="gui_gesture_two_finger_move">Gerakkan dua jari</string>
     <string name="gui_gesture_three_finger_move">Gerakkan tiga jari</string>
+    <string name="gui_gesture_pinch">Cubit masuk / keluar dengan dua jari</string>
     <string name="gui_gesture_two_finger_swipe_left">Geser dua jari ke kiri</string>
     <string name="gui_gesture_two_finger_swipe_right">Geser dua jari ke kanan</string>
     <string name="gui_gesture_three_finger_swipe_left">Geser tiga jari ke kiri</string>

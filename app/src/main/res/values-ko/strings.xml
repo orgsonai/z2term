@@ -238,6 +238,7 @@
     <string name="gui_gesture_double_tap_drag">두 번 탭한 뒤 움직이기</string>
     <string name="gui_gesture_two_finger_move">두 손가락 움직이기</string>
     <string name="gui_gesture_three_finger_move">세 손가락 움직이기</string>
+    <string name="gui_gesture_pinch">두 손가락으로 오므리기 · 벌리기</string>
     <string name="gui_gesture_two_finger_swipe_left">두 손가락으로 왼쪽 밀기</string>
     <string name="gui_gesture_two_finger_swipe_right">두 손가락으로 오른쪽 밀기</string>
     <string name="gui_gesture_three_finger_swipe_left">세 손가락으로 왼쪽 밀기</string>

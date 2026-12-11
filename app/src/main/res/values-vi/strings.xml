@@ -237,6 +237,7 @@
     <string name="gui_gesture_double_tap_drag">Chạm hai lần rồi di chuyển</string>
     <string name="gui_gesture_two_finger_move">Di chuyển hai ngón</string>
     <string name="gui_gesture_three_finger_move">Di chuyển ba ngón</string>
+    <string name="gui_gesture_pinch">Chụm / mở bằng hai ngón tay</string>
     <string name="gui_gesture_two_finger_swipe_left">Vuốt hai ngón sang trái</string>
     <string name="gui_gesture_two_finger_swipe_right">Vuốt hai ngón sang phải</string>
     <string name="gui_gesture_three_finger_swipe_left">Vuốt ba ngón sang trái</string>

@@ -238,6 +238,7 @@
     <string name="gui_gesture_double_tap_drag">點兩下後移動</string>
     <string name="gui_gesture_two_finger_move">雙指移動</string>
     <string name="gui_gesture_three_finger_move">三指移動</string>
+    <string name="gui_gesture_pinch">雙指捏合 / 張開</string>
     <string name="gui_gesture_two_finger_swipe_left">雙指向左滑</string>
     <string name="gui_gesture_two_finger_swipe_right">雙指向右滑</string>
     <string name="gui_gesture_three_finger_swipe_left">三指向左滑</string>
