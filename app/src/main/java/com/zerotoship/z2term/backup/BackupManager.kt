@@ -345,7 +345,11 @@ object BackupManager {
         entries[TILES]?.let { TileStore.importRaw(app, it.toString(Charsets.UTF_8)) }
         entries[ICONS]?.let { IconStore.importRaw(app, it.toString(Charsets.UTF_8)) }
 
-        ssh?.let { SshProfileStore(app).importRaw(it.toString(Charsets.UTF_8)) }
+        // 秘密を含めずに書き出したもの (旧形式の ssh.enc は常に秘密入り) は、端末に今ある秘密を残す (1.2.29)。
+        val backupHasSecrets = manifest.optBoolean("hasSecrets") || entries[SSH_ENC] != null
+        ssh?.let {
+            SshProfileStore(app).importRaw(it.toString(Charsets.UTF_8), keepLocalSecrets = !backupHasSecrets)
+        }
 
         // ルールとマクロはファイルなので、そのまま書き戻す (同名は置き換え)。
         val whenDir = WhenManager.whenDir(app).apply { mkdirs() }

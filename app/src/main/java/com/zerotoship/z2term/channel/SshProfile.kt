@@ -602,19 +602,47 @@ class SshProfileStore(private val context: Context) {
         return arr.toString()
     }
 
-    /** 持ち出した接続先を取り込む (同じ id は置き換え・無いものは追加)。 */
-    suspend fun importRaw(json: String) {
+    /**
+     * 持ち出した接続先を取り込む (同じ id は置き換え・無いものは追加)。
+     *
+     * [keepLocalSecrets] = 秘密を含めずに書き出したものを戻すとき (1.2.29・利用者の指摘)。同じ id は
+     * 秘密以外を置き換え、パスワード・鍵・合言葉は端末に今あるものを残す。1.2.28 までは丸ごと置き換えて
+     * いたため、秘密なしのバックアップを戻すと端末に入っていた秘密まで空になった。
+     * 秘密を含めたものは従来どおり丸ごと置き換える (利用者の指定)。
+     */
+    suspend fun importRaw(json: String, keepLocalSecrets: Boolean = false) {
         val arr = runCatching { JSONArray(json) }.getOrNull() ?: return
         context.sshDataStore.edit { p ->
             val list = readList(p[KEY]).toMutableList()
             for (i in 0 until arr.length()) {
                 val prof = runCatching { SshProfile.fromPlainJson(arr.getJSONObject(i)) }.getOrNull() ?: continue
                 val idx = list.indexOfFirst { it.id == prof.id }
-                if (idx >= 0) list[idx] = prof else list.add(prof)
+                if (idx >= 0) {
+                    list[idx] = if (keepLocalSecrets) withSecretsOf(prof, list[idx]) else prof
+                } else {
+                    list.add(prof)
+                }
             }
             p[KEY] = serialize(list)
         }
     }
+
+    /** [incoming] に [local] の秘密を移す。サービスは id、踏み台は 宛先・ポート・ユーザーで対応させる。 */
+    private fun withSecretsOf(incoming: SshProfile, local: SshProfile): SshProfile = incoming.copy(
+        password = local.password,
+        privateKey = local.privateKey,
+        keyPassphrase = local.keyPassphrase,
+        vncPassword = local.vncPassword,
+        services = incoming.services.map { s ->
+            val old = local.services.firstOrNull { it.id == s.id } ?: return@map s
+            s.copy(password = old.password)
+        },
+        jumpHosts = incoming.jumpHosts.map { h ->
+            val old = local.jumpHosts.firstOrNull { it.host == h.host && it.port == h.port && it.user == h.user }
+                ?: return@map h
+            h.copy(password = old.password, privateKey = old.privateKey, keyPassphrase = old.keyPassphrase)
+        },
+    )
 
     private fun readList(raw: String?): List<SshProfile> {
         if (raw == null) return emptyList()

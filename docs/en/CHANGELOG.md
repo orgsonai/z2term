@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.29 (versionCode 1202)** Restoring a backup taken without passwords emptied the SSH passwords, keys and key passphrases, the VNC and service passwords and the jump-host secrets already on the device. These are now kept, and only the rest of each connection is restored. A backup taken with passwords still replaces them with its contents, as before.
+
 **1.2.28 (versionCode 1201)** In the GUI touch settings, “Pinch in / out with two fingers” with no holding can now have its own action: zoom (the local view only) / Ctrl+wheel / scroll / nothing. The default is nothing, which keeps it part of “move two fingers” (zoom and pan) as before.
 
 **1.2.27 (versionCode 1200)** To investigate z2term keys being pressed by two-finger use in GUI tabs, the coordinates of a second finger on the GUI and the position a key received at that time are recorded in `~/.z2term/touch-probe.log`. Behaviour is unchanged. This will be removed once the cause is found.
