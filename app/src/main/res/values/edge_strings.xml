@@ -237,7 +237,7 @@
     <string name="settings_edge_outside_long_press">Long-press outside an open panel to open its settings</string>
     <string name="settings_edge_outside_long_press_desc">When off, a long press outside the panel closes it like a tap. You can still open the settings from Open edge panel settings above, or from the panel\'s ⚙ if it is shown.</string>
     <string name="settings_freeform_dock">Float apps put away from a freeform window</string>
-    <string name="settings_freeform_dock_desc">When an app opened in a freeform window (from the edge panel or z2-intent --window freeform) is put away with the window\'s − button, its icon floats on the screen. Tap it to reopen the window, drag to move it, drag it to the ✕ that appears at the bottom to remove it. It also appears after × or going home, because z2term cannot tell them apart. Needs the accessibility service.</string>
+    <string name="settings_freeform_dock_desc">When an app opened in a freeform window (from the edge panel or z2-intent --window freeform) is put away with the window\'s − button, its icon floats on the screen. Tap it to reopen the window, drag to move it, drag it to the ✕ that appears at the bottom to remove it. A window closed with × or the trash is left out where z2term can tell; going home also makes it appear. Needs the accessibility service.</string>
     <string name="freeform_dock_restore">Reopen %1$s</string>
     <string name="freeform_dock_remove">Remove %1$s</string>
     <string name="settings_edge_overlay">Allow z2term to display over other apps, then tap again.</string>

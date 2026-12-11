@@ -49,6 +49,14 @@ import kotlin.math.abs
  * ⚠ 推測。窓の位置は見直しのたび (最短 [CHECK_MS] ごと) にしか読まないので、ごみ箱の当たりは広めに取る。
  * 窓の大きさが縮めて見せる形 (画面いっぱいに見える) のアプリは位置が読めないので、この判定は効かない。
  *
+ * 枠の「×」で閉じた窓も浮かべない (1.2.21、利用者の指摘「バツでフローティングは駄目」)。枠のボタンが押されると
+ * ユーザー補助に「押された」知らせ (TYPE_VIEW_CLICKED) が来るので、ボタンの id・説明・文字から「閉じる」か
+ * 「しまう」かを決め ([buttonKind])、見張っている窓の上端の辺りで押されたものをその窓のものとする ([onClicked])。
+ * 「閉じる」の直後に消えたら浮かべず、「しまう」の直後ならごみ箱の判定もせずに浮かべる。どちらも分からなければ従来どおり。
+ * ⚠ 枠の作りは端末ごとに違い、ボタンの名前は実機で確かめていない。見張っている窓の枠の辺りで押されたもの
+ * (と、システムの画面の部品) を `~/.z2term/freeform-dock.log` に残して ([record])、名前を合わせられるようにする。
+ * アプリの中身のボタンは残さない (枠の辺りの帯の中で押されたものだけ)。
+ *
  * 窓の一覧はユーザー補助 ([AndroidActions]) から読み、アイコンもその重ね窓に出す
  * (「他のアプリの上に表示」の許可は要らない)。ユーザー補助が無ければ何も出さない。
  * 設定 › エッジパネル の「フリーフォームでしまったアプリを浮かべる」で切れる (既定 ON)。
@@ -68,6 +76,29 @@ internal object FreeformDock {
     /** 開いてからこの時間内に窓が出てこなければ、見張りをやめる (開けなかった)。 */
     private const val APPEAR_MS = 15_000L
     private const val ICON_DP = 48
+    /** 枠のボタンが押されてから窓が消えるまで、そのボタンのせいと見る長さ。 */
+    private const val PRESS_MS = 5_000L
+    /** 窓の上端から上下この幅の帯を、枠のボタンの辺りと見る。 */
+    private const val CAPTION_DP = 96
+    private const val LOG_LIMIT = 64 * 1024L
+
+    enum class Button { CLOSE, MINIMIZE }
+
+    /**
+     * 押された部品の id・説明・文字から、枠の「閉じる」「しまう」を見分ける。分からなければ null。
+     * id は `…:id/close_window` `…:id/minimize_window` のような名前を想定する (AOSP の窓の枠がこの名前)。
+     */
+    internal fun buttonKind(id: String, desc: String, text: String): Button? {
+        val name = id.substringAfter(":id/", id).lowercase()
+        val words = listOf(desc, text).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        fun any(vararg keys: String) = words.any { w -> keys.any { w.contains(it) } }
+        fun exact(vararg keys: String) = words.any { it in keys }
+        return when {
+            name.contains("minimi") || any("minimi", "最小化", "しまう") || exact("−", "-", "_", "—", "–") -> Button.MINIMIZE
+            name.contains("close") || any("close", "閉じる") || exact("×", "✕", "x") -> Button.CLOSE
+            else -> null
+        }
+    }
 
     private class Entry(val pkg: String, val target: Intent, val options: AppLaunch.FreeformOptions,
         val user: UserHandle?, val profile: Long?) {
@@ -80,6 +111,9 @@ internal object FreeformDock {
         var goneAt = 0L
         /** 最後に見た小さい窓の四角 (ごみ箱の上で消えたかを見るため)。 */
         var last: android.graphics.Rect? = null
+        /** 枠で押されたボタン ([Button]) と、その時刻。窓が消えたときに [PRESS_MS] 以内なら使う。 */
+        var pressed: Button? = null
+        var pressedAt = 0L
         var icon: View? = null
         var params: WindowManager.LayoutParams? = null
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
@@ -113,6 +147,38 @@ internal object FreeformDock {
 
     /** 窓が替わったとき ([AndroidActions] のメインスレッド)。見張っているものが無ければ何もしない。 */
     fun onWindowsChanged() { if (entries.isNotEmpty()) schedule() }
+
+    /**
+     * 何かが押された知らせ ([AndroidActions] のメインスレッド)。見張っている窓の枠のボタンなら覚えておく。
+     * 見張っているものが無ければ何も読まない。
+     */
+    fun onClicked(service: AndroidActions, event: android.view.accessibility.AccessibilityEvent) {
+        if (entries.isEmpty()) return
+        val node = runCatching { event.source }.getOrNull()
+        val bounds = android.graphics.Rect()
+        val id = node?.viewIdResourceName.orEmpty()
+        val desc = (node?.contentDescription ?: event.contentDescription)?.toString().orEmpty()
+        val text = (node?.text?.toString() ?: event.text.joinToString(" ")).take(40)
+        val cls = (node?.className ?: event.className)?.toString().orEmpty()
+        node?.getBoundsInScreen(bounds)
+        @Suppress("DEPRECATION") node?.recycle()
+        val pkg = event.packageName?.toString().orEmpty()
+        val kind = buttonKind(id, desc, text)
+        val band = ActionUi.dp(service, CAPTION_DP)
+        // 窓の上端の帯の中で押されたものを、その窓の枠のボタンと見る。
+        var entry = if (bounds.isEmpty) null else entries.values.firstOrNull { e ->
+            val last = e.last ?: return@firstOrNull false
+            e.goneAt == 0L && bounds.centerX() in last.left..last.right && bounds.centerY() in (last.top - band)..(last.top + band)
+        }
+        val system = pkg == "android" || pkg == "com.android.systemui" || pkg.startsWith("com.motorola")
+        // 窓の位置が読めない (縮めて見せる形の) 窓は、見えている見張り先が 1 つだけで、システムの部品が押されたときに限って結び付ける。
+        if (entry == null && kind != null && system) {
+            entry = entries.values.filter { it.seen && it.goneAt == 0L && it.icon == null }.singleOrNull()
+        }
+        if (entry != null || system) record(service, "click pkg=$pkg id=$id desc=$desc text=$text class=$cls " +
+            "box=${bounds.toShortString()} kind=${kind ?: "-"} for=${entry?.key ?: "-"}")
+        if (entry != null && kind != null) { entry.pressed = kind; entry.pressedAt = SystemClock.elapsedRealtime() }
+    }
 
     /** 設定を切ったとき・ユーザー補助が外れたとき。浮かべているアイコンを全部消し、見張りもやめる。 */
     fun clear() {
@@ -153,12 +219,24 @@ internal object FreeformDock {
                     entry.last = window?.bounds
                     removeIcon(entry)
                 }
-                // ごみ箱の上で消えた = 閉じた。浮かべずに見張りをやめる。
-                entry.seen && entry.icon == null && entry.last?.let { inBin(service, it) } == true -> entries.remove(entry.key)
+                // 枠の「×」の直後に消えた = 閉じた。浮かべずに見張りをやめる。
+                entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> {
+                    record(service, "gone ${entry.key}: closed (button)"); entries.remove(entry.key)
+                }
+                // ごみ箱の上で消えた = 閉じた。「−」の直後なら、ごみ箱の辺りにあってもしまったと見る。
+                entry.seen && entry.icon == null && recent(entry, now) != Button.MINIMIZE &&
+                    entry.last?.let { inBin(service, it) } == true -> {
+                    record(service, "gone ${entry.key}: closed (trash) last=${entry.last?.toShortString()}"); entries.remove(entry.key)
+                }
                 entry.seen -> if (entry.icon == null) {
                     if (entry.goneAt == 0L) entry.goneAt = now
                     // 一度だけ見えなかったのでは決めない。少し後にもう 1 回見て、まだ無ければ浮かべる。
-                    if (now - entry.goneAt >= GONE_MS) showIcon(service, entry)
+                    if (now - entry.goneAt >= GONE_MS) {
+                        record(service, "gone ${entry.key}: float (${recent(entry, now)?.name?.lowercase() ?: "no button"}) " +
+                            "last=${entry.last?.toShortString()}")
+                        entry.pressed = null
+                        showIcon(service, entry)
+                    }
                     else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
                 }
                 now - entry.since > APPEAR_MS -> entries.remove(entry.key)
@@ -167,6 +245,28 @@ internal object FreeformDock {
             }
         }
         if (again > 0L) schedule(again)
+    }
+
+    private fun recent(entry: Entry, now: Long): Button? =
+        entry.pressed?.takeIf { now - entry.pressedAt <= PRESS_MS }
+
+    private val writer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+
+    /**
+     * 枠のボタンの見え方と判定の結果を `~/.z2term/freeform-dock.log` に 1 行ずつ残す (1.2.21)。
+     * 端末ごとの枠のボタンの名前を合わせるため。[LOG_LIMIT] を超えたら 1 世代だけ `.old` に残す。
+     */
+    private fun record(context: Context, line: String) {
+        val dir = java.io.File(context.filesDir, "shared_home/.z2term")
+        val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date())
+        writer.execute {
+            runCatching {
+                dir.mkdirs()
+                val file = java.io.File(dir, "freeform-dock.log")
+                if (file.length() > LOG_LIMIT) file.renameTo(java.io.File(dir, "freeform-dock.log.old"))
+                file.appendText("$stamp $line\n")
+            }
+        }
     }
 
     /**
@@ -260,7 +360,8 @@ internal object FreeformDock {
     private fun restore(entry: Entry) {
         val service = AndroidActions.overlayHost() ?: return
         removeIcon(entry)
-        entry.seen = false; entry.goneAt = 0L; entry.last = null; entry.since = SystemClock.elapsedRealtime()
+        entry.seen = false; entry.goneAt = 0L; entry.last = null; entry.pressed = null
+        entry.since = SystemClock.elapsedRealtime()
         runCatching { AppLaunch.launch(service, Intent(entry.target), "freeform", entry.options, entry.user, track = false) }
             .onFailure {
                 entries.remove(entry.key)

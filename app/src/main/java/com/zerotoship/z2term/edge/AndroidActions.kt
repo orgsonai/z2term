@@ -125,6 +125,7 @@ class AndroidActions : AccessibilityService() {
         }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) FreeformDock.onWindowsChanged()
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) FreeformDock.onClicked(this, event)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) nodeScroll.onScrolled(event)
         if ((autoScroll.running || nodeScroll.running) && (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
                 event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {

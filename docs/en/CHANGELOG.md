@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.21 (versionCode 1194)** A freeform window closed with its × button no longer floats as an icon. z2term tells × from − by the notice that a caption button was pressed. Button names differ between devices; when they cannot be told apart, the icon still appears as before. To match the names, the buttons pressed around a watched window's caption are written to `~/.z2term/freeform-dock.log`.
+
 **1.2.20 (versionCode 1193)** A freeform window closed by dragging it to the trash no longer floats as an icon. If the window's top edge was at the bottom centre of the screen (where the trash appears) just before it went away, it is taken as closed. This is a guess from the window's position, so it can miss, and it does not work for apps whose window position cannot be read in scaled freeform.
 
 **1.2.19 (versionCode 1192)** The icon of an app put away from a freeform window floated only for some apps. With the device's scaled freeform, some apps' windows look full screen, so they were taken for full-screen launches and no longer watched. The icon was also slow to appear: while an app kept the screen changing (a clock, a video), the check kept being postponed. It now appears about half a second after the window goes away.
