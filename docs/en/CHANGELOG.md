@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.18 (versionCode 1191)** A floating icon of an app put away from a freeform window is now removed by dragging it to the ✕ that appears at the bottom, not by a long press. Pressing a moment before moving used to remove it when you only meant to move it. The ✕ appears once you start moving and turns red when your finger is over it. Holding before moving still just moves the icon.
+
 **1.2.17 (versionCode 1190)** An app opened in a freeform window from the edge panel (or `z2-intent --window freeform`) now floats as its icon when you put it away with the window's − button. Tap the icon to bring the freeform window back, drag it to move it (the place is remembered per app), long-press it to remove it. z2term cannot tell − from ×, so the icon also appears after closing with × or going home. Needs the accessibility service. Turn it off with “Float apps put away from a freeform window” under Settings › Edge panel (on by default).
 
 **1.2.16 (versionCode 1189)** Text from programs that insert their own line breaks to fit the screen width, such as AI chat tools, can now be copied as one line. Turn on “Copy text broken to fit the screen as one line” in Settings (off by default) to drop only the breaks that look like they were added that way and keep the others. Japanese text is joined directly and words get their space back. It is a guess from what the screen shows, so a real line break can occasionally be joined. The line width with wrapping off can now be chosen from 100 to 500 columns under “Line width without wrapping” (200 by default, as before).

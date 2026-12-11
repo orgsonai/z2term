@@ -224,8 +224,9 @@
     <string name="settings_edge_outside_long_press">长按已打开面板的外侧来打开它的设置</string>
     <string name="settings_edge_outside_long_press_desc">关闭后，长按面板外侧只会像轻点一样关闭面板。仍可从上面的“打开边缘面板设置”，或面板上的 ⚙（如已显示）打开设置。</string>
     <string name="settings_freeform_dock">让从自由窗口收起的应用悬浮</string>
-    <string name="settings_freeform_dock_desc">通过边缘面板或 z2-intent --window freeform 以自由窗口打开的应用，用窗口的 − 按钮收起后，其图标会悬浮在屏幕上。点按重新打开窗口，拖动可移动，长按可移除。由于 z2term 无法区分，点 × 或回到主屏幕后也会出现。需要无障碍服务。</string>
+    <string name="settings_freeform_dock_desc">通过边缘面板或 z2-intent --window freeform 以自由窗口打开的应用，用窗口的 − 按钮收起后，其图标会悬浮在屏幕上。点按重新打开窗口，拖动可移动，拖到下方出现的 ✕ 上松开即可移除。由于 z2term 无法区分，点 × 或回到主屏幕后也会出现。需要无障碍服务。</string>
     <string name="freeform_dock_restore">重新打开 %1$s</string>
+    <string name="freeform_dock_remove">移除 %1$s</string>
     <string name="settings_edge_overlay">请允许 z2term 显示在其他应用上层，然后再点一次。</string>
     <string name="edge_section_colors">配色</string>
     <string name="edge_scheme">面板配色</string>

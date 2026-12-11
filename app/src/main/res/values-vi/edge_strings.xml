@@ -237,8 +237,9 @@
     <string name="settings_edge_outside_long_press">Nhấn giữ bên ngoài bảng đang mở để mở cài đặt của bảng</string>
     <string name="settings_edge_outside_long_press_desc">Khi tắt, nhấn giữ bên ngoài bảng sẽ đóng bảng như một lần chạm. Bạn vẫn mở được cài đặt từ Mở cài đặt bảng cạnh ở trên, hoặc từ ⚙ của bảng nếu đang hiển thị.</string>
     <string name="settings_freeform_dock">Cho ứng dụng đã cất từ cửa sổ tự do nổi trên màn hình</string>
-    <string name="settings_freeform_dock_desc">Khi ứng dụng mở trong cửa sổ tự do (từ bảng cạnh hoặc z2-intent --window freeform) được cất bằng nút − của cửa sổ, biểu tượng của nó sẽ nổi trên màn hình. Chạm để mở lại cửa sổ, kéo để di chuyển, nhấn giữ để xóa. Biểu tượng cũng xuất hiện sau × hoặc khi về màn hình chính vì z2term không phân biệt được. Cần dịch vụ hỗ trợ tiếp cận.</string>
+    <string name="settings_freeform_dock_desc">Khi ứng dụng mở trong cửa sổ tự do (từ bảng cạnh hoặc z2-intent --window freeform) được cất bằng nút − của cửa sổ, biểu tượng của nó sẽ nổi trên màn hình. Chạm để mở lại cửa sổ, kéo để di chuyển, kéo đến dấu ✕ hiện ở dưới để xóa. Biểu tượng cũng xuất hiện sau × hoặc khi về màn hình chính vì z2term không phân biệt được. Cần dịch vụ hỗ trợ tiếp cận.</string>
     <string name="freeform_dock_restore">Mở lại %1$s</string>
+    <string name="freeform_dock_remove">Xóa %1$s</string>
     <string name="settings_edge_overlay">Cho phép z2term hiển thị trên ứng dụng khác, rồi chạm lại.</string>
     <string name="edge_section_colors">Màu sắc</string>
     <string name="edge_scheme">Bảng màu</string>

@@ -33,10 +33,12 @@ import kotlin.math.abs
  * を覚えておき、その窓が画面から消えたら、アプリのアイコンを 1 つずつ浮かべる。
  * - タップ: 同じアプリをフリーフォームで開き直す (既存のタスクを前へ出す)。アイコンは消える。
  * - ドラッグ: 動かす。置いた場所はアプリごとに覚える。
- * - 長押し: 消す (そのアプリはもう見張らない)。
+ * - 消す: 動かし始めると画面の下に ✕ が出る。そこへ運んで離すと消える (そのアプリはもう見張らない)。
+ *   ⚠ 長押しでは消さない (1.2.18)。押したまま少し待ってから動かすと、移動のつもりが消えていた (利用者の指摘)。
+ *   長く押してから動かしても移動になり、動かさずに離せばタップと同じ。
  *
  * ⚠ OS の枠の「−」(しまう) は z2term からは見えない。見ているのは「窓が画面から消えた」ことだけなので、
- * 「×」(閉じる) やホームへ戻ったときにも浮かぶ (利用者の判断: 出てよい、長押しで消す)。
+ * 「×」(閉じる) やホームへ戻ったときにも浮かぶ (利用者の判断: 出てよい、自分で消す)。
  * そのアプリが画面いっぱいで出てきたら (ふつうに開き直した・最大化した)、フリーフォームではなくなったので見張りをやめる。
  *
  * 窓の一覧はユーザー補助 ([AndroidActions]) から読み、アイコンもその重ね窓に出す
@@ -141,8 +143,10 @@ internal object FreeformDock {
             setImageDrawable(drawable)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = service.getString(R.string.freeform_dock_restore, label)
-            // 読み上げからは開き直せる。消すのは指の長押しだけ。
+            // 読み上げからは、タップで開き直し、操作の一覧の「消す」で消す。
             setOnClickListener { restore(entry) }
+            androidx.core.view.ViewCompat.addAccessibilityAction(this,
+                service.getString(R.string.freeform_dock_remove, label)) { _, _ -> dismiss(entry); true }
         }
         val wm = service.getSystemService(WindowManager::class.java)
         val prefs = service.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -160,42 +164,41 @@ internal object FreeformDock {
         }
         val slop = ViewConfiguration.get(service).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
-        var tracking = false; var dragging = false; var longPressed = false
-        val longPress = Runnable {
-            if (!tracking || dragging) return@Runnable
-            longPressed = true
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            dismiss(entry)
-        }
+        var tracking = false; var dragging = false
+        var bin: Bin? = null
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // マクロや AI の指 (合成の入力) では動かさず、押しもしない。
                     tracking = !synthetic(event)
                     downX = event.rawX; downY = event.rawY; startX = lp.x; startY = lp.y
-                    dragging = false; longPressed = false
-                    main.removeCallbacks(longPress)
-                    if (tracking) main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                    dragging = false
                 }
-                MotionEvent.ACTION_MOVE -> if (tracking && !longPressed) {
+                MotionEvent.ACTION_MOVE -> if (tracking) {
                     val dx = event.rawX - downX; val dy = event.rawY - downY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) { dragging = true; main.removeCallbacks(longPress) }
+                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
+                        dragging = true
+                        bin = Bin.show(service)
+                    }
                     if (dragging) {
                         val now = ActionRuntime.screen(service)
                         lp.x = (startX + dx.toInt()).coerceIn(0, maxOf(0, now.width - size))
                         lp.y = (startY + dy.toInt()).coerceIn(0, maxOf(0, now.height - size))
                         runCatching { wm.updateViewLayout(view, lp) }
+                        bin?.track(event.rawX.toInt(), event.rawY.toInt())
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    main.removeCallbacks(longPress)
-                    if (tracking && !longPressed) {
-                        if (dragging) prefs.edit().putInt("${entry.key}.x", lp.x).putInt("${entry.key}.y", lp.y).apply()
-                        else restore(entry)
+                    val dropped = bin?.over == true
+                    bin?.close(); bin = null
+                    if (tracking) when {
+                        dropped -> { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); dismiss(entry) }
+                        dragging -> prefs.edit().putInt("${entry.key}.x", lp.x).putInt("${entry.key}.y", lp.y).apply()
+                        else -> restore(entry)
                     }
                     tracking = false
                 }
-                MotionEvent.ACTION_CANCEL -> { tracking = false; main.removeCallbacks(longPress) }
+                MotionEvent.ACTION_CANCEL -> { tracking = false; bin?.close(); bin = null }
             }
             true
         }
@@ -225,6 +228,57 @@ internal object FreeformDock {
         val view = entry.icon ?: return
         entry.icon = null; entry.params = null
         runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
+    }
+
+    /**
+     * アイコンを動かしている間だけ画面の下に出す ✕ (1.2.18)。指がその上に来たら赤くして、離せば消えると分かるようにする。
+     * 指は受けない (FLAG_NOT_TOUCHABLE)。当たりは指の位置で見る (アイコンの端が掛かっただけでは消さない)。
+     */
+    private class Bin(private val view: android.widget.TextView, private val box: android.graphics.Rect) {
+        var over = false
+            private set
+        fun track(x: Int, y: Int) {
+            val now = box.contains(x, y)
+            if (now == over) return
+            over = now
+            paint(view, over)
+            if (over) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        fun close() { runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) } }
+        companion object {
+            private const val SIZE_DP = 56
+            private fun paint(view: android.widget.TextView, over: Boolean) {
+                val color = if (over) ActionUi.dangerColor else ActionUi.textColor
+                view.setTextColor(color)
+                view.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(ActionUi.cardColor)
+                    setStroke(ActionUi.dp(view.context, if (over) 2 else 1), if (over) ActionUi.dangerColor else ActionUi.lineColor)
+                }
+            }
+            fun show(service: AndroidActions): Bin? {
+                val size = ActionUi.dp(service, SIZE_DP)
+                val screen = ActionRuntime.screen(service)
+                val view = ActionUi.label(service, "✕", 20f).apply {
+                    gravity = android.view.Gravity.CENTER
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                paint(view, false)
+                val x = (screen.width - size) / 2
+                val y = screen.height - size - ActionUi.dp(service, 64)
+                val lp = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+                    gravity = ScreenGravity.TOP_LEFT
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    this.x = x; this.y = y
+                }
+                if (runCatching { service.getSystemService(WindowManager::class.java).addView(view, lp) }.isFailure) return null
+                // 当たりは ✕ より一回り広く取る (指で ✕ が隠れるので、ぴったりだと狙いにくい)。
+                val margin = ActionUi.dp(service, 24)
+                return Bin(view, android.graphics.Rect(x - margin, y - margin, x + size + margin, y + size + margin))
+            }
+        }
     }
 
     private fun synthetic(event: MotionEvent) = event.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD &&
