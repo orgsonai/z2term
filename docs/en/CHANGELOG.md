@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.33 (versionCode 1206)** Removed two logs added for investigation: two-finger positions in GUI tabs (`~/.z2term/touch-probe.log`, 1.2.27) and freeform caption buttons (`~/.z2term/freeform-dock.log`, 1.2.21). Any leftover files can be deleted.
+
 **1.2.32 (versionCode 1205)** A tab pop-up moved past the bottom edge could slip behind a 3-button navigation bar and could no longer be moved. The 64 dp kept on screen is now counted clear of the navigation bar (also when the bar is on the left or right).
 
 **1.2.31 (versionCode 1204)** When restoring a backup without passwords, an SMB connection whose domain alone differed still kept the device's password. It is now kept only when the domain matches too.

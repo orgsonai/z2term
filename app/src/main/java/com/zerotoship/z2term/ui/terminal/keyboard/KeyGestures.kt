@@ -28,8 +28,6 @@ internal suspend fun AwaitPointerEventScope.awaitKeyDown(
         val down = awaitFirstDown(requireUnconsumed = requireUnconsumed, pass = pass)
         val p = down.position
         val inside = p.x >= 0f && p.y >= 0f && p.x < size.width && p.y < size.height
-        // 調査用 (1.2.27): GUI に指を置いている間にキーが指を受け取ったら、その位置を残す。
-        com.zerotoship.z2term.gui.TouchProbe.onKeyDown(p.x, p.y, size.width, size.height, inside)
         if (inside) return down
     }
 }

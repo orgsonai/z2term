@@ -51,9 +51,9 @@ import kotlin.math.abs
  * 「しまう」かを決め ([buttonKind])、見張っている窓の上端の辺りで押されたものをその窓のものとする ([onClicked])。
  * 「閉じる」の直後に消えたら見張りをやめ、「しまう」の直後なら浮かべる。どちらも分からなければ浮かべない (1.2.22)。
  * (1.2.20 のごみ箱の位置からの推測は 1.2.22 で外した。「−」以外では浮かべないので要らない。)
- * ⚠ 枠の作りは端末ごとに違い、ボタンの名前は実機で確かめていない。見張っている窓の枠の辺りで押されたもの
- * (と、システムの画面の部品) を `~/.z2term/freeform-dock.log` に残して ([record])、名前を合わせられるようにする。
- * アプリの中身のボタンは残さない (枠の辺りの帯の中で押されたものだけ)。
+ * ⚠ 枠の作りは端末ごとに違う。名前を見分けられないボタンでは浮かべない。
+ * (1.2.21〜1.2.32 は名前を合わせるため `~/.z2term/freeform-dock.log` に押されたものを残していたが、
+ * 利用者全員のホームに書き続けるので 1.2.33 で外した。)
  *
  * 窓の一覧はユーザー補助 ([AndroidActions]) から読み、アイコンもその重ね窓に出す
  * (「他のアプリの上に表示」の許可は要らない)。ユーザー補助が無ければ何も出さない。
@@ -78,7 +78,6 @@ internal object FreeformDock {
     private const val PRESS_MS = 5_000L
     /** 窓の上端から上下この幅の帯を、枠のボタンの辺りと見る。 */
     private const val CAPTION_DP = 96
-    private const val LOG_LIMIT = 64 * 1024L
 
     enum class Button { CLOSE, MINIMIZE }
 
@@ -157,7 +156,6 @@ internal object FreeformDock {
         val id = node?.viewIdResourceName.orEmpty()
         val desc = (node?.contentDescription ?: event.contentDescription)?.toString().orEmpty()
         val text = (node?.text?.toString() ?: event.text.joinToString(" ")).take(40)
-        val cls = (node?.className ?: event.className)?.toString().orEmpty()
         node?.getBoundsInScreen(bounds)
         @Suppress("DEPRECATION") node?.recycle()
         val pkg = event.packageName?.toString().orEmpty()
@@ -173,8 +171,6 @@ internal object FreeformDock {
         if (entry == null && kind != null && system) {
             entry = entries.values.filter { it.seen && it.goneAt == 0L && it.icon == null }.singleOrNull()
         }
-        if (entry != null || system) record(service, "click pkg=$pkg id=$id desc=$desc text=$text class=$cls " +
-            "box=${bounds.toShortString()} kind=${kind ?: "-"} for=${entry?.key ?: "-"}")
         if (entry != null && kind != null) { entry.pressed = kind; entry.pressedAt = SystemClock.elapsedRealtime() }
     }
 
@@ -219,23 +215,19 @@ internal object FreeformDock {
                 }
                 // 枠の「×」の直後に消えた = 閉じた。浮かべずに見張りをやめる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> {
-                    record(service, "gone ${entry.key}: closed (button)"); entries.remove(entry.key)
+                    entries.remove(entry.key)
                 }
                 // 「−」の直後に消えた = しまった。一度だけ見えなかったのでは決めず、少し後にもう 1 回見てから浮かべる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
                     if (entry.goneAt == 0L) entry.goneAt = now
                     if (now - entry.goneAt >= GONE_MS) {
-                        record(service, "gone ${entry.key}: float (minimize) last=${entry.last?.toShortString()}")
                         entry.pressed = null
                         showIcon(service, entry)
                     } else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
                 }
                 // 「−」が押されずに消えた (ホーム・一覧から払った・アプリが自分で閉じた・落ちた・ごみ箱・見分けられないボタン)。
                 // 浮かべない。窓がまた出てくれば続けて見張る (ホームから戻った場合)。
-                entry.seen -> if (entry.icon == null && entry.goneAt == 0L) {
-                    entry.goneAt = now
-                    record(service, "gone ${entry.key}: not floated (no minimize) last=${entry.last?.toShortString()}")
-                }
+                entry.seen -> if (entry.icon == null && entry.goneAt == 0L) entry.goneAt = now
                 now - entry.since > APPEAR_MS -> entries.remove(entry.key)
                 // 開いた窓がまだ出てこない間は、窓の知らせが来なくても見直す。
                 else -> if (again == 0L) again = 1_000L
@@ -246,25 +238,6 @@ internal object FreeformDock {
 
     private fun recent(entry: Entry, now: Long): Button? =
         entry.pressed?.takeIf { now - entry.pressedAt <= PRESS_MS }
-
-    private val writer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
-
-    /**
-     * 枠のボタンの見え方と判定の結果を `~/.z2term/freeform-dock.log` に 1 行ずつ残す (1.2.21)。
-     * 端末ごとの枠のボタンの名前を合わせるため。[LOG_LIMIT] を超えたら 1 世代だけ `.old` に残す。
-     */
-    private fun record(context: Context, line: String) {
-        val dir = java.io.File(context.filesDir, "shared_home/.z2term")
-        val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date())
-        writer.execute {
-            runCatching {
-                dir.mkdirs()
-                val file = java.io.File(dir, "freeform-dock.log")
-                if (file.length() > LOG_LIMIT) file.renameTo(java.io.File(dir, "freeform-dock.log.old"))
-                file.appendText("$stamp $line\n")
-            }
-        }
-    }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun showIcon(service: AndroidActions, entry: Entry) {
