@@ -630,13 +630,14 @@ class SshProfileStore(private val context: Context) {
     /**
      * [incoming] に [local] の秘密を移す。⚠ id が同じでも宛先が違えば移さない — 古いバックアップで
      * 宛先やユーザーが変わっていると、端末の秘密を別の相手へ送ることになる。接続先は 種類・宛先・ポート・
-     * ユーザー・LAN の宛先、サービスはそれに加えてサービス自身の 種類・転送の有無・宛先・ポート・ユーザー・
+     * ユーザー・LAN の宛先・ドメイン、サービスはそれに加えてサービス自身の 種類・転送の有無・宛先・ポート・ユーザー・
      * ドメイン・https、踏み台は 宛先・ポート・ユーザー がすべて同じときだけ移す。
      */
     private fun withSecretsOf(incoming: SshProfile, local: SshProfile): SshProfile {
         val sameEndpoint = incoming.protocol == local.protocol && incoming.host == local.host &&
             incoming.port == local.port && incoming.user == local.user &&
-            incoming.lanHost == local.lanHost && incoming.lanPort == local.lanPort
+            incoming.lanHost == local.lanHost && incoming.lanPort == local.lanPort &&
+            incoming.domain == local.domain   // SMB の認証ドメイン (1.2.31)
         val base = if (!sameEndpoint) incoming else incoming.copy(
             password = local.password,
             privateKey = local.privateKey,
