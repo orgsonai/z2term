@@ -4043,6 +4043,8 @@ static long close_range_do(unsigned int lo, unsigned int hi, unsigned int flags)
     }
     return 0;
 }
+static void crash_wrap(int sig, siginfo_t *si, void *ucv);  // §crash (下の Z2K_CRASHLOG)。z2ns.h の pid_sigwrap_all が包み直さないよう
+static void crash_dfl(int sig, siginfo_t *si, void *ucv);
 #include "z2ns.h"  // 名前空間 (§ns・段階 4)。§ipc (z2ipc.h) の後で
 // SCM_CREDENTIALS の pid (上の scm_patch)。scm_real_pid(0) は pid の名前空間の中なら -1 (書き換えが要るかの問い合わせ)
 static int scm_real_pid(unsigned int v) {
@@ -4451,6 +4453,242 @@ static void trace_open(char **envp) {
     }
 }
 
+// ---- 落ちたときの記録 (Z2K_CRASHLOG=<ファイル>・§crash・1.2.34) --------------------------------------
+// z2root の Z2ROOT_CRASHLOG に当たる。z2k の中のプログラムが SIGSEGV・SIGBUS・SIGILL・SIGFPE で終わるとき、
+// (と SIGABRT で) 終わるとき、落ちた番地・pc・lr・sp と、それぞれがどの領域 (/proc/self/maps の行) か、
+// フレームポインタでたどれた呼び出し元を 1 件ずつ追記する。z2k の中では gdb が使えず (ptrace)、プログラム自身の処理役は「落ちた番地」しか出さないため。
+// 環境変数にゲストのパスを書いて起こす (Z2K_TRACE と同じ)。ふだんは何も書かない:
+// - プログラムが処理役を入れていない (既定のまま) シグナル: z2k の処理役 (crash_dfl) を代わりに入れ、記録してから
+//   既定に戻して本物と同じ終わり方をさせる。問い合わせには既定 (SIG_DFL) と答える
+// - プログラムが処理役を入れたシグナル: 包み (crash_wrap) で記録を組んでおき (書き出し待ち)、処理役を呼ぶ。
+//   処理役が戻ってきたら「処理できた」ので書かない (仮想マシンなどはこのシグナルを日常的に使う)。戻らずに
+//   abort した (SIGABRT が crash_dfl へ来た)・exit_group した・既定に戻して送り直した、のどれかなら書く。
+//   siglongjmp で抜けた (そのシグナルを止めていないマスクに戻した) なら処理できたとみて捨てる
+//   ⚠ 捕まる syscall を何でも「落ちる途中」とみると、siglongjmp のマスクの戻しで誤って書き、glibc の abort は
+//   捕まる syscall を出さずに終わって書けなかった (1.2.34 の試し)
+// 1MB を超えたら空にしてから書く
+static char g_crash_host[Z2P_MAX];
+static void (*g_crash_plain[65])(int);  // SA_SIGINFO なしで登録された処理役 (SA_SIGINFO 付きは z2ns.h の g_sigh)
+static unsigned char g_crash_nosi[65];  // その処理役は SA_SIGINFO なしだった (問い合わせに付けたフラグを返さない)
+static char g_crash_buf[8192];
+static size_t g_crash_len;              // 0 以外: 書き出し待ち (g_crash_tid のスレッドの処理役が戻らなかったら書く)
+static long g_crash_tid;
+static int g_crash_signo;              // 書き出し待ちのシグナル
+static volatile int g_crash_busy;
+static char g_crash_maps[4096];
+
+static int crash_sig(int s) { return s == SIGSEGV || s == SIGBUS || s == SIGILL || s == SIGFPE || s == SIGABRT; }
+
+static size_t crash_put(const char *s) {
+    size_t n = strlen(s);
+    if (g_crash_len + n >= sizeof(g_crash_buf)) n = sizeof(g_crash_buf) - 1 - g_crash_len;
+    memcpy(g_crash_buf + g_crash_len, s, n); g_crash_len += n;
+    return n;
+}
+static void crash_hex(unsigned long v) { char t[24]; t[trace_hex(t, v)] = 0; crash_put(t); }
+static void crash_dec(unsigned long v) { char t[24]; t[put_dec(t, v)] = 0; crash_put(t); }
+static unsigned long crash_parse_hex(const char *s, const char **end) {
+    unsigned long v = 0;
+    for (;; s++) {
+        int d = *s >= '0' && *s <= '9' ? *s - '0' : *s >= 'a' && *s <= 'f' ? *s - 'a' + 10 : -1;
+        if (d < 0) break;
+        v = v * 16 + (unsigned long)d;
+    }
+    if (end) *end = s;
+    return v;
+}
+// /proc/self/maps から番地を含む行を探す。見つかれば 1 で、行 (300 文字まで) を line に、範囲を lo・hi に
+static int crash_find_map(unsigned long a, char *line, size_t cap, unsigned long *lo, unsigned long *hi) {
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/proc/self/maps", O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    size_t have = 0; int found = 0;
+    for (;;) {
+        long n = z2_raw_svc(SYS_read, fd, (long)(g_crash_maps + have), (long)(sizeof(g_crash_maps) - 1 - have), 0, 0, 0);
+        if (n <= 0) break;
+        have += (size_t)n; g_crash_maps[have] = 0;
+        char *p = g_crash_maps;
+        for (;;) {
+            char *nl = p;
+            while (*nl && *nl != '\n') nl++;
+            if (!*nl) break;
+            *nl = 0;
+            const char *e;
+            unsigned long l = crash_parse_hex(p, &e), h = *e == '-' ? crash_parse_hex(e + 1, 0) : 0;
+            if (a >= l && a < h) {
+                size_t k = strlen(p); if (k > cap - 1) k = cap - 1;
+                memcpy(line, p, k); line[k] = 0;
+                if (lo) *lo = l;
+                if (hi) *hi = h;
+                found = 1; break;
+            }
+            p = nl + 1;
+        }
+        if (found) break;
+        have = strlen(p);
+        if (have >= sizeof(g_crash_maps) - 1) have = 0;  // 1 行が長すぎる: 捨てる
+        memmove(g_crash_maps, p, have);
+    }
+    z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    return found;
+}
+static void crash_map_line(const char *label, unsigned long a) {
+    char line[320];
+    crash_put("[z2k-crash] "); crash_put(label); crash_put("="); crash_hex(a); crash_put(" map=");
+    crash_put(crash_find_map(a, line, sizeof(line), 0, 0) ? line : "<not found>");
+    crash_put("\n");
+}
+static void crash_flush(void);
+// 記録を組み立てて書き出し待ちにする。ほかのスレッドの待ちがあれば何もしない。同じスレッドの待ちは、同じシグナル
+// なら (そこから抜けて動き続けていたので) 置き換え、違うシグナルなら (SIGSEGV の処理役が abort したなど、
+// 落ちる途中の続き) 先に書く
+static void crash_note(int sig, siginfo_t *si, void *ucv) {
+    if (!g_crash_host[0]) return;
+    long self = z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
+    if (g_crash_len && g_crash_tid != self) return;
+    if (g_crash_len && g_crash_signo != sig) crash_flush();
+    if (__atomic_exchange_n(&g_crash_busy, 1, __ATOMIC_ACQUIRE)) return;
+    unsigned long pc, sp, lr = 0, fp = 0, x[4] = { 0, 0, 0, 0 };
+#if defined(__x86_64__)
+    // gregs の並び: RBP 10・RDI 8・RSI 9・RDX 12・RAX 13・RSP 15・RIP 16 (下の XG_* と同じ)
+    const greg_t *g = ((ucontext_t *)ucv)->uc_mcontext.gregs;
+    pc = (unsigned long)g[16]; sp = (unsigned long)g[15]; fp = (unsigned long)g[10];
+    x[0] = (unsigned long)g[8]; x[1] = (unsigned long)g[9]; x[2] = (unsigned long)g[12]; x[3] = (unsigned long)g[13];
+#else
+    const unsigned long long *rg = ((ucontext_t *)ucv)->uc_mcontext.regs;
+    pc = (unsigned long)((ucontext_t *)ucv)->uc_mcontext.pc; sp = (unsigned long)((ucontext_t *)ucv)->uc_mcontext.sp;
+    lr = (unsigned long)rg[30]; fp = (unsigned long)rg[29];
+    for (int i = 0; i < 4; i++) x[i] = (unsigned long)rg[i];
+#endif
+    struct { long s, ns; } ts = { 0, 0 };
+    z2_raw_svc(SYS_clock_gettime, 0 /* CLOCK_REALTIME */, (long)&ts, 0, 0, 0, 0);
+    g_crash_len = 0;
+    crash_put("[z2k-crash] time="); crash_dec((unsigned long)ts.s);
+    crash_put(" pid="); crash_dec((unsigned long)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0));
+    crash_put(" tid="); crash_dec((unsigned long)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0));
+    crash_put(" sig="); crash_dec((unsigned long)sig);
+    crash_put(" code="); { int c = si ? si->si_code : 0; if (c < 0) { crash_put("-"); c = -c; } crash_dec((unsigned long)c); }
+    int fault = si && si->si_code > 0;  // 命令の間違いから (送られたシグナルでは si_addr は番地ではない)
+    if (fault) { crash_put(" addr="); crash_hex((unsigned long)si->si_addr); }
+    crash_put(" prog="); crash_put(g_prog[0] ? g_prog : "?");
+    crash_put("\n[z2k-crash] pc="); crash_hex(pc); crash_put(" lr="); crash_hex(lr); crash_put(" sp="); crash_hex(sp);
+    crash_put(" x0="); crash_hex(x[0]); crash_put(" x1="); crash_hex(x[1]); crash_put(" x2="); crash_hex(x[2]); crash_put(" x3="); crash_hex(x[3]);
+    crash_put("\n");
+    crash_map_line("pc", pc);
+    if (lr) crash_map_line("lr", lr);
+    if (fault) crash_map_line("addr", (unsigned long)si->si_addr);
+    // フレームポインタで呼び出し元を 12 段までたどる。sp と同じ領域 (スタック) の中を指しているときだけ読む
+    char line[320]; unsigned long lo = 0, hi = 0;
+    if (crash_find_map(sp, line, sizeof(line), &lo, &hi)) {
+        for (int i = 0; i < 12 && fp >= lo && fp + 16 <= hi && (fp & 7) == 0; i++) {
+            unsigned long next = ((unsigned long *)fp)[0], ret = ((unsigned long *)fp)[1];
+            if (!ret) break;
+            char lb[16] = "f"; lb[1 + put_dec(lb + 1, (unsigned long)i)] = 0;
+            crash_map_line(lb, ret);
+            if (next <= fp) break;
+            fp = next;
+        }
+    }
+    g_crash_tid = self; g_crash_signo = sig;
+    __atomic_store_n(&g_crash_busy, 0, __ATOMIC_RELEASE);
+}
+static void crash_flush(void) {
+    if (!g_crash_len) return;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)g_crash_host, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600, 0, 0);
+    if (fd >= 0) {
+        if (z2_raw_svc(SYS_lseek, fd, 0, 2 /* SEEK_END */, 0, 0, 0) > 1024 * 1024) z2_raw_svc(SYS_ftruncate, fd, 0, 0, 0, 0, 0);
+        z2_raw_svc(SYS_write, fd, (long)g_crash_buf, (long)g_crash_len, 0, 0, 0);
+        z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
+    }
+    g_crash_len = 0;
+}
+// 捕まった syscall の入口で (待ちがあるときだけ): 待ちのスレッドが exit_group したら書き、そのシグナルを止めて
+// いないマスクへ戻したら (siglongjmp で処理役から抜けた) 捨てる
+static void crash_check(long nr, const unsigned long long *r, const ucontext_t *uc) {
+    if (!g_crash_len || (nr != SYS_exit_group && nr != SYS_rt_sigprocmask)) return;
+    if (z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0) != g_crash_tid) return;
+    if (nr == SYS_exit_group) { crash_flush(); return; }
+    if (!r[1] || r[3] != 8) return;
+    uint64_t cur, set;
+    memcpy(&cur, &uc->uc_sigmask, 8); memcpy(&set, (const void *)r[1], 8);
+    uint64_t next = (int)r[0] == SIG_SETMASK ? set : (int)r[0] == SIG_UNBLOCK ? cur & ~set : cur | set;
+    if (g_crash_signo > 0 && !(next & (1ull << (g_crash_signo - 1)))) g_crash_len = 0;
+}
+static void crash_wrap(int sig, siginfo_t *si, void *ucv) {
+    if (sig <= 0 || sig >= 65) return;
+    crash_note(sig, si, ucv);
+    long tid = g_crash_len && g_crash_signo == sig ? g_crash_tid : 0;
+    if (g_crash_nosi[sig]) { void (*h)(int) = g_crash_plain[sig]; if (h) h(sig); }
+    else pid_sigwrap(sig, si, ucv);  // 名前空間の中なら si_pid を直してから g_sigh[sig] を呼ぶ (z2ns.h)
+    if (tid && g_crash_len && z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0) == tid) g_crash_len = 0;  // 戻った = 処理できた
+}
+static void crash_dfl(int sig, siginfo_t *si, void *ucv) {
+    crash_note(sig, si, ucv);
+    crash_flush();
+    // 既定に戻して本物と同じ終わり方に。間違いの命令からなら、戻るともう一度起きて既定で終わる。送られたものは送り直す
+    struct { void *h; unsigned long flags; void *restorer; uint64_t mask; } dfl = { 0, 0, 0, 0 };
+    z2_raw_svc(SYS_rt_sigaction, sig, (long)&dfl, 0, 8, 0, 0);
+    if (!si || si->si_code <= 0)
+        z2_raw_svc(SYS_tgkill, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0), sig, 0, 0, 0);
+}
+static void crash_install_dfl(int sig) {
+    struct { void *h; unsigned long flags; void *restorer; uint64_t mask; } ka;
+    ka.h = (void *)crash_dfl;
+    ka.flags = SA_SIGINFO | SA_ONSTACK | 0x04000000 /* SA_RESTORER */;
+    ka.restorer = (void *)z2k_restorer;
+    ka.mask = 0;
+    z2_raw_svc(SYS_rt_sigaction, sig, (long)&ka, 0, 8, 0, 0);
+}
+// 起動のたびに (exec で処理役は既定に戻る)。trace_open と同じく rootfs とバインドが決まった後に呼ぶ
+static void crash_open(char **envp) {
+    for (long i = 0; envp[i]; i++) {
+        if (!startswith(envp[i], "Z2K_CRASHLOG=")) continue;
+        const char *v = envp[i] + 13;
+        if (!v[0] || to_host(v, 1, g_crash_host) < 0) { g_crash_host[0] = 0; return; }
+        static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
+        for (unsigned k = 0; k < sizeof(sigs) / sizeof(sigs[0]); k++) {
+            unsigned long long cur[4];
+            if (z2_raw_svc(SYS_rt_sigaction, sigs[k], 0, (long)cur, 8, 0, 0) == 0 && cur[0] == 0 /* SIG_DFL */) crash_install_dfl(sigs[k]);
+        }
+        return;
+    }
+}
+// プログラムの rt_sigaction (落ちるシグナルだけ)。処理役は包みへ、既定は crash_dfl へ付け替え、問い合わせには
+// プログラムが入れたつもりの内容を返す。1: 済んだ (r[0] に戻り値)
+static int crash_sigaction(long nr, unsigned long long *r, ucontext_t *uc) {
+    int sg = (int)r[0];
+    if (!g_crash_host[0] || !crash_sig(sg) || r[3] != 8) return 0;
+    unsigned long long act[4], *ua = (unsigned long long *)r[1], *uo = (unsigned long long *)r[2], keep = r[1];
+    void (*prev_si)(int, void *, void *) = g_sigh[sg];
+    void (*prev_plain)(int) = g_crash_plain[sg];
+    unsigned char prev_nosi = g_crash_nosi[sg];
+    if (ua) {
+        memcpy(act, ua, sizeof(act));
+        if (act[0] == 0 /* SIG_DFL */) {
+            act[0] = (unsigned long long)(uintptr_t)crash_dfl;
+            act[1] = SA_SIGINFO | SA_ONSTACK | 0x04000000 /* SA_RESTORER */;
+            act[2] = (unsigned long long)(uintptr_t)z2k_restorer;
+        } else if (act[0] != 1 /* SIG_IGN */ && act[0] != (unsigned long long)(uintptr_t)crash_wrap &&
+                   act[0] != (unsigned long long)(uintptr_t)crash_dfl) {
+            if (act[1] & SA_SIGINFO) { g_sigh[sg] = (void (*)(int, void *, void *))(uintptr_t)act[0]; g_crash_nosi[sg] = 0; }
+            else { g_crash_plain[sg] = (void (*)(int))(uintptr_t)act[0]; g_crash_nosi[sg] = 1; act[1] |= SA_SIGINFO; }
+            act[0] = (unsigned long long)(uintptr_t)crash_wrap;
+        }
+        r[1] = (unsigned long long)(uintptr_t)act;
+    }
+    long ret;
+    if (!z2trap_guard_r(nr, r, uc, &ret)) ret = z2trap_fwd6(nr, r);
+    r[1] = keep;
+    if (ret == 0 && uo) {
+        if (uo[0] == (unsigned long long)(uintptr_t)crash_dfl) { uo[0] = 0; uo[1] = 0; uo[2] = 0; }
+        else if (uo[0] == (unsigned long long)(uintptr_t)crash_wrap) {
+            if (prev_nosi) { uo[0] = (unsigned long long)(uintptr_t)prev_plain; uo[1] &= ~(unsigned long long)SA_SIGINFO; }
+            else uo[0] = (unsigned long long)(uintptr_t)prev_si;
+        }
+    }
+    r[0] = (unsigned long long)ret;
+    return 1;
+}
+
 #if defined(__x86_64__)
 // ---- x86_64: レジスタの詰め替えと古い形の syscall の読み替え (z2arch.h の「共通の形」) ----------------
 // ucontext の gregs の並び (REG_R8 = 0 … REG_RIP = 16)
@@ -4568,6 +4806,7 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
     unsigned long long *r = ((ucontext_t *)ucv)->uc_mcontext.regs;
     long nr = si->si_syscall;
 #endif
+    if (g_crash_len && si->si_code == 1 /* SYS_SECCOMP */) crash_check(nr, r, (const ucontext_t *)ucv);  // 落ちる途中の記録 (§crash)
     if (g_trace_fd >= 0 && si->si_code == 1 /* SYS_SECCOMP */) {
         unsigned long long a[6];
         memcpy(a, r, sizeof(a));
@@ -4655,6 +4894,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
         return;
     }
     long ret;
+    if (nr == SYS_rt_sigaction && crash_sigaction(nr, r, uc)) return;  // 落ちるシグナルの処理役 (§crash)
     if (nr == SYS_rt_sigaction && g_pid.t && (int)r[0] > 0 && (int)r[0] < 65 && (int)r[0] != SIGSYS && r[3] == 8) {
         // pid の名前空間の中: SA_SIGINFO の受け手は si_pid を直す包みに (z2ns.h の pid_sigwrap)。問い合わせには本来の受け手を返す
         int sg = (int)r[0];
@@ -5526,6 +5766,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
 
     trace_open(envp);  // Z2K_TRACE= (z2k 自身の記録)
+    crash_open(envp);  // Z2K_CRASHLOG= (落ちたときの記録・§crash)
 
     // 対象の argv。最初の起動では argv[ai] がそのまま argv[0]
     char **cargv = argv + ai;

@@ -731,6 +731,10 @@ class ProotLauncher(private val context: Context) {
             // 通常時はファイルを開かず負荷ゼロ。SEGV/BUS/ILL時だけz2rootがPC/LRと該当mapを
             // 追記する。未知のOS×GUIアプリ障害も一度の再現で共有ライブラリまで特定できる。
             "Z2ROOT_CRASHLOG=${File(sharedHomeDir, ".z2term/z2root-crashes.log").absolutePath}",
+            // z2k の同じもの (1.2.34)。ゲストのパス (共有ホームは /root)。SIGSEGV・SIGBUS・SIGILL・SIGFPE・SIGABRT で
+            // 終わるときだけ pc・lr・呼び出し元とその領域を追記する。z2k の中では gdb が使えず、落ちた所を知る手段がほかに無い。
+            // ⚠ コンテナ (Docker など) は環境変数を引き継がないので、中で調べるときはコンテナの起動に同じ変数を渡す。
+            "Z2K_CRASHLOG=/root/.z2term/z2k-crashes.log",
             // AF_UNIX ソケットのパス翻訳の判断を残す先 (z2root が追記・アプリが次の起動で
             // logcat へ出して消す)。翻訳が黙って諦めると ENOENT になるだけで外からは
             // 「なぜか動かない」としか見えないため、判断そのものを残す。

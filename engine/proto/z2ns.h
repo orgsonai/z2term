@@ -1163,6 +1163,8 @@ static void pid_sigwrap_all(void) {
         unsigned long long act[4];
         if (z2_raw_svc(SYS_rt_sigaction, sg, 0, (long)act, 8, 0, 0) != 0) continue;
         if (!(act[1] & 4 /* SA_SIGINFO */) || act[0] <= 1 || act[0] == (unsigned long long)(uintptr_t)pid_sigwrap) continue;
+        // 落ちたときの記録 (§crash) の包みと既定の代わりは包まない (包みは中で pid_sigwrap を呼ぶ)
+        if (act[0] == (unsigned long long)(uintptr_t)crash_wrap || act[0] == (unsigned long long)(uintptr_t)crash_dfl) continue;
         g_sigh[sg] = (void (*)(int, void *, void *))(uintptr_t)act[0];
         act[0] = (unsigned long long)(uintptr_t)pid_sigwrap;
         z2_raw_svc(SYS_rt_sigaction, sg, (long)act, 0, 8, 0, 0);
