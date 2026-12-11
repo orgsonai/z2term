@@ -2,7 +2,6 @@ package com.zerotoship.z2term.ui.terminal.keyboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -440,7 +439,7 @@ internal fun JpFuncKey(
         Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitKeyDown(requireUnconsumed = false)
                     pressed = true
                     var fired = false
                     while (true) {
@@ -524,7 +523,7 @@ internal fun JpBackspaceKeyBody(
                 val flickThreshold = viewConfiguration.touchSlop * 1.4f
                 awaitPointerEventScope {
                     while (true) {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitKeyDown(requireUnconsumed = false)
                         pressed = true
                         val startX = down.position.x
                         val startY = down.position.y
@@ -614,7 +613,7 @@ internal fun RowScope.JpEscKey(
                 val flickThreshold = viewConfiguration.touchSlop * 1.4f
                 awaitPointerEventScope {
                     while (true) {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitKeyDown(requireUnconsumed = false)
                         pressed = true
                         val startX = down.position.x
                         val startY = down.position.y
@@ -682,7 +681,7 @@ private fun RowScope.JpFlickKey(
                 val flickThreshold = viewConfiguration.touchSlop * 1.4f
                 awaitPointerEventScope {
                     while (true) {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitKeyDown(requireUnconsumed = false)
                         pressed = true
                         flickPreview = null
                         val startX = down.position.x

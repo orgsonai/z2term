@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.26 (versionCode 1199)** In GUI tabs, using two fingers (pinching or moving with two fingers) pressed the z2term keyboard keys below the fingers even though they were outside the keyboard. A key now only accepts a finger put down inside it.
+
 **1.2.25 (versionCode 1198)** In GUI tabs, a long press or press-and-drag right after scrolling sometimes did not work. The scrolling that carries on after lifting stayed “gliding” for up to about 1.6 s after it looked stopped, and a finger put down in that time was taken as one that stops the scrolling. Touches are ordinary again as soon as the scrolling looks stopped.
 
 **1.2.24 (versionCode 1197)** Tab pop-ups can now be pushed past the left, right and bottom edges of the screen. They used to be pushed back inside, which got in the way when tucking one aside. A 64 dp strip stays on screen so you can drag it back. They cannot go past the top edge, because that would hide the bar you move them by.

@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-11 / Target version: 1.2.25 (versionCode 1198)
+Last updated: 2026-12-11 / Target version: 1.2.26 (versionCode 1199)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2461,7 +2461,7 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
   - `TerminalKeyboard.kt`: 5-row custom keyboard. 3-state Shift, flick, long-press repeat on all keys. **The key background turns bright green when pressed**, and **during a flick the hint in the crossed-threshold direction is bolded + enlarged 1.6×** (the center character stays unchanged).
   - `JapaneseFlickKeyboard.kt`: built-in Japanese/katakana flick. Same press/flick visual feedback.
   - `KeyboardStyle.kt`: COMPACT (44dp) / SPACIOUS (60dp, 4-direction flick). `naturalHeight`. `.copy()` makes a scaled style for landscape.
-  - `KeyGestures.kt`: shared gesture for tap + long-press repeat (reports press state to the Composable via the `onPressedChange` callback).
+  - `KeyGestures.kt`: shared gesture for tap + long-press repeat (reports press state to the Composable via the `onPressedChange` callback). Every key waits for its press through `awaitKeyDown`, which lets a pointer go when it arrives at a position outside the key (1.2.26, reported by the user). Compose can route a pointer slightly outside a small node to that node, and in GUI tabs two fingers on the GUI (pinch or two-finger move) pressed the keys below them.
   - `components/SpecialKeyBar.kt`: the special key row for OS IME mode.
 - `settings/SettingsSheet.kt` + `SshAccessHelper.kt`: settings page (full screen) + SSH/storage helper.
   - Items are grouped into **10 accordions** (`settings/SettingsGroup.kt`): Display / Keyboard and input / Linux environment / **GUI** / Permissions, lock and notifications / Edge panels and QR / Maintenance / Developer / **How to use (Tips)** / About this app. ⭐ In 1.1.118 (user request) GUI left Linux environment (VNC and RDP work without any Linux installed, so nobody looking for them opens Linux environment). To avoid adding a heading, app lock moved to the permissions side of "Permissions and notifications" and the QR tools entry moved under the edge panel heading (both headings held a single item; the stored open state for the ids `app_lock` / `qr_tools` is simply no longer read). Declaration order is display order. Open/closed state is persisted by `settings/SettingsGroupStore.kt` under one fixed key per group (`settings_group_open_<id>`), so adding or removing groups never breaks existing state (groups with no stored value fall back to `defaultOpen`). A closed group does not compose its content. The header row carries a **card background plus a 1dp border** (the same treatment as the other tappable cards) so it reads as a tap target, and while the group is open the border and background shift towards the accent colour so the open/closed state is legible from the framing alone (0.8.184; before that it was just text and a ▸/▾ marker, which was hard to tell apart from the surrounding items).

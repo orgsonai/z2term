@@ -1,7 +1,9 @@
 package com.zerotoship.z2term.ui.terminal.keyboard
 
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -9,6 +11,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+/**
+ * キーの押し始めを待つ。**キーの枠の外で置かれた指は受け付けない** (1.2.26)。
+ *
+ * ⚠ Compose は小さな部品を押しやすくするため、部品の少し外で置かれた指もその部品へ回すことがある。
+ * GUI タブで GUI (埋め込んだ Android の部品) の上に 2 本指を置くと、その指が近くのキーへ回され、
+ * キーボードの外を触っているのに指の下の方にあるキーが押されていた (利用者の指摘。ピンチでも 2 本指の移動でも)。
+ * 受け取った指の位置がキーの枠の外なら、その指は見送って次を待つ。
+ */
+internal suspend fun AwaitPointerEventScope.awaitKeyDown(
+    requireUnconsumed: Boolean = true,
+    pass: PointerEventPass = PointerEventPass.Main,
+): PointerInputChange {
+    while (true) {
+        val down = awaitFirstDown(requireUnconsumed = requireUnconsumed, pass = pass)
+        val p = down.position
+        if (p.x >= 0f && p.y >= 0f && p.x < size.width && p.y < size.height) return down
+    }
+}
 
 /** 補助バーでは、割り当て済みフリックを優先し、未割り当て方向のドラッグはスクロールへ渡す。 */
 internal suspend fun PointerInputScope.detectAccessoryKeyGestures(
@@ -29,7 +50,7 @@ internal suspend fun PointerInputScope.detectAccessoryKeyGestures(
     try {
         awaitPointerEventScope {
             while (true) {
-                val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Initial)
+                val down = awaitKeyDown(requireUnconsumed = true, pass = PointerEventPass.Initial)
                 val secondTap = pendingTap?.isActive == true && down.uptimeMillis - lastUp <= doubleTimeout
                 pendingTap?.cancel()
                 onPressedChange(true)
@@ -128,7 +149,7 @@ internal suspend fun PointerInputScope.detectTapWithRepeat(
     val flickThreshold = viewConfiguration.touchSlop * 1.4f
     awaitPointerEventScope {
         while (true) {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val down = awaitKeyDown(requireUnconsumed = false)
             onPressedChange(true)
             var repeated = false
             var flicked = false
