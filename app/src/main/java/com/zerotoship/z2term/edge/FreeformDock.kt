@@ -130,8 +130,8 @@ internal object FreeformDock {
 
     /** [AppLaunch.launch] がフリーフォームで開いた直後に呼ぶ (どのスレッドからでもよい)。 */
     fun track(context: Context, target: Intent, options: AppLaunch.FreeformOptions, user: UserHandle?) {
+        // z2term 自身をフリーフォームで開いたときも同じに扱う (1.2.23。1.2.17〜1.2.22 は除いていた)。
         val pkg = target.component?.packageName ?: target.`package` ?: return
-        if (pkg == context.packageName) return
         if (!enabled(context)) return
         val profile = user?.let { runCatching { AppProfiles.serial(context, it) }.getOrNull() }
         val copy = Intent(target)

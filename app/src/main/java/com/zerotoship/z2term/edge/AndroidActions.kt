@@ -85,7 +85,8 @@ class AndroidActions : AccessibilityService() {
 
     /**
      * 画面に出ているアプリの窓 (既定の画面のみ): パッケージ → [AppWindow] (1.2.17、[FreeformDock])。
-     * 同じアプリの窓が複数あれば、1 つでも画面いっぱいなら full。z2term 自身の窓は含めない。メインスレッド。
+     * 同じアプリの窓が複数あれば、1 つでも画面いっぱいなら full。z2term 自身の窓も含める (1.2.23。
+     * エッジパネルなどの重ね窓は TYPE_APPLICATION ではないので入らない)。メインスレッド。
      */
     @Suppress("DEPRECATION")
     internal fun appWindows(): Map<String, AppWindow> {
@@ -100,7 +101,6 @@ class AndroidActions : AccessibilityService() {
         val result = linkedMapOf<String, AppWindow>()
         for ((id, bounds) in found) {
             val pkg = packageOf(id) ?: continue
-            if (pkg == packageName) continue
             // 端末によってはシステムバーの分だけ窓が短い。幅いっぱいで高さが 85% 以上なら画面いっぱいと見る。
             val full = bounds.width() >= screen.width - 1 && bounds.height() >= screen.height * 85 / 100
             val before = result[pkg]

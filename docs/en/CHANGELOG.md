@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.23 (versionCode 1196)** z2term itself, opened in a freeform window from the edge panel and put away with −, now floats as an icon too. It used to be left out.
+
 **1.2.22 (versionCode 1195)** An app opened in a freeform window now floats as an icon only when it is put away with the caption's − button. Until now it also floated whenever its window went away in a way that could not be told from −: going home, swiping it from recent apps, or the app closing or crashing on its own. With some devices' button names − cannot be recognised, and then nothing floats.
 
 **1.2.21 (versionCode 1194)** A freeform window closed with its × button no longer floats as an icon. z2term tells × from − by the notice that a caption button was pressed. Button names differ between devices; when they cannot be told apart, the icon still appears as before. To match the names, the buttons pressed around a watched window's caption are written to `~/.z2term/freeform-dock.log`.
