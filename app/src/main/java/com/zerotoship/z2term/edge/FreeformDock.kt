@@ -44,6 +44,11 @@ import kotlin.math.abs
  * アプリによって「画面いっぱいの窓を縮めて見せる」形になり、ユーザー補助からは画面いっぱいの大きさに見える。
  * 1.2.17 はそれを「フリーフォームではない」と数えて開いた直後に見張りをやめ、特定のアプリしか浮かばなかった。
  *
+ * ごみ箱に入れて閉じた窓は浮かべない (1.2.20、利用者の指摘)。端末のごみ箱は窓を動かし始めると画面の下の真ん中に出る
+ * (このアイコンの ✕ と同じ場所)。消える直前に見た窓の上端 (指でつかむ帯) がそこにあれば、閉じたと見て見張りをやめる。
+ * ⚠ 推測。窓の位置は見直しのたび (最短 [CHECK_MS] ごと) にしか読まないので、ごみ箱の当たりは広めに取る。
+ * 窓の大きさが縮めて見せる形 (画面いっぱいに見える) のアプリは位置が読めないので、この判定は効かない。
+ *
  * 窓の一覧はユーザー補助 ([AndroidActions]) から読み、アイコンもその重ね窓に出す
  * (「他のアプリの上に表示」の許可は要らない)。ユーザー補助が無ければ何も出さない。
  * 設定 › エッジパネル の「フリーフォームでしまったアプリを浮かべる」で切れる (既定 ON)。
@@ -73,6 +78,8 @@ internal object FreeformDock {
         var since = SystemClock.elapsedRealtime()
         /** 窓が見えなくなった時刻 (見えていれば 0)。 */
         var goneAt = 0L
+        /** 最後に見た小さい窓の四角 (ごみ箱の上で消えたかを見るため)。 */
+        var last: android.graphics.Rect? = null
         var icon: View? = null
         var params: WindowManager.LayoutParams? = null
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
@@ -135,15 +142,19 @@ internal object FreeformDock {
         val now = SystemClock.elapsedRealtime()
         var again = 0L
         for (entry in entries.values.toList()) {
-            val full = shown[entry.pkg]
+            val window = shown[entry.pkg]
+            val full = window?.full
             when {
                 // 小さい窓で見ていたアプリが画面いっぱいになった = 最大化した。見張りをやめる。
                 full == true && entry.small -> { removeIcon(entry); entries.remove(entry.key) }
                 full != null -> {
                     entry.seen = true; entry.since = now; entry.goneAt = 0L
                     if (full == false) entry.small = true
+                    entry.last = window?.bounds
                     removeIcon(entry)
                 }
+                // ごみ箱の上で消えた = 閉じた。浮かべずに見張りをやめる。
+                entry.seen && entry.icon == null && entry.last?.let { inBin(service, it) } == true -> entries.remove(entry.key)
                 entry.seen -> if (entry.icon == null) {
                     if (entry.goneAt == 0L) entry.goneAt = now
                     // 一度だけ見えなかったのでは決めない。少し後にもう 1 回見て、まだ無ければ浮かべる。
@@ -156,6 +167,17 @@ internal object FreeformDock {
             }
         }
         if (again > 0L) schedule(again)
+    }
+
+    /**
+     * 窓 [bounds] の上端がごみ箱の辺り (画面の下 35% で、窓の左右の真ん中が画面の真ん中の半分の幅の中) にあるか。
+     * 端末のごみ箱は画面の下の真ん中に出る。指でつかむのは窓の上端なので、上端の位置で見る。
+     */
+    private fun inBin(context: Context, bounds: android.graphics.Rect): Boolean {
+        val screen = ActionRuntime.screen(context)
+        val middle = bounds.centerX()
+        return bounds.top >= screen.height * 65 / 100 &&
+            middle >= screen.width / 4 && middle <= screen.width * 3 / 4
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -238,7 +260,7 @@ internal object FreeformDock {
     private fun restore(entry: Entry) {
         val service = AndroidActions.overlayHost() ?: return
         removeIcon(entry)
-        entry.seen = false; entry.goneAt = 0L; entry.since = SystemClock.elapsedRealtime()
+        entry.seen = false; entry.goneAt = 0L; entry.last = null; entry.since = SystemClock.elapsedRealtime()
         runCatching { AppLaunch.launch(service, Intent(entry.target), "freeform", entry.options, entry.user, track = false) }
             .onFailure {
                 entries.remove(entry.key)

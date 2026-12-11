@@ -84,11 +84,11 @@ class AndroidActions : AccessibilityService() {
     }
 
     /**
-     * 画面に出ているアプリの窓 (既定の画面のみ): パッケージ → 画面いっぱいか (1.2.17、[FreeformDock])。
-     * 同じアプリの窓が複数あれば、1 つでも画面いっぱいなら true。z2term 自身の窓は含めない。メインスレッド。
+     * 画面に出ているアプリの窓 (既定の画面のみ): パッケージ → [AppWindow] (1.2.17、[FreeformDock])。
+     * 同じアプリの窓が複数あれば、1 つでも画面いっぱいなら full。z2term 自身の窓は含めない。メインスレッド。
      */
     @Suppress("DEPRECATION")
-    internal fun appWindows(): Map<String, Boolean> {
+    internal fun appWindows(): Map<String, AppWindow> {
         val screen = com.zerotoship.z2term.automation.ActionRuntime.screen(this)
         val current = windows
         val found = try {
@@ -97,16 +97,20 @@ class AndroidActions : AccessibilityService() {
                     (Build.VERSION.SDK_INT < 30 || it.displayId == android.view.Display.DEFAULT_DISPLAY)
             }.map { it.id to Rect().also { r -> it.getBoundsInScreen(r) } }
         } finally { current.forEach { it.recycle() } }
-        val result = linkedMapOf<String, Boolean>()
+        val result = linkedMapOf<String, AppWindow>()
         for ((id, bounds) in found) {
             val pkg = packageOf(id) ?: continue
             if (pkg == packageName) continue
             // 端末によってはシステムバーの分だけ窓が短い。幅いっぱいで高さが 85% 以上なら画面いっぱいと見る。
             val full = bounds.width() >= screen.width - 1 && bounds.height() >= screen.height * 85 / 100
-            result[pkg] = result[pkg] == true || full
+            val before = result[pkg]
+            result[pkg] = AppWindow(before?.full == true || full, if (full) before?.bounds else bounds)
         }
         return result
     }
+
+    /** [appWindows] の 1 件。[bounds] は画面いっぱいではない窓の四角 (無ければ null)。 */
+    internal data class AppWindow(val full: Boolean, val bounds: Rect?)
 
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
