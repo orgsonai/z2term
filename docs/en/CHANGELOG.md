@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.30 (versionCode 1203)** 1.2.29 kept the device's passwords when restoring a backup without passwords, but kept them even when the backup had a different host or user for that connection, which could send them to another server. They are now kept only where the host, port, user and so on all match (likewise for services and jump hosts). Anything that differs comes back empty; enter it again.
+
 **1.2.29 (versionCode 1202)** Restoring a backup taken without passwords emptied the SSH passwords, keys and key passphrases, the VNC and service passwords and the jump-host secrets already on the device. These are now kept, and only the rest of each connection is restored. A backup taken with passwords still replaces them with its contents, as before.
 
 **1.2.28 (versionCode 1201)** In the GUI touch settings, “Pinch in / out with two fingers” with no holding can now have its own action: zoom (the local view only) / Ctrl+wheel / scroll / nothing. The default is nothing, which keeps it part of “move two fingers” (zoom and pan) as before.

@@ -627,22 +627,39 @@ class SshProfileStore(private val context: Context) {
         }
     }
 
-    /** [incoming] に [local] の秘密を移す。サービスは id、踏み台は 宛先・ポート・ユーザーで対応させる。 */
-    private fun withSecretsOf(incoming: SshProfile, local: SshProfile): SshProfile = incoming.copy(
-        password = local.password,
-        privateKey = local.privateKey,
-        keyPassphrase = local.keyPassphrase,
-        vncPassword = local.vncPassword,
-        services = incoming.services.map { s ->
-            val old = local.services.firstOrNull { it.id == s.id } ?: return@map s
-            s.copy(password = old.password)
-        },
-        jumpHosts = incoming.jumpHosts.map { h ->
-            val old = local.jumpHosts.firstOrNull { it.host == h.host && it.port == h.port && it.user == h.user }
-                ?: return@map h
-            h.copy(password = old.password, privateKey = old.privateKey, keyPassphrase = old.keyPassphrase)
-        },
-    )
+    /**
+     * [incoming] に [local] の秘密を移す。⚠ id が同じでも宛先が違えば移さない — 古いバックアップで
+     * 宛先やユーザーが変わっていると、端末の秘密を別の相手へ送ることになる。接続先は 種類・宛先・ポート・
+     * ユーザー・LAN の宛先、サービスはそれに加えてサービス自身の 種類・転送の有無・宛先・ポート・ユーザー・
+     * ドメイン・https、踏み台は 宛先・ポート・ユーザー がすべて同じときだけ移す。
+     */
+    private fun withSecretsOf(incoming: SshProfile, local: SshProfile): SshProfile {
+        val sameEndpoint = incoming.protocol == local.protocol && incoming.host == local.host &&
+            incoming.port == local.port && incoming.user == local.user &&
+            incoming.lanHost == local.lanHost && incoming.lanPort == local.lanPort
+        val base = if (!sameEndpoint) incoming else incoming.copy(
+            password = local.password,
+            privateKey = local.privateKey,
+            keyPassphrase = local.keyPassphrase,
+            vncPassword = if (incoming.vncPort == local.vncPort) local.vncPassword else incoming.vncPassword,
+        )
+        return base.copy(
+            services = incoming.services.map { s ->
+                if (!sameEndpoint) return@map s
+                val old = local.services.firstOrNull {
+                    it.id == s.id && it.protocol == s.protocol && it.useSshTunnel == s.useSshTunnel &&
+                        it.host == s.host && it.remotePort == s.remotePort && it.user == s.user &&
+                        it.domain == s.domain && it.webDavHttps == s.webDavHttps
+                } ?: return@map s
+                s.copy(password = old.password)
+            },
+            jumpHosts = incoming.jumpHosts.map { h ->
+                val old = local.jumpHosts.firstOrNull { it.host == h.host && it.port == h.port && it.user == h.user }
+                    ?: return@map h
+                h.copy(password = old.password, privateKey = old.privateKey, keyPassphrase = old.keyPassphrase)
+            },
+        )
+    }
 
     private fun readList(raw: String?): List<SshProfile> {
         if (raw == null) return emptyList()
