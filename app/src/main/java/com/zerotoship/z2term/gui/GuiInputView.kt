@@ -604,6 +604,8 @@ class GuiInputView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
+        // 調査用 (1.2.27): 2 本目の指の座標と、GUI に指がある数を残す。動作は変えない。
+        TouchProbe.onGuiTouch(this, event)
         // 慣性スクロール (1.2.14): 滑っている間に触れたら止める。その指はそのままポインターを動かせるが、
         // 動かさずに離してもクリックにはしない (止めるための指。1.2.15・利用者の要望。1.2.14 は離すまで
         // 何も受け付けず、滑っている間にポインターを動かせなかった)。
