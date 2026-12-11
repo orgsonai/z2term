@@ -348,6 +348,13 @@ class AppSettings(private val context: Context) {
         val sgrMouseInputEnabled: Boolean = DEFAULT_SGR_MOUSE_INPUT,
         /** 端末の長い行を折り返さずに表示するのを標準にする。タブごとの一時的な切り替えはここに保存しない。 */
         val noWrap: Boolean = DEFAULT_NO_WRAP,
+        /** 折り返しなしのときにプログラムへ伝える桁数 (1.2.16)。これより長い行はこの桁で折り返す。 */
+        val noWrapCols: Int = DEFAULT_NO_WRAP_COLS,
+        /**
+         * コピーのとき、プログラムが画面の幅に合わせて入れた改行を外して 1 行にする (1.2.16・既定 OFF)。
+         * 端末が自分で折り返した行は、この設定に関係なく前から 1 行でコピーしている。
+         */
+        val copyJoinFitted: Boolean = DEFAULT_COPY_JOIN_FITTED,
         /**
          * 常駐サーバー定義 (JSON 配列)。[com.zerotoship.z2term.settings.ServerEntry.decode] で
          * `List<ServerEntry>` に復元する。空文字 = 未設定。
@@ -790,6 +797,8 @@ class AppSettings(private val context: Context) {
             kittyExternalFileEnabled = p[KEY_KITTY_EXTERNAL_FILE] ?: DEFAULT_KITTY_EXTERNAL_FILE,
             sgrMouseInputEnabled = p[KEY_SGR_MOUSE_INPUT] ?: DEFAULT_SGR_MOUSE_INPUT,
             noWrap = p[KEY_NO_WRAP] ?: DEFAULT_NO_WRAP,
+            noWrapCols = (p[KEY_NO_WRAP_COLS] ?: DEFAULT_NO_WRAP_COLS).coerceIn(MIN_NO_WRAP_COLS, MAX_NO_WRAP_COLS),
+            copyJoinFitted = p[KEY_COPY_JOIN_FITTED] ?: DEFAULT_COPY_JOIN_FITTED,
             serverEntries = p[KEY_SERVER_ENTRIES] ?: "",
             serversAutostartOnBoot = p[KEY_SERVERS_AUTOSTART] ?: DEFAULT_SERVERS_AUTOSTART,
             serversLowPower = p[KEY_SERVERS_LOW_POWER] ?: DEFAULT_SERVERS_LOW_POWER,
@@ -1023,6 +1032,14 @@ class AppSettings(private val context: Context) {
 
     suspend fun setNoWrap(value: Boolean) {
         context.dataStore.edit { it[KEY_NO_WRAP] = value }
+    }
+
+    suspend fun setNoWrapCols(value: Int) {
+        context.dataStore.edit { it[KEY_NO_WRAP_COLS] = value.coerceIn(MIN_NO_WRAP_COLS, MAX_NO_WRAP_COLS) }
+    }
+
+    suspend fun setCopyJoinFitted(value: Boolean) {
+        context.dataStore.edit { it[KEY_COPY_JOIN_FITTED] = value }
     }
 
     suspend fun setSgrMouseInputEnabled(value: Boolean) {
@@ -1490,6 +1507,8 @@ class AppSettings(private val context: Context) {
         private val KEY_KITTY_EXTERNAL_FILE = booleanPreferencesKey("kitty_external_file_enabled")
         private val KEY_SGR_MOUSE_INPUT = booleanPreferencesKey("sgr_mouse_input_enabled")
         private val KEY_NO_WRAP = booleanPreferencesKey("terminal_no_wrap")
+        private val KEY_NO_WRAP_COLS = intPreferencesKey("terminal_no_wrap_cols")
+        private val KEY_COPY_JOIN_FITTED = booleanPreferencesKey("copy_join_fitted")
         private val KEY_SERVER_ENTRIES = stringPreferencesKey("server_entries")
         private val KEY_SERVERS_AUTOSTART = booleanPreferencesKey("servers_autostart_on_boot")
         private val KEY_SERVERS_LOW_POWER = booleanPreferencesKey("servers_low_power")
@@ -1626,6 +1645,16 @@ class AppSettings(private val context: Context) {
          */
         const val DEFAULT_SGR_MOUSE_INPUT = false
         const val DEFAULT_NO_WRAP = false
+        /**
+         * 折り返しなしの桁数 (1.2.16)。既定は以前の固定値と同じ 200。
+         * ⚠ 上限を大きくしすぎない — 履歴の行もこの桁まで広げて持つので、桁 × 履歴の行数だけ
+         * メモリを使う (500 桁 × 5000 行で 250 万セル)。
+         */
+        const val DEFAULT_NO_WRAP_COLS = 200
+        const val MIN_NO_WRAP_COLS = 100
+        const val MAX_NO_WRAP_COLS = 500
+        const val NO_WRAP_COLS_STEP = 50
+        const val DEFAULT_COPY_JOIN_FITTED = false
 
         /** 外部 SD 認識は既定 OFF (オプトイン)。OFF の間は検出処理も走らない。 */
         const val DEFAULT_EXTERNAL_STORAGE = false

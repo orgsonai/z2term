@@ -53,4 +53,50 @@ class WrapCopyTest {
         val text = buf.getRangeText(0, 0, 1, 4)
         assertEquals("line1\nline2", text)
     }
+
+    // ── 画面の幅で入った改行を外す (設定 copyJoinFitted・1.2.16) ──
+    // プログラムが自分で幅に合わせて改行した出力を \r\n で再現する。
+
+    private fun copy(cols: Int, out: String, join: Boolean): String {
+        val e = emu(cols)
+        e.processBytes(out.toByteArray(Charsets.UTF_8))
+        val lines = out.count { it == '\n' }
+        return e.buffer.getRangeText(0, 0, lines, cols - 1, joinFitted = join)
+    }
+
+    @Test
+    fun wordThatWouldNotFitIsJoinedWithSpace() {
+        // 右の空きは 1 桁、次の語 "jumps" は入らない → 幅で入った改行
+        assertEquals("the quick brown fox jumps", copy(20, "the quick brown fox\r\njumps", join = true))
+    }
+
+    @Test
+    fun settingOffKeepsTheBreak() {
+        assertEquals("the quick brown fox\njumps", copy(20, "the quick brown fox\r\njumps", join = false))
+    }
+
+    @Test
+    fun shortLineKeepsRealBreak() {
+        assertEquals("short\nline", copy(20, "short\r\nline", join = true))
+    }
+
+    @Test
+    fun fullWidthTextIsJoinedWithoutSpace() {
+        assertEquals("あいうえおかき", copy(10, "あいうえお\r\nかき", join = true))
+    }
+
+    @Test
+    fun continuationIndentIsDropped() {
+        assertEquals("  aaaa bbbb cccc dd eeeeee", copy(20, "  aaaa bbbb cccc dd\r\n  eeeeee", join = true))
+    }
+
+    @Test
+    fun nextBulletIsNotJoined() {
+        assertEquals("- aaaa bbbb cccc dd\n- eeee", copy(20, "- aaaa bbbb cccc dd\r\n- eeee", join = true))
+    }
+
+    @Test
+    fun frameLinesAreNotJoined() {
+        assertEquals("aaaa bbbb cccc ddd│\neeeeee", copy(20, "aaaa bbbb cccc ddd│\r\neeeeee", join = true))
+    }
 }

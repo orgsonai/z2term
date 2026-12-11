@@ -5,20 +5,27 @@ import org.junit.Test
 
 class NoWrapViewTest {
 
+    private val limit = 200
+
     @Test
     fun wrapIsTheDefaultWidth() {
-        assertEquals(50, ptyColumns(50, noWrap = false, altScreen = false))
+        assertEquals(50, ptyColumns(50, noWrap = false, altScreen = false, noWrapCols = limit))
     }
 
     @Test
     fun noWrapWidensTheShellButNotFullScreenPrograms() {
-        assertEquals(NO_WRAP_COLS, ptyColumns(50, noWrap = true, altScreen = false))
-        assertEquals(50, ptyColumns(50, noWrap = true, altScreen = true))
+        assertEquals(limit, ptyColumns(50, noWrap = true, altScreen = false, noWrapCols = limit))
+        assertEquals(50, ptyColumns(50, noWrap = true, altScreen = true, noWrapCols = limit))
+    }
+
+    @Test
+    fun noWrapUsesTheChosenWidth() {
+        assertEquals(500, ptyColumns(50, noWrap = true, altScreen = false, noWrapCols = 500))
     }
 
     @Test
     fun screensWiderThanTheLimitKeepTheirWidth() {
-        assertEquals(NO_WRAP_COLS + 40, ptyColumns(NO_WRAP_COLS + 40, noWrap = true, altScreen = false))
+        assertEquals(limit + 40, ptyColumns(limit + 40, noWrap = true, altScreen = false, noWrapCols = limit))
     }
 
     @Test

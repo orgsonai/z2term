@@ -320,7 +320,8 @@ class TerminalSession(
     fun copySelectionToClipboard() {
         val sel = _selection.value ?: return
         val text = emulator.buffer.getRangeText(
-            sel.startAbsRow, sel.startCol, sel.endAbsRow, sel.endCol
+            sel.startAbsRow, sel.startCol, sel.endAbsRow, sel.endCol,
+            joinFitted = baseSettings.value.copyJoinFitted
         )
         if (text.isEmpty()) {
             _toastEvents.tryEmit(appContext.getString(R.string.toast_selection_empty))
@@ -580,6 +581,8 @@ class TerminalSession(
         setBaseFontSize(sp)
     }
     fun setScrollbackLines(lines: Int) { scope.launch { settings.setScrollbackLines(lines) } }
+    fun setNoWrapCols(cols: Int) { scope.launch { settings.setNoWrapCols(cols) } }
+    fun setCopyJoinFitted(v: Boolean) { scope.launch { settings.setCopyJoinFitted(v) } }
     fun setDistro(id: String) { scope.launch { settings.setDistro(id) } }
     fun setFontId(id: String) { scope.launch { settings.setFontId(id) } }
     fun setAmbiguousAsWide(v: Boolean) { scope.launch { settings.setAmbiguousAsWide(v) } }

@@ -900,6 +900,11 @@
     <string name="no_wrap_off">Wrap lines</string>
     <string name="settings_no_wrap_default">Do not wrap long lines</string>
     <string name="settings_no_wrap_default_desc">Used by every terminal tab. Swipe sideways to move. The tab long-press menu switches one tab until it is closed.</string>
+    <string name="settings_no_wrap_cols">Line width without wrapping</string>
+    <string name="settings_no_wrap_cols_value">%1$d columns</string>
+    <string name="settings_no_wrap_cols_desc">When wrapping is off, programs are told the screen is this wide, and longer lines wrap at this width. Full-width lines and input boxes that programs draw also grow to this width. Larger values use more memory, because the history is kept at this width too.</string>
+    <string name="settings_copy_join_fitted">Copy text broken to fit the screen as one line</string>
+    <string name="settings_copy_join_fitted_desc">Some programs, such as AI chat tools, break their text to fit the screen width themselves. When on, copying removes the line breaks that look like they were added that way and keeps the others. Japanese and other full-width text is joined directly; words get the space back. It is a guess from what the screen shows, so a real line break can occasionally be joined. Lines the terminal wraps itself are always copied as one line.</string>
     <string name="tb_pointer_mode">Cursor: relative / absolute</string>
     <string name="tb_clipboard_file">Send files to remote desktop</string>
     <string name="clipboard_file_unavailable">This file cannot be read. Choose another file.</string>

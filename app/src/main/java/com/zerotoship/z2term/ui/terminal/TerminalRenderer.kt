@@ -140,7 +140,7 @@ fun TerminalRenderer(
         val cols = ((canvasWPx - 2 * hPadPx) / cellW).toInt().coerceAtLeast(1)
         val rows = (canvasHPx / lineHeight).toInt().coerceAtLeast(1)
         val noWrapActive = noWrap && !altScreen
-        val ptyCols = ptyColumns(cols, noWrap, altScreen)
+        val ptyCols = ptyColumns(cols, noWrap, altScreen, settings.noWrapCols)
         val contentCols = if (noWrapActive) maxOf(cols, bufferCols) else cols
         val maxScrollXPx = if (noWrapActive) maxScrollX(contentCols, cellW, canvasWPx, hPadPx) else 0f
         val composing = composingText.isNotEmpty()

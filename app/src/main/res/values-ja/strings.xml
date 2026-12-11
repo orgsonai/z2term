@@ -884,6 +884,11 @@
     <string name="no_wrap_off">折り返しあり</string>
     <string name="settings_no_wrap_default">長い行を折り返さない</string>
     <string name="settings_no_wrap_default_desc">すべての端末タブの標準になります。横スワイプで左右に動かせます。タブの長押しメニューでは、そのタブだけを一時的に切り替えられます。</string>
+    <string name="settings_no_wrap_cols">折り返さないときの 1 行の桁数</string>
+    <string name="settings_no_wrap_cols_value">%1$d 桁</string>
+    <string name="settings_no_wrap_cols_desc">折り返しなしのとき、プログラムには画面がこの桁数あると伝えます。これより長い行はこの桁で折り返します。プログラムが画面いっぱいに描く横線や入力枠も、この長さまで伸びます。履歴もこの幅で持つので、大きくするほどメモリを使います。</string>
+    <string name="settings_copy_join_fitted">画面の幅で入った改行を外してコピー</string>
+    <string name="settings_copy_join_fitted_desc">AI と対話するツールなど、画面の幅に合わせて自分で改行を入れるプログラムがあります。オンにすると、コピーのときにそうして入ったと見える改行だけを外し、ほかの改行は残します。日本語などの全角の文字はそのままつなぎ、英単語の間には空白を戻します。画面の見た目から推しているので、本物の改行をつないでしまうことがあります。端末が自分で折り返した行は、この設定に関係なく 1 行でコピーします。</string>
     <string name="tb_pointer_mode">カーソル 相対 / 絶対</string>
     <string name="tb_clipboard_file">端末のファイルを相手へ送る</string>
     <string name="clipboard_file_unavailable">このファイルを読み込めません。別のファイルを選んでください。</string>

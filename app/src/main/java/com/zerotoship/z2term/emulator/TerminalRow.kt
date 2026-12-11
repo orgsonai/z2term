@@ -56,8 +56,15 @@ class TerminalRow(initialColumns: Int) {
         dirty = true
     }
 
+    /** 先頭の空白を飛ばした最初の内容の列。空行なら [columns]。 */
+    fun firstContentColumn(): Int {
+        var c = 0
+        while (c < cells.size && cells[c].char == ' ' && !cells[c].wideCont) c++
+        return c
+    }
+
     /** 末尾の空白を除いた実内容の列数 (wide-cont セルは内容として扱う) */
-    private fun contentWidth(): Int {
+    fun contentWidth(): Int {
         var end = cells.size - 1
         while (end >= 0 && cells[end].char == ' ' && !cells[end].wideCont) end--
         return end + 1

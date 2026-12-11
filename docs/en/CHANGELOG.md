@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.16 (versionCode 1189)** Text from programs that insert their own line breaks to fit the screen width, such as AI chat tools, can now be copied as one line. Turn on “Copy text broken to fit the screen as one line” in Settings (off by default) to drop only the breaks that look like they were added that way and keep the others. Japanese text is joined directly and words get their space back. It is a guess from what the screen shows, so a real line break can occasionally be joined. The line width with wrapping off can now be chosen from 100 to 500 columns under “Line width without wrapping” (200 by default, as before).
+
 **1.2.15 (versionCode 1188)** While GUI scrolling glided on after lifting the finger, touching the screen did not let you move the pointer. Now the touch stops the scrolling and the same finger moves the pointer. Lifting without moving still does not click.
 
 **1.2.14 (versionCode 1187)** Scrolling with fingers in a GUI tab scrolled whatever was under the finger instead of under the pointer. When fingers move the pointer like a touchpad (relative), scrolling now goes to the pointer position; before, the pointer also jumped to the finger. Flick and release, and the scrolling now carries on at that speed, slowing down until it stops (Settings › GUI touch › “GUI keep scrolling after lifting the finger”, on by default). Touch the screen to stop it; that touch is not a click. Scrolling with several fingers no longer jumps a little each time one finger is lifted.

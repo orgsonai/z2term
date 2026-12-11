@@ -278,15 +278,23 @@ class TerminalBuffer(
         return sb.toString()
     }
 
-    /** 指定範囲 (行・列、両端含む) のテキストを取得 (wide-cont セルはスキップ) */
+    /**
+     * 指定範囲 (行・列、両端含む) のテキストを取得 (wide-cont セルはスキップ)。
+     * [joinFitted] が true なら、プログラムが画面の幅に合わせて入れたと見える改行も外す
+     * (設定「画面の幅で入った改行を外してコピー」・1.2.16。判定は [fittedJoin])。
+     */
     @Synchronized
-    fun getRangeText(startRow: Int, startCol: Int, endRow: Int, endCol: Int): String {
+    fun getRangeText(startRow: Int, startCol: Int, endRow: Int, endCol: Int, joinFitted: Boolean = false): String {
         if (startRow > endRow || startRow !in 0 until totalRows) return ""
         val sb = StringBuilder()
         val lastRow = endRow.coerceAtMost(totalRows - 1)
+        var skipIndent = false
         for (r in startRow..lastRow) {
             val row = getRow(r)
-            val from = if (r == startRow) startCol else 0
+            var from = if (r == startRow) startCol else 0
+            // 前の行とつないだときは、続きの行の字下げ (プログラムが揃えのために入れた空白) を入れない。
+            if (skipIndent) from = maxOf(from, row.firstContentColumn())
+            skipIndent = false
             val to = if (r == endRow) endCol + 1 else row.columns
             val lineStart = sb.length
             for (c in from.coerceAtLeast(0) until to.coerceAtMost(row.columns)) {
@@ -305,10 +313,75 @@ class TerminalBuffer(
             // 削ってから改行を付ける (これをしないとコピー結果が空白だらけで改行が埋もれる)。
             if (!row.wrapped) {
                 while (sb.length > lineStart && sb[sb.length - 1] == ' ') sb.deleteCharAt(sb.length - 1)
-                if (r < lastRow) sb.append('\n')
+                if (r < lastRow) {
+                    val sep = if (joinFitted) fittedJoin(row, getRow(r + 1)) else null
+                    if (sep != null) {
+                        sb.append(sep)
+                        skipIndent = true
+                    } else {
+                        sb.append('\n')
+                    }
+                }
             }
         }
         return sb.toString()
+    }
+
+    /**
+     * [row] の行末の改行が「プログラムが画面の幅に合わせて入れたもの」に見えれば、つなぐ文字
+     * (日本語などの全角どうしは "" 、それ以外は単語の間の " ") を返す。本物の改行に見えれば null。
+     *
+     * 端末に届く改行はどちらも同じなので、見た目から推す (1.2.16)。文章を自分で組む
+     * プログラムは「次の語が行に入らないときだけ」改行する。そこで、[next] の最初の語
+     * (全角なら 1 文字) が [row] の右の空きに入ったはずなら本物の改行とみなす。
+     * プログラムが右端に少し余白を取ることがあるので [FIT_SLACK] 桁ぶん甘く見る。
+     * ⚠ 推測なので外れることはある。設定で選んだ人だけに効かせ、既定は OFF。
+     * 空行・罫線 (表や枠)・箇条書きや見出しで始まる行とはつながない。
+     */
+    private fun fittedJoin(row: TerminalRow, next: TerminalRow): String? {
+        val end = row.contentWidth()
+        if (end == 0) return null
+        val start = next.firstContentColumn()
+        if (start >= next.columns) return null
+        val lastWide = row.getCell(end - 1).wideCont
+        val lastChar = row.getCell(if (lastWide && end >= 2) end - 2 else end - 1).char
+        val firstWide = start + 1 < next.columns && next.getCell(start + 1).wideCont
+        val firstChar = next.getCell(start).char
+        if (isFrameChar(lastChar) || isFrameChar(firstChar)) return null
+        if (startsListOrHeading(next, start)) return null
+        val needed = if (firstWide) 2 else 1 + wordCells(next, start)
+        val remaining = row.columns - end
+        if (remaining >= needed + FIT_SLACK) return null
+        return if (lastWide || firstWide) "" else " "
+    }
+
+    /** [start] から始まる半角の語の桁数 (空白か全角の文字の手前まで)。 */
+    private fun wordCells(row: TerminalRow, start: Int): Int {
+        var c = start
+        while (c < row.columns) {
+            val cell = row.getCell(c)
+            if (cell.char == ' ' && !cell.wideCont) break
+            if (c > start && c + 1 < row.columns && row.getCell(c + 1).wideCont) break
+            c++
+        }
+        return c - start
+    }
+
+    /** 罫線・ブロックの字 (表や入力枠の縁)。ここで切れている行はつながない。 */
+    private fun isFrameChar(ch: Char): Boolean = ch in '\u2500'..'\u259F'
+
+    /** 箇条書き (`-` `*` `•` `・` `+` `1.` `1)`)・引用 `>`・見出し `#`・表 `|` で始まる行か。 */
+    private fun startsListOrHeading(row: TerminalRow, start: Int): Boolean {
+        fun at(c: Int): Char = if (c < row.columns) row.getCell(c).char else ' '
+        val ch = at(start)
+        if (ch == '#' || ch == '|' || ch == '>' || ch == '•' || ch == '・') return true
+        if ((ch == '-' || ch == '*' || ch == '+') && at(start + 1) == ' ') return true
+        if (ch in '0'..'9') {
+            var c = start
+            while (at(c) in '0'..'9') c++
+            if ((at(c) == '.' || at(c) == ')') && at(c + 1) == ' ') return true
+        }
+        return false
     }
 
     /**
@@ -604,5 +677,7 @@ class TerminalBuffer(
         const val MERGE_SEARCH_START_LINES = 30
         /** 残した側を、出し直しの行数よりどれだけ余分にさかのぼって探すか。 */
         const val MERGE_SEARCH_SLACK_LINES = 2000
+        /** 画面の幅で入った改行の判定で、プログラムが右端に取る余白として見込む桁数 ([fittedJoin])。 */
+        const val FIT_SLACK = 2
     }
 }

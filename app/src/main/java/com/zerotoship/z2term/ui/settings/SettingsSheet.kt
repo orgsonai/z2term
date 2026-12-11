@@ -503,6 +503,27 @@ fun SettingsSheet(
                     onChange = { session.setNoWrapDefault(it) }
                 )
 
+                // 折り返しなしの桁数 (1.2.16)。タブの長押しメニューでもオンにできるので、
+                // 標準がオフでも常に出す。
+                SliderField(
+                    title = stringResource(R.string.settings_no_wrap_cols),
+                    value = settings.noWrapCols.toFloat(),
+                    range = AppSettings.MIN_NO_WRAP_COLS.toFloat()..AppSettings.MAX_NO_WRAP_COLS.toFloat(),
+                    // 100..500 を 50 刻み = 9 値 = 7 steps
+                    steps = (AppSettings.MAX_NO_WRAP_COLS - AppSettings.MIN_NO_WRAP_COLS) / AppSettings.NO_WRAP_COLS_STEP - 1,
+                    valueLabel = { context.getString(R.string.settings_no_wrap_cols_value, it.toInt()) },
+                    onChange = { session.setNoWrapCols(it.toInt()) }
+                )
+                Text(stringResource(R.string.settings_no_wrap_cols_desc),
+                    color = ZtsTextTertiary, fontSize = 11.sp, lineHeight = 16.sp)
+
+                ToggleField(
+                    title = stringResource(R.string.settings_copy_join_fitted),
+                    description = stringResource(R.string.settings_copy_join_fitted_desc),
+                    checked = settings.copyJoinFitted,
+                    onChange = { session.setCopyJoinFitted(it) }
+                )
+
                 SliderField(
                     title = stringResource(R.string.settings_section_scrollback),
                     value = settings.scrollbackLines.toFloat(),
