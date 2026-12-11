@@ -204,6 +204,19 @@ object TabPopups {
         else context.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
     }
 
+    /**
+     * 画面の左・右・下で、窓に触れられない幅 (ナビゲーションバー・切り欠き。1.2.32)。
+     * [screen] はこれらを含んだ画面全体なので、はみ出した窓の残りがここに入ると指が届かない
+     * (3 ボタンのナビゲーションバーの裏へ下げると、残した帯がボタンの裏に隠れて動かせなくなっていた)。
+     * Android 10 の [screen] は displayMetrics で、もともとナビゲーションバーを含まないので 0。
+     */
+    private fun barInsets(context: Context): Triple<Int, Int, Int> {
+        if (android.os.Build.VERSION.SDK_INT < 30) return Triple(0, 0, 0)
+        val i = context.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+        return Triple(i.left, i.right, i.bottom)
+    }
+
     private fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
     /**
@@ -332,9 +345,11 @@ object TabPopups {
             // 左・右・下へは画面の外へはみ出してよい (1.2.24、利用者の要望「画面外には出ずに寄せたい時とか使いにくい」)。
             // ⚠ つかんで戻せるよう、窓の端を [KEEP_DP] だけは画面に残す。上へは出さない (動かす帯が上端にあるので、
             // 上へ出すと帯が隠れて戻せなくなる)。
+            // 残す分はナビゲーションバーなどの内側に取る (1.2.32。画面全体で数えると、下へ寄せたとき残りがバーの裏に入った)。
+            val (barL, barR, barB) = barInsets(ui)
             val keepW = minOf(w, dp(app, KEEP_DP)); val keepH = minOf(h, dp(app, KEEP_DP))
-            place.x = place.x.coerceIn(keepW - w, (sw - keepW).coerceAtLeast(0))
-            place.y = place.y.coerceIn(0, (sh - keepH).coerceAtLeast(0))
+            place.x = place.x.coerceIn(barL + keepW - w, (sw - barR - keepW).coerceAtLeast(0))
+            place.y = place.y.coerceIn(0, (sh - barB - keepH).coerceAtLeast(0))
             lp.x = place.x; lp.y = place.y
         }
 
