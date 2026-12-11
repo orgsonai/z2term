@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.24 (versionCode 1197)** Tab pop-ups can now be pushed past the left, right and bottom edges of the screen. They used to be pushed back inside, which got in the way when tucking one aside. A 64 dp strip stays on screen so you can drag it back. They cannot go past the top edge, because that would hide the bar you move them by.
+
 **1.2.23 (versionCode 1196)** z2term itself, opened in a freeform window from the edge panel and put away with −, now floats as an icon too. It used to be left out.
 
 **1.2.22 (versionCode 1195)** An app opened in a freeform window now floats as an icon only when it is put away with the caption's − button. Until now it also floated whenever its window went away in a way that could not be told from −: going home, swiping it from recent apps, or the app closing or crashing on its own. With some devices' button names − cannot be recognised, and then nothing floats.

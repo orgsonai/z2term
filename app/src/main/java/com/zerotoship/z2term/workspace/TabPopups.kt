@@ -108,6 +108,8 @@ object TabPopups {
     private const val GROUP_KEY = "group:"
     /** 大きさを変える角の、つかめる範囲の一辺 (dp)。1.1.66〜1.1.68 は 28dp で、指で狙うには狭かった (1.1.69)。 */
     private const val CORNER_DP = 48
+    /** 画面の外へはみ出した窓でも、つかんで戻せるよう画面に残す幅・高さ (1.2.24)。 */
+    private const val KEEP_DP = 64
 
     /** そのタブがいまポップアップに出ているか (1 枚でも、グループごとでも)。Compose から読むと変化に追従する。 */
     fun isOut(id: String): Boolean =
@@ -254,7 +256,9 @@ object TabPopups {
         private var keyboardPending = false
         private val lp = WindowManager.LayoutParams(0, 0, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                // 画面の外へはみ出して置けるように (1.2.24)。無いと Android が画面の中へ押し戻す。
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
             // キーボードが出ても窓を動かさない (Android にもずらさせない。1.1.70)。
@@ -325,7 +329,12 @@ object TabPopups {
             }
             val w = if (small.value) dp(app, 80) else place.w
             val h = if (small.value) dp(app, 28) else place.h
-            place.x = place.x.coerceIn(0, (sw - w).coerceAtLeast(0)); place.y = place.y.coerceIn(0, (sh - h).coerceAtLeast(0))
+            // 左・右・下へは画面の外へはみ出してよい (1.2.24、利用者の要望「画面外には出ずに寄せたい時とか使いにくい」)。
+            // ⚠ つかんで戻せるよう、窓の端を [KEEP_DP] だけは画面に残す。上へは出さない (動かす帯が上端にあるので、
+            // 上へ出すと帯が隠れて戻せなくなる)。
+            val keepW = minOf(w, dp(app, KEEP_DP)); val keepH = minOf(h, dp(app, KEEP_DP))
+            place.x = place.x.coerceIn(keepW - w, (sw - keepW).coerceAtLeast(0))
+            place.y = place.y.coerceIn(0, (sh - keepH).coerceAtLeast(0))
             lp.x = place.x; lp.y = place.y
         }
 
@@ -388,8 +397,9 @@ object TabPopups {
             val (scrW, scrH) = screen(ui)
             val minW = dp(app, 200); val minH = dp(app, 140)
             val right = sx + sw; val bottom = sy + sh
-            val w = (if (left) sw - dx else sw + dx).coerceAtMost(if (left) right else scrW - sx).coerceAtLeast(minW)
-            val h = (if (upper) sh - dy else sh + dy).coerceAtMost(if (upper) bottom else scrH - sy).coerceAtLeast(minH)
+            // 画面の端を越えて広げはしないが、もうはみ出している窓 (1.2.24) をつかんだだけで縮めもしない。
+            val w = (if (left) sw - dx else sw + dx).coerceAtMost(maxOf(sw, if (left) right else scrW - sx)).coerceAtLeast(minW)
+            val h = (if (upper) sh - dy else sh + dy).coerceAtMost(maxOf(sh, if (upper) bottom else scrH - sy)).coerceAtLeast(minH)
             place.w = w; place.h = h
             place.x = if (left) right - w else sx
             place.y = if (upper) bottom - h else sy
