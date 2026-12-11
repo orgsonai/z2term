@@ -30,29 +30,27 @@ import kotlin.math.abs
  * フリーフォームでしまったアプリを、アイコンにして画面に浮かべる (1.2.17、利用者の依頼)。
  *
  * z2term がフリーフォームで開いたアプリ ([AppLaunch.launch]。エッジパネルの項目・`z2-intent --window freeform`)
- * を覚えておき、その窓が画面から消えたら、アプリのアイコンを 1 つずつ浮かべる。
+ * を覚えておき、その窓を枠の「−」でしまったら、アプリのアイコンを 1 つずつ浮かべる。
  * - タップ: 同じアプリをフリーフォームで開き直す (既存のタスクを前へ出す)。アイコンは消える。
  * - ドラッグ: 動かす。置いた場所はアプリごとに覚える。
  * - 消す: 動かし始めると画面の下に ✕ が出る。そこへ運んで離すと消える (そのアプリはもう見張らない)。
  *   ⚠ 長押しでは消さない (1.2.18)。押したまま少し待ってから動かすと、移動のつもりが消えていた (利用者の指摘)。
  *   長く押してから動かしても移動になり、動かさずに離せばタップと同じ。
  *
- * ⚠ OS の枠の「−」(しまう) は z2term からは見えない。見ているのは「窓が画面から消えた」ことだけなので、
- * 「×」(閉じる) やホームへ戻ったときにも浮かぶ (利用者の判断: 出てよい、自分で消す)。
+ * 浮かべるのは、枠の「−」が押されたと分かった直後に窓が消えたときだけ (1.2.22)。それ以外で窓が消えたとき
+ * (「×」・ごみ箱・ホーム・最近使ったアプリの一覧から払った・アプリが自分で閉じた・落ちた) は浮かべない
+ * (利用者の指定)。窓が消えたことだけでは「しまった」と「閉じた」を見分けられないため、1.2.17〜1.2.21 は
+ * 見分けられないときも浮かべていた。
  * 小さい窓で見えていたアプリが画面いっぱいになったら (最大化した)、フリーフォームではなくなったので見張りをやめる。
  * ⚠ 最初から画面いっぱいに見える窓では見張りをやめない (1.2.19)。端末の縮小表示のフリーフォームは、
  * アプリによって「画面いっぱいの窓を縮めて見せる」形になり、ユーザー補助からは画面いっぱいの大きさに見える。
  * 1.2.17 はそれを「フリーフォームではない」と数えて開いた直後に見張りをやめ、特定のアプリしか浮かばなかった。
  *
- * ごみ箱に入れて閉じた窓は浮かべない (1.2.20、利用者の指摘)。端末のごみ箱は窓を動かし始めると画面の下の真ん中に出る
- * (このアイコンの ✕ と同じ場所)。消える直前に見た窓の上端 (指でつかむ帯) がそこにあれば、閉じたと見て見張りをやめる。
- * ⚠ 推測。窓の位置は見直しのたび (最短 [CHECK_MS] ごと) にしか読まないので、ごみ箱の当たりは広めに取る。
- * 窓の大きさが縮めて見せる形 (画面いっぱいに見える) のアプリは位置が読めないので、この判定は効かない。
- *
  * 枠の「×」で閉じた窓も浮かべない (1.2.21、利用者の指摘「バツでフローティングは駄目」)。枠のボタンが押されると
  * ユーザー補助に「押された」知らせ (TYPE_VIEW_CLICKED) が来るので、ボタンの id・説明・文字から「閉じる」か
  * 「しまう」かを決め ([buttonKind])、見張っている窓の上端の辺りで押されたものをその窓のものとする ([onClicked])。
- * 「閉じる」の直後に消えたら浮かべず、「しまう」の直後ならごみ箱の判定もせずに浮かべる。どちらも分からなければ従来どおり。
+ * 「閉じる」の直後に消えたら見張りをやめ、「しまう」の直後なら浮かべる。どちらも分からなければ浮かべない (1.2.22)。
+ * (1.2.20 のごみ箱の位置からの推測は 1.2.22 で外した。「−」以外では浮かべないので要らない。)
  * ⚠ 枠の作りは端末ごとに違い、ボタンの名前は実機で確かめていない。見張っている窓の枠の辺りで押されたもの
  * (と、システムの画面の部品) を `~/.z2term/freeform-dock.log` に残して ([record])、名前を合わせられるようにする。
  * アプリの中身のボタンは残さない (枠の辺りの帯の中で押されたものだけ)。
@@ -109,7 +107,7 @@ internal object FreeformDock {
         var since = SystemClock.elapsedRealtime()
         /** 窓が見えなくなった時刻 (見えていれば 0)。 */
         var goneAt = 0L
-        /** 最後に見た小さい窓の四角 (ごみ箱の上で消えたかを見るため)。 */
+        /** 最後に見た小さい窓の四角 (枠のボタンがどの窓のものかを決めるため)。 */
         var last: android.graphics.Rect? = null
         /** 枠で押されたボタン ([Button]) と、その時刻。窓が消えたときに [PRESS_MS] 以内なら使う。 */
         var pressed: Button? = null
@@ -223,21 +221,20 @@ internal object FreeformDock {
                 entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> {
                     record(service, "gone ${entry.key}: closed (button)"); entries.remove(entry.key)
                 }
-                // ごみ箱の上で消えた = 閉じた。「−」の直後なら、ごみ箱の辺りにあってもしまったと見る。
-                entry.seen && entry.icon == null && recent(entry, now) != Button.MINIMIZE &&
-                    entry.last?.let { inBin(service, it) } == true -> {
-                    record(service, "gone ${entry.key}: closed (trash) last=${entry.last?.toShortString()}"); entries.remove(entry.key)
-                }
-                entry.seen -> if (entry.icon == null) {
+                // 「−」の直後に消えた = しまった。一度だけ見えなかったのでは決めず、少し後にもう 1 回見てから浮かべる。
+                entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
                     if (entry.goneAt == 0L) entry.goneAt = now
-                    // 一度だけ見えなかったのでは決めない。少し後にもう 1 回見て、まだ無ければ浮かべる。
                     if (now - entry.goneAt >= GONE_MS) {
-                        record(service, "gone ${entry.key}: float (${recent(entry, now)?.name?.lowercase() ?: "no button"}) " +
-                            "last=${entry.last?.toShortString()}")
+                        record(service, "gone ${entry.key}: float (minimize) last=${entry.last?.toShortString()}")
                         entry.pressed = null
                         showIcon(service, entry)
-                    }
-                    else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
+                    } else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
+                }
+                // 「−」が押されずに消えた (ホーム・一覧から払った・アプリが自分で閉じた・落ちた・ごみ箱・見分けられないボタン)。
+                // 浮かべない。窓がまた出てくれば続けて見張る (ホームから戻った場合)。
+                entry.seen -> if (entry.icon == null && entry.goneAt == 0L) {
+                    entry.goneAt = now
+                    record(service, "gone ${entry.key}: not floated (no minimize) last=${entry.last?.toShortString()}")
                 }
                 now - entry.since > APPEAR_MS -> entries.remove(entry.key)
                 // 開いた窓がまだ出てこない間は、窓の知らせが来なくても見直す。
@@ -267,17 +264,6 @@ internal object FreeformDock {
                 file.appendText("$stamp $line\n")
             }
         }
-    }
-
-    /**
-     * 窓 [bounds] の上端がごみ箱の辺り (画面の下 35% で、窓の左右の真ん中が画面の真ん中の半分の幅の中) にあるか。
-     * 端末のごみ箱は画面の下の真ん中に出る。指でつかむのは窓の上端なので、上端の位置で見る。
-     */
-    private fun inBin(context: Context, bounds: android.graphics.Rect): Boolean {
-        val screen = ActionRuntime.screen(context)
-        val middle = bounds.centerX()
-        return bounds.top >= screen.height * 65 / 100 &&
-            middle >= screen.width / 4 && middle <= screen.width * 3 / 4
     }
 
     @SuppressLint("ClickableViewAccessibility")

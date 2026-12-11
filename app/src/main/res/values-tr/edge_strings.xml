@@ -237,7 +237,7 @@
     <string name="settings_edge_outside_long_press">Açık bir panelin dışına uzun basınca ayarlarını aç</string>
     <string name="settings_edge_outside_long_press_desc">Kapalıyken panelin dışına uzun basmak paneli dokunma gibi kapatır. Ayarları yine de yukarıdaki Kenar paneli ayarlarını aç’tan veya gösteriliyorsa panelin ⚙ simgesinden açabilirsiniz.</string>
     <string name="settings_freeform_dock">Serbest pencereden kaldırılan uygulamaları yüzdür</string>
-    <string name="settings_freeform_dock_desc">Serbest pencerede açılan bir uygulama (kenar panelinden veya z2-intent --window freeform ile) pencerenin − düğmesiyle kaldırıldığında simgesi ekranda yüzer. Pencereyi yeniden açmak için dokunun, taşımak için sürükleyin, kaldırmak için altta beliren ✕ işaretine sürükleyin. × veya çöp kutusuyla kapatılan pencereler, z2term ayırt edebildiği ölçüde gösterilmez; ana ekrana dönünce görünür. Erişilebilirlik hizmeti gerekir.</string>
+    <string name="settings_freeform_dock_desc">Serbest pencerede açılan bir uygulama (kenar panelinden veya z2-intent --window freeform ile) pencerenin − düğmesiyle kaldırıldığında simgesi ekranda yüzer. Pencereyi yeniden açmak için dokunun, taşımak için sürükleyin, kaldırmak için altta beliren ✕ işaretine sürükleyin. Yalnızca − düğmesi yüzdürür; × veya çöp kutusuyla kapatmak, ana ekrana dönmek, son uygulamalardan kaydırmak ya da uygulamanın kendini kapatması yüzdürmez. Erişilebilirlik hizmeti gerekir.</string>
     <string name="freeform_dock_restore">%1$s uygulamasını yeniden aç</string>
     <string name="freeform_dock_remove">%1$s simgesini kaldır</string>
     <string name="settings_edge_overlay">z2term’ün diğer uygulamaların üzerinde gösterilmesine izin verin, sonra yeniden dokunun.</string>

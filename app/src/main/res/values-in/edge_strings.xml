@@ -237,7 +237,7 @@
     <string name="settings_edge_outside_long_press">Tekan lama di luar panel yang terbuka untuk membuka setelannya</string>
     <string name="settings_edge_outside_long_press_desc">Jika nonaktif, tekan lama di luar panel hanya menutupnya, seperti ketukan. Setelan tetap bisa dibuka dari “Buka setelan panel tepi” di atas, atau dari ⚙ panel jika ditampilkan.</string>
     <string name="settings_freeform_dock">Apungkan aplikasi yang disimpan dari jendela bebas</string>
-    <string name="settings_freeform_dock_desc">Saat aplikasi yang dibuka di jendela bebas (dari panel tepi atau z2-intent --window freeform) disimpan dengan tombol − jendela, ikonnya melayang di layar. Ketuk untuk membuka jendela lagi, seret untuk memindahkan, bawa ke ✕ yang muncul di bawah untuk menghapus. Jendela yang ditutup dengan × atau tempat sampah tidak dimunculkan sejauh z2term bisa mengenalinya; kembali ke beranda tetap memunculkannya. Memerlukan layanan aksesibilitas.</string>
+    <string name="settings_freeform_dock_desc">Saat aplikasi yang dibuka di jendela bebas (dari panel tepi atau z2-intent --window freeform) disimpan dengan tombol − jendela, ikonnya melayang di layar. Ketuk untuk membuka jendela lagi, seret untuk memindahkan, bawa ke ✕ yang muncul di bawah untuk menghapus. Hanya tombol − yang memunculkannya; menutup dengan × atau tempat sampah, kembali ke beranda, menggesernya dari aplikasi terbaru, atau aplikasi menutup sendiri tidak memunculkannya. Memerlukan layanan aksesibilitas.</string>
     <string name="freeform_dock_restore">Buka lagi %1$s</string>
     <string name="freeform_dock_remove">Hapus %1$s</string>
     <string name="settings_edge_overlay">Izinkan z2term tampil di atas aplikasi lain, lalu ketuk lagi.</string>

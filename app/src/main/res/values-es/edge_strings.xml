@@ -224,7 +224,7 @@
     <string name="settings_edge_outside_long_press">Mantener pulsado fuera de un panel abierto abre sus ajustes</string>
     <string name="settings_edge_outside_long_press_desc">Si se desactiva, mantener pulsado fuera del panel lo cierra igual que un toque. Los ajustes se siguen abriendo desde «Abrir los ajustes de los paneles laterales» de arriba, o desde el ⚙ del panel si se muestra.</string>
     <string name="settings_freeform_dock">Mostrar flotando las apps guardadas desde una ventana libre</string>
-    <string name="settings_freeform_dock_desc">Cuando una app abierta en ventana libre (desde el panel lateral o z2-intent --window freeform) se guarda con el botón − de la ventana, su icono flota en la pantalla. Tócalo para volver a abrir la ventana, arrástralo para moverlo y llévalo a la ✕ que aparece abajo para quitarlo. Una ventana cerrada con × o la papelera se omite cuando z2term puede reconocerlo; al ir al inicio sí aparece. Requiere el servicio de accesibilidad.</string>
+    <string name="settings_freeform_dock_desc">Cuando una app abierta en ventana libre (desde el panel lateral o z2-intent --window freeform) se guarda con el botón − de la ventana, su icono flota en la pantalla. Tócalo para volver a abrir la ventana, arrástralo para moverlo y llévalo a la ✕ que aparece abajo para quitarlo. Solo el botón − lo hace flotar; cerrar con × o la papelera, ir al inicio, deslizarla desde apps recientes o que la app se cierre sola no lo hacen. Requiere el servicio de accesibilidad.</string>
     <string name="freeform_dock_restore">Volver a abrir %1$s</string>
     <string name="freeform_dock_remove">Quitar %1$s</string>
     <string name="settings_edge_overlay">Permite que z2term se muestre sobre otras aplicaciones y vuelve a tocar.</string>
