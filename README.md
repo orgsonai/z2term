@@ -142,6 +142,7 @@ To update, pick whichever fits:
 
 Everything written for this project — the app (`app/src/main/java/**`), the native code including the execution engines (`app/src/main/cpp/**`, and `engine/**` for the z2k engine), and the scripts and docs in this repository — is licensed under **GPL-3.0-only**.
 Copyright (c) 2026 Zero to Ship. Corresponding source (GPL v3 §6): <https://github.com/orgsonai/z2term> (full text in the root `LICENSE`).
+The one exception is Z2 Mono, the font made for this app (OFL-1.1). Bundled third-party software, fonts and dictionary data are under their own licenses, listed in the table below.
 Bundled third-party notices are available from Settings → OSS licenses.
 
 ## Bundled OSS and corresponding source
@@ -168,6 +169,7 @@ Bundled third-party notices are available from Settings → OSS licenses.
 | Z2 Mono (made for this app; generator in `scripts/z2-mono/`) | OFL-1.1 | this repository |
 | SKK-JISYO.L (source of the bundled dictionary `z2dict.txt`) | GPL-2.0-or-later | [skk-dev/dict](https://github.com/skk-dev/dict) |
 | IPADIC (mecab-ipadic 2.7.0-20070801; source of `kkc_lex.tsv` / `kkc_matrix.bin` / `kkc_names.tsv`) | NAIST license | [taku910/mecab](https://github.com/taku910/mecab) |
+| Mozc dictionary (source of `kkc_mozc.dic`, the conversion dictionary you can add later; not in the APK) | BSD-3-Clause / NAIST license (words from IPADIC) / Public Domain (words from the Okinawa dictionary) | [google/mozc](https://github.com/google/mozc/tree/master/src/data/dictionary_oss) |
 | Japanese Wikipedia (source of the co-occurrence data `kkc_colloc.bloom`, the frequency correction `kkc_freq.tsv`, the completion word list `kkc_predict.tsv` and the next-word list `kkc_next.tsv`) | CC BY-SA 4.0 | [jawiki dumps](https://dumps.wikimedia.org/jawiki/) |
 
 From the settings screen → "OSS licenses / corresponding source", you can also browse/show this in-app

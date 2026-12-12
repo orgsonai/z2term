@@ -144,6 +144,7 @@ Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。�
 
 为本项目编写的所有内容——包括应用（`app/src/main/java/**`）、原生代码（包括执行引擎 `app/src/main/cpp/**` 以及 z2k 引擎的 `engine/**`），还有本仓库中的脚本和文档——均根据 **GPL-3.0-only** 许可证授权。
 版权所有 (c) 2026 Zero to Ship。对应源码 (GPL v3 §6)：<https://github.com/orgsonai/z2term>（全文见根目录 `LICENSE`）。
+唯一的例外是为本应用制作的字体 Z2 Mono（OFL-1.1）。捆绑的第三方软件、字体和词典数据遵循下表所列的各自许可证。
 捆绑的第三方声明可从 设置 → OSS 许可证 中获取。
 
 ## 内置开源软件及对应源码
@@ -170,6 +171,7 @@ Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。�
 | Z2 Mono (为本应用制作；生成器位于 `scripts/z2-mono/`) | OFL-1.1 | 本仓库 |
 | SKK-JISYO.L (捆绑字典 `z2dict.txt` 的源文件) | GPL-2.0-or-later | [skk-dev/dict](https://github.com/skk-dev/dict) |
 | IPADIC (mecab-ipadic 2.7.0-20070801; `kkc_lex.tsv` / `kkc_matrix.bin` / `kkc_names.tsv` 的源文件) | NAIST license | [taku910/mecab](https://github.com/taku910/mecab) |
+| Mozc 词典 (可后续添加的转换词典 `kkc_mozc.dic` 的源文件；不包含在 APK 中) | BSD-3-Clause / NAIST license (源自 IPADIC 的词条) / Public Domain (源自冲绳词典的词条) | [google/mozc](https://github.com/google/mozc/tree/master/src/data/dictionary_oss) |
 | 日语维基百科 (共现数据 `kkc_colloc.bloom`、频率校正 `kkc_freq.tsv`、补全词表 `kkc_predict.tsv` 及下一词表 `kkc_next.tsv` 的源文件) | CC BY-SA 4.0 | [jawiki dumps](https://dumps.wikimedia.org/jawiki/) |
 
 从设置屏幕 → “OSS 许可证 / 对应源码”，您也可以在应用内浏览/显示此信息（许可证全文放置在 `assets/licenses/` 中）
