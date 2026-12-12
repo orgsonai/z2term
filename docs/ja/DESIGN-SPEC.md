@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-12 / 対象バージョン: 1.2.35 (versionCode 1208)
+最終更新: 2026-12-12 / 対象バージョン: 1.2.36 (versionCode 1209)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -2053,7 +2053,8 @@ z2diag: id-u=0 id-ur=0 sh-EUID=10576 sh-UID=10576 bash-EUID=10576
     - 走らせる場所は 2 つ。①端末が RUNNING になった直後（`TerminalSession.scheduleStartupCommands` の**先頭**。利用者の初期化コマンドがパッケージ導入だった場合、順番が逆だと必ず失敗するため）②`z2gui` の `install_pkgs` / `clean_pkgs`（GUI から先に始めた人はまだ①を通っていない）。
     - 判定はホスト側 (`ProotLauncher.needsPacmanKeyring`) で `etc/pacman.conf` の有無と `etc/pacman.d/gnupg/trustdb.gpg` の有無だけを見る。ゲストを起こさずに決まるので、**済んでいる端末では余計なコマンドが 1 行も出ない**。スクリプト自体も冪等で、pacman が無い distro では即 exit する。
     - **画面の上で走らせる**（バナーではなく端末に出す）。数十秒かかることがあり、黙って待たせると「固まった」と区別が付かない。Ctrl-C で止めても次に開いたときにやり直す。
-  - パーミッションは **owner-only** (`setUnixMode(ownerOnly=true)`)。world-writable だと sudo が拒否する。
+  - パーミッションは **tar のものを付け、グループ・その他の書き込みだけ落とす** (1.2.36・`DistroInstaller.installMode`)。誰でも書けると sudo が拒否する。1.2.35 までは所有者のビットだけを付けていて、`/usr/bin` まで 700 だった。⚠ 入っている OS は変えない (`ROOTFS_VERSION` を上げると OS が展開し直しになり、入れたものが消える)。
+  - **umask は 0022** (1.2.36)。アプリのプロセスは 0077 で、exec を越えて引き継がれる。`pty_jni.cpp` の子側と chroot の起動台本の頭で決める。タブ・常駐サーバー・自動化の実行は全部この道を通る。
 - `DistroDownloader`: HTTP DL + SHA256 検証、`cacheDir/distros/<id>-<abi>.tgz` にキャッシュ (インストール成功直後に `deleteCachedArchive` で消すため常時ほぼ空)。
 - `RootfsCacheCleaner`: 設定「キャッシュ削除」の実体。Android の `cacheDir` はほぼ空なので、実際に容量を食う **rootfs 内の再取得可能キャッシュ** を直接ファイル削除で掃除する。対象は全インストール OS (`filesDir/distros/<id>`) の `var/cache/pacman/pkg`・`var/cache/apt/archives`・`var/cache/apk`・`root`/各ユーザの `.cache`、および `cacheDir` 全体。**稼働中セッションが握る恐れのある `/tmp` やパッケージ本体・設定・ユーザファイルには触れない**。確認ダイアログで「項目名 … サイズ」を 1 件ずつ列挙してから削除する (ワンタップ即削除を廃止)。
 
@@ -4299,7 +4300,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **システム(OS)キーボードの確定前インライン表示** (0.8.206): `onCreateInputConnection` の `inputType` を **`TYPE_NULL` から `TYPE_CLASS_TEXT`（+`TYPE_TEXT_FLAG_NO_SUGGESTIONS`）へ**変え、`IME_FLAG_FORCE_ASCII` を外した。`TYPE_NULL` だと多くの IME が変換 (composing) を行わず、日本語・予測入力の**確定前が端末に出なかった**。`TerminalInputConnection.setComposingText` は変換中テキストを PTY へ送らず `onComposingChanged` で画面へ渡し、`TerminalRenderer.composingText`（内蔵キーボードの `composing.text` と同じ描画経路）へ載せてカーソル位置にインライン表示する。確定 (`commitText`) / 変換終了 (`finishComposingText`) で PTY へ書いてインライン表示を消す。**実機での IME 挙動差（`NO_SUGGESTIONS` と CJK 変換の両立、`finishComposingText` 時の未確定文字の扱い）は要デバイス検証**。
 - SGR run まとめ drawText でカーソルズレ → セル単位 drawText。
 - KDoc 内に `*/`(例: `*.tgz`) を書くとコメント早閉じ。
-- `setUnixMode` は owner-only 必須 (world-writable だと sudo 拒否)。
+- `setUnixMode` でグループ・その他の書き込みを付けない (誰でも書けると sudo が拒否)。
 - proot launch で固定 `/bin/sh` だと busybox ash が走り zsh 機能が使えない → `resolveShell`。
 - **chroot エンジンは su 経由だと制御端末を所有できず Ctrl+C/ジョブ制御が効かない** → login shell を `setsid -c` 経由で起動。
 - **GUI 動画**: GPU 無し端末で mpv の `gpu` 出力は化け/半分描画になる → `vo=x11` 既定 + `LIBGL_ALWAYS_SOFTWARE`。

@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-12 / Target version: 1.2.35 (versionCode 1208)
+Last updated: 2026-12-12 / Target version: 1.2.36 (versionCode 1209)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2080,7 +2080,8 @@ when `executionEngine = "chroot"`, `launchChroot()` is used.
     - Two places run it: ① right after the terminal reaches RUNNING (**first** in `TerminalSession.scheduleStartupCommands` — if the user's init command installs a package, the reverse order always fails), and ② `z2gui`'s `install_pkgs` / `clean_pkgs` (someone who started from the GUI has not been through ① yet).
     - The check lives on the host (`ProotLauncher.needsPacmanKeyring`) and only looks at whether `etc/pacman.conf` exists and `etc/pacman.d/gnupg/trustdb.gpg` does not. It resolves without waking the guest, so **a device that is already set up emits no extra command at all**. The script itself is idempotent and exits immediately on distros without pacman.
     - **It runs on screen** (in the terminal, not as a banner). It can take tens of seconds, and waiting in silence is indistinguishable from a hang. Ctrl-C is fine — the next tab retries.
-  - Permissions are **owner-only** (`setUnixMode(ownerOnly=true)`). world-writable makes sudo refuse.
+  - Permissions are **those in the tar, minus write for group and others** (1.2.36, `DistroInstaller.installMode`); sudo refuses files anyone can write. Up to 1.2.35 only the owner bits were applied, leaving even `/usr/bin` as 700. ⚠ An OS already installed is left alone (bumping `ROOTFS_VERSION` would extract the OS again and lose what was installed).
+  - **The umask is 0022** (1.2.36). The app process has 0077, which survives exec. It is set on the child side of `pty_jni.cpp` and at the top of the chroot bootstrap; tabs, always-on servers and automation runs all go through these.
 - `DistroDownloader`: HTTP DL + SHA256 verification, cached at `cacheDir/distros/<id>-<abi>.tgz` (deleted via `deleteCachedArchive` right after a successful install, so it is almost always empty).
 - `RootfsCacheCleaner`: backs the "Clear cache" setting. Android's `cacheDir` is almost always empty, so instead it sweeps the **re-downloadable caches inside the rootfs** — the part that actually consumes storage — by direct file deletion. Targets across every installed OS (`filesDir/distros/<id>`): `var/cache/pacman/pkg`, `var/cache/apt/archives`, `var/cache/apk`, `.cache` of root and each user, plus the whole `cacheDir`. It **never touches `/tmp` (which a running session may hold open), installed packages, settings, or user files**. The confirmation dialog itemizes each "label … size" before deleting (the old one-tap delete is gone).
 
@@ -4399,7 +4400,7 @@ The fix **distinguishes where the SIGSYS came from** and delivers it to the app'
 - **Inline pre-commit composition for the system (OS) keyboard** (0.8.206): `onCreateInputConnection`'s `inputType` was changed from **`TYPE_NULL` to `TYPE_CLASS_TEXT` (+`TYPE_TEXT_FLAG_NO_SUGGESTIONS`)** and `IME_FLAG_FORCE_ASCII` dropped. With `TYPE_NULL` many IMEs don't compose, so Japanese/predictive input **didn't show inline before confirming**. `TerminalInputConnection.setComposingText` no longer sends composing text to the PTY; it passes it via `onComposingChanged` into `TerminalRenderer.composingText` (same path as the in-app keyboard's `composing.text`) to render inline at the cursor. On `commitText` / `finishComposingText` it writes to the PTY and clears the inline text. **IME behavior differences on device (whether `NO_SUGGESTIONS` still allows CJK composition; handling of unconfirmed text on `finishComposingText`) need device verification.**
 - Batching an SGR run into one drawText causes cursor drift → per-cell drawText.
 - Writing `*/` (e.g. `*.tgz`) inside KDoc closes the comment early.
-- `setUnixMode` must be owner-only (world-writable makes sudo refuse).
+- `setUnixMode` must not give write access to group or others (sudo refuses files anyone can write).
 - A fixed `/bin/sh` in proot launch runs busybox ash and loses zsh features → `resolveShell`.
 - **The chroot engine can't own the controlling terminal via `su`, so Ctrl+C/job control don't work** → launch the login shell through `setsid -c`.
 - **GUI video**: mpv's `gpu` output garbles / half-renders on GPU-less devices → `vo=x11` default + `LIBGL_ALWAYS_SOFTWARE`.

@@ -1082,6 +1082,8 @@ class ProotLauncher(private val context: Context) {
         val bridgeDir = prepareBridgeDir(File(rootfs))
         return buildString {
             append("export PATH=/system/bin:/system/xbin:/vendor/bin:\$PATH\n")
+            // su が umask を変えることがあるので、ここでも Linux のふつうの値にする (pty_jni.cpp と同じ)
+            append("umask 022\n")
             append("RFS=").append(rfs).append('\n')
             append("SHOME=").append(home).append('\n')
             // 前回 chroot が残したマウントを掃除 (リーク回収)。外部 SD のマウント先も掃除対象に含める。

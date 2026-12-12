@@ -17,6 +17,7 @@
 #include <poll.h>
 #include <pty.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/types.h>
@@ -175,6 +176,10 @@ Java_com_zerotoship_z2term_pty_PtyProcess_nativeCreate(
         sigset_t none;
         sigemptyset(&none);
         sigprocmask(SIG_SETMASK, &none, nullptr);
+
+        // umask を Linux のふつうの値にする。アプリのプロセスは 0077 で、exec を越えて引き継がれるため、
+        // 端末の中で作るファイル・フォルダが全部「本人だけ」の権限になっていた。
+        umask(022);
 
         // execve で置き換え
         execve(cmd, argv, envp);
