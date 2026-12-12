@@ -22,7 +22,12 @@ class InstallModeTest {
     fun groupAndOtherWriteIsDropped() {
         assertEquals("755", file("777"))
         assertEquals("644", file("666"))
-        assertEquals("755", dir("1777"))
+        assertEquals("755", dir("777"))
+    }
+
+    @Test
+    fun stickyFoldersStayWritable() {
+        assertEquals("1777", dir("1777"))
     }
 
     @Test

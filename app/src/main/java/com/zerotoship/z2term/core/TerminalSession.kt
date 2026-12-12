@@ -807,7 +807,9 @@ class TerminalSession(
                     // P3 (CUI⇄GUI 連動): このタブの display 番号を proot env に渡す。
                     // exportDisplay=true で `DISPLAY=:N` も付与され、端末内 `z2run <gui-app>` が同じ
                     // :N の Xvnc を起動 → 対応する GUI タブが z2term 側で自動的に開く。
-                    val s = settingsFlow.value
+                    // ⚠ settingsFlow は開いた直後だとまだ既定値のことがあり、chroot を選んでいても z2root で開いていた。
+                    // 上の OS の決定と同じく、保存されている値を待つ (1.2.39)。
+                    val s = settings.flow.first()
                     val wantEngine = engineOverride ?: s.executionEngine
                     val useChroot = wantEngine == AppSettings.ENGINE_CHROOT && s.rootChrootUnlocked
                     // 実際に起動したエンジンを確定して記録する (設定値ではなく実起動結果。

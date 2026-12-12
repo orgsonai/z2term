@@ -1102,6 +1102,8 @@ class ProotLauncher(private val context: Context) {
             append("; do umount -l \"\$RFS/\$m\" 2>/dev/null; done\n")
             // rootfs 自身の bind (下記) も剥がす。中のマウントを外した後でないと外れない。
             append("umount -l \"\$RFS\" 2>/dev/null\n")
+            // 1.2.35 までに入れた OS の権限を 1 回だけ直す (#9)。中に何もマウントされていない、ここで行う。
+            append(OldInstallPermissions.script())
             append("mkdir -p \"\$RFS/dev\" \"\$RFS/dev/pts\" \"\$RFS/proc\" \"\$RFS/sys\" \"\$RFS/root\" \"\$RFS/sdcard\" \"\$RFS/tmp\"\n")
             // ⚠ **rootfs を自分自身に bind する**。chroot した側から `/proc/self/mounts` を読むと、
             // Android のルートは chroot の外なので現れず、rootfs はマウントポイントではないため

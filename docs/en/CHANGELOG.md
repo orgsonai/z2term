@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.39 (versionCode 1212)** In an OS installed with 1.2.35 or earlier, a regular user under root chroot could not start a shell or run commands. This is now corrected automatically: the first time you open that OS under chroot after updating, z2term opens up the overly strict permissions in `/usr`, `/etc` and so on, once. There is no need to reinstall the OS. Password and key files and the contents of home folders are not changed. A regular user can now also write to `/tmp`, and a new tab no longer occasionally opens under z2root when chroot is the selected engine.
+
 **1.2.38 (versionCode 1211)** Files z2term writes into an OS (`/etc/bash.bashrc`, `/etc/zsh/zshrc`, the font settings and so on) were readable only by their owner, so a regular user under root chroot got errors. This is also corrected in an OS you already installed, the next time you open a terminal.
 
 **1.2.37 (versionCode 1210)** z2term could occasionally crash while the edge panels were being taken down (when restoring a backup or turning the panels off, for example), because an edge handle can be drawn once more just after it is removed. A crash while restoring a backup also left the restore unfinished.
