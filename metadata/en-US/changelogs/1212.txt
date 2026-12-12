@@ -1,0 +1,8 @@
+1.2.39
+
+- New files are no longer readable only by you, and regular users can run commands under root chroot. Installed OSes are corrected automatically.
+- Restoring a backup without passwords no longer erases those on the device.
+- Optional larger Japanese dictionary.
+- GUI scrolling glides after you lift your finger.
+- Copy text broken to fit the screen as one line.
+- Apps put away from a freeform window float as icons.
