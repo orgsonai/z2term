@@ -1493,4 +1493,23 @@ Font: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Seriale: la connessione è caduta. Nuovo tentativo ogni 3 secondi.</string>
     <string name="banner_serial_tcp_failed">✗ Seriale: impossibile connettersi: %1$s (nuovo tentativo ogni 3 secondi)</string>
     <string name="oss_purpose_usb_serial">Connessioni seriali USB (chip USB-seriale e schede CDC-ACM)</string>
+    <string name="settings_no_wrap_cols">Larghezza della riga senza a capo</string>
+    <string name="settings_no_wrap_cols_value">%1$d colonne</string>
+    <string name="settings_no_wrap_cols_desc">Senza a capo automatico, ai programmi viene indicato che lo schermo è largo così, e le righe più lunghe vanno a capo a questa larghezza. Anche le linee e i riquadri di input che i programmi disegnano a tutta larghezza arrivano fin qui. I valori più grandi usano più memoria, perché anche la cronologia è conservata a questa larghezza.</string>
+    <string name="settings_copy_join_fitted">Copia su una sola riga il testo spezzato per adattarsi allo schermo</string>
+    <string name="settings_copy_join_fitted_desc">Alcuni programmi, come gli strumenti di chat con IA, spezzano da soli il testo in base alla larghezza dello schermo. Se attivo, la copia toglie gli a capo che sembrano aggiunti così e mantiene gli altri. Il giapponese e gli altri testi a larghezza piena vengono uniti direttamente; alle parole viene restituito lo spazio. È una stima basata su ciò che appare sullo schermo, quindi a volte può essere unito un a capo reale. Le righe mandate a capo dal terminale vengono sempre copiate come una sola riga.</string>
+    <string name="settings_section_mozc_dict">Migliora la conversione giapponese</string>
+    <string name="settings_mozc_dict_desc">Passa a un dizionario di conversione più grande, di circa 1,28 milioni di parole (il dizionario Mozc). Non fa parte dell’app; lo scarica solo chi tocca il pulsante (circa %1$s, circa 57 MB sul telefono). Eliminandolo si torna al dizionario integrato. Le conversioni apprese e i dizionari utente continuano a funzionare.</string>
+    <string name="settings_mozc_dict_install">Scarica e installa (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Download %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Verifica e installazione…</string>
+    <string name="settings_mozc_dict_installed">Installato (%1$s in uso). La conversione usa questo dizionario.</string>
+    <string name="settings_mozc_dict_failed">Installazione impossibile: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Annulla</string>
+    <string name="settings_mozc_dict_remove">Elimina e torna al dizionario integrato</string>
+    <string name="settings_mozc_dict_remove_title">Eliminare il dizionario grande?</string>
+    <string name="settings_mozc_dict_remove_msg">La conversione torna al dizionario integrato. Per usarlo di nuovo bisognerà scaricarlo un’altra volta.</string>
+    <string name="oss_purpose_mozc_dict">Parole e costi di connessione tra categorie grammaticali del dizionario di conversione facoltativo (solo se installato con “Migliora la conversione giapponese”)</string>
+    <string name="settings_gui_scroll_fling">Continua lo scorrimento GUI dopo aver alzato il dito</string>
+    <string name="settings_gui_scroll_fling_desc">Attivo: dopo uno scorrimento rapido, il movimento continua a quella velocità e rallenta fino a fermarsi (come su un telefono). Tocca lo schermo per fermarlo (quel tocco non è un clic). Disattivo: lo scorrimento si ferma quando alzi il dito.</string>
 </resources>

@@ -1473,4 +1473,23 @@ Font: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Serial: koneksi terputus. Menyambung ulang setiap 3 detik.</string>
     <string name="banner_serial_tcp_failed">✗ Serial: tidak bisa terhubung: %1$s (dicoba lagi setiap 3 detik)</string>
     <string name="oss_purpose_usb_serial">Koneksi serial USB (chip USB-ke-serial dan papan CDC-ACM)</string>
+    <string name="settings_no_wrap_cols">Lebar baris tanpa bungkus baris</string>
+    <string name="settings_no_wrap_cols_value">%1$d kolom</string>
+    <string name="settings_no_wrap_cols_desc">Saat bungkus baris nonaktif, program diberi tahu bahwa layar selebar ini, dan baris yang lebih panjang dibungkus pada lebar ini. Garis dan kotak input yang digambar program selebar layar juga memanjang sampai lebar ini. Nilai yang lebih besar memakai lebih banyak memori, karena riwayat juga disimpan dengan lebar ini.</string>
+    <string name="settings_copy_join_fitted">Salin teks yang dipotong sesuai layar sebagai satu baris</string>
+    <string name="settings_copy_join_fitted_desc">Beberapa program, seperti alat obrolan AI, memotong sendiri teksnya sesuai lebar layar. Jika aktif, penyalinan menghapus pemisah baris yang tampaknya ditambahkan seperti itu dan mempertahankan yang lain. Teks Jepang dan teks lebar penuh lainnya disambung langsung; kata-kata mendapat kembali spasinya. Ini perkiraan dari tampilan layar, jadi pemisah baris asli kadang bisa ikut tersambung. Baris yang dibungkus terminal sendiri selalu disalin sebagai satu baris.</string>
+    <string name="settings_section_mozc_dict">Tingkatkan konversi bahasa Jepang</string>
+    <string name="settings_mozc_dict_desc">Mengganti kamus konversi dengan kamus yang lebih besar, sekitar 1,28 juta kata (kamus Mozc). Kamus ini bukan bagian dari aplikasi; hanya yang mengetuk tombol yang mengunduhnya (sekitar %1$s, sekitar 57 MB di ponsel). Jika dihapus, kamus bawaan dipakai lagi. Konversi yang sudah dipelajari dan kamus pengguna tetap berfungsi.</string>
+    <string name="settings_mozc_dict_install">Unduh dan pasang (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Mengunduh %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Memeriksa dan memasang…</string>
+    <string name="settings_mozc_dict_installed">Terpasang (memakai %1$s). Konversi memakai kamus ini.</string>
+    <string name="settings_mozc_dict_failed">Tidak bisa memasang: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Batal</string>
+    <string name="settings_mozc_dict_remove">Hapus dan kembali ke kamus bawaan</string>
+    <string name="settings_mozc_dict_remove_title">Hapus kamus besar?</string>
+    <string name="settings_mozc_dict_remove_msg">Konversi kembali ke kamus bawaan. Untuk memakainya lagi, kamus harus diunduh ulang.</string>
+    <string name="oss_purpose_mozc_dict">Kata dan biaya sambungan kelas kata dari kamus konversi opsional (hanya jika dipasang lewat “Tingkatkan konversi bahasa Jepang”)</string>
+    <string name="settings_gui_scroll_fling">Lanjutkan guliran GUI setelah jari diangkat</string>
+    <string name="settings_gui_scroll_fling_desc">Aktif: setelah usapan cepat, guliran berlanjut dengan kecepatan itu lalu melambat sampai berhenti (seperti di ponsel). Sentuh layar untuk menghentikannya (sentuhan itu bukan klik). Nonaktif: guliran berhenti saat jari diangkat.</string>
 </resources>

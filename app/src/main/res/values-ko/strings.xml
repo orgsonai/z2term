@@ -1477,4 +1477,23 @@ SSH 연결: %3$d
     <string name="banner_serial_tcp_lost">⚠ 시리얼: 연결이 끊겼습니다. 3초마다 다시 연결합니다.</string>
     <string name="banner_serial_tcp_failed">✗ 시리얼: 연결할 수 없습니다: %1$s (3초마다 다시 시도)</string>
     <string name="oss_purpose_usb_serial">USB 시리얼 연결 (USB 시리얼 변환 칩과 CDC-ACM 보드)</string>
+    <string name="settings_no_wrap_cols">줄바꿈하지 않을 때의 한 줄 너비</string>
+    <string name="settings_no_wrap_cols_value">%1$d자리</string>
+    <string name="settings_no_wrap_cols_desc">줄바꿈을 끄면 프로그램에 화면 너비가 이만큼이라고 알립니다. 이보다 긴 줄은 이 너비에서 줄이 바뀝니다. 프로그램이 화면 가득 그리는 가로줄과 입력 상자도 이 너비까지 늘어납니다. 기록도 이 너비로 보관하므로 값이 클수록 메모리를 더 씁니다.</string>
+    <string name="settings_copy_join_fitted">화면 너비에 맞춰 나뉜 글을 한 줄로 복사</string>
+    <string name="settings_copy_join_fitted_desc">AI와 대화하는 도구처럼 화면 너비에 맞춰 스스로 줄을 바꾸는 프로그램이 있습니다. 켜면 복사할 때 그렇게 들어간 것으로 보이는 줄바꿈만 없애고 나머지 줄바꿈은 남깁니다. 일본어 등 전각 문자는 그대로 잇고, 단어 사이에는 공백을 되돌립니다. 화면에 보이는 모양으로 추정하므로 실제 줄바꿈이 이어질 수도 있습니다. 터미널이 스스로 줄을 바꾼 줄은 항상 한 줄로 복사합니다.</string>
+    <string name="settings_section_mozc_dict">일본어 변환 정확도 높이기</string>
+    <string name="settings_mozc_dict_desc">변환에 쓰는 사전을 약 128만 단어의 큰 사전(Mozc 사전)으로 바꿉니다. 앱에는 들어 있지 않으며 버튼을 누른 사람만 다운로드합니다(약 %1$s, 휴대전화에서는 약 57MB). 삭제하면 내장 사전으로 돌아갑니다. 학습한 변환과 사용자 사전은 그대로 쓸 수 있습니다.</string>
+    <string name="settings_mozc_dict_install">다운로드하여 설치 (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">다운로드 중 %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">확인하고 설치하는 중…</string>
+    <string name="settings_mozc_dict_installed">설치되어 있습니다 (%1$s 사용). 변환에 이 사전을 씁니다.</string>
+    <string name="settings_mozc_dict_failed">설치하지 못했습니다: %1$s</string>
+    <string name="settings_mozc_dict_cancel">취소</string>
+    <string name="settings_mozc_dict_remove">삭제하고 내장 사전으로 돌아가기</string>
+    <string name="settings_mozc_dict_remove_title">큰 사전을 삭제할까요?</string>
+    <string name="settings_mozc_dict_remove_msg">변환이 내장 사전으로 돌아갑니다. 다시 쓰려면 또 다운로드해야 합니다.</string>
+    <string name="oss_purpose_mozc_dict">나중에 설치하는 변환 사전의 단어와 품사 연결 비용 (“일본어 변환 정확도 높이기”로 설치한 경우만)</string>
+    <string name="settings_gui_scroll_fling">손가락을 뗀 뒤에도 GUI 스크롤 계속하기</string>
+    <string name="settings_gui_scroll_fling_desc">켜면 튕기듯 손가락을 뗐을 때 그 속도로 스크롤이 이어지다가 점점 느려지며 멈춥니다(휴대전화와 같음). 화면을 터치하면 멈춥니다(그 터치는 클릭이 되지 않습니다). 끄면 손가락을 뗀 곳에서 멈춥니다.</string>
 </resources>

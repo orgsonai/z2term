@@ -1484,4 +1484,23 @@ SSH 连接目标 %3$d 个
     <string name="banner_serial_tcp_lost">⚠ 串口：连接已断开。每 3 秒重新连接。</string>
     <string name="banner_serial_tcp_failed">✗ 串口：无法连接：%1$s（每 3 秒重试）</string>
     <string name="oss_purpose_usb_serial">USB 串口连接（USB 转串口芯片和 CDC-ACM 开发板）</string>
+    <string name="settings_no_wrap_cols">不换行时每行的列数</string>
+    <string name="settings_no_wrap_cols_value">%1$d 列</string>
+    <string name="settings_no_wrap_cols_desc">不换行时，会告诉程序屏幕有这么宽，更长的行在此宽度处换行。程序画满整行的横线和输入框也会延伸到这个宽度。历史记录也按这个宽度保存，所以数值越大占用的内存越多。</string>
+    <string name="settings_copy_join_fitted">将按屏幕宽度断开的文字复制为一行</string>
+    <string name="settings_copy_join_fitted_desc">有些程序（例如 AI 对话工具）会按屏幕宽度自行插入换行。开启后，复制时只去掉看起来是这样插入的换行，保留其他换行。日文等全角文字直接相连，英文单词之间补回空格。这是根据屏幕显示推测的，偶尔可能会把真正的换行也连起来。终端自己折行的内容始终复制为一行。</string>
+    <string name="settings_section_mozc_dict">提高日文转换的准确度</string>
+    <string name="settings_mozc_dict_desc">把转换用的词典换成约 128 万词的大词典（Mozc 词典）。应用中不包含此词典，只有点按按钮的人才会下载（约 %1$s，在手机上约占 57MB）。删除后恢复为内置词典。已学习的转换和用户词典可以照常使用。</string>
+    <string name="settings_mozc_dict_install">下载并安装（%1$s）</string>
+    <string name="settings_mozc_dict_downloading">正在下载 %1$d%%（%2$s / %3$s）</string>
+    <string name="settings_mozc_dict_installing">正在检查并安装…</string>
+    <string name="settings_mozc_dict_installed">已安装（占用 %1$s）。转换正在使用此词典。</string>
+    <string name="settings_mozc_dict_failed">安装失败: %1$s</string>
+    <string name="settings_mozc_dict_cancel">取消</string>
+    <string name="settings_mozc_dict_remove">删除并恢复为内置词典</string>
+    <string name="settings_mozc_dict_remove_title">要删除大词典吗？</string>
+    <string name="settings_mozc_dict_remove_msg">转换将恢复为内置词典。再次使用时需要重新下载。</string>
+    <string name="oss_purpose_mozc_dict">可选转换词典的词语和词性连接成本（仅在通过“提高日文转换的准确度”安装时）</string>
+    <string name="settings_gui_scroll_fling">手指离开后 GUI 继续滚动</string>
+    <string name="settings_gui_scroll_fling_desc">开启: 快速滑动后松手，会按该速度继续滚动，并逐渐减慢直到停止（与手机相同）。触摸屏幕即可停止（该触摸不算点击）。关闭: 手指离开时停止滚动。</string>
 </resources>

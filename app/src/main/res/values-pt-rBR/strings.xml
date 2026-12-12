@@ -1493,4 +1493,23 @@ Fontes: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Serial: a conexão caiu. Reconectando a cada 3 segundos.</string>
     <string name="banner_serial_tcp_failed">✗ Serial: não foi possível conectar: %1$s (tentando de novo a cada 3 segundos)</string>
     <string name="oss_purpose_usb_serial">Conexões seriais USB (chips USB-serial e placas CDC-ACM)</string>
+    <string name="settings_no_wrap_cols">Largura da linha sem quebra</string>
+    <string name="settings_no_wrap_cols_value">%1$d colunas</string>
+    <string name="settings_no_wrap_cols_desc">Sem quebra de linha, os programas são informados de que a tela tem esta largura, e linhas mais longas quebram nela. As linhas e caixas de entrada que os programas desenham na largura toda também vão até aí. Valores maiores usam mais memória, porque o histórico também é guardado nesta largura.</string>
+    <string name="settings_copy_join_fitted">Copiar em uma só linha o texto quebrado para caber na tela</string>
+    <string name="settings_copy_join_fitted_desc">Alguns programas, como ferramentas de chat com IA, quebram o próprio texto conforme a largura da tela. Quando ativado, a cópia remove as quebras de linha que parecem ter sido adicionadas assim e mantém as demais. Japonês e outros textos de largura total são unidos diretamente; as palavras recebem o espaço de volta. É uma estimativa a partir do que a tela mostra, então às vezes uma quebra de linha real pode ser unida. Linhas quebradas pelo próprio terminal são sempre copiadas como uma só.</string>
+    <string name="settings_section_mozc_dict">Melhorar a conversão de japonês</string>
+    <string name="settings_mozc_dict_desc">Troca o dicionário de conversão por um maior, com cerca de 1,28 milhão de palavras (o dicionário do Mozc). Ele não faz parte do app; só quem toca no botão faz o download (cerca de %1$s, cerca de 57 MB no celular). Ao excluir, volta o dicionário integrado. As conversões aprendidas e os dicionários do usuário continuam funcionando.</string>
+    <string name="settings_mozc_dict_install">Baixar e instalar (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Baixando %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Verificando e instalando…</string>
+    <string name="settings_mozc_dict_installed">Instalado (%1$s em uso). A conversão usa este dicionário.</string>
+    <string name="settings_mozc_dict_failed">Não foi possível instalar: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Cancelar</string>
+    <string name="settings_mozc_dict_remove">Excluir e voltar ao dicionário integrado</string>
+    <string name="settings_mozc_dict_remove_title">Excluir o dicionário maior?</string>
+    <string name="settings_mozc_dict_remove_msg">A conversão volta ao dicionário integrado. Para usá-lo de novo, será preciso baixar outra vez.</string>
+    <string name="oss_purpose_mozc_dict">Palavras e custos de conexão entre classes gramaticais do dicionário de conversão opcional (somente se instalado em “Melhorar a conversão de japonês”)</string>
+    <string name="settings_gui_scroll_fling">Continuar a rolagem GUI depois de levantar o dedo</string>
+    <string name="settings_gui_scroll_fling_desc">Ativado: ao deslizar rápido, a rolagem continua nessa velocidade e vai diminuindo até parar (como em um celular). Toque na tela para parar (esse toque não é um clique). Desativado: a rolagem para quando você levanta o dedo.</string>
 </resources>

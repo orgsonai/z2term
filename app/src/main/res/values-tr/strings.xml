@@ -1482,4 +1482,23 @@ Yazı tipleri: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Seri: bağlantı koptu. 3 saniyede bir yeniden bağlanılıyor.</string>
     <string name="banner_serial_tcp_failed">✗ Seri: bağlanılamıyor: %1$s (3 saniyede bir yeniden deneniyor)</string>
     <string name="oss_purpose_usb_serial">USB seri bağlantılar (USB-seri çipleri ve CDC-ACM kartları)</string>
+    <string name="settings_no_wrap_cols">Kaydırmasız satır genişliği</string>
+    <string name="settings_no_wrap_cols_value">%1$d sütun</string>
+    <string name="settings_no_wrap_cols_desc">Satır kaydırma kapalıyken programlara ekranın bu genişlikte olduğu bildirilir ve daha uzun satırlar bu genişlikte alt satıra geçer. Programların tam genişlikte çizdiği çizgiler ve giriş kutuları da bu genişliğe uzar. Geçmiş de bu genişlikte tutulduğu için büyük değerler daha çok bellek kullanır.</string>
+    <string name="settings_copy_join_fitted">Ekrana sığması için bölünen metni tek satır olarak kopyala</string>
+    <string name="settings_copy_join_fitted_desc">Yapay zekâ sohbet araçları gibi bazı programlar metnini ekran genişliğine göre kendisi böler. Açıkken kopyalama, bu şekilde eklenmiş görünen satır sonlarını kaldırır, diğerlerini korur. Japonca ve diğer tam genişlikli metinler doğrudan birleştirilir; kelimelerin arasına boşluk geri konur. Bu, ekranda görünene göre bir tahmindir; bu yüzden bazen gerçek bir satır sonu da birleşebilir. Terminalin kendisinin böldüğü satırlar her zaman tek satır olarak kopyalanır.</string>
+    <string name="settings_section_mozc_dict">Japonca dönüştürmeyi iyileştir</string>
+    <string name="settings_mozc_dict_desc">Dönüştürmeyi yaklaşık 1,28 milyon kelimelik daha büyük bir sözlüğe (Mozc sözlüğü) geçirir. Uygulamanın parçası değildir; yalnızca düğmeye dokunanlar indirir (yaklaşık %1$s, telefonda yaklaşık 57 MB). Silinince yerleşik sözlüğe dönülür. Öğrenilen dönüştürmeler ve kullanıcı sözlükleri çalışmaya devam eder.</string>
+    <string name="settings_mozc_dict_install">İndir ve yükle (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">İndiriliyor: %%%1$d (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Denetleniyor ve yükleniyor…</string>
+    <string name="settings_mozc_dict_installed">Yüklü (%1$s kullanılıyor). Dönüştürme bu sözlüğü kullanıyor.</string>
+    <string name="settings_mozc_dict_failed">Yüklenemedi: %1$s</string>
+    <string name="settings_mozc_dict_cancel">İptal</string>
+    <string name="settings_mozc_dict_remove">Sil ve yerleşik sözlüğe dön</string>
+    <string name="settings_mozc_dict_remove_title">Büyük sözlük silinsin mi?</string>
+    <string name="settings_mozc_dict_remove_msg">Dönüştürme yerleşik sözlüğe döner. Yeniden kullanmak için tekrar indirmek gerekir.</string>
+    <string name="oss_purpose_mozc_dict">İsteğe bağlı dönüştürme sözlüğünün kelimeleri ve sözcük türü bağlantı maliyetleri (yalnızca “Japonca dönüştürmeyi iyileştir” ile yüklendiğinde)</string>
+    <string name="settings_gui_scroll_fling">Parmak kalktıktan sonra GUI kaydırması sürsün</string>
+    <string name="settings_gui_scroll_fling_desc">Açık: hızla kaydırıp bırakınca kaydırma o hızla sürer, yavaşlayarak durur (telefondaki gibi). Durdurmak için ekrana dokunun (bu dokunuş tıklama sayılmaz). Kapalı: parmağınızı kaldırınca kaydırma durur.</string>
 </resources>

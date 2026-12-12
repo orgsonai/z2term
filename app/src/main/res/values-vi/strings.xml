@@ -1472,4 +1472,23 @@ Phông chữ: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Nối tiếp: kết nối bị ngắt. Đang kết nối lại mỗi 3 giây.</string>
     <string name="banner_serial_tcp_failed">✗ Nối tiếp: không kết nối được: %1$s (thử lại mỗi 3 giây)</string>
     <string name="oss_purpose_usb_serial">Kết nối nối tiếp qua USB (chip USB-nối tiếp và bo mạch CDC-ACM)</string>
+    <string name="settings_no_wrap_cols">Độ rộng dòng khi không ngắt dòng</string>
+    <string name="settings_no_wrap_cols_value">%1$d cột</string>
+    <string name="settings_no_wrap_cols_desc">Khi tắt ngắt dòng, chương trình được báo rằng màn hình rộng chừng này, và dòng dài hơn sẽ xuống dòng ở độ rộng này. Các đường kẻ và ô nhập mà chương trình vẽ hết chiều ngang cũng kéo dài đến độ rộng này. Giá trị lớn hơn dùng nhiều bộ nhớ hơn, vì lịch sử cũng được giữ ở độ rộng này.</string>
+    <string name="settings_copy_join_fitted">Sao chép thành một dòng phần văn bản bị ngắt cho vừa màn hình</string>
+    <string name="settings_copy_join_fitted_desc">Một số chương trình, như công cụ trò chuyện với AI, tự ngắt văn bản theo độ rộng màn hình. Khi bật, việc sao chép bỏ những chỗ ngắt dòng có vẻ được thêm như vậy và giữ lại các chỗ khác. Tiếng Nhật và văn bản toàn chiều rộng khác được nối liền; giữa các từ được trả lại khoảng trắng. Đây là phỏng đoán theo những gì màn hình hiển thị, nên đôi khi một chỗ ngắt dòng thật cũng có thể bị nối. Dòng do chính terminal ngắt luôn được sao chép thành một dòng.</string>
+    <string name="settings_section_mozc_dict">Cải thiện chuyển đổi tiếng Nhật</string>
+    <string name="settings_mozc_dict_desc">Chuyển sang từ điển chuyển đổi lớn hơn, khoảng 1,28 triệu từ (từ điển Mozc). Từ điển này không có sẵn trong ứng dụng; chỉ người chạm vào nút mới tải xuống (khoảng %1$s, chiếm khoảng 57 MB trên điện thoại). Khi xóa, từ điển tích hợp được dùng lại. Các chuyển đổi đã học và từ điển người dùng vẫn hoạt động.</string>
+    <string name="settings_mozc_dict_install">Tải xuống và cài đặt (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Đang tải xuống %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Đang kiểm tra và cài đặt…</string>
+    <string name="settings_mozc_dict_installed">Đã cài đặt (dùng %1$s). Việc chuyển đổi đang dùng từ điển này.</string>
+    <string name="settings_mozc_dict_failed">Không cài đặt được: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Hủy</string>
+    <string name="settings_mozc_dict_remove">Xóa và quay lại từ điển tích hợp</string>
+    <string name="settings_mozc_dict_remove_title">Xóa từ điển lớn?</string>
+    <string name="settings_mozc_dict_remove_msg">Việc chuyển đổi quay lại từ điển tích hợp. Muốn dùng lại thì phải tải xuống lần nữa.</string>
+    <string name="oss_purpose_mozc_dict">Từ và chi phí nối từ loại của từ điển chuyển đổi tùy chọn (chỉ khi cài bằng “Cải thiện chuyển đổi tiếng Nhật”)</string>
+    <string name="settings_gui_scroll_fling">Tiếp tục cuộn GUI sau khi nhấc ngón tay</string>
+    <string name="settings_gui_scroll_fling_desc">Bật: khi vuốt nhanh rồi nhấc tay, việc cuộn tiếp tục với tốc độ đó và chậm dần đến khi dừng (như trên điện thoại). Chạm vào màn hình để dừng (lần chạm đó không phải là nhấp chuột). Tắt: cuộn dừng khi bạn nhấc ngón tay.</string>
 </resources>

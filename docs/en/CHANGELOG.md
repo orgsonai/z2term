@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.40 (versionCode 1213)** The settings added in 1.2.13–1.2.16 (Japanese conversion dictionary, line width without wrapping, copying text broken to fit the screen, GUI scrolling) appeared in English in languages other than Japanese and English; they are now translated into the 12 other languages. Behaviour is the same as 1.2.39.
+
 **1.2.39 (versionCode 1212)** In an OS installed with 1.2.35 or earlier, a regular user under root chroot could not start a shell or run commands. This is now corrected automatically: the first time you open that OS under chroot after updating, z2term opens up the overly strict permissions in `/usr`, `/etc` and so on, once. There is no need to reinstall the OS. Password and key files and the contents of home folders are not changed. A regular user can now also write to `/tmp`, and a new tab no longer occasionally opens under z2root when chroot is the selected engine.
 
 **1.2.38 (versionCode 1211)** Files z2term writes into an OS (`/etc/bash.bashrc`, `/etc/zsh/zshrc`, the font settings and so on) were readable only by their owner, so a regular user under root chroot got errors. This is also corrected in an OS you already installed, the next time you open a terminal.

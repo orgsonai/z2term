@@ -1483,4 +1483,23 @@ Schriften: %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Seriell: Die Verbindung ist abgebrochen. Neuer Versuch alle 3 Sekunden.</string>
     <string name="banner_serial_tcp_failed">✗ Seriell: Verbindung nicht möglich: %1$s (neuer Versuch alle 3 Sekunden)</string>
     <string name="oss_purpose_usb_serial">Serielle USB-Verbindungen (USB-Seriell-Chips und CDC-ACM-Boards)</string>
+    <string name="settings_no_wrap_cols">Zeilenbreite ohne Umbruch</string>
+    <string name="settings_no_wrap_cols_value">%1$d Spalten</string>
+    <string name="settings_no_wrap_cols_desc">Ohne Umbruch wird Programmen gemeldet, dass der Bildschirm so breit ist; längere Zeilen werden bei dieser Breite umgebrochen. Linien und Eingabefelder, die Programme über die ganze Breite zeichnen, werden ebenfalls so breit. Größere Werte brauchen mehr Speicher, weil auch der Verlauf in dieser Breite gehalten wird.</string>
+    <string name="settings_copy_join_fitted">An die Bildschirmbreite angepassten Text als eine Zeile kopieren</string>
+    <string name="settings_copy_join_fitted_desc">Manche Programme, etwa KI-Chat-Werkzeuge, brechen ihren Text selbst passend zur Bildschirmbreite um. Wenn eingeschaltet, entfernt das Kopieren die Zeilenumbrüche, die so entstanden zu sein scheinen, und behält die übrigen. Japanischer und anderer Text in voller Breite wird direkt verbunden, Wörter erhalten ihr Leerzeichen zurück. Das wird aus der Bildschirmanzeige geschätzt, daher kann gelegentlich ein echter Zeilenumbruch verloren gehen. Zeilen, die das Terminal selbst umbricht, werden immer als eine Zeile kopiert.</string>
+    <string name="settings_section_mozc_dict">Japanische Umwandlung verbessern</string>
+    <string name="settings_mozc_dict_desc">Stellt die Umwandlung auf ein größeres Wörterbuch mit etwa 1,28 Millionen Wörtern um (das Mozc-Wörterbuch). Es ist nicht Teil der App; nur wer auf die Schaltfläche tippt, lädt es herunter (etwa %1$s, auf dem Telefon etwa 57 MB). Nach dem Löschen gilt wieder das eingebaute Wörterbuch. Gelernte Umwandlungen und Benutzerwörterbücher funktionieren weiter.</string>
+    <string name="settings_mozc_dict_install">Herunterladen und installieren (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Wird heruntergeladen: %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Wird geprüft und installiert…</string>
+    <string name="settings_mozc_dict_installed">Installiert (%1$s belegt). Die Umwandlung nutzt dieses Wörterbuch.</string>
+    <string name="settings_mozc_dict_failed">Installation nicht möglich: %1$s</string>
+    <string name="settings_mozc_dict_cancel">Abbrechen</string>
+    <string name="settings_mozc_dict_remove">Löschen und zum eingebauten Wörterbuch zurückkehren</string>
+    <string name="settings_mozc_dict_remove_title">Das größere Wörterbuch löschen?</string>
+    <string name="settings_mozc_dict_remove_msg">Die Umwandlung nutzt wieder das eingebaute Wörterbuch. Um das größere erneut zu nutzen, muss es noch einmal heruntergeladen werden.</string>
+    <string name="oss_purpose_mozc_dict">Wörter und Wortart-Verbindungskosten des optionalen Umwandlungswörterbuchs (nur wenn über „Japanische Umwandlung verbessern“ installiert)</string>
+    <string name="settings_gui_scroll_fling">GUI nach dem Loslassen weiterscrollen</string>
+    <string name="settings_gui_scroll_fling_desc">Ein: Nach dem Wischen läuft das Scrollen mit dieser Geschwindigkeit weiter und wird langsamer, bis es stoppt (wie auf dem Telefon). Eine Berührung des Bildschirms stoppt es (diese Berührung ist kein Klick). Aus: Das Scrollen stoppt, sobald du den Finger hebst.</string>
 </resources>

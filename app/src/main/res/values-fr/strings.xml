@@ -1493,4 +1493,23 @@ Polices : %14$d</string>
     <string name="banner_serial_tcp_lost">⚠ Série : la connexion a été coupée. Nouvelle tentative toutes les 3 secondes.</string>
     <string name="banner_serial_tcp_failed">✗ Série : connexion impossible : %1$s (nouvelle tentative toutes les 3 secondes)</string>
     <string name="oss_purpose_usb_serial">Connexions série USB (puces USB-série et cartes CDC-ACM)</string>
+    <string name="settings_no_wrap_cols">Largeur de ligne sans retour à la ligne</string>
+    <string name="settings_no_wrap_cols_value">%1$d colonnes</string>
+    <string name="settings_no_wrap_cols_desc">Sans retour à la ligne, les programmes sont informés que l’écran a cette largeur, et les lignes plus longues sont coupées à cette largeur. Les traits et les zones de saisie que les programmes dessinent sur toute la largeur s’étendent aussi jusque-là. Les grandes valeurs utilisent plus de mémoire, car l’historique est conservé à cette largeur.</string>
+    <string name="settings_copy_join_fitted">Copier sur une seule ligne le texte coupé à la largeur de l’écran</string>
+    <string name="settings_copy_join_fitted_desc">Certains programmes, comme les outils de discussion avec une IA, coupent eux-mêmes leur texte à la largeur de l’écran. Si cette option est activée, la copie retire les sauts de ligne qui semblent ajoutés ainsi et garde les autres. Le japonais et les autres textes pleine chasse sont joints directement ; les mots retrouvent leur espace. C’est une estimation d’après l’affichage, un vrai saut de ligne peut donc parfois disparaître. Les lignes coupées par le terminal lui-même sont toujours copiées en une seule ligne.</string>
+    <string name="settings_section_mozc_dict">Améliorer la conversion japonaise</string>
+    <string name="settings_mozc_dict_desc">Utilise pour la conversion un dictionnaire plus grand, d’environ 1,28 million de mots (le dictionnaire Mozc). Il ne fait pas partie de l’application ; seules les personnes qui touchent le bouton le téléchargent (environ %1$s, environ 57 Mo sur le téléphone). Le supprimer rétablit le dictionnaire intégré. Les conversions apprises et les dictionnaires utilisateur continuent de fonctionner.</string>
+    <string name="settings_mozc_dict_install">Télécharger et installer (%1$s)</string>
+    <string name="settings_mozc_dict_downloading">Téléchargement %1$d%% (%2$s / %3$s)</string>
+    <string name="settings_mozc_dict_installing">Vérification et installation…</string>
+    <string name="settings_mozc_dict_installed">Installé (%1$s utilisés). La conversion utilise ce dictionnaire.</string>
+    <string name="settings_mozc_dict_failed">Installation impossible : %1$s</string>
+    <string name="settings_mozc_dict_cancel">Annuler</string>
+    <string name="settings_mozc_dict_remove">Supprimer et revenir au dictionnaire intégré</string>
+    <string name="settings_mozc_dict_remove_title">Supprimer le grand dictionnaire ?</string>
+    <string name="settings_mozc_dict_remove_msg">La conversion revient au dictionnaire intégré. Pour le réutiliser, il faudra le télécharger à nouveau.</string>
+    <string name="oss_purpose_mozc_dict">Mots et coûts de connexion entre catégories grammaticales du dictionnaire de conversion facultatif (seulement s’il est installé avec « Améliorer la conversion japonaise »)</string>
+    <string name="settings_gui_scroll_fling">Poursuivre le défilement GUI après avoir levé le doigt</string>
+    <string name="settings_gui_scroll_fling_desc">Activé : après un balayage rapide, le défilement continue à cette vitesse et ralentit jusqu’à l’arrêt (comme sur un téléphone). Touchez l’écran pour l’arrêter (ce toucher n’est pas un clic). Désactivé : le défilement s’arrête quand vous levez le doigt.</string>
 </resources>
