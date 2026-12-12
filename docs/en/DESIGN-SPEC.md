@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-12 / Target version: 1.2.40 (versionCode 1213)
+Last updated: 2026-12-12 / Target version: 1.2.41 (versionCode 1214)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2465,7 +2465,7 @@ LF/IND and explicit scroll-up (SU) move only rows inside the specified region. O
   - `TerminalKeyboard.kt`: 5-row custom keyboard. 3-state Shift, flick, long-press repeat on all keys. **The key background turns bright green when pressed**, and **during a flick the hint in the crossed-threshold direction is bolded + enlarged 1.6×** (the center character stays unchanged).
   - `JapaneseFlickKeyboard.kt`: built-in Japanese/katakana flick. Same press/flick visual feedback.
   - `KeyboardStyle.kt`: COMPACT (44dp) / SPACIOUS (60dp, 4-direction flick). `naturalHeight`. `.copy()` makes a scaled style for landscape.
-  - `KeyGestures.kt`: shared gesture for tap + long-press repeat (reports press state to the Composable via the `onPressedChange` callback). Every key waits for its press through `awaitKeyDown`, which lets a pointer go when it arrives at a position outside the key (1.2.26, reported by the user). Compose can route a pointer slightly outside a small node to that node, and in GUI tabs two fingers on the GUI (pinch or two-finger move) pressed the keys below them. 1.2.27 to 1.2.32 logged pointer positions to `~/.z2term/touch-probe.log` (`gui/TouchProbe`) to investigate; the device log showed no coordinate mismatch and no wrongly pressed key, and it wrote to every user's home, so 1.2.33 removed it.
+  - `KeyGestures.kt`: shared gesture for tap + long-press repeat (reports press state to the Composable via the `onPressedChange` callback). Every key waits for its press through `awaitKeyDown`, which lets a pointer go when it arrives at a position outside the key (1.2.26, reported by the user). Compose can route a pointer slightly outside a small node to that node, and in GUI tabs two fingers on the GUI (pinch or two-finger move) pressed the keys below them. 1.2.27 to 1.2.32 logged pointer positions to `~/.z2term/touch-probe.log` (`gui/TouchProbe`) to investigate; it wrote to every user's home, so 1.2.33 removed it. The misplaced pointers had a separate cause, fixed in 1.2.41 (`LocaleHelper`).
   - `components/SpecialKeyBar.kt`: the special key row for OS IME mode.
 - `settings/SettingsSheet.kt` + `SshAccessHelper.kt`: settings page (full screen) + SSH/storage helper.
   - Items are grouped into **10 accordions** (`settings/SettingsGroup.kt`): Display / Keyboard and input / Linux environment / **GUI** / Permissions, lock and notifications / Edge panels and QR / Maintenance / Developer / **How to use (Tips)** / About this app. ⭐ In 1.1.118 (user request) GUI left Linux environment (VNC and RDP work without any Linux installed, so nobody looking for them opens Linux environment). To avoid adding a heading, app lock moved to the permissions side of "Permissions and notifications" and the QR tools entry moved under the edge panel heading (both headings held a single item; the stored open state for the ids `app_lock` / `qr_tools` is simply no longer read). Declaration order is display order. Open/closed state is persisted by `settings/SettingsGroupStore.kt` under one fixed key per group (`settings_group_open_<id>`), so adding or removing groups never breaks existing state (groups with no stored value fall back to `defaultOpen`). A closed group does not compose its content. The header row carries a **card background plus a 1dp border** (the same treatment as the other tappable cards) so it reads as a tap target, and while the group is open the border and background shift towards the accent colour so the open/closed state is legible from the framing alone (0.8.184; before that it was just text and a ▸/▾ marker, which was hard to tell apart from the surrounding items).
@@ -4163,6 +4163,11 @@ The terminal does not expose its current line as editable field text, so word/li
   "System" **sticks to whatever was picked last**. `Resources.getSystem()` bypasses the app
   Configuration and stays clean. ⚠ Even on "System" the context is wrapped explicitly with the resolved
   `ja`/`en` (returning `base` untouched would leave the previous `Locale.setDefault` in the process).
+  ⚠ **Pass `createConfigurationContext` an empty `Configuration` holding only the language** (1.2.41).
+  Whatever is passed stays as an override. Through 1.2.40 the current configuration was copied whole, so a
+  screen created in a freeform window kept that window's size and down-scale (`mWindowingScale` on some
+  phones) after returning to full screen. On a moto g66j this scale was still 0.707 while second and later
+  fingers landed in the wrong place in the GUI (the touch sensor's values and Android's own window scale were right).
 - **The settings live in the "Keyboard and input" group** (0.8.277). In 0.8.276 they sat under
   "Permissions and notifications", where nobody looking for keyboard settings would find them.
   For the same reason the old "Input and language" group (IME learning history / language) was folded

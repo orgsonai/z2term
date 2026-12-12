@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.41 (versionCode 1214)** After z2term was opened in a freeform window and returned to full screen, the old window size and down-scale could stay behind. While they did, using two or more fingers in the GUI put the second and later fingers in the wrong place (on phones with scaled freeform windows), until z2term was restarted.
+
 **1.2.40 (versionCode 1213)** The settings added in 1.2.13–1.2.16 (Japanese conversion dictionary, line width without wrapping, copying text broken to fit the screen, GUI scrolling) appeared in English in languages other than Japanese and English; they are now translated into the 12 other languages. Behaviour is the same as 1.2.39.
 
 **1.2.39 (versionCode 1212)** In an OS installed with 1.2.35 or earlier, a regular user under root chroot could not start a shell or run commands. This is now corrected automatically: the first time you open that OS under chroot after updating, z2term opens up the overly strict permissions in `/usr`, `/etc` and so on, once. There is no need to reinstall the OS. Password and key files and the contents of home folders are not changed. A regular user can now also write to `/tmp`, and a new tab no longer occasionally opens under z2root when chroot is the selected engine.

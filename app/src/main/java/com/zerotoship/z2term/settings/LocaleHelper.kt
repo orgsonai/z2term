@@ -97,9 +97,10 @@ object LocaleHelper {
     private fun wrap(base: Context, lang: String): Context {
         val locale = Locale.forLanguageTag(lang)
         Locale.setDefault(locale)
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        // setLocales でリスト先頭にしておく (リソース解決が二段で見るため)。
+        // ⚠ **空の Configuration に言語だけを入れる** (1.2.41)。渡したものは「上書き」としてずっと残り、後から
+        // 窓が変わっても直らない。今の構成を丸ごと写していたため、フリーフォームで作られた画面が全画面に戻っても
+        // 窓の大きさとメーカー独自の縮小の倍率 (mWindowingScale) が古いままになり、2 本目以降の指の位置がずれた。
+        val config = Configuration()
         config.setLocales(android.os.LocaleList(locale))
         return base.createConfigurationContext(config)
     }
