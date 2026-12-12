@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.37 (versionCode 1210)** z2term could occasionally crash while the edge panels were being taken down (when restoring a backup or turning the panels off, for example), because an edge handle can be drawn once more just after it is removed. A crash while restoring a backup also left the restore unfinished.
+
 **1.2.36 (versionCode 1209)** The umask inside the terminal is now 0022, the usual Linux value. It used to inherit 0077 from the Android app, so every file and folder you created was private to its owner (600 / 700). Installing an OS now also applies the permissions its files were shipped with (`/usr/bin` and others used to end up as 700); write access for everyone is never given. Permissions of files in an OS you already installed are not changed. The new umask applies to newly opened tabs.
 
 **1.2.35 (versionCode 1208)** When a backup includes SSH passwords and keys, the suggested file name is now `z2term-backup-secrets-<date>.zip`. It used to be the same as for a backup without them, so the two could not be told apart by name. Without them it is still `z2term-backup-<date>.zip`. You can change the name when saving, and a backup restores whatever it is called.

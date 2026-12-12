@@ -467,6 +467,9 @@ object EdgeRuntime {
             // A preset or #RRGGBB bar keeps one fill; its outline and badge take the contrasting ink.
             val barFill = EdgeBarColor.fill(f["bar-color"])
             val barInk = barFill?.let { EdgeBarColor.ink(it) }
+            // ⚠ onDraw の中で dp() を呼ばない。窓を外しても予約済みの描画が 1 回残ることがあり、その時には
+            // destroy() が windowContext を消しているので、アプリごと落ちていた (1.2.37)。
+            val hairline = dp(1).coerceAtLeast(1)
             val view = object : TextView(ui()) {
                 override fun onDraw(canvas: android.graphics.Canvas) {
                     if (!button) {
@@ -474,7 +477,7 @@ object EdgeRuntime {
                         val visibleWidth = if (relocating) this.width else size.coerceAtMost(this.width)
                         val left = if (right && !relocating) this.width - visibleWidth else 0
                         barBackground.setColor(barFill ?: if (blackBar) Color.BLACK else Color.WHITE)
-                        barBackground.setStroke(minOf(dp(1).coerceAtLeast(1), (visibleWidth / 4).coerceAtLeast(1)),
+                        barBackground.setStroke(minOf(hairline, (visibleWidth / 4).coerceAtLeast(1)),
                             barInk ?: if (blackBar) Color.WHITE else Color.BLACK)
                         barBackground.cornerRadius = minOf(visibleWidth, this.height) / 2f
                         barBackground.setBounds(left, 0, left + visibleWidth, this.height)
