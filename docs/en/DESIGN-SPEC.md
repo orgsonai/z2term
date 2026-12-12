@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-12 / Target version: 1.2.37 (versionCode 1210)
+Last updated: 2026-12-12 / Target version: 1.2.38 (versionCode 1211)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -2081,7 +2081,7 @@ when `executionEngine = "chroot"`, `launchChroot()` is used.
     - The check lives on the host (`ProotLauncher.needsPacmanKeyring`) and only looks at whether `etc/pacman.conf` exists and `etc/pacman.d/gnupg/trustdb.gpg` does not. It resolves without waking the guest, so **a device that is already set up emits no extra command at all**. The script itself is idempotent and exits immediately on distros without pacman.
     - **It runs on screen** (in the terminal, not as a banner). It can take tens of seconds, and waiting in silence is indistinguishable from a hang. Ctrl-C is fine — the next tab retries.
   - Permissions are **those in the tar, minus write for group and others** (1.2.36, `DistroInstaller.installMode`); sudo refuses files anyone can write. Up to 1.2.35 only the owner bits were applied, leaving even `/usr/bin` as 700. ⚠ An OS already installed is left alone (bumping `ROOTFS_VERSION` would extract the OS again and lose what was installed).
-  - **The umask is 0022** (1.2.36). The app process has 0077, which survives exec. It is set on the child side of `pty_jni.cpp` and at the top of the chroot bootstrap; tabs, always-on servers and automation runs all go through these.
+  - **The umask is 0022** (1.2.36). The app process has 0077, which survives exec. It is set on the child side of `pty_jni.cpp` and at the top of the chroot bootstrap; tabs, always-on servers and automation runs all go through these. It does not cover what the app writes directly (`/etc/bash.bashrc` etc.), so `OwnFilePermissions` adds read access to a fixed list of paths at every launch (1.2.38). The umask of the whole app is left alone, since that would open up its own settings and keys.
 - `DistroDownloader`: HTTP DL + SHA256 verification, cached at `cacheDir/distros/<id>-<abi>.tgz` (deleted via `deleteCachedArchive` right after a successful install, so it is almost always empty).
 - `RootfsCacheCleaner`: backs the "Clear cache" setting. Android's `cacheDir` is almost always empty, so instead it sweeps the **re-downloadable caches inside the rootfs** — the part that actually consumes storage — by direct file deletion. Targets across every installed OS (`filesDir/distros/<id>`): `var/cache/pacman/pkg`, `var/cache/apt/archives`, `var/cache/apk`, `.cache` of root and each user, plus the whole `cacheDir`. It **never touches `/tmp` (which a running session may hold open), installed packages, settings, or user files**. The confirmation dialog itemizes each "label … size" before deleting (the old one-tap delete is gone).
 

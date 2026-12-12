@@ -750,6 +750,7 @@ class ProotLauncher(private val context: Context) {
         Log.i(TAG, "Launching z2root: distro=$distroId, command=$resolvedCommand (requested=$command)")
         Log.d(TAG, "Args: ${args.joinToString(" ")}")
 
+        OwnFilePermissions.apply(rootfs)
         return DistroProcesses.register(distroId, PtyProcess.create(
             command = engineBinary.absolutePath,
             args = args.toTypedArray(),
@@ -846,6 +847,7 @@ class ProotLauncher(private val context: Context) {
         )
 
         Log.i(TAG, "Launching chroot: distro=$distroId, su=$su, shell=$resolvedShell")
+        OwnFilePermissions.apply(rootfs)
         return DistroProcesses.register(distroId, PtyProcess.create(
             command = su,
             args = arrayOf("su", "-c", script),

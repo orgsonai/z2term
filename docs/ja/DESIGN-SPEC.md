@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-12 / 対象バージョン: 1.2.37 (versionCode 1210)
+最終更新: 2026-12-12 / 対象バージョン: 1.2.38 (versionCode 1211)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -2054,7 +2054,7 @@ z2diag: id-u=0 id-ur=0 sh-EUID=10576 sh-UID=10576 bash-EUID=10576
     - 判定はホスト側 (`ProotLauncher.needsPacmanKeyring`) で `etc/pacman.conf` の有無と `etc/pacman.d/gnupg/trustdb.gpg` の有無だけを見る。ゲストを起こさずに決まるので、**済んでいる端末では余計なコマンドが 1 行も出ない**。スクリプト自体も冪等で、pacman が無い distro では即 exit する。
     - **画面の上で走らせる**（バナーではなく端末に出す）。数十秒かかることがあり、黙って待たせると「固まった」と区別が付かない。Ctrl-C で止めても次に開いたときにやり直す。
   - パーミッションは **tar のものを付け、グループ・その他の書き込みだけ落とす** (1.2.36・`DistroInstaller.installMode`)。誰でも書けると sudo が拒否する。1.2.35 までは所有者のビットだけを付けていて、`/usr/bin` まで 700 だった。⚠ 入っている OS は変えない (`ROOTFS_VERSION` を上げると OS が展開し直しになり、入れたものが消える)。
-  - **umask は 0022** (1.2.36)。アプリのプロセスは 0077 で、exec を越えて引き継がれる。`pty_jni.cpp` の子側と chroot の起動台本の頭で決める。タブ・常駐サーバー・自動化の実行は全部この道を通る。
+  - **umask は 0022** (1.2.36)。アプリのプロセスは 0077 で、exec を越えて引き継がれる。`pty_jni.cpp` の子側と chroot の起動台本の頭で決める。タブ・常駐サーバー・自動化の実行は全部この道を通る。アプリが直接書くもの (`/etc/bash.bashrc` など) には効かないので、起動のたびに `OwnFilePermissions` が決まったパスにだけ読み取りを足す (1.2.38)。アプリ全体の umask は変えない (アプリ自身の設定や鍵まで読める権限になる)。
 - `DistroDownloader`: HTTP DL + SHA256 検証、`cacheDir/distros/<id>-<abi>.tgz` にキャッシュ (インストール成功直後に `deleteCachedArchive` で消すため常時ほぼ空)。
 - `RootfsCacheCleaner`: 設定「キャッシュ削除」の実体。Android の `cacheDir` はほぼ空なので、実際に容量を食う **rootfs 内の再取得可能キャッシュ** を直接ファイル削除で掃除する。対象は全インストール OS (`filesDir/distros/<id>`) の `var/cache/pacman/pkg`・`var/cache/apt/archives`・`var/cache/apk`・`root`/各ユーザの `.cache`、および `cacheDir` 全体。**稼働中セッションが握る恐れのある `/tmp` やパッケージ本体・設定・ユーザファイルには触れない**。確認ダイアログで「項目名 … サイズ」を 1 件ずつ列挙してから削除する (ワンタップ即削除を廃止)。
 
