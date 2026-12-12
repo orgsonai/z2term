@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-12 / Target version: 1.2.34 (versionCode 1207)
+Last updated: 2026-12-12 / Target version: 1.2.35 (versionCode 1208)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -1109,7 +1109,7 @@ An Android app UID cannot directly `open` `/dev/bus/usb/...`, while `UsbManager.
 
 **Restoring merges, it does not overwrite**: matching ids are replaced, anything absent from the backup is left alone — restoring an old backup must not delete what you built since. `peek` shows the counts **before** anything is applied. ⚠ The manifest is whatever the author wrote, so for unencrypted backups the rule and macro counts are recounted from the contents (1.0.49). ⛔ **Automatic settings come in stopped by default** (1.0.49, `keepAutomation` of `BackupManager.import`): automation rules are written back with `enabled=0` (`stoppedRule` drops the `enabled` lines and appends one), resident servers keep their list but all turn off, the auto-start at boot (`servers_autostart_on_boot`) and the new-tab start command (`init_command`) are not restored, and edge panels get their contents back with the panels themselves off. Restoring a file from someone else would otherwise start running commands before you had looked at them. Macros, tiles and snippets only run when tapped or called by the automation above, so they are restored as they are. Only ticking "Keep automatic settings running" on the restore screen restores them as they were; afterwards the screen shows how many were left stopped. Macros, rules and dictionaries accept flat filenames; nested edge paths reject empty segments, `..` and symlinks. Edge definitions and tab references are checked before applying settings. Other zip entries containing `/` are dropped (this is a path where a file from someone else is opened, so nothing may escape the target directory).
 
-**The destination is the user's choice** (SAF `CreateDocument`); the app never drops the file somewhere on its own.
+**The destination is the user's choice** (SAF `CreateDocument`); the app never drops the file somewhere on its own. The suggested name is `z2term-backup-<date>.zip` without secrets and `z2term-backup-secrets-<date>.zip` with them (1.2.35, `BackupManager.suggestFileName`). The marker comes before the date so it stays visible when a list cuts off the end of a name. Restoring goes by the manifest, never the name.
 
 **On a schedule (`backup/AutoBackup`, 0.8.386)**: the weakness of taking it with you was that **it only ever happened when you pressed the button** — and a new phone or a wipe arrives on the side that forgot to press it, so "there should be a backup" is the dangerous state. Settings > Maintenance takes an **interval (daily / weekly / monthly), a time, a folder and how many generations to keep**, and writes one file at that time, dropping the oldest beyond the limit.
 

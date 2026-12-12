@@ -153,8 +153,13 @@ object BackupManager {
      */
     fun stamp(): String = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
 
-    /** ファイル名に使う日時 (`z2term-backup-20260725-2130.zip`)。 */
-    fun suggestFileName(): String = "z2term-backup-" + stamp() + ".zip"
+    /**
+     * 手で作るバックアップの既定の名前。SSH のパスワードと鍵を含めるときは
+     * `z2term-backup-secrets-20260725-2130.zip`、含めないときは `z2term-backup-20260725-2130.zip` (1.2.35)。
+     * 印は日時より前に置く (一覧で名前の後ろが省略されても見える)。取り込みは中身で判断し、名前は見ない。
+     */
+    fun suggestFileName(includeSecrets: Boolean): String =
+        (if (includeSecrets) "z2term-backup-secrets-" else "z2term-backup-") + stamp() + ".zip"
 
     /**
      * バックアップを [out] へ書き出す。

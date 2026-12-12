@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.35 (versionCode 1208)** When a backup includes SSH passwords and keys, the suggested file name is now `z2term-backup-secrets-<date>.zip`. It used to be the same as for a backup without them, so the two could not be told apart by name. Without them it is still `z2term-backup-<date>.zip`. You can change the name when saving, and a backup restores whatever it is called.
+
 **1.2.34 (versionCode 1207)** When a program inside the z2k engine dies abnormally (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT), where it died (pc and callers, and which library each is in) is now recorded to `~/.z2term/z2k-crashes.log`. A debugger cannot run inside z2k, so the cause of such crashes could not be traced. Nothing is written otherwise, and programs run and end exactly as before.
 
 **1.2.33 (versionCode 1206)** Removed two logs added for investigation: two-finger positions in GUI tabs (`~/.z2term/touch-probe.log`, 1.2.27) and freeform caption buttons (`~/.z2term/freeform-dock.log`, 1.2.21). Any leftover files can be deleted.

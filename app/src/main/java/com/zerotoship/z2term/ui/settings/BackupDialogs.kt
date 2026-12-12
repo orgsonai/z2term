@@ -130,7 +130,7 @@ fun BackupExportDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 enabled = canExport,
                 onClick = {
                     busy = true
-                    runCatching { saver.launch(BackupManager.suggestFileName()) }
+                    runCatching { saver.launch(BackupManager.suggestFileName(includeSecrets)) }
                 }
             ) {
                 Text(
