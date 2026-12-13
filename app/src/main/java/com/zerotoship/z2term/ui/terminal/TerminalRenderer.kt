@@ -122,7 +122,11 @@ fun TerminalRenderer(
             isSubpixelText = true
         }
     }
-    val bgPaint = remember { Paint() }
+    // ⚠ マスの境目は画素の途中に来る (cellW / lineHeight が端数)。Android 16 では Paint() でも
+    //    アンチエイリアスが有効で、隣り合う 2 マスが境目の画素を半端に塗り、下の背景が線に透ける。
+    //    四角は切って塗る。丸いつまみは滑らかさが要るので別の Paint にする。
+    val bgPaint = remember { Paint().apply { isAntiAlias = false } }
+    val handlePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val underlinePaint = remember(fontSizePx) {
         Paint().apply { strokeWidth = (fontSizePx / 14f).coerceAtLeast(1f) }
     }
@@ -222,6 +226,7 @@ fun TerminalRenderer(
                             session = session,
                             textPaint = textPaint,
                             bgPaint = bgPaint,
+                            handlePaint = handlePaint,
                             underlinePaint = underlinePaint,
                             cellW = cellW,
                             lineHeight = lineHeight,
@@ -268,6 +273,7 @@ private fun drawBuffer(
     session: TerminalSession,
     textPaint: Paint,
     bgPaint: Paint,
+    handlePaint: Paint,
     underlinePaint: Paint,
     cellW: Float,
     lineHeight: Float,
@@ -318,6 +324,7 @@ private fun drawBuffer(
         if (abs < 0 || abs >= totalRows) continue
         val row = buf.getRow(abs)
         val y = i * lineHeight
+        val rowBottom = (i + 1) * lineHeight  // 次の行の y と同じ式にして、丸め誤差でも境目をずらさない
         val baseline = y + baselineOffset
         val rowCols = minOf(row.columns, canvasCols)
 
@@ -335,7 +342,7 @@ private fun drawBuffer(
             val drawBg = if (inverse) fgArgb else bgArgb
             if (drawBg != colors.defaultBackground) {
                 bgPaint.color = drawBg
-                nativeCanvas.drawRect(c * cellW, y, (c + span) * cellW, y + lineHeight, bgPaint)
+                nativeCanvas.drawRect(c * cellW, y, (c + span) * cellW, rowBottom, bgPaint)
             }
             c += span
         }
@@ -345,7 +352,7 @@ private fun drawBuffer(
             val (from, to) = selection.colRangeFor(abs, rowCols)
             if (from < to) {
                 bgPaint.color = SELECTION_OVERLAY_ARGB
-                nativeCanvas.drawRect(from * cellW, y, to * cellW, y + lineHeight, bgPaint)
+                nativeCanvas.drawRect(from * cellW, y, to * cellW, rowBottom, bgPaint)
             }
         }
 
@@ -359,7 +366,7 @@ private fun drawBuffer(
                     m.absRow == currentMatch.absRow &&
                     m.colStart == currentMatch.colStart
                 bgPaint.color = if (isCurrent) SEARCH_CURRENT_ARGB else SEARCH_MATCH_ARGB
-                nativeCanvas.drawRect(from * cellW, y, to * cellW, y + lineHeight, bgPaint)
+                nativeCanvas.drawRect(from * cellW, y, to * cellW, rowBottom, bgPaint)
             }
         }
 
@@ -488,13 +495,13 @@ private fun drawBuffer(
         if (startCanvasRow in 0 until canvasRows) {
             val sx = selection.startCol * cellW
             val sy = startCanvasRow * lineHeight + lineHeight
-            drawHandle(nativeCanvas, bgPaint, sx, sy, handleRadius, borderWidth)
+            drawHandle(nativeCanvas, handlePaint, sx, sy, handleRadius, borderWidth)
         }
         val endCanvasRow = selection.endAbsRow - topAbsRow
         if (endCanvasRow in 0 until canvasRows) {
             val ex = (selection.endCol + 1) * cellW
             val ey = endCanvasRow * lineHeight + lineHeight
-            drawHandle(nativeCanvas, bgPaint, ex, ey, handleRadius, borderWidth)
+            drawHandle(nativeCanvas, handlePaint, ex, ey, handleRadius, borderWidth)
         }
     }
 }

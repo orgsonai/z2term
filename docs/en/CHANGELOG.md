@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.42 (versionCode 1215)** Areas with a coloured background showed a faint outline around every cell. This is fixed, including for selections, search highlights and the background of text being composed. The look of the text, the cell size and the number of columns and rows are unchanged.
+
 **1.2.41 (versionCode 1214)** After z2term was opened in a freeform window and returned to full screen, the old window size and down-scale could stay behind. While they did, using two or more fingers in the GUI put the second and later fingers in the wrong place (on phones with scaled freeform windows), until z2term was restarted.
 
 **1.2.40 (versionCode 1213)** The settings added in 1.2.13–1.2.16 (Japanese conversion dictionary, line width without wrapping, copying text broken to fit the screen, GUI scrolling) appeared in English in languages other than Japanese and English; they are now translated into the 12 other languages. Behaviour is the same as 1.2.39.
