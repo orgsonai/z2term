@@ -763,6 +763,7 @@
     </plurals>
     <string name="banner_process_exited">[işlem çıktı exitCode=%1$d]</string>
     <string name="banner_process_killed">[işlem dışarıdan sonlandırıldı %1$s exitCode=%2$d, %3$d MB boş]</string>
+    <string name="banner_read_stopped">[z2term bir iç hata nedeniyle bu sekmeyi okumayı durdurdu. Program hâlâ çalışıyor olabilir. Ayrıntılar: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Basit</string>
     <string name="keyboard_style_spacious">4 yönlü kaydırma</string>
     <string name="saf_home_title">Z2Term Ana Klasör</string>

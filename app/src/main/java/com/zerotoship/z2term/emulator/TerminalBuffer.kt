@@ -212,6 +212,10 @@ class TerminalBuffer(
                 }
             }
             repeat(pulled) { scrollback.removeLast() }
+            // 出し直しの目印より前の行まで画面へ戻したら、目印は履歴の外を指す。重複を削るのを諦める (1.2.43)。
+            // 残すと mergeKeptReprint が無い行を読んで例外になり、タブの読み取りが止まっていた。
+            if (keptClearMark >= 0 &&
+                keptClearMark - (scrollbackDropped - keptClearDroppedBase) > scrollback.size) keptClearMark = -1
             // 上に pulled 行戻したぶんカーソルは下へずれる → 負の補正量で表現。
             return -pulled
         }
@@ -444,7 +448,7 @@ class TerminalBuffer(
         if (keptClearMark < 0) return 0
         if (!primaryActive) return 0
         val mark = keptClearMark - (scrollbackDropped - keptClearDroppedBase).toInt()
-        if (mark <= 0) { keptClearMark = -1; return 0 }
+        if (mark <= 0 || mark > scrollback.size) { keptClearMark = -1; return 0 }
         val inScrollback = scrollback.size - mark
         val reprintCount = inScrollback + screenRowsUsed.coerceIn(0, rows)
         val need = MERGE_SEARCH_START_LINES + MERGE_ANCHOR_LINES

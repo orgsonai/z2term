@@ -759,6 +759,7 @@
     </plurals>
     <string name="banner_process_exited">[proses berakhir exitCode=%1$d]</string>
     <string name="banner_process_killed">[proses dihentikan dari luar %1$s exitCode=%2$d, %3$d MB bebas]</string>
+    <string name="banner_read_stopped">[z2term berhenti membaca tab ini karena kesalahan internal. Program mungkin masih berjalan. Detail: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Sederhana</string>
     <string name="keyboard_style_spacious">Usap 4 arah</string>
     <string name="saf_home_title">Home Z2Term</string>

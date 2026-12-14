@@ -51,4 +51,30 @@ class PinchResizeRegressionTest {
         assertEquals("0", buf.getScreenRow(0).toText())
         assertEquals("4", buf.getScreenRow(4).toText())
     }
+
+    /**
+     * 履歴を残した「消して」の後、短い出し直しの途中で行数が増えても、続く出力で例外にならない (1.2.43)。
+     * 行数が増えると履歴の末尾が画面へ戻り、出し直しの目印が履歴の外を指していた。
+     */
+    @Test
+    fun growAfterShortReprint_keepsAcceptingOutput() {
+        val buf = TerminalBuffer(initialRows = 28, initialColumns = 40)
+        fun write(row: Int, text: String) = text.forEachIndexed { c, ch ->
+            buf.getScreenRow(row).setChar(c, ch, SgrAttribute.DEFAULT, SgrAttribute.DEFAULT)
+        }
+        repeat(200) { write(0, "history line number $it"); buf.scrollUp() }
+        buf.noteScrollbackClearKept()
+        buf.clearScreen()
+        repeat(20) { write(it, "reprinted line number $it") }
+        assertEquals(0, buf.mergeKeptReprint(20))
+
+        var cursor = 19 - buf.resize(newRows = 49, newColumns = 40, cursorRow = 19)
+        assertEquals(40, cursor)
+        repeat(60) {
+            if (cursor == 48) buf.scrollUp() else cursor++
+            write(cursor, "new output line $it")
+            assertEquals(0, buf.mergeKeptReprint(cursor + 1))
+        }
+        assertEquals("new output line 59", buf.getScreenRow(48).toText())
+    }
 }

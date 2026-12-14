@@ -760,6 +760,7 @@
     </plurals>
     <string name="banner_process_exited">[프로세스 종료 exitCode=%1$d]</string>
     <string name="banner_process_killed">[바깥에서 프로세스가 종료됨 %1$s exitCode=%2$d, 남은 메모리 %3$d MB]</string>
+    <string name="banner_read_stopped">[z2term 내부 오류로 이 탭의 읽기가 중단되었습니다. 프로그램은 아직 실행 중일 수 있습니다. 기록: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">단순</string>
     <string name="keyboard_style_spacious">사방 플릭</string>
     <string name="saf_home_title">Z2Term 홈</string>

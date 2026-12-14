@@ -769,6 +769,7 @@
     </plurals>
     <string name="banner_process_exited">[processo terminou exitCode=%1$d]</string>
     <string name="banner_process_killed">[processo encerrado de fora %1$s exitCode=%2$d, %3$d MB livres]</string>
+    <string name="banner_read_stopped">[o z2term parou de ler esta aba por um erro interno. O programa ainda pode estar em execução. Detalhes: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Simples</string>
     <string name="keyboard_style_spacious">Deslize em 4 direções</string>
     <string name="saf_home_title">Pasta pessoal do Z2Term</string>

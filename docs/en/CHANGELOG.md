@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.43 (versionCode 1216)** A tab could show "process exited exitCode=-1" and stop displaying output while the program inside was still running. This is fixed. It happened with apps that clear the scrollback and reprint the screen, when the number of rows shrank (opening the keyboard, for example), grew again, and output continued. If any other error occurs while output is being applied to the screen, the tab now keeps reading and the error is recorded in `~/.z2term/terminal-errors.log` (text shown in the terminal is not written there).
+
 **1.2.42 (versionCode 1215)** Areas with a coloured background showed a faint outline around every cell. This is fixed, including for selections, search highlights and the background of text being composed. The look of the text, the cell size and the number of columns and rows are unchanged.
 
 **1.2.41 (versionCode 1214)** After z2term was opened in a freeform window and returned to full screen, the old window size and down-scale could stay behind. While they did, using two or more fingers in the GUI put the second and later fingers in the wrong place (on phones with scaled freeform windows), until z2term was restarted.

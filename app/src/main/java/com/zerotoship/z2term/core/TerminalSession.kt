@@ -30,6 +30,7 @@ import com.zerotoship.z2term.emulator.resolveTheme
 import com.zerotoship.z2term.settings.CustomThemeStore
 import com.zerotoship.z2term.proot.ProotLauncher
 import com.zerotoship.z2term.settings.AppSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1165,6 +1167,8 @@ class TerminalSession(
         // 直列化する。UI描画との排他はprocessBytesと描画側が共有するbufferロックで行う。
         readJob = scope.launch(Dispatchers.IO) {
             val buffer = ByteArray(8192)
+            // 読み取りが z2term 側の例外で止まったか (シェルの終了ではない・1.2.43)。
+            var stoppedByError = false
             try {
                 while (ch.isAlive) {
                     val read = ch.reader.read(buffer)
@@ -1176,12 +1180,19 @@ class TerminalSession(
                         // 押し出した行数だけ scrollOffset を増やして相殺。
                         // scrollOffset = 0 (張り付き mode) ではそのまま最新が下端。
                         var clearedHere = false
+                        var outputError: Exception? = null
                         val deltaScrollback = withContext(emulatorDispatcher) {
                             val before = emulator.buffer.scrollbackSize
                             val clearsBefore = emulator.buffer.scrollbackClears
-                            emulator.processBytes(chunk, chunk.size)
-                            // 大きさを変えた直後に残した履歴と、出し直した分のかぶりを削る (1.2.8)。
-                            emulator.mergeKeptReprint()
+                            // 画面への反映で例外が出ても読み取りは続ける (1.2.43)。続けないと、シェルが
+                            // 動いているのにタブが「プロセス終了」になり、出力も見られなくなる。
+                            try {
+                                emulator.processBytes(chunk, chunk.size)
+                                // 大きさを変えた直後に残した履歴と、出し直した分のかぶりを削る (1.2.8)。
+                                emulator.mergeKeptReprint()
+                            } catch (e: Exception) {
+                                outputError = e
+                            }
                             // 端末ログ (⚪) の分岐点。**タブに出るものは必ずここを通る**唯一の場所。
                             // エミュレータに食わせた「後」に渡すのは、alt screen に入ったかどうかが
                             // この塊を処理した後でないと正しく判定できないため。
@@ -1203,6 +1214,7 @@ class TerminalSession(
                             clearedHere = emulator.buffer.scrollbackClears != clearsBefore
                             emulator.buffer.scrollbackSize - before
                         }
+                        outputError?.let { TerminalErrorLog.record(appContext, it) }
                         // 履歴を消して出し直す TUI (alt screen を使わず、描き直すたびに ESC[3J で履歴ごと消して
                         // 会話を最初から出し直す形) では、出し直した行の全部が「増えた」に数えられ、さかのぼっている
                         // 位置が毎回いちばん上へ飛ばされていた。スクロールバーのつまみだけが動いて中身が動かない
@@ -1223,6 +1235,11 @@ class TerminalSession(
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Read loop ended: ${e.message}")
+                // IOException はシェルの終了・切断でふつうに出る (PTY は EIO)。取り消しも異常ではない。
+                if (e !is IOException && e !is CancellationException) {
+                    stoppedByError = true
+                    TerminalErrorLog.record(appContext, e)
+                }
             } finally {
                 if (channel !== ch) return@launch
                 val code = ch.exitCode ?: -1
@@ -1239,7 +1256,8 @@ class TerminalSession(
                     if (killed && availMb >= 0) appContext.getString(
                         R.string.banner_process_killed,
                         ExitReasons.signalLabel(code - 128), code, availMb
-                    ) else appContext.getString(R.string.banner_process_exited, code)
+                    ) else if (stoppedByError && ch.isAlive) appContext.getString(R.string.banner_read_stopped)
+                    else appContext.getString(R.string.banner_process_exited, code)
                 )
             }
         }

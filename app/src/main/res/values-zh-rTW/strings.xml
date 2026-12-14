@@ -761,6 +761,7 @@
     </plurals>
     <string name="banner_process_exited">[行程結束 exitCode=%1$d]</string>
     <string name="banner_process_killed">[行程被外部終止 %1$s exitCode=%2$d, 剩餘 %3$d MB]</string>
+    <string name="banner_read_stopped">[z2term 內部錯誤，已停止讀取此分頁。其中的程式可能仍在執行。記錄: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">簡易</string>
     <string name="keyboard_style_spacious">四向滑動</string>
     <string name="saf_home_title">Z2Term 主目錄</string>

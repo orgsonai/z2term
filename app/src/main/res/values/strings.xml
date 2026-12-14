@@ -819,6 +819,7 @@
     <string name="banner_process_exited">[process exited exitCode=%1$d]</string>
     <!-- 0.8.378: killed by a signal we did not send (most often the system reclaiming memory). -->
     <string name="banner_process_killed">[process killed from outside %1$s exitCode=%2$d, %3$d MB free]</string>
+    <string name="banner_read_stopped">[z2term stopped reading this tab because of an internal error. The program may still be running. Details: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Simple</string>
     <string name="keyboard_style_spacious">4-way flick</string>
 

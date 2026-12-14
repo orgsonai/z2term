@@ -761,6 +761,7 @@
     </plurals>
     <string name="banner_process_exited">[进程结束 exitCode=%1$d]</string>
     <string name="banner_process_killed">[进程被外部终止 %1$s exitCode=%2$d, 剩余 %3$d MB]</string>
+    <string name="banner_read_stopped">[z2term 内部错误，已停止读取此标签页。其中的程序可能仍在运行。记录: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">简易</string>
     <string name="keyboard_style_spacious">四向滑动</string>
     <string name="saf_home_title">Z2Term 主目录</string>

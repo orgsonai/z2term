@@ -806,6 +806,7 @@
     <string name="banner_process_exited">[プロセス終了 exitCode=%1$d]</string>
     <!-- 0.8.378: こちらが送っていないシグナルで終了した (多くは OS のメモリ回収)。 -->
     <string name="banner_process_killed">[プロセスが外から止められました %1$s exitCode=%2$d 空き %3$d MB]</string>
+    <string name="banner_read_stopped">[z2term の内部エラーで、このタブの読み取りが止まりました。中のプログラムは動いている可能性があります。記録: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">シンプル</string>
     <string name="keyboard_style_spacious">4 方向フリック</string>
 

@@ -758,6 +758,7 @@
     </plurals>
     <string name="banner_process_exited">[tiến trình đã thoát exitCode=%1$d]</string>
     <string name="banner_process_killed">[tiến trình bị dừng từ bên ngoài %1$s exitCode=%2$d, còn trống %3$d MB]</string>
+    <string name="banner_read_stopped">[z2term đã ngừng đọc thẻ này do lỗi nội bộ. Chương trình có thể vẫn đang chạy. Chi tiết: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Đơn giản</string>
     <string name="keyboard_style_spacious">Vuốt 4 hướng</string>
     <string name="saf_home_title">Thư mục chính Z2Term</string>

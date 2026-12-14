@@ -773,6 +773,7 @@
     </plurals>
     <string name="banner_process_exited">[процесс завершился exitCode=%1$d]</string>
     <string name="banner_process_killed">[процесс завершён извне %1$s exitCode=%2$d, свободно %3$d МБ]</string>
+    <string name="banner_read_stopped">[z2term прекратил чтение этой вкладки из-за внутренней ошибки. Программа, возможно, ещё работает. Подробности: ~/.z2term/terminal-errors.log]</string>
     <string name="keyboard_style_compact">Простая</string>
     <string name="keyboard_style_spacious">Флик в 4 стороны</string>
     <string name="saf_home_title">Домашняя папка Z2Term</string>
