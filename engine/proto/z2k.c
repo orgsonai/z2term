@@ -4435,14 +4435,32 @@ static void trace_enter(long nr) {
     b[o++] = '\n';
     z2_raw_svc(SYS_write, g_trace_fd, (long)b, (long)o, 0, 0, 0);
 }
+// 記録のファイルのホストのパス (v はゲストのパス)。コンテナの中 (OverlayFS) なら上の層のパスにする
+static long log_host(const char *v, char *h) {
+    if (!g_z2p.root_len) return to_host(v, 1, h);
+    char g[Z2P_MAX];
+    long e = z2p_resolve_at2(AT_FDCWD, v, 1, h, g);
+    return e < 0 ? e : ovl_log_path(g, h);
+}
+// 記録のファイルを開く。無ければ作る。落ちたプログラムの小さい代わりのスタックでも呼ぶので、大きい入れ物を使う
+// dac_mk (親フォルダが書けない権限のとき) は別の関数のまま、断られたときだけ呼ぶ
+static __attribute__((noinline)) long log_open_dac(const char *h, long fl) { return dac_mk(SYS_openat, AT_FDCWD, (long)h, fl, 0600, h); }
+static long log_open(const char *h) {
+    long fl = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)h, fl, 0600, 0, 0);
+    if (fd == -EACCES) fd = log_open_dac(h, fl);
+    // 前に消したファイルなら、上の層にあるのは消した印 (whiteout)。印を外して普通のファイルに戻す
+    if (fd >= 0) z2_raw_svc(SYS_fremovexattr, fd, (long)"user.overlay.whiteout", 0, 0, 0, 0);
+    return fd;
+}
 // 起動のたびに環境変数を見て、記録の書き込み先を開く (rootfs とバインドが決まった後に呼ぶ)
 static void trace_open(char **envp) {
     for (long i = 0; envp[i]; i++) {
         if (!startswith(envp[i], "Z2K_TRACE=")) continue;
         const char *v = envp[i] + 10;
         char h[Z2P_MAX];
-        if (!v[0] || to_host(v, 1, h) < 0) return;
-        long fd = sc(SYS_openat, AT_FDCWD, (long)h, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600, 0, 0);
+        if (!v[0] || log_host(v, h) < 0) return;
+        long fd = log_open(h);
         if (fd < 0) return;
         // プログラムの fd と重ならない高い番号へ移す (シェルは小さい番号を使い回す)
         long hi = sc(SYS_fcntl, fd, 1030 /* F_DUPFD_CLOEXEC */, 900, 0, 0, 0);
@@ -4593,7 +4611,7 @@ static void crash_note(int sig, siginfo_t *si, void *ucv) {
 }
 static void crash_flush(void) {
     if (!g_crash_len) return;
-    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)g_crash_host, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600, 0, 0);
+    long fd = log_open(g_crash_host);
     if (fd >= 0) {
         if (z2_raw_svc(SYS_lseek, fd, 0, 2 /* SEEK_END */, 0, 0, 0) > 1024 * 1024) z2_raw_svc(SYS_ftruncate, fd, 0, 0, 0, 0, 0);
         z2_raw_svc(SYS_write, fd, (long)g_crash_buf, (long)g_crash_len, 0, 0, 0);
@@ -4643,7 +4661,7 @@ static void crash_open(char **envp) {
     for (long i = 0; envp[i]; i++) {
         if (!startswith(envp[i], "Z2K_CRASHLOG=")) continue;
         const char *v = envp[i] + 13;
-        if (!v[0] || to_host(v, 1, g_crash_host) < 0) { g_crash_host[0] = 0; return; }
+        if (!v[0] || log_host(v, g_crash_host) < 0) { g_crash_host[0] = 0; return; }
         static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
         for (unsigned k = 0; k < sizeof(sigs) / sizeof(sigs[0]); k++) {
             unsigned long long cur[4];

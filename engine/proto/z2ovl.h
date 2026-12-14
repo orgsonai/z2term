@@ -562,6 +562,24 @@ static void ovl_post_done(const struct ovl_post *post, long ret) {
     if (post->kind == 3) ovl_put_whiteout(post->path);
 }
 
+// z2k 自身の記録 (Z2K_TRACE・Z2K_CRASHLOG) の置き場。guest の読み替え host が overlay の中なら、上の層のパスに直す。
+// 読み替えただけのパスは、まだ無いファイルでは説明の中の空の場所 ("/.none") で作れず、下の層のファイルではイメージを
+// 書き換えてしまう。下の層にあれば写し上げ、無ければ上の層に親フォルダだけそろえる (ファイルは書くときに作る。
+// 落ちたときの記録は、落ちるまで何も作らないため)。書けない overlay なら EROFS
+static long ovl_log_path(const char *guest, char *host) {
+    const struct z2p_bind *b = z2p_find_bind(guest);
+    if (!b || !ovl_is_host(b->host) || b->raw) return 0;
+    const struct ovl_desc *d = ovl_get(b->host);
+    if (!d || !d->has_upper || b->ro) return -EROFS;
+    const char *tail = b->glen == 1 ? guest : guest + b->glen;
+    if (!tail[0] || !tail[1]) return -EISDIR;
+    char real[Z2P_MAX];
+    int layer = 0;
+    long e = ovl_find(d, tail, real, &layer) == 0 ? (layer >= 0 ? ovl_copy_up(d, tail, real) : 0) : ovl_parents(d, tail);
+    if (e < 0 && e != -ENOENT) return e;  // ENOENT: 親フォルダがまだ無い。プログラムが上の層に作れば、その後は書ける
+    return ovl_cat(host, d->upper, tail) ? 0 : -ENAMETOOLONG;
+}
+
 // ---- mount -t overlay ------------------------------------------------------------------------
 // data の "key=" の値を out に (',' まで。"\," は ',' のまま)。無ければ 0
 static int ovl_opt(const char *data, const char *key, char *out, size_t cap) {
