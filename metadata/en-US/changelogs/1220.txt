@@ -1,0 +1,6 @@
+1.2.47
+
+- Fixed a crash when leaving a full-screen program after the number of rows had shrunk.
+- z2-vm: a saved virtual machine stayed stopped after resuming. Fixed.
+- z2k: small programs could crash at start on devices with 16 KB pages. Fixed.
+- New: z2-key lock (screen off and lock), z2adb wifi / usb (switch debugging) and z2-dev (switch developer options).
