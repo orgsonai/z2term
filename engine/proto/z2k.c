@@ -5461,6 +5461,11 @@ static unsigned long phdr_from_load(const Elf64_Ehdr *eh, const Elf64_Phdr *ph) 
     return 0;  // どの区切りにも入っていない: 番地を知らせられない (ld.so は AT_PHDR 0 を読めない)
 }
 
+static int seg_prot(const Elf64_Phdr *p) {
+    return ((p->p_flags & PF_R) ? PROT_READ : 0) | ((p->p_flags & PF_W) ? PROT_WRITE : 0) |
+           ((p->p_flags & PF_X) ? PROT_EXEC : 0);
+}
+
 // load_img の予備の道: ファイルを写さず、匿名のメモリに読み込んで並べる。ページの権限は、そのページに
 // かかる区切りの権限を合わせたもの (同じページに 2 つの区切りが入るため)。ファイルと共有しないので
 // その分メモリを使うが、こうなるのは 16KB の機種で 4KB 区切りのプログラムを起こすときだけ
@@ -5482,19 +5487,18 @@ static int load_img_copy(long fd, const Elf64_Ehdr *eh, const Elf64_Phdr *ph, un
             done += (unsigned long)n;
         }
     }
-    // 区切りごとに権限を付け、前の区切りと同じページに入った境目のページは両方の権限にする
-    unsigned long prev_end = 0;
-    int prev_prot = 0;
+    // 区切りごとに権限を付ける。前の区切りと同じページに入るのは先頭の 1 ページだけなので (番地の順に並ぶ)、
+    // そのページにかかる前の区切り **全部** の権限を足す。⚠ 直前の 1 つだけを見ると、1 ページに 4 つ以上入る
+    // 小さなプログラムで実行の権限が消え、起動した直後に SIGSEGV になっていた (1.2.45)
     for (int i = 0; i < eh->e_phnum; i++) {
         if (ph[i].p_type != PT_LOAD) continue;
-        int prot = ((ph[i].p_flags & PF_R) ? PROT_READ : 0) | ((ph[i].p_flags & PF_W) ? PROT_WRITE : 0) |
-                   ((ph[i].p_flags & PF_X) ? PROT_EXEC : 0);
+        int prot = seg_prot(&ph[i]), first = prot;
         unsigned long start = (base + ph[i].p_vaddr) & ~pmask;
         unsigned long end = (base + ph[i].p_vaddr + ph[i].p_memsz + pmask) & ~pmask;
+        for (int j = 0; j < i; j++)
+            if (ph[j].p_type == PT_LOAD && base + ph[j].p_vaddr + ph[j].p_memsz > start) first |= seg_prot(&ph[j]);
         sc(SYS_mprotect, (long)start, (long)(end - start), prot, 0, 0, 0);
-        if (prev_end > start) sc(SYS_mprotect, (long)start, (long)(prev_end - start), prot | prev_prot, 0, 0, 0);
-        prev_end = end;
-        prev_prot = prot;
+        if (first != prot) sc(SYS_mprotect, (long)start, (long)(pmask + 1), first, 0, 0, 0);
     }
     unsigned long phdr_va = 0;
     for (int i = 0; i < eh->e_phnum; i++) if (ph[i].p_type == PT_PHDR) phdr_va = ph[i].p_vaddr;
