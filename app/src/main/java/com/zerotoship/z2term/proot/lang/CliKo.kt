@@ -99,6 +99,20 @@ internal object CliKo : CliLanguage {
             "action.controlHelp" to "version=2에서 repeat 횟수|forever ... end, if 조건 ... else ... end, call 이름을 사용할 수 있습니다.\n조건은 z2-state 키 또는 foreground=패키지입니다. 쉼표는 AND, !는 부정입니다.\n조건 상태를 얻지 못하면 실패합니다. 호출할 매크로도 실행 전에 검사하고 고정합니다.\n정의마다 최대 64개 명령, 실행 전체에서 최대 10000개 명령입니다. 상위 및 하위 매크로의 제한 시간이 적용됩니다.",
             "action.pauseHelp" to "pause [실행ID]로 일시정지합니다. 진행 중이던 단계는 재개할 때 처음부터 보냅니다. 알림창을 내려도 일시정지합니다.\nresume [실행ID]는 z2term이 아닌 화면이 앞에서 안정되면 이어서 실행합니다(최대 5초, 아니면 일시정지 유지). 결과가 나온 뒤 응답합니다: 이어지면 state running·종료 코드 0, 일시정지가 유지되면 paused·0이 아닌 코드. 일시정지 중에는 제한 시간이 멈춥니다.",
             "action.uiHelp" to "version=2는 click 선택자, long-click 선택자, wait-ui 밀리초 선택자도 지원합니다.\n선택자 예: text=계속, desc=추가 옵션, id=org.example.app:id/next. 정확히 일치하며 공백을 따옴표로 감싸지 않습니다.\n먼저 target이나 launch를 지정하세요. wait-ui는 250밀리초마다 1–30000밀리초 동안 검색합니다. 여러 항목이 일치하면 실패합니다.\n동작은 한 번만 전송합니다. 다음 화면은 wait-ui로 기다리세요. 입력란과 비밀번호란은 제외됩니다.\ninspect 패키지는 전면 대상 앱의 표시 글자, 설명과 ID를 JSON으로 반환합니다.",
+            "dev.grant" to "z2-dev: 처음 한 번만 adb로 권한을 주어야 합니다 (업데이트해도 유지됩니다). PC의 adb나 z2adb connect로 연결한 뒤 다음을 실행하세요:",
+            "dev.restart" to "휴대전화를 다시 시작하면 적용됩니다.",
+            "dev.unsupported" to "z2-dev: Android 12 이상이 필요합니다.",
+            "dev.help" to """
+        z2-dev - Android 개발자 옵션 전환 (처음 한 번 권한 필요, 실행하면 방법을 표시).
+
+          z2-dev awake on | off       충전 중 화면을 켜 둠
+          z2-dev anim 0 | 0.5 | 1     애니메이션 속도 (0 = 없음, 1 = 보통, 10까지 = 느림)
+          z2-dev childlimit on | off  Android의 하위 프로세스 제한. off로 하면 프로그램이 중지되는 것을 막음 (Android 12 이상, 재시작 필요)
+          z2-dev freeform on | off    자유 형식 창 (재시작 필요)
+          z2-dev status               현재 상태를 JSON으로 표시
+
+        무선 및 USB 디버깅: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: 지원하는 패키지 관리자(apk/apt-get/pacman)를 찾지 못했습니다.",
             "adb.mInstalling" to "z2adb: ${d}PM으로 adb 클라이언트(${d}ADB_PKG)를 설치하는 중 ...",
             "adb.mInstallFail" to "z2adb: adb 설치에 실패했습니다. 직접 설치한 뒤 다시 시도하세요.",
@@ -106,6 +120,14 @@ internal object CliKo : CliLanguage {
             "adb.mNeedWireless" to "z2adb: 잘 안 되면 설정 > 개발자 옵션 > 무선 디버깅을 켜세요 (Android 11 이상).",
             "adb.mPairPort" to "페어링 포트 (기기 페어링 코드 화면에 나오는 번호): ",
             "adb.mConnPort" to "연결 포트 (무선 디버깅 아래에 나오는 번호): ",
+            "adb.mWifiOn" to "z2adb: 무선 디버깅을 켰습니다. 포트는 매번 바뀌며 설정 > 개발자 옵션 > 무선 디버깅에 표시됩니다.",
+            "adb.mWifiOff" to "z2adb: 무선 디버깅을 껐습니다.",
+            "adb.mUsbOn" to "z2adb: USB 디버깅을 켰습니다.",
+            "adb.mUsbOff" to "z2adb: USB 디버깅을 껐습니다.",
+            "adb.mWifiReverted" to "z2adb: Android가 변경을 취소했습니다. Wi-Fi에 연결하고, 이 네트워크에서 디버깅을 허용할지 묻는 창이 나오면 허용한 뒤 다시 시도하세요.",
+            "adb.mWifiGrant" to "z2adb: 처음 한 번만 adb로 권한을 주어야 합니다 (업데이트해도 유지됩니다). PC의 adb나 z2adb connect로 연결한 뒤 다음을 실행하세요:",
+            "adb.mWifiDeveloper" to "z2adb: 개발자 옵션이 꺼져 있습니다. 먼저 Android 설정에서 켜세요.",
+            "adb.mWifiUnsupported" to "z2adb: 무선 디버깅은 Android 11 이상에서 사용할 수 있습니다.",
             "adb.usageText" to """
         z2adb - 무선 디버깅으로 이 기기 자신의 adb에 연결합니다 (PC 없이 자기 자신에게 adb).
 
@@ -115,6 +137,8 @@ internal object CliKo : CliLanguage {
           z2adb pair  <port> [code]  페어링합니다 (설정에 나오는 페어링 포트 + 6자리 코드)
           z2adb connect <port>       연결합니다 (무선 디버깅 아래에 나오는 포트)
           z2adb status               'adb devices -l'을 보여 줍니다
+          z2adb wifi on | off        무선 디버깅 켜기 / 끄기 (처음 한 번 권한 필요, 실행하면 방법을 표시)
+          z2adb usb on | off         USB 디버깅 켜기 / 끄기 (같은 권한)
           z2adb <무엇이든>           그대로 adb에 넘깁니다 (shell, logcat, install, ...)
 
         대상은 기본값이 127.0.0.1입니다. 바꾸려면 host:port를 넘기세요 (또는 Z2ADB_HOST를 정하세요).
@@ -480,6 +504,7 @@ internal object CliKo : CliLanguage {
         |  z2-intent -a ACT -d URI ...   어떤 Android Intent든 띄웁니다 (MACRO-GUIDE 참고)
         |  z2-state [키]                 지금 상태를 JSON으로 (키 하나면 그 값만)
         |  z2-screen keepon 1h | off     한동안 화면이 저절로 꺼지지 않게 합니다
+        |  z2-dev awake|anim|childlimit   개발자 옵션 전환
         |  z2-tile set 1 backup.sh       매크로나 명령을 타일에 올립니다 (자리 12개)
         |  z2-icon edit 1 | edit notify  타일이나 알림 아이콘을 직접 그립니다 (24/48/64)
         |  z2-alarm at|daily HH:MM [이름] 시각 트리거 -> events.jsonl (list/cancel도)

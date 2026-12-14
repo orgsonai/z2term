@@ -67,7 +67,7 @@ fun z2ActionScript(lang: String): String {
         |# swipe and drag take a trailing fling: lift at full speed instead of stopping (swipe … accelerate is a fling too)
         |# cleanup=SHELL runs when the macro is stopped, fails or times out (also with the screen off; not when it finishes).
         |#   It gets Z2_ACTION_NAME, Z2_ACTION_STATE (cancelled|failed|timeout), Z2_ACTION_ERROR and the Z2_VAR_ variables
-        |# target PACKAGE / launch PACKAGE / wait MILLISECONDS / key back|home|recents|shade|quicksettings|screenshot|split
+        |# target PACKAGE / launch PACKAGE / wait MILLISECONDS / key back|home|recents|shade|quicksettings|screenshot|split|lock
         |# tap px|percent X Y / long-press px|percent X Y MILLISECONDS
         |# swipe px|percent X1 Y1 X2 Y2 MILLISECONDS [linear|accelerate|decelerate] [fling]
         |# double-tap UNIT X Y GAP_MS / pinch-in|pinch-out UNIT CX CY START_SPAN END_SPAN MS [EASING]

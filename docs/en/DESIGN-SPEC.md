@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-14 / Target version: 1.2.46 (versionCode 1219)
+Last updated: 2026-12-14 / Target version: 1.2.47 (versionCode 1220)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -1630,6 +1630,7 @@ Bulk output stability (unreleased): Processing a PTY chunk, resizing and renderi
   | `z2adb setup` | Installs an adb client into the distro (apk: `android-tools` / apt: `adb` / pacman: `android-tools`, auto-detected via `detect_pm`) |
   | `z2adb pair <port> [code]` | Pairs |
   | `z2adb connect <port>` | Connects |
+  | `z2adb wifi on\|off`, `z2adb usb on\|off` | Switch Wireless debugging and USB debugging (1.2.47). This asks the app through `z2api adb` instead of using the adb client; [`DevOptions`](../../app/src/main/java/com/zerotoship/z2term/service/DevOptions.kt) writes `adb_wifi_enabled` / `adb_enabled` in `Settings.Global`. It needs `WRITE_SECURE_SETTINGS` (given once with adb `pm grant`). ⚠ That permission is strong, so only these two and the four of `z2-dev` (`stay_on_while_plugged_in`, the three animation scales, `settings_enable_monitor_phantom_procs`, `enable_freeform_support`) can be written, and key names are never taken from arguments. Android resets the wireless key to 0 without Wi-Fi or on an unapproved network, so the result is read back after 1.5 seconds. Plain `z2adb usb` still goes to adb |
   | `z2adb shell` / `pm` / `logcat` etc. | Passed straight through to adb |
 
   - A bare port gets `Z2ADB_HOST` (default `127.0.0.1`) prepended; `host:port` is used as-is
@@ -3115,7 +3116,7 @@ commands automatically use the application label/icon unless overridden. Missing
 reload clears the cache. `z2-app list` returns package/label JSON for MAIN/LAUNCHER apps; `icon package -o file.png`
 exports PNG. Manifest visibility is restricted to MAIN/LAUNCHER; no `QUERY_ALL_PACKAGES` permission.
 
-`z2-key` exposes back/home/recents/shade/quicksettings/screenshot/split through an explicitly enabled
+`z2-key` exposes back/home/recents/shade/quicksettings/screenshot/split/lock (screen off and lock, 1.2.47) through an explicitly enabled
 AccessibilityService and reports OS rejection. Global actions and auto-scroll use window metadata. Explicit element macros, selection and inspection also read visible text, descriptions and IDs in the target window, excluding editable/password fields. `status` lists available actions and `permission` opens the OS settings. Home also works through a
 HOME Intent without the service. Split requests OS docking only, not application launch into split screen.
 `z2-intent -p package` resolves its launcher activity. `--window full` aliases ordinary launch; it cannot force

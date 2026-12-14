@@ -104,6 +104,20 @@ internal object CliIt : CliLanguage {
             "action.controlHelp" to "version=2 aggiunge repeat N|forever ... end, if CONDIZIONE ... else ... end e call NOME.\nLe condizioni usano le chiavi di z2-state o foreground=PACCHETTO; la virgola significa E, ! nega un termine.\nUno stato di condizione non disponibile fa fallire l’esecuzione. Le chiamate vengono convalidate e congelate prima dell’esecuzione.\n64 istruzioni sorgente per definizione; 10000 istruzioni eseguite per esecuzione. Valgono i timeout della radice e dei figli.",
             "action.pauseHelp" to "pause [RUN_ID] mette in pausa l’esecuzione; il passo in corso viene rinviato dall’inizio. Anche abbassare la tendina delle notifiche mette in pausa.\nresume [RUN_ID] riprende quando una schermata diversa da z2term resta stabile in primo piano (fino a 5 secondi; altrimenti resta in pausa). Risponde dopo: state running e codice di uscita 0, oppure paused e un codice diverso da 0. Il limite di tempo si ferma durante la pausa.",
             "action.uiHelp" to "version=2 supporta anche click SELETTORE, long-click SELETTORE e wait-ui MS SELETTORE.\nSelettori: text=Continua, desc=Altre opzioni, id=org.example.app:id/next. Corrispondenza esatta; niente virgolette attorno agli spazi.\nImposta prima target o launch. wait-ui cerca ogni 250ms per 1–30000ms; più corrispondenze danno errore.\nLe azioni vengono inviate una volta; usa wait-ui per la schermata successiva. I campi di inserimento/password sono esclusi.\ninspect PACCHETTO restituisce in JSON i testi visibili, le descrizioni e gli ID dell’app di destinazione a fuoco.",
+            "dev.grant" to "z2-dev: serve un’autorizzazione che solo adb può dare, una sola volta (resta dopo gli aggiornamenti). Collega adb da un PC o con z2adb connect ed esegui:",
+            "dev.restart" to "Riavvia il telefono perché abbia effetto.",
+            "dev.unsupported" to "z2-dev: richiede Android 12 o successivo.",
+            "dev.help" to """
+        z2-dev - interruttori delle Opzioni sviluppatore di Android (serve un’autorizzazione una tantum; eseguine uno per vedere come).
+
+          z2-dev awake on | off       tiene acceso lo schermo durante la ricarica
+          z2-dev anim 0 | 0.5 | 1     velocità delle animazioni (0 = nessuna, 1 = normale, fino a 10 = lenta)
+          z2-dev childlimit on | off  limite di Android ai processi figli; off evita che i programmi vengano fermati (Android 12+, riavvio)
+          z2-dev freeform on | off    finestre a forma libera (riavvio)
+          z2-dev status               stato attuale in JSON
+
+        Debug wireless e USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: nessun gestore di pacchetti supportato (apk/apt-get/pacman) trovato.",
             "adb.mInstalling" to "z2adb: installazione del client adb (${d}ADB_PKG) tramite ${d}PM ...",
             "adb.mInstallFail" to "z2adb: installazione di adb non riuscita. Installalo a mano, poi riprova.",
@@ -111,6 +125,14 @@ internal object CliIt : CliLanguage {
             "adb.mNeedWireless" to "z2adb: se l’accoppiamento non riesce, attiva Impostazioni > Opzioni sviluppatore > Debug wireless (Android 11+).",
             "adb.mPairPort" to "Porta di accoppiamento (Accoppia dispositivo con codice di accoppiamento): ",
             "adb.mConnPort" to "Porta di connessione (mostrata sotto Debug wireless): ",
+            "adb.mWifiOn" to "z2adb: il debug wireless è attivo. La porta cambia ogni volta; è indicata in Impostazioni > Opzioni sviluppatore > Debug wireless.",
+            "adb.mWifiOff" to "z2adb: il debug wireless è disattivato.",
+            "adb.mUsbOn" to "z2adb: il debug USB è attivo.",
+            "adb.mUsbOff" to "z2adb: il debug USB è disattivato.",
+            "adb.mWifiReverted" to "z2adb: Android ha annullato la modifica. Connettiti al Wi-Fi e, se Android chiede se consentire il debug su questa rete, consentilo e riprova.",
+            "adb.mWifiGrant" to "z2adb: serve un’autorizzazione che solo adb può dare, una sola volta (resta dopo gli aggiornamenti). Collega adb da un PC o con z2adb connect ed esegui:",
+            "adb.mWifiDeveloper" to "z2adb: le Opzioni sviluppatore sono disattivate. Attivale prima nelle impostazioni di Android.",
+            "adb.mWifiUnsupported" to "z2adb: il debug wireless richiede Android 11 o successivo.",
             "adb.usageText" to """
         z2adb - si connette all’adb di questo dispositivo tramite Debug wireless (self-adb, senza PC).
 
@@ -120,6 +142,8 @@ internal object CliIt : CliLanguage {
           z2adb pair  <port> [code]  accoppia (usa la porta di accoppiamento + il codice a 6 cifre delle Impostazioni)
           z2adb connect <port>       si connette (usa la porta sotto "Debug wireless")
           z2adb status               mostra "adb devices -l"
+          z2adb wifi on | off        attiva / disattiva il debug wireless (serve un’autorizzazione una tantum; eseguilo per vedere come)
+          z2adb usb on | off         attiva / disattiva il debug USB (stessa autorizzazione)
           z2adb <qualsiasi altro>    passato direttamente ad adb (shell, logcat, install, ...)
 
         L’host predefinito è 127.0.0.1; passa host:porta per cambiarlo (o imposta Z2ADB_HOST).
@@ -485,6 +509,7 @@ internal object CliIt : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Avvia qualsiasi Intent Android (vedi MACRO-GUIDE)
         |  z2-state [key]                 Stato attuale in JSON (o una chiave grezza)
         |  z2-screen keepon 1h | off      Impedisce allo schermo di spegnersi da solo, per un po’
+        |  z2-dev awake|anim|childlimit   Interruttori delle Opzioni sviluppatore
         |  z2-tile set 1 backup.sh        Mette una macro/comando su un riquadro delle impostazioni rapide (12)
         |  z2-icon edit 1 | edit notify   Disegna tu l’icona del riquadro / della barra (24/48/64 punti)
         |  z2-alarm at|daily HH:MM [name] Attivatore orario -> events.jsonl (anche list/cancel)

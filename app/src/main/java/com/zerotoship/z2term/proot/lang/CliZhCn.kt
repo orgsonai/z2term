@@ -99,6 +99,20 @@ internal object CliZhCn : CliLanguage {
             "action.controlHelp" to "version=2 支持 repeat 次数|forever ... end、if 条件 ... else ... end 和 call 名称。\n条件使用 z2-state 键或 foreground=包名；逗号表示AND，!表示否定。\n无法获取条件状态时运行失败。运行前验证并固定所有调用的宏。\n每个定义最多64条指令，每次运行最多执行10000条。父宏和子宏的超时均有效。",
             "action.pauseHelp" to "pause [运行ID] 暂停运行；进行中的步骤在继续时从头重新发送。下拉通知栏也会暂停。\nresume [运行ID] 在 z2term 以外的画面稳定在前台后继续（最多5秒，否则保持暂停）。有结果后才返回：继续则 state 为 running、退出码 0；仍暂停则为 paused、退出码非 0。暂停期间时间限制停止计时。",
             "action.uiHelp" to "version=2还支持click 选择器、long-click 选择器和wait-ui 毫秒 选择器。\n选择器示例：text=继续、desc=更多选项、id=org.example.app:id/next。精确匹配，空格不加引号。\n先设置target或launch。wait-ui每250毫秒查询，期限1–30000毫秒；多项匹配时失败。\n操作仅发送一次，下一画面使用wait-ui等待。输入框及密码框除外。\ninspect 包名以JSON返回前台目标应用的显示文本、说明和ID。",
+            "dev.grant" to "z2-dev: 首次需要通过 adb 授予一次权限 (更新后仍然保留)。请用电脑的 adb 或 z2adb connect 连接后执行:",
+            "dev.restart" to "重启手机后生效。",
+            "dev.unsupported" to "z2-dev: 需要 Android 12 或更高版本。",
+            "dev.help" to """
+        z2-dev - 切换 Android 开发者选项 (首次需要授权一次，执行后会显示步骤)。
+
+          z2-dev awake on | off       充电时保持屏幕常亮
+          z2-dev anim 0 | 0.5 | 1     动画速度 (0 = 无，1 = 正常，最大 10 = 慢)
+          z2-dev childlimit on | off  Android 对子进程的限制；off 可避免程序被停止 (Android 12 及以上，需重启)
+          z2-dev freeform on | off    自由窗口 (需重启)
+          z2-dev status               以 JSON 显示当前状态
+
+        无线调试和 USB 调试: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: 找不到支持的包管理器 (apk/apt-get/pacman)。",
             "adb.mInstalling" to "z2adb: 正在用 ${d}PM 安装 adb 客户端 (${d}ADB_PKG) ...",
             "adb.mInstallFail" to "z2adb: adb 安装失败。请手动安装后再试。",
@@ -106,6 +120,14 @@ internal object CliZhCn : CliLanguage {
             "adb.mNeedWireless" to "z2adb: 如果失败，请打开 设置 > 开发者选项 > 无线调试 (Android 11+)。",
             "adb.mPairPort" to "配对用端口 (“使用配对码配对设备”处显示的): ",
             "adb.mConnPort" to "连接用端口 (显示在“无线调试”正下方): ",
+            "adb.mWifiOn" to "z2adb: 已开启无线调试。端口每次都会变化，显示在 设置 > 开发者选项 > 无线调试 中。",
+            "adb.mWifiOff" to "z2adb: 已关闭无线调试。",
+            "adb.mUsbOn" to "z2adb: 已开启 USB 调试。",
+            "adb.mUsbOff" to "z2adb: 已关闭 USB 调试。",
+            "adb.mWifiReverted" to "z2adb: Android 撤销了更改。请连接 Wi-Fi；如果 Android 询问是否允许在此网络上进行调试，请允许后重试。",
+            "adb.mWifiGrant" to "z2adb: 首次需要通过 adb 授予一次权限 (更新后仍然保留)。请用电脑的 adb 或 z2adb connect 连接后执行:",
+            "adb.mWifiDeveloper" to "z2adb: 开发者选项已关闭。请先在 Android 设置中开启。",
+            "adb.mWifiUnsupported" to "z2adb: 无线调试需要 Android 11 或更高版本。",
             "adb.usageText" to """
         z2adb - 通过无线调试连接本机自己的 adb (自连 adb，不需要电脑)。
 
@@ -115,6 +137,8 @@ internal object CliZhCn : CliLanguage {
           z2adb pair  <port> [code]  配对 (用设置里的配对端口 + 6 位配对码)
           z2adb connect <port>       连接 (用“无线调试”正下方的端口)
           z2adb status               显示 'adb devices -l'
+          z2adb wifi on | off        开启 / 关闭无线调试 (首次需要授权一次，执行后会显示步骤)
+          z2adb usb on | off         开启 / 关闭 USB 调试 (使用同一权限)
           z2adb <其他任何内容>       原样交给 adb (shell, logcat, install, ...)
 
         目标默认是 127.0.0.1。传 host:port 可以覆盖 (也可以用 Z2ADB_HOST)。
@@ -480,6 +504,7 @@ internal object CliZhCn : CliLanguage {
         |  z2-intent -a ACT -d URI ...    触发任意 Android Intent(见 MACRO-GUIDE)
         |  z2-state [键]                  用 JSON 输出当前状态(指定键则只出那个值)
         |  z2-screen keepon 1h | off      在这段时间内让屏幕不会自己熄灭
+        |  z2-dev awake|anim|childlimit   切换开发者选项
         |  z2-tile set 1 backup.sh        把宏/命令分配到快捷设置磁贴(12 个位)
         |  z2-icon edit 1 | edit notify   自己画磁贴/状态栏图标(24〜64 格)
         |  z2-alarm at|daily HH:MM [名称] 时间触发→events.jsonl(也有 list/cancel)

@@ -99,6 +99,20 @@ internal object CliZhTw : CliLanguage {
             "action.controlHelp" to "version=2 支援 repeat 次數|forever ... end、if 條件 ... else ... end 及 call 名稱。\n條件使用 z2-state 鍵或 foreground=套件名稱；逗號表示AND，!表示否定。\n無法取得條件狀態時執行失敗。執行前驗證並固定所有呼叫的巨集。\n每個定義最多64條指令，每次執行最多10000條。父巨集和子巨集的逾時均有效。",
             "action.pauseHelp" to "pause [執行ID] 暫停執行；進行中的步驟在繼續時從頭重新送出。下拉通知欄也會暫停。\nresume [執行ID] 在 z2term 以外的畫面穩定在前景後繼續（最多5秒，否則保持暫停）。有結果後才返回：繼續則 state 為 running、結束碼 0；仍暫停則為 paused、結束碼非 0。暫停期間時間限制停止計時。",
             "action.uiHelp" to "version=2還支援click 選擇器、long-click 選擇器和wait-ui 毫秒 選擇器。\n選擇器範例：text=繼續、desc=更多選項、id=org.example.app:id/next。精確比對，空格不加引號。\n先設定target或launch。wait-ui每250毫秒查詢，期限1–30000毫秒；多項符合時失敗。\n操作僅傳送一次，下一畫面使用wait-ui等待。輸入欄位及密碼欄位除外。\ninspect 套件名稱以JSON傳回前景目標應用程式的顯示文字、說明和ID。",
+            "dev.grant" to "z2-dev: 首次需要透過 adb 授予一次權限 (更新後仍會保留)。請用電腦的 adb 或 z2adb connect 連線後執行:",
+            "dev.restart" to "重新啟動手機後生效。",
+            "dev.unsupported" to "z2-dev: 需要 Android 12 以上版本。",
+            "dev.help" to """
+        z2-dev - 切換 Android 開發人員選項 (首次需要授權一次，執行後會顯示步驟)。
+
+          z2-dev awake on | off       充電時保持螢幕開啟
+          z2-dev anim 0 | 0.5 | 1     動畫速度 (0 = 無，1 = 正常，最大 10 = 慢)
+          z2-dev childlimit on | off  Android 對子行程的限制；off 可避免程式被停止 (Android 12 以上，需重新啟動)
+          z2-dev freeform on | off    自由形式視窗 (需重新啟動)
+          z2-dev status               以 JSON 顯示目前狀態
+
+        無線偵錯與 USB 偵錯: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: 找不到支援的套件管理器 (apk/apt-get/pacman)。",
             "adb.mInstalling" to "z2adb: 正在用 ${d}PM 安裝 adb 用戶端 (${d}ADB_PKG) ...",
             "adb.mInstallFail" to "z2adb: adb 安裝失敗。請手動安裝後再試。",
@@ -106,6 +120,14 @@ internal object CliZhTw : CliLanguage {
             "adb.mNeedWireless" to "z2adb: 如果失敗，請開啟 設定 > 開發者選項 > 無線偵錯 (Android 11+)。",
             "adb.mPairPort" to "配對用連接埠 (“使用配對碼配對裝置”處顯示的): ",
             "adb.mConnPort" to "連線用連接埠 (顯示在“無線偵錯”正下方): ",
+            "adb.mWifiOn" to "z2adb: 已開啟無線偵錯。連接埠每次都會改變，顯示於 設定 > 開發人員選項 > 無線偵錯。",
+            "adb.mWifiOff" to "z2adb: 已關閉無線偵錯。",
+            "adb.mUsbOn" to "z2adb: 已開啟 USB 偵錯。",
+            "adb.mUsbOff" to "z2adb: 已關閉 USB 偵錯。",
+            "adb.mWifiReverted" to "z2adb: Android 取消了變更。請連上 Wi-Fi；如果 Android 詢問是否允許在此網路上偵錯，請允許後再試一次。",
+            "adb.mWifiGrant" to "z2adb: 首次需要透過 adb 授予一次權限 (更新後仍會保留)。請用電腦的 adb 或 z2adb connect 連線後執行:",
+            "adb.mWifiDeveloper" to "z2adb: 開發人員選項已關閉。請先在 Android 設定中開啟。",
+            "adb.mWifiUnsupported" to "z2adb: 無線偵錯需要 Android 11 以上版本。",
             "adb.usageText" to """
         z2adb - 透過無線偵錯連線本機自己的 adb (自連 adb，不需要電腦)。
 
@@ -115,6 +137,8 @@ internal object CliZhTw : CliLanguage {
           z2adb pair  <port> [code]  配對 (用設定裡的配對連接埠 + 6 位配對碼)
           z2adb connect <port>       連線 (用“無線偵錯”正下方的連接埠)
           z2adb status               顯示 'adb devices -l'
+          z2adb wifi on | off        開啟 / 關閉無線偵錯 (首次需要授權一次，執行後會顯示步驟)
+          z2adb usb on | off         開啟 / 關閉 USB 偵錯 (使用同一權限)
           z2adb <其他任何內容>       原樣交給 adb (shell, logcat, install, ...)
 
         目標預設是 127.0.0.1。傳 host:port 可以覆寫 (也可以用 Z2ADB_HOST)。
@@ -480,6 +504,7 @@ internal object CliZhTw : CliLanguage {
         |  z2-intent -a ACT -d URI ...    觸發任意 Android Intent(見 MACRO-GUIDE)
         |  z2-state [鍵]                  用 JSON 輸出當前狀態(指定鍵則只出那個值)
         |  z2-screen keepon 1h | off      在這段時間內讓螢幕不會自己熄滅
+        |  z2-dev awake|anim|childlimit   切換開發人員選項
         |  z2-tile set 1 backup.sh        把巨集/指令分配到快速設定圖塊(12 個位)
         |  z2-icon edit 1 | edit notify   自己畫圖塊/狀態列圖示(24〜64 格)
         |  z2-alarm at|daily HH:MM [名稱] 時間觸發→events.jsonl(也有 list/cancel)

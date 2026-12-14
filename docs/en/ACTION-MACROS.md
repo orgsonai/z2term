@@ -513,7 +513,7 @@ end
 | `target current` | Use the foreground app at the start of each subsequent step; the default when no target is specified |
 | `launch PACKAGE` | Launch the app and wait until it is in front (up to 10 seconds, 1.0.111); also updates the target |
 | `wait MS` | Wait 0–30000 milliseconds |
-| `key NAME` | back/home/recents/shade/quicksettings/screenshot/split |
+| `key NAME` | back/home/recents/shade/quicksettings/screenshot/split/lock |
 | `tap UNIT X Y` | An 80ms tap |
 | `long-press UNIT X Y MS` | Hold for 500–3000ms |
 | `swipe UNIT X1 Y1 X2 Y2 MS [EASING] [fling]` | Straight swipe lasting 1–3000 ms, constant speed by default; `fling` flings (1.1.56) |

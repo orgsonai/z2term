@@ -104,6 +104,20 @@ internal object CliTr : CliLanguage {
             "action.controlHelp" to "version=2, repeat N|forever ... end, if KOŞUL ... else ... end ve call AD ekler.\nKoşullar z2-state anahtarlarını veya foreground=PAKET kullanır; virgül VE demektir, ! bir terimi olumsuzlar.\nKullanılamayan bir koşul durumu çalıştırmayı başarısız yapar. Çağrılar çalıştırmadan önce doğrulanır ve dondurulur.\nTanım başına 64 kaynak talimatı; çalıştırma başına 10000 yürütülen talimat. Kök ve alt zaman aşımları geçerlidir.",
             "action.pauseHelp" to "pause [RUN_ID] çalıştırmayı duraklatır; süren adım baştan ertelenir. Bildirim panelini aşağı çekmek de duraklatır.\nresume [RUN_ID], z2term dışındaki bir ekran önde sabit durunca devam eder (en fazla 5 saniye; yoksa duraklatılmış kalır). Sonra yanıt verir: state running ve çıkış kodu 0 ya da paused ve 0 olmayan bir kod. Duraklatılmışken süre sınırı işlemez.",
             "action.uiHelp" to "version=2 ayrıca click SEÇİCİ, long-click SEÇİCİ ve wait-ui MS SEÇİCİ destekler.\nSeçiciler: text=Devam, desc=Diğer seçenekler, id=org.example.app:id/next. Tam eşleşme; boşlukların çevresinde tırnak yok.\nÖnce target veya launch ayarlayın. wait-ui 1–30000ms boyunca her 250ms’de arar; birden çok eşleşme hata verir.\nİşlemler bir kez gönderilir; sonraki ekran için wait-ui kullanın. Giriş/şifre alanları hariçtir.\ninspect PAKET, odaktaki hedef uygulamanın görünür metinlerini, açıklamalarını ve kimliklerini JSON olarak döndürür.",
+            "dev.grant" to "z2-dev: yalnızca adb’nin verebileceği bir izin bir kez gerekir (güncellemelerden sonra da kalır). adb’yi bir PC’den veya z2adb connect ile bağlayıp şunu çalıştırın:",
+            "dev.restart" to "Etkili olması için telefonu yeniden başlatın.",
+            "dev.unsupported" to "z2-dev: Android 12 veya üstü gerekir.",
+            "dev.help" to """
+        z2-dev - Android geliştirici seçeneklerindeki anahtarlar (bir kerelik izin gerekir; nasıl verileceğini görmek için birini çalıştırın).
+
+          z2-dev awake on | off       şarj olurken ekranı açık tutar
+          z2-dev anim 0 | 0.5 | 1     animasyon hızı (0 = yok, 1 = normal, 10’a kadar = yavaş)
+          z2-dev childlimit on | off  Android’in alt işlem sınırı; off programların durdurulmasını önler (Android 12+, yeniden başlatma)
+          z2-dev freeform on | off    serbest biçimli pencereler (yeniden başlatma)
+          z2-dev status               geçerli durum, JSON olarak
+
+        Kablosuz ve USB hata ayıklama: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: desteklenen paket yöneticisi (apk/apt-get/pacman) bulunamadı.",
             "adb.mInstalling" to "z2adb: adb istemcisi (${d}ADB_PKG) ${d}PM ile kuruluyor ...",
             "adb.mInstallFail" to "z2adb: adb kurulamadı. Elle kurup yeniden deneyin.",
@@ -111,6 +125,14 @@ internal object CliTr : CliLanguage {
             "adb.mNeedWireless" to "z2adb: eşleştirme başarısız olursa Ayarlar > Geliştirici seçenekleri > Kablosuz hata ayıklama’yı açın (Android 11+).",
             "adb.mPairPort" to "Eşleştirme bağlantı noktası (Cihazı eşleştirme koduyla eşle): ",
             "adb.mConnPort" to "Bağlantı noktası (Kablosuz hata ayıklama altında gösterilir): ",
+            "adb.mWifiOn" to "z2adb: Kablosuz hata ayıklama açık. Bağlantı noktası her seferinde değişir; Ayarlar > Geliştirici seçenekleri > Kablosuz hata ayıklama altında gösterilir.",
+            "adb.mWifiOff" to "z2adb: Kablosuz hata ayıklama kapalı.",
+            "adb.mUsbOn" to "z2adb: USB hata ayıklama açık.",
+            "adb.mUsbOff" to "z2adb: USB hata ayıklama kapalı.",
+            "adb.mWifiReverted" to "z2adb: Android değişikliği geri aldı. Wi-Fi’ye bağlanın; Android bu ağda hata ayıklamaya izin verilip verilmeyeceğini sorarsa izin verip yeniden deneyin.",
+            "adb.mWifiGrant" to "z2adb: yalnızca adb’nin verebileceği bir izin bir kez gerekir (güncellemelerden sonra da kalır). adb’yi bir PC’den veya z2adb connect ile bağlayıp şunu çalıştırın:",
+            "adb.mWifiDeveloper" to "z2adb: Geliştirici seçenekleri kapalı. Önce Android ayarlarından açın.",
+            "adb.mWifiUnsupported" to "z2adb: Kablosuz hata ayıklama için Android 11 veya üstü gerekir.",
             "adb.usageText" to """
         z2adb - bu cihazın adb’sine Kablosuz hata ayıklama üzerinden bağlanır (self-adb, bilgisayarsız).
 
@@ -120,6 +142,8 @@ internal object CliTr : CliLanguage {
           z2adb pair  <port> [code]  eşleştirir (Ayarlar’daki eşleştirme bağlantı noktası + 6 haneli kodu kullanın)
           z2adb connect <port>       bağlanır ("Kablosuz hata ayıklama" altındaki bağlantı noktasını kullanın)
           z2adb status               "adb devices -l" gösterir
+          z2adb wifi on | off        kablosuz hata ayıklamayı aç / kapat (bir kerelik izin gerekir; nasıl verileceğini görmek için çalıştırın)
+          z2adb usb on | off         USB hata ayıklamayı aç / kapat (aynı izin)
           z2adb <başka bir şey>      doğrudan adb’ye geçer (shell, logcat, install, ...)
 
         Varsayılan ana bilgisayar 127.0.0.1’dir; değiştirmek için host:port verin (veya Z2ADB_HOST ayarlayın).
@@ -485,6 +509,7 @@ internal object CliTr : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Herhangi bir Android Intent’i başlatır (bkz. MACRO-GUIDE)
         |  z2-state [key]                 Geçerli durum JSON olarak (veya tek bir ham anahtar)
         |  z2-screen keepon 1h | off      Ekranın bir süre kendiliğinden kapanmasını önler
+        |  z2-dev awake|anim|childlimit   Geliştirici seçeneklerindeki anahtarlar
         |  z2-tile set 1 backup.sh        Bir makroyu/komutu Hızlı Ayarlar kutucuğuna koyar (12)
         |  z2-icon edit 1 | edit notify   Kutucuk / çubuk simgesini kendiniz çizin (24/48/64 nokta)
         |  z2-alarm at|daily HH:MM [name] Zaman tetikleyicisi -> events.jsonl (list/cancel da)

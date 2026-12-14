@@ -53,6 +53,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-intent -a ACT -d URI ...    Fire any Android Intent (see MACRO-GUIDE)
         |  z2-state [key]                 Current state as JSON (or one key raw)
         |  z2-screen keepon 1h | off      Stop the screen turning off by itself, for a while
+        |  z2-dev awake|anim|childlimit   Switches from the Android developer options
         |  z2-tile set 1 backup.sh        Put a macro/command on a quick-settings tile (12 slots)
         |  z2-icon edit 1 | edit notify   Draw the tile / status-bar icon yourself (24/48/64 dots)
         |  z2-alarm at|daily HH:MM [name] Time trigger -> events.jsonl (list/cancel too)
@@ -115,6 +116,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-intent -a ACT -d URI ...    任意の Android Intent を発火(MACRO-GUIDE 参照)
         |  z2-state [キー]                今の状態を JSON で(キー指定でその値だけ)
         |  z2-screen keepon 1h | off      その時間だけ画面が自分で消えないようにする
+        |  z2-dev awake|anim|childlimit   開発者向けオプションの切り替え
         |  z2-tile set 1 backup.sh        クイック設定タイルにマクロ/コマンドを割り当て(12枠)
         |  z2-icon edit 1 | edit notify   タイル/ステータスバーのアイコンを自分で描く(24〜64マス)
         |  z2-alarm at|daily HH:MM [名前] 時刻トリガー→events.jsonl(list/cancel も)

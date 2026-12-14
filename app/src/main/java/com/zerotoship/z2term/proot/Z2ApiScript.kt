@@ -1320,6 +1320,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-sensor" to sensor,
         "z2-state" to state,
         "z2-screen" to screen,
+        "z2-dev" to z2DevScript(lang),
         "z2-tile" to tile,
         "z2-icon" to icon,
         "z2-noti" to noti,

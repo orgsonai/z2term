@@ -1793,7 +1793,7 @@ object EdgeRuntime {
         else if (showTitle) title.addView(text(label, 15f), LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(title)
         enableMenuDrop(row, panelId, item.id, horizontalOrder, inRows)
-        if (Regex("^z2-key\\s+(back|recents|shade|quicksettings|screenshot|split)\\s*$")
+        if (Regex("^z2-key\\s+(back|recents|shade|quicksettings|screenshot|split|lock)\\s*$")
                 .matches(item.command.trim()) && !AndroidActions.connected()) {
             row.addView(Button(ui()).apply {
                 text = app!!.getString(R.string.edge_accessibility_setup)

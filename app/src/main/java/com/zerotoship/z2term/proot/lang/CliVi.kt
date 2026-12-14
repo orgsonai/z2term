@@ -104,6 +104,20 @@ internal object CliVi : CliLanguage {
             "action.controlHelp" to "version=2 thêm repeat N|forever ... end, if ĐIỀU_KIỆN ... else ... end và call TÊN.\nĐiều kiện dùng khóa của z2-state hoặc foreground=GÓI; dấu phẩy nghĩa là VÀ, ! phủ định một vế.\nTrạng thái điều kiện không có sẽ làm lượt chạy thất bại. Lời gọi được kiểm tra và cố định trước khi chạy.\n64 lệnh nguồn mỗi định nghĩa; 10000 lệnh đã chạy mỗi lượt. Thời gian chờ của gốc và con đều áp dụng.",
             "action.pauseHelp" to "pause [RUN_ID] tạm dừng lượt chạy; bước đang dở được hoãn lại từ đầu. Kéo ngăn thông báo xuống cũng tạm dừng.\nresume [RUN_ID] tiếp tục khi một màn hình khác z2term đứng yên ở phía trước (tối đa 5 giây; nếu không thì vẫn tạm dừng). Trả lời sau đó: state running và mã thoát 0, hoặc paused và mã khác 0. Giới hạn thời gian ngừng đếm khi tạm dừng.",
             "action.uiHelp" to "version=2 cũng hỗ trợ click BỘ_CHỌN, long-click BỘ_CHỌN và wait-ui MS BỘ_CHỌN.\nBộ chọn: text=Tiếp tục, desc=Tùy chọn khác, id=org.example.app:id/next. Khớp chính xác; không cần ngoặc kép quanh dấu cách.\nĐặt target hoặc launch trước. wait-ui tìm mỗi 250ms trong 1–30000ms; nhiều kết quả khớp sẽ lỗi.\nThao tác được gửi một lần; dùng wait-ui cho màn hình tiếp theo. Ô nhập/mật khẩu bị loại trừ.\ninspect GÓI trả về JSON gồm văn bản hiển thị, mô tả và ID của ứng dụng đích đang có tiêu điểm.",
+            "dev.grant" to "z2-dev: cần một quyền mà chỉ adb mới cấp được, chỉ một lần (vẫn giữ sau khi cập nhật). Kết nối adb từ PC hoặc bằng z2adb connect rồi chạy:",
+            "dev.restart" to "Hãy khởi động lại điện thoại để có hiệu lực.",
+            "dev.unsupported" to "z2-dev: cần Android 12 trở lên.",
+            "dev.help" to """
+        z2-dev - công tắc trong tùy chọn cho nhà phát triển của Android (cần cấp quyền một lần; chạy một lệnh để xem cách làm).
+
+          z2-dev awake on | off       giữ màn hình sáng khi đang sạc
+          z2-dev anim 0 | 0.5 | 1     tốc độ hoạt ảnh (0 = không có, 1 = bình thường, đến 10 = chậm)
+          z2-dev childlimit on | off  giới hạn tiến trình con của Android; off giúp chương trình không bị dừng (Android 12+, khởi động lại)
+          z2-dev freeform on | off    cửa sổ tự do (khởi động lại)
+          z2-dev status               trạng thái hiện tại dạng JSON
+
+        Gỡ lỗi qua Wi-Fi và USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: không tìm thấy trình quản lý gói được hỗ trợ (apk/apt-get/pacman).",
             "adb.mInstalling" to "z2adb: đang cài máy khách adb (${d}ADB_PKG) qua ${d}PM ...",
             "adb.mInstallFail" to "z2adb: cài adb thất bại. Hãy cài thủ công rồi thử lại.",
@@ -111,6 +125,14 @@ internal object CliVi : CliLanguage {
             "adb.mNeedWireless" to "z2adb: nếu ghép nối thất bại, hãy bật Cài đặt > Tùy chọn nhà phát triển > Gỡ lỗi không dây (Android 11+).",
             "adb.mPairPort" to "Cổng ghép nối (Ghép nối thiết bị bằng mã ghép nối): ",
             "adb.mConnPort" to "Cổng kết nối (hiện trong Gỡ lỗi không dây): ",
+            "adb.mWifiOn" to "z2adb: Đã bật gỡ lỗi qua Wi-Fi. Cổng thay đổi mỗi lần; xem trong Cài đặt > Tùy chọn cho nhà phát triển > Gỡ lỗi qua Wi-Fi.",
+            "adb.mWifiOff" to "z2adb: Đã tắt gỡ lỗi qua Wi-Fi.",
+            "adb.mUsbOn" to "z2adb: Đã bật gỡ lỗi USB.",
+            "adb.mUsbOff" to "z2adb: Đã tắt gỡ lỗi USB.",
+            "adb.mWifiReverted" to "z2adb: Android đã hủy thay đổi. Hãy kết nối Wi-Fi; nếu Android hỏi có cho phép gỡ lỗi trên mạng này không, hãy cho phép rồi thử lại.",
+            "adb.mWifiGrant" to "z2adb: cần một quyền mà chỉ adb mới cấp được, chỉ một lần (vẫn giữ sau khi cập nhật). Kết nối adb từ PC hoặc bằng z2adb connect rồi chạy:",
+            "adb.mWifiDeveloper" to "z2adb: Tùy chọn cho nhà phát triển đang tắt. Hãy bật trong cài đặt Android trước.",
+            "adb.mWifiUnsupported" to "z2adb: Gỡ lỗi qua Wi-Fi cần Android 11 trở lên.",
             "adb.usageText" to """
         z2adb - kết nối đến adb của chính thiết bị này qua Gỡ lỗi không dây (self-adb, không cần máy tính).
 
@@ -120,6 +142,8 @@ internal object CliVi : CliLanguage {
           z2adb pair  <port> [code]  ghép nối (dùng cổng ghép nối + mã 6 chữ số trong Cài đặt)
           z2adb connect <port>       kết nối (dùng cổng trong "Gỡ lỗi không dây")
           z2adb status               hiện "adb devices -l"
+          z2adb wifi on | off        bật / tắt gỡ lỗi qua Wi-Fi (cần cấp quyền một lần; chạy để xem cách làm)
+          z2adb usb on | off         bật / tắt gỡ lỗi USB (cùng một quyền)
           z2adb <bất kỳ thứ khác>    chuyển thẳng cho adb (shell, logcat, install, ...)
 
         Máy chủ mặc định là 127.0.0.1; truyền host:port để đổi (hoặc đặt Z2ADB_HOST).
@@ -485,6 +509,7 @@ internal object CliVi : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Mở bất kỳ Intent Android nào (xem MACRO-GUIDE)
         |  z2-state [key]                 Trạng thái hiện tại dạng JSON (hoặc một khóa thô)
         |  z2-screen keepon 1h | off      Ngăn màn hình tự tắt, trong một lúc
+        |  z2-dev awake|anim|childlimit   Công tắc trong tùy chọn cho nhà phát triển
         |  z2-tile set 1 backup.sh        Đặt macro/lệnh lên ô Cài đặt nhanh (12)
         |  z2-icon edit 1 | edit notify   Tự vẽ biểu tượng ô / thanh (24/48/64 điểm)
         |  z2-alarm at|daily HH:MM [name] Trình kích hoạt theo giờ -> events.jsonl (cả list/cancel)

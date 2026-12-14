@@ -474,7 +474,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                     "wait" -> { count(2); steps += Step.Wait(millis(1, 0, 30000)) }
                     "key" -> {
                         count(2)
-                        require(words[1] in setOf("back", "home", "recents", "shade", "quicksettings", "screenshot", "split")) { "Unknown Android key" }
+                        require(words[1] in setOf("back", "home", "recents", "shade", "quicksettings", "screenshot", "split", "lock")) { "Unknown Android key" }
                         steps += Step.Key(words[1])
                     }
                     "command" -> {

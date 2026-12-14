@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.47 (versionCode 1220)** Added `z2-key lock`, which turns the screen off and locks the phone; `z2adb wifi on|off` / `z2adb usb on|off`, which switch Wireless debugging and USB debugging; and `z2-dev`, which switches developer options (keep the screen on while charging, animation speed, the child process limit, freeform windows). `z2-key lock` uses the accessibility service (z2term Android actions) and also works as `key lock` in action macros; running programs continue while the screen is off. Switching debugging and `z2-dev` need a permission given once through adb (run the command to see how).
+
 **1.2.46 (versionCode 1219)** A virtual machine saved with `z2-vm suspend` stayed stopped after `z2-vm start`, although z2-vm said it had resumed. This is fixed. Trying to save one while a shared folder was mounted inside used to leave it stopped for up to 30 minutes; z2-vm now says why at once, explains how to unmount, and keeps it running. The handbook now explains which Debian cloud kernels support shared folders and the TPM.
 
 **1.2.45 (versionCode 1218)** On devices with 16 KB pages (some devices with Android 15 or later), a small program built for 4 KB pages could crash right after starting under the z2k engine. This is fixed. Nothing changes on devices with 4 KB pages.

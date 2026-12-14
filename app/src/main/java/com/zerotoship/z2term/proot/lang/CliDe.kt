@@ -103,6 +103,20 @@ internal object CliDe : CliLanguage {
             "action.controlHelp" to "version=2 ergänzt repeat N|forever ... end, if BEDINGUNG ... else ... end und call NAME.\nBedingungen nutzen z2-state-Schlüssel oder foreground=PAKET; Kommas bedeuten UND, ! verneint einen Term.\nEin nicht verfügbarer Bedingungszustand lässt die Ausführung scheitern. Aufrufe werden vor der Ausführung geprüft und eingefroren.\n64 Quellanweisungen pro Definition; 10000 ausgeführte Anweisungen pro Ausführung. Zeitlimits von Wurzel und Kindern gelten.",
             "action.pauseHelp" to "pause [RUN_ID] hält die Ausführung an; der laufende Schritt wird beim Fortsetzen von vorn gesendet. Auch das Herunterziehen der Benachrichtigungsleiste pausiert.\nresume [RUN_ID] setzt fort, sobald ein anderer Bildschirm als z2term ruhig im Vordergrund ist (bis zu 5 Sekunden, sonst bleibt sie pausiert). Die Antwort kommt erst danach: state running mit Exit-Code 0 oder paused mit einem Exit-Code ungleich 0. Das Zeitlimit steht während der Pause still.",
             "action.uiHelp" to "version=2 unterstützt auch click SELEKTOR, long-click SELEKTOR und wait-ui MS SELEKTOR.\nSelektoren: text=Weiter, desc=Weitere Optionen, id=org.example.app:id/next. Exakte Treffer; keine Anführungszeichen um Leerzeichen.\nLege zuerst target oder launch fest. wait-ui sucht alle 250ms bis zu 1–30000ms; mehrere Treffer schlagen fehl.\nAktionen werden einmal gesendet; nutze wait-ui für den nächsten Bildschirm. Eingabe-/Passwortfelder sind ausgenommen.\ninspect PAKET gibt sichtbare Texte, Beschreibungen und IDs der fokussierten Ziel-App als JSON zurück.",
+            "dev.grant" to "z2-dev: Dafür ist einmalig eine Berechtigung nötig, die nur adb erteilen kann (sie bleibt bei Updates erhalten). Verbinden Sie adb vom PC oder mit z2adb connect und führen Sie aus:",
+            "dev.restart" to "Starten Sie das Telefon neu, damit es wirkt.",
+            "dev.unsupported" to "z2-dev: Dafür ist Android 12 oder neuer nötig.",
+            "dev.help" to """
+        z2-dev - Schalter aus den Android-Entwickleroptionen (einmalige Berechtigung nötig; Ausführen zeigt, wie).
+
+          z2-dev awake on | off       Bildschirm beim Laden anlassen
+          z2-dev anim 0 | 0.5 | 1     Animationsgeschwindigkeit (0 = keine, 1 = normal, bis 10 = langsam)
+          z2-dev childlimit on | off  Android-Limit für Kindprozesse; off verhindert, dass Programme beendet werden (Android 12+, Neustart)
+          z2-dev freeform on | off    Freiform-Fenster (Neustart)
+          z2-dev status               aktueller Zustand als JSON
+
+        Debugging über WLAN und USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: kein unterstützter Paketmanager (apk/apt-get/pacman) gefunden.",
             "adb.mInstalling" to "z2adb: adb-Client (${d}ADB_PKG) wird über ${d}PM installiert ...",
             "adb.mInstallFail" to "z2adb: adb konnte nicht installiert werden. Installiere es von Hand und versuche es erneut.",
@@ -110,6 +124,14 @@ internal object CliDe : CliLanguage {
             "adb.mNeedWireless" to "z2adb: Schlägt das Koppeln fehl, aktiviere Einstellungen > Entwickleroptionen > Debugging über WLAN (Android 11+).",
             "adb.mPairPort" to "Kopplungsport (Gerät über Kopplungscode koppeln): ",
             "adb.mConnPort" to "Verbindungsport (unter Debugging über WLAN angezeigt): ",
+            "adb.mWifiOn" to "z2adb: Debugging über WLAN ist an. Der Port ändert sich jedes Mal; er steht unter Einstellungen > Entwickleroptionen > Debugging über WLAN.",
+            "adb.mWifiOff" to "z2adb: Debugging über WLAN ist aus.",
+            "adb.mUsbOn" to "z2adb: USB-Debugging ist an.",
+            "adb.mUsbOff" to "z2adb: USB-Debugging ist aus.",
+            "adb.mWifiReverted" to "z2adb: Android hat die Änderung zurückgenommen. Verbinden Sie sich mit einem WLAN. Falls Android fragt, ob Debugging in diesem Netzwerk erlaubt ist, erlauben Sie es und versuchen Sie es erneut.",
+            "adb.mWifiGrant" to "z2adb: Dafür ist einmalig eine Berechtigung nötig, die nur adb erteilen kann (sie bleibt bei Updates erhalten). Verbinden Sie adb vom PC oder mit z2adb connect und führen Sie aus:",
+            "adb.mWifiDeveloper" to "z2adb: Die Entwickleroptionen sind aus. Schalten Sie sie zuerst in den Android-Einstellungen ein.",
+            "adb.mWifiUnsupported" to "z2adb: Debugging über WLAN braucht Android 11 oder neuer.",
             "adb.usageText" to """
         z2adb - verbindet sich über Debugging über WLAN mit dem adb dieses Geräts (self-adb, ohne PC).
 
@@ -119,6 +141,8 @@ internal object CliDe : CliLanguage {
           z2adb pair  <port> [code]  koppeln (nutzt den Kopplungsport + 6-stelligen Code aus den Einstellungen)
           z2adb connect <port>       verbinden (nutzt den Port unter 'Debugging über WLAN')
           z2adb status               'adb devices -l' zeigen
+          z2adb wifi on | off        Debugging über WLAN ein- / ausschalten (einmalige Berechtigung nötig; Ausführen zeigt, wie)
+          z2adb usb on | off         USB-Debugging ein- / ausschalten (gleiche Berechtigung)
           z2adb <alles andere>       direkt an adb weitergegeben (shell, logcat, install, ...)
 
         Standard-Host ist 127.0.0.1; host:port übergeben, um das zu ändern (oder Z2ADB_HOST setzen).
@@ -484,6 +508,7 @@ internal object CliDe : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Löst einen beliebigen Android-Intent aus (siehe MACRO-GUIDE)
         |  z2-state [key]                 Aktueller Zustand als JSON (oder ein Schlüssel roh)
         |  z2-screen keepon 1h | off      Verhindert eine Weile, dass der Bildschirm von selbst ausgeht
+        |  z2-dev awake|anim|childlimit   Schalter aus den Entwicklereinstellungen
         |  z2-tile set 1 backup.sh        Legt ein Makro/einen Befehl auf eine Schnelleinstellungs-Kachel (12)
         |  z2-icon edit 1 | edit notify   Zeichne das Kachel-/Statusleistensymbol selbst (24/48/64 Punkte)
         |  z2-alarm at|daily HH:MM [name] Zeitauslöser -> events.jsonl (auch list/cancel)

@@ -168,8 +168,8 @@ fun z2EdgeScripts(lang: String): Map<String, String> {
         |exec z2api 1 edge "${d}@"
     """.trimMargin() + "\n"
     val key = "#!/bin/sh\n" + (if (lang == "ja")
-        "# Android の操作: z2-key back|home|recents|shade|quicksettings|screenshot|split\n# z2-key status: OSで有効か・接続中か・利用可能な操作。permission: ユーザー補助の詳細画面。app-info: 制限付き設定の入口。\n# OS が提供していない操作は失敗します。split は分割切替のみでアプリは起動しません。\n"
-        else "# Android actions: z2-key back|home|recents|shade|quicksettings|screenshot|split\n# z2-key status shows enabled/connected state and available actions; permission opens Accessibility details; app-info opens App info.\n# Unsupported actions fail. split only toggles docking; it does not launch an app.\n") + """
+        "# Android の操作: z2-key back|home|recents|shade|quicksettings|screenshot|split|lock\n# z2-key status: OSで有効か・接続中か・利用可能な操作。permission: ユーザー補助の詳細画面。app-info: 制限付き設定の入口。\n# OS が提供していない操作は失敗します。split は分割切替のみでアプリは起動しません。\n# lock: 画面を消してロックします (動いている処理は続きます。指紋でも解除できます)。\n"
+        else "# Android actions: z2-key back|home|recents|shade|quicksettings|screenshot|split|lock\n# z2-key status shows enabled/connected state and available actions; permission opens Accessibility details; app-info opens App info.\n# Unsupported actions fail. split only toggles docking; it does not launch an app.\n# lock turns the screen off and locks the phone (running programs continue; fingerprint unlock still works).\n") + """
         |case "${d}{1:-}" in -h|--help|help|'') $help ;; esac
         |exec z2api 1 key "${d}@"
     """.trimMargin() + "\n"

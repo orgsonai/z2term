@@ -99,6 +99,20 @@ internal object CliEs : CliLanguage {
             "action.controlHelp" to "version=2 añade repeat N|forever ... end, if CONDICIÓN ... else ... end y call NOMBRE.\nLas condiciones usan claves de z2-state o foreground=PAQUETE; coma significa AND y ! niega.\nSi falta el estado, la ejecución falla. Las macros llamadas se validan y fijan antes de empezar.\nMáximo 64 instrucciones por definición y 10000 por ejecución. Se aplican los plazos de la macro raíz y las llamadas.",
             "action.pauseHelp" to "pause [RUN_ID] pausa la ejecución; el paso en curso se vuelve a enviar desde el principio. Bajar el panel de notificaciones también pausa.\nresume [RUN_ID] continúa cuando una pantalla que no sea z2term queda estable delante (hasta 5 segundos; si no, sigue en pausa). Responde después: state running y código de salida 0, o paused y un código distinto de 0. El límite de tiempo se detiene durante la pausa.",
             "action.uiHelp" to "version=2 admite click SELECTOR, long-click SELECTOR y wait-ui MS SELECTOR.\nSelectores: text=Continuar, desc=Más opciones, id=org.example.app:id/next. Coincidencia exacta; espacios sin comillas.\nDefine primero target o launch. wait-ui consulta cada 250ms durante 1–30000ms; varias coincidencias causan un error.\nLa acción se envía una vez; usa wait-ui para la siguiente pantalla. Se excluyen campos de entrada y contraseñas.\ninspect PAQUETE devuelve como JSON el texto visible, las descripciones y los IDs de la aplicación destino enfocada.",
+            "dev.grant" to "z2-dev: hace falta un permiso que solo adb puede dar, una única vez (se conserva al actualizar). Conecta adb desde un PC o con z2adb connect y ejecuta:",
+            "dev.restart" to "Reinicia el teléfono para que surta efecto.",
+            "dev.unsupported" to "z2-dev: requiere Android 12 o posterior.",
+            "dev.help" to """
+        z2-dev - interruptores de las opciones para desarrolladores de Android (requiere un permiso único; ejecuta uno para ver cómo).
+
+          z2-dev awake on | off       mantiene la pantalla encendida mientras se carga
+          z2-dev anim 0 | 0.5 | 1     velocidad de las animaciones (0 = ninguna, 1 = normal, hasta 10 = lenta)
+          z2-dev childlimit on | off  límite de procesos hijos de Android; off evita que se detengan programas (Android 12+, reiniciar)
+          z2-dev freeform on | off    ventanas de forma libre (reiniciar)
+          z2-dev status               estado actual en JSON
+
+        Depuración inalámbrica y por USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: no se encontró ningún gestor de paquetes compatible (apk/apt-get/pacman).",
             "adb.mInstalling" to "z2adb: instalando el cliente adb (${d}ADB_PKG) con ${d}PM ...",
             "adb.mInstallFail" to "z2adb: falló la instalación de adb. Instálalo a mano y vuelve a intentarlo.",
@@ -106,6 +120,14 @@ internal object CliEs : CliLanguage {
             "adb.mNeedWireless" to "z2adb: si falla, activa Ajustes > Opciones de desarrollador > Depuración inalámbrica (Android 11+).",
             "adb.mPairPort" to "Puerto de emparejamiento (el que muestra «Vincular dispositivo con un código»): ",
             "adb.mConnPort" to "Puerto de conexión (el que aparece justo bajo «Depuración inalámbrica»): ",
+            "adb.mWifiOn" to "z2adb: la depuración inalámbrica está activada. El puerto cambia cada vez; aparece en Ajustes > Opciones para desarrolladores > Depuración inalámbrica.",
+            "adb.mWifiOff" to "z2adb: la depuración inalámbrica está desactivada.",
+            "adb.mUsbOn" to "z2adb: la depuración por USB está activada.",
+            "adb.mUsbOff" to "z2adb: la depuración por USB está desactivada.",
+            "adb.mWifiReverted" to "z2adb: Android ha revertido el cambio. Conéctate a una red Wi-Fi y, si Android pregunta si permites la depuración en esta red, acéptalo e inténtalo de nuevo.",
+            "adb.mWifiGrant" to "z2adb: hace falta un permiso que solo adb puede dar, una única vez (se conserva al actualizar). Conecta adb desde un PC o con z2adb connect y ejecuta:",
+            "adb.mWifiDeveloper" to "z2adb: las opciones para desarrolladores están desactivadas. Actívalas primero en los ajustes de Android.",
+            "adb.mWifiUnsupported" to "z2adb: la depuración inalámbrica requiere Android 11 o posterior.",
             "adb.usageText" to """
         z2adb - conecta con el adb del propio dispositivo por depuración inalámbrica (adb sobre sí mismo, sin PC).
 
@@ -115,6 +137,8 @@ internal object CliEs : CliLanguage {
           z2adb pair  <port> [code]  empareja (puerto de emparejamiento + código de 6 dígitos de Ajustes)
           z2adb connect <port>       conecta (el puerto que aparece bajo «Depuración inalámbrica»)
           z2adb status               muestra 'adb devices -l'
+          z2adb wifi on | off        activa / desactiva la depuración inalámbrica (requiere un permiso único; ejecútalo para ver cómo)
+          z2adb usb on | off         activa / desactiva la depuración por USB (mismo permiso)
           z2adb <lo que sea>         se pasa tal cual a adb (shell, logcat, install, ...)
 
         El destino es 127.0.0.1 por omisión; pasa host:port para cambiarlo (o define Z2ADB_HOST).
@@ -480,6 +504,7 @@ internal object CliEs : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Lanza cualquier Intent de Android (ver MACRO-GUIDE)
         |  z2-state [clave]               Estado actual en JSON (o el valor de una sola clave)
         |  z2-screen keepon 1h | off      Impide un rato que la pantalla se apague sola
+        |  z2-dev awake|anim|childlimit   Interruptores de las opciones para desarrolladores
         |  z2-tile set 1 backup.sh        Pon una macro o un comando en un mosaico (12 huecos)
         |  z2-icon edit 1 | edit notify   Dibuja tú el icono del mosaico o de la barra (24/48/64)
         |  z2-alarm at|daily HH:MM [nom]  Disparador por hora -> events.jsonl (list/cancel también)

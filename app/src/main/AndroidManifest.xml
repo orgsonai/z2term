@@ -80,6 +80,12 @@
          端末から `settings put` を叩く手は使えない (アプリ UID では SecurityException)。 -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
+    <!-- z2adb wifi|usb on|off・z2-dev: 開発者向けオプションの切り替え (1.2.47)。
+         宣言しただけでは使えず、利用者が adb の pm grant で渡したときだけ効く。使うのは DevOptions だけ。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- SMS 受信検知 (汎用入口): 設定「SMS 検知」ON のとき、受信 SMS を ~/.z2term/sms.jsonl へ追記する。
          通知と違い SMS 本文は機微通知の伏せ字 (Android 15+) やロック状態の影響を受けないため、
          ワンタイムパスワードを確実に取れる。実行時許可制。 -->

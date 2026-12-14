@@ -104,6 +104,20 @@ internal object CliFr : CliLanguage {
             "action.controlHelp" to "version=2 ajoute repeat N|forever ... end, if CONDITION ... else ... end et call NOM.\nLes conditions utilisent les clés de z2-state ou foreground=PAQUET ; les virgules signifient ET, ! inverse un terme.\nUn état de condition indisponible fait échouer l’exécution. Les appels sont validés et figés avant l’exécution.\n64 instructions source par définition ; 10000 instructions exécutées par exécution. Les délais de la racine et des enfants s’appliquent.",
             "action.pauseHelp" to "pause [RUN_ID] met l’exécution en pause ; l’étape en cours est renvoyée depuis son début. Tirer le volet des notifications met aussi en pause.\nresume [RUN_ID] reprend dès qu’un écran autre que z2term reste stable au premier plan (5 secondes au plus ; sinon elle reste en pause). La réponse arrive ensuite : state running et code de sortie 0, ou paused et un code différent de 0. Le délai s’arrête pendant la pause.",
             "action.uiHelp" to "version=2 accepte aussi click SÉLECTEUR, long-click SÉLECTEUR et wait-ui MS SÉLECTEUR.\nSélecteurs : text=Continuer, desc=Plus d’options, id=org.example.app:id/next. Correspondance exacte ; pas de guillemets autour des espaces.\nDéfinissez d’abord target ou launch. wait-ui cherche toutes les 250ms pendant 1–30000ms ; plusieurs correspondances échouent.\nLes actions sont envoyées une fois ; utilisez wait-ui pour l’écran suivant. Les champs de saisie/mot de passe sont exclus.\ninspect PAQUET renvoie en JSON les textes visibles, descriptions et ID de l’appli cible au premier plan.",
+            "dev.grant" to "z2-dev : il faut une autorisation que seul adb peut donner, une seule fois (elle est conservée lors des mises à jour). Connectez adb depuis un PC ou avec z2adb connect, puis exécutez :",
+            "dev.restart" to "Redémarrez le téléphone pour que cela prenne effet.",
+            "dev.unsupported" to "z2-dev : nécessite Android 12 ou une version ultérieure.",
+            "dev.help" to """
+        z2-dev - réglages des options pour les développeurs d’Android (autorisation unique requise ; lancez-en un pour voir comment).
+
+          z2-dev awake on | off       garde l’écran allumé pendant la charge
+          z2-dev anim 0 | 0.5 | 1     vitesse des animations (0 = aucune, 1 = normale, jusqu’à 10 = lente)
+          z2-dev childlimit on | off  limite des processus enfants d’Android ; off évite l’arrêt des programmes (Android 12+, redémarrage)
+          z2-dev freeform on | off    fenêtres libres (redémarrage)
+          z2-dev status               état actuel en JSON
+
+        Débogage sans fil et USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb : aucun gestionnaire de paquets compatible (apk/apt-get/pacman) trouvé.",
             "adb.mInstalling" to "z2adb : installation du client adb (${d}ADB_PKG) via ${d}PM ...",
             "adb.mInstallFail" to "z2adb : échec de l’installation d’adb. Installez-le à la main, puis réessayez.",
@@ -111,6 +125,14 @@ internal object CliFr : CliLanguage {
             "adb.mNeedWireless" to "z2adb : si l’association échoue, activez Paramètres > Options pour les développeurs > Débogage sans fil (Android 11+).",
             "adb.mPairPort" to "Port d’association (Associer l’appareil avec un code d’association) : ",
             "adb.mConnPort" to "Port de connexion (affiché sous Débogage sans fil) : ",
+            "adb.mWifiOn" to "z2adb : le débogage sans fil est activé. Le port change à chaque fois ; il est affiché sous Paramètres > Options pour les développeurs > Débogage sans fil.",
+            "adb.mWifiOff" to "z2adb : le débogage sans fil est désactivé.",
+            "adb.mUsbOn" to "z2adb : le débogage USB est activé.",
+            "adb.mUsbOff" to "z2adb : le débogage USB est désactivé.",
+            "adb.mWifiReverted" to "z2adb : Android a annulé le changement. Connectez-vous au Wi-Fi et, si Android demande d’autoriser le débogage sur ce réseau, acceptez puis réessayez.",
+            "adb.mWifiGrant" to "z2adb : il faut une autorisation que seul adb peut donner, une seule fois (elle est conservée lors des mises à jour). Connectez adb depuis un PC ou avec z2adb connect, puis exécutez :",
+            "adb.mWifiDeveloper" to "z2adb : les options pour les développeurs sont désactivées. Activez-les d’abord dans les paramètres Android.",
+            "adb.mWifiUnsupported" to "z2adb : le débogage sans fil nécessite Android 11 ou une version ultérieure.",
             "adb.usageText" to """
         z2adb - se connecte à l’adb de cet appareil via le Débogage sans fil (self-adb, sans PC).
 
@@ -120,6 +142,8 @@ internal object CliFr : CliLanguage {
           z2adb pair  <port> [code]  associe (utilise le port d’association + le code à 6 chiffres des Paramètres)
           z2adb connect <port>       se connecte (utilise le port sous « Débogage sans fil »)
           z2adb status               affiche « adb devices -l »
+          z2adb wifi on | off        active / désactive le débogage sans fil (autorisation unique requise ; lancez-la pour voir comment)
+          z2adb usb on | off         active / désactive le débogage USB (même autorisation)
           z2adb <tout le reste>      passé directement à adb (shell, logcat, install, ...)
 
         L’hôte par défaut est 127.0.0.1 ; passez hôte:port pour changer (ou définissez Z2ADB_HOST).
@@ -485,6 +509,7 @@ internal object CliFr : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Lance n’importe quel Intent Android (voir MACRO-GUIDE)
         |  z2-state [key]                 État actuel en JSON (ou une clé brute)
         |  z2-screen keepon 1h | off      Empêche l’écran de s’éteindre seul, pour un temps
+        |  z2-dev awake|anim|childlimit   Réglages des options pour les développeurs
         |  z2-tile set 1 backup.sh        Met une macro/commande sur une tuile des réglages rapides (12)
         |  z2-icon edit 1 | edit notify   Dessinez vous-même l’icône de la tuile / de la barre (24/48/64 points)
         |  z2-alarm at|daily HH:MM [name] Déclencheur horaire -> events.jsonl (aussi list/cancel)

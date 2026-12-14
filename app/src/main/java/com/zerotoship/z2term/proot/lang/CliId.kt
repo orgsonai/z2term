@@ -104,6 +104,20 @@ internal object CliId : CliLanguage {
             "action.controlHelp" to "version=2 menambahkan repeat N|forever ... end, if KONDISI ... else ... end, dan call NAMA.\nKondisi memakai kunci z2-state atau foreground=PAKET; koma berarti DAN, ! membalik satu syarat.\nStatus kondisi yang tidak tersedia membuat eksekusi gagal. Panggilan divalidasi dan dibekukan sebelum dijalankan.\n64 instruksi sumber per definisi; 10000 instruksi dijalankan per eksekusi. Batas waktu induk dan anak berlaku.",
             "action.pauseHelp" to "pause [RUN_ID] menjeda eksekusi; langkah yang sedang berjalan dikirim ulang dari awal. Menarik panel notifikasi juga menjeda.\nresume [RUN_ID] melanjutkan setelah layar selain z2term stabil di depan (hingga 5 detik; jika tidak, tetap dijeda). Jawaban datang setelahnya: state running dengan kode keluar 0, atau paused dengan kode selain 0. Batas waktu berhenti selama jeda.",
             "action.uiHelp" to "version=2 juga mendukung click SELEKTOR, long-click SELEKTOR, dan wait-ui MS SELEKTOR.\nSelektor: text=Lanjut, desc=Opsi lainnya, id=org.example.app:id/next. Kecocokan persis; tanpa tanda kutip di sekitar spasi.\nAtur target atau launch dulu. wait-ui mencari setiap 250ms selama 1–30000ms; beberapa kecocokan akan gagal.\nAksi dikirim sekali; pakai wait-ui untuk layar berikutnya. Kolom input/sandi dikecualikan.\ninspect PAKET mengembalikan teks terlihat, deskripsi, dan ID dari aplikasi target yang difokuskan sebagai JSON.",
+            "dev.grant" to "z2-dev: ini memerlukan izin yang hanya bisa diberikan oleh adb, satu kali saja (tetap ada setelah pembaruan). Hubungkan adb dari PC atau dengan z2adb connect, lalu jalankan:",
+            "dev.restart" to "Mulai ulang ponsel agar berlaku.",
+            "dev.unsupported" to "z2-dev: memerlukan Android 12 atau lebih baru.",
+            "dev.help" to """
+        z2-dev - sakelar dari opsi developer Android (perlu izin satu kali; jalankan salah satu untuk melihat caranya).
+
+          z2-dev awake on | off       layar tetap menyala saat mengisi daya
+          z2-dev anim 0 | 0.5 | 1     kecepatan animasi (0 = tanpa, 1 = normal, sampai 10 = lambat)
+          z2-dev childlimit on | off  batas proses turunan Android; off mencegah program dihentikan (Android 12+, mulai ulang)
+          z2-dev freeform on | off    jendela bebas (mulai ulang)
+          z2-dev status               keadaan saat ini dalam JSON
+
+        Proses debug nirkabel dan USB: z2adb wifi on | off, z2adb usb on | off
+    """.trimIndent(),
             "adb.mNoPm" to "z2adb: tidak ditemukan pengelola paket yang didukung (apk/apt-get/pacman).",
             "adb.mInstalling" to "z2adb: memasang klien adb (${d}ADB_PKG) melalui ${d}PM ...",
             "adb.mInstallFail" to "z2adb: pemasangan adb gagal. Pasang secara manual, lalu coba lagi.",
@@ -111,6 +125,14 @@ internal object CliId : CliLanguage {
             "adb.mNeedWireless" to "z2adb: jika penyandingan gagal, aktifkan Setelan > Opsi developer > Debugging nirkabel (Android 11+).",
             "adb.mPairPort" to "Port penyandingan (Sandingkan perangkat dengan kode penyandingan): ",
             "adb.mConnPort" to "Port koneksi (ditampilkan di bawah Debugging nirkabel): ",
+            "adb.mWifiOn" to "z2adb: Proses debug nirkabel aktif. Port berubah setiap kali; lihat di Setelan > Opsi developer > Proses debug nirkabel.",
+            "adb.mWifiOff" to "z2adb: Proses debug nirkabel nonaktif.",
+            "adb.mUsbOn" to "z2adb: Proses debug USB aktif.",
+            "adb.mUsbOff" to "z2adb: Proses debug USB nonaktif.",
+            "adb.mWifiReverted" to "z2adb: Android membatalkan perubahan. Hubungkan ke Wi-Fi, dan jika Android bertanya apakah proses debug diizinkan di jaringan ini, izinkan lalu coba lagi.",
+            "adb.mWifiGrant" to "z2adb: ini memerlukan izin yang hanya bisa diberikan oleh adb, satu kali saja (tetap ada setelah pembaruan). Hubungkan adb dari PC atau dengan z2adb connect, lalu jalankan:",
+            "adb.mWifiDeveloper" to "z2adb: Opsi developer nonaktif. Aktifkan dulu di setelan Android.",
+            "adb.mWifiUnsupported" to "z2adb: Proses debug nirkabel memerlukan Android 11 atau lebih baru.",
             "adb.usageText" to """
         z2adb - terhubung ke adb perangkat ini melalui Debugging nirkabel (self-adb, tanpa PC).
 
@@ -120,6 +142,8 @@ internal object CliId : CliLanguage {
           z2adb pair  <port> [code]  menyandingkan (pakai port penyandingan + kode 6 digit dari Setelan)
           z2adb connect <port>       menghubungkan (pakai port di bawah "Debugging nirkabel")
           z2adb status               menampilkan "adb devices -l"
+          z2adb wifi on | off        aktifkan / nonaktifkan proses debug nirkabel (perlu izin satu kali; jalankan untuk melihat caranya)
+          z2adb usb on | off         aktifkan / nonaktifkan proses debug USB (izin yang sama)
           z2adb <lainnya>            diteruskan langsung ke adb (shell, logcat, install, ...)
 
         Host bawaan adalah 127.0.0.1; berikan host:port untuk mengubahnya (atau atur Z2ADB_HOST).
@@ -485,6 +509,7 @@ internal object CliId : CliLanguage {
         |  z2-intent -a ACT -d URI ...    Meluncurkan Intent Android apa pun (lihat MACRO-GUIDE)
         |  z2-state [key]                 Status saat ini sebagai JSON (atau satu kunci mentah)
         |  z2-screen keepon 1h | off      Mencegah layar mati sendiri, untuk sementara
+        |  z2-dev awake|anim|childlimit   Sakelar dari opsi developer
         |  z2-tile set 1 backup.sh        Menaruh makro/perintah di kartu Setelan Cepat (12)
         |  z2-icon edit 1 | edit notify   Gambar sendiri ikon kartu / bilah status (24/48/64 titik)
         |  z2-alarm at|daily HH:MM [name] Pemicu waktu -> events.jsonl (juga list/cancel)

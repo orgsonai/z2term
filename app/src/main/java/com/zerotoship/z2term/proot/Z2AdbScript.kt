@@ -13,7 +13,7 @@ package com.zerotoship.z2term.proot
  *   3. `z2adb connect <port>`      … 設定画面「ワイヤレスデバッグ」直下のポートで接続
  *   4. `z2adb shell ...` 等         … 以降は通常の adb として自端末を操作
  *
- * `setup`/`pair`/`connect`/`status`/`help` 以外の語は **そのまま adb へ渡す** (passthrough)。
+ * `setup`/`pair`/`connect`/`wifi`/`usb on|off`/`status`/`help` 以外の語は **そのまま adb へ渡す** (passthrough)。
  * `pair`/`connect`/`status` は adb 未導入なら自動で導入を一度試みる。
  *
  * `pair`/`connect` の宛先は「ポート番号のみ」なら `Z2ADB_HOST` (既定 127.0.0.1) を補い、
@@ -54,6 +54,39 @@ fun z2adbScript(lang: String = "ja"): String {
         ja = "接続用ポート (「ワイヤレスデバッグ」直下に表示): "
     )
 
+    val mWifiOn = t("adb.mWifiOn",
+        en = "z2adb: Wireless debugging is on. The port changes every time; it is shown under Settings > Developer options > Wireless debugging.",
+        ja = "z2adb: ワイヤレス デバッグを ON にしました。ポートは毎回変わります (設定 > 開発者向けオプション > ワイヤレス デバッグ に表示)。"
+    )
+    val mWifiOff = t("adb.mWifiOff",
+        en = "z2adb: Wireless debugging is off.",
+        ja = "z2adb: ワイヤレス デバッグを OFF にしました。"
+    )
+    val mUsbOn = t("adb.mUsbOn",
+        en = "z2adb: USB debugging is on.",
+        ja = "z2adb: USB デバッグ (有線) を ON にしました。"
+    )
+    val mUsbOff = t("adb.mUsbOff",
+        en = "z2adb: USB debugging is off.",
+        ja = "z2adb: USB デバッグ (有線) を OFF にしました。"
+    )
+    val mWifiReverted = t("adb.mWifiReverted",
+        en = "z2adb: Android did not keep the change. Connect to Wi-Fi, and if Android asks whether to allow debugging on this network, allow it and try again.",
+        ja = "z2adb: Android が切り替えを取り消しました。Wi-Fi につないでください。「このネットワークでワイヤレス デバッグを許可しますか」と出たら、許可してからもう一度実行してください。"
+    )
+    val mWifiGrant = t("adb.mWifiGrant",
+        en = "z2adb: this needs a permission that only adb can give, once (it survives updates). Connect adb from a PC, or with z2adb connect, and run:",
+        ja = "z2adb: 最初に 1 回だけ、adb から許可を渡す必要があります (更新しても残ります)。PC の adb か z2adb connect でつないで、次を実行してください:"
+    )
+    val mWifiDeveloper = t("adb.mWifiDeveloper",
+        en = "z2adb: Developer options are off. Turn them on in the Android settings first.",
+        ja = "z2adb: 開発者向けオプションが OFF です。先に Android の設定で ON にしてください。"
+    )
+    val mWifiUnsupported = t("adb.mWifiUnsupported",
+        en = "z2adb: Wireless debugging needs Android 11 or later.",
+        ja = "z2adb: ワイヤレス デバッグは Android 11 以降で使えます。"
+    )
+
     // 使い方テキスト (heredoc で素のまま出すので margin マーカーは付けない)。
     val usageText = t("adb.usageText",
         en = """
@@ -65,6 +98,8 @@ fun z2adbScript(lang: String = "ja"): String {
           z2adb pair  <port> [code]  pair (uses the pairing port + 6-digit code from Settings)
           z2adb connect <port>       connect (uses the port under 'Wireless debugging')
           z2adb status               show 'adb devices -l'
+          z2adb wifi on | off        turn Wireless debugging on / off (needs a one-time permission; run it to see how)
+          z2adb usb on | off         turn USB debugging on / off (same permission)
           z2adb <anything else>      passed straight to adb (shell, logcat, install, ...)
 
         Host defaults to 127.0.0.1; pass host:port to override (or set Z2ADB_HOST).
@@ -79,6 +114,8 @@ fun z2adbScript(lang: String = "ja"): String {
           z2adb pair  <port> [code]  ペアリング (設定の「ペア設定」ポート + 6桁コード)
           z2adb connect <port>       接続 (「ワイヤレスデバッグ」直下のポート)
           z2adb status               'adb devices -l' を表示
+          z2adb wifi on | off        ワイヤレス デバッグを ON / OFF (最初に 1 回だけ許可が要る。実行すると手順を表示)
+          z2adb usb on | off         USB デバッグ (有線) を ON / OFF (許可は同じもの)
           z2adb <それ以外>           そのまま adb へ渡す (shell, logcat, install, ...)
 
         宛先は既定で 127.0.0.1。host:port を渡せば上書き可 (Z2ADB_HOST でも可)。
@@ -89,7 +126,7 @@ fun z2adbScript(lang: String = "ja"): String {
     val head = """
         |#!/bin/sh
         |# z2term: 端末自身の adb (ワイヤレスデバッグ) に繋ぐヘルパー (セルフ adb・PC 不要)。
-        |# 使い方: z2adb {setup|pair <port> [code]|connect <port>|status|help} | <adb 引数...>
+        |# 使い方: z2adb {setup|pair <port> [code]|connect <port>|wifi on/off|usb on/off|status|help} | <adb 引数...>
         |
         |HOST="${d}{Z2ADB_HOST:-127.0.0.1}"
         |
@@ -152,7 +189,26 @@ fun z2adbScript(lang: String = "ja"): String {
         |  esac
         |}
         |
+        |# Android の設定のスイッチ (アプリに頼む)。1 つ目 = wifi か usb、2 つ目 = on か off
+        |switch_adb() {
+        |  r=${d}(z2api 1 adb "${d}1" "${d}2") || exit 1
+        |  case "${d}1:${d}r" in
+        |    wifi:on) echo "$mWifiOn" ;;
+        |    wifi:off) echo "$mWifiOff" ;;
+        |    usb:on) echo "$mUsbOn" ;;
+        |    usb:off) echo "$mUsbOff" ;;
+        |    *:permission*) { echo "$mWifiGrant"; echo "  adb shell pm grant ${d}{r#permission } android.permission.WRITE_SECURE_SETTINGS"; } >&2; exit 1 ;;
+        |    *:developer) echo "$mWifiDeveloper" >&2; exit 1 ;;
+        |    *:unsupported) echo "$mWifiUnsupported" >&2; exit 1 ;;
+        |    wifi:*) echo "$mWifiReverted" >&2; exit 1 ;;
+        |    *) echo "z2adb: Android rejected the change" >&2; exit 1 ;;
+        |  esac
+        |  exit 0
+        |}
+        |
         |cmd="${d}1"; [ ${d}# -gt 0 ] && shift
+        |# 「usb on / off」だけを受ける。ほかの usb は今までどおり adb へ渡す
+        |case "${d}cmd:${d}1" in usb:on|usb:off) switch_adb usb "${d}1" ;; esac
         |case "${d}cmd" in
         |  ""|help|-h|--help)
         |    cat <<'Z2ADB_USAGE'
@@ -182,6 +238,9 @@ fun z2adbScript(lang: String = "ja"): String {
         |    [ -z "${d}port" ] && exit 1
         |    t=${d}(target "${d}port")
         |    exec adb connect "${d}t"
+        |    ;;
+        |  wifi)
+        |    case "${d}1" in on|off) switch_adb wifi "${d}1" ;; *) echo "z2adb wifi on|off" >&2; exit 1 ;; esac
         |    ;;
         |  status)
         |    ensure_adb || exit 1

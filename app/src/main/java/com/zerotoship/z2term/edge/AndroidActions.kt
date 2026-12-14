@@ -207,10 +207,11 @@ class AndroidActions : AccessibilityService() {
             "quicksettings" to GLOBAL_ACTION_QUICK_SETTINGS,
             "screenshot" to GLOBAL_ACTION_TAKE_SCREENSHOT,
             "split" to GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN,
+            "lock" to GLOBAL_ACTION_LOCK_SCREEN,
         )
 
         fun command(context: Context, args: List<String>): String {
-            require(args.size == 1) { "z2-key: back|home|recents|shade|quicksettings|screenshot|split|status|permission|app-info" }
+            require(args.size == 1) { "z2-key: back|home|recents|shade|quicksettings|screenshot|split|lock|status|permission|app-info" }
             val name = args[0]
             if (name == "status") return JSONObject()
                 .put("enabled", enabled(context))

@@ -122,7 +122,7 @@ internal object ActionStepEditor {
                 val choices = when (label) {
                     R.string.action_edit_easing -> ActionGesture.EASINGS
                     R.string.action_edit_unit -> listOf("px", "percent")
-                    R.string.action_edit_key -> listOf("back", "home", "recents", "shade", "quicksettings", "screenshot", "split")
+                    R.string.action_edit_key -> listOf("back", "home", "recents", "shade", "quicksettings", "screenshot", "split", "lock")
                     else -> emptyList()
                 }
                 if (label == R.string.action_edit_path_data) {

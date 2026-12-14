@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-14 / 対象バージョン: 1.2.46 (versionCode 1219)
+最終更新: 2026-12-14 / 対象バージョン: 1.2.47 (versionCode 1220)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -1604,6 +1604,7 @@ ptrace 越しに数千 syscall になるうえ、常駐中は WakeLock/WifiLock 
   | `z2adb setup` | distro に adb クライアントを導入 (apk: `android-tools` / apt: `adb` / pacman: `android-tools` を `detect_pm` で自動判定) |
   | `z2adb pair <ポート> [6桁コード]` | ペアリング |
   | `z2adb connect <ポート>` | 接続 |
+  | `z2adb wifi on\|off`・`z2adb usb on\|off` | ワイヤレス デバッグ・USB デバッグの入り切り (1.2.47)。adb クライアントではなく `z2api adb` でアプリに頼み、[`DevOptions`](../../app/src/main/java/com/zerotoship/z2term/service/DevOptions.kt) が `Settings.Global` の `adb_wifi_enabled`・`adb_enabled` を書く。要る許可は `WRITE_SECURE_SETTINGS` (adb の `pm grant` で 1 回)。⚠ 強い許可なので、書ける項目はこの 2 つと `z2-dev` の 4 つ (`stay_on_while_plugged_in`・アニメーションの 3 つの倍率・`settings_enable_monitor_phantom_procs`・`enable_freeform_support`) に限り、項目の名前は引数で受けない。ワイヤレスは Wi-Fi が無い・未許可だと Android が 0 に戻すので、1.5 秒後に読み直してから結果を出す。`z2adb usb` だけなら今までどおり adb へ渡す |
   | `z2adb shell` / `pm` / `logcat` 等 | 素の adb へ passthrough |
 
   - 宛先はポートのみなら `Z2ADB_HOST` (既定 `127.0.0.1`) を補い、`host:port` ならそのまま使う
@@ -3083,7 +3084,7 @@ ID は英数字・`_`・`-` の 1〜64 文字。板の更新先は `ID`、項目
 `z2-app list` は MAIN/LAUNCHER に該当するパッケージとラベルの JSON、`icon package -o file.png` は PNG を返す。
 Manifest の `<queries>` は MAIN/LAUNCHER のみに限定し、`QUERY_ALL_PACKAGES` は使わない。
 
-`z2-key` は back / home / recents / shade / quicksettings / screenshot / split。
+`z2-key` は back / home / recents / shade / quicksettings / screenshot / split / lock (画面を消してロック・1.2.47)。
 利用者が OS 設定で有効にする `AccessibilityService` の global action を呼び、OS の拒否をエラーとして返す。
 全体操作とオートスクロールはウィンドウのID・位置・フォーカスと変更イベントを使う。要素指定マクロ・選択・inspect では対象窓の表示文字・説明・IDも取得する。編集可能な入力欄・パスワード欄は対象外。`status` は利用可能な操作、`permission` は許可画面。
 ホームはサービス未接続でも HOME Intent で起動できる。分割は OS に分割切替を頼むだけで、アプリの分割起動ではない。

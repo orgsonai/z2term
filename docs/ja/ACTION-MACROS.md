@@ -511,7 +511,7 @@ end
 | `target current` | 後続の各手順の実行時に前面画面を対象とする。対象未指定時の既定動作 |
 | `launch PACKAGE` | アプリを起動し、前面に出るまで待つ（最大 10 秒、1.0.111）。後続の対象も切り替える |
 | `wait MS` | 0〜30000ミリ秒待つ |
-| `key NAME` | back/home/recents/shade/quicksettings/screenshot/split |
+| `key NAME` | back/home/recents/shade/quicksettings/screenshot/split/lock |
 | `tap UNIT X Y` | 80ミリ秒のタップ |
 | `long-press UNIT X Y MS` | 500〜3000ミリ秒の長押し |
 | `swipe UNIT X1 Y1 X2 Y2 MS [EASING] [fling]` | 1〜3000ミリ秒の直線スワイプ。既定は一定速度。`fling` で払う（1.1.56） |
