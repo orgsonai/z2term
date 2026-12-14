@@ -1,0 +1,5 @@
+1.2.43
+
+- A tab could show "process exited" and stop displaying output while the program inside was still running, after the number of rows changed (opening or closing the keyboard, for example). Fixed.
+- Coloured backgrounds no longer show faint lines around every cell.
+- After returning from a freeform window to full screen, the second and later fingers in the GUI are no longer misplaced.
