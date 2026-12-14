@@ -237,6 +237,7 @@ internal object CliIt : CliLanguage {
             "vm.suspending" to "Salvataggio dello stato di ${d}NAME...",
             "vm.suspended" to "${d}NAME è stata salvata e fermata (${d}size). z2-vm start ${d}NAME riprende da qui.",
             "vm.suspendFail" to "Impossibile salvare lo stato di ${d}NAME; continua a funzionare.",
+            "vm.suspendShare" to "${d}NAME non può essere salvata finché al suo interno è montata una cartella condivisa. Smontala nella VM (sudo umount /mnt/NOME) e riprova. La VM resta in esecuzione.",
             "vm.suspendUsb" to "Una VM che usa un'unità USB non può essere salvata (l'unità può cambiare mentre è ferma).",
             "vm.suspendOld" to "Il salvataggio dello stato richiede QEMU 8.2 o successivo.",
             "vm.restoring" to "Ripresa di ${d}NAME dallo stato salvato...",

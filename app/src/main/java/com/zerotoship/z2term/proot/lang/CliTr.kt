@@ -237,6 +237,7 @@ internal object CliTr : CliLanguage {
             "vm.suspending" to "${d}NAME durumu kaydediliyor...",
             "vm.suspended" to "${d}NAME kaydedildi ve durduruldu (${d}size). z2-vm start ${d}NAME buradan devam eder.",
             "vm.suspendFail" to "${d}NAME durumu kaydedilemedi; çalışmaya devam ediyor.",
+            "vm.suspendShare" to "${d}NAME içinde paylaşılan bir klasör bağlıyken kaydedilemez. VM içinde bağlantısını kesin (sudo umount /mnt/AD) ve yeniden deneyin. VM çalışmaya devam ediyor.",
             "vm.suspendUsb" to "USB sürücü kullanan bir VM kaydedilemez (durduğu sırada sürücü değişebilir).",
             "vm.suspendOld" to "Durumu kaydetmek için QEMU 8.2 veya üstü gerekir.",
             "vm.restoring" to "${d}NAME, kaydedilen durumdan devam ettiriliyor...",

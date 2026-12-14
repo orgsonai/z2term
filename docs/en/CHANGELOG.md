@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.46 (versionCode 1219)** A virtual machine saved with `z2-vm suspend` stayed stopped after `z2-vm start`, although z2-vm said it had resumed. This is fixed. Trying to save one while a shared folder was mounted inside used to leave it stopped for up to 30 minutes; z2-vm now says why at once, explains how to unmount, and keeps it running. The handbook now explains which Debian cloud kernels support shared folders and the TPM.
+
 **1.2.45 (versionCode 1218)** On devices with 16 KB pages (some devices with Android 15 or later), a small program built for 4 KB pages could crash right after starting under the z2k engine. This is fixed. Nothing changes on devices with 4 KB pages.
 
 **1.2.44 (versionCode 1217)** If the number of rows shrank while a full-screen program (an editor, a pager, a terminal multiplexer and so on) was in use, z2term could crash when you quit or detached and the original screen came back. The cursor was being put back at its position from before the screen shrank. Even without a crash, the screen could stop scrolling afterwards, and lines of the original screen could vanish without reaching the scrollback. These are fixed too.

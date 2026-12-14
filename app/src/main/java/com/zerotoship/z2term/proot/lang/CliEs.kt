@@ -232,6 +232,7 @@ internal object CliEs : CliLanguage {
             "vm.suspending" to "Guardando el estado de ${d}NAME...",
             "vm.suspended" to "Se guardó ${d}NAME y se detuvo (${d}size). z2-vm start ${d}NAME continúa desde aquí.",
             "vm.suspendFail" to "No se pudo guardar el estado de ${d}NAME; sigue funcionando.",
+            "vm.suspendShare" to "${d}NAME no se puede guardar mientras haya una carpeta compartida montada dentro. Desmóntala en la VM (sudo umount /mnt/NOMBRE) e inténtalo de nuevo. La VM sigue en marcha.",
             "vm.suspendUsb" to "No se puede guardar una VM que usa una unidad USB (la unidad puede cambiar mientras está detenida).",
             "vm.suspendOld" to "Guardar el estado requiere QEMU 8.2 o posterior.",
             "vm.restoring" to "Continuando ${d}NAME desde el estado guardado...",

@@ -232,6 +232,7 @@ internal object CliZhTw : CliLanguage {
             "vm.suspending" to "正在儲存 ${d}NAME 的狀態…",
             "vm.suspended" to "已儲存並停止 ${d}NAME（${d}size）。z2-vm start ${d}NAME 會從這裡繼續。",
             "vm.suspendFail" to "無法儲存 ${d}NAME 的狀態；它仍在執行。",
+            "vm.suspendShare" to "${d}NAME 內部掛載著共享資料夾時無法儲存。請在虛擬機內卸載 (sudo umount /mnt/名稱) 後重試。虛擬機繼續執行。",
             "vm.suspendUsb" to "使用 USB 隨身碟的虛擬機無法儲存（停止期間隨身碟內容可能改變）。",
             "vm.suspendOld" to "儲存狀態需要 QEMU 8.2 或更新版本。",
             "vm.restoring" to "正在從儲存的狀態繼續 ${d}NAME…",

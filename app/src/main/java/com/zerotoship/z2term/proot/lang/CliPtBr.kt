@@ -237,6 +237,7 @@ internal object CliPtBr : CliLanguage {
             "vm.suspending" to "Salvando o estado de ${d}NAME...",
             "vm.suspended" to "${d}NAME foi salva e parada (${d}size). z2-vm start ${d}NAME continua daqui.",
             "vm.suspendFail" to "Não foi possível salvar o estado de ${d}NAME; ela continua rodando.",
+            "vm.suspendShare" to "${d}NAME não pode ser salva enquanto houver uma pasta compartilhada montada nela. Desmonte-a na VM (sudo umount /mnt/NOME) e tente de novo. A VM continua em execução.",
             "vm.suspendUsb" to "Uma VM que usa unidade USB não pode ser salva (a unidade pode mudar enquanto ela está parada).",
             "vm.suspendOld" to "Salvar o estado requer QEMU 8.2 ou mais recente.",
             "vm.restoring" to "Continuando ${d}NAME a partir do estado salvo...",

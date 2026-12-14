@@ -232,6 +232,7 @@ internal object CliZhCn : CliLanguage {
             "vm.suspending" to "正在保存 ${d}NAME 的状态…",
             "vm.suspended" to "已保存并停止 ${d}NAME（${d}size）。z2-vm start ${d}NAME 会从这里继续。",
             "vm.suspendFail" to "无法保存 ${d}NAME 的状态；它仍在运行。",
+            "vm.suspendShare" to "${d}NAME 内部挂载着共享文件夹时无法保存。请在虚拟机内卸载 (sudo umount /mnt/名称) 后重试。虚拟机继续运行。",
             "vm.suspendUsb" to "使用 U 盘的虚拟机无法保存（停止期间 U 盘内容可能变化）。",
             "vm.suspendOld" to "保存状态需要 QEMU 8.2 或更高版本。",
             "vm.restoring" to "正在从保存的状态继续 ${d}NAME…",

@@ -232,6 +232,7 @@ internal object CliKo : CliLanguage {
             "vm.suspending" to "${d}NAME의 상태를 저장하는 중…",
             "vm.suspended" to "${d}NAME을 저장하고 종료했습니다(${d}size). z2-vm start ${d}NAME로 이어서 실행합니다.",
             "vm.suspendFail" to "${d}NAME의 상태를 저장하지 못했습니다. 계속 실행합니다.",
+            "vm.suspendShare" to "${d}NAME 안에 공유 폴더가 마운트되어 있는 동안에는 저장할 수 없습니다. VM 안에서 마운트를 해제한 뒤 (sudo umount /mnt/이름) 다시 시도하세요. VM은 계속 실행됩니다.",
             "vm.suspendUsb" to "USB 드라이브를 쓰는 VM은 저장할 수 없습니다(멈춘 동안 드라이브 내용이 바뀔 수 있음).",
             "vm.suspendOld" to "상태 저장에는 QEMU 8.2 이상이 필요합니다.",
             "vm.restoring" to "저장한 상태에서 ${d}NAME을 이어서 실행하는 중…",

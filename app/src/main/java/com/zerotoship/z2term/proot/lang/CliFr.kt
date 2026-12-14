@@ -237,6 +237,7 @@ internal object CliFr : CliLanguage {
             "vm.suspending" to "Enregistrement de l’état de ${d}NAME...",
             "vm.suspended" to "${d}NAME a été enregistrée et arrêtée (${d}size). z2-vm start ${d}NAME reprend à partir d’ici.",
             "vm.suspendFail" to "Impossible d’enregistrer l’état de ${d}NAME ; elle continue de tourner.",
+            "vm.suspendShare" to "${d}NAME ne peut pas être enregistrée tant qu’un dossier partagé y est monté. Démontez-le dans la VM (sudo umount /mnt/NOM), puis réessayez. La VM continue de tourner.",
             "vm.suspendUsb" to "Une VM qui utilise une clé USB ne peut pas être enregistrée (la clé peut changer pendant l’arrêt).",
             "vm.suspendOld" to "L’enregistrement de l’état nécessite QEMU 8.2 ou plus récent.",
             "vm.restoring" to "Reprise de ${d}NAME à partir de l’état enregistré...",

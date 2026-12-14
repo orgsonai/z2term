@@ -236,6 +236,7 @@ internal object CliDe : CliLanguage {
             "vm.suspending" to "Speichere den Zustand von ${d}NAME...",
             "vm.suspended" to "${d}NAME wurde gespeichert und beendet (${d}size). z2-vm start ${d}NAME macht hier weiter.",
             "vm.suspendFail" to "Der Zustand von ${d}NAME konnte nicht gespeichert werden; die VM läuft weiter.",
+            "vm.suspendShare" to "${d}NAME kann nicht gespeichert werden, solange darin ein freigegebener Ordner eingehängt ist. Hängen Sie ihn in der VM aus (sudo umount /mnt/NAME) und versuchen Sie es erneut. Die VM läuft weiter.",
             "vm.suspendUsb" to "Eine VM mit USB-Laufwerk kann nicht gespeichert werden (das Laufwerk kann sich ändern, während sie beendet ist).",
             "vm.suspendOld" to "Das Speichern des Zustands braucht QEMU 8.2 oder neuer.",
             "vm.restoring" to "Setze ${d}NAME am gespeicherten Zustand fort...",

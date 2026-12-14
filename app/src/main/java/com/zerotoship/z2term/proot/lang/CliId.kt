@@ -237,6 +237,7 @@ internal object CliId : CliLanguage {
             "vm.suspending" to "Menyimpan keadaan ${d}NAME...",
             "vm.suspended" to "${d}NAME disimpan dan dihentikan (${d}size). z2-vm start ${d}NAME melanjutkan dari sini.",
             "vm.suspendFail" to "Keadaan ${d}NAME tidak bisa disimpan; VM tetap berjalan.",
+            "vm.suspendShare" to "${d}NAME tidak bisa disimpan selama folder bersama masih di-mount di dalamnya. Lepaskan di dalam VM (sudo umount /mnt/NAMA), lalu coba lagi. VM tetap berjalan.",
             "vm.suspendUsb" to "VM yang memakai drive USB tidak bisa disimpan (drive bisa berubah selama berhenti).",
             "vm.suspendOld" to "Menyimpan keadaan memerlukan QEMU 8.2 atau lebih baru.",
             "vm.restoring" to "Melanjutkan ${d}NAME dari keadaan tersimpan...",

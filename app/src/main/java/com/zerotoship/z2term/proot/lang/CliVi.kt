@@ -237,6 +237,7 @@ internal object CliVi : CliLanguage {
             "vm.suspending" to "Đang lưu trạng thái của ${d}NAME...",
             "vm.suspended" to "Đã lưu và dừng ${d}NAME (${d}size). z2-vm start ${d}NAME sẽ chạy tiếp từ đây.",
             "vm.suspendFail" to "Không lưu được trạng thái của ${d}NAME; VM vẫn chạy.",
+            "vm.suspendShare" to "Không thể lưu ${d}NAME khi bên trong còn gắn thư mục chia sẻ. Hãy gỡ gắn trong máy ảo (sudo umount /mnt/TÊN) rồi thử lại. Máy ảo vẫn đang chạy.",
             "vm.suspendUsb" to "Không thể lưu VM dùng ổ USB (ổ có thể thay đổi trong lúc dừng).",
             "vm.suspendOld" to "Lưu trạng thái cần QEMU 8.2 trở lên.",
             "vm.restoring" to "Đang chạy tiếp ${d}NAME từ trạng thái đã lưu...",

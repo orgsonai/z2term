@@ -602,7 +602,7 @@ z2-vm check                                        # whether this device can use
   z2-vm start dev --fresh  # discard the saved state and start over
   ```
 
-  The saved file is at most about the size of the VM's memory (unused memory takes less) and lives in the VM's folder. While a state is saved, z2-vm refuses changes to memory, CPUs and the ISO and refuses restoring snapshots, so the VM can still continue. A VM that uses a USB drive cannot be saved, because the drive may change while it is stopped. QEMU 8.2 or later is required.
+  The saved file is at most about the size of the VM's memory (unused memory takes less) and lives in the VM's folder. While a state is saved, z2-vm refuses changes to memory, CPUs and the ISO and refuses restoring snapshots, so the VM can still continue. A VM that uses a USB drive cannot be saved, because the drive may change while it is stopped. Neither can a VM with a shared folder mounted inside; run `sudo umount /mnt/<share>` in the VM first. Right after resuming, the clock inside is behind by the time it was stopped (time synchronisation corrects it after a while). QEMU 8.2 or later is required.
 - **Shared folders (1.1.85)**. A Linux guest can read and write a phone folder (through 9p). List folders with `--share <folder>[:<share>][:ro]`; they apply at the next start. Without a share name the folder name is used, and `:ro` makes the share read-only inside.
 
   ```sh
@@ -611,7 +611,7 @@ z2-vm check                                        # whether this device can use
   z2-vm set dev --no-share                                       # stop sharing
   ```
 
-  The guest does not mount them by itself. `z2-vm start` prints the commands to run in the Linux inside (for example `mkdir -p /mnt/src && mount -t 9p -o trans=virtio,version=9p2000.L src /mnt/src`). To mount every time, add `src /mnt/src 9p trans=virtio,version=9p2000.L 0 0` to the guest's `/etc/fstab`. File owners and permissions stay as they are on the phone. Windows guests have no 9p driver, so this does not work for them. Shares cannot change while a state is saved (`suspend`).
+  The guest does not mount them by itself. `z2-vm start` prints the commands to run in the Linux inside (for example `mkdir -p /mnt/src && mount -t 9p -o trans=virtio,version=9p2000.L src /mnt/src`). To mount every time, add `src /mnt/src 9p trans=virtio,version=9p2000.L 0 0` to the guest's `/etc/fstab`. File owners and permissions stay as they are on the phone. Windows guests have no 9p driver, so this does not work for them. Debian's `genericcloud` image also reports `unknown filesystem type '9p'`, because its small kernel leaves 9p out: install `linux-image-arm64` inside and remove `linux-image-cloud-arm64` and the running cloud kernel, or start from `debian-13-generic-arm64.qcow2`. Shares cannot change while a state is saved (`suspend`).
 - **Make a VM from a cloud image (cloud-init, 1.1.86)**. Ubuntu, Debian, Alpine and others publish ready-installed disks (cloud images). z2-vm can make a VM from one without going through an installer; on the first boot cloud-init creates a user and installs your SSH keys. Download the image yourself and pass it (for example Debian's `debian-13-genericcloud-arm64.qcow2`, Ubuntu's `noble-server-cloudimg-arm64.img` or Alpine's `alpine-3.24.4-aarch64-cloudinit-r0.qcow2`; on a phone the arm64 / aarch64 ones run fast).
 
   ```sh
@@ -634,7 +634,7 @@ z2-vm check                                        # whether this device can use
   z2-vm set dev --no-tpm     # remove it
   ```
 
-  The guest OS needs a TPM driver (Windows and common Linux distributions have one; Alpine's `virt` kernel does not, so it cannot see the TPM). The TPM contents stay in `tpm/` in the VM's folder and are reused at the next start. `z2-vm clone` copies them too. It cannot be added or removed while a state is saved (`suspend`). Secure Boot is not handled yet (the Windows 11 installer checks for UEFI boot, not for Secure Boot being on).
+  The guest OS needs a TPM driver (the TIS kind; without it the TPM is not visible inside. On Debian the small `genericcloud` kernel has it but the regular `linux-image-arm64` does not, so there you get either the TPM or shared folders (9p). Alpine's `virt` kernel does not have it). The TPM contents stay in `tpm/` in the VM's folder and are reused at the next start. `z2-vm clone` copies them too. It cannot be added or removed while a state is saved (`suspend`). Secure Boot is not handled yet (the Windows 11 installer checks for UEFI boot, not for Secure Boot being on).
 - **Internal disk snapshots** (1.1.46). Save the contents of `disk.qcow2` while the VM is stopped. Starting, stopping, changing settings, managing snapshots, and deleting a VM require `flock` in the Linux environment to prevent concurrent operations on a VM.
 
   ```sh

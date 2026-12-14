@@ -461,6 +461,10 @@ fun z2VmScript(lang: String): String {
         en = "could not save the state of ${d}NAME; it keeps running",
         ja = "${d}NAME の状態を保存できませんでした。そのまま動かしています"
     )
+    val suspendShare = t("vm.suspendShare",
+        en = "${d}NAME cannot be saved while a shared folder is mounted inside it. Unmount it in the VM (sudo umount /mnt/NAME) and try again. The VM keeps running.",
+        ja = "${d}NAME の中で共有フォルダをマウントしている間は保存できません。中で外してから (sudo umount /mnt/共有名) やり直してください。そのまま動かしています"
+    )
     val suspendUsb = t("vm.suspendUsb",
         en = "a VM that uses a USB drive cannot be saved (the drive may change while it is stopped)",
         ja = "USB メモリを使う仮想マシンは保存できません (止めている間に USB メモリの中身が変わることがあるため)"
@@ -1068,7 +1072,8 @@ fun z2VmScript(lang: String): String {
         |sys.stdout.write(out.decode("utf-8","replace").replace("\r",""))' "${d}mon" "${d}1" 2>/dev/null
         |  else return 1; fi
         |}
-        |vm_status() { monitor_ask 'info status' | sed -n 's/^VM status: *\([a-z-]*\).*/\1/p' | head -n 1; }
+        |# 「paused (inmigrate)」のようにかっこが付くときは、かっこの中が本当の状態
+        |vm_status() { monitor_ask 'info status' | sed -n -e 's/^VM status: .*(\([a-z-]*\)).*/\1/p' -e 't' -e 's/^VM status: *\([a-z-]*\).*/\1/p' | head -n 1; }
         |# ファイルへの保存 (migrate file:) は QEMU 8.2 から
         |file_migration() {
         |  ver=${d}("${d}1" --version 2>/dev/null | sed -n 's/.*version \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n 1)
@@ -1245,15 +1250,17 @@ fun z2VmScript(lang: String): String {
         |  echo "${d}port" > "${d}d/vnc.port"
         |  rm -f "${d}d/paused"
         |  if [ ${d}restore = 1 ]; then
-        |    # 読み込みが終わる (inmigrate でなくなる) のを待って動かす。保存は再開できてから消す
+        |    # 読み込みが終わる (inmigrate でなくなる) のを待って動かす。読み込み中の cont は捨てられるので、
+        |    # 動き出したのを確かめるまで送り直す。保存は動き出してから消す
         |    echo "${restoring}"
         |    i=0; st=
         |    while [ "${d}i" -lt 600 ] && running; do
         |      st=${d}(vm_status)
-        |      case "${d}st" in ''|inmigrate) sleep 1; i=${d}((i + 1)) ;; *) break ;; esac
+        |      case "${d}st" in running) break ;; paused|postmigrate) monitor cont ;; esac
+        |      sleep 1; i=${d}((i + 1))
         |    done
         |    case "${d}st" in
-        |      paused|running|postmigrate) monitor cont; rm -f "${d}d/state.bin" "${d}d/state.conf"; echo "${restored}" ;;
+        |      running) rm -f "${d}d/state.bin" "${d}d/state.conf"; echo "${restored}" ;;
         |      *) running && kill "${d}pid" 2>/dev/null; rm -f "${d}d/qemu.pid"; usb_detach; die "${restoreFail}" ;;
         |    esac
         |  fi
@@ -1401,12 +1408,13 @@ fun z2VmScript(lang: String): String {
         |  rm -f "${d}d/state.tmp"
         |  monitor stop || die "${monitorFail}"
         |  path=${d}(printf '%s' "${d}d/state.tmp" | sed 's/[\\"]/\\&/g')
-        |  monitor "migrate \"file:${d}path\""
-        |  # 進み具合を 1 秒ごとに見る (大きなメモリでも 30 分で打ち切る)
-        |  i=0; st=
-        |  while [ "${d}i" -lt 1800 ]; do
+        |  # 断られたら (Error: …) 待たずに戻す。共有フォルダ (9p) を中でマウントしている間は QEMU が断る
+        |  why=${d}(monitor_ask "migrate \"file:${d}path\"" | sed -n 's/.*\(Error: .*\)/\1/p' | head -n 1)
+        |  # 進み具合を 1 秒ごとに見る (大きなメモリでも 30 分で打ち切る。返事が無いまま 10 回続いたらやめる)
+        |  i=0; st=; none=0
+        |  while [ -z "${d}why" ] && [ "${d}i" -lt 1800 ]; do
         |    st=${d}(monitor_ask 'info migrate' | sed -n 's/^Status:[[:space:]]*//p' | head -n 1)
-        |    case "${d}st" in completed|failed|cancelled) break ;; esac
+        |    case "${d}st" in completed|failed|cancelled) break ;; '') none=${d}((none + 1)); [ "${d}none" -lt 10 ] || break ;; *) none=0 ;; esac
         |    kill -0 "${d}pid" 2>/dev/null || break
         |    sleep 1; i=${d}((i + 1))
         |  done
@@ -1414,6 +1422,7 @@ fun z2VmScript(lang: String): String {
         |    monitor migrate_cancel
         |    [ -f "${d}d/paused" ] || monitor cont
         |    rm -f "${d}d/state.tmp"
+        |    case "${d}why" in *VirtFS*) die "${suspendShare}" ;; '') ;; *) echo "${d}why" >&2 ;; esac
         |    die "${suspendFail}"
         |  fi
         |  # 再開のときに同じ形で起こせるよう、保存したときの設定を残す
