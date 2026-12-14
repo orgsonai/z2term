@@ -459,6 +459,7 @@
     <string name="clip_history_empty">履歴はまだありません。コピーすると自動で取り込みます。</string>
     <string name="clip_history_hint">▸ 行をタップ → ターミナルに貼り付け\n▸ 画像・ファイルは ~/z2term-inbox に置き、そのパスを貼り付け\n▸ システムクリップボードと同期 (コピー時 / アプリ前面復帰時に取り込み)\n▸ 🔒 が付いた行は 30 秒で消えます (パスワード等)\n▸ 長押しでピン留め (上に固定。クリアしても残ります。📌 を押すと外れます)\n▸ ✕ 削除</string>
     <string name="clip_history_sensitive">🔒 機微なコピー — 30 秒で自動的に消えます</string>
+    <string name="clip_auto_cleared">🔒 コピーした内容をクリップボードから削除しました</string>
 
     <!-- スニペットシート (D3 バッチ 2) -->
     <string name="snippets_title">スニペット</string>

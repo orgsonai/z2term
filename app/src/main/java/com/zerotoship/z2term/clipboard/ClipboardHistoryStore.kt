@@ -5,10 +5,14 @@ import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.zerotoship.z2term.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -491,7 +495,11 @@ object ClipboardHistoryStore {
         if (expired.isEmpty()) return
         // 画像・ファイルの行は OS のクリップボードと見比べる本文が無いので、履歴からだけ消す。
         contextRef?.let { ctx ->
-            expired.filter { it.files.isEmpty() }.forEach { clearSystemClipIfUnchanged(ctx, it.text) }
+            val cleared = expired.filter { it.files.isEmpty() }.count { clearSystemClipIfUnchanged(ctx, it.text) }
+            // 黙って消えると、消えたのかコピーされたのか分からない。実際に消したときだけ知らせる。
+            if (cleared > 0) Handler(Looper.getMainLooper()).post {
+                runCatching { Toast.makeText(ctx, R.string.clip_auto_cleared, Toast.LENGTH_SHORT).show() }
+            }
         }
         scheduleSave()
     }
@@ -502,13 +510,16 @@ object ClipboardHistoryStore {
      * ⚠ 値が変わっていたら何もしない — 後から別のアプリがコピーしたものを奪ってしまうため。
      * Android 10+ は前面 (フォーカスあり) でないとクリップボードを読めないので、読めなかった
      * ときも「変わっているかもしれない」側に倒して触らない。
+     *
+     * @return 実際に空にしたら true。
      */
-    private fun clearSystemClipIfUnchanged(context: Context, text: String) {
-        runCatching {
-            val cm = context.getSystemService(ClipboardManager::class.java) ?: return
-            if (readClip(context)?.text != text) return
+    private fun clearSystemClipIfUnchanged(context: Context, text: String): Boolean {
+        return runCatching {
+            val cm = context.getSystemService(ClipboardManager::class.java) ?: return false
+            if (readClip(context)?.text != text) return false
             cm.clearPrimaryClip()
-        }.onFailure { Log.w(TAG, "clip clear failed: ${it.message}") }
+            true
+        }.onFailure { Log.w(TAG, "clip clear failed: ${it.message}") }.getOrDefault(false)
     }
 
     /** 1 件削除。 */

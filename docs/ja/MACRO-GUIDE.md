@@ -286,7 +286,7 @@ z2-when time:every=30m if=!screen between=22:00-07:00 days=mon-fri run ~/.z2term
 | `z2-media` | `z2-media playpause\|play\|pause\|next\|previous\|stop`（既定 playpause） | メディア再生キー送出 | — |
 | `z2-volume` | `z2-volume up\|down\|mute\|unmute\|N\|N%` | メディア音量 | `current/max` |
 | `z2-sensor` | `z2-sensor light\|accel\|proximity` | センサーを 1 回読む | light`{"lux":F}` / proximity`{"distance":F}` / accel`{"x":F,"y":F,"z":F}` |
-| `z2-clip` | `z2-clip get` / `z2-clip set [文字]` | クリップボード取得/設定。⚠ **書けるのは z2term が前面のとき（と入力方法に選ばれているとき）だけ** — Android 10+ の制限で、裏で走るマクロからは黙って捨てられます。そこでは `z2-notify -c` の「コピー」ボタンを使ってください（0.8.335） | get 時に内容 |
+| `z2-clip` | `z2-clip get` / `z2-clip set [文字]` | クリップボード取得/設定。`z2-clip set ""` で消去（1.2.49）。⚠ **書けるのは z2term が前面のとき（と入力方法に選ばれているとき）だけ** — Android 10+ の制限で、裏で走るマクロからは黙って捨てられます。そこでは `z2-notify -c` の「コピー」ボタンを使ってください（0.8.335） | get 時に内容 |
 | `z2-battery` | `z2-battery` | 電池状態 | `{"level":N,"charging":bool}` |
 | `z2-share` | `z2-share "テキスト"` | 共有メニューへ | — |
 | `z2-open` | `z2-open <URL\|パス>` | 既定アプリで開く | — |

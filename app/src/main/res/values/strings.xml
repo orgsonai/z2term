@@ -468,6 +468,7 @@
     <string name="clip_history_empty">No history yet. Copies are captured automatically.</string>
     <string name="clip_history_hint">▸ Tap a row → pasted into the terminal\n▸ Images and files are saved to ~/z2term-inbox and their path is pasted\n▸ Synced with the system clipboard (captured on copy / when the app comes to the foreground)\n▸ Rows marked 🔒 disappear after 30 seconds (passwords and the like)\n▸ Long-press to pin (stays on top and survives Clear; tap 📌 to unpin)\n▸ ✕ delete</string>
     <string name="clip_history_sensitive">🔒 Sensitive copy — clears itself after 30 seconds</string>
+    <string name="clip_auto_cleared">🔒 Copied text cleared from the clipboard</string>
 
     <!-- Snippets sheet (D3 batch 2) -->
     <string name="snippets_title">Snippets</string>

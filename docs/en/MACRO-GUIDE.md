@@ -290,7 +290,7 @@ prerequisite → 3-A).
 | `z2-media` | `z2-media playpause\|play\|pause\|next\|previous\|stop` (default playpause) | Send a media key | — |
 | `z2-volume` | `z2-volume up\|down\|mute\|unmute\|N\|N%` | Media volume | `current/max` |
 | `z2-sensor` | `z2-sensor light\|accel\|proximity` | Read a sensor once | light`{"lux":F}` / proximity`{"distance":F}` / accel`{"x":F,"y":F,"z":F}` |
-| `z2-clip` | `z2-clip get` / `z2-clip set [text]` | Clipboard get/set. ⚠ **Writable only while z2term is in front** (or is the input method in use) — an Android 10+ rule; from a macro running in the background it is dropped silently, so use the `z2-notify -c` copy button there (0.8.335) | content on get |
+| `z2-clip` | `z2-clip get` / `z2-clip set [text]` | Clipboard get/set. `z2-clip set ""` clears it (1.2.49). ⚠ **Writable only while z2term is in front** (or is the input method in use) — an Android 10+ rule; from a macro running in the background it is dropped silently, so use the `z2-notify -c` copy button there (0.8.335) | content on get |
 | `z2-battery` | `z2-battery` | Battery state | `{"level":N,"charging":bool}` |
 | `z2-share` | `z2-share "text"` | Share sheet | — |
 | `z2-open` | `z2-open <URL\|path>` | Open in the default app | — |

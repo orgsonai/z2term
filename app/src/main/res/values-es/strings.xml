@@ -444,6 +444,7 @@
     <string name="clip_history_empty">Todavía no hay historial. Las copias se capturan solas.</string>
     <string name="clip_history_hint">▸ Toca una fila → se pega en la terminal\n▸ Las imágenes y los archivos se guardan en ~/z2term-inbox y se pega su ruta\n▸ Sincronizado con el portapapeles del sistema (se captura al copiar y al volver la aplicación al primer plano)\n▸ Las filas marcadas con 🔒 desaparecen a los 30 segundos (contraseñas y similares)\n▸ Mantén pulsado para fijar (queda arriba aunque borres el historial; toca 📌 para soltarlo)\n▸ ✕ eliminar</string>
     <string name="clip_history_sensitive">🔒 Copia sensible: se borra sola a los 30 segundos</string>
+    <string name="clip_auto_cleared">🔒 Se borró del portapapeles el texto copiado</string>
     <string name="snippets_title">Fragmentos</string>
     <string name="snippets_new">+ Nuevo</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->

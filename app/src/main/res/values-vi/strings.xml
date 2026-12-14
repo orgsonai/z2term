@@ -441,6 +441,7 @@
     <string name="clip_history_empty">Chưa có lịch sử. Nội dung sao chép được ghi lại tự động.</string>
     <string name="clip_history_hint">▸ Chạm một dòng → dán vào terminal\n▸ Hình ảnh và tệp được lưu vào ~/z2term-inbox, rồi dán đường dẫn của chúng\n▸ Đồng bộ với khay nhớ tạm của hệ thống (ghi khi sao chép / khi ứng dụng ra phía trước)\n▸ Dòng có 🔒 biến mất sau 30 giây (mật khẩu và tương tự)\n▸ Nhấn giữ để ghim (nằm trên cùng, xóa hết vẫn còn; chạm 📌 để bỏ ghim)\n▸ ✕ xóa</string>
     <string name="clip_history_sensitive">🔒 Nội dung nhạy cảm — tự xóa sau 30 giây</string>
+    <string name="clip_auto_cleared">🔒 Đã xóa nội dung sao chép khỏi bảng nhớ tạm</string>
     <string name="snippets_title">Đoạn lệnh</string>
     <string name="snippets_new">+ Mới</string>
     <string name="list_reorder">Sắp xếp</string>

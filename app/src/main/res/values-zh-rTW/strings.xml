@@ -443,6 +443,7 @@
     <string name="clip_history_empty">還沒有歷史。複製時會自動記錄。</string>
     <string name="clip_history_hint">▸ 點選某一行 → 貼上到終端機\n▸ 圖片和檔案會儲存到 ~/z2term-inbox，貼上的是它們的路徑\n▸ 與系統剪貼簿同步 (複製時 / 應用程式回到前景時記錄)\n▸ 標有 🔒 的行會在 30 秒後消失 (密碼之類)\n▸ 長按可釘選 (排在最上面，清除後仍保留；點 📌 取消釘選)\n▸ ✕ 刪除</string>
     <string name="clip_history_sensitive">🔒 敏感內容 — 30 秒後自動消失</string>
+    <string name="clip_auto_cleared">🔒 已從剪貼簿清除複製的內容</string>
     <string name="snippets_title">程式碼片段</string>
     <string name="snippets_new">+ 新增</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->

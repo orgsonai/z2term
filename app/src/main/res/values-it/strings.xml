@@ -444,6 +444,7 @@
     <string name="clip_history_empty">Ancora nessuna cronologia. Le copie vengono catturate automaticamente.</string>
     <string name="clip_history_hint">▸ Tocca una riga → incollata nel terminale\n▸ Immagini e file vengono salvati in ~/z2term-inbox e ne viene incollato il percorso\n▸ Sincronizzata con gli appunti di sistema (catturata alla copia / quando l’app torna in primo piano)\n▸ Le righe segnate 🔒 spariscono dopo 30 secondi (password e simili)\n▸ Tieni premuto per fissare (resta in alto anche dopo aver cancellato tutto; tocca 📌 per staccare)\n▸ ✕ elimina</string>
     <string name="clip_history_sensitive">🔒 Copia sensibile: si cancella da sola dopo 30 secondi</string>
+    <string name="clip_auto_cleared">🔒 Testo copiato cancellato dagli appunti</string>
     <string name="snippets_title">Frammenti</string>
     <string name="snippets_new">+ Nuovo</string>
     <string name="list_reorder">Riordina</string>

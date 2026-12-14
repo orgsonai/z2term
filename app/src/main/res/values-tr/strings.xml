@@ -442,6 +442,7 @@
     <string name="clip_history_empty">Henüz geçmiş yok. Kopyalamalar otomatik yakalanır.</string>
     <string name="clip_history_hint">▸ Bir satıra dokunun → terminale yapıştırılır\n▸ Resimler ve dosyalar ~/z2term-inbox içine kaydedilir, yolları yapıştırılır\n▸ Sistem panosuyla eşitlenir (kopyalamada / uygulama öne geldiğinde yakalanır)\n▸ 🔒 işaretli satırlar 30 saniye sonra kaybolur (şifreler vb.)\n▸ Sabitlemek için uzun basın (temizleseniz de üstte kalır; kaldırmak için 📌 simgesine dokunun)\n▸ ✕ sil</string>
     <string name="clip_history_sensitive">🔒 Hassas kopya — 30 saniye sonra kendiliğinden temizlenir</string>
+    <string name="clip_auto_cleared">🔒 Kopyalanan metin panodan silindi</string>
     <string name="snippets_title">Parçacıklar</string>
     <string name="snippets_new">+ Yeni</string>
     <string name="list_reorder">Sırala</string>

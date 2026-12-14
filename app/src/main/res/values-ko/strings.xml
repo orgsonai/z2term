@@ -442,6 +442,7 @@
     <string name="clip_history_empty">아직 기록이 없습니다. 복사하면 저절로 모입니다.</string>
     <string name="clip_history_hint">▸ 줄을 누르면 → 터미널에 붙여넣습니다\n▸ 이미지와 파일은 ~/z2term-inbox 에 두고 그 경로를 붙여넣습니다\n▸ 시스템 클립보드와 이어져 있습니다(복사할 때 / 앱이 앞으로 나올 때 모읍니다)\n▸ 🔒 표시가 붙은 줄은 30초 뒤에 사라집니다(비밀번호 같은 것)\n▸ 길게 누르면 고정됩니다(맨 위에 남고, 모두 지워도 남습니다. 📌 를 누르면 풀립니다)\n▸ ✕ 삭제</string>
     <string name="clip_history_sensitive">🔒 민감한 복사 — 30초 뒤에 스스로 지워집니다</string>
+    <string name="clip_auto_cleared">🔒 복사한 내용을 클립보드에서 지웠습니다</string>
     <string name="snippets_title">스니펫</string>
     <string name="snippets_new">+ 새로 만들기</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->

@@ -443,6 +443,7 @@
     <string name="clip_history_empty">Noch kein Verlauf. Kopien werden automatisch erfasst.</string>
     <string name="clip_history_hint">▸ Tippe auf eine Zeile → ins Terminal eingefügt\n▸ Bilder und Dateien werden in ~/z2term-inbox abgelegt, eingefügt wird ihr Pfad\n▸ Mit der Zwischenablage des Systems abgeglichen (erfasst beim Kopieren / wenn die App nach vorne kommt)\n▸ Mit 🔒 markierte Zeilen verschwinden nach 30 Sekunden (Passwörter u. ä.)\n▸ Lange drücken zum Anheften (bleibt oben, auch nach dem Leeren; 📌 antippen löst es wieder)\n▸ ✕ löschen</string>
     <string name="clip_history_sensitive">🔒 Sensible Kopie — löscht sich nach 30 Sekunden selbst</string>
+    <string name="clip_auto_cleared">🔒 Kopierter Text aus der Zwischenablage gelöscht</string>
     <string name="snippets_title">Snippets</string>
     <string name="snippets_new">+ Neu</string>
     <string name="list_reorder">Umsortieren</string>

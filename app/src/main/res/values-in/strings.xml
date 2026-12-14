@@ -442,6 +442,7 @@
     <string name="clip_history_empty">Belum ada riwayat. Salinan direkam otomatis.</string>
     <string name="clip_history_hint">▸ Ketuk baris → ditempel ke terminal\n▸ Gambar dan file disimpan ke ~/z2term-inbox, lalu jalurnya yang ditempel\n▸ Disinkronkan dengan papan klip sistem (direkam saat menyalin / saat aplikasi ke depan)\n▸ Baris bertanda 🔒 hilang setelah 30 detik (sandi dan sejenisnya)\n▸ Tekan lama untuk menyematkan (tetap di atas walau riwayat dihapus; ketuk 📌 untuk melepas)\n▸ ✕ hapus</string>
     <string name="clip_history_sensitive">🔒 Salinan sensitif — terhapus sendiri setelah 30 detik</string>
+    <string name="clip_auto_cleared">🔒 Teks yang disalin telah dihapus dari papan klip</string>
     <string name="snippets_title">Cuplikan</string>
     <string name="snippets_new">+ Baru</string>
     <string name="list_reorder">Ubah urutan</string>
