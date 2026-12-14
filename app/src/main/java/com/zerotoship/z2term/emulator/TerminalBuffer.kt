@@ -110,7 +110,7 @@ class TerminalBuffer(
     }
 
     private fun appendScrollback(row: TerminalRow) {
-        if (!primaryActive || scrollbackCapacity <= 0) return
+        if (scrollbackCapacity <= 0) return
         if (scrollback.size >= scrollbackCapacity) { scrollback.removeFirst(); scrollbackDropped++ }
         scrollback.addLast(row)
     }
@@ -129,7 +129,7 @@ class TerminalBuffer(
     fun scrollUpRegion(top: Int, bottom: Int, fg: Int = SgrAttribute.DEFAULT, bg: Int = SgrAttribute.DEFAULT,
         saveToScrollback: Boolean = false) {
         if (top < 0 || bottom >= rows || top > bottom) return
-        if (saveToScrollback && top == 0) appendScrollback(screen[top])
+        if (saveToScrollback && top == 0 && primaryActive) appendScrollback(screen[top])
         for (i in top until bottom) {
             screen[i] = screen[i + 1]
         }
@@ -161,8 +161,11 @@ class TerminalBuffer(
      * 拡大時は逆に、縮小で scrollback に押し出した行を可能な範囲で画面上部へ戻す
      * (ピンチで一度小さくして戻したとき、上へスクロールアウトした内容を復帰させる)。
      *
-     * @param cursorRow 縮小時にこの行を残すヒント (≥0)。範囲外なら 0 扱い。
-     * @return カーソル行の補正量。縮小で scrollback に push した行数は正、拡大で
+     * Alternate がアクティブな間も、裏の Primary と履歴には同じ処理をする (1.2.44)。
+     *
+     * @param cursorRow **Primary の**カーソル行。縮小時にこの行を残す (≥0)。範囲外なら 0 扱い。
+     *        Alternate がアクティブなら、切り替える前に退避した行を渡す。
+     * @return Primary のカーソル行の補正量。縮小で scrollback に push した行数は正、拡大で
      *         scrollback から pull した行数は負で返す。emulator はこれを引いて
      *         画面上のカーソル位置を保つ。変化なしは 0。
      */
@@ -203,7 +206,7 @@ class TerminalBuffer(
         if (newRows > old.size) {
             // 拡大: 縮小で scrollback へ押し出した行を、可能な範囲で上部へ戻す。
             val grow = newRows - old.size
-            val pulled = if (primaryActive) minOf(grow, scrollback.size) else 0
+            val pulled = minOf(grow, scrollback.size)
             primary = Array(newRows) { i ->
                 when {
                     i < pulled -> scrollback[scrollback.size - pulled + i]
@@ -225,13 +228,9 @@ class TerminalBuffer(
         val belowCursor = (old.size - 1 - cursor).coerceAtLeast(0)
         val bottomDrop = minOf(removed, belowCursor)
         val topDrop = removed - bottomDrop
-        if (primaryActive && topDrop > 0) {
-            for (i in 0 until topDrop) {
-                appendScrollback(old[i])
-            }
-        }
+        for (i in 0 until topDrop) appendScrollback(old[i])
         primary = Array(newRows) { i -> old[i + topDrop] }
-        return if (primaryActive) topDrop else 0
+        return topDrop
     }
 
     /**

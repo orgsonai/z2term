@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.44 (versionCode 1217)** If the number of rows shrank while a full-screen program (an editor, a pager, a terminal multiplexer and so on) was in use, z2term could crash when you quit or detached and the original screen came back. The cursor was being put back at its position from before the screen shrank. Even without a crash, the screen could stop scrolling afterwards, and lines of the original screen could vanish without reaching the scrollback. These are fixed too.
+
 **1.2.43 (versionCode 1216)** A tab could show "process exited exitCode=-1" and stop displaying output while the program inside was still running. This is fixed. It happened with apps that clear the scrollback and reprint the screen, when the number of rows shrank (opening the keyboard, for example), grew again, and output continued. If any other error occurs while output is being applied to the screen, the tab now keeps reading and the error is recorded in `~/.z2term/terminal-errors.log` (text shown in the terminal is not written there).
 
 **1.2.42 (versionCode 1215)** Areas with a coloured background showed a faint outline around every cell. This is fixed, including for selections, search highlights and the background of text being composed. The look of the text, the cell size and the number of columns and rows are unchanged.

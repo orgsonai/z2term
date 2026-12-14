@@ -236,7 +236,8 @@ class TerminalEmulator(
     private var savedBg = SgrAttribute.DEFAULT
     private var savedFlags = 0
 
-    // --- ?1049 用: Primary 退避領域 (alt 切替前の位置を保存) ---
+    // --- Primary 退避領域 (alt 切替前の位置を保存)。戻すのは ?1049 だけ ---
+    // alt の間の [resize] は、裏の Primary をこのカーソル行を基準に伸縮し、ここの値も合わせる (1.2.44)。
     // ⚠ **色と装飾 (SGR) は退避しない**。戻すときは既定へ倒す ([resetTextStateOnPrimaryReturn])。
     private var altSavedCursorRow = 0
     private var altSavedCursorCol = 0
@@ -1182,10 +1183,7 @@ class TerminalEmulator(
                     //              文字の状態は既定へ ([resetTextStateOnPrimaryReturn] に理由)
                     if (set) {
                         if (buffer.primaryActive) {
-                            altSavedCursorRow = cursorRow
-                            altSavedCursorCol = cursorCol
-                            altSavedScrollTop = scrollTop
-                            altSavedScrollBottom = scrollBottom
+                            savePrimaryPosition()
                             buffer.switchToAlternate(clear = true, fg = currentFg, bg = currentBg)
                             cursorRow = 0
                             cursorCol = 0
@@ -1206,6 +1204,7 @@ class TerminalEmulator(
                     // DECRST 1047: Primary 復帰 (Alt 内容はクリア)
                     if (set) {
                         if (buffer.primaryActive) {
+                            savePrimaryPosition()
                             buffer.switchToAlternate(clear = true, fg = currentFg, bg = currentBg)
                         }
                     } else {
@@ -1220,6 +1219,7 @@ class TerminalEmulator(
                     // DECSET 47: Alt 切替 (クリアなし、カーソル退避なし)
                     if (set) {
                         if (buffer.primaryActive) {
+                            savePrimaryPosition()
                             buffer.switchToAlternate(clear = false, fg = currentFg, bg = currentBg)
                         }
                     } else {
@@ -1563,6 +1563,13 @@ class TerminalEmulator(
         }
     }
 
+    private fun savePrimaryPosition() {
+        altSavedCursorRow = cursorRow
+        altSavedCursorCol = cursorCol
+        altSavedScrollTop = scrollTop
+        altSavedScrollBottom = scrollBottom
+    }
+
     private fun saveCursor() {
         savedCursorRow = cursorRow
         savedCursorCol = cursorCol
@@ -1619,14 +1626,28 @@ class TerminalEmulator(
         if (rows != buffer.rows || columns != buffer.columns) {
             keepScrollbackUntilNanos = System.nanoTime() + KEEP_SCROLLBACK_AFTER_RESIZE_NANOS
         }
-        val pushed = buffer.resize(rows, columns, cursorRow)
+        // Alternate の間は、裏の Primary を退避してあるカーソル行を基準に伸縮する。
+        val onPrimary = buffer.primaryActive
+        val sizeChanged = rows != buffer.rows || columns != buffer.columns
+        val pushed = buffer.resize(rows, columns, if (onPrimary) cursorRow else altSavedCursorRow)
+        if (sizeChanged) {
+            // 退避してある位置も新しい大きさに合わせる (1.2.44)。古いまま復元すると、カーソルが
+            // 画面の外の行を指して描画が例外で落ち、スクロール領域も画面とずれて流れなくなる。
+            if (!onPrimary) altSavedCursorRow -= pushed
+            altSavedCursorRow = altSavedCursorRow.coerceIn(0, rows - 1)
+            altSavedCursorCol = altSavedCursorCol.coerceIn(0, columns - 1)
+            altSavedScrollTop = 0
+            altSavedScrollBottom = rows - 1
+            savedCursorRow = savedCursorRow.coerceIn(0, rows - 1)
+            savedCursorCol = savedCursorCol.coerceIn(0, columns - 1)
+        }
         // scroll region は無条件にフルリセット。TUI アプリ (vim/less/htop) は
         // SIGWINCH 受信後すぐ DECSTBM を再送するが、その隙間に届くバイトが
         // 旧 scrollBottom で流れると「同じ行に重ね書き → 文章が複数表示」
         // という崩れを起こす。再送までの不整合を消すためここで 0..rows-1 に戻す。
         scrollTop = 0
         scrollBottom = rows - 1
-        cursorRow = (cursorRow - pushed).coerceIn(0, rows - 1)
+        cursorRow = (if (onPrimary) cursorRow - pushed else cursorRow).coerceIn(0, rows - 1)
         cursorCol = cursorCol.coerceIn(0, columns - 1)
     }
 
