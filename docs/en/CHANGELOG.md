@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.50 (versionCode 1223)** The icon that floats when you put a freeform window away with "−" now sits in a frame with a green outline, so it no longer blends into the background.
+
 **1.2.49 (versionCode 1222)** When a copied password or one-time code is cleared automatically, you can now tell that it was cleared. When a 🔒 copy is removed from the clipboard after 30 seconds, z2term says "Copied text cleared from the clipboard". `z2-clip set ""` now clears the clipboard instead of copying an empty text; that empty copy is why Android said "Copied" when the one-time code macros (`otp-clip` / `otp-sms`) cleared a code.
 
 **1.2.48 (versionCode 1221)** Inside a container running under the z2k engine, the crash record (`Z2K_CRASHLOG`) and the trace (`Z2K_TRACE`) left nothing when they named a file that did not exist yet. This is fixed; you no longer need to create an empty file first (its folder must exist). Naming a file that came with the image used to write to the image itself instead of the container; this is fixed too.

@@ -73,7 +73,15 @@ internal object FreeformDock {
     private const val GONE_MS = 200L
     /** 開いてからこの時間内に窓が出てこなければ、見張りをやめる (開けなかった)。 */
     private const val APPEAR_MS = 15_000L
-    private const val ICON_DP = 48
+    /** 浮かべるアイコンの外寸。枠 ([FRAME_DP]) と余白 ([PAD_DP]) を含む (1.2.50)。 */
+    private const val ICON_DP = 52
+    /**
+     * アイコンを囲む枠 (1.2.50、利用者の指摘「見にくい」)。地の色で塗って緑の線で囲む。
+     * アプリのアイコンは形も色もばらばらで、背景によっては溶けて見えなくなるため。
+     */
+    private const val FRAME_DP = 2
+    private const val PAD_DP = 6
+    private const val RADIUS_DP = 12
     /** 枠のボタンが押されてから窓が消えるまで、そのボタンのせいと見る長さ。 */
     private const val PRESS_MS = 5_000L
     /** 窓の上端から上下この幅の帯を、枠のボタンの辺りと見る。 */
@@ -251,6 +259,12 @@ internal object FreeformDock {
         val view = ImageView(service).apply {
             setImageDrawable(drawable)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ActionUi.cardColor)
+                setStroke(ActionUi.dp(service, FRAME_DP), ActionUi.accentColor)
+                cornerRadius = ActionUi.dp(service, RADIUS_DP).toFloat()
+            }
+            ActionUi.dp(service, PAD_DP).let { setPadding(it, it, it, it) }
             contentDescription = service.getString(R.string.freeform_dock_restore, label)
             // 読み上げからは、タップで開き直し、操作の一覧の「消す」で消す。
             setOnClickListener { restore(entry) }
