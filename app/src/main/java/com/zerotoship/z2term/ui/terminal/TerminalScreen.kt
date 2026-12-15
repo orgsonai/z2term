@@ -993,9 +993,10 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             if (keyboardSizeBarOpen) {
                 // ⭐ 帯は**端末の上に重ねる** (0.9.1・利用者の指摘)。列に挟むと開いた瞬間に端末の
                 // 行数が変わり、横画面では特に狭くなった。幅は画面いっぱいのまま (キーボード側に
-                // 置くと幅を動かすたびに帯自身が伸び縮みして狙いが定まらない)。浮かせたキーボードは
-                // 下端に居ることが多いので、そのときは上端に出す。
-                Box(modifier = Modifier.align(if (floatingKeyboard) Alignment.TopCenter else Alignment.BottomCenter)) {
+                // 置くと幅を動かすたびに帯自身が伸び縮みして狙いが定まらない)。
+                // ⭐ 置き場は**いつも上端** (1.2.51・利用者の指定)。1.2.50 までは浮かせたキーボードのときだけ
+                // 上端に出していたので、幅を 100% 未満にして浮いた瞬間に帯が下端から上端へ飛び、指が外れた。
+                Box(modifier = Modifier.align(Alignment.TopCenter)) {
                     KeyboardSizeBar(
                         axes = keyboardSizeAxes(
                             settings = settings,
@@ -1721,7 +1722,8 @@ private fun GuiTabScreen(
         // 枠の中に置くと、キーボードの大きさを変えた瞬間に枠が伸び縮みし、
         // その中に居るスライダーの幅まで変わって掴み直しになる (利用者の指摘)。
         // 0.9.1 からは画面の上に**重ねる** — 列に挟むと GUI の領域が縮み、解像度が変わってしまう。
-        if (keyboardSizeBarOpen) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        // 置き場は端末と同じく**いつも上端** (1.2.51)。
+        if (keyboardSizeBarOpen) Box(modifier = Modifier.align(Alignment.TopCenter)) {
             KeyboardSizeBar(
                 axes = keyboardSizeAxes(
                     settings = settings,

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.51 (versionCode 1224)** The keyboard size sliders from a triple-tap on ⌨ now always appear at the top of the screen. Before, narrowing the keyboard until it floated moved the sliders from the bottom to the top at that moment, and your finger lost them.
+
 **1.2.50 (versionCode 1223)** The icon that floats when you put a freeform window away with "−" now sits in a frame with a green outline, so it no longer blends into the background.
 
 **1.2.49 (versionCode 1222)** When a copied password or one-time code is cleared automatically, you can now tell that it was cleared. When a 🔒 copy is removed from the clipboard after 30 seconds, z2term says "Copied text cleared from the clipboard". `z2-clip set ""` now clears the clipboard instead of copying an empty text; that empty copy is why Android said "Copied" when the one-time code macros (`otp-clip` / `otp-sms`) cleared a code.
