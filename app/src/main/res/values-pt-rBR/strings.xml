@@ -854,7 +854,7 @@
     <string name="settings_landscape_rail_right">Direita</string>
     <string name="log_sheet_title">Registro do terminal</string>
     <string name="log_recording">Gravar esta aba</string>
-    <string name="log_recording_desc">Continua gravando num arquivo de texto o que aparece na tela</string>
+    <string name="log_recording_desc">Escreve cada linha num arquivo de texto quando ela sai da tela e, ao parar, o que ainda está na tela. O que está sendo redesenhado não é escrito</string>
     <string name="log_auto_start">Gravar as abas novas automaticamente</string>
     <string name="log_auto_start_desc">Começa a gravar assim que uma aba conecta, para nada se perder quando você esquecer de pressionar ⚪. Vale para as abas abertas daqui em diante</string>
     <string name="log_copy_open_command">Copiar um comando para abri-lo no terminal</string>
@@ -870,7 +870,7 @@
     <string name="log_append">Acrescentar se o nome já existir</string>
     <string name="log_append_desc">Desativado = um arquivo novo a cada vez (-2, -3 … são acrescentados se o nome repetir)</string>
     <string name="log_alt_screen">Gravar também as telas cheias</string>
-    <string name="log_alt_screen_desc">Apps que redesenham a tela inteira. Melhor deixar desativado — o resultado não sai como texto legível</string>
+    <string name="log_alt_screen_desc">Apps com tela cheia própria (editores etc.): escreve essa tela uma vez, ao sair dela</string>
     <string name="log_raw">Manter as cores e os códigos de controle</string>
     <string name="log_raw_desc">Registro bruto para relatar bugs. Desativado converte em texto legível</string>
     <string name="log_timestamp">Data e hora em cada linha</string>

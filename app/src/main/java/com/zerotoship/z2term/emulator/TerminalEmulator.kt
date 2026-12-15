@@ -1209,6 +1209,8 @@ class TerminalEmulator(
                         }
                     } else {
                         if (!buffer.primaryActive) {
+                            // 消す前の中身を記録へ渡す (1.2.58。消した後では空になる)。
+                            buffer.noteLeavingAlternate()
                             buffer.clearScreen(currentFg, currentBg)
                             buffer.switchToPrimary()
                             resetTextStateOnPrimaryReturn()

@@ -846,7 +846,7 @@
     <string name="settings_landscape_rail_right">Rechts</string>
     <string name="log_sheet_title">Terminalprotokoll</string>
     <string name="log_recording">Diesen Tab aufzeichnen</string>
-    <string name="log_recording_desc">Schreibt fortlaufend in eine Textdatei, was auf dem Bildschirm erscheint</string>
+    <string name="log_recording_desc">Schreibt jede Zeile in eine Textdatei, sobald sie aus dem Bildschirm läuft, und beim Beenden, was noch zu sehen ist. Was gerade neu gezeichnet wird, wird nicht geschrieben</string>
     <string name="log_auto_start">Neue Tabs automatisch aufzeichnen</string>
     <string name="log_auto_start_desc">Beginnt die Aufzeichnung, sobald sich ein Tab verbindet, damit nichts verloren geht, wenn du ⚪ vergisst. Gilt für ab jetzt geöffnete Tabs</string>
     <string name="log_copy_open_command">Befehl zum Öffnen im Terminal kopieren</string>
@@ -862,7 +862,7 @@
     <string name="log_append">Anhängen, wenn der Name schon existiert</string>
     <string name="log_append_desc">Aus = jedes Mal eine neue Datei (bei Namensgleichheit werden -2, -3 … angehängt)</string>
     <string name="log_alt_screen">Auch Vollbildansichten aufzeichnen</string>
-    <string name="log_alt_screen_desc">Apps, die den ganzen Bildschirm neu zeichnen. Besser aus lassen — das ergibt keinen lesbaren Text</string>
+    <string name="log_alt_screen_desc">Apps mit eigenem Vollbild (Editoren usw.): schreibt diesen Bildschirm einmal, wenn du ihn verlässt</string>
     <string name="log_raw">Farben und Steuercodes behalten</string>
     <string name="log_raw_desc">Rohprotokoll für Fehlerberichte. Aus wandelt in lesbaren Text um</string>
     <string name="log_timestamp">Jede Zeile mit Zeitstempel</string>

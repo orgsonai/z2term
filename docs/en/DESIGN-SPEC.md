@@ -3179,20 +3179,50 @@ entered can only be decided once that chunk has been processed**.
   - It is applied **after** masking (`stampIfNeeded(maskIfNeeded(...))`); stamping first would feed the timestamp into the masker's line detection.
 - **No rotation** (same user policy as `service/LogWriter.kt`). Instead the current size is published
   as `TerminalSession.LogState.bytes` once a second — the unbounded growth is never silent.
-- **Plain-text conversion** (`PlainTextFilter`, the default): escape sequences (CSI / OSC / DCS /
-  charset designation) and meaningless C0 bytes are dropped. Dropping alone does not produce readable
-  output, so **each screen line is rebuilt**:
-  - **`\r` only returns to the start of the line; it does not clear it.** Following characters
-    overwrite that line. A download progress bar (`50%\r75%\r100%\n`) therefore leaves one final line
-    instead of thousands, and ordinary `\r\n` line endings fall out of the same rule.
-  - **`\b` steps back one character.** Tabs are kept.
-  - Lines are assembled **per code point** (via `Utf8Decoder`), so `\r` overwriting on a line that
-    contains Japanese never splits a multi-byte character, and UTF-8 cut across chunks carries over.
-  - A line longer than 8192 characters is flushed without waiting for a newline (so output that never
-    emits one cannot grow the line buffer forever).
-- **Nothing is written while the alt screen is active** (default). A full-screen TUI paints by
-  rebuilding the screen, so flattening it yields no meaningful text and only inflates the file. The
-  `sessionLogAltScreen` setting can turn it on anyway.
+- **The readable form writes "lines settled on screen"** (`core/ScreenLineRecorder`, the default, 1.2.58).
+  Up to 1.2.57 lines were rebuilt from the byte stream (`PlainTextFilter`: `\r` overwrites, `\b` steps back) and cursor
+  movement, line erasing and scroll regions were dropped. A TUI that redraws the bottom of the screen (a thinking indicator,
+  an input box) got the same lines appended on every redraw, and one that redraws the whole screen repeated the whole
+  conversation (user feedback; 7 output styles were checked with an investigation macro). The emulator already interprets
+  cursor movement, so only the lines that **can no longer change** are taken from the resulting screen:
+  - **Lines leaving the screen are written.** `TerminalBuffer.LineListener.rowLeft` fires for rows pushed up by LF/IND/SU,
+    rows sent to history when the screen shrinks, and **rows leaving the top of a scroll region** (even when the region starts
+    mid-screen: they never enter the history, but they will not be seen again). Delete Line (DL) does not fire it.
+    Soft-wrapped rows (`TerminalRow.wrapped`) are joined into one line. Rows being redrawn stay on screen, so they are not written.
+  - **Stopping (or closing the tab) also writes the rows still on screen** (`finish`).
+  - **When the whole screen is cleared** (`ESC[2J` / `ESC[3J` / reset; `screenClearing`), the screen before clearing is kept as
+    "provisional lines". If the same content is printed again afterwards (a TUI repainting everything, a reprint after a size
+    change), the reprint is not written and the provisional lines are written once. Matching follows the idea of
+    `TerminalBuffer.mergeKeptReprint`: the first 3 lines of the reprint (12+ non-blank characters) are the anchor searched in
+    "lines written + provisional lines". Lines here are compared after joining soft wraps, so they still match after a rotation
+    changes the wrapping. A mismatch inside the provisional lines drops the rest (a half-drawn frame); a mismatch before reaching
+    them writes them. If no anchor is found within 40 lines it was not a reprint, and the provisional and held lines are written
+    as they are (this keeps the screen before a shell `clear`).
+    - At the next clear, if the provisional lines still show on the new screen, or they were a frame cleared again within 2 seconds,
+      they are not written (one frame of a repaint). ⚠ The 2 seconds count from the previous clear, so the screen before the first
+      clear (such as the command line that started the TUI) is never treated as a frame.
+    - Clearing an already empty screen (`ESC[3J` after `ESC[2J`) does nothing. Taking the empty screen as new provisional lines
+      would write the frame just before it as real content (found by the tests).
+  - **Rows already on screen when recording starts are not written**: the rows above the cursor at start are counted and skipped
+    (`skip`), and rows brought back from history when the screen grows (`rowsReturned`) were already written, so they are skipped
+    too. "Include what came before" writes only the history plus those skipped rows first (writing the whole screen would write the
+    rows from the cursor down a second time later).
+  - **The alternate screen** (editors and the like) is not written by default. With `sessionLogAltScreen` it is written **once,
+    when leaving it** (`leavingAlternate`; DECRST 1047 clears before returning, so `noteLeavingAlternate` hands it over first),
+    and also on stop if still there. Up to 1.2.57 its byte stream was flattened, which was unreadable.
+  - Threading: the listener runs inside the buffer lock (emulator thread) and only copies text. The read loop takes it out per chunk
+    with `drain` and passes it to `SessionLogger.appendText` (no lock is held while waiting on writes, so drawing is never stalled).
+    Masking and timestamps apply there as before. The timestamp is when the line settled, not when it was printed.
+  - ⚠ Weak points: a line is written only when it leaves the screen (or on stop), so `tail -f` and the widget's live tail lag by
+    a screenful. If the app is killed, what was still on screen is lost. Right after a clear, lines that happen to repeat what was
+    written before (a few lines with text) can be taken for a reprint and skipped (rerunning a command with the same output right
+    after `clear`). The screen just before a full clear (such as a coordinate-drawn TUI's last screen when it exits) is kept once
+    unless it is reprinted.
+  - Tests: `ScreenLineRecorderTest` (feeds the real `TerminalEmulator` a bottom redraw, wrapped redraws, whole-screen repaints,
+    reprints with history clears, scroll regions, the alternate screen, `\r` overwrites, a shell clear, rows from before recording,
+    and a shrink-and-grow).
+- **The raw log** (`sessionLogRaw`) still writes the bytes as they are (`SessionLogger.append`; the alternate screen only with
+  `sessionLogAltScreen`). `PlainTextFilter` is no longer used and is kept with its tests.
 - **Auto-start** (`sessionLogAutoStart`, default off, 0.8.243): removes "I went to look it up and it
   was never recorded". The check lives at **one place, the entry of `startReadLoop`** — the local,
   android-sh fallback and SSH paths all pass through it, so adding a start path cannot forget it.

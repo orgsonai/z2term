@@ -40,7 +40,8 @@ import java.util.concurrent.TimeUnit
 class SessionLogger(
     file: File,
     private val append: Boolean,
-    private val raw: Boolean,
+    /** 生ログか。読みやすい形 (false) は、呼び出し側が画面から確定した行を [appendText] で渡す (1.2.58)。 */
+    val raw: Boolean,
     mask: Boolean,
     timestamp: Boolean = false,
     /** ファイルを開けなかったとき (書き込みスレッドから呼ぶ)。 */

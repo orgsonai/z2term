@@ -840,7 +840,7 @@
     <string name="settings_landscape_rail_right">右</string>
     <string name="log_sheet_title">终端日志</string>
     <string name="log_recording">记录这个标签页</string>
-    <string name="log_recording_desc">持续把屏幕上出现的内容写入文本文件</string>
+    <string name="log_recording_desc">把从屏幕上方流走、已经确定的行，以及停止时屏幕上剩下的行写入文本文件。正在重绘的显示不写</string>
     <string name="log_auto_start">新标签页自动记录</string>
     <string name="log_auto_start_desc">标签页一连上就自动开始记录（忘了按 ⚪ 也不会丢）。从下次打开的标签页起生效</string>
     <string name="log_copy_open_command">复制在终端里打开它的命令</string>
@@ -856,7 +856,7 @@
     <string name="log_append">同名文件存在时追加</string>
     <string name="log_append_desc">关闭则每次新建一个文件（同名时会加上 -2、-3）</string>
     <string name="log_alt_screen">全屏显示也记录</string>
-    <string name="log_alt_screen_desc">指那些边重绘整个屏幕边显示的应用。建议关闭（记下来不会是可读的文本）</string>
+    <string name="log_alt_screen_desc">有自己全屏画面的程序（编辑器等）：离开时把那个画面写一次</string>
     <string name="log_raw">保留颜色和控制字符</string>
     <string name="log_raw_desc">用于故障报告的原始日志。关闭则转换成人能读的文本</string>
     <string name="log_timestamp">每行开头加上时间</string>

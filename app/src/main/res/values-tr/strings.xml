@@ -845,7 +845,7 @@
     <string name="settings_landscape_rail_right">Sağ</string>
     <string name="log_sheet_title">Terminal kaydı</string>
     <string name="log_recording">Bu sekmeyi kaydet</string>
-    <string name="log_recording_desc">Ekranda görüneni bir metin dosyasına yazmaya devam eder</string>
+    <string name="log_recording_desc">Her satırı ekrandan çıktığında, durdurunca da ekranda kalanları metin dosyasına yazar. Yeniden çizilmekte olan görüntü yazılmaz</string>
     <string name="log_auto_start">Yeni sekmeleri otomatik kaydet</string>
     <string name="log_auto_start_desc">Bir sekme bağlanır bağlanmaz kayda başlar, böylece ⚪’e basmayı unutsanız da hiçbir şey kaybolmaz. Bundan sonra açılan sekmelere uygulanır</string>
     <string name="log_copy_open_command">Terminalde açmak için bir komut kopyala</string>
@@ -861,7 +861,7 @@
     <string name="log_append">Ad zaten varsa sona ekle</string>
     <string name="log_append_desc">Kapalı = her seferinde yeni dosya (ad çakışmasında -2, -3 … eklenir)</string>
     <string name="log_alt_screen">Tam ekran görünümleri de kaydet</string>
-    <string name="log_alt_screen_desc">Tüm ekranı yeniden çizen uygulamalar. Kapalı bırakmak en iyisidir — okunabilir metin olarak çıkmaz</string>
+    <string name="log_alt_screen_desc">Kendi tam ekranı olan uygulamalar (düzenleyiciler vb.): o ekranı çıkarken bir kez yazar</string>
     <string name="log_raw">Renkleri ve denetim kodlarını koru</string>
     <string name="log_raw_desc">Hata raporları için ham kayıt. Kapalı, okunabilir metne dönüştürür</string>
     <string name="log_timestamp">Her satıra zaman damgası</string>

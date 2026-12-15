@@ -837,7 +837,7 @@
     <string name="settings_landscape_rail_right">Phải</string>
     <string name="log_sheet_title">Nhật ký terminal</string>
     <string name="log_recording">Ghi thẻ này</string>
-    <string name="log_recording_desc">Tiếp tục ghi những gì hiện trên màn hình vào tệp văn bản</string>
+    <string name="log_recording_desc">Ghi vào tệp văn bản mỗi dòng khi nó trôi khỏi màn hình, và khi dừng thì ghi phần còn trên màn hình. Phần đang được vẽ lại không được ghi</string>
     <string name="log_auto_start">Tự động ghi thẻ mới</string>
     <string name="log_auto_start_desc">Bắt đầu ghi ngay khi thẻ kết nối, nên không mất gì khi bạn quên nhấn ⚪. Áp dụng cho thẻ mở từ bây giờ</string>
     <string name="log_copy_open_command">Sao chép lệnh để mở trong terminal</string>
@@ -853,7 +853,7 @@
     <string name="log_append">Ghi tiếp nếu tên đã tồn tại</string>
     <string name="log_append_desc">Tắt = mỗi lần một tệp mới (khi trùng tên sẽ thêm -2, -3 …)</string>
     <string name="log_alt_screen">Ghi cả màn hình toàn khung</string>
-    <string name="log_alt_screen_desc">Ứng dụng vẽ lại toàn màn hình. Tốt nhất để tắt — kết quả không thành văn bản đọc được</string>
+    <string name="log_alt_screen_desc">Ứng dụng có màn hình riêng (trình soạn thảo…): ghi màn hình đó một lần, khi thoát ra</string>
     <string name="log_raw">Giữ màu và mã điều khiển</string>
     <string name="log_raw_desc">Nhật ký thô để báo lỗi. Tắt sẽ chuyển thành văn bản dễ đọc</string>
     <string name="log_timestamp">Đóng dấu thời gian mỗi dòng</string>

@@ -840,7 +840,7 @@
     <string name="settings_landscape_rail_right">右</string>
     <string name="log_sheet_title">終端機日誌</string>
     <string name="log_recording">記錄這個分頁</string>
-    <string name="log_recording_desc">持續把螢幕上出現的內容寫入純文字檔</string>
+    <string name="log_recording_desc">把從螢幕上方流走、已經確定的行，以及停止時螢幕上剩下的行寫入文字檔。正在重繪的顯示不寫</string>
     <string name="log_auto_start">新分頁自動記錄</string>
     <string name="log_auto_start_desc">分頁一連上就自動開始記錄（忘了按 ⚪ 也不會丟）。從下次開啟的分頁起生效</string>
     <string name="log_copy_open_command">複製在終端機裡開啟它的指令</string>
@@ -856,7 +856,7 @@
     <string name="log_append">同名檔案存在時追加</string>
     <string name="log_append_desc">關閉則每次新增一個檔案（同名時會加上 -2、-3）</string>
     <string name="log_alt_screen">全螢幕顯示也記錄</string>
-    <string name="log_alt_screen_desc">指那些邊重繪整個螢幕邊顯示的應用程式。建議關閉（記下來不會是可讀的文字）</string>
+    <string name="log_alt_screen_desc">有自己全螢幕畫面的程式（編輯器等）：離開時把那個畫面寫一次</string>
     <string name="log_raw">保留顏色和控制字元</string>
     <string name="log_raw_desc">用於故障報告的原始日誌。關閉則轉換成人能讀的文字</string>
     <string name="log_timestamp">每行開頭加上時間</string>

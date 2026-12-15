@@ -303,6 +303,11 @@ class TerminalSession(
     private var logger: SessionLogger? = null
     /** 一時停止中は PTY の出力をログへ渡さない (読み取りスレッドから見る)。 */
     @Volatile private var logPaused = false
+    /**
+     * 読みやすい形の記録で、画面から確定した行を集めるもの (1.2.58)。生ログ (raw) のときは null。
+     * 置くのも外すのもバッファのロックの中で行う ([ScreenLineRecorder])。
+     */
+    @Volatile private var lineRecorder: ScreenLineRecorder? = null
     private val _logState = MutableStateFlow(LogState())
     val logState: StateFlow<LogState> = _logState.asStateFlow()
 
@@ -1203,9 +1208,16 @@ class TerminalSession(
                             // この塊を処理した後でないと正しく判定できないため。
                             // 書き込み自体は SessionLogger 側の専用スレッドへ積むだけで、
                             // 待ち行列が上限に達したときだけ、書き込みが追いつくまでPTY読込を待たせる。
-                            logger?.takeIf { !logPaused }?.let { lg ->
-                                if (emulator.buffer.primaryActive || settingsFlow.value.sessionLogAltScreen) {
-                                    lg.append(chunk)
+                            // 読みやすい形 (1.2.58) はバイト列ではなく、画面から確定した行を書く ([ScreenLineRecorder])。
+                            // この塊で確定した分を取り出して積む。生ログは今までどおりバイト列をそのまま。
+                            logger?.let { lg ->
+                                if (lg.raw) {
+                                    if (!logPaused && (emulator.buffer.primaryActive || settingsFlow.value.sessionLogAltScreen)) {
+                                        lg.append(chunk)
+                                    }
+                                } else {
+                                    lineRecorder?.let { r -> synchronized(emulator.buffer) { r.drain() } }
+                                        ?.let { lg.appendText(it) }
                                 }
                             }
                             // 繋ぎっぱなしの相手へも同じ塊を流す (z2-session attach)。
@@ -1584,6 +1596,7 @@ class TerminalSession(
     fun pauseLogging() {
         if (logger == null || !_logState.value.recording) return
         logPaused = true
+        lineRecorder?.let { r -> synchronized(emulator.buffer) { r.pause() } }
         _logState.update { it.copy(recording = false, paused = true) }
     }
 
@@ -1604,6 +1617,10 @@ class TerminalSession(
         // 一時停止中なら新しいファイルを作らず、同じファイルの続きから書く。
         if (logger != null && _logState.value.paused) {
             logPaused = false
+            // 止めていた間に出た行は書かない (今カーソルより上の行を飛ばして続きから)。
+            lineRecorder?.let { r ->
+                synchronized(emulator.buffer) { r.resume(if (emulator.buffer.primaryActive) emulator.cursorRow else 0) }
+            }
             _logState.update { it.copy(recording = true, paused = false) }
             return
         }
@@ -1643,9 +1660,21 @@ class TerminalSession(
             realPath = file.absolutePath,
             bytes = lg.bytesWritten
         )
-        // 「押した時点より前」も残す設定のときは、今の画面 + スクロールバックを先頭に書く。
-        // バッファ読み出しはエミュレータのスレッドで行う (描画側と同じ直列化に乗せる)。
-        if (s.sessionLogIncludeScrollback) {
+        // 読みやすい形 (1.2.58): 画面から確定した行を集め始める。始めた時点でカーソルより上にある行は
+        // 記録の前の分なので飛ばす。「押した時点より前」も残す設定なら、その分 (履歴 + カーソルより上の行) を
+        // 先頭に書く (今の画面を丸ごと書くと、カーソル行より下が後でもう一度書かれるため)。
+        if (!s.sessionLogRaw) {
+            val seed = synchronized(emulator.buffer) {
+                val skip = if (emulator.buffer.primaryActive) emulator.cursorRow else 0
+                val rec = ScreenLineRecorder(skip, keepAlternate = s.sessionLogAltScreen)
+                emulator.buffer.lineListener = rec
+                lineRecorder = rec
+                if (s.sessionLogIncludeScrollback) ScreenLineRecorder.seedText(emulator.buffer, skip) else ""
+            }
+            if (seed.isNotEmpty()) lg.appendText(seed)
+        } else if (s.sessionLogIncludeScrollback) {
+            // 生ログ: 今の画面 + スクロールバックを先頭に書く。
+            // バッファ読み出しはエミュレータのスレッドで行う (描画側と同じ直列化に乗せる)。
             scope.launch(emulatorDispatcher) {
                 val text = runCatching { emulator.buffer.getAllText(includeScrollback = true) }.getOrNull()
                 if (!text.isNullOrEmpty()) lg.appendText(text.trimEnd('\n') + "\n")
@@ -1668,6 +1697,15 @@ class TerminalSession(
         val lg = logger ?: run { _logState.update { it.copy(recording = false, paused = false) }; return }
         logger = null
         logPaused = false
+        // 画面に残っている行を書いて締める (読みやすい形・1.2.58)。
+        lineRecorder?.let { r ->
+            lineRecorder = null
+            val tail = synchronized(emulator.buffer) {
+                emulator.buffer.lineListener = null
+                r.finish(emulator.buffer)
+            }
+            if (tail.isNotEmpty()) lg.appendText(tail)
+        }
         lg.close()
         _logState.update { it.copy(recording = false, paused = false, bytes = lg.bytesWritten,
             path = it.path.substringBeforeLast('/') + "/" + lg.file.name, realPath = lg.file.absolutePath) }

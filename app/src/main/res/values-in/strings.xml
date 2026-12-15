@@ -838,7 +838,7 @@
     <string name="settings_landscape_rail_right">Kanan</string>
     <string name="log_sheet_title">Log terminal</string>
     <string name="log_recording">Rekam tab ini</string>
-    <string name="log_recording_desc">Terus menulis apa yang tampil di layar ke file teks</string>
+    <string name="log_recording_desc">Menulis setiap baris ke berkas teks saat baris itu keluar dari layar, dan saat berhenti, yang masih ada di layar. Yang sedang digambar ulang tidak ditulis</string>
     <string name="log_auto_start">Rekam tab baru secara otomatis</string>
     <string name="log_auto_start_desc">Mulai merekam begitu tab terhubung, jadi tidak ada yang hilang saat Anda lupa menekan ⚪. Berlaku untuk tab yang dibuka mulai sekarang</string>
     <string name="log_copy_open_command">Salin perintah untuk membukanya di terminal</string>
@@ -854,7 +854,7 @@
     <string name="log_append">Tambahkan jika nama sudah ada</string>
     <string name="log_append_desc">Nonaktif = file baru setiap kali (-2, -3 … ditambahkan bila nama bentrok)</string>
     <string name="log_alt_screen">Rekam juga tampilan layar penuh</string>
-    <string name="log_alt_screen_desc">Aplikasi yang menggambar ulang seluruh layar. Sebaiknya nonaktif — hasilnya tidak keluar sebagai teks yang bisa dibaca</string>
+    <string name="log_alt_screen_desc">Aplikasi dengan layar penuh sendiri (editor, dll.): menulis layar itu sekali, saat keluar darinya</string>
     <string name="log_raw">Pertahankan warna dan kode kontrol</string>
     <string name="log_raw_desc">Log mentah untuk laporan bug. Nonaktif mengubahnya menjadi teks yang mudah dibaca</string>
     <string name="log_timestamp">Cap waktu di setiap baris</string>

@@ -855,7 +855,7 @@
     <string name="settings_landscape_rail_right">Derecha</string>
     <string name="log_sheet_title">Registro de la terminal</string>
     <string name="log_recording">Registrar esta pestaña</string>
-    <string name="log_recording_desc">Va escribiendo en un archivo de texto lo que aparece en pantalla</string>
+    <string name="log_recording_desc">Escribe en un archivo de texto cada línea cuando sale de la pantalla, y al parar lo que sigue en pantalla. Lo que se está redibujando no se escribe</string>
     <string name="log_auto_start">Registrar automáticamente las pestañas nuevas</string>
     <string name="log_auto_start_desc">Empieza a registrar en cuanto una pestaña se conecta, así no se pierde nada si olvidas pulsar ⚪. Se aplica a las pestañas que abras a partir de ahora</string>
     <string name="log_copy_open_command">Copiar un comando para abrirlo en la terminal</string>
@@ -871,7 +871,7 @@
     <string name="log_append">Añadir si el nombre ya existe</string>
     <string name="log_append_desc">Desactivado = un archivo nuevo cada vez (se añaden -2, -3 … si el nombre se repite)</string>
     <string name="log_alt_screen">Registrar también las vistas a pantalla completa</string>
-    <string name="log_alt_screen_desc">Aplicaciones que redibujan toda la pantalla. Mejor dejarlo desactivado: no sale como texto legible</string>
+    <string name="log_alt_screen_desc">Apps con pantalla completa propia (editores, etc.): escribe esa pantalla una vez, al salir de ella</string>
     <string name="log_raw">Conservar los colores y los códigos de control</string>
     <string name="log_raw_desc">Registro en bruto para informes de errores. Si lo desactivas, se convierte en texto legible</string>
     <string name="log_timestamp">Marca de tiempo en cada línea</string>

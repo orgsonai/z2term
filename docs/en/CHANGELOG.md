@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.58 (versionCode 1231)** The terminal recording (⚪) no longer repeats the same lines for apps that redraw the bottom of the screen or the whole screen. The readable form no longer rebuilds lines from the raw output; it writes each line once it scrolls off the screen, plus what is on screen when you stop. Indicators and input boxes that are being redrawn are not kept, and a screen that is cleared and printed again appears only once. In exchange, a line reaches the file only when it leaves the screen (or when you stop). With "Record full-screen views too" on, editors and similar screens are now written once, when you leave them. The raw log is unchanged.
+
 **1.2.57 (versionCode 1230)** The terminal recording (⚪) can now be driven from a command: `z2-session log on [tab]` starts it, `z2-session log off [tab]` stops it, and `z2-session log status [tab]` prints the state and where the file is. The settings of the ⚪ double-tap sheet can be changed with options such as `--raw off` or `--timestamp on` (`z2-session log set` changes the settings only). Handy for macros that record automatically.
 
 **1.2.56 (versionCode 1229)** Removed the freeform window frame added in 1.2.53. It is drawn separately from the window, so it always trailed behind when you moved or resized the window. The "Frame freeform windows" switch under ⚙ Settings › Edge panel is gone too. The frame around the icons of put-away apps stays as it was.

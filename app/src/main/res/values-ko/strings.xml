@@ -839,7 +839,7 @@
     <string name="settings_landscape_rail_right">오른쪽</string>
     <string name="log_sheet_title">터미널 로그</string>
     <string name="log_recording">이 탭을 기록</string>
-    <string name="log_recording_desc">화면에 나오는 것을 텍스트 파일에 계속 씁니다</string>
+    <string name="log_recording_desc">화면 위로 흘러가 확정된 줄과, 멈출 때 화면에 남아 있는 줄을 텍스트 파일에 씁니다. 다시 그리는 중인 표시는 쓰지 않습니다</string>
     <string name="log_auto_start">새 탭을 저절로 기록</string>
     <string name="log_auto_start_desc">탭이 연결되자마자 기록을 시작하므로, ⚪를 누르는 것을 잊어도 놓치지 않습니다. 지금부터 여는 탭에 적용됩니다</string>
     <string name="log_copy_open_command">터미널에서 여는 명령 복사</string>
@@ -855,7 +855,7 @@
     <string name="log_append">같은 이름이 있으면 이어 쓰기</string>
     <string name="log_append_desc">꺼짐 = 매번 새 파일 (이름이 겹치면 -2, -3 …을 붙입니다)</string>
     <string name="log_alt_screen">전체 화면 표시도 기록</string>
-    <string name="log_alt_screen_desc">화면을 통째로 다시 그리는 앱입니다. 꺼 두는 편이 좋습니다 — 읽을 수 있는 텍스트로 나오지 않습니다</string>
+    <string name="log_alt_screen_desc">자체 화면을 쓰는 앱(편집기 등)은 나올 때의 화면을 한 번만 씁니다</string>
     <string name="log_raw">색과 제어 코드까지 그대로</string>
     <string name="log_raw_desc">버그 보고용 원본 로그입니다. 끄면 사람이 읽을 수 있는 텍스트로 바꿉니다</string>
     <string name="log_timestamp">줄마다 시각 붙이기</string>

@@ -43,6 +43,46 @@ class TerminalBuffer(
     var primaryActive: Boolean = true
         private set
 
+    /**
+     * 端末ログ (⚪) が「確定した行」を受け取る口 (1.2.58)。
+     *
+     * 読みやすい形の記録は、流れてきたバイト列ではなく、この画面から**出ていった行**を書く
+     * ([com.zerotoship.z2term.core.ScreenLineRecorder])。描き直す TUI は下の方を何度も書き換えるが、
+     * 書き換え中の行は画面から出ていかないので、確定した行だけが 1 回ずつ届く。
+     * どれもバッファのロックを持ったまま (エミュレータのスレッドから) 呼ぶ。受け手は文字を写すだけにし、
+     * 待たないこと (描画もこのロックを使う)。
+     */
+    interface LineListener {
+        /**
+         * Primary の画面から行が出ていく直前 (改行・IND・SU で上へ押し出された、大きさを縮めて履歴へ送った、
+         * スクロール範囲の上端から外れた)。[fromTop] は画面の最上行から出たとき (範囲の途中からではない)。
+         * 行の削除 (DL) では呼ばない (出ていったのではなく消された)。
+         */
+        fun rowLeft(row: TerminalRow, fromTop: Boolean)
+        /** 大きさを広げて、履歴へ送った行が [count] 行、画面の上へ戻ってきた。 */
+        fun rowsReturned(count: Int)
+        /** Primary の画面を全部消す直前。[screen] は消す前の画面 (この呼び出しの間だけ読んでよい)。 */
+        fun screenClearing(screen: Array<TerminalRow>)
+        /** 別画面を出る直前。[screen] は別画面の中身 (この呼び出しの間だけ読んでよい)。 */
+        fun leavingAlternate(screen: Array<TerminalRow>)
+    }
+
+    @Volatile var lineListener: LineListener? = null
+
+    /** Primary の画面 (別画面に居る間も読む。記録を止めるときの締めに使う)。 */
+    @Synchronized
+    fun primaryScreenRows(): Array<TerminalRow> = primary
+
+    /** 別画面に居れば、その画面。居なければ null。 */
+    @Synchronized
+    fun alternateScreenRowsIfActive(): Array<TerminalRow>? = if (primaryActive) null else alternate
+
+    /** 別画面を出る前に、その中身を消すとき (DECRST 1047)。消す前に記録へ渡す。 */
+    @Synchronized
+    fun noteLeavingAlternate() {
+        if (!primaryActive) lineListener?.leavingAlternate(screen)
+    }
+
     /** スクロールバック (リングバッファ) — Primary のみ更新 */
     private val scrollback = ArrayDeque<TerminalRow>(scrollbackCapacity)
 
@@ -94,6 +134,7 @@ class TerminalBuffer(
     @Synchronized
     fun switchToPrimary() {
         if (primaryActive) return
+        lineListener?.leavingAlternate(screen)
         screen = primary
         primaryActive = true
         markAllDirty()
@@ -129,6 +170,8 @@ class TerminalBuffer(
     fun scrollUpRegion(top: Int, bottom: Int, fg: Int = SgrAttribute.DEFAULT, bg: Int = SgrAttribute.DEFAULT,
         saveToScrollback: Boolean = false) {
         if (top < 0 || bottom >= rows || top > bottom) return
+        // 記録には、範囲の上端から外れた行も渡す (履歴には入らないが、画面からは二度と見えなくなる)。
+        if (saveToScrollback && primaryActive) lineListener?.rowLeft(screen[top], top == 0)
         if (saveToScrollback && top == 0 && primaryActive) appendScrollback(screen[top])
         for (i in top until bottom) {
             screen[i] = screen[i + 1]
@@ -149,6 +192,7 @@ class TerminalBuffer(
     /** アクティブスクリーン全消去 */
     @Synchronized
     fun clearScreen(fg: Int = SgrAttribute.DEFAULT, bg: Int = SgrAttribute.DEFAULT) {
+        if (primaryActive) lineListener?.screenClearing(screen)
         for (row in screen) row.clear(fg = fg, bg = bg)
     }
 
@@ -215,6 +259,7 @@ class TerminalBuffer(
                 }
             }
             repeat(pulled) { scrollback.removeLast() }
+            if (pulled > 0) lineListener?.rowsReturned(pulled)
             // 出し直しの目印より前の行まで画面へ戻したら、目印は履歴の外を指す。重複を削るのを諦める (1.2.43)。
             // 残すと mergeKeptReprint が無い行を読んで例外になり、タブの読み取りが止まっていた。
             if (keptClearMark >= 0 &&
@@ -228,7 +273,10 @@ class TerminalBuffer(
         val belowCursor = (old.size - 1 - cursor).coerceAtLeast(0)
         val bottomDrop = minOf(removed, belowCursor)
         val topDrop = removed - bottomDrop
-        for (i in 0 until topDrop) appendScrollback(old[i])
+        for (i in 0 until topDrop) {
+            lineListener?.rowLeft(old[i], true)
+            appendScrollback(old[i])
+        }
         primary = Array(newRows) { i -> old[i + topDrop] }
         return topDrop
     }

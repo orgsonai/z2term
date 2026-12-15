@@ -854,7 +854,7 @@
     <string name="settings_landscape_rail_right">Droite</string>
     <string name="log_sheet_title">Journal du terminal</string>
     <string name="log_recording">Enregistrer cet onglet</string>
-    <string name="log_recording_desc">Écrit en continu dans un fichier texte ce qui apparaît à l’écran</string>
+    <string name="log_recording_desc">Écrit chaque ligne dans un fichier texte quand elle sort de l’écran, et à l’arrêt ce qui reste à l’écran. Ce qui est en train d’être redessiné n’est pas écrit</string>
     <string name="log_auto_start">Enregistrer automatiquement les nouveaux onglets</string>
     <string name="log_auto_start_desc">Commence à enregistrer dès qu’un onglet se connecte, pour ne rien perdre si vous oubliez d’appuyer sur ⚪. S’applique aux onglets ouverts à partir de maintenant</string>
     <string name="log_copy_open_command">Copier une commande pour l’ouvrir dans le terminal</string>
@@ -870,7 +870,7 @@
     <string name="log_append">Ajouter si le nom existe déjà</string>
     <string name="log_append_desc">Désactivé = un nouveau fichier à chaque fois (-2, -3 … sont ajoutés en cas de conflit)</string>
     <string name="log_alt_screen">Enregistrer aussi les vues plein écran</string>
-    <string name="log_alt_screen_desc">Applis qui redessinent tout l’écran. Mieux vaut laisser désactivé — cela ne donne pas un texte lisible</string>
+    <string name="log_alt_screen_desc">Apps avec leur propre plein écran (éditeurs, etc.) : écrit cet écran une fois, en le quittant</string>
     <string name="log_raw">Garder les couleurs et codes de contrôle</string>
     <string name="log_raw_desc">Journal brut pour les rapports de bug. Désactivé le convertit en texte lisible</string>
     <string name="log_timestamp">Horodater chaque ligne</string>

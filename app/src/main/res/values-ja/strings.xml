@@ -902,7 +902,7 @@
     <string name="settings_landscape_rail_right">右</string>
     <string name="log_sheet_title">端末ログ</string>
     <string name="log_recording">このタブを記録する</string>
-    <string name="log_recording_desc">画面に出た内容をテキストファイルに書き続けます</string>
+    <string name="log_recording_desc">画面から上へ流れて確定した行と、止めたときに画面に残っている行をテキストファイルに書きます。描き直している途中の表示は書きません</string>
     <string name="log_auto_start">新しいタブは自動で記録する</string>
     <string name="log_auto_start_desc">タブが繋がった時点から勝手に録り始めます（⚪ を押し忘れても残ります）。次に開くタブから有効</string>
     <string name="log_copy_open_command">端末で開くコマンドをコピー</string>
@@ -918,7 +918,7 @@
     <string name="log_append">同じ名前があれば追記</string>
     <string name="log_append_desc">OFF なら毎回新しいファイル（同名のときは -2 -3 が付きます）</string>
     <string name="log_alt_screen">全画面表示も記録</string>
-    <string name="log_alt_screen_desc">画面を書き換えながら描くアプリの表示。OFF 推奨（読めるテキストになりません）</string>
+    <string name="log_alt_screen_desc">自分の画面を持つアプリ（エディタなど）は、出るときの画面を 1 回だけ書きます</string>
     <string name="log_raw">色や制御文字をそのまま残す</string>
     <string name="log_raw_desc">不具合報告用の生ログ。OFF なら人が読めるテキストに直します</string>
     <string name="log_timestamp">各行の先頭に日時を付ける</string>

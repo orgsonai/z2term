@@ -861,7 +861,7 @@
     <string name="settings_landscape_rail_right">Справа</string>
     <string name="log_sheet_title">Журнал терминала</string>
     <string name="log_recording">Записывать эту вкладку</string>
-    <string name="log_recording_desc">Продолжает записывать то, что появляется на экране, в текстовый файл</string>
+    <string name="log_recording_desc">Пишет в текстовый файл каждую строку, когда она уходит с экрана, а при остановке — то, что осталось на экране. То, что перерисовывается на месте, не пишется</string>
     <string name="log_auto_start">Записывать новые вкладки автоматически</string>
     <string name="log_auto_start_desc">Запись начинается, как только вкладка подключилась, поэтому ничего не теряется, если забыть нажать ⚪. Действует на вкладки, открытые с этого момента</string>
     <string name="log_copy_open_command">Скопировать команду, чтобы открыть его в терминале</string>
@@ -877,7 +877,7 @@
     <string name="log_append">Дописывать, если имя уже существует</string>
     <string name="log_append_desc">Выкл. = каждый раз новый файл (при совпадении имени добавляются -2, -3 …)</string>
     <string name="log_alt_screen">Записывать и полноэкранные виды</string>
-    <string name="log_alt_screen_desc">Приложения, которые перерисовывают весь экран. Лучше оставить выключенным — читаемого текста не получится</string>
+    <string name="log_alt_screen_desc">Программы со своим полноэкранным видом (редакторы и т. п.): пишет этот экран один раз, при выходе из него</string>
     <string name="log_raw">Сохранять цвета и управляющие коды</string>
     <string name="log_raw_desc">Сырой журнал для сообщений об ошибках. Выкл. превращает его в читаемый текст</string>
     <string name="log_timestamp">Отметка времени в каждой строке</string>

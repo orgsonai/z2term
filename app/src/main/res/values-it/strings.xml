@@ -854,7 +854,7 @@
     <string name="settings_landscape_rail_right">Destra</string>
     <string name="log_sheet_title">Registro del terminale</string>
     <string name="log_recording">Registra questa scheda</string>
-    <string name="log_recording_desc">Continua a scrivere in un file di testo ciò che compare sullo schermo</string>
+    <string name="log_recording_desc">Scrive ogni riga in un file di testo quando esce dallo schermo e, all’arresto, ciò che resta sullo schermo. Ciò che viene ridisegnato non viene scritto</string>
     <string name="log_auto_start">Registra automaticamente le nuove schede</string>
     <string name="log_auto_start_desc">Avvia la registrazione appena una scheda si connette, così non perdi nulla se dimentichi di premere ⚪. Si applica alle schede aperte da ora</string>
     <string name="log_copy_open_command">Copia un comando per aprirlo nel terminale</string>
@@ -870,7 +870,7 @@
     <string name="log_append">Aggiungi se il nome esiste già</string>
     <string name="log_append_desc">Disattivato = un nuovo file ogni volta (-2, -3 … vengono aggiunti in caso di nome uguale)</string>
     <string name="log_alt_screen">Registra anche le viste a schermo intero</string>
-    <string name="log_alt_screen_desc">App che ridisegnano l’intero schermo. Meglio lasciarlo disattivato: non ne esce un testo leggibile</string>
+    <string name="log_alt_screen_desc">App con schermo intero proprio (editor e simili): scrive quello schermo una volta, quando lo lasci</string>
     <string name="log_raw">Mantieni colori e codici di controllo</string>
     <string name="log_raw_desc">Registro grezzo per segnalare bug. Disattivato lo converte in testo leggibile</string>
     <string name="log_timestamp">Data e ora su ogni riga</string>
