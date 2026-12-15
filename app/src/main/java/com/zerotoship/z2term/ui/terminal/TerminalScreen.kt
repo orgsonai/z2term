@@ -662,7 +662,8 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
             minOf(
                 if (isLandscape) settings.landscapeKeyboardHeightDp else settings.portraitKeyboardHeightDp,
                 kbHeightCapDp
-            )
+            ),
+            settings.keyLabelScalePercent,
         )
         val legacyKanaAvailable = LocaleHelper.language(context) == LocaleHelper.LANG_JA
         val faceEntries = remember(
@@ -1572,7 +1573,8 @@ private fun GuiTabScreen(
             minOf(
                 if (isLandscapeGui) settings.landscapeKeyboardHeightDp else settings.portraitKeyboardHeightDp,
                 kbHeightCapDpGui
-            )
+            ),
+            settings.keyLabelScalePercent,
         )
         val legacyKanaAvailableGui = LocaleHelper.language(context) == LocaleHelper.LANG_JA
         val faceEntries = remember(
@@ -4289,8 +4291,13 @@ private fun Modifier.bottomKeyboardWidth(percent: Float): Modifier =
  * ⚠ **入力メソッド ([com.zerotoship.z2term.ime.Z2ImeService]) からも使う**ので internal。
  * 高さの設定は端末とアプリ内の入力欄で同じものが効かないと、切り替えるたびに背丈が変わる。
  */
-internal fun scaledKeyboardStyle(base: KeyboardStyle, targetHeightDp: Float): KeyboardStyle {
-    return base.scaledToHeight(targetHeightDp.dp)
+internal fun scaledKeyboardStyle(
+    base: KeyboardStyle,
+    targetHeightDp: Float,
+    labelScalePercent: Float = AppSettings.DEFAULT_KEY_LABEL_SCALE_PERCENT,
+): KeyboardStyle {
+    // 全キーの字の大きさ (1.2.52) もここで掛ける。端末・GUI・OS のキーボードで同じ大きさになる。
+    return base.scaledToHeight(targetHeightDp.dp).withLabelScale(labelScalePercent / 100f)
 }
 
 /**

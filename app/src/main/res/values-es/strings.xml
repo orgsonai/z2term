@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Margen derecho</string>
     <string name="settings_key_layout_row_gap_desc">Deja espacio en los extremos de la fila de la tecla elegida (un marco uniforme = 1). Sirve para desplazar filas como en un teclado real. 0 = ancho completo.</string>
     <string name="settings_key_layout_appearance">Aspecto y respuesta</string>
+    <string name="settings_key_layout_label_size">Tamaño del texto</string>
     <string name="settings_key_layout_repeat">Repetir al mantener pulsada</string>
     <string name="settings_key_layout_press_feedback">Color al pulsar</string>
     <string name="settings_key_layout_flick_release">Confirmar al soltar</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Derecha</string>
     <string name="settings_landscape_kb_width">Ancho del teclado lateral (horizontal)</string>
     <string name="settings_kb_width_bottom">Ancho del teclado (abajo)</string>
+    <string name="settings_key_label_scale">Tamaño del texto de las teclas</string>
     <string name="settings_section_keyboard_size">Tamaño del teclado</string>
     <string name="settings_kb_height_portrait">Altura del teclado (vertical)</string>
     <string name="settings_kb_height_landscape">Altura del teclado (horizontal)</string>

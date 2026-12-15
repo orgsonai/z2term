@@ -129,6 +129,7 @@
     <string name="settings_key_layout_row_gap_end">右の余白</string>
     <string name="settings_key_layout_row_gap_desc">選んだキーの段の両端を空けます（均等な 1 枠を 1）。実物のキーボードのように段をずらすときに使います。0 で全幅。</string>
     <string name="settings_key_layout_appearance">見た目と手触り</string>
+    <string name="settings_key_layout_label_size">文字の大きさ</string>
     <string name="settings_key_layout_repeat">長押し連打</string>
     <string name="settings_key_layout_press_feedback">押下色</string>
     <string name="settings_key_layout_flick_release">離して確定</string>
@@ -283,6 +284,7 @@
     <string name="settings_landscape_kb_right">右</string>
     <string name="settings_landscape_kb_width">サイドキーボード幅 (横画面)</string>
     <string name="settings_kb_width_bottom">キーボード幅 (下配置)</string>
+    <string name="settings_key_label_scale">キーの文字の大きさ</string>
     <string name="settings_section_keyboard_size">キーボードの大きさ</string>
     <string name="settings_kb_height_portrait">キーボードの高さ（縦画面）</string>
     <string name="settings_kb_height_landscape">キーボードの高さ（横画面）</string>

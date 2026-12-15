@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Marge droite</string>
     <string name="settings_key_layout_row_gap_desc">Laisse de l’espace aux bouts de la rangée qui contient la touche choisie (un cadre égal = 1). Sert à décaler les rangées comme sur un vrai clavier. 0 = pleine largeur.</string>
     <string name="settings_key_layout_appearance">Aspect et ressenti</string>
+    <string name="settings_key_layout_label_size">Taille du texte</string>
     <string name="settings_key_layout_repeat">Maintenir pour répéter</string>
     <string name="settings_key_layout_press_feedback">Couleur à l’appui</string>
     <string name="settings_key_layout_flick_release">Valider au relâchement</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Droite</string>
     <string name="settings_landscape_kb_width">Largeur du clavier latéral (paysage)</string>
     <string name="settings_kb_width_bottom">Largeur du clavier (en bas)</string>
+    <string name="settings_key_label_scale">Taille du texte des touches</string>
     <string name="settings_section_keyboard_size">Taille du clavier</string>
     <string name="settings_kb_height_portrait">Hauteur du clavier (portrait)</string>
     <string name="settings_kb_height_landscape">Hauteur du clavier (paysage)</string>

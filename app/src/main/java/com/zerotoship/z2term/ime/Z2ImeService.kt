@@ -301,7 +301,8 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         val style = scaledKeyboardStyle(
             KeyboardStyle.SPACIOUS,
-            if (isLandscape) settings.landscapeKeyboardHeightDp else settings.portraitKeyboardHeightDp
+            if (isLandscape) settings.landscapeKeyboardHeightDp else settings.portraitKeyboardHeightDp,
+            settings.keyLabelScalePercent,
         )
         // 配色もアプリで選んだテーマに揃える。⚠ AppColors を更新するのは端末画面なので、
         // アプリを開かずキーボードだけ使うときは既定色のままになる。ここでも当てておく。

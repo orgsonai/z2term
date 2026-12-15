@@ -31,6 +31,13 @@ data class KeyboardStyle(
     val naturalHeight: Dp,
     /** プリセットの段の数 ([naturalHeight] の内訳)。 */
     val rows: Int = 5,
+    /**
+     * 全キーの字の倍率 (1.2.52・設定「キーの文字の大きさ」)。[withLabelScale] で掛けた値。
+     * ⚠ [keyFontSp] / [mainKeyFontSp] には**掛け終わった値**が入っている。ここは
+     * 「字を作り直す ([forTwelveKeyFace]) ときにもう一度掛ける」ために覚えておくだけ。
+     * フリックの行き先 ([flickHintFontSp]) には掛けない (キーの字ではないため)。
+     */
+    val labelScale: Float = 1f,
 ) {
     /**
      * 12 キー系の面 (かな [KeyboardFace.KANA] / 数字 [KeyboardFace.NUMBER]) 用に、
@@ -46,10 +53,17 @@ data class KeyboardStyle(
         val scale = (naturalHeight.value / ref.naturalHeight.value).coerceIn(MIN_SCALE, 2.5f)
         val fontScale = fontScaleFor(scale)
         return copy(
-            keyFontSp = ref.keyFontSp * fontScale,
-            mainKeyFontSp = ref.mainKeyFontSp * fontScale,
+            keyFontSp = ref.keyFontSp * fontScale * labelScale,
+            mainKeyFontSp = ref.mainKeyFontSp * fontScale * labelScale,
             flickHintFontSp = ref.flickHintFontSp * fontScale
         )
+    }
+
+    /** 全キーの字を [scale] 倍にする (1.2.52)。⚠ 1 つのスタイルに 1 回だけ掛ける。 */
+    fun withLabelScale(scale: Float): KeyboardStyle {
+        val s = scale.coerceIn(MIN_LABEL_SCALE, MAX_LABEL_SCALE)
+        if (s == 1f) return this
+        return copy(keyFontSp = keyFontSp * s, mainKeyFontSp = mainKeyFontSp * s, labelScale = labelScale * s)
     }
 
     /** 面ごとのスタイルを、設定されたキーボード総高さへ収める。 */
@@ -83,6 +97,10 @@ data class KeyboardStyle(
         private const val KEYBOARD_PADDING_DP = 8f
         /** 横画面の下限 140dp (= 4 方向フリックの 324dp の約 0.43 倍) まで縮められるようにする。 */
         private const val MIN_SCALE = 0.4f
+
+        /** 字の倍率の範囲 (全キー・キーごと共通。1.2.52)。 */
+        const val MIN_LABEL_SCALE = 0.5f
+        const val MAX_LABEL_SCALE = 2f
 
         /**
          * キーの字の倍率。0.6 倍以上はこれまでどおり 0.85〜1.4 倍に収め (小さめの席でも字を読める大きさに保つ)、

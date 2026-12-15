@@ -700,6 +700,15 @@ fun SettingsSheet(
                             }
                         )
                     }
+                    // 全キーの字の大きさ (1.2.52)。表示の大きい端末で字が折り返すときに縮める。
+                    SliderField(
+                        title = stringResource(R.string.settings_key_label_scale),
+                        value = settings.keyLabelScalePercent,
+                        range = AppSettings.MIN_KEY_LABEL_SCALE_PERCENT..AppSettings.MAX_KEY_LABEL_SCALE_PERCENT,
+                        steps = 19,  // 50 → 150 を 5% 刻み (21 段)
+                        valueLabel = { "%.0f%%".format(it) },
+                        onChange = { session.setKeyLabelScalePercent(it) }
+                    )
                     // 配置 (左/下/右) とサイドキーボード幅は横画面でのみ意味があるので横画面の時だけ出す。
                     if (isLandscape) {
                         val posOptions = listOf(

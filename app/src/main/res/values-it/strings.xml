@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Margine destro</string>
     <string name="settings_key_layout_row_gap_desc">Lascia spazio alle estremità della riga che contiene il tasto selezionato (una cornice uniforme = 1). Usalo per sfalsare le righe come in una tastiera vera. 0 = larghezza piena.</string>
     <string name="settings_key_layout_appearance">Aspetto e sensazione</string>
+    <string name="settings_key_layout_label_size">Dimensione del testo</string>
     <string name="settings_key_layout_repeat">Tieni premuto per ripetere</string>
     <string name="settings_key_layout_press_feedback">Colore alla pressione</string>
     <string name="settings_key_layout_flick_release">Conferma al rilascio</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Destra</string>
     <string name="settings_landscape_kb_width">Larghezza della tastiera laterale (orizzontale)</string>
     <string name="settings_kb_width_bottom">Larghezza della tastiera (in basso)</string>
+    <string name="settings_key_label_scale">Dimensione del testo dei tasti</string>
     <string name="settings_section_keyboard_size">Dimensione della tastiera</string>
     <string name="settings_kb_height_portrait">Altezza della tastiera (verticale)</string>
     <string name="settings_kb_height_landscape">Altezza della tastiera (orizzontale)</string>

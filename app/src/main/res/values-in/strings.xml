@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Margin kanan</string>
     <string name="settings_key_layout_row_gap_desc">Menyisakan ruang di ujung baris yang berisi tombol terpilih (satu bingkai rata = 1). Pakai untuk menggeser baris seperti keyboard sungguhan. 0 = lebar penuh.</string>
     <string name="settings_key_layout_appearance">Tampilan dan rasa</string>
+    <string name="settings_key_layout_label_size">Ukuran teks</string>
     <string name="settings_key_layout_repeat">Tahan untuk mengulang</string>
     <string name="settings_key_layout_press_feedback">Warna saat ditekan</string>
     <string name="settings_key_layout_flick_release">Terapkan saat dilepas</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Kanan</string>
     <string name="settings_landscape_kb_width">Lebar keyboard samping (lanskap)</string>
     <string name="settings_kb_width_bottom">Lebar keyboard (bawah)</string>
+    <string name="settings_key_label_scale">Ukuran teks tombol</string>
     <string name="settings_section_keyboard_size">Ukuran keyboard</string>
     <string name="settings_kb_height_portrait">Tinggi keyboard (potret)</string>
     <string name="settings_kb_height_landscape">Tinggi keyboard (lanskap)</string>

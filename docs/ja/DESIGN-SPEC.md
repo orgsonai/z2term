@@ -3371,6 +3371,7 @@ ESC / ⌫ / ⇧ / 貼り付け / スペース / 文字キーは**それぞれ専
 - `pressFeedback` … 押している間に背景を明るくするか（`space` は変えない）
 - `highlighted` … 押していなくても目立たせる（パッドの `×`）
 - `labelTone` / `fontRole` / `repeatable` / `repeatInitialMs` / `repeatIntervalMs`
+- `labelScale`（1.2.52・保存は `"size"`）… そのキーだけの字の倍率（0.5〜2）。全キーの倍率（設定 `keyLabelScalePercent`・50〜150% → `KeyboardStyle.labelScale`）に重ねて掛ける。全キーの倍率は `scaledKeyboardStyle` で `withLabelScale` し、面ごとにスタイルを作り直す `TerminalKeyboard` と `forTwelveKeyFace` で掛け直す（12 キー系は字を `SPACIOUS` から作り直すため）。小さい字の下限 10sp は倍率を掛ける前に当てる。フリックの行き先の字には掛けない。⚠ ⇧ などのレイヤーの姿には元のキーの `labelScale` を引き継ぐ（編集画面で変えるのは元のキーだけなので、引き継がないと ⇧ の間だけ元の大きさに戻る）
   （⚠ ⌫ だけ連打の出だしが 500ms と遅い。速いと消しすぎる）
 
 ⚠ **パッドを開いている間の下段も同じ仕組みで描く**（`asciiPadRow`）。⚠ ⇧ は押下で背景を

@@ -168,7 +168,9 @@ fun TerminalKeyboard(
 
     val customForFace = currentFace.customLayout
     // シンプル / 4方向はグローバル設定ではなく面自身が決める。総高さだけ呼出し側の設定へ揃える。
+    // 全キーの字の倍率 (1.2.52) は呼出し側の [style] が持っている。面ごとに作り直すスタイルにも掛け直す。
     val entryStyle = KeyboardStyle.byId(currentFace.styleId).scaledToHeight(style.naturalHeight)
+        .withLabelScale(style.labelScale)
 
     if (face == KeyboardFace.KANA && customForFace == null) {
         JapaneseFlickKeyboard(
@@ -351,7 +353,8 @@ fun TerminalKeyboard(
         else entryStyle.forTwelveKeyFace()
     val rowSpacing = if (renderStyle.keyHeight >= 56.dp) 4.dp else 3.dp
     val isCompact = renderStyle.id == "compact"
-    val smallFont = (renderStyle.keyFontSp - 3f).coerceAtLeast(10f)
+    // 小さい字の下限 10sp は倍率を掛ける前の値で決める (掛けた後で止めると、縮めても小さくならない)。
+    val smallFont = (renderStyle.keyFontSp / renderStyle.labelScale - 3f).coerceAtLeast(10f) * renderStyle.labelScale
 
     // 🎤 が使えない場面 (OS の入力方法・GUI タブ) では、🎤 だけが割り当たった向きをタップとして扱う。
     // 既定の ⏎ の左フリック ([KeyDef.enter]) が、そこでは今までどおり Enter になる。
@@ -560,7 +563,12 @@ private fun LayoutSlot(
 ) {
     when (content) {
         is SlotContent.Single -> {
-            val key = content.key.onLayer(activeLayer)
+            // ⚠ キーごとの字の倍率はレイヤー (⇧ の大文字など) の姿にも引き継ぐ。編集画面で変えるのは
+            //   元のキーだけなので、引き継がないと ⇧ を押した間だけ元の大きさに戻る。
+            val base = content.key
+            val key = base.onLayer(activeLayer).let {
+                if (it === base || it.labelScale == base.labelScale) it else it.copy(labelScale = base.labelScale)
+            }
             KeyCell(
                 key = key,
                 accessoryBar = accessoryBar,
@@ -703,7 +711,7 @@ private fun KeyCell(
         KeyFontRole.SMALL -> smallFont
         KeyFontRole.NORMAL -> style.keyFontSp
         KeyFontRole.MAIN -> style.mainKeyFontSp
-    }
+    } * key.labelScale
     val hasFlick = key.hasFlick()
 
     Box(

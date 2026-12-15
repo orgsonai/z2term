@@ -682,6 +682,7 @@ class TerminalSession(
     fun setLandscapeKeyboardHeightDp(value: Float) { scope.launch { settings.setLandscapeKeyboardHeightDp(value) } }
     fun setPortraitKeyboardHeightDp(value: Float) { scope.launch { settings.setPortraitKeyboardHeightDp(value) } }
     fun setPortraitKeyboardWidthPercent(value: Float) { scope.launch { settings.setPortraitKeyboardWidthPercent(value) } }
+    fun setKeyLabelScalePercent(value: Float) { scope.launch { settings.setKeyLabelScalePercent(value) } }
     fun setLandscapeBottomKeyboardWidthPercent(value: Float) { scope.launch { settings.setLandscapeBottomKeyboardWidthPercent(value) } }
     fun setFloatingKeyboardPosition(landscape: Boolean, x: Float, y: Float) {
         scope.launch { settings.setFloatingKeyboardPosition(landscape, x, y) }

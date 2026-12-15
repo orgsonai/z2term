@@ -197,6 +197,11 @@ data class KeyDef(
     val highlighted: Boolean = false,
     val labelTone: LabelTone = LabelTone.PRIMARY,
     val fontRole: KeyFontRole = KeyFontRole.NORMAL,
+    /**
+     * このキーだけの字の倍率 (1.2.52)。1 = そのまま。全キーの倍率 ([KeyboardStyle.labelScale]) に重ねて掛ける。
+     * 範囲は [KeyboardStyle.MIN_LABEL_SCALE]〜[KeyboardStyle.MAX_LABEL_SCALE]。
+     */
+    val labelScale: Float = 1f,
     val layers: Map<String, KeyDef> = emptyMap(),
 ) {
     /** [layer] での姿。無ければ自分自身。 */

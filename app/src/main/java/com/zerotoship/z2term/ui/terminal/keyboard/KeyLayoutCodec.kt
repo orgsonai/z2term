@@ -135,6 +135,7 @@ object KeyLayoutCodec {
         if (key.highlighted) m["highlight"] = true
         if (key.labelTone != LabelTone.PRIMARY) m["tone"] = key.labelTone.id
         if (key.fontRole != KeyFontRole.NORMAL) m["font"] = key.fontRole.id
+        if (key.labelScale != 1f) m["size"] = key.labelScale.toDouble()
         if (key.layers.isNotEmpty()) {
             val layers = LinkedHashMap<String, Any?>()
             key.layers.forEach { (name, def) -> layers[name] = encodeKey(def) }
@@ -280,6 +281,8 @@ object KeyLayoutCodec {
             highlighted = node.bool("highlight") ?: false,
             labelTone = node.str("tone")?.let { LabelTone.byId(it) } ?: LabelTone.PRIMARY,
             fontRole = node.str("font")?.let { KeyFontRole.byId(it) } ?: KeyFontRole.NORMAL,
+            labelScale = node.num("size")?.toFloat()?.takeIf { it.isFinite() }
+                ?.coerceIn(KeyboardStyle.MIN_LABEL_SCALE, KeyboardStyle.MAX_LABEL_SCALE) ?: 1f,
             layers = layers,
         )
     }

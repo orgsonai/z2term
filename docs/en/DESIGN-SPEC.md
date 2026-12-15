@@ -3400,7 +3400,14 @@ splits recursively, so "the arrow keys are half a key each" (user) can now actua
 Every difference in looks and feel is now a `KeyDef` field: `hintGestures` (per direction),
 `flickOnRelease` (⚠ letter keys commit on release, ESC/⌫/paste fire the moment the threshold is
 crossed), `pressFeedback`, `highlighted`, `labelTone`, `fontRole` and the repeat timings
-(⚠ ⌫ starts repeating at 500ms — faster deletes too much).
+(⚠ ⌫ starts repeating at 500ms — faster deletes too much). `labelScale` (1.2.52, stored as `"size"`)
+is the key's own label factor (0.5–2), applied on top of the factor for every key (setting
+`keyLabelScalePercent`, 50–150% → `KeyboardStyle.labelScale`). The all-keys factor is applied by
+`withLabelScale` in `scaledKeyboardStyle` and again where `TerminalKeyboard` and `forTwelveKeyFace`
+rebuild a face's style (the twelve-key faces rebuild their fonts from `SPACIOUS`). The 10sp floor for
+small labels is taken before the factor; flick hints are not scaled. ⚠ Layer looks (⇧ etc.) inherit
+the base key's `labelScale`: the editor changes only the base key, so without that the label would
+snap back to its old size while ⇧ is on.
 
 ⚠ The row under an open pad uses the same path (`asciiPadRow`). ⚠ Shift shows its three states in
 colour instead of a press highlight. ⚠ **Not yet verified on a device** (this build is not installed).

@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Margem direita</string>
     <string name="settings_key_layout_row_gap_desc">Deixa espaço nas pontas da linha que tem a tecla escolhida (um quadro igual = 1). Use para deslocar as linhas como num teclado de verdade. 0 = largura total.</string>
     <string name="settings_key_layout_appearance">Aparência e sensação</string>
+    <string name="settings_key_layout_label_size">Tamanho do texto</string>
     <string name="settings_key_layout_repeat">Segurar para repetir</string>
     <string name="settings_key_layout_press_feedback">Cor ao pressionar</string>
     <string name="settings_key_layout_flick_release">Confirmar ao soltar</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Direita</string>
     <string name="settings_landscape_kb_width">Largura do teclado lateral (horizontal)</string>
     <string name="settings_kb_width_bottom">Largura do teclado (embaixo)</string>
+    <string name="settings_key_label_scale">Tamanho do texto das teclas</string>
     <string name="settings_section_keyboard_size">Tamanho do teclado</string>
     <string name="settings_kb_height_portrait">Altura do teclado (vertical)</string>
     <string name="settings_kb_height_landscape">Altura do teclado (horizontal)</string>

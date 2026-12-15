@@ -56,6 +56,7 @@ import com.zerotoship.z2term.ui.terminal.keyboard.KeyAction
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyCellPath
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyDef
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyFontRole
+import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardStyle
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyGesture
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyLayout
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyWidth
@@ -370,7 +371,7 @@ private fun PreviewContent(
                 KeyFontRole.SMALL -> 9.sp
                 KeyFontRole.NORMAL -> 11.sp
                 KeyFontRole.MAIN -> 14.sp
-            }
+            } * key.labelScale
             Box(
                 modifier = modifier
                     .background(
@@ -603,6 +604,18 @@ private fun AppearanceEditor(
                 ChoiceChip(role.id, key.fontRole == role) { change { it.copy(fontRole = role) } }
             }
         }
+        // このキーだけの字の大きさ (1.2.52)。複数選んでいれば全部に掛かる。50〜200% を 10% 刻み。
+        SliderField(
+            title = stringResource(R.string.settings_key_layout_label_size),
+            value = key.labelScale.coerceIn(KeyboardStyle.MIN_LABEL_SCALE, KeyboardStyle.MAX_LABEL_SCALE),
+            range = KeyboardStyle.MIN_LABEL_SCALE..KeyboardStyle.MAX_LABEL_SCALE,
+            steps = 14,
+            valueLabel = { "%.0f%%".format(Locale.ROOT, it * 100f) },
+            onChange = { value ->
+                val snapped = snapKeyWidthToTenth(value)
+                change { it.copy(labelScale = snapped) }
+            },
+        )
         ChoiceRow {
             ChoiceChip(stringResource(R.string.settings_key_layout_repeat), key.repeatable) {
                 val target = !key.repeatable

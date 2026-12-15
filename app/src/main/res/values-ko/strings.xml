@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">오른쪽 여백</string>
     <string name="settings_key_layout_row_gap_desc">선택한 키가 있는 줄의 양 끝을 비웁니다 (균등한 칸 하나 = 1). 실제 키보드처럼 줄을 어긋나게 둘 때 씁니다. 0이면 전체 너비.</string>
     <string name="settings_key_layout_appearance">모양과 느낌</string>
+    <string name="settings_key_layout_label_size">글자 크기</string>
     <string name="settings_key_layout_repeat">누르고 있으면 반복</string>
     <string name="settings_key_layout_press_feedback">누를 때 색</string>
     <string name="settings_key_layout_flick_release">손을 뗄 때 확정</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">오른쪽</string>
     <string name="settings_landscape_kb_width">옆에 붙인 키보드 너비 (가로)</string>
     <string name="settings_kb_width_bottom">키보드 너비 (아래)</string>
+    <string name="settings_key_label_scale">키 글자 크기</string>
     <string name="settings_section_keyboard_size">키보드 크기</string>
     <string name="settings_kb_height_portrait">키보드 높이 (세로)</string>
     <string name="settings_kb_height_landscape">키보드 높이 (가로)</string>

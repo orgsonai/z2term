@@ -125,6 +125,7 @@
     <string name="settings_key_layout_row_gap_end">Правое поле</string>
     <string name="settings_key_layout_row_gap_desc">Оставляет место по краям ряда с выбранной клавишей (одна равная ячейка = 1). Так ряды можно сдвинуть, как на настоящей клавиатуре. 0 — во всю ширину.</string>
     <string name="settings_key_layout_appearance">Вид и ощущение</string>
+    <string name="settings_key_layout_label_size">Размер подписи</string>
     <string name="settings_key_layout_repeat">Повтор при удержании</string>
     <string name="settings_key_layout_press_feedback">Цвет нажатия</string>
     <string name="settings_key_layout_flick_release">Ввод при отпускании</string>
@@ -279,6 +280,7 @@
     <string name="settings_landscape_kb_right">Справа</string>
     <string name="settings_landscape_kb_width">Ширина боковой клавиатуры (альбомная)</string>
     <string name="settings_kb_width_bottom">Ширина клавиатуры (снизу)</string>
+    <string name="settings_key_label_scale">Размер подписей клавиш</string>
     <string name="settings_section_keyboard_size">Размер клавиатуры</string>
     <string name="settings_kb_height_portrait">Высота клавиатуры (портретная)</string>
     <string name="settings_kb_height_landscape">Высота клавиатуры (альбомная)</string>

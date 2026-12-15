@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">Rechter Rand</string>
     <string name="settings_key_layout_row_gap_desc">Lässt Platz an den Enden der Zeile mit der gewählten Taste (ein gleicher Rahmen = 1). Damit versetzt du Zeilen wie bei einer echten Tastatur. 0 = volle Breite.</string>
     <string name="settings_key_layout_appearance">Aussehen und Gefühl</string>
+    <string name="settings_key_layout_label_size">Schriftgröße</string>
     <string name="settings_key_layout_repeat">Halten zum Wiederholen</string>
     <string name="settings_key_layout_press_feedback">Farbe beim Drücken</string>
     <string name="settings_key_layout_flick_release">Beim Loslassen übernehmen</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">Rechts</string>
     <string name="settings_landscape_kb_width">Breite der seitlichen Tastatur (Querformat)</string>
     <string name="settings_kb_width_bottom">Tastaturbreite (unten)</string>
+    <string name="settings_key_label_scale">Schriftgröße der Tasten</string>
     <string name="settings_section_keyboard_size">Tastaturgröße</string>
     <string name="settings_kb_height_portrait">Tastaturhöhe (Hochformat)</string>
     <string name="settings_kb_height_landscape">Tastaturhöhe (Querformat)</string>

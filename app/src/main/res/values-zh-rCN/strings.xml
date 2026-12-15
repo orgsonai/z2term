@@ -126,6 +126,7 @@
     <string name="settings_key_layout_row_gap_end">右侧留白</string>
     <string name="settings_key_layout_row_gap_desc">在所选按键所在行的两端留出空间（一个均分格子 = 1）。可像实体键盘那样错开各行。0 = 占满整行。</string>
     <string name="settings_key_layout_appearance">外观与手感</string>
+    <string name="settings_key_layout_label_size">文字大小</string>
     <string name="settings_key_layout_repeat">长按连发</string>
     <string name="settings_key_layout_press_feedback">按下颜色</string>
     <string name="settings_key_layout_flick_release">松手确定</string>
@@ -280,6 +281,7 @@
     <string name="settings_landscape_kb_right">右</string>
     <string name="settings_landscape_kb_width">侧边键盘宽度 (横屏)</string>
     <string name="settings_kb_width_bottom">键盘宽度 (底部)</string>
+    <string name="settings_key_label_scale">按键文字大小</string>
     <string name="settings_section_keyboard_size">键盘大小</string>
     <string name="settings_kb_height_portrait">键盘高度（竖屏）</string>
     <string name="settings_kb_height_landscape">键盘高度（横屏）</string>

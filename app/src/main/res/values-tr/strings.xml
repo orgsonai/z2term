@@ -125,6 +125,7 @@
     <string name="settings_key_layout_row_gap_end">Sağ boşluk</string>
     <string name="settings_key_layout_row_gap_desc">Seçili tuşun bulunduğu satırın uçlarında boşluk bırakır (bir eşit çerçeve = 1). Satırları gerçek bir klavye gibi kaydırmak için kullanın. 0 = tam genişlik.</string>
     <string name="settings_key_layout_appearance">Görünüm ve his</string>
+    <string name="settings_key_layout_label_size">Yazı boyutu</string>
     <string name="settings_key_layout_repeat">Basılı tutunca tekrarla</string>
     <string name="settings_key_layout_press_feedback">Basma rengi</string>
     <string name="settings_key_layout_flick_release">Bırakınca onayla</string>
@@ -279,6 +280,7 @@
     <string name="settings_landscape_kb_right">Sağ</string>
     <string name="settings_landscape_kb_width">Yan klavye genişliği (yatay)</string>
     <string name="settings_kb_width_bottom">Klavye genişliği (alt)</string>
+    <string name="settings_key_label_scale">Tuş yazısı boyutu</string>
     <string name="settings_section_keyboard_size">Klavye boyutu</string>
     <string name="settings_kb_height_portrait">Klavye yüksekliği (dikey)</string>
     <string name="settings_kb_height_landscape">Klavye yüksekliği (yatay)</string>

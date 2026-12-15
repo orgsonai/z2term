@@ -190,6 +190,12 @@ class AppSettings(private val context: Context) {
          */
         val portraitKeyboardWidthPercent: Float = DEFAULT_KEYBOARD_WIDTH_PERCENT,
         /**
+         * 全キーの字の大きさ (%・1.2.52)。100 = これまでと同じ。表示の大きい端末でキーの字が
+         * 折り返して見切れるとき (利用者の指摘・Issue #10 の画面) に縮める。アプリ内キーボードと
+         * OS のキーボードの全部の面に効く。キーごとの大きさはキー配列の編集で別に決める。
+         */
+        val keyLabelScalePercent: Float = DEFAULT_KEY_LABEL_SCALE_PERCENT,
+        /**
          * 下に置いたキーボードの幅 (画面幅に対する %)。横画面・下配置用 (0.8.431)。
          * 縦とは別に持つ。横は画面が倍近く広く、同じ % でも指の届き方が別物になるため。
          */
@@ -773,6 +779,8 @@ class AppSettings(private val context: Context) {
             landscapeKeyboardHeightDp = p[KEY_LANDSCAPE_KB_HEIGHT] ?: DEFAULT_LANDSCAPE_KEYBOARD_HEIGHT_DP,
             portraitKeyboardHeightDp = p[KEY_PORTRAIT_KB_HEIGHT] ?: DEFAULT_PORTRAIT_KEYBOARD_HEIGHT_DP,
             portraitKeyboardWidthPercent = p[KEY_PORTRAIT_KB_WIDTH_PCT] ?: DEFAULT_KEYBOARD_WIDTH_PERCENT,
+            keyLabelScalePercent = (p[KEY_KEY_LABEL_SCALE_PCT] ?: DEFAULT_KEY_LABEL_SCALE_PERCENT)
+                .coerceIn(MIN_KEY_LABEL_SCALE_PERCENT, MAX_KEY_LABEL_SCALE_PERCENT),
             landscapeBottomKeyboardWidthPercent =
                 p[KEY_LANDSCAPE_BOTTOM_KB_WIDTH_PCT] ?: DEFAULT_KEYBOARD_WIDTH_PERCENT,
             portraitFloatingKeyboardX = p[KEY_PORTRAIT_FLOAT_KB_X] ?: DEFAULT_FLOATING_KEYBOARD_X,
@@ -1123,6 +1131,14 @@ class AppSettings(private val context: Context) {
         }
     }
 
+    /** 全キーの字の大きさ (%・1.2.52)。 */
+    suspend fun setKeyLabelScalePercent(value: Float) {
+        context.dataStore.edit {
+            it[KEY_KEY_LABEL_SCALE_PCT] =
+                value.coerceIn(MIN_KEY_LABEL_SCALE_PERCENT, MAX_KEY_LABEL_SCALE_PERCENT)
+        }
+    }
+
     /** 横画面で下に置いたキーボードの幅 (%)。 */
     suspend fun setLandscapeBottomKeyboardWidthPercent(value: Float) {
         context.dataStore.edit {
@@ -1453,6 +1469,7 @@ class AppSettings(private val context: Context) {
         private val KEY_LANDSCAPE_KB_HEIGHT = floatPreferencesKey("landscape_kb_height_dp")
         private val KEY_PORTRAIT_KB_HEIGHT = floatPreferencesKey("portrait_kb_height_dp")
         private val KEY_PORTRAIT_KB_WIDTH_PCT = floatPreferencesKey("portrait_kb_width_pct")
+        private val KEY_KEY_LABEL_SCALE_PCT = floatPreferencesKey("key_label_scale_pct")
         private val KEY_LANDSCAPE_BOTTOM_KB_WIDTH_PCT =
             floatPreferencesKey("landscape_bottom_kb_width_pct")
         private val KEY_PORTRAIT_FLOAT_KB_X = floatPreferencesKey("portrait_float_kb_x")
@@ -1712,6 +1729,10 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_KEYBOARD_WIDTH_PERCENT = 100f
         const val MIN_KB_WIDTH_PERCENT = 40f
         const val MAX_KB_WIDTH_PERCENT = 100f
+        /** 全キーの字の大きさ (%・1.2.52)。50〜150% を 5% 刻み。 */
+        const val DEFAULT_KEY_LABEL_SCALE_PERCENT = 100f
+        const val MIN_KEY_LABEL_SCALE_PERCENT = 50f
+        const val MAX_KEY_LABEL_SCALE_PERCENT = 150f
         /** 浮かせたキーボードの初期位置 = 下端の中央 (浮かせる前と同じ場所から始まる)。 */
         const val DEFAULT_FLOATING_KEYBOARD_X = 0.5f
         const val DEFAULT_FLOATING_KEYBOARD_Y = 1f
