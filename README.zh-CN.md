@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84)
 
-**一款能在手机上运行 Linux 的终端，且其 shell 能够直接控制手机本身** 无需 root，仅需一个 APK。
+**一款能在手机上运行 Linux 的终端，且其 shell 能够直接控制手机本身** 无需 root，仅需一个 APK。**Docker 和 Podman 也无需虚拟机，直接在手机上运行。**
 
 **[下载 (GitHub Releases)](https://github.com/orgsonai/z2term/releases/latest)** · **[F-Droid](https://f-droid.org/packages/com.zerotoship.z2term/)** · **[在浏览器中试用](https://orgsonai.github.io/z2term/)**（无需安装：页面中的手机模拟器会直接运行它）
 
@@ -48,6 +48,7 @@ z2term
 - 通过 Wi-Fi 访问路由器或微控制器的控制台，无需线缆
 - 从手机输入到 PC，即使是在其登录屏幕上（附带树莓派 Pico 示例）
 - 在手机的标签页内运行 Linux 桌面应用
+- 用 Docker 启动一个系统容器，并通过 VNC 在标签页中打开它的桌面（无需虚拟机）
 
 ## z2-* 命令：用一行 shell 命令控制手机
 
@@ -86,7 +87,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "备份完成"'
 
 Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。默认是 **z2k**。
 
-- **z2k**（默认）：在程序自己的进程内（seccomp 的 SIGSYS）接住并处理它发出的系统调用。比从外部逐个拦截更快，还能运行 Podman / Docker 容器、FUSE，以及写入 U 盘（`z2-disk`）。
+- **z2k**（默认）：在程序自己的进程内（seccomp 的 SIGSYS）接住并处理它发出的系统调用。比从外部逐个拦截更快，还能运行 Podman / Docker 容器、FUSE，以及写入 U 盘（`z2-disk`）。由于不是虚拟机，容器使用与手机相同的 ARM（arm64）镜像。
 - **z2root**：之前的引擎，从外部（ptrace）监视系统调用。如果某些东西在 z2k 上不能正常工作，可以在 ⚙ 设置 › Linux › 执行引擎 中选择它。
 
 在 z2root 和 z2k 的标签页中运行同一测试的中位数（2026-12-09，Android 16 手机，8 核，未充电，Arch Linux）。
@@ -111,6 +112,7 @@ Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。�
 | 功能对比 | Z2Term | Termux + 附加组件 |
 |---|---|---|
 | Linux 发行版 | Alpine / Ubuntu / Arch / Kali | 使用 `proot-distro` 安装一个 |
+| Docker / Podman | 无需虚拟机即可运行（无需 root） | 需要已 root 的手机，或 QEMU 等虚拟机 |
 | Linux GUI | 应用内的 GUI 标签页，支持音视频。相同的查看器可打开远程 VNC / RDP 桌面 | 独立的 X11、VNC 或 RDP 查看器应用 |
 | 通过 shell 驱动 Android | 内置（约 40 个 `z2-*` 辅助命令） | 独立的配套应用 |
 | 在设备事件上运行 | 内置（`z2-when`），带有自动化标签页、运行日志和终止开关 | 独立的配套应用，通常需要第三方自动化应用 |
