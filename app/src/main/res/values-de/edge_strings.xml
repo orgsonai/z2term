@@ -238,8 +238,6 @@
     <string name="settings_edge_outside_long_press_desc">Wenn aus, schließt langes Drücken außerhalb des Panels es nur, wie ein Tippen. Die Einstellungen öffnen sich weiterhin über „Einstellungen der Randpanels öffnen“ oben oder über das ⚙ des Panels, falls angezeigt.</string>
     <string name="settings_freeform_dock">Im Freiform-Fenster weggelegte Apps schweben lassen</string>
     <string name="settings_freeform_dock_desc">Wird eine im Freiform-Fenster geöffnete App (aus der Randleiste oder mit z2-intent --window freeform) mit der Schaltfläche − des Fensters weggelegt, schwebt ihr Symbol auf dem Bildschirm. Tippen öffnet das Fenster wieder, Ziehen verschiebt es, Ziehen auf das unten erscheinende ✕ entfernt es. Nur die Schaltfläche − lässt es schweben; Schließen mit × oder dem Papierkorb, der Wechsel zum Startbildschirm, Wegwischen aus den letzten Apps oder ein Beenden durch die App selbst nicht. Benötigt den Bedienungshilfendienst.</string>
-    <string name="settings_freeform_window_frame">Freeform-Fenster einrahmen</string>
-    <string name="settings_freeform_window_frame_desc">Zeichnet einen grünen Rahmen um das Fenster einer App, die als Freeform-Fenster geöffnet wurde (über das Randpanel oder z2-intent --window freeform), damit man sieht, wo es endet. Beim Verschieben folgt der Rahmen mit kurzer Verzögerung. Auf anderem Weg geöffnete Freeform-Fenster werden nicht eingerahmt. Benötigt die Bedienungshilfe.</string>
     <string name="settings_freeform_icon_frame">Symbole weggelegter Apps einrahmen</string>
     <string name="settings_freeform_icon_frame_desc">Zeichnet einen grünen Rahmen um das Symbol, das erscheint, wenn du ein Freeform-Fenster mit − weglegst.</string>
     <string name="freeform_dock_restore">%1$s wieder öffnen</string>

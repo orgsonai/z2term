@@ -59,15 +59,9 @@ import kotlin.math.abs
  * (「他のアプリの上に表示」の許可は要らない)。ユーザー補助が無ければ何も出さない。
  * 設定 › エッジパネル の「フリーフォームでしまったアプリを浮かべる」で切れる (既定 ON)。
  *
- * 見張っている窓が小さい窓で見えている間は、その窓を緑の線の枠で囲む (1.2.53、利用者の指摘「見やすくするため」)。
- * 枠は指を受けない重ね窓で、窓の四角の外側に [WINDOW_FRAME_DP] だけはみ出して描く (アプリの中身にかぶせない)。
- * 窓の位置は窓が替わった知らせから読み直す。枠を出している間は、知らせの間引きをやめ ([AndroidActions.setFastNotices])、
- * 知らせが来たら [CHECK_MS] を待たずに読み直す (1.2.55。1.2.53 は動かしている間 250ms ほど遅れて付いてきた)。
- * ⚠ 枠は窓とは別の重ね窓なので、窓が動いた後でしか動かせない。数コマの遅れは残る。
- * ⚠ 囲むのは z2term がフリーフォームで開いたアプリだけ (見張っている窓だけ)。分割画面の窓や、OS の一覧から
- * フリーフォームにした窓は見分けられないので囲まない。縮めて見せる形のフリーフォーム (画面いっぱいの大きさに
- * 見える窓) も四角が分からないので囲まない。画面が消えている・ロック中は外す (ロック画面の上に出さない)。
- * 設定 › エッジパネル の「フリーフォームの窓を枠で囲む」「しまったアイコンを枠で囲む」で切れる (どちらも既定 ON)。
+ * しまったアイコンの枠は「しまったアプリのアイコンを枠で囲む」で切れる (既定 ON、1.2.53)。
+ * (1.2.53〜1.2.55 は窓そのものも重ね窓の枠で囲んでいたが、重ね窓は窓が動いた後でしか動かせず、
+ * 動かすたびに枠が遅れて付いてきたので 1.2.56 で外した。)
  * すべてメインスレッドで扱う。
  */
 @SuppressLint("StaticFieldLeak") // Views belong to the accessibility service and are removed with it.
@@ -87,9 +81,6 @@ internal object FreeformDock {
     private const val ICON_DP = 52
     /** 枠を切ったときのアイコンの外寸 (1.2.49 までと同じ)。 */
     private const val PLAIN_ICON_DP = 48
-    /** 窓を囲む枠の太さと角の丸み (1.2.53)。 */
-    private const val WINDOW_FRAME_DP = 2
-    private const val WINDOW_RADIUS_DP = 8
     /**
      * アイコンを囲む枠 (1.2.50、利用者の指摘「見にくい」)。地の色で塗って緑の線で囲む。
      * アプリのアイコンは形も色もばらばらで、背景によっては溶けて見えなくなるため。
@@ -136,9 +127,6 @@ internal object FreeformDock {
         var pressedAt = 0L
         var icon: View? = null
         var params: WindowManager.LayoutParams? = null
-        /** 窓を囲んでいる枠 (1.2.53) と、いま囲んでいる窓の四角。 */
-        var frame: View? = null
-        var framed: android.graphics.Rect? = null
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
     }
 
@@ -148,29 +136,25 @@ internal object FreeformDock {
     private var dueAt = 0L
     private val check = Runnable { pending = false; evaluate() }
 
-    /** 設定の 3 つ (浮かべる・窓の枠・アイコンの枠)。[track] のたびに読み直し、設定画面からは [setOptions] で届く。 */
+    /** 設定の 2 つ (浮かべる・アイコンの枠)。[track] のたびに読み直し、設定画面からは [setOptions] で届く。 */
     @Volatile private var dock = AppSettings.DEFAULT_FREEFORM_DOCK
-    @Volatile private var windowFrame = AppSettings.DEFAULT_FREEFORM_WINDOW_FRAME
     @Volatile private var iconFrame = AppSettings.DEFAULT_FREEFORM_ICON_FRAME
 
     /** 設定の値を読む。読めなければ既定のまま。 */
     private fun loadOptions(context: Context) {
         val s = runCatching { runBlocking { AppSettings(context.applicationContext).flow.first() } }.getOrNull() ?: return
-        dock = s.freeformDock; windowFrame = s.freeformWindowFrame; iconFrame = s.freeformIconFrame
+        dock = s.freeformDock; iconFrame = s.freeformIconFrame
     }
 
     /**
      * 設定を変えたとき (どのスレッドからでもよい)。null の項目は変えない。
-     * 浮かべるのも窓の枠も切れたら、見張りもやめる。
+     * 浮かべるのを切ったら、浮かべているアイコンを消して見張りもやめる。
      */
-    fun setOptions(dock: Boolean? = null, windowFrame: Boolean? = null, iconFrame: Boolean? = null) {
+    fun setOptions(dock: Boolean? = null, iconFrame: Boolean? = null) {
         dock?.let { this.dock = it }
-        windowFrame?.let { this.windowFrame = it }
         iconFrame?.let { this.iconFrame = it }
         main.post {
-            if (!this.dock && !this.windowFrame) { clearNow(); return@post }
-            if (!this.dock) entries.values.forEach { removeIcon(it) }
-            if (!this.windowFrame) entries.values.forEach { removeFrame(it) }
+            if (!this.dock) { clearNow(); return@post }
             // アイコンの枠を変えたら、浮かんでいるアイコンを描き直す (置いた場所はアプリごとに覚えている)。
             if (iconFrame != null) AndroidActions.overlayHost()?.let { service ->
                 entries.values.filter { it.icon != null }.forEach { removeIcon(it); showIcon(service, it) }
@@ -184,24 +168,19 @@ internal object FreeformDock {
         // z2term 自身をフリーフォームで開いたときも同じに扱う (1.2.23。1.2.17〜1.2.22 は除いていた)。
         val pkg = target.component?.packageName ?: target.`package` ?: return
         loadOptions(context)
-        // 浮かべない設定でも、窓を枠で囲むなら見張る (1.2.53)。
-        if (!dock && !windowFrame) return
+        if (!dock) return
         val profile = user?.let { runCatching { AppProfiles.serial(context, it) }.getOrNull() }
         val copy = Intent(target)
         main.post {
             val entry = Entry(pkg, copy, options, user, profile)
-            entries.remove(entry.key)?.let { removeIcon(it); removeFrame(it) }
+            entries.remove(entry.key)?.let { removeIcon(it) }
             entries[entry.key] = entry
             schedule()
         }
     }
 
     /** 窓が替わったとき ([AndroidActions] のメインスレッド)。見張っているものが無ければ何もしない。 */
-    fun onWindowsChanged() {
-        if (entries.isEmpty()) return
-        // 枠を出している間は待たずに読み直す。窓を動かしている間、枠が遅れて付いてこないように (1.2.55)。
-        schedule(if (entries.values.any { it.frame != null }) 0L else CHECK_MS)
-    }
+    fun onWindowsChanged() { if (entries.isNotEmpty()) schedule() }
 
     /**
      * 何かが押された知らせ ([AndroidActions] のメインスレッド)。見張っている窓の枠のボタンなら覚えておく。
@@ -232,18 +211,18 @@ internal object FreeformDock {
         if (entry != null && kind != null) { entry.pressed = kind; entry.pressedAt = SystemClock.elapsedRealtime() }
     }
 
-    /** ユーザー補助が外れたとき。浮かべているアイコンと窓の枠を全部消し、見張りもやめる。 */
+    /** ユーザー補助が外れたとき。浮かべているアイコンを全部消し、見張りもやめる。 */
     fun clear() { main.post { clearNow() } }
 
     private fun clearNow() {
         main.removeCallbacks(check); pending = false
-        entries.values.forEach { removeIcon(it); removeFrame(it) }
+        entries.values.forEach { removeIcon(it) }
         entries.clear()
     }
 
-    /** 見張りをやめる。浮かべたアイコンと窓の枠も消す。 */
+    /** 見張りをやめる。浮かべたアイコンも消す。 */
     private fun drop(entry: Entry) {
-        removeIcon(entry); removeFrame(entry)
+        removeIcon(entry)
         entries.remove(entry.key)
     }
 
@@ -261,11 +240,7 @@ internal object FreeformDock {
         // 画面が消えている・ロック中は窓が見えないだけなので、何も変えない。
         val power = service.getSystemService(PowerManager::class.java)
         val keyguard = service.getSystemService(KeyguardManager::class.java)
-        // ⚠ 窓の枠だけは外す。重ね窓はロック画面の上にも出るので、残すとロック画面に緑の四角が浮く (1.2.53)。
-        if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) {
-            entries.values.forEach { removeFrame(it) }
-            return
-        }
+        if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) return
         val shown = runCatching { service.appWindows() }.getOrNull() ?: return
         val now = SystemClock.elapsedRealtime()
         var again = 0L
@@ -280,27 +255,20 @@ internal object FreeformDock {
                     if (full == false) entry.small = true
                     entry.last = window?.bounds
                     removeIcon(entry)
-                    val bounds = window?.bounds
-                    if (full == false && bounds != null && windowFrame) showFrame(service, entry, bounds) else removeFrame(entry)
                 }
                 // 枠の「×」の直後に消えた = 閉じた。浮かべずに見張りをやめる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> drop(entry)
                 // 「−」の直後に消えた = しまった。一度だけ見えなかったのでは決めず、少し後にもう 1 回見てから浮かべる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
-                    removeFrame(entry)
                     if (entry.goneAt == 0L) entry.goneAt = now
                     if (now - entry.goneAt >= GONE_MS) {
                         entry.pressed = null
-                        // 浮かべない設定 (窓の枠のためだけに見張っている) なら、窓がまた出てくるのを待つだけ。
-                        if (dock) showIcon(service, entry)
+                        showIcon(service, entry)
                     } else again = if (again == 0L) GONE_MS else minOf(again, GONE_MS)
                 }
                 // 「−」が押されずに消えた (ホーム・一覧から払った・アプリが自分で閉じた・落ちた・ごみ箱・見分けられないボタン)。
                 // 浮かべない。窓がまた出てくれば続けて見張る (ホームから戻った場合)。
-                entry.seen -> {
-                    removeFrame(entry)
-                    if (entry.icon == null && entry.goneAt == 0L) entry.goneAt = now
-                }
+                entry.seen -> if (entry.icon == null && entry.goneAt == 0L) entry.goneAt = now
                 now - entry.since > APPEAR_MS -> drop(entry)
                 // 開いた窓がまだ出てこない間は、窓の知らせが来なくても見直す。
                 else -> if (again == 0L) again = 1_000L
@@ -412,67 +380,6 @@ internal object FreeformDock {
     }
 
     private fun dismiss(entry: Entry) = drop(entry)
-
-    /**
-     * 窓を枠で囲む (1.2.53)。もう囲んでいれば、四角が変わったときだけ動かす。
-     * ⚠ 同じ四角なら何もしない。枠を動かすと窓が替わった知らせがまた来るので、毎回動かすと見直しが止まらない。
-     */
-    private fun showFrame(service: AndroidActions, entry: Entry, bounds: android.graphics.Rect) {
-        if (entry.frame != null && entry.framed == bounds) return
-        val stroke = ActionUi.dp(service, WINDOW_FRAME_DP)
-        val wm = service.getSystemService(WindowManager::class.java)
-        val lp = (entry.frame?.layoutParams as? WindowManager.LayoutParams) ?: WindowManager.LayoutParams(
-            0, 0, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = ScreenGravity.TOP_LEFT
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-        // 窓の外側へ線の太さだけ広げる (アプリの中身や窓の枠のボタンにかぶせない)。
-        lp.x = bounds.left - stroke; lp.y = bounds.top - stroke
-        lp.width = bounds.width() + stroke * 2; lp.height = bounds.height() + stroke * 2
-        val view = entry.frame
-        if (view != null) {
-            if (runCatching { wm.updateViewLayout(view, lp) }.isFailure) { removeFrame(entry); return }
-        } else {
-            val made = View(service).apply {
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.TRANSPARENT)
-                    setStroke(stroke, ActionUi.accentColor)
-                    cornerRadius = ActionUi.dp(service, WINDOW_RADIUS_DP).toFloat()
-                }
-            }
-            if (runCatching { wm.addView(made, lp) }.isFailure) return
-            entry.frame = made
-        }
-        entry.framed = android.graphics.Rect(bounds)
-        syncNoticeSpeed()
-    }
-
-    private fun removeFrame(entry: Entry) {
-        val view = entry.frame ?: return
-        entry.frame = null; entry.framed = null
-        runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
-        syncNoticeSpeed()
-    }
-
-    /** 知らせの間引きをやめているか (枠を 1 つでも出している間だけ)。 */
-    private var fastNotices = false
-
-    /**
-     * 枠を出している間だけ、ユーザー補助の知らせの間引き (notificationTimeout 100ms) をやめる (1.2.55)。
-     * 間引くと、窓を動かしている間の四角が 100ms ごとにしか届かず、枠が遅れて付いてくる。
-     * 枠が無いときは間引きを戻す (ほかの知らせまで全部すぐ届くと、そのぶん無駄に動くため)。
-     */
-    private fun syncNoticeSpeed() {
-        val want = entries.values.any { it.frame != null }
-        if (want == fastNotices) return
-        val service = AndroidActions.overlayHost()
-        service?.setFastNotices(want)
-        fastNotices = want && service != null
-    }
 
     private fun removeIcon(entry: Entry) {
         val view = entry.icon ?: return

@@ -238,8 +238,6 @@
     <string name="settings_edge_outside_long_press_desc">When off, a long press outside the panel closes it like a tap. You can still open the settings from Open edge panel settings above, or from the panel\'s ⚙ if it is shown.</string>
     <string name="settings_freeform_dock">Float apps put away from a freeform window</string>
     <string name="settings_freeform_dock_desc">When an app opened in a freeform window (from the edge panel or z2-intent --window freeform) is put away with the window\'s − button, its icon floats on the screen. Tap it to reopen the window, drag to move it, drag it to the ✕ that appears at the bottom to remove it. Only the − button makes it float; closing with × or the trash, going home, swiping it from recent apps or the app closing itself does not. Needs the accessibility service.</string>
-    <string name="settings_freeform_window_frame">Frame freeform windows</string>
-    <string name="settings_freeform_window_frame_desc">Draws a green outline around the window of an app opened in a freeform window (from the edge panel or z2-intent --window freeform), so you can tell where it ends. While you move the window, the frame follows a moment later. Windows opened in freeform from elsewhere are not framed. Needs the accessibility service.</string>
     <string name="settings_freeform_icon_frame">Frame the icons of put-away apps</string>
     <string name="settings_freeform_icon_frame_desc">Draws a green outline around the icon that floats when you put a freeform window away with −.</string>
     <string name="freeform_dock_restore">Reopen %1$s</string>

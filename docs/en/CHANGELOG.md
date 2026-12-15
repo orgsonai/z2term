@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.56 (versionCode 1229)** Removed the freeform window frame added in 1.2.53. It is drawn separately from the window, so it always trailed behind when you moved or resized the window. The "Frame freeform windows" switch under ⚙ Settings › Edge panel is gone too. The frame around the icons of put-away apps stays as it was.
+
 **1.2.55 (versionCode 1228)** The freeform window frame now keeps up much better when you move or resize the window; it used to trail by about a quarter of a second. The frame is drawn separately from the window, so it can still trail slightly when you move quickly.
 
 **1.2.53 (versionCode 1226)** The window of an app opened in a freeform window now has a green outline, so it no longer blends into what is behind it. While you move the window, the frame follows a moment later. Only windows opened from the edge panel or with `z2-intent --window freeform` are framed. ⚙ Settings › Edge panel gains "Frame freeform windows" and "Frame the icons of put-away apps", so either frame can be turned off (both on by default). The window frame works even with "Float apps put away from a freeform window" turned off.

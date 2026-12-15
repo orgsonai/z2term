@@ -581,11 +581,6 @@ class AppSettings(private val context: Context) {
          * ([com.zerotoship.z2term.edge.FreeformDock]、1.2.17・利用者の指定。既定 ON)。
          */
         val freeformDock: Boolean = DEFAULT_FREEFORM_DOCK,
-        /**
-         * フリーフォームで開いたアプリの窓を、緑の線の枠で囲むか (1.2.53・利用者の指定。既定 ON)。
-         * 窓が背景に溶けて境目が見えにくいため。
-         */
-        val freeformWindowFrame: Boolean = DEFAULT_FREEFORM_WINDOW_FRAME,
         /** しまったアプリのアイコン (1.2.50) を枠で囲むか (1.2.53 で切れるようにした。既定 ON)。 */
         val freeformIconFrame: Boolean = DEFAULT_FREEFORM_ICON_FRAME,
     )
@@ -867,7 +862,6 @@ class AppSettings(private val context: Context) {
             edgeOutsideLongPressSettings = p[KEY_EDGE_OUTSIDE_LONG_PRESS_SETTINGS]
                 ?: DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS,
             freeformDock = p[KEY_FREEFORM_DOCK] ?: DEFAULT_FREEFORM_DOCK,
-            freeformWindowFrame = p[KEY_FREEFORM_WINDOW_FRAME] ?: DEFAULT_FREEFORM_WINDOW_FRAME,
             freeformIconFrame = p[KEY_FREEFORM_ICON_FRAME] ?: DEFAULT_FREEFORM_ICON_FRAME
         )
     }.onEach { lastKnown = it }
@@ -1051,10 +1045,6 @@ class AppSettings(private val context: Context) {
 
     suspend fun setFreeformDock(enabled: Boolean) {
         context.dataStore.edit { it[KEY_FREEFORM_DOCK] = enabled }
-    }
-
-    suspend fun setFreeformWindowFrame(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_FREEFORM_WINDOW_FRAME] = enabled }
     }
 
     suspend fun setFreeformIconFrame(enabled: Boolean) {
@@ -1616,7 +1606,6 @@ class AppSettings(private val context: Context) {
         private val KEY_APP_LOCK_GRACE = intPreferencesKey("app_lock_grace_sec")
         private val KEY_EDGE_OUTSIDE_LONG_PRESS_SETTINGS = booleanPreferencesKey("edge_outside_long_press_settings")
         private val KEY_FREEFORM_DOCK = booleanPreferencesKey("freeform_dock")
-        private val KEY_FREEFORM_WINDOW_FRAME = booleanPreferencesKey("freeform_window_frame")
         private val KEY_FREEFORM_ICON_FRAME = booleanPreferencesKey("freeform_icon_frame")
         private val KEY_SMS_LOG_FORMAT = stringPreferencesKey("sms_log_format")
         private val KEY_SMS_LOG_PREPEND = booleanPreferencesKey("sms_log_prepend")
@@ -1660,7 +1649,6 @@ class AppSettings(private val context: Context) {
         /** エッジパネルの外側の長押しで設定を開く。既定 ON (1.0.84 までの動き)。 */
         const val DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS = true
         const val DEFAULT_FREEFORM_DOCK = true
-        const val DEFAULT_FREEFORM_WINDOW_FRAME = true
         const val DEFAULT_FREEFORM_ICON_FRAME = true
 
         /** 猶予の選択肢 (秒)。`-1` は「アプリの起動時だけ」。 */

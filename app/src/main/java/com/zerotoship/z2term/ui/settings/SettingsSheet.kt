@@ -1703,14 +1703,7 @@ fun SettingsSheet(
                     checked = settings.freeformDock,
                     onChange = { session.setFreeformDock(it) }
                 )
-                // フリーフォームの窓と、しまったアイコンを枠で囲むか (1.2.53・利用者の指定。どちらも既定 ON)。
-                Spacer(modifier = Modifier.height(8.dp))
-                ToggleField(
-                    title = stringResource(R.string.settings_freeform_window_frame),
-                    description = stringResource(R.string.settings_freeform_window_frame_desc),
-                    checked = settings.freeformWindowFrame,
-                    onChange = { session.setFreeformWindowFrame(it) }
-                )
+                // しまったアイコンを枠で囲むか (1.2.53・利用者の指定。既定 ON)。
                 Spacer(modifier = Modifier.height(8.dp))
                 ToggleField(
                     title = stringResource(R.string.settings_freeform_icon_frame),

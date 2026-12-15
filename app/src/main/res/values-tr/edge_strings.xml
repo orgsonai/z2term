@@ -238,8 +238,6 @@
     <string name="settings_edge_outside_long_press_desc">Kapalıyken panelin dışına uzun basmak paneli dokunma gibi kapatır. Ayarları yine de yukarıdaki Kenar paneli ayarlarını aç’tan veya gösteriliyorsa panelin ⚙ simgesinden açabilirsiniz.</string>
     <string name="settings_freeform_dock">Serbest pencereden kaldırılan uygulamaları yüzdür</string>
     <string name="settings_freeform_dock_desc">Serbest pencerede açılan bir uygulama (kenar panelinden veya z2-intent --window freeform ile) pencerenin − düğmesiyle kaldırıldığında simgesi ekranda yüzer. Pencereyi yeniden açmak için dokunun, taşımak için sürükleyin, kaldırmak için altta beliren ✕ işaretine sürükleyin. Yalnızca − düğmesi yüzdürür; × veya çöp kutusuyla kapatmak, ana ekrana dönmek, son uygulamalardan kaydırmak ya da uygulamanın kendini kapatması yüzdürmez. Erişilebilirlik hizmeti gerekir.</string>
-    <string name="settings_freeform_window_frame">Serbest pencereleri çerçevele</string>
-    <string name="settings_freeform_window_frame_desc">Serbest pencerede açılan bir uygulamanın penceresinin (kenar panelinden veya z2-intent --window freeform ile) çevresine yeşil bir çerçeve çizer; pencerenin nerede bittiği görünür. Pencereyi taşırken çerçeve kısa bir gecikmeyle izler. Başka yoldan açılan serbest pencereler çerçevelenmez. Erişilebilirlik hizmeti gerekir.</string>
     <string name="settings_freeform_icon_frame">Kaldırılan uygulamaların simgelerini çerçevele</string>
     <string name="settings_freeform_icon_frame_desc">Serbest pencereyi − ile kaldırınca beliren simgenin çevresine yeşil bir çerçeve çizer.</string>
     <string name="freeform_dock_restore">%1$s uygulamasını yeniden aç</string>

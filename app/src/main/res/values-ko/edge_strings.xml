@@ -225,8 +225,6 @@
     <string name="settings_edge_outside_long_press_desc">끄면 패널 바깥을 길게 눌러도 탭과 같이 패널이 닫히기만 합니다. 설정은 위의 「에지 패널 설정 열기」나, 표시되어 있다면 패널의 ⚙에서 열 수 있습니다.</string>
     <string name="settings_freeform_dock">자유 창에서 내려 둔 앱 띄우기</string>
     <string name="settings_freeform_dock_desc">가장자리 패널이나 z2-intent --window freeform으로 자유 창에 연 앱을 창의 − 버튼으로 내려 두면 그 앱의 아이콘이 화면에 떠 있습니다. 탭하면 창으로 돌아가고, 끌면 옮겨지고, 아래에 나타나는 ✕로 끌어다 놓으면 사라집니다. − 버튼으로 내려 둘 때만 뜹니다. × 나 휴지통으로 닫거나, 홈으로 가거나, 최근 앱에서 지우거나, 앱이 스스로 닫히면 뜨지 않습니다. 접근성 서비스가 필요합니다.</string>
-    <string name="settings_freeform_window_frame">자유형 창에 테두리 표시</string>
-    <string name="settings_freeform_window_frame_desc">에지 패널이나 z2-intent --window freeform 으로 자유형 창으로 연 앱의 창을 초록색 테두리로 감쌉니다. 창의 경계가 잘 보입니다. 창을 옮기는 동안에는 테두리가 조금 늦게 따라옵니다. 다른 방법으로 연 자유형 창은 감싸지 않습니다. 접근성 서비스가 필요합니다.</string>
     <string name="settings_freeform_icon_frame">넣어 둔 앱 아이콘에 테두리 표시</string>
     <string name="settings_freeform_icon_frame_desc">자유형 창을 − 로 넣어 두었을 때 떠 있는 아이콘을 초록색 테두리로 감쌉니다.</string>
     <string name="freeform_dock_restore">%1$s 다시 열기</string>

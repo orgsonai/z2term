@@ -706,10 +706,6 @@ class TerminalSession(
         scope.launch { settings.setFreeformDock(enabled) }
         com.zerotoship.z2term.edge.FreeformDock.setOptions(dock = enabled)
     }
-    fun setFreeformWindowFrame(enabled: Boolean) {
-        scope.launch { settings.setFreeformWindowFrame(enabled) }
-        com.zerotoship.z2term.edge.FreeformDock.setOptions(windowFrame = enabled)
-    }
     fun setFreeformIconFrame(enabled: Boolean) {
         scope.launch { settings.setFreeformIconFrame(enabled) }
         com.zerotoship.z2term.edge.FreeformDock.setOptions(iconFrame = enabled)

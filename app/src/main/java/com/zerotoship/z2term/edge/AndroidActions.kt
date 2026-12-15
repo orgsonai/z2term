@@ -112,20 +112,8 @@ class AndroidActions : AccessibilityService() {
     /** [appWindows] の 1 件。[bounds] は画面いっぱいではない窓の四角 (無ければ null)。 */
     internal data class AppWindow(val full: Boolean, val bounds: Rect?)
 
-    /** 設定ファイルにある知らせの間引き (ms)。[setFastNotices] で戻す値。 */
-    private var baseNotificationTimeout = 100L
-
-    /**
-     * 知らせの間引きをやめる・戻す (1.2.55)。フリーフォームの窓の枠 ([FreeformDock]) を出している間だけやめ、
-     * 窓を動かしている間の四角をすぐ受け取る。
-     */
-    internal fun setFastNotices(fast: Boolean) {
-        runCatching { serviceInfo = serviceInfo.apply { notificationTimeout = if (fast) 0L else baseNotificationTimeout } }
-    }
-
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
-        baseNotificationTimeout = serviceInfo.notificationTimeout
         active = this
         EdgeRuntime.refreshHandleContrast()
     }
