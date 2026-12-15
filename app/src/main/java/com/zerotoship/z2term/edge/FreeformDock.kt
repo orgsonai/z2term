@@ -61,8 +61,9 @@ import kotlin.math.abs
  *
  * 見張っている窓が小さい窓で見えている間は、その窓を緑の線の枠で囲む (1.2.53、利用者の指摘「見やすくするため」)。
  * 枠は指を受けない重ね窓で、窓の四角の外側に [WINDOW_FRAME_DP] だけはみ出して描く (アプリの中身にかぶせない)。
- * 枠は窓とは別の重ね窓なので、窓が動いた後でしか動かせず、どうしても遅れて付いてくる (1.2.53 の利用者の指摘「違和感」)。
- * そこで 1.2.54 から、窓の四角が変わったら枠を外し、[SETTLE_MS] の間変わらなくなってから出し直す (動かしている間は枠を出さない)。
+ * 窓の位置は窓が替わった知らせから読み直す。枠を出している間は、知らせの間引きをやめ ([AndroidActions.setFastNotices])、
+ * 知らせが来たら [CHECK_MS] を待たずに読み直す (1.2.55。1.2.53 は動かしている間 250ms ほど遅れて付いてきた)。
+ * ⚠ 枠は窓とは別の重ね窓なので、窓が動いた後でしか動かせない。数コマの遅れは残る。
  * ⚠ 囲むのは z2term がフリーフォームで開いたアプリだけ (見張っている窓だけ)。分割画面の窓や、OS の一覧から
  * フリーフォームにした窓は見分けられないので囲まない。縮めて見せる形のフリーフォーム (画面いっぱいの大きさに
  * 見える窓) も四角が分からないので囲まない。画面が消えている・ロック中は外す (ロック画面の上に出さない)。
@@ -89,11 +90,6 @@ internal object FreeformDock {
     /** 窓を囲む枠の太さと角の丸み (1.2.53)。 */
     private const val WINDOW_FRAME_DP = 2
     private const val WINDOW_RADIUS_DP = 8
-    /**
-     * 窓の四角がこの間変わらなければ、動かし終わったと見て枠を出す (1.2.54)。
-     * 動かしている間の見直しの間隔 (知らせの間引き 100ms + [CHECK_MS]) より長くして、動かしている途中で出さない。
-     */
-    private const val SETTLE_MS = 300L
     /**
      * アイコンを囲む枠 (1.2.50、利用者の指摘「見にくい」)。地の色で塗って緑の線で囲む。
      * アプリのアイコンは形も色もばらばらで、背景によっては溶けて見えなくなるため。
@@ -143,9 +139,6 @@ internal object FreeformDock {
         /** 窓を囲んでいる枠 (1.2.53) と、いま囲んでいる窓の四角。 */
         var frame: View? = null
         var framed: android.graphics.Rect? = null
-        /** 枠を出す前に、変わらないか見ている窓の四角と、その四角を最初に見た時刻 (1.2.54)。 */
-        var settling: android.graphics.Rect? = null
-        var settleAt = 0L
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
     }
 
@@ -206,7 +199,7 @@ internal object FreeformDock {
     /** 窓が替わったとき ([AndroidActions] のメインスレッド)。見張っているものが無ければ何もしない。 */
     fun onWindowsChanged() {
         if (entries.isEmpty()) return
-        // 枠を出している間は待たずに見直す。窓を動かし始めたら、すぐに枠を外すため (1.2.54)。
+        // 枠を出している間は待たずに読み直す。窓を動かしている間、枠が遅れて付いてこないように (1.2.55)。
         schedule(if (entries.values.any { it.frame != null }) 0L else CHECK_MS)
     }
 
@@ -250,7 +243,7 @@ internal object FreeformDock {
 
     /** 見張りをやめる。浮かべたアイコンと窓の枠も消す。 */
     private fun drop(entry: Entry) {
-        removeIcon(entry); unframe(entry)
+        removeIcon(entry); removeFrame(entry)
         entries.remove(entry.key)
     }
 
@@ -270,7 +263,7 @@ internal object FreeformDock {
         val keyguard = service.getSystemService(KeyguardManager::class.java)
         // ⚠ 窓の枠だけは外す。重ね窓はロック画面の上にも出るので、残すとロック画面に緑の四角が浮く (1.2.53)。
         if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) {
-            entries.values.forEach { unframe(it) }
+            entries.values.forEach { removeFrame(it) }
             return
         }
         val shown = runCatching { service.appWindows() }.getOrNull() ?: return
@@ -288,17 +281,13 @@ internal object FreeformDock {
                     entry.last = window?.bounds
                     removeIcon(entry)
                     val bounds = window?.bounds
-                    if (full == false && bounds != null && windowFrame) {
-                        val wait = settle(entry, bounds, now)
-                        if (wait == 0L) showFrame(service, entry, bounds)
-                        else { removeFrame(entry); again = if (again == 0L) wait else minOf(again, wait) }
-                    } else unframe(entry)
+                    if (full == false && bounds != null && windowFrame) showFrame(service, entry, bounds) else removeFrame(entry)
                 }
                 // 枠の「×」の直後に消えた = 閉じた。浮かべずに見張りをやめる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> drop(entry)
                 // 「−」の直後に消えた = しまった。一度だけ見えなかったのでは決めず、少し後にもう 1 回見てから浮かべる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
-                    unframe(entry)
+                    removeFrame(entry)
                     if (entry.goneAt == 0L) entry.goneAt = now
                     if (now - entry.goneAt >= GONE_MS) {
                         entry.pressed = null
@@ -309,7 +298,7 @@ internal object FreeformDock {
                 // 「−」が押されずに消えた (ホーム・一覧から払った・アプリが自分で閉じた・落ちた・ごみ箱・見分けられないボタン)。
                 // 浮かべない。窓がまた出てくれば続けて見張る (ホームから戻った場合)。
                 entry.seen -> {
-                    unframe(entry)
+                    removeFrame(entry)
                     if (entry.icon == null && entry.goneAt == 0L) entry.goneAt = now
                 }
                 now - entry.since > APPEAR_MS -> drop(entry)
@@ -459,31 +448,30 @@ internal object FreeformDock {
             entry.frame = made
         }
         entry.framed = android.graphics.Rect(bounds)
-    }
-
-    /**
-     * 枠を出してよいか (1.2.54)。0 なら出す、正の値ならその時間後にもう一度見る。
-     * 四角が前に見たものと違えば動いている途中と見て、そこから [SETTLE_MS] 待つ。
-     */
-    private fun settle(entry: Entry, bounds: android.graphics.Rect, now: Long): Long {
-        if (entry.frame != null && entry.framed == bounds) return 0L
-        if (entry.settling != bounds) {
-            entry.settling = android.graphics.Rect(bounds); entry.settleAt = now
-            return SETTLE_MS
-        }
-        return (SETTLE_MS - (now - entry.settleAt)).coerceAtLeast(0L)
-    }
-
-    /** 窓が見えなくなったときなど。枠を外し、四角の見張りもやり直す。 */
-    private fun unframe(entry: Entry) {
-        removeFrame(entry)
-        entry.settling = null
+        syncNoticeSpeed()
     }
 
     private fun removeFrame(entry: Entry) {
         val view = entry.frame ?: return
         entry.frame = null; entry.framed = null
         runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
+        syncNoticeSpeed()
+    }
+
+    /** 知らせの間引きをやめているか (枠を 1 つでも出している間だけ)。 */
+    private var fastNotices = false
+
+    /**
+     * 枠を出している間だけ、ユーザー補助の知らせの間引き (notificationTimeout 100ms) をやめる (1.2.55)。
+     * 間引くと、窓を動かしている間の四角が 100ms ごとにしか届かず、枠が遅れて付いてくる。
+     * 枠が無いときは間引きを戻す (ほかの知らせまで全部すぐ届くと、そのぶん無駄に動くため)。
+     */
+    private fun syncNoticeSpeed() {
+        val want = entries.values.any { it.frame != null }
+        if (want == fastNotices) return
+        val service = AndroidActions.overlayHost()
+        service?.setFastNotices(want)
+        fastNotices = want && service != null
     }
 
     private fun removeIcon(entry: Entry) {
