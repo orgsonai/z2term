@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84)
 
-**スマホの中で Linux が動くターミナル。しかも、そのシェルからスマホそのものを操作できます。** root 不要、APK 1 つで動きます。**Docker・Podman も、仮想マシンを使わずにスマホの上でそのまま動きます。**
+**スマホの中で Linux が動くターミナル。しかも、そのシェルからスマホそのものを操作できます。** root 不要、APK 1 つで動きます。
 
 **[ダウンロード（GitHub Releases）](https://github.com/orgsonai/z2term/releases/latest)** ・ **[F-Droid](https://f-droid.org/packages/com.zerotoship.z2term/)** ・ **[ブラウザで試す](https://orgsonai.github.io/z2term/index.ja.html)**（インストール不要。ブラウザの中のスマホの見本で、そのまま触れます）
 
@@ -16,7 +16,7 @@
 z2term
 ├── ターミナル
 │   ├── Linux ................. Alpine / Ubuntu / Arch / Kali（root 不要）
-│   ├── コンテナ .............. Podman・Docker（root・仮想マシン不要）
+│   ├── コンテナ .............. Podman・Docker（既定のエンジン z2k）
 │   ├── GUI ................... Linux のデスクトップをタブで開き、Linux のアプリを起動
 │   └── タブ .................. 分割表示、ブロードキャストで複数のタブへ同時に入力
 ├── 接続
@@ -47,7 +47,6 @@ z2term
 - Wi-Fi 越しに、ルーターやマイコンのコンソールを操作する（ケーブル不要）
 - スマホから PC へキーボードとして打ち込む。ログイン前の画面にも打てる（Raspberry Pi Pico を使う例つき）
 - Linux のデスクトップアプリを、スマホのタブの中で動かす
-- Docker で OS のコンテナを立てて、そのデスクトップを VNC でタブに開く（仮想マシンなし）
 
 ## z2-* コマンド: スマホの機能を、シェルの 1 行で
 
@@ -86,7 +85,7 @@ z2-when charge:start run '~/backup.sh && z2-notify "バックアップ完了"'
 
 Linux の OS は、z2term が自前で作った実行エンジンの上で動きます（root 不要）。既定は **z2k** です。
 
-- **z2k**（既定）: プログラムが出すシステムコールを、そのプロセスの中（seccomp の SIGSYS）で受けて処理します。外から 1 つずつ止めて調べる方式より速く、Podman・Docker のコンテナ、FUSE、USB メモリへの書き込み（`z2-disk`）も動きます。仮想マシンではないので、コンテナはスマホと同じ ARM 版（arm64）のイメージを使います。
+- **z2k**（既定）: プログラムが出すシステムコールを、そのプロセスの中（seccomp の SIGSYS）で受けて処理します。外から 1 つずつ止めて調べる方式より速く、Podman・Docker のコンテナ、FUSE、USB メモリへの書き込み（`z2-disk`）も動きます。
 - **z2root**: 前からのエンジンで、システムコールを外から（ptrace で）見張ります。z2k でうまく動かないものがあれば、⚙設定 › Linux環境 › 実行エンジン で選べます。
 
 同じ測定を z2root と z2k のタブで流した中央値です（2026-12-09・Android 16 のスマホ・8 コア・充電なし・Arch Linux）。
@@ -111,7 +110,6 @@ Android のターミナルで、いちばん多くのパッケージと実績が
 | | Z2Term | Termux + アドオン群 |
 |---|---|---|
 | Linux ディストロ | Alpine / Ubuntu / Arch / Kali を導入可 | `proot-distro` で導入 |
-| Docker / Podman | 仮想マシンなしで動く（root 不要） | root 化した端末か、QEMU などの仮想マシンが必要 |
 | Linux の GUI | アプリ内の GUI タブ（音声・動画つき）。同じビューアでリモートの VNC / RDP も開ける | 別の X11 / VNC / RDP ビューアアプリ |
 | シェルから Android を操作 | 内蔵（約 40 個の `z2-*`） | 別のアプリが必要 |
 | イベントで自動実行 | 内蔵（`z2-when`）。自動化タブ・実行の記録・一括停止つき | 別のアプリ。多くは市販の自動化アプリと併用 |

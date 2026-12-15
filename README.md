@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/orgsonai/z2term)](LICENSE)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84)
 
-**A terminal that runs Linux on your phone, and whose shell can drive the phone itself.** No root; one APK. **Docker and Podman run right on the phone, with no virtual machine.**
+**A terminal that runs Linux on your phone, and whose shell can drive the phone itself.** No root; one APK.
 
 **[Download (GitHub Releases)](https://github.com/orgsonai/z2term/releases/latest)** · **[F-Droid](https://f-droid.org/packages/com.zerotoship.z2term/)** · **[Try it in your browser](https://orgsonai.github.io/z2term/)** (nothing to install: a phone mock-up in the page runs it as it is)
 
@@ -16,7 +16,7 @@
 z2term
 ├── Terminal
 │   ├── Linux ............ Alpine / Ubuntu / Arch / Kali, no root
-│   ├── Containers ....... Podman / Docker, no root, no VM
+│   ├── Containers ....... Podman / Docker (on the default engine, z2k)
 │   ├── GUI .............. a Linux desktop in a tab; launch Linux apps
 │   └── Tabs ............. split view; broadcast one input to several tabs
 ├── Connect
@@ -47,7 +47,6 @@ Underneath it all: z2-* commands, every item above from one line of shell
 - Reach the console of a router or a microcontroller over Wi-Fi, no cable needed
 - Type into a PC from the phone, even on its login screen (example with a Raspberry Pi Pico included)
 - Run a Linux desktop app inside a tab on the phone
-- Start an OS container with Docker and open its desktop over VNC in a tab (no VM)
 
 ## z2-* commands: the phone, from one line of shell
 
@@ -86,7 +85,7 @@ It keeps working with the app closed and across reboots.
 
 The Linux OSes run on execution engines written for z2term (no root). The default is **z2k**.
 
-- **z2k** (default): it catches the system calls a program makes inside that process (seccomp's SIGSYS) and handles them there. That is faster than stopping each call from outside, and Podman / Docker containers, FUSE and writing to USB drives (`z2-disk`) work. There is no virtual machine, so containers use images built for the phone's ARM (arm64).
+- **z2k** (default): it catches the system calls a program makes inside that process (seccomp's SIGSYS) and handles them there. That is faster than stopping each call from outside, and Podman / Docker containers, FUSE and writing to USB drives (`z2-disk`) work.
 - **z2root**: the earlier engine, which watches system calls from outside (ptrace). If something does not work on z2k, pick it in ⚙ Settings › Linux › Execution engine.
 
 Medians of the same benchmark run in a z2root tab and a z2k tab (2026-12-09, an Android 16 phone with 8 cores, not charging, Arch Linux).
@@ -111,7 +110,6 @@ If you want the largest package repository and the most battle-tested tooling on
 | | Z2Term | Termux + its add-ons |
 |---|---|---|
 | Linux distribution | Alpine / Ubuntu / Arch / Kali | `proot-distro` installs one |
-| Docker / Podman | Runs with no virtual machine (no root) | A rooted phone, or a virtual machine such as QEMU |
 | Linux GUI | A GUI tab inside the app, with audio and video. The same viewer opens remote VNC / RDP desktops | A separate X11, VNC or RDP viewer app |
 | Drive Android from the shell | Built in (~40 `z2-*` helpers) | A separate companion app |
 | Run on device events | Built in (`z2-when`), with an Automation tab, run logs and a kill switch | A separate companion app, usually with a third-party automation app |
