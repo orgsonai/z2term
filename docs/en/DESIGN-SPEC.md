@@ -3218,6 +3218,9 @@ entered can only be decided once that chunk has been processed**.
     written before (a few lines with text) can be taken for a reprint and skipped (rerunning a command with the same output right
     after `clear`). The screen just before a full clear (such as a coordinate-drawn TUI's last screen when it exits) is kept once
     unless it is reprinted.
+  - ⚠ **Erasing through the end of a row also clears its soft-wrap mark** (`wrapped`; `TerminalRow.clear`, 1.2.59, as in xterm).
+    Without it, a row that used to wrap and was rewritten after `ESC[2K` or `ESC[2J` was joined with the next row into one line
+    (found on the phone, 46 columns wide, where the test lines wrap). Copying and URL detection read the same mark, so they are fixed too.
   - Tests: `ScreenLineRecorderTest` (feeds the real `TerminalEmulator` a bottom redraw, wrapped redraws, whole-screen repaints,
     reprints with history clears, scroll regions, the alternate screen, `\r` overwrites, a shell clear, rows from before recording,
     and a shrink-and-grow).

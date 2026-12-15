@@ -123,6 +123,9 @@ class TerminalRow(initialColumns: Int) {
         for (i in start until end) {
             cells[i].setClearedWith(fg, bg)
         }
+        // 行末まで消したら、この行はもう次の行へ続いていない (xterm と同じ。1.2.58)。印を残すと、消した後に
+        // 書いた行が次の行とつながって見え、コピー・URL の拾い方・端末ログ (⚪) が 2 行を 1 行にしていた。
+        if (end >= cells.size) wrapped = false
         // clear 範囲に anchor col が入っている placement を破棄 (他の placement は残す)。
         if (images.isNotEmpty()) {
             images.removeAll { it.col in start until end }

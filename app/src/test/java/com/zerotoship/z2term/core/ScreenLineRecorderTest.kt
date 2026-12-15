@@ -146,6 +146,40 @@ class ScreenLineRecorderTest {
         }
     }
 
+    @Test fun `本文が折り返す狭い画面でも本文は1回ずつ`() {
+        // 本文の行 (約 52 桁) が 2 行に折り返す幅。消した行に折り返しの印が残ると、次の行とつながっていた。
+        val cols = 40
+        Term(24, cols).let { t -> t.start(); bottom(t, cols, wrap = false); assertClean(t.stop(), 10) }
+        Term(24, cols).let { t -> t.start(); bottom(t, cols, wrap = true); assertClean(t.stop(), 10) }
+        Term(12, cols).let { t ->
+            t.start()
+            var n = 0
+            for (f in 1..10) {
+                n += 4
+                t.out("\u001b[2J\u001b[3J\u001b[H" + (1..n).joinToString("") { msg(it) + "\r\n" } + "⠋ 描き直し $f 回目 【描き直し】")
+            }
+            t.out("\r\u001b[2K$end\r\n")
+            assertClean(t.stop(), 40)
+        }
+        Term(24, cols).let { t ->
+            t.start()
+            var n = 0
+            for (f in 1..20) {
+                if (f % 2 == 0) n++
+                t.out("\u001b[H\u001b[2J" + (1..n).joinToString("") { msg(it) + "\r\n" } + "⠋ 全体を描き直し $f 回目 【描き直し】")
+            }
+            t.out("\r\u001b[2K$end\r\n")
+            assertClean(t.stop(), 10)
+        }
+    }
+
+    @Test fun `行末まで消した行は次の行へ続かない`() {
+        val t = Term(5, 10)
+        t.out("0123456789ab")           // 1 行目が折り返す
+        t.out("\u001b[1;1H\u001b[2K")  // 1 行目を消す
+        assertEquals(false, t.emu.buffer.getScreenRow(0).wrapped)
+    }
+
     @Test fun `CRで上書きする進み具合は最後の状態だけ`() {
         val t = Term(24, 60); t.start()
         var n = 0
