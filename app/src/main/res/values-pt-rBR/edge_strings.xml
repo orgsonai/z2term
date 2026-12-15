@@ -238,6 +238,10 @@
     <string name="settings_edge_outside_long_press_desc">Desativado, manter pressionado fora do painel só o fecha, como um toque. As configurações continuam abrindo por “Abrir as configurações dos painéis laterais”, acima, ou pelo ⚙ do painel, se estiver visível.</string>
     <string name="settings_freeform_dock">Deixar flutuando apps guardados de uma janela livre</string>
     <string name="settings_freeform_dock_desc">Quando um app aberto em janela livre (pelo painel lateral ou z2-intent --window freeform) é guardado com o botão − da janela, o ícone dele flutua na tela. Toque para reabrir a janela, arraste para mover, leve até o ✕ que aparece embaixo para remover. Só o botão − faz o ícone flutuar; fechar com × ou pela lixeira, ir para a tela inicial, deslizar dos apps recentes ou o app se fechar sozinho não. Requer o serviço de acessibilidade.</string>
+    <string name="settings_freeform_window_frame">Emoldurar janelas livres</string>
+    <string name="settings_freeform_window_frame_desc">Desenha uma borda verde ao redor da janela de um app aberto em janela livre (pelo painel lateral ou z2-intent --window freeform), para mostrar onde ela termina. Ao mover a janela, a borda acompanha com um pequeno atraso. Janelas livres abertas de outro jeito não recebem borda. Requer o serviço de acessibilidade.</string>
+    <string name="settings_freeform_icon_frame">Emoldurar os ícones de apps guardados</string>
+    <string name="settings_freeform_icon_frame_desc">Desenha uma borda verde ao redor do ícone que flutua quando você guarda uma janela livre com −.</string>
     <string name="freeform_dock_restore">Reabrir %1$s</string>
     <string name="freeform_dock_remove">Remover %1$s</string>
     <string name="settings_edge_overlay">Permita que o z2term se sobreponha a outros apps e toque de novo.</string>

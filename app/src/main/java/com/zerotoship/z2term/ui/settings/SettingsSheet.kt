@@ -1703,6 +1703,21 @@ fun SettingsSheet(
                     checked = settings.freeformDock,
                     onChange = { session.setFreeformDock(it) }
                 )
+                // フリーフォームの窓と、しまったアイコンを枠で囲むか (1.2.53・利用者の指定。どちらも既定 ON)。
+                Spacer(modifier = Modifier.height(8.dp))
+                ToggleField(
+                    title = stringResource(R.string.settings_freeform_window_frame),
+                    description = stringResource(R.string.settings_freeform_window_frame_desc),
+                    checked = settings.freeformWindowFrame,
+                    onChange = { session.setFreeformWindowFrame(it) }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                ToggleField(
+                    title = stringResource(R.string.settings_freeform_icon_frame),
+                    description = stringResource(R.string.settings_freeform_icon_frame_desc),
+                    checked = settings.freeformIconFrame,
+                    onChange = { session.setFreeformIconFrame(it) }
+                )
                 // QR ツール (0.8.602)。1.1.118 で独立した見出しからここへ (利用者の判断)。
                 // どちらも画面の外から呼ぶ道具の入口なので並べる。
                 Spacer(modifier = Modifier.height(8.dp))

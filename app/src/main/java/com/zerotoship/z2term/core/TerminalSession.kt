@@ -704,7 +704,15 @@ class TerminalSession(
     /** 切ったら、いま浮かべているアイコンも消す ([com.zerotoship.z2term.edge.FreeformDock])。 */
     fun setFreeformDock(enabled: Boolean) {
         scope.launch { settings.setFreeformDock(enabled) }
-        if (!enabled) com.zerotoship.z2term.edge.FreeformDock.clear()
+        com.zerotoship.z2term.edge.FreeformDock.setOptions(dock = enabled)
+    }
+    fun setFreeformWindowFrame(enabled: Boolean) {
+        scope.launch { settings.setFreeformWindowFrame(enabled) }
+        com.zerotoship.z2term.edge.FreeformDock.setOptions(windowFrame = enabled)
+    }
+    fun setFreeformIconFrame(enabled: Boolean) {
+        scope.launch { settings.setFreeformIconFrame(enabled) }
+        com.zerotoship.z2term.edge.FreeformDock.setOptions(iconFrame = enabled)
     }
     fun setNotificationCaptureEnabled(enabled: Boolean) { scope.launch { settings.setNotificationCaptureEnabled(enabled) } }
     fun setNotificationLogEnabled(enabled: Boolean) { scope.launch { settings.setNotificationLogEnabled(enabled) } }

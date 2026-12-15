@@ -238,6 +238,10 @@
     <string name="settings_edge_outside_long_press_desc">オフにすると、パネルの外側を長押ししてもタップと同じく閉じるだけになります。設定は、上の「エッジパネルの設定を開く」か、パネルの ⚙（表示している場合）から開けます。</string>
     <string name="settings_freeform_dock">フリーフォームでしまったアプリを浮かべる</string>
     <string name="settings_freeform_dock_desc">エッジパネルや z2-intent --window freeform でフリーフォームに開いたアプリを窓の「−」でしまうと、そのアプリのアイコンが画面に浮かびます。タップで窓に戻し、ドラッグで動かします。動かすと下に ✕ が出るので、そこまで運んで離すと消えます。浮かぶのは「−」でしまったときだけです。「×」やごみ箱で閉じたとき、ホームへ戻ったとき、最近使ったアプリの一覧から消したとき、アプリが自分で閉じたときは浮かびません。ユーザー補助が必要です。</string>
+    <string name="settings_freeform_window_frame">フリーフォームの窓を枠で囲む</string>
+    <string name="settings_freeform_window_frame_desc">エッジパネルや z2-intent --window freeform でフリーフォームに開いたアプリの窓を、緑の線の枠で囲みます。窓の境目が分かりやすくなります。窓を動かしている間は、枠が少し遅れて付いてきます。ほかの方法でフリーフォームにした窓は囲みません。ユーザー補助が必要です。</string>
+    <string name="settings_freeform_icon_frame">しまったアプリのアイコンを枠で囲む</string>
+    <string name="settings_freeform_icon_frame_desc">フリーフォームの窓を「−」でしまったときに浮かぶアイコンを、緑の線の枠で囲みます。</string>
     <string name="freeform_dock_restore">%1$s を開き直す</string>
     <string name="freeform_dock_remove">%1$s を消す</string>
     <string name="settings_edge_overlay">「他のアプリの上に重ねて表示」を許可してから、もう一度押してください。</string>

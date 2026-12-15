@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.53 (versionCode 1226)** The window of an app opened in a freeform window now has a green outline, so it no longer blends into what is behind it. While you move the window, the frame follows a moment later. Only windows opened from the edge panel or with `z2-intent --window freeform` are framed. ⚙ Settings › Edge panel gains "Frame freeform windows" and "Frame the icons of put-away apps", so either frame can be turned off (both on by default). The window frame works even with "Float apps put away from a freeform window" turned off.
+
 **1.2.52 (versionCode 1225)** Key labels can now be resized. "Key label size" (50–150%) under ⚙ Settings › Keyboard changes every key, and "Label size" (50–200%) under "Appearance and feel" in the key layout editor changes only the selected keys. On phones with a large display size, some labels wrapped onto two lines and were cut off. The size for every key applies to all faces of the in-app keyboard and the system keyboard.
 
 **1.2.51 (versionCode 1224)** The keyboard size sliders from a triple-tap on ⌨ now always appear at the top of the screen. Before, narrowing the keyboard until it floated moved the sliders from the bottom to the top at that moment, and your finger lost them.

@@ -238,6 +238,10 @@
     <string name="settings_edge_outside_long_press_desc">Désactivé, un appui long hors du panneau le ferme seulement, comme un appui. Les paramètres s’ouvrent toujours par « Ouvrir les paramètres des panneaux latéraux » ci-dessus, ou par le ⚙ du panneau s’il est affiché.</string>
     <string name="settings_freeform_dock">Faire flotter les apps rangées depuis une fenêtre libre</string>
     <string name="settings_freeform_dock_desc">Quand une app ouverte en fenêtre libre (depuis le panneau latéral ou z2-intent --window freeform) est rangée avec le bouton − de la fenêtre, son icône flotte à l\'écran. Touchez-la pour rouvrir la fenêtre, faites-la glisser pour la déplacer, déposez-la sur le ✕ qui apparaît en bas pour la retirer. Seul le bouton − la fait flotter ; fermer avec × ou la corbeille, revenir à l\'accueil, la balayer des apps récentes ou la fermeture de l\'app par elle-même ne le font pas. Nécessite le service d\'accessibilité.</string>
+    <string name="settings_freeform_window_frame">Encadrer les fenêtres flottantes</string>
+    <string name="settings_freeform_window_frame_desc">Trace un cadre vert autour de la fenêtre d\'une app ouverte en fenêtre flottante (depuis le panneau latéral ou z2-intent --window freeform), pour voir où elle s\'arrête. Quand vous déplacez la fenêtre, le cadre la suit avec un léger retard. Les fenêtres flottantes ouvertes autrement ne sont pas encadrées. Nécessite le service d\'accessibilité.</string>
+    <string name="settings_freeform_icon_frame">Encadrer les icônes des apps rangées</string>
+    <string name="settings_freeform_icon_frame_desc">Trace un cadre vert autour de l\'icône qui flotte quand vous rangez une fenêtre flottante avec −.</string>
     <string name="freeform_dock_restore">Rouvrir %1$s</string>
     <string name="freeform_dock_remove">Retirer %1$s</string>
     <string name="settings_edge_overlay">Autorisez z2term à se superposer aux autres applis, puis appuyez à nouveau.</string>
