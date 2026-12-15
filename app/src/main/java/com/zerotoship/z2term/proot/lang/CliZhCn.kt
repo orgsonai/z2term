@@ -1646,6 +1646,13 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |#   ⛔ 像 C-S-a 这样带 Shift 的会被拒绝 (终端分辨不出 Shift，字节和 C-a 完全一样)
         |# z2-session key <目标> --raw '\x1b[A' … 表里没有的就用字节序列 (\xHH \e \n \r \t \0)
         |# z2-session capture [目标] [--all]   … 取出那个标签页的画面 (--all 连可回滚的部分)
+        |# z2-session log [status] [目标]       … 输出那个标签页的记录 (⚪) 的状态、文件和设置 (名称=值 的行)
+        |# z2-session log on [目标] [--设置 值]... … 开始记录 (和 ⚪ 一样)。带上设置就先改设置再开始
+        |# z2-session log off [目标]            … 停止记录
+        |# z2-session log set --设置 值...       … 只改记录的设置 (和双击 ⚪ 的画面一样。所有标签页共用)
+        |#   --dir <~ 下的文件夹>  --name <文件名: {date} {tab}>  --time <日期格式: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (新标签页自动记录) --scrollback (开始前的内容也写) --append (同名就追加)
+        |#           --alt (全屏程序也记) --raw (保留颜色和控制字符) --mask (遮住密钥) --timestamp (行首加时间)
         |# z2-session attach <目标>            … 一直连着那个标签页，像平常一样打字
         |#   退出用 Ctrl+] (随时)，或在行首打 ~. (和 ssh 一样)
         |#   ⚠ 通过 SSH 只有 Ctrl+] 有效 (~. 会被前面那层 ssh 吃掉，连 SSH 一起断)
@@ -1669,7 +1676,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
 
     override val sessionUsage: String get() = "usage: z2-session list | os | new [--os <OS>] [--bg] [名称] | send <目标> <文本>... [--enter] | " +
                 "key <目标> <键>... | key <目标> --raw <字节序列> | capture [目标] [--all] | " +
-                "attach <目标> | close <目标> | group list|new|add|remove|delete|show|send"
+                "attach <目标> | close <目标> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: 没有给出要送的键"
 

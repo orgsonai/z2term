@@ -1674,6 +1674,13 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#   Tombol dengan Shift seperti C-S-a ditolak (terminal tidak membedakan Shift: byte-nya sama dengan C-a)
         |# z2-session key <tab> --raw '\x1b[A' … yang lainnya, dalam byte (\xHH \e \n \r \t \0)
         |# z2-session capture [tab] [--all]    … mengambil layar tab itu (--all termasuk riwayat)
+        |# z2-session log [status] [tab]       … rekaman (⚪) tab itu: status, berkas, dan pengaturan, sebagai baris nama=nilai
+        |# z2-session log on [tab] [--opsi nilai]... … mulai merekam (sama dengan ⚪). Opsi mengubah pengaturan dulu
+        |# z2-session log off [tab]            … berhenti merekam
+        |# z2-session log set --opsi nilai...  … hanya mengubah pengaturan (lembar ketuk dua kali ⚪; berlaku untuk semua tab)
+        |#   --dir <folder di bawah ~>  --name <nama berkas: {date} {tab}>  --time <format tanggal: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (rekam tab baru) --scrollback (yang sudah ada) --append (nama sama: tambahkan)
+        |#           --alt (aplikasi layar penuh) --raw (simpan warna dan kontrol) --mask (sembunyikan kunci) --timestamp (waktu per baris)
         |# z2-session attach <tab>             … tetap terhubung ke tab itu dan cukup mengetik di sana
         |#   keluar dengan Ctrl+] (kapan saja), atau dengan ~. di awal baris (seperti di ssh)
         |#   ⚠ lewat SSH hanya Ctrl+] yang berfungsi: ssh di depan Anda menelan ~. dan memutus sesi SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
 
     override val sessionUsage: String get() = "penggunaan: z2-session list | os | new [--os <OS>] [nama] | send <tab> <teks>... [--enter] | " +
                 "key <tab> <tombol>... | key <tab> --raw <byte> | capture [tab] [--all] | " +
-                "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send"
+                "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: tidak ada tombol yang diberikan"
 

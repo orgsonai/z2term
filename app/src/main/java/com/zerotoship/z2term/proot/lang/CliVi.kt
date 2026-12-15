@@ -1674,6 +1674,13 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#   Phím có Shift như C-S-a bị từ chối (terminal không phân biệt Shift: cùng byte với C-a)
         |# z2-session key <thẻ> --raw '\x1b[A' … mọi thứ khác, dưới dạng byte (\xHH \e \n \r \t \0)
         |# z2-session capture [thẻ] [--all]    … lấy màn hình của thẻ đó (--all gồm cả lịch sử)
+        |# z2-session log [status] [thẻ]       … bản ghi (⚪) của thẻ đó: trạng thái, tệp và cài đặt, theo dòng tên=giá trị
+        |# z2-session log on [thẻ] [--tùy chọn giá trị]... … bắt đầu ghi (như ⚪). Tùy chọn sẽ đổi cài đặt trước
+        |# z2-session log off [thẻ]            … dừng ghi
+        |# z2-session log set --tùy chọn giá trị... … chỉ đổi cài đặt (bảng chạm hai lần ⚪; chung cho mọi thẻ)
+        |#   --dir <thư mục dưới ~>  --name <tên tệp: {date} {tab}>  --time <định dạng ngày: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (tự ghi thẻ mới) --scrollback (phần đã có) --append (cùng tên: ghi tiếp)
+        |#           --alt (ứng dụng toàn màn hình) --raw (giữ màu và ký tự điều khiển) --mask (che khóa) --timestamp (giờ mỗi dòng)
         |# z2-session attach <thẻ>             … nối vào thẻ đó và gõ trực tiếp
         |#   thoát bằng Ctrl+] (bất cứ lúc nào), hoặc ~. ở đầu dòng (như ssh)
         |#   ⚠ qua SSH chỉ Ctrl+] hoạt động: ssh phía trước bạn nuốt ~. và đóng phiên SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
 
     override val sessionUsage: String get() = "cách dùng: z2-session list | os | new [--os <OS>] [tên] | send <thẻ> <văn bản>... [--enter] | " +
                 "key <thẻ> <phím>... | key <thẻ> --raw <byte> | capture [thẻ] [--all] | " +
-                "attach <thẻ> | close <thẻ> | group list|new|add|remove|delete|show|send"
+                "attach <thẻ> | close <thẻ> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: chưa cho phím nào"
 

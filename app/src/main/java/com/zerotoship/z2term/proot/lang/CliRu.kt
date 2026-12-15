@@ -1674,6 +1674,13 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |#   Клавиши с Shift вроде C-S-a отклоняются (терминал не различает Shift: те же байты, что у C-a)
         |# z2-session key <вкладка> --raw '\x1b[A' … всё остальное, байтами (\xHH \e \n \r \t \0)
         |# z2-session capture [вкладка] [--all] … снимает экран этой вкладки (--all включает историю)
+        |# z2-session log [status] [вкладка]   … запись (⚪) этой вкладки: состояние, файл и настройки строками имя=значение
+        |# z2-session log on [вкладка] [--опц значение]... … начать запись (как ⚪). Опции сначала меняют настройки
+        |# z2-session log off [вкладка]        … остановить запись
+        |# z2-session log set --опц значение... … только изменить настройки (лист двойного касания ⚪; общие для всех вкладок)
+        |#   --dir <папка внутри ~>  --name <имя файла: {date} {tab}>  --time <формат даты: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (записывать новые вкладки) --scrollback (то, что уже было) --append (то же имя: дописывать)
+        |#           --alt (полноэкранные программы) --raw (цвета и управляющие как есть) --mask (скрывать ключи) --timestamp (время в строке)
         |# z2-session attach <вкладка>          … остаётся подключённым к этой вкладке и пишет в неё напрямую
         |#   выход - Ctrl+] (в любой момент) или ~. в начале строки (как в ssh)
         |#   ⚠ через SSH работает только Ctrl+]: ssh перед вами съедает ~. и закрывает сеанс SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
 
     override val sessionUsage: String get() = "использование: z2-session list | os | new [--os <OS>] [имя] | send <вкладка> <текст>... [--enter] | " +
                 "key <вкладка> <клавиша>... | key <вкладка> --raw <байты> | capture [вкладка] [--all] | " +
-                "attach <вкладка> | close <вкладка> | group list|new|add|remove|delete|show|send"
+                "attach <вкладка> | close <вкладка> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: клавиши не указаны"
 

@@ -618,6 +618,8 @@ z2-session list                      # タブ一覧（番号 / id / 種別 / 印
 n=$(z2-session new build | cut -f1)  # タブを 1 枚開いて番号を受け取る
 z2-session send "$n" 'make -j2' --enter
 z2-session capture "$n" --all        # そのタブの画面を取り出す（--all は遡れる分も）
+z2-session log on "$n" --raw off     # そのタブの記録（⚪）を始める（1.2.57。--設定 値 で設定も変えられる）
+z2-session log off "$n"              # 記録を止める。log status で状態とファイルの場所
 z2-session close "$n"                # 閉じる（最後の 1 枚は閉じない）
 
 # 繋ぎっぱなしにする（0.8.366）。以後はそのタブを普通の端末のように打てます
@@ -629,6 +631,7 @@ z2-session attach 2                  # 抜けるのは行頭で ~. （ssh と同
 - **`send` は文字を入れるだけで実行しません。** 実行まで進めるときだけ `--enter` を付けます
   （勝手に走り出さないようにするためです）。
 - `new <名前>` で付けた名前は**固定**されます（起動時の OS 名やシェルのタイトルで上書きされません）。
+- **記録（⚪）は `z2-session log`** で外から操れます（1.2.57）。設定は ⚪ のダブルタップの画面と同じで、全タブ共通で保存されます（`--dir` `--name` `--time` と、`on`/`off` を取る `--auto` `--scrollback` `--append` `--alt` `--raw` `--mask` `--timestamp`）。マクロが自分のタブを記録するときは、先に `"$Z2_SESSION_ID"` を渡します。
 - **キーを送るのは `z2-session key`** です（0.8.311）。⚠ `send` は貼り付けなので、`\x03` を渡しても
   **Ctrl+C にはなりません**（`^C` という文字が入るだけです）。
 

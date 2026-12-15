@@ -1674,6 +1674,13 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#   Les touches avec Shift comme C-S-a sont refusées (un terminal ne distingue pas Shift : mêmes octets que C-a)
         |# z2-session key <onglet> --raw '\x1b[A' … tout le reste, en octets (\xHH \e \n \r \t \0)
         |# z2-session capture [onglet] [--all] … prend l’écran de cet onglet (--all inclut l’historique)
+        |# z2-session log [status] [onglet]    … l’enregistrement (⚪) de cet onglet : état, fichier et réglages, en lignes nom=valeur
+        |# z2-session log on [onglet] [--opt valeur]... … démarre l’enregistrement (comme ⚪). Les options changent d’abord les réglages
+        |# z2-session log off [onglet]         … arrête l’enregistrement
+        |# z2-session log set --opt valeur...  … change seulement les réglages (la feuille du double appui sur ⚪ ; communs à tous les onglets)
+        |#   --dir <dossier sous ~>  --name <nom : {date} {tab}>  --time <format de date : yyyy MM dd HH mm ss>
+        |#   on|off : --auto (enregistrer les nouveaux onglets) --scrollback (ce qui était déjà là) --append (même nom : ajouter)
+        |#            --alt (apps plein écran) --raw (couleurs et contrôles tels quels) --mask (masquer les clés) --timestamp (heure par ligne)
         |# z2-session attach <onglet>          … reste connecté à cet onglet et tapez-y simplement
         |#   quittez avec Ctrl+] (à tout moment), ou avec ~. en début de ligne (comme dans ssh)
         |#   ⚠ par SSH seul Ctrl+] marche : le ssh devant vous mange ~. et coupe la session SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
 
     override val sessionUsage: String get() = "utilisation : z2-session list | os | new [--os <OS>] [nom] | send <onglet> <texte>... [--enter] | " +
                 "key <onglet> <touche>... | key <onglet> --raw <octets> | capture [onglet] [--all] | " +
-                "attach <onglet> | close <onglet> | group list|new|add|remove|delete|show|send"
+                "attach <onglet> | close <onglet> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key : aucune touche indiquée"
 

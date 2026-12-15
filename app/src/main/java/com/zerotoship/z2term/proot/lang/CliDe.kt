@@ -1673,6 +1673,13 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |#   Tasten mit Shift wie C-S-a werden abgelehnt (ein Terminal unterscheidet Shift nicht: dieselben Bytes wie C-a)
         |# z2-session key <Tab> --raw '\x1b[A' … alles andere, als Bytes (\xHH \e \n \r \t \0)
         |# z2-session capture [Tab] [--all]    … den Bildschirm dieses Tabs holen (--all mit Verlauf)
+        |# z2-session log [status] [Tab]       … Aufzeichnung (⚪) dieses Tabs: Zustand, Datei, Einstellungen als Name=Wert-Zeilen
+        |# z2-session log on [Tab] [--Opt Wert]... … Aufzeichnung starten (wie ⚪). Optionen ändern vorher die Einstellungen
+        |# z2-session log off [Tab]            … Aufzeichnung beenden
+        |# z2-session log set --Opt Wert...    … nur die Einstellungen ändern (wie das ⚪-Doppeltipp-Blatt; für alle Tabs)
+        |#   --dir <Ordner unter ~>  --name <Dateiname: {date} {tab}>  --time <Datumsformat: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (neue Tabs aufzeichnen) --scrollback (schon Vorhandenes) --append (gleicher Name: anhängen)
+        |#           --alt (Vollbild-Apps) --raw (Farben und Steuerzeichen behalten) --mask (Schlüssel verbergen) --timestamp (Zeit pro Zeile)
         |# z2-session attach <Tab>             … mit diesem Tab verbunden bleiben und einfach darin tippen
         |#   verlassen mit Strg+] (jederzeit) oder mit ~. am Zeilenanfang (wie bei ssh)
         |#   ⚠ über SSH geht nur Strg+]: Das ssh vor dir frisst ~. und beendet die SSH-Sitzung
@@ -1696,7 +1703,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
 
     override val sessionUsage: String get() = "Verwendung: z2-session list | os | new [--os <OS>] [Name] | send <Tab> <Text>... [--enter] | " +
                 "key <Tab> <Taste>... | key <Tab> --raw <Bytes> | capture [Tab] [--all] | " +
-                "attach <Tab> | close <Tab> | group list|new|add|remove|delete|show|send"
+                "attach <Tab> | close <Tab> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: keine Taste angegeben"
 

@@ -1674,6 +1674,13 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |#   I tasti con Shift come C-S-a vengono rifiutati (un terminale non distingue Shift: stessi byte di C-a)
         |# z2-session key <scheda> --raw '\x1b[A' … tutto il resto, in byte (\xHH \e \n \r \t \0)
         |# z2-session capture [scheda] [--all] … prende lo schermo di quella scheda (--all include la cronologia)
+        |# z2-session log [status] [scheda]    … la registrazione (⚪) di quella scheda: stato, file e impostazioni, in righe nome=valore
+        |# z2-session log on [scheda] [--opz valore]... … avvia la registrazione (come ⚪). Le opzioni cambiano prima le impostazioni
+        |# z2-session log off [scheda]         … ferma la registrazione
+        |# z2-session log set --opz valore...  … cambia solo le impostazioni (il foglio del doppio tocco su ⚪; comuni a tutte le schede)
+        |#   --dir <cartella sotto ~>  --name <nome file: {date} {tab}>  --time <formato data: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (registra le nuove schede) --scrollback (ciò che c’era già) --append (stesso nome: accoda)
+        |#           --alt (app a schermo intero) --raw (colori e controlli così come sono) --mask (nascondi le chiavi) --timestamp (ora per riga)
         |# z2-session attach <scheda>          … resta collegato a quella scheda e scrivici direttamente
         |#   esci con Ctrl+] (in qualsiasi momento), o con ~. a inizio riga (come in ssh)
         |#   ⚠ via SSH funziona solo Ctrl+]: lo ssh davanti a te si mangia ~. e chiude la sessione SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
 
     override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nome] | send <scheda> <testo>... [--enter] | " +
                 "key <scheda> <tasto>... | key <scheda> --raw <byte> | capture [scheda] [--all] | " +
-                "attach <scheda> | close <scheda> | group list|new|add|remove|delete|show|send"
+                "attach <scheda> | close <scheda> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: nessun tasto indicato"
 

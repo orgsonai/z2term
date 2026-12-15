@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.57 (versionCode 1230)** The terminal recording (⚪) can now be driven from a command: `z2-session log on [tab]` starts it, `z2-session log off [tab]` stops it, and `z2-session log status [tab]` prints the state and where the file is. The settings of the ⚪ double-tap sheet can be changed with options such as `--raw off` or `--timestamp on` (`z2-session log set` changes the settings only). Handy for macros that record automatically.
+
 **1.2.56 (versionCode 1229)** Removed the freeform window frame added in 1.2.53. It is drawn separately from the window, so it always trailed behind when you moved or resized the window. The "Frame freeform windows" switch under ⚙ Settings › Edge panel is gone too. The frame around the icons of put-away apps stays as it was.
 
 **1.2.55 (versionCode 1228)** The freeform window frame now keeps up much better when you move or resize the window; it used to trail by about a quarter of a second. The frame is drawn separately from the window, so it can still trail slightly when you move quickly.

@@ -756,6 +756,7 @@ open another working tab, place a command into a different tab, or grab what is 
 | `send <target> <text>… [--enter]` | **inserts** text into that tab; only runs it when `--enter` is given |
 | `key <target> <key>…` | send **keys** to that tab (`C-c` / `M-x` / `F5` / `Up` …); `--raw` takes bytes (0.8.311) |
 | `capture [target] [--all]` | returns that tab's on-screen text (`--all` includes the scrollback) |
+| `log [status\|on\|off\|set] [target] [--setting value]...` | start, stop and configure the terminal recording (⚪) (1.2.57). See "Recording from outside" below |
 | `attach <target>` | **stay connected** to that tab and just type in it (0.8.366); leave with `Ctrl+]`, or with `~.` at the start of a line |
 | `close <target>` | closes that tab (never the last one — the same promise as double-tap-to-close in the UI) |
 | `group [list]` | groups as TSV (`number / id / name / comma-separated tab numbers`) (1.0.149) |
@@ -837,6 +838,15 @@ means would then depend on the payload, which cannot be explained to anyone.
 **`new --os <OS>` opens a tab in a chosen OS** (1.0.228). z2api `session new` takes `--os` and opens with `SessionManager.openNew(context, distroId)` (the same as long-pressing + on screen). `<OS>` is the `DistroSpec` whose id matches, or else the one picked out by the start of an id or display name (case-insensitive). Whether it is installed is judged as in the long-press list, by `distros/<id>/bin`; an OS that is not installed is refused with the list (nothing is downloaded). `session os` returns the installed OS as `id<TAB>display name`. **Only in developer mode (tap the version seven times; `engineSelectorUnlocked`)** it also takes `--engine <z2root|z2k|chroot>` and keeps an engine for that tab alone in `TerminalSession.engineOverride` (the engine setting is not changed; it survives restarts while the tab lasts; chroot only with `rootChrootUnlocked`). `ProotLauncher.launch(engine=)` and `resolveLaunchEngine(engine)` prefer it over the setting. Outside developer mode it is refused as an unknown option. ⚠ It is a hidden trick, so it is not written in the usage (`--help`), the handbook or the changelog. ⚠ The engine shown by `z2version` is written per OS at every launch, so with mixed engines in one OS it shows the last launched (check TracerPid in `/proc/self/status` instead; non-zero means z2root).
 
 **`new --bg` opens in the background** (1.0.281). `SessionManager.openNew(activate = false)` leaves the tab on screen (`activeId`) alone (it only comes forward when no tab is on screen), so a tab opened by a macro or an AI does not switch the screen while you type or press Esc. **A name given to `new` sticks** (0.8.202). `TerminalSession` carries `labelPinned`; while it is set, the label is **not** overwritten by the OS name (`spec.id`) at startup, by the `android-sh` fallback, by an SSH connection, or by a title the shell emits (OSC 0/2). Without it, the name from `z2-session new build` turned into the OS name moments later during startup, which made naming pointless (found on device).
+
+**Recording from outside (`log`, 1.2.57)**: lets macros use the ⚪ button and its double-tap settings the same way. `Z2ApiBridge.logCmd`.
+- `log [status] [target]` returns `name=value` lines (`tab` / `recording` (`on`, `off`, `paused`) / `path` (from `~/`) / `bytes`, then the settings `dir` `name` `time` `auto` `scrollback` `append` `alt` `raw` `mask` `timestamp`), so `grep` / `cut` can pick them up without jq (same reason as the TSV of `list`).
+- `log on [target] [--setting value]...` writes the settings, then calls `TerminalSession.startLogging(snapshot)`. `log off [target]` calls `stopLogging()`. `log set --setting value...` only writes settings (no tab).
+- All settings are **shared by every tab and saved** (as on screen): `--dir` (a folder under `~`; empty and `..` are refused), `--name`, `--time` (refused when `SimpleDateFormat` cannot build it), and the `on`/`off` switches `--auto` `--scrollback` `--append` `--alt` `--raw` `--mask` `--timestamp`.
+- ⚠ **Everything is checked before anything is written**, so a typo halfway never leaves only some settings changed (the same promise as `key`).
+- ⚠ Starting passes the settings **read back right after writing** to `startLogging`. `settingsFlow` changes a little after the save, so relying on it would leave the given options out of this recording.
+- `on` while already recording does not open a new file (same as ⚪); settings given then apply from the next recording.
+
 
 #### Passing an Android USB Host fd into Linux (`z2-usb`, 0.8.425)
 

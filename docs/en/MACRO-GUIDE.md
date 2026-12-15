@@ -628,6 +628,8 @@ z2-session list                      # tabs (index / id / kind / mark / name, TS
 n=$(z2-session new build | cut -f1)  # open one tab, take its index
 z2-session send "$n" 'make -j2' --enter
 z2-session capture "$n" --all        # grab that tab's screen (--all includes scrollback)
+z2-session log on "$n" --raw off     # start recording that tab (⚪) (1.2.57; --setting value changes settings too)
+z2-session log off "$n"              # stop recording. log status shows the state and the file
 z2-session close "$n"                # close it (never the last one)
 
 # Stay connected (0.8.366). After this you just type into that tab as usual.
@@ -639,6 +641,7 @@ z2-session attach 2                  # leave with ~. at the start of a line (as 
 - **`send` only types — it does not run anything.** Add `--enter` when you do want it executed
   (so nothing starts running behind your back).
 - A name given with `new <name>` is **pinned**: neither the distro name nor the shell's title overwrites it.
+- **Recording (⚪) is driven with `z2-session log`** (1.2.57). Its settings are the ones on the ⚪ double-tap sheet, shared by all tabs and saved (`--dir` `--name` `--time`, and the `on`/`off` switches `--auto` `--scrollback` `--append` `--alt` `--raw` `--mask` `--timestamp`). For a macro to record its own tab, pass `"$Z2_SESSION_ID"` as the tab.
 - **Keys go through `z2-session key`** (0.8.311). ⚠ `send` is a paste, so passing `\x03` to it
   **does not make Ctrl+C** — you just get the characters `^C`.
 

@@ -1074,6 +1074,13 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   Shift-ed keys such as C-S-a are refused (a terminal cannot tell Shift apart: same bytes as C-a)
         |# z2-session key <tab> --raw '\x1b[A' … anything else, as bytes (\xHH \e \n \r \t \0)
         |# z2-session capture [tab] [--all]    … take that tab's screen (--all includes scrollback)
+        |# z2-session log [status] [tab]       … that tab's recording (⚪): state, file and settings, as name=value lines
+        |# z2-session log on [tab] [--opt value]... … start recording (same as ⚪). Options change the settings first
+        |# z2-session log off [tab]            … stop recording
+        |# z2-session log set --opt value...   … change the recording settings only (the ⚪ double-tap sheet; shared by all tabs)
+        |#   --dir <folder under ~>  --name <file name: {date} {tab}>  --time <date format: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (record new tabs) --scrollback (what was already there) --append (same name: add on)
+        |#           --alt (full-screen apps) --raw (keep colors and controls) --mask (hide keys) --timestamp (time per line)
         |# z2-session attach <tab>             … stay connected to that tab and just type in it
         |#   leave with Ctrl+] (any time), or with ~. at the start of a line (as in ssh)
         |#   ⚠ over SSH only Ctrl+] works: the ssh in front of you eats ~. and drops the SSH session
@@ -1109,6 +1116,13 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   ⛔ C-S-a のような Shift 付きは断る (端末は Shift を区別できず C-a と同じバイトになるため)
         |# z2-session key <先> --raw '\x1b[A'  … 表に無いものはバイト列で (\xHH \e \n \r \t \0)
         |# z2-session capture [先] [--all]     … そのタブの画面を取り出す (--all は遡れる分も)
+        |# z2-session log [status] [先]        … そのタブの記録 (⚪) の状態・ファイル・設定を 名前=値 の行で出す
+        |# z2-session log on [先] [--設定 値]... … 記録を始める (⚪ と同じ)。設定を付けると先に変えてから始める
+        |# z2-session log off [先]             … 記録を止める
+        |# z2-session log set --設定 値...      … 記録の設定だけ変える (⚪ のダブルタップの画面と同じ。全タブ共通)
+        |#   --dir <~ からのフォルダ>  --name <ファイル名: {date} {tab}>  --time <日時の書式: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (新しいタブは自動で記録) --scrollback (記録の前の分も) --append (同じ名前に追記)
+        |#           --alt (全画面表示も) --raw (色や制御文字をそのまま) --mask (鍵を伏せ字) --timestamp (行頭に日時)
         |# z2-session attach <先>              … そのタブに繋ぎっぱなしにして、普通に打つ
         |#   抜けるのは Ctrl+] (いつでも) か、行頭で ~. (ssh と同じ)
         |#   ⚠ SSH 越しでは Ctrl+] だけが効く (~. は手前の ssh が食って SSH ごと切れる)
@@ -1134,10 +1148,10 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     open val sessionUsage: String get() = t(
             en = "usage: z2-session list | os | new [--os <OS>] [--bg] [name] | send <tab> <text>... [--enter] | " +
                 "key <tab> <key>... | key <tab> --raw <bytes> | capture [tab] [--all] | " +
-                "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send",
+                "attach <tab> | close <tab> | group list|new|add|remove|delete|show|send | log [on|off|status|set]",
             ja = "usage: z2-session list | os | new [--os <OS>] [--bg] [名前] | send <先> <文字列>... [--enter] | " +
                 "key <先> <キー>... | key <先> --raw <バイト列> | capture [先] [--all] | " +
-                "attach <先> | close <先> | group list|new|add|remove|delete|show|send"
+                "attach <先> | close <先> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
         )
 
     // --- z2-session key (別のタブへキーを送る) ---

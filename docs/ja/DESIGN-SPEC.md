@@ -748,6 +748,7 @@ z2-when wifi:disconnect run 'z2-server stop sshd'
 | `send <先> <文字列>… [--enter]` | そのタブに文字を**入れる**。`--enter` を明示したときだけ実行する |
 | `key <先> <キー>…` | そのタブに**キー**を送る（`C-c` / `M-x` / `F5` / `Up` …）。`--raw` でバイト列も（0.8.311） |
 | `capture [先] [--all]` | そのタブの画面テキストを返す（`--all` で遡れる分も） |
+| `log [status\|on\|off\|set] [先] [--設定 値]...` | 端末の記録（⚪）を始める・止める・設定する（1.2.57）。下の「記録を外から操る」 |
 | `attach <先>` | そのタブに**繋ぎっぱなし**にして普通に打つ（0.8.366）。抜けるのは `Ctrl+]`、または行頭の `~.` |
 | `close <先>` | そのタブを閉じる（最後の 1 枚は閉じない＝UI のダブルタップ削除と同じ約束） |
 | `group [list]` | グループの TSV（`番号 / id / 名前 / タブの番号をカンマ区切り`）（1.0.149） |
@@ -819,6 +820,15 @@ z2-when wifi:disconnect run 'z2-server stop sshd'
 **`new --os <OS>` で OS を選んで開く**（1.0.228）。z2api の `session new` が `--os` を受け取り、`SessionManager.openNew(context, distroId)`（画面の「＋」長押しと同じ）で開く。`<OS>` は `DistroSpec` の id が一致するものを先に、無ければ id・表示名の先頭部分で 1 つに決まるもの（大文字小文字は問わない）。入っているかの判定は「＋」長押しの一覧と同じ `distros/<id>/bin` の有無で、入っていない OS は一覧を添えて断る（ダウンロードは始めない）。`session os` は入っている OS を `id<TAB>表示名` で返す。**開発モード（版数を 7 回タップ・`engineSelectorUnlocked`）のときだけ** `--engine <z2root|z2k|chroot>` も受け付け、そのタブにだけ効くエンジンを `TerminalSession.engineOverride` に持たせる（設定の実行エンジンは変えない。タブが続く間は再起動しても保つ。chroot は `rootChrootUnlocked` のときだけ）。`ProotLauncher.launch(engine=)`・`resolveLaunchEngine(engine)` がこれを設定の値より優先する。開発モードでなければ「知らない指定」として断る。⚠ 表に出さない裏技なので、使い方（`--help`）・手引き・変更履歴には書かない。⚠ `z2version` の engine は OS ごとのファイルに起動のたびに書くので、同じ OS でエンジンが混ざると最後に起動したものが出る（確かめるときは `/proc/self/status` の TracerPid を見る。z2root なら 0 以外）。
 
 **`new --bg` は裏で開く**（1.0.281）。`SessionManager.openNew(activate = false)` で表示中のタブ (`activeId`) を変えない（表示中のタブが無いときだけ前に出す）。マクロや AI がタブを開いたとき、打っている途中・Esc を押す途中に画面が切り替わらないように。**`new <名前>` の名前は固定する**（0.8.202）。`TerminalSession` に `labelPinned` を持たせ、true の間は**起動時の OS 名（`spec.id`）・`android-sh` フォールバック・SSH 接続・シェルが出すタイトル（OSC 0/2）のどれでも上書きしない**。これが無いと `z2-session new build` で付けた名前が直後の起動で OS 名に化け、名前を指定した意味が無くなる（実機で確認した）。
+
+**記録を外から操る（`log`、1.2.57）**: 画面の ⚪ とそのダブルタップの設定を、マクロから同じように使うため。`Z2ApiBridge.logCmd`。
+- `log [status] [先]` は `名前=値` の行を返す（`tab` / `recording`（`on`・`off`・`paused`）/ `path`（`~/` から）/ `bytes`、続けて設定の `dir` `name` `time` `auto` `scrollback` `append` `alt` `raw` `mask` `timestamp`）。jq の無い環境でも `grep` / `cut` で拾えるようにする（`list` の TSV と同じ理由）。
+- `log on [先] [--設定 値]...` は設定を書いてから `TerminalSession.startLogging(snapshot)` を呼ぶ。`log off [先]` は `stopLogging()`。`log set --設定 値...` は設定だけ書く（タブを取らない）。
+- 設定はどれも**全タブ共通で保存される**（画面と同じ）。`--dir`（`~` からのフォルダ。空と `..` は断る）・`--name`・`--time`（`SimpleDateFormat` で組めない書式は断る）と、`on`/`off` を取る `--auto` `--scrollback` `--append` `--alt` `--raw` `--mask` `--timestamp`。
+- ⚠ **全部確かめてから書く**。途中の書き間違いで一部の設定だけ変わった状態を作らない（`key` の変換と同じ約束）。
+- ⚠ 始めるときは**書いた直後に読み直した設定**を `startLogging` へ渡す。`settingsFlow` は保存より少し遅れて変わるので、そちらに任せると付けたオプションが今回の記録に効かない。
+- 記録中に `on` を重ねても新しいファイルは作らない（画面の ⚪ と同じ）。そのとき付けた設定は次の記録から効く。
+
 
 #### Android USB Host の fd を Linux へ渡す（`z2-usb`、0.8.425）
 

@@ -1700,6 +1700,13 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#   C-S-a처럼 Shift가 붙은 키는 거절합니다 (터미널은 Shift를 구별하지 못해 C-a와 같은 바이트입니다)
         |# z2-session key <탭> --raw '\x1b[A' … 그 밖의 것은 바이트로 (\xHH \e \n \r \t \0)
         |# z2-session capture [탭] [--all]    … 그 탭의 화면을 뜹니다 (--all은 기록까지)
+        |# z2-session log [status] [탭]        … 그 탭의 기록(⚪) 상태·파일·설정을 이름=값 줄로 출력합니다
+        |# z2-session log on [탭] [--설정 값]... … 기록을 시작합니다 (⚪와 같음). 설정을 붙이면 먼저 바꾸고 시작합니다
+        |# z2-session log off [탭]             … 기록을 멈춥니다
+        |# z2-session log set --설정 값...      … 기록 설정만 바꿉니다 (⚪ 두 번 탭 화면과 같음. 모든 탭 공통)
+        |#   --dir <~ 아래 폴더>  --name <파일 이름: {date} {tab}>  --time <날짜 형식: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (새 탭 자동 기록) --scrollback (기록 전 내용도) --append (같은 이름이면 이어 쓰기)
+        |#           --alt (전체 화면 앱도) --raw (색·제어 문자 그대로) --mask (키 가리기) --timestamp (줄마다 시각)
         |# z2-session attach <탭>             … 그 탭에 붙어서 그대로 입력합니다
         |#   나오려면 Ctrl+] (언제든) 또는 줄 첫머리에서 ~. (ssh와 같습니다)
         |#   ⚠ SSH 너머에서는 Ctrl+]만 듣습니다: 앞에 있는 ssh가 ~.을 먹고 SSH 세션을 끊습니다
@@ -1723,7 +1730,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
 
     override val sessionUsage: String get() = "사용법: z2-session list | os | new [--os <OS>] [이름] | send <탭> <텍스트>... [--enter] | " +
                 "key <pest> <tecla>... | key <pest> --raw <bytes> | capture [pest] [--all] | " +
-                "attach <pest> | close <pest> | group list|new|add|remove|delete|show|send"
+                "attach <pest> | close <pest> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: 키를 지정하지 않았습니다"
 

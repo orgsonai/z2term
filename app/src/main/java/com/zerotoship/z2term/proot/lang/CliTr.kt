@@ -1674,6 +1674,13 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#   C-S-a gibi Shift’li tuşlar reddedilir (terminal Shift’i ayırt edemez: C-a ile aynı baytlar)
         |# z2-session key <sekme> --raw '\x1b[A' … geri kalan her şey, bayt olarak (\xHH \e \n \r \t \0)
         |# z2-session capture [sekme] [--all]  … o sekmenin ekranını alır (--all geçmişi de içerir)
+        |# z2-session log [status] [sekme]     … o sekmenin kaydı (⚪): durum, dosya ve ayarlar, ad=değer satırları olarak
+        |# z2-session log on [sekme] [--seç değer]... … kaydı başlatır (⚪ ile aynı). Seçenekler önce ayarları değiştirir
+        |# z2-session log off [sekme]          … kaydı durdurur
+        |# z2-session log set --seç değer...   … yalnızca ayarları değiştirir (⚪ çift dokunma sayfası; tüm sekmeler için ortak)
+        |#   --dir <~ altında klasör>  --name <dosya adı: {date} {tab}>  --time <tarih biçimi: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (yeni sekmeleri kaydet) --scrollback (önceden olanlar) --append (aynı ad: sona ekle)
+        |#           --alt (tam ekran uygulamalar) --raw (renk ve denetimleri koru) --mask (anahtarları gizle) --timestamp (satır başına saat)
         |# z2-session attach <sekme>           … o sekmeye bağlı kalır ve doğrudan ona yazarsınız
         |#   Ctrl+] ile (her an) veya satır başında ~. ile çıkın (ssh’deki gibi)
         |#   ⚠ SSH üzerinden yalnızca Ctrl+] çalışır: öndeki ssh ~.’yı yutar ve SSH oturumunu kapatır
@@ -1697,7 +1704,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
 
     override val sessionUsage: String get() = "kullanım: z2-session list | os | new [--os <OS>] [ad] | send <sekme> <metin>... [--enter] | " +
                 "key <sekme> <tuş>... | key <sekme> --raw <baytlar> | capture [sekme] [--all] | " +
-                "attach <sekme> | close <sekme> | group list|new|add|remove|delete|show|send"
+                "attach <sekme> | close <sekme> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: tuş verilmedi"
 

@@ -851,6 +851,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    [ ${d}# -ge 1 ] || usage
         |    exec /usr/local/bin/z2api 1 session close "${d}1" ;;
         |  group)   exec /usr/local/bin/z2api 1 session group "${d}@" ;;
+        |  log)     exec /usr/local/bin/z2api 1 session log "${d}@" ;;
         |  *) usage ;;
         |esac
     """.trimMargin() + "\n"

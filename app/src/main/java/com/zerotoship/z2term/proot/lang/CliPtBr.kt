@@ -1674,6 +1674,13 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |#   Teclas com Shift como C-S-a são recusadas (um terminal não diferencia o Shift: os mesmos bytes de C-a)
         |# z2-session key <aba> --raw '\x1b[A' … qualquer outra coisa, como bytes (\xHH \e \n \r \t \0)
         |# z2-session capture [aba] [--all]    … pega a tela dessa aba (--all inclui a rolagem)
+        |# z2-session log [status] [aba]       … a gravação (⚪) dessa aba: estado, arquivo e ajustes, em linhas nome=valor
+        |# z2-session log on [aba] [--opç valor]... … começa a gravar (igual a ⚪). As opções mudam os ajustes antes
+        |# z2-session log off [aba]            … para de gravar
+        |# z2-session log set --opç valor...   … só muda os ajustes (a folha do toque duplo em ⚪; comuns a todas as abas)
+        |#   --dir <pasta sob ~>  --name <nome: {date} {tab}>  --time <formato de data: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (gravar abas novas) --scrollback (o que já estava lá) --append (mesmo nome: acrescentar)
+        |#           --alt (apps em tela cheia) --raw (cores e controles como estão) --mask (ocultar chaves) --timestamp (hora por linha)
         |# z2-session attach <aba>             … fica conectado a essa aba e só digita nela
         |#   saia com Ctrl+] (a qualquer momento), ou com ~. no começo de uma linha (como no ssh)
         |#   ⚠ por SSH só o Ctrl+] funciona: o ssh na sua frente come o ~. e derruba a sessão SSH
@@ -1697,7 +1704,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
 
     override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nome] | send <aba> <texto>... [--enter] | " +
                 "key <aba> <tecla>... | key <aba> --raw <bytes> | capture [aba] [--all] | " +
-                "attach <aba> | close <aba> | group list|new|add|remove|delete|show|send"
+                "attach <aba> | close <aba> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: nenhuma tecla indicada"
 

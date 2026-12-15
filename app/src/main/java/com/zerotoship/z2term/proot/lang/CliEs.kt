@@ -1667,6 +1667,13 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#   Las teclas con Shift como C-S-a se rechazan (una terminal no distingue Shift: son los mismos bytes que C-a)
         |# z2-session key <pest> --raw '\x1b[A' … cualquier otra cosa, en bytes (\xHH \e \n \r \t \0)
         |# z2-session capture [pest] [--all]   … toma la pantalla de esa pestaña (--all incluye el historial)
+        |# z2-session log [status] [pest]      … la grabación (⚪) de esa pestaña: estado, archivo y ajustes, en líneas nombre=valor
+        |# z2-session log on [pest] [--opc valor]... … empieza a grabar (igual que ⚪). Las opciones cambian antes los ajustes
+        |# z2-session log off [pest]           … deja de grabar
+        |# z2-session log set --opc valor...   … solo cambia los ajustes (la hoja del doble toque en ⚪; comunes a todas las pestañas)
+        |#   --dir <carpeta bajo ~>  --name <nombre: {date} {tab}>  --time <formato de fecha: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (grabar pestañas nuevas) --scrollback (lo que ya había) --append (mismo nombre: añadir)
+        |#           --alt (apps a pantalla completa) --raw (colores y controles tal cual) --mask (ocultar claves) --timestamp (hora por línea)
         |# z2-session attach <pest>            … quédate conectado a esa pestaña y escribe en ella sin más
         |#   se sale con Ctrl+] (en cualquier momento) o con ~. al principio de una línea (como en ssh)
         |#   ⚠ por SSH solo funciona Ctrl+]: el ssh que tienes delante se come el ~. y corta la sesión SSH
@@ -1688,7 +1695,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |# p. ej. n=${d}(z2-session new build | cut -f1); z2-session send "${d}n" 'make -j2' --enter
     """.trimMargin()
 
-    override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nombre] | send <pest> <texto>... [--enter] |  | group list|new|add|remove|delete|show|send"
+    override val sessionUsage: String get() = "uso: z2-session list | os | new [--os <OS>] [nombre] | send <pest> <texto>... [--enter] |  | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: no se indicó ninguna tecla"
 

@@ -1646,6 +1646,13 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |#   ⛔ 像 C-S-a 這樣帶 Shift 的會被拒絕 (終端機分辨不出 Shift，位元組和 C-a 完全一樣)
         |# z2-session key <目標> --raw '\x1b[A' … 表裡沒有的就用位元組序列 (\xHH \e \n \r \t \0)
         |# z2-session capture [目標] [--all]   … 取出那個分頁的畫面 (--all 連可回捲的部分)
+        |# z2-session log [status] [目標]       … 輸出那個分頁的記錄 (⚪) 的狀態、檔案和設定 (名稱=值 的行)
+        |# z2-session log on [目標] [--設定 值]... … 開始記錄 (和 ⚪ 一樣)。帶上設定就先改設定再開始
+        |# z2-session log off [目標]            … 停止記錄
+        |# z2-session log set --設定 值...       … 只改記錄的設定 (和雙擊 ⚪ 的畫面一樣。所有分頁共用)
+        |#   --dir <~ 下的資料夾>  --name <檔名: {date} {tab}>  --time <日期格式: yyyy MM dd HH mm ss>
+        |#   on|off: --auto (新分頁自動記錄) --scrollback (開始前的內容也寫) --append (同名就附加)
+        |#           --alt (全螢幕程式也記) --raw (保留顏色和控制字元) --mask (遮住金鑰) --timestamp (行首加時間)
         |# z2-session attach <目標>            … 一直連著那個分頁，像平常一樣打字
         |#   退出用 Ctrl+] (隨時)，或在行首打 ~. (和 ssh 一樣)
         |#   ⚠ 透過 SSH 只有 Ctrl+] 有效 (~. 會被前面那層 ssh 吃掉，連 SSH 一起斷)
@@ -1669,7 +1676,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
 
     override val sessionUsage: String get() = "usage: z2-session list | os | new [--os <OS>] [--bg] [名稱] | send <目標> <文字>... [--enter] | " +
                 "key <目標> <鍵>... | key <目標> --raw <位元組序列> | capture [目標] [--all] | " +
-                "attach <目標> | close <目標> | group list|new|add|remove|delete|show|send"
+                "attach <目標> | close <目標> | group list|new|add|remove|delete|show|send | log [on|off|status|set]"
 
     override val keyNothing: String get() = "z2-session key: 沒有給出要送的鍵"
 
