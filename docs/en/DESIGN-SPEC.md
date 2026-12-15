@@ -3187,7 +3187,9 @@ entered can only be decided once that chunk has been processed**.
   cursor movement, so only the lines that **can no longer change** are taken from the resulting screen:
   - **Lines leaving the screen are written.** `TerminalBuffer.LineListener.rowLeft` fires for rows pushed up by LF/IND/SU,
     rows sent to history when the screen shrinks, and **rows leaving the top of a scroll region** (even when the region starts
-    mid-screen: they never enter the history, but they will not be seen again). Delete Line (DL) does not fire it.
+    mid-screen: they never enter the history, but they will not be seen again). An **empty** row leaving a region that starts
+    mid-screen is not written (the region starts out filled with empty rows, which just leave as it begins to scroll; 1.2.60).
+    Empty rows leaving the top of the screen are paragraph breaks and are written. Delete Line (DL) does not fire it.
     Soft-wrapped rows (`TerminalRow.wrapped`) are joined into one line. Rows being redrawn stay on screen, so they are not written.
   - **Stopping (or closing the tab) also writes the rows still on screen** (`finish`).
   - **When the whole screen is cleared** (`ESC[2J` / `ESC[3J` / reset; `screenClearing`), the screen before clearing is kept as

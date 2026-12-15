@@ -61,7 +61,11 @@ internal class ScreenLineRecorder(
     override fun rowLeft(row: TerminalRow, fromTop: Boolean) {
         if (fromTop && skip > 0) { skip--; return }
         if (paused) return
-        partial.append(row.toText())
+        val text = row.toText()
+        // 画面の途中から始まるスクロール範囲 (下のログ欄など) は、はじめは空の行で埋まっている。
+        // 流れ始めにその空の行が外れていくだけなので書かない (画面の上から出ていく空行は、本文の段落の区切りなので書く)。
+        if (!fromTop && text.isEmpty() && partial.isEmpty()) return
+        partial.append(text)
         if (row.wrapped) return
         val line = partial.toString()
         partial.setLength(0)

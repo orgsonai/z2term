@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.60 (versionCode 1233)** When recording (⚪) a screen that scrolls only its lower part (decorations above, a log pane below), a run of empty lines no longer appears where the pane starts scrolling.
+
 **1.2.59 (versionCode 1232)** Text written on a line after erasing it could be treated as continuing onto the next line. When a line that had wrapped was erased and written again, copying, URL detection and the terminal recording (⚪) joined two lines into one. It showed up mostly on narrow screens where long lines wrap.
 
 **1.2.58 (versionCode 1231)** The terminal recording (⚪) no longer repeats the same lines for apps that redraw the bottom of the screen or the whole screen. The readable form no longer rebuilds lines from the raw output; it writes each line once it scrolls off the screen, plus what is on screen when you stop. Indicators and input boxes that are being redrawn are not kept, and a screen that is cleared and printed again appears only once. In exchange, a line reaches the file only when it leaves the screen (or when you stop). With "Record full-screen views too" on, editors and similar screens are now written once, when you leave them. The raw log is unchanged.

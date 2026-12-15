@@ -130,6 +130,9 @@ class ScreenLineRecorderTest {
         val marks = lines.flatMap { Regex("【確定 (\\d+|終了)】").findAll(it).map { m -> m.value }.toList() }
         assertEquals(lines.joinToString("\n"), (1..30).map { "【確定 %02d】".format(it) } + "【確定 終了】", marks)
         assertEquals(lines.joinToString("\n"), 1, lines.count { "【描き直し】" in it })
+        // 範囲ははじめ空の行で埋まっている。流れ始めにその空の行が外れても書かない。
+        val firstMsg = lines.indexOfFirst { "【確定 01】" in it }
+        assertEquals(lines.joinToString("\n"), 0, lines.take(firstMsg).count { it.isBlank() })
     }
 
     @Test fun `別画面は既定では残らず、設定があれば出るときの画面を1回`() {
