@@ -1,0 +1,8 @@
+1.2.60
+
+- Terminal recording (⚪): apps that redraw the screen no longer repeat lines. New z2-session log to drive it.
+- Key label size, for all keys or per key.
+- Icons of apps put away from freeform are framed (optional).
+- Auto-cleared clips now say so. z2-clip set "" clears the clipboard.
+- Fixed an erased and rewritten line being copied joined with the next.
+- z2k: Z2K_CRASHLOG / Z2K_TRACE to a new file stayed empty in containers. Fixed.
