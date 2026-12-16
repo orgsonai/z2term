@@ -171,7 +171,7 @@ internal object UiBridge {
      * 色の指定 (`--grid` / `--radius` / `--hex`) は `--shot` だけに効く。
      */
     private val CAPTURE_FLAGS = setOf("--shot", "--settle", "--peek", "--box", "--if-changed", "--expect-change", "--grid", "--radius", "--hex",
-        "--settle-check")
+        "--settle-check", "--watch")
 
     /**
      * `--settle-check strict|loose`。strict = 区画ごとにも動きを見る (1.0.42 の判定)、loose = 画面全体の平均だけ
@@ -187,7 +187,7 @@ internal object UiBridge {
 
     /** 操作の命令から外した撮影の指定。[settle] は `--shot` / `--settle`、[peek] は `--peek` のミリ秒。 */
     private class Capture(val settle: Long?, val peek: Long?, val box: android.graphics.Rect? = null, val ifChanged: Boolean = false,
-        val expectChange: Boolean = false, val colors: ColorSpec? = null, val strict: Boolean? = null)
+        val expectChange: Boolean = false, val colors: ColorSpec? = null, val strict: Boolean? = null, val watch: Boolean = false)
 
     /** `--box X,Y,W,H` (画面のピクセル)。撮る範囲を窓の一部に絞る。 */
     private fun box(arg: String?): android.graphics.Rect {
@@ -215,9 +215,11 @@ internal object UiBridge {
         var ifChanged = false
         var expectChange = false
         var strict: Boolean? = null
+        var watch = false
         var i = 0
         while (i < left.size) {
             when (left[i]) {
+                "--watch" -> watch = true
                 "--shot" -> settle = settle ?: UiBridgePolicy.SETTLE_DEFAULT_MS
                 "--settle" -> settle = left.getOrNull(++i)?.toLongOrNull()?.takeIf { it in 1..UiBridgePolicy.SETTLE_MAX_MS }
                     ?: throw Refusal("bad_args", "--settle takes 1..${UiBridgePolicy.SETTLE_MAX_MS} ms")
@@ -237,7 +239,7 @@ internal object UiBridge {
         if ((area != null || ifChanged) && settle == null && peek == null) throw Refusal("bad_args", "--box and --if-changed go with --shot or --peek")
         if ((expectChange || colors != null || strict != null) && settle == null)
             throw Refusal("bad_args", "--expect-change, --grid and --settle-check go with --shot")
-        return rest to Capture(settle, peek, area, ifChanged, expectChange, colors, strict)
+        return rest to Capture(settle, peek, area, ifChanged, expectChange, colors, strict, watch)
     }
 
     /** `--peek` の撮影。失敗しても操作は止めず、失敗の JSON を `peek` に入れる。 */
@@ -367,7 +369,7 @@ internal object UiBridge {
                 count(args, 2)
                 val target = UiBridgePolicy.target(args[0])
                 if (target is Target.Point) throw Refusal("bad_args", "scroll takes #N, text=, desc= or id=; use swipe for coordinates")
-                exclusive { operate(app, settings, verb, target, args[1], false) }
+                exclusive { operate(app, settings, verb, target, args[1], false, watch = capture.watch) }
             }
             "swipe" -> {
                 val words = UiBridgePolicy.spread(args)
@@ -405,7 +407,7 @@ internal object UiBridge {
                 checkPeek(peek, ms + hold)
                 exclusive { drag(app, settings, points, ms, peeker(app, settings, peek, capture.box), hold) }
             }
-            "tap", "enter" -> { count(args, 1); exclusive { operate(app, settings, verb, UiBridgePolicy.target(args[0]), null, false) } }
+            "tap", "enter" -> { count(args, 1); exclusive { operate(app, settings, verb, UiBridgePolicy.target(args[0]), null, false, watch = capture.watch) } }
             "long" -> {
                 // `--hold MS` は座標の長押しで指を置く長さ。要素の長押しは Android の長押し操作なので長さを持たない。
                 val at = args.indexOf("--hold")
@@ -418,15 +420,15 @@ internal object UiBridge {
                 if ((hold != null || peek != null) && target !is Target.Point) throw Refusal("bad_args", "--hold and --peek need coordinates (@X,Y)")
                 val duration = hold ?: UiBridgePolicy.HOLD_DEFAULT_MS
                 checkPeek(peek, duration)
-                exclusive { operate(app, settings, verb, target, null, false, duration, peeker(app, settings, peek, capture.box)) }
+                exclusive { operate(app, settings, verb, target, null, false, duration, peeker(app, settings, peek, capture.box), capture.watch) }
             }
             "type" -> {
                 val append = args.lastOrNull() == "--append"
                 val rest = if (append) args.dropLast(1) else args
                 count(rest, 2)
-                exclusive { operate(app, settings, verb, UiBridgePolicy.target(rest[0]), rest[1], append) }
+                exclusive { operate(app, settings, verb, UiBridgePolicy.target(rest[0]), rest[1], append, watch = capture.watch) }
             }
-            "key" -> { count(args, 1); exclusive { key(app, settings, args[0]) } }
+            "key" -> { count(args, 1); exclusive { key(app, settings, args[0], capture.watch) } }
             "open" -> { count(args, 1); exclusive { open(app, settings, args[0]) } }
             "wait" -> {
                 require(args.size in 1..2) { "z2-ui wait SELECTOR [MS]" }
@@ -616,7 +618,19 @@ internal object UiBridge {
     private fun seq(app: Context, settings: UiBridgeSettings, args: List<String>): JSONObject {
         val steps = mutableListOf(mutableListOf<String>())
         args.forEach { if (it == "--") steps += mutableListOf<String>() else steps.last() += it }
-        if (steps.any { it.isEmpty() }) throw Refusal("bad_args", "z2-ui seq VERB ARGS -- VERB ARGS ... (no empty steps)")
+        // 頭の `--repeat N` / `--until SELECTOR` (1.2.65) は全体の繰り返しの指定。最初の手の前に書く。
+        var repeat: Int? = null
+        var until: Target.Find? = null
+        val head = steps.first()
+        while (head.firstOrNull() in setOf("--repeat", "--until")) {
+            val flag = head.removeAt(0)
+            val value = head.removeFirstOrNull() ?: throw Refusal("bad_args", "$flag needs a value")
+            if (flag == "--repeat") repeat = value.toIntOrNull()?.takeIf { it in 1..MAX_SEQ_ROUNDS }
+                ?: throw Refusal("bad_args", "--repeat takes 1..$MAX_SEQ_ROUNDS")
+            else until = UiBridgePolicy.target(value) as? Target.Find
+                ?: throw Refusal("bad_args", "--until takes text=, desc= or id=")
+        }
+        if (steps.any { it.isEmpty() }) throw Refusal("bad_args", "z2-ui seq [--repeat N] [--until SELECTOR] VERB ARGS -- VERB ARGS ... (no empty steps)")
         if (steps.size > MAX_SEQ_STEPS) throw Refusal("bad_args", "seq takes at most $MAX_SEQ_STEPS steps")
         steps.forEachIndexed { n, step ->
             val verb = step[0]
@@ -624,21 +638,56 @@ internal object UiBridge {
             val picture = verb == "shot" || step.any { it == "--shot" || it == "--settle" }
             if (picture && n != steps.lastIndex) throw Refusal("bad_args", "Step ${n + 1}: shot and --shot only in the last step")
             if (verb == "done" && n != steps.lastIndex) throw Refusal("bad_args", "Step ${n + 1}: done only as the last step")
+            if (verb in CONDITIONS) {
+                if (step.size != 2 || UiBridgePolicy.target(step[1]) !is Target.Find)
+                    throw Refusal("bad_args", "Step ${n + 1}: $verb takes one text=, desc= or id=")
+                if (n == steps.lastIndex || steps[n + 1][0] in CONDITIONS)
+                    throw Refusal("bad_args", "Step ${n + 1}: $verb must be followed by the step it guards")
+            }
         }
         // `--peek` は別のファイル (peek.jpg) なので最後の撮影と上書きし合わない。ただし 2 回あると先の 1 枚が消える。
         if (steps.count { step -> "--peek" in step } > 1) throw Refusal("bad_args", "seq takes --peek at most once")
         val gen = enter(settings, false)
+        // 条件と繰り返しは z2-action の定義に写せない。save に混ざったら断らせる (黙って条件の無い手順にしない)。
+        if (repeat != null || until != null) UiBridgeRecorder.record("seq --repeat", emptyList())
         val started = SystemClock.elapsedRealtime()
-        val results = JSONArray()
-        steps.forEachIndexed { n, step ->
-            // 承認待ちなどで長引くと、呼んだ側 (z2api) が先に諦める。次の手を始める前に打ち切る。
-            if (SystemClock.elapsedRealtime() - started > SEQ_LIMIT_MS) return stepFailure(results, n,
-                failure("timeout", "seq took over ${SEQ_LIMIT_MS / 1000} s; the remaining steps were not run"))
-            val result = if (step[0] == "sleep") sleep(app, gen, step) else execute(app, step[0], step.drop(1))
-            results.put(result.put("verb", step[0]))
-            if (!result.optBoolean("ok")) return stepFailure(results, n, result)
+        val rounds = repeat ?: if (until != null) MAX_SEQ_ROUNDS else 1
+        var results = JSONArray()
+        for (round in 1..rounds) {
+            if (until != null && present(app, settings, until, gen))
+                return success().put("until_met", true).put("rounds", round - 1).put("steps", results)
+            results = JSONArray()
+            var skip = false
+            steps.forEachIndexed { n, step ->
+                // 承認待ちなどで長引くと、呼んだ側 (z2api) が先に諦める。次の手を始める前に打ち切る。
+                if (SystemClock.elapsedRealtime() - started > SEQ_LIMIT_MS) return stepFailure(results, n,
+                    failure("timeout", "seq took over ${SEQ_LIMIT_MS / 1000} s; the remaining steps were not run")).put("rounds", round)
+                if (skip) { skip = false; results.put(success().put("verb", step[0]).put("skipped", true)); return@forEachIndexed }
+                val result = when (step[0]) {
+                    "sleep" -> sleep(app, gen, step)
+                    "if", "unless" -> try {
+                        val target = UiBridgePolicy.target(step[1]) as Target.Find
+                        val seen = present(app, settings, target, gen)
+                        UiBridgeRecorder.record(step[0], step.drop(1))
+                        skip = seen != (step[0] == "if")
+                        success().put("present", seen)
+                    } catch (e: Refusal) { failure(e.code, e.message.orEmpty()) }
+                    else -> execute(app, step[0], step.drop(1))
+                }
+                results.put(result.put("verb", step[0]))
+                if (!result.optBoolean("ok")) return stepFailure(results, n, result).put("rounds", round)
+            }
         }
-        return success().put("steps", results)
+        if (until != null) {
+            if (present(app, settings, until, gen)) return success().put("until_met", true).put("rounds", rounds).put("steps", results)
+            return failure("not_met", "${until.selector} did not appear after $rounds rounds").put("rounds", rounds).put("steps", results)
+        }
+        return success().apply { if (repeat != null) put("rounds", rounds) }.put("steps", results)
+    }
+
+    /** 今の画面に [target] があるか (待たない)。読める段階のアプリだけを見る。 */
+    private fun present(app: Context, settings: UiBridgeSettings, target: Target.Find, gen: Int): Boolean = runBlocking {
+        AndroidUiLook.waitFor(target, 0L, readable = { level(app, settings, it).rank >= Level.LOOK.rank }, alive = { alive(app, gen) })
     }
 
     private fun stepFailure(results: JSONArray, n: Int, result: JSONObject) = failure(result.optString("error", "error"),
@@ -660,10 +709,14 @@ internal object UiBridge {
 
     private const val MAX_COLOR_POINTS = 400
     private const val MAX_SEQ_STEPS = 32
+    /** `seq --repeat` の上限。`--until` だけのときもこの回数で止める (全体は [SEQ_LIMIT_MS] まで)。 */
+    private const val MAX_SEQ_ROUNDS = 100
+    /** 次の 1 手を、画面に要素があるとき (if) / ないとき (unless) だけ行う seq の条件 (1.2.65)。 */
+    private val CONDITIONS = setOf("if", "unless")
     private const val SEQ_LIMIT_MS = 60_000L
     /** seq に入れられる命令 (と seq だけの sleep)。許可の変更・覚え書き・停止などは入れない。 */
     private val SEQ_VERBS = setOf("front", "look", "shot", "colors", "tap", "long", "type", "enter", "key", "open", "scroll",
-        "swipe", "drag", "wait", "wait-change", "noti", "sleep", "done")
+        "swipe", "drag", "wait", "wait-change", "noti", "sleep", "done", "if", "unless")
 
     private class LookFlags(val all: Boolean, val tree: Boolean, val within: Int?)
 
@@ -948,7 +1001,7 @@ internal object UiBridge {
     }
 
     private fun operate(app: Context, settings: UiBridgeSettings, op: String, target: Target, text: String?, append: Boolean,
-        holdMs: Long = UiBridgePolicy.HOLD_DEFAULT_MS, peek: AndroidUiLook.Peek? = null): JSONObject {
+        holdMs: Long = UiBridgePolicy.HOLD_DEFAULT_MS, peek: AndroidUiLook.Peek? = null, watch: Boolean = false): JSONObject {
         if (op == "type" && (text == null || text.length > 4096)) throw Refusal("bad_args", "Text must be at most 4096 characters")
         val gen = enter(settings, true)
         device(app)
@@ -956,8 +1009,10 @@ internal object UiBridge {
         gateOperate(app, settings, window.pkg, describe(app, op, window.pkg, target, text), gen)
         alive(app, gen)
         device(app)
-        // 座標で押すときは変化を見張らない (swipe と同じ理由)。
-        val watch = target !is Target.Point
+        // 画面の変化を見張るのは `--watch` のときだけ (1.2.65)。1.2.64 までは要素の操作で毎回見張り、変わらないと
+        // 1 秒まるまる待っていた (AI の 1 手が遅くなる)。結果は --shot / wait / wait-change / 次の look で見る。
+        // 座標で押すときは頼まれても見張らない (swipe と同じ理由)。
+        @Suppress("NAME_SHADOWING") val watch = watch && target !is Target.Point
         val changed = runBlocking {
             val before = if (watch) AndroidUiLook.fingerprint() else null
             AndroidUiLook.act(op, target, text, append, { pkg ->
@@ -979,7 +1034,7 @@ internal object UiBridge {
         return false
     }
 
-    private fun key(app: Context, settings: UiBridgeSettings, name: String): JSONObject {
+    private fun key(app: Context, settings: UiBridgeSettings, name: String, watch: Boolean = false): JSONObject {
         if (name !in setOf("back", "home", "recents")) throw Refusal("bad_args", "z2-ui key back|home|recents")
         val gen = enter(settings, true)
         device(app)
@@ -989,11 +1044,11 @@ internal object UiBridge {
             gateOperate(app, settings, pkg, app.getString(R.string.ui_bridge_op_back, label(app, pkg)), gen)
             alive(app, gen)
         }
-        val before = runBlocking { AndroidUiLook.fingerprint() }
+        val before = if (watch) runBlocking { AndroidUiLook.fingerprint() } else null
         // 機種によっては「最近」の画面がシステム UI の窓で、通知欄と見分けられない。AI が開いたものでは止めない。
         if (name == "recents") shadeQuietUntil = SystemClock.uptimeMillis() + 2000
         runBlocking { withContext(Dispatchers.Main) { AndroidActions.command(app, listOf(name)) } }
-        return success().put("changed", runBlocking { changedAfter(before) })
+        return success().apply { if (watch) put("changed", runBlocking { changedAfter(before) }) }
     }
 
     private fun open(app: Context, settings: UiBridgeSettings, value: String): JSONObject {

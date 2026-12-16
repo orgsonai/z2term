@@ -721,6 +721,12 @@ internal object AndroidUiLook {
         }
 
     /** 要素が出るまで待つ。前面が読めない・読んではいけない間は「まだ無い」として待ち続ける。 */
+    /**
+     * wait / wait-change / seq の if・--until で画面を見直す間隔。1.2.64 までは 250 ms。1 回の読み取りは
+     * ふつう数十 ms なので、出てから気づくまでの遅れを縮める (1.2.65、AI 操作をリアルタイムに近づける)。
+     */
+    private const val POLL_MS = 100L
+
     suspend fun waitFor(selector: Target.Find, ms: Long, readable: (String) -> Boolean, alive: () -> Unit): Boolean {
         val deadline = SystemClock.uptimeMillis() + ms
         while (true) {
@@ -733,7 +739,7 @@ internal object AndroidUiLook {
                 if (found) return true
             }
             if (SystemClock.uptimeMillis() >= deadline) return false
-            delay(250)
+            delay(POLL_MS)
         }
     }
 
@@ -746,7 +752,7 @@ internal object AndroidUiLook {
             val now = fingerprint()
             if (now != null && now != base) return true
             if (SystemClock.uptimeMillis() >= deadline) return false
-            delay(250)
+            delay(POLL_MS)
         }
     }
 }

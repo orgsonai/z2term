@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.65 (versionCode 1238)** AI app control is faster. An AI can now hand `seq` conditions such as "tap this if it is shown" (`if` / `unless`) and "repeat until this appears" (`--repeat` / `--until`), and the phone reacts in about 0.1 s instead of waiting seconds for the AI to think between steps. Watching for one second whether the screen changed after an element operation now happens only on request (`--watch`), so operations that change nothing no longer wait that second. `wait` and `wait-change` now check every 0.1 s instead of 0.25 s.
+
 **1.2.64 (versionCode 1237)** ⚙ Settings has a new "Battery and network" group that gathers settings affecting the whole app. Low-power mode and the data limit moved here from Command list › Servers, and background process protection from "Permissions, lock and notifications". The 🔒 background keep-alive and 🔅 screen-on lock switches are always here too, whether or not their toolbar buttons are hidden. The display language (Language) moved from the end of "Keyboard, input" to the top of the "Display" group, and the "/ Language" marker now sits in "Display / Language". All values are kept.
 
 **1.2.63 (versionCode 1236)** Words in a user dictionary can now be changed or deleted one at a time. In ⚙ Settings, press "Words" on a user dictionary to list its words; tap a word to fix its reading or spelling and save, or to delete just that word. Other words and other dictionaries stay as they are. Until now the only way to fix a registered word was to delete the whole dictionary. Words in imported dictionary files can be edited too.

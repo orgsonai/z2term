@@ -70,8 +70,9 @@ Each app has a level. Apps not listed use `default` (normally `look`).
 1. `z2-ui open <package>` to bring the app to the front (or work on whatever is already in front; `z2-ui front` tells you).
 2. `z2-ui look` to read the screen.
 3. Choose ONE operation and run it, addressing the element by number: `z2-ui tap '#3'`.
-4. Read the result. `changed` true means the screen changed within one second; it does not mean the next screen
-   finished loading. Use `z2-ui wait <selector>` or `z2-ui wait-change` when you expect something specific.
+4. Read the result. Operations return at once and do not tell whether the screen changed. Add `--shot` to see the
+   screen after it, or use `z2-ui wait <selector>` / `z2-ui wait-change` when you expect something specific.
+   (`--watch` adds `changed`: whether the screen changed within one second. It costs up to one second per call.)
 5. `z2-ui look` again before the next operation. Element numbers are only valid for the latest look.
 
 Quote `#N` in shells (`'#3'`), because `#` starts a comment in sh.
@@ -147,10 +148,11 @@ that closes on release). MS must be shorter than the gesture; leave at least 300
 wait up to a third of a second for Android's limit. `held` false means the image may show the screen after release:
 use a smaller MS or a longer gesture. `--peek` and `--shot` can be combined (MCP: `peek_ms`).
 
-Operation results: `{"ok":true,"changed":true|false}` for element operations. Coordinate operations (`tap @X,Y`,
-`long @X,Y`, `swipe`, `drag`) return `{"ok":true}` without `changed` and return as soon as the gesture ends:
-screens operated by coordinates are usually a single drawn surface where changes cannot be detected, so waiting
-would only add a second. Check the result with `shot`.
+Operation results: `{"ok":true}`, returned as soon as the operation was sent. Add `--watch` (MCP: `"watch": true`) to an
+element operation or `key` to also get `changed`: whether the screen changed within one second (it waits up to that
+second when nothing changes). Coordinate operations (`tap @X,Y`, `long @X,Y`, `swipe`, `drag`) never watch: screens
+operated by coordinates are usually a single drawn surface where changes cannot be detected. Check the result with
+`--shot`, `shot`, `wait` or `look`.
 
 ## 8. Screens without elements: shot
 
@@ -229,11 +231,20 @@ Two commands cut both:
   `z2-ui tap --cells 100,1516 177,177 6x5 c2r4`. Cell n of grid row m is c(n)r(m), so you never compute pixels
   (and never get them wrong). A cell outside the grid is `bad_args`. The log and `save` record the pixels.
 
-`z2-ui seq STEP -- STEP -- ...`
-- Runs several z2-ui steps in one call, in order, without coming back to you between them. Each STEP is a normal
-  command without `z2-ui`: `z2-ui seq tap '#3' -- wait 'text=Done' -- tap 'text=OK' --shot`.
+`z2-ui seq [--repeat N] [--until SELECTOR] STEP -- STEP -- ...`
+- Runs several z2-ui steps in one call, in order, on the phone, without coming back to you between them. Each STEP is
+  a normal command without `z2-ui`: `z2-ui seq tap '#3' -- wait 'text=Done' -- tap 'text=OK' --shot`.
 - `sleep MS` (1 to 10000) waits inside a seq. Allowed steps: front, look, shot, colors, tap, long, type, enter, key,
-  open, scroll, swipe, drag, wait, wait-change, noti, sleep, and done as the last step. At most 32 steps.
+  open, scroll, swipe, drag, wait, wait-change, noti, sleep, if, unless, and done as the last step. At most 32 steps.
+- `if SELECTOR` runs the NEXT step only when an element matching text=/desc=/id= is on screen now; `unless SELECTOR`
+  only when it is not. The skipped step appears in the reply with `"skipped":true`. Use it for dialogs that may or
+  may not appear: `z2-ui seq if 'text=Allow' -- tap 'text=Allow' -- tap 'text=Send'`.
+- `--repeat N` (1 to 100) runs all steps N rounds. `--until SELECTOR` checks before each round and stops as soon as
+  that element is on screen (`until_met` true); without `--repeat` it tries up to 100 rounds, and if the element never
+  appears the reply is `not_met`. The reply has `rounds` and the steps of the last round. This is how you react in
+  about 0.1 s instead of one of your round trips (several seconds): `z2-ui seq --until 'text=Done' if 'text=Next' --
+  tap 'text=Next' -- wait-change 3000`. A seq still stops after 60 s in total (`timeout`).
+- A range recorded with `mark` that includes `if`, `unless`, `--repeat` or `--until` cannot be saved (`unsupported_step`).
 - Stops at the first failing step. The reply is `{"ok":true,"steps":[...]}` with each step's own result and `verb`;
   on failure `ok` is false, `error` is the step's error code, and `failed_step` tells which step (1-based).
 - `shot` and `--shot` only in the LAST step (each capture overwrites the previous file). `--peek` saves a separate
@@ -247,9 +258,13 @@ Two commands cut both:
 
 ## 10. Speed, games and time limits
 
-Your own thinking time between calls is the slowest part, and z2-ui cannot shorten it. Each call itself takes about
-0.2 s. So the number of calls you make, and how much you must read, decide the speed:
+Your own thinking time between calls is the slowest part (typically 3 to 10 s per call), and z2-ui cannot shorten it.
+Each call itself takes about 0.1 s. So the number of calls you make, and how much you must read, decide the speed:
 - Send known steps together with `seq`, and read colours with `colors` instead of images (section 9).
+- When the next step depends only on what appears (a dialog, a "Next" button, a loading mark), let the phone decide:
+  `seq` with `if` / `unless` / `--until` reacts in about 0.1 s. Come back to think only when something unexpected
+  happens (a failure or `not_met`).
+- Read text with `look` rather than images whenever the screen has elements: an image takes you much longer to read.
 - Use ONE call per step: the operation with `--shot` (MCP: `"shot": true`). Do not follow each tap with a separate shot.
 - When you need to wait for an animation or a dialog, use one `shot --stable` instead of repeated shots.
 - When the next taps are already known (for example several OK buttons at the same place in a tutorial), you may send
@@ -358,14 +373,14 @@ notification. You learn about it as the reply to your next call:
 
 - Start: `z2-ui mcp` (stdio). From a PC, register `ssh <phone> /usr/local/bin/z2-ui mcp` as a stdio MCP server.
 - Tools: docs (query, or section and part: searches the z2term user docs), front, look (all, tree, in), shot (scale, format, stable, box, if_changed; also returns the image), colors (points or grid
-  {origin, step, cols, rows}, radius, hex, stable, until as one string such as "brighter 120", within_ms), seq (steps as [["tap", "@540,700"], ["sleep", "500"], ...]; the image of
+  {origin, step, cols, rows}, radius, hex, stable, until as one string such as "brighter 120", within_ms), seq (steps as [["tap", "@540,700"], ["sleep", "500"], ...], repeat, until; the image of
   a last shot step and of a --peek in any step are returned), tap, long, enter (target), type (target, text,
   append), key (name), open (target), wait (selector, ms), wait_change (ms), scroll (target, direction),
   swipe (x1, y1, x2, y2, ms), drag (points as [[x, y], ...], step, hold_ms),
   and `cells` {origin, step, cols, rows} on tap, long, drag and colors, with "cCrR" as the target or as points, notes (package), write_notes (package, text), mark, save (name), notifications,
   press_notification (key, label, reply), done (stay), status, guide.
 - Each tool result is the same JSON as the CLI, as text. `isError` is true when `ok` is false.
-- Operation tools (tap, long, type, enter, key, open, scroll, swipe, drag) accept `shot` (boolean), `settle_ms`, `box`
+- Operation tools (tap, long, type, enter, key, open, scroll, swipe, drag) accept `watch` (boolean), `shot` (boolean), `settle_ms`, `box`
   ([x, y, w, h]), `if_changed`, `expect_change` and `grid` (with `radius`, `hex`); shot accepts the same except `shot`:
   with `shot` true the result also contains the screen after the operation, as an image.
 - long, swipe and drag accept `peek_ms`: the screen while the finger is down, as an image placed before the `shot`
@@ -412,6 +427,7 @@ notification. You learn about it as the reply to your next call:
 | unsupported_step / exists / nothing_recorded / too_long | save could not be done | see section 13 |
 | no_notification_access | notification access missing | ask the user |
 | timeout | a seq ran over 60 s; later steps were not run | look, then continue with fewer steps |
+| not_met (seq) | seq --until: the element never appeared | look or shot, then decide |
 | not_met | colors --until did not see the condition in time | read the colours in the reply; shot if unsure |
 | bad_args | wrong command or arguments | read this guide and fix the call |
 | no_response | z2term did not answer | check that z2term is running; ask the user |

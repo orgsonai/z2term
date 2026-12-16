@@ -303,6 +303,8 @@ internal object UiBridgeMcp {
                 }
                 // 1 手は CLI と同じ語の並び (["tap", "@540,700"])。CLI の区切り `--` でつなぐ。
                 "seq" -> "seq" to buildList {
+                    optional("repeat")?.let { add("--repeat"); add(it) }
+                    optional("until")?.let { add("--until"); add(it) }
                     val steps = a.optJSONArray("steps") ?: throw Refusal("bad_args", "seq needs steps")
                     for (i in 0 until steps.length()) {
                         val words = steps.optJSONArray(i) ?: throw Refusal("bad_args", "Each step is an array of words")
@@ -330,6 +332,7 @@ internal object UiBridgeMcp {
             // 操作のあとの画面も同じ返事に入れる (shot: true)。押すたびに shot を呼ぶ往復が要らなくなる。
             val after = buildList {
                 if (a.optBoolean("shot")) add("--shot")
+                if (a.optBoolean("watch")) add("--watch")
                 optional("settle_ms")?.let { add("--settle"); add(it) }
                 optional("peek_ms")?.let { add("--peek"); add(it) }
                 if (name != "shot" && name != "colors") { addAll(narrow); addAll(grid) }
@@ -393,6 +396,7 @@ internal object UiBridgeMcp {
             "settle_check" to settleCheck)
         // 操作の道具に共通の「操作のあとの画面も返す」引数。
         val afterShot = mapOf("shot" to prop("boolean", "Also return the screen after the operation, once it stops moving (JPEG, scale 0.5)"),
+            "watch" to prop("boolean", "Watch up to 1 s whether the screen changed and return changed. Off by default so the call returns at once"),
             "settle_ms" to prop("integer", "With shot: wait at most this long for the screen to stop moving, 1..10000, default 3000")) + narrow
         val operations = setOf("tap", "long", "type", "enter", "key", "open", "scroll", "swipe", "drag")
         // 指を置いたまま撮る。長押し・なぞる途中にだけ出る表示 (残り時間など) を見るためのもの。
@@ -459,11 +463,17 @@ internal object UiBridgeMcp {
                         "(all points). Checked about 3 times a second. Error not_met (with the last colours) on timeout"),
                     "within_ms" to prop("integer", "With until: give up after this long, 1..30000, default 10000"),
                     "settle_check" to settleCheck) + cells),
-            tool("seq", "Run several steps in one call, without thinking between them. Each step is the CLI words, " +
-                "e.g. [\"tap\", \"@540,700\"], [\"sleep\", \"500\"], [\"wait\", \"text=OK\"]. Stops at the first failure " +
-                "(failed_step). shot and --shot only in the last step; --peek in any one step.",
+            tool("seq", "Run several steps in one call, on the phone, without thinking between them. Each step is the CLI words, " +
+                "e.g. [\"tap\", \"@540,700\"], [\"sleep\", \"500\"], [\"wait\", \"text=OK\"]. [\"if\", \"text=OK\"] runs the next step " +
+                "only when that element is on screen now, [\"unless\", …] only when it is not. Stops at the first failure " +
+                "(failed_step). shot and --shot only in the last step; --peek in any one step. With repeat / until the steps run as " +
+                "rounds; the phone reacts in about 0.1 s instead of waiting for you.",
                 mapOf("steps" to JSONObject().put("type", "array").put("description", "1..32 steps")
-                    .put("items", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))), listOf("steps")),
+                    .put("items", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))),
+                    "repeat" to prop("integer", "Run the steps this many rounds, 1..100"),
+                    "until" to prop("string", "text=, desc= or id=: stop as soon as this element is on screen (checked before each round; " +
+                        "error not_met if it never appears). Without repeat, up to 100 rounds. The whole seq stops after 60 s")),
+                listOf("steps")),
             tool("tap", "Tap an element.", mapOf("target" to target) + cells, listOf("target")),
             tool("long", "Long-press an element.", mapOf("target" to target,
                 "hold_ms" to prop("integer", "Only for \"@X,Y\" or a cell: how long the finger stays down, 100..10000, default 600")) + peek + cells,
