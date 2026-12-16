@@ -120,7 +120,7 @@ The downloaded APK is **deleted once the update goes through** (and on the next 
 
 > **You can remove buttons you don't use**: ⚙ Settings → "Display" → **Toolbar** lets you tap to choose which buttons appear. The lit ones are shown. The order of a removed button is remembered, so bringing it back puts it where it was.
 > ⚙ Settings is **always at the far right** — it never moves and cannot be removed.
-> If you remove 🔅 screen-on lock or 🔒 background keep-alive, there would be nowhere left to toggle them, so **a switch appears in that same "Toolbar" section**.
+> 🔅 screen-on lock and 🔒 background keep-alive can still be switched in **⚙ Settings › Battery and network** after you remove their buttons (from 1.2.64; before that a switch appeared in the "Toolbar" section only when the button was removed).
 
 ---
 
@@ -332,7 +332,7 @@ Settings > Maintenance > **"Show a guide"** puts the steps for using a bundled s
 
 ### Stopping when you have used too much data (0.8.388)
 
-Command list > Servers > **"Data limit"** stops **z2term's traffic** once **the whole phone's** usage for this period reaches the amount you set. You choose the limit, the day counting restarts, and whether Wi-Fi is counted.
+⚙ Settings › Battery and network › **"Data limit"** (from 1.2.64; before that it was in Command list > Servers) stops **z2term's traffic** once **the whole phone's** usage for this period reaches the amount you set. You choose the limit, the day counting restarts, and whether Wi-Fi is counted.
 
 ⚠ **One permission is needed, once.** Reading the whole phone's usage requires "usage access". Tap **"Open usage access settings"** in that section and switch z2term on in the list. **Nothing is stopped until you do** (the screen says so in red).
 
@@ -993,7 +993,7 @@ A resident tunnel **sends a small greeting (a keepalive) every 10 seconds**, so 
 quiet. Measured: the share of time it was unreachable went from **37% to 1%**. It does not matter
 where the tunnel points (whatever host you already use is fine).
 
-- ⚠ With low-power mode on (Command list → Servers) the greeting stretches to
+- ⚠ With low-power mode on (⚙ Settings › Battery and network) the greeting stretches to
   **60 seconds**. That setting asks for battery over reachability, so expect the effect to fade.
 - ⚠ If a `-R` forward is refused because the port is still in use, the forward is shown with a `✗`.
   **This is common right after a reconnect** — the other end has not released the old port yet. It
@@ -1077,7 +1077,7 @@ Pressing ⚙ opens the **settings page (full screen)**. Go back with the **←**
 
 <img src="../images/shot-settings.png" width="280" alt="The settings page, with groups such as Display, Keyboard and input, and Linux environment">
 
-Settings are split into **10 groups** (Display / "Keyboard, input / Language" / Linux environment / GUI / Permissions, lock and notifications / Edge panels and QR / Maintenance / Developer / How to use (Tips) / About this app), and **tapping a heading opens or closes it**. The open/closed state is **remembered even after you close the app**, so you can keep the groups you use often expanded.
+Settings are split into **11 groups** ("Display / Language" / Keyboard, input / Battery and network / Linux environment / GUI / Permissions, lock and notifications / Edge panels and QR / Maintenance / Developer / How to use (Tips) / About this app), and **tapping a heading opens or closes it**. The open/closed state is **remembered even after you close the app**, so you can keep the groups you use often expanded.
 
 > **How to use (Tips)** (0.8.399): double taps, long presses, flicks — the gestures that **show nothing on screen** are collected here. That toolbar buttons have a second function, how to close and reorder tabs, that long-pressing the tab **+** opens one tab in another OS (0.9.29), the ESC and ⌫ flicks, scrolling inside a GUI app, that `z2gui clean` reinstalls the GUI when the desktop stops coming up (0.8.519), that typing `z2term` lists the built-in commands, and that an AI can write your macros. These are things you would never run into by accident, so open it once.
 
@@ -1099,7 +1099,7 @@ Notification, SMS, event and unlock-failure detection and log formats remain in 
 | Font | Display typeface (the 5 bundled fonts plus any you import, with preview). "Import a font file" adds your own .ttf / .otf / .ttc (1.0.143; pick a monospaced one; included in backups from 1.0.144) |
 | Font size | 4–32 (also changeable by pinching) |
 | Scrollback lines | How many lines you can scroll back through |
-| Toolbar | **Choose which buttons appear above the terminal.** The real buttons are laid out; tap to remove or bring one back. A removed button's position is remembered. ⚙ is always rightmost and cannot be removed. If you remove 🔅 screen-on lock or 🔒 keep-alive, a switch for it appears in this section |
+| Toolbar | **Choose which buttons appear above the terminal.** The real buttons are laid out; tap to remove or bring one back. A removed button's position is remembered. ⚙ is always rightmost and cannot be removed. The 🔅 screen-on lock and 🔒 keep-alive switches are in "Battery and network" even after you remove the buttons (1.2.64) |
 | Toolbar position (landscape) | **Left / Right** — which edge the vertical toolbar column stands on in landscape (0.8.433; left by default; since 1.0.81 the tabs run along the top) |
 | Distro | Alpine / Ubuntu / Arch / Kali |
 | Execution engine | **z2k** (default, 1.2.0) / **z2root** (the earlier engine). z2k handles system calls inside the process, so file operations and starting programs are faster, and Podman / Docker run. If something does not work, pick z2root. Up to 1.1.134 z2root was the default; if you had picked z2root yourself, it stays on z2root after 1.2.0. The choice applies **to tabs opened afterwards**. "This tab's engine" below shows what the current tab really runs (on a device where z2k cannot start, it falls back to z2root automatically) |
@@ -1121,12 +1121,12 @@ Notification, SMS, event and unlock-failure detection and log formats remain in 
 | Keyboard height (landscape / portrait) | Slider 200–500 dp (remembered separately per orientation) |
 | GUI audio | Play sound (video, etc.) in the GUI (desktop) — only when ON |
 | GUI | Configure audio and display magnification. No terminal is installed or launched automatically; open installed GUI applications from ☰ |
-| Language | **This label stays in English in every locale. The collapsed group heading also includes "Language", so the setting remains recognizable after changing languages.** **System** (default) / Japanese / English / Simplified Chinese / Traditional Chinese / Spanish / Korean / Brazilian Portuguese / German / French / Indonesian / Italian / Russian / Turkish / Vietnamese (switches instantly; Simplified since 0.8.424, Traditional since 0.8.426, Spanish since 0.8.517, Korean since 0.8.520, Brazilian Portuguese since 1.0.86 — a phone set to Portuguese from Portugal gets it too). ⚠ The default follows **the phone's own language setting** (0.8.363 — before that the app started in Japanese whatever the phone was set to). Picking one pins that language regardless of the phone. **The terminal follows too** — the help and messages of the `z2-*` commands use the same setting. ⚠ **Anything not translated yet appears in English** (0.8.422; before that it stayed in Japanese). The Japanese flick keyboard is offered only in Japanese (other languages get the ASCII and numeric faces). ⚠ **No Chinese/Japanese conversion engine and no Hangul composer are bundled for other languages** — switch to your OS input method for that |
+| Language | **It is at the top of the "Display / Language" group (from 1.2.64; before that at the end of "Keyboard, input / Language"). This label stays in English in every locale. The collapsed group heading also includes "Language", so the setting remains recognizable after changing languages.** **System** (default) / Japanese / English / Simplified Chinese / Traditional Chinese / Spanish / Korean / Brazilian Portuguese / German / French / Indonesian / Italian / Russian / Turkish / Vietnamese (switches instantly; Simplified since 0.8.424, Traditional since 0.8.426, Spanish since 0.8.517, Korean since 0.8.520, Brazilian Portuguese since 1.0.86 — a phone set to Portuguese from Portugal gets it too). ⚠ The default follows **the phone's own language setting** (0.8.363 — before that the app started in Japanese whatever the phone was set to). Picking one pins that language regardless of the phone. **The terminal follows too** — the help and messages of the `z2-*` commands use the same setting. ⚠ **Anything not translated yet appears in English** (0.8.422; before that it stayed in Japanese). The Japanese flick keyboard is offered only in Japanese (other languages get the ASCII and numeric faces). ⚠ **No Chinese/Japanese conversion engine and no Hangul composer are bundled for other languages** — switch to your OS input method for that |
 | Confirm before downloading | Show a confirmation dialog before fetching a distro / GUI |
 | SSH access from a PC | Steps for connecting from a PC, with the IP shown |
 | Shared storage access | Configure it under Permissions and notifications → Permissions → Shared storage. Android 11+ checks all-files access; Android 10 checks the runtime storage permissions. |
 | External storage (SD card) | When on, an inserted SD card is made visible from inside the OS (`/sdcard_ext`) |
-| Background process protection | Battery exemption and phantom-process guidance are in Permissions and notifications → Permissions. Low-power mode is in Command list → Servers. |
+| Battery and network (1.2.64) | Battery and network settings that apply to the whole app: **low-power mode**, **background keep-alive 🔒**, **screen-on lock 🔅**, **data limit** and **background process protection** (phantom-process guidance with a command to copy). Low-power mode and the data limit moved here from Command list → Servers, process protection from "Permissions, lock and notifications" (values are kept). Battery-optimization exemption stays in "Permissions, lock and notifications → Permissions". |
 | Reset terminal | Returns the app to **the state it had when first opened**. Only one terminal tab is left (other terminal tabs and GUI tabs are closed), and that terminal goes back to its initial state: running programs are terminated, screen and scrollback cleared. Tapping it opens a confirmation. **Saved servers, settings, snippets and the OS itself (installed packages and files you made) are not removed** |
 | Clear cache | Sweeps the package/build caches that pile up inside the OS (pacman, apt, apk, `~/.cache`, …) plus the app's temp files. Tapping it opens a confirmation that **itemizes what and how much** will be deleted. Installed packages, settings and files you made are not removed |
 | Delete OS data | The selected OS can also be deleted after confirmation in Delete OS data. Its terminal, GUI and background processes stop before removing its rootfs, OS-specific home directories and downloaded images. Shared home and other OS data are kept. Affected tabs move to a remaining OS, or to the Android shell after the last OS is removed. Deletion is refused while startup or installation is in progress; active root chroot processes or mounts must be stopped and unmounted first. Failures appear in Settings and the diagnostic log. |
@@ -1154,7 +1154,7 @@ Open Command list → Servers to register, edit, start and stop resident servers
 
 Note: ports below 1024 (e.g. 80) cannot be opened without root — use a high port (e.g. 8080).
 Note: excluding the app from battery optimization makes it less likely to be killed in the background (link inside ⚙ Settings).
-Low-power mode is in Command list → Servers. It affects resident servers and terminal keep-alive; reaction and reachability while the screen is off may be slower.
+Low-power mode is in ⚙ Settings › Battery and network (from 1.2.64; Command list → Servers in 0.8.581–1.2.63). It affects resident servers and terminal keep-alive; reaction and reachability while the screen is off may be slower.
 
 Note: **0.8.268 fixes battery drain caused by residency alone.** Until then the servers were checked once a second, and each check spawned several small processes inside the device — including for servers that were not even running. That added up and kept the phone permanently warm, so the **check interval is now 5 seconds** and the residency notification is only rewritten **when the running count changes**. In exchange, turning a server on/off — and adding, editing or deleting one — takes up to **5 seconds** to apply.
 

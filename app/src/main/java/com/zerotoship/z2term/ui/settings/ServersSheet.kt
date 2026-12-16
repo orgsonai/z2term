@@ -305,17 +305,7 @@ fun ServersBody(session: TerminalSession) {
 
         Spacer(modifier = Modifier.height(2.dp))
         HintBox(stringResource(R.string.servers_hint))
-        Spacer(modifier = Modifier.height(12.dp))
-        ToggleField(
-            title = stringResource(R.string.settings_low_power),
-            description = stringResource(R.string.settings_low_power_desc),
-            checked = settings.serversLowPower,
-            onChange = {
-                session.setServersLowPower(it)
-                if (settings.keepAliveService) com.zerotoship.z2term.service.TerminalService.start(context)
-            }
-        )
-        NetLimitSection(settings = settings, session = session)
+        // 省電力モードと通信量の上限は ⚙設定 › 電池と通信 へ移した (1.2.64。アプリ全体に効くため)。
         // 中継してファイル共有 (0.8.600)。自前のサーバーを用意した人だけが使う機能なので末尾に置く。
         // ⚠ 文字だけのボタンにしない (0.8.601・利用者の指摘)。押せる項目に見えなかったので、
         // 設定のライセンス行と同じ「枠 + ›」の行にする。文字は薄い色のまま、上の設定より目立たせない。

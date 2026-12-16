@@ -9,11 +9,16 @@
     <string name="settings_section_language" translatable="false">Language</string>
     <string name="settings_language_system">System</string>
     <string name="settings_section_language_desc">Switches the in-app display language. The default (System) follows the phone language setting; picking one pins it regardless of the phone. This covers the terminal too — the help and messages of the z2-* commands follow the same setting. Anything not translated yet falls back to English. The Japanese flick keyboard is shown only in 日本語.</string>
-    <string name="settings_group_display">Display</string>
-    <string name="settings_group_display_desc">Colors, text, toolbar and terminal history</string>
+    <string name="settings_group_display">Display / Language</string>
+    <string name="settings_group_display_desc">App language, colors, text, toolbar and terminal history</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->
-    <string name="settings_group_keyboard">Keyboard, input / Language</string>
-    <string name="settings_group_keyboard_desc">Keyboard size, input methods, dictionaries and app language</string>
+    <string name="settings_group_keyboard">Keyboard, input</string>
+    <string name="settings_group_keyboard_desc">Keyboard size, input methods and dictionaries</string>
+    <string name="settings_group_power">Battery and network</string>
+    <string name="settings_group_power_desc">Power saving, staying in the background, screen-off lock and data limit</string>
+    <string name="settings_screen_on_desc">Keeps the screen on while z2term is in front (same as 🔅 on the toolbar).</string>
+    <string name="settings_keep_alive_desc">Keeps tabs running after you leave the app (same as 🔒 on the toolbar).</string>
+    <string name="settings_section_terminal_tabs">Terminal and tabs</string>
     <string name="settings_group_linux">Linux environment</string>
     <string name="settings_group_linux_desc">OS, shell and storage</string>
     <string name="settings_group_gui">GUI</string>

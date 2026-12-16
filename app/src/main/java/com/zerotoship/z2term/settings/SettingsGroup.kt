@@ -22,7 +22,7 @@ enum class SettingsGroup(
     @param:StringRes val descriptionRes: Int,
     val defaultOpen: Boolean
 ) {
-    /** テーマ / フォントファミリー / フォントサイズ / スクロールバック行数 */
+    /** 表示言語 (1.2.64 からここ) / テーマ / フォントファミリー / フォントサイズ / スクロールバック行数 */
     DISPLAY(
         "display",
         R.string.settings_group_display,
@@ -32,7 +32,7 @@ enum class SettingsGroup(
 
     /**
      * キーボードの大きさ / 独自キーボードスタイル / キーボード位置 (横画面) /
-     * 日本語 IME 学習履歴 / 言語。入力方法の有効化は権限グループ。
+     * 日本語 IME 学習履歴。入力方法の有効化は権限グループ。表示言語は 1.2.64 で表示の群へ移した。
      *
      * 「入力・言語」グループはここへ統合した (要望)。⚠ どれも**打つときの設定**で、
      * キーボードを探した人が別のグループを開き直すことになっていたため。
@@ -42,6 +42,19 @@ enum class SettingsGroup(
         "keyboard",
         R.string.settings_group_keyboard,
         R.string.settings_group_keyboard_desc,
+        true
+    ),
+
+    /**
+     * 電池と通信 (1.2.64・利用者の要望)。省電力モード・バックグラウンド常駐 🔒・画面消灯ロック 🔅・
+     * 通信量の上限・プロセス保護。⚠ 省電力モードと通信量の上限は 📜 › サーバー に、プロセス保護は権限の群に、
+     * 🔒 🔅 はツールバーの節 (ボタンを隠したときだけ) にあったが、どれもアプリ全体に効くのでここへ集めた。
+     * 初めて見る人が見落とさないよう、最初は開いておく。
+     */
+    POWER(
+        "power",
+        R.string.settings_group_power,
+        R.string.settings_group_power_desc,
         true
     ),
 

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.64 (versionCode 1237)** ⚙ Settings has a new "Battery and network" group that gathers settings affecting the whole app. Low-power mode and the data limit moved here from Command list › Servers, and background process protection from "Permissions, lock and notifications". The 🔒 background keep-alive and 🔅 screen-on lock switches are always here too, whether or not their toolbar buttons are hidden. The display language (Language) moved from the end of "Keyboard, input" to the top of the "Display" group, and the "/ Language" marker now sits in "Display / Language". All values are kept.
+
 **1.2.63 (versionCode 1236)** Words in a user dictionary can now be changed or deleted one at a time. In ⚙ Settings, press "Words" on a user dictionary to list its words; tap a word to fix its reading or spelling and save, or to delete just that word. Other words and other dictionaries stay as they are. Until now the only way to fix a registered word was to delete the whole dictionary. Words in imported dictionary files can be edited too.
 
 **1.2.62 (versionCode 1235)** The built-in keyboard faces (kana, romaji, letters, simple letters, numbers) can now be edited in place, without duplicating them first. Press Edit in the face list under ⚙ Settings › Keyboard & input. An edited face is marked "(edited)", and "Restore the built-in default" in the editor brings back the layout that comes with the app. Duplicate is still there for keeping the same face twice.

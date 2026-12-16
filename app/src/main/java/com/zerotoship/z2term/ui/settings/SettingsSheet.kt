@@ -408,6 +408,42 @@ fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             SettingsGroupSection(SettingsGroup.DISPLAY) {
+                // 言語スイッチ。アプリ内で「端末に合わせる/日本語/English」を切替える
+                // (OS Locale ではなく独自管理)。1.2.64 からキーボードの群の最後ではなく表示の群の一番上 (アプリ全体の設定なので。利用者の判断)。
+                // 変更時は Activity を recreate() する。
+                // ⚠ 選択状態は **languageSetting** (保存値) で持つ。`language` は解決後の ja/en を
+                //   返すので、そちらを使うと「端末に合わせる」を選んでも ja か en の側が点いて見える。
+                Section(title = stringResource(R.string.settings_section_language)) {
+                    val currentLang = remember { mutableStateOf(LocaleHelper.languageSetting(context)) }
+                    // ⭐ 並びも名前も名簿 (AppLanguages) から作る。言語を増やしてもここは触らない。
+                    // ⚠ 言語名は**その言語で**書く (AppLanguages.Entry.nativeName)。翻訳対象ではないので
+                    //   strings.xml には置かない — 「日本語」を英語話者向けに訳しても誰も得をしない。
+                    val systemLabel = stringResource(R.string.settings_language_system)
+                    ChipRow(
+                        options = LocaleHelper.SETTING_OPTIONS,
+                        labels = buildMap {
+                            put(LocaleHelper.LANG_SYSTEM, systemLabel)
+                            AppLanguages.ALL.forEach { put(it.code, it.nativeName) }
+                        },
+                        selected = currentLang.value,
+                        onSelect = { lang ->
+                            if (lang != currentLang.value) {
+                                LocaleHelper.setLanguage(context, lang)
+                                currentLang.value = lang
+                                // 反映には Activity の再生成が必要。
+                                val activity = context as? android.app.Activity
+                                activity?.recreate()
+                            }
+                        }
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_language_desc),
+                        color = ZtsTextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
                 Section(title = stringResource(R.string.settings_section_theme)) {
                     val customTheme by CustomThemeStore.theme.collectAsState()
                     ThemeChipRow(
@@ -510,6 +546,9 @@ fun SettingsSheet(
                     valueLabel = { "${it.toInt()} sp" },
                     onChange = { session.setFontSize(it) }
                 )
+
+                // ここから下は端末の振る舞いとタブ。見出しだけを付ける (1.2.64。並びは変えない)。
+                Section(title = stringResource(R.string.settings_section_terminal_tabs)) {}
 
                 ToggleField(
                     title = stringResource(R.string.settings_no_wrap_default),
@@ -639,34 +678,6 @@ fun SettingsSheet(
                         selected = settings.landscapeRailPosition,
                         onSelect = { session.setLandscapeRailPosition(it) }
                     )
-                    // 隠したボタンのうちトグル系 (🔅 画面消灯ロック / 🔒 常駐) は、
-                    // ツールバー以外に切り替える場所が無い。隠しているときだけここに出す。
-                    val hiddenIds = ToolbarButtons.parseHidden(settings.toolbarHidden)
-                    if (ToolbarButtons.SCREEN_ON in hiddenIds) {
-                        ToggleField(
-                            title = stringResource(R.string.tb_screen_on),
-                            description = stringResource(R.string.settings_toolbar_hidden_toggle_desc),
-                            checked = settings.keepScreenOn,
-                            onChange = { session.setKeepScreenOn(it) }
-                        )
-                    }
-                    if (ToolbarButtons.KEEP_ALIVE in hiddenIds) {
-                        // ツールバーの🔒と同じく、常駐サーバー稼働中はトグル不可にして終了の出口を出す
-                        // (0.8.211)。ここを素通しにすると、ボタンを隠している人だけ「常駐に閉じ込められて
-                        // セッションを終了できない」状態になっていた。
-                        ToggleField(
-                            title = stringResource(R.string.tb_keep_alive),
-                            description = stringResource(R.string.settings_toolbar_hidden_toggle_desc),
-                            // ロック中は**必ず ON 表示**にする。常駐サーバーが動いている間はプロセスが
-                            // 生き続けるので、設定値が OFF でも実際には常駐している。ツールバーの🔒も
-                            // ロック中は active=true (ON) で薄く見せており、ここだけ OFF のまま薄くなって
-                            // 食い違っていた (実機フィードバック 2026-07-25)。
-                            checked = settings.keepAliveService || serversRunning,
-                            onChange = { session.setKeepAliveService(it) },
-                            locked = serversRunning,
-                            onLockedTap = { residentDialogOpen = true }
-                        )
-                    }
                 }
             }
 
@@ -1039,41 +1050,46 @@ fun SettingsSheet(
                     )
                 }
 
-                // 言語スイッチ。アプリ内で「端末に合わせる/日本語/English」を切替える
-                // (OS Locale ではなく独自管理)。一度決めれば滅多に変えないため下部に配置。
-                // 変更時は Activity を recreate() する。
-                // ⚠ 選択状態は **languageSetting** (保存値) で持つ。`language` は解決後の ja/en を
-                //   返すので、そちらを使うと「端末に合わせる」を選んでも ja か en の側が点いて見える。
-                Section(title = stringResource(R.string.settings_section_language)) {
-                    val currentLang = remember { mutableStateOf(LocaleHelper.languageSetting(context)) }
-                    // ⭐ 並びも名前も名簿 (AppLanguages) から作る。言語を増やしてもここは触らない。
-                    // ⚠ 言語名は**その言語で**書く (AppLanguages.Entry.nativeName)。翻訳対象ではないので
-                    //   strings.xml には置かない — 「日本語」を英語話者向けに訳しても誰も得をしない。
-                    val systemLabel = stringResource(R.string.settings_language_system)
-                    ChipRow(
-                        options = LocaleHelper.SETTING_OPTIONS,
-                        labels = buildMap {
-                            put(LocaleHelper.LANG_SYSTEM, systemLabel)
-                            AppLanguages.ALL.forEach { put(it.code, it.nativeName) }
-                        },
-                        selected = currentLang.value,
-                        onSelect = { lang ->
-                            if (lang != currentLang.value) {
-                                LocaleHelper.setLanguage(context, lang)
-                                currentLang.value = lang
-                                // 反映には Activity の再生成が必要。
-                                val activity = context as? android.app.Activity
-                                activity?.recreate()
-                            }
-                        }
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_section_language_desc),
-                        color = ZtsTextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
+            }
+
+            // 電池と通信 (1.2.64・利用者の要望)。アプリ全体に効くのに機能の画面に散っていたものを集めた:
+            // 省電力モードと通信量の上限 (📜 › サーバー から)、🔒 🔅 (ツールバーの節でボタンを隠したときだけ
+            // 出ていた)、プロセス保護 (権限の群から)。保存の値は変えていない。
+            SettingsGroupSection(SettingsGroup.POWER) {
+                ToggleField(
+                    title = stringResource(R.string.settings_low_power),
+                    description = stringResource(R.string.settings_low_power_desc),
+                    checked = settings.serversLowPower,
+                    onChange = {
+                        session.setServersLowPower(it)
+                        if (settings.keepAliveService) com.zerotoship.z2term.service.TerminalService.start(context)
+                    }
+                )
+                // ツールバーの🔒と同じく、常駐サーバー稼働中はトグル不可にして終了の出口を出す
+                // (0.8.211)。素通しにすると「常駐に閉じ込められてセッションを終了できない」状態になる。
+                ToggleField(
+                    title = stringResource(R.string.tb_keep_alive),
+                    description = stringResource(R.string.settings_keep_alive_desc),
+                    // ロック中は**必ず ON 表示**にする。常駐サーバーが動いている間はプロセスが
+                    // 生き続けるので、設定値が OFF でも実際には常駐している (実機フィードバック 2026-07-25)。
+                    checked = settings.keepAliveService || serversRunning,
+                    onChange = { session.setKeepAliveService(it) },
+                    locked = serversRunning,
+                    onLockedTap = { residentDialogOpen = true }
+                )
+                ToggleField(
+                    title = stringResource(R.string.tb_screen_on),
+                    description = stringResource(R.string.settings_screen_on_desc),
+                    checked = settings.keepScreenOn,
+                    onChange = { session.setKeepScreenOn(it) }
+                )
+                NetLimitSection(settings = settings, session = session)
+                Section(stringResource(R.string.settings_section_process_guard)) {
+                    Text(stringResource(R.string.settings_phantom_title), color = ZtsTextPrimary, fontSize = 12.sp)
+                    Text(stringResource(R.string.settings_phantom_desc), color = ZtsTextSecondary, fontSize = 10.sp)
+                    CopyableCommand(label = stringResource(R.string.settings_cmd_copy_label), command = BatteryGuard.PHANTOM_DISABLE_ADB)
                 }
+
             }
 
             SettingsGroupSection(
@@ -1348,12 +1364,6 @@ fun SettingsSheet(
                         rootProbing = rootProbing,
                         onRootProbe = { runRootProbe(true) }
                     )
-
-                    Section(stringResource(R.string.settings_section_process_guard)) {
-                        Text(stringResource(R.string.settings_phantom_title), color = ZtsTextPrimary, fontSize = 12.sp)
-                        Text(stringResource(R.string.settings_phantom_desc), color = ZtsTextSecondary, fontSize = 10.sp)
-                        CopyableCommand(label = stringResource(R.string.settings_cmd_copy_label), command = BatteryGuard.PHANTOM_DISABLE_ADB)
-                    }
 
                     // アプリロック (0.8.421)。1.1.118 で独立した見出しからここへ (利用者の判断。
                     // GUI を独立させた分、見出しを増やさない。誰が何をできるかの設定を 1 か所に)。
