@@ -86,6 +86,7 @@ fun UiBridgeBody() {
     val strictSettle = remember(tick) { settings.strictSettle }
     val showTrail = remember(tick) { settings.showTrail }
     val showBar = remember(tick) { settings.showBar }
+    var confirmIrreversible by remember(tick) { mutableStateOf(settings.confirmIrreversible) }
     val lastConnect = remember(tick) { settings.mcpLastConnect }
     val serialAccess = remember(tick) { settings.serialAccess }
     var editingGrant by remember { mutableStateOf(false) }
@@ -180,6 +181,14 @@ fun UiBridgeBody() {
         desc = stringResource(R.string.ui_bridge_strict_settle_desc),
         checked = strictSettle,
         onChange = { settings.strictSettle = it }
+    )
+
+    // 送信・投稿・購入・削除などの名前のボタンは、「確認なし」でも毎回聞く (1.2.67・既定 ON)。
+    ToggleRow(
+        title = stringResource(R.string.ui_bridge_confirm_irreversible),
+        desc = stringResource(R.string.ui_bridge_confirm_irreversible_desc),
+        checked = confirmIrreversible,
+        onChange = { settings.confirmIrreversible = it; confirmIrreversible = it }
     )
 
     // AI の操作中、操作先の上に ‖ と ■ の帯を出す (1.0.102)。通知欄まで指が届かないときの非常停止。

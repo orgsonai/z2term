@@ -1477,6 +1477,9 @@ Polices : %14$d</string>
     <string name="ui_bridge_bar_name">Commande par l’IA</string>
     <string name="ui_bridge_show_bar">Afficher un bouton d’arrêt sur l’app</string>
     <string name="ui_bridge_show_bar_desc">Pendant que l’IA agit, une petite barre avec ‖ (pause) et ■ (terminer) reste au-dessus de l’app. ■ termine la tâche en cours et laisse la commande par l’IA activée ; Arrêter dans la notification la désactive aussi. Déplaçable au doigt. Tirer le volet des notifications met aussi en pause. L’IA ne peut pas appuyer sur la barre.</string>
+    <string name="ui_bridge_irreversible_title">Cette action est peut-être irréversible</string>
+    <string name="ui_bridge_confirm_irreversible">Toujours demander avant les boutons irréversibles</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Les boutons comme envoyer, publier, acheter, payer, commander ou supprimer demandent à chaque fois, même pour les applis sans approbation ou pendant une autorisation de quelques minutes. Les actions par coordonnées n’ont pas de nom et ne sont pas vérifiées.</string>
     <string name="ui_bridge_end">Terminer la tâche de l’IA</string>
     <string name="ui_bridge_done">L’IA a fini d’utiliser les applis</string>
     <string name="settings_ime_next_word">Saisie prédictive</string>

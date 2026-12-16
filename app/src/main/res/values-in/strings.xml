@@ -1457,6 +1457,9 @@ Font: %14$d</string>
     <string name="ui_bridge_bar_name">Operasi AI</string>
     <string name="ui_bridge_show_bar">Tampilkan tombol berhenti di atas aplikasi</string>
     <string name="ui_bridge_show_bar_desc">Selama AI mengoperasikan, bilah kecil dengan ‖ (jeda) dan ■ (akhiri) tetap di atas aplikasi. ■ mengakhiri tugas saat ini dan membiarkan operasi AI tetap aktif; Berhenti di notifikasi juga mematikannya. Bisa digeser dengan jari. Menarik panel notifikasi juga menjeda. AI tidak bisa menekan bilah ini.</string>
+    <string name="ui_bridge_irreversible_title">Ini mungkin tidak bisa dibatalkan</string>
+    <string name="ui_bridge_confirm_irreversible">Selalu tanya sebelum tombol yang tidak bisa dibatalkan</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Tombol seperti kirim, posting, beli, bayar, pesan, atau hapus selalu ditanyakan, bahkan untuk aplikasi tanpa persetujuan atau selama izin beberapa menit. Operasi dengan koordinat tidak punya nama dan tidak diperiksa.</string>
     <string name="ui_bridge_end">Akhiri tugas AI</string>
     <string name="ui_bridge_done">AI selesai mengoperasikan aplikasi</string>
     <string name="settings_ime_next_word">Teks prediktif</string>

@@ -55,6 +55,14 @@ internal class UiBridgeSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_BAR, true)
         set(value) { prefs.edit().putBoolean(KEY_SHOW_BAR, value).apply() }
 
+    /**
+     * 取り消せないかもしれない操作 (送信・投稿・購入・削除など、[UiBridgePolicy.irreversible]) は、許可が「確認なし」でも
+     * まとめて許可の間でも、毎回通知で人に聞く (1.2.67・利用者の要望)。既定 ON。
+     */
+    var confirmIrreversible: Boolean
+        get() = prefs.getBoolean(KEY_CONFIRM_IRREVERSIBLE, true)
+        set(value) { prefs.edit().putBoolean(KEY_CONFIRM_IRREVERSIBLE, value).apply() }
+
     /** AI が最後に MCP で繋いだ時刻 (epoch ms、0 = まだ)。登録できたかを画面で確かめるためだけのもの (1.0.176)。 */
     var mcpLastConnect: Long
         get() = prefs.getLong(KEY_MCP_LAST_CONNECT, 0L)
@@ -95,6 +103,7 @@ internal class UiBridgeSettings(context: Context) {
         private const val KEY_STRICT_SETTLE = "strict_settle"
         private const val KEY_SHOW_TRAIL = "show_trail"
         private const val KEY_SHOW_BAR = "show_bar"
+        private const val KEY_CONFIRM_IRREVERSIBLE = "confirm_irreversible"
         private const val KEY_MCP_LAST_CONNECT = "mcp_last_connect"
         private const val KEY_SERIAL = "serial_access"
     }

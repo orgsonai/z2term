@@ -1480,6 +1480,9 @@ Fuentes: %14$d</string>
     <string name="ui_bridge_bar_name">Control de la IA</string>
     <string name="ui_bridge_show_bar">Mostrar un botón de parada sobre la app</string>
     <string name="ui_bridge_show_bar_desc">Mientras la IA opera, una pequeña barra con ‖ (pausa) y ■ (terminar) queda sobre la app. ■ termina la tarea actual y deja activado el control por IA; Detener en la notificación también lo desactiva. Se puede arrastrar. Bajar el panel de notificaciones también pausa. La IA no puede pulsar la barra.</string>
+    <string name="ui_bridge_irreversible_title">Puede que esto no se pueda deshacer</string>
+    <string name="ui_bridge_confirm_irreversible">Preguntar siempre antes de botones irreversibles</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Los botones como enviar, publicar, comprar, pagar, pedir o eliminar preguntan cada vez, incluso en apps sin aprobación o mientras hay un permiso por minutos. Las operaciones por coordenadas no tienen nombre y no se comprueban.</string>
     <string name="ui_bridge_end">Terminar la tarea de la IA</string>
     <string name="ui_bridge_done">La IA terminó de usar las apps</string>
     <string name="settings_ime_next_word">Texto predictivo</string>

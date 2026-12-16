@@ -58,6 +58,11 @@ Each app has a level. Apps not listed use `default` (normally `look`).
 - `protected` apps (z2term itself, Android settings, installers, the notification shade) are always off: `protected`.
 - With `ask`, the call blocks while the user decides. The notification shows exactly what you are doing,
   e.g. "Tap 'Send' in Example". The user may press "Allow for N min" so later operations in that app run without asking.
+- Buttons whose name looks irreversible (send, post, publish, submit, buy, pay, order, checkout, delete, transfer, and
+  the same words in other languages; also a notification reply) always wait for the user's approval, even at level
+  `auto` and while "Allow for N min" is active (`confirm_irreversible` in status; the user can turn it off). This only
+  works when you address the button by name or `#N`: a tap by coordinates has no name and is never checked, so never
+  press such buttons by coordinates.
 - `denied`: the user said no (or did not answer in 60 s). Do NOT repeat the same operation. Tell the user what you
   wanted to do and why, and ask how to continue.
 - `z2-ui allow <package> <level>` asks the user to change a level. Widening needs the user's approval in a notification.

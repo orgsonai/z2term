@@ -1456,6 +1456,9 @@ Phông chữ: %14$d</string>
     <string name="ui_bridge_bar_name">Thao tác AI</string>
     <string name="ui_bridge_show_bar">Hiện nút dừng trên ứng dụng</string>
     <string name="ui_bridge_show_bar_desc">Khi AI thao tác, một thanh nhỏ có ‖ (tạm dừng) và ■ (kết thúc) nằm trên ứng dụng. ■ kết thúc tác vụ hiện tại và giữ thao tác AI bật; Dừng trong thông báo cũng tắt nó. Kéo thanh đến đâu cũng được. Kéo ngăn thông báo xuống cũng tạm dừng. AI không thể nhấn vào thanh.</string>
+    <string name="ui_bridge_irreversible_title">Thao tác này có thể không hoàn tác được</string>
+    <string name="ui_bridge_confirm_irreversible">Luôn hỏi trước các nút không hoàn tác được</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Các nút như gửi, đăng bài, mua, thanh toán, đặt hàng hoặc xóa sẽ hỏi mỗi lần, kể cả với ứng dụng không cần duyệt hay trong lúc đã cho phép vài phút. Thao tác theo tọa độ không có tên nên không được kiểm tra.</string>
     <string name="ui_bridge_end">Kết thúc tác vụ của AI</string>
     <string name="ui_bridge_done">AI đã thao tác xong các ứng dụng</string>
     <string name="settings_ime_next_word">Nhập dự đoán</string>

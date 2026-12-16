@@ -462,7 +462,8 @@ internal object UiBridge {
                     exclusive { UiBridgeNotifications.press(app, args[1], args[2], args.getOrNull(3)) { pkg, what ->
                         val gen = enter(settings, true)
                         device(app)
-                        gateOperate(app, settings, pkg, what, gen)
+                        // 返信を付けて押すのは送ること。ボタンの名前が送信・削除などのときも毎回聞く (1.2.67)。
+                        gateOperate(app, settings, pkg, what, gen, args.getOrNull(3) != null || UiBridgePolicy.irreversible(args[2]))
                         alive(app, gen)
                     } }
                 }
@@ -962,16 +963,25 @@ internal object UiBridge {
         if (pkg in protectedPackages(app)) throw Refusal("protected", "$pkg is never available to AI operation")
         else throw Refusal("not_allowed", "$pkg is set to off")
 
-    /** 操作してよいか。`ask` なら通知で人に聞く (まとめて許可の間は聞かない)。 */
-    private fun gateOperate(app: Context, settings: UiBridgeSettings, pkg: String, what: String, gen: Int) {
-        when (level(app, settings, pkg)) {
+    /**
+     * 操作してよいか。`ask` なら通知で人に聞く (まとめて許可の間は聞かない)。
+     * [irreversible] (送信・購入・削除などの名前のボタン) は、「確認なし」でもまとめて許可の間でも毎回聞き、
+     * 「このあと N 分は許可」は出さない (1.2.67)。
+     */
+    private fun gateOperate(app: Context, settings: UiBridgeSettings, pkg: String, what: String, gen: Int, irreversible: Boolean = false) {
+        val level = level(app, settings, pkg)
+        when (level) {
             Level.OFF -> refuseOff(app, pkg)
             Level.LOOK -> throw Refusal("read_only", "$pkg is read-only for AI operation")
-            Level.ASK -> if ((grants[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
-                grants.remove(pkg)
-                approve(app, app.getString(R.string.ui_bridge_ask_title), what, pkg, gen)
-            }
-            Level.AUTO -> Unit
+            Level.ASK, Level.AUTO -> Unit
+        }
+        if (irreversible && settings.confirmIrreversible) {
+            approve(app, app.getString(R.string.ui_bridge_irreversible_title), what, null, gen)
+            return
+        }
+        if (level == Level.ASK && (grants[pkg] ?: 0L) <= SystemClock.elapsedRealtime()) {
+            grants.remove(pkg)
+            approve(app, app.getString(R.string.ui_bridge_ask_title), what, pkg, gen)
         }
     }
 
@@ -988,6 +998,7 @@ internal object UiBridge {
             .put("grants", JSONObject(grants.filterValues { it > now }.mapValues { (it.value - now) / 1000 }))
             .put("protected", JSONArray(protectedPackages(app).sorted()))
             .put("serial", settings.serialAccess.key)
+            .put("confirm_irreversible", settings.confirmIrreversible)
     }
 
     private fun front(app: Context, settings: UiBridgeSettings): JSONObject {
@@ -1006,7 +1017,13 @@ internal object UiBridge {
         val gen = enter(settings, true)
         device(app)
         val window = runBlocking { AndroidUiLook.window() } ?: throw Refusal("no_window", "No foreground app window")
-        gateOperate(app, settings, window.pkg, describe(app, op, window.pkg, target, text), gen)
+        // 押す・長押し・確定キーは、相手の名前が送信・購入・削除などなら毎回聞く (1.2.67)。座標は名前が無いので見られない。
+        val irreversible = op in setOf("tap", "long", "enter") && when (target) {
+            is Target.Ref -> AndroidUiLook.lastElement(target.n)?.let { UiBridgePolicy.irreversible(it.text, it.desc, it.hint, id = it.id) } == true
+            is Target.Find -> UiBridgePolicy.irreversible(target.selector.toString())
+            is Target.Point -> false
+        }
+        gateOperate(app, settings, window.pkg, describe(app, op, window.pkg, target, text), gen, irreversible)
         alive(app, gen)
         device(app)
         // 画面の変化を見張るのは `--watch` のときだけ (1.2.65)。1.2.64 までは要素の操作で毎回見張り、変わらないと

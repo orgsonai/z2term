@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.67 (versionCode 1240)** AI app control now asks you through a notification every time before pressing a button named like send, post, buy, pay, order or delete, even for apps set to No approval and while "Allow for N min" is active. Sending a notification reply is asked the same way. A mistaken press there cannot be undone. Turn it off with "Always ask before buttons that cannot be undone" on the AI operation screen (on by default). Taps by coordinates have no button name and are not checked.
+
 **1.2.66 (versionCode 1239)** AI app control makes mistaken presses noticeable. Operation replies now include what was actually pressed (the button's name and so on). The AI guide now tells the AI to address anything that cannot be undone, such as send, buy or delete, by name rather than by number, and to keep notes of what it learned in an app the first time. Also fixed: operating with an old number after the screen changed could return an internal error instead of "the screen changed; look again".
 
 **1.2.65 (versionCode 1238)** AI app control is faster. An AI can now hand `seq` conditions such as "tap this if it is shown" (`if` / `unless`) and "repeat until this appears" (`--repeat` / `--until`), and the phone reacts in about 0.1 s instead of waiting seconds for the AI to think between steps. Watching for one second whether the screen changed after an element operation now happens only on request (`--watch`), so operations that change nothing no longer wait that second. `wait` and `wait-change` now check every 0.1 s instead of 0.25 s.

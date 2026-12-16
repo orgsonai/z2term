@@ -40,6 +40,60 @@ internal object UiBridgePolicy {
     /** 人の承認が要る変更か。狭める変更はそのまま反映する。 */
     fun widens(old: Level, new: Level) = new.rank > old.rank
 
+    /**
+     * 取り消せないかもしれない操作の名前 (1.2.67・利用者の要望)。送信・投稿・購入・支払い・注文・削除・送金など。
+     * この語を含むボタンは、許可が「確認なし」でも毎回人に聞く ([irreversible])。
+     *
+     * 漢字・かな・ハングルなどは含んでいれば当たり、ラテン文字・キリル文字の語は語の頭から当てる
+     * (「Posting」「Sending」も拾う。語の途中の「Repost」の post は拾わない。「Postal」のような別の語も拾うが、
+     * 聞き過ぎる側なので許す)。短すぎて別の語ばかり拾う語 (トルコ語の sil など) と、ログインを含む語
+     * (ベトナム語の đăng nhập) は入れない。
+     * ⚠ 多めに当てる側に倒す。聞き過ぎは手間で済むが、聞き漏らすと取り返しがつかない。
+     */
+    private val IRREVERSIBLE_CONTAINS = listOf(
+        // 日本語
+        "送信", "投稿", "購入", "注文", "支払", "支払い", "決済", "削除", "消去", "送金", "振込", "振り込", "申し込", "申込",
+        "契約", "解約", "退会", "購読", "寄付", "公開する", "ポストする", "レジに進む", "カートに入れ",
+        // 中国語
+        "发送", "發送", "发布", "發布", "發佈", "提交", "购买", "購買", "支付", "付款", "下单", "下單", "删除", "刪除", "转账", "轉帳",
+        // 韓国語
+        "보내기", "전송", "게시", "구매", "결제", "주문", "삭제", "송금", "제출",
+    )
+    private val IRREVERSIBLE_WORDS = Regex(
+        "(?<![\\p{L}\\p{N}])(" + listOf(
+            // 英語
+            "send", "post", "publish", "submit", "buy", "purchase", "pay", "order", "checkout", "check out", "subscribe",
+            "delete", "erase", "remove", "transfer", "donate", "tweet", "place order",
+            // スペイン語・ポルトガル語・イタリア語・フランス語・ドイツ語
+            "enviar", "publicar", "comprar", "pagar", "eliminar", "borrar", "excluir", "apagar", "suscrib",
+            "invia", "pubblica", "acquista", "paga", "ordina", "elimina",
+            "envoyer", "publier", "acheter", "payer", "commander", "supprimer",
+            "senden", "absenden", "veröffentlich", "posten", "kaufen", "bezahlen", "bestellen", "löschen",
+            // ロシア語・トルコ語・ベトナム語・インドネシア語
+            "отправ", "опубликов", "купить", "оплат", "заказ", "удал", "перевести",
+            "gönder", "paylaş", "yayınla", "satın al", "ödeme yap", "sipariş",
+            "gửi", "đăng bài", "đăng tải", "mua", "thanh toán", "đặt hàng", "xóa",
+            "kirim", "beli", "bayar", "hapus",
+        ).joinToString("|") { Regex.escape(it) } + ")",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** ID の名前 (`pkg:id/send_button` の `send_button`) を語に分けて当てる。 */
+    private val IRREVERSIBLE_ID_WORDS = setOf("send", "post", "publish", "submit", "buy", "purchase", "pay", "order",
+        "checkout", "subscribe", "delete", "erase", "remove", "transfer", "tweet")
+
+    /**
+     * 押すと取り消せないかもしれない要素か (1.2.67)。表示文字・説明・ヒント・ID のどれかで当てる。
+     * ⚠ 座標で押す操作は名前が分からないので見られない (AI 用ガイドで「取り消せない操作は名前で」と案内する)。
+     */
+    fun irreversible(vararg labels: String?, id: String? = null): Boolean {
+        val words = labels.filterNotNull().filter { it.isNotBlank() }
+        if (words.any { label -> IRREVERSIBLE_CONTAINS.any { it in label } || IRREVERSIBLE_WORDS.containsMatchIn(label) }) return true
+        val name = id?.substringAfter(":id/", id)?.lowercase() ?: return false
+        // send_button / btn_send / sendButton (小文字にすると sendbutton) のどれでも当たるよう、語の頭で見る。
+        return name.split(Regex("[^a-z]+")).any { part -> IRREVERSIBLE_ID_WORDS.any { part.startsWith(it) } }
+    }
+
     /** 「このあと N 分は許可」の N の既定値。 */
     const val GRANT_DEFAULT_MINUTES = 5
     /** 設定画面のスライダーの右端。 */

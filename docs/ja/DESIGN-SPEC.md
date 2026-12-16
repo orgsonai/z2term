@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-17 / 対象バージョン: 1.2.66 (versionCode 1239)
+最終更新: 2026-12-17 / 対象バージョン: 1.2.67 (versionCode 1240)
 
 **1.0.5（versionCode 703）**: 端末のフォントに「Z2 Mono」を足しました。このアプリのために作った等幅フォントで、英字・数字・記号を持ちます（日本語などは今までどおりシステムのフォントで出ます）。設定の「フォントファミリー」で選べます。GitHub の APK にも F-Droid 版にも入ります。
 
@@ -2750,6 +2750,7 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
 
 - **経路**: `z2-ui`（`Z2UiScript`）→ `z2api 1 ui …` → `Z2ApiBridge` が `cmd == "ui"` を `UiBridge.submit` へ渡す。承認待ち（最大 60 秒）と `wait`（最大 30 秒）があるので、ブリッジの worker では処理しない。`UiBridge` は 2 本のスレッドを持ち、`pause` / `say` / `stop` / `status` は塞がっている worker の後ろに並ばない専用の 1 本で受ける。スクリプト側は `Z2API_WAIT=1000`（100 秒）で待ち、失敗の本文（z2api は stderr へ出す）も 2>&1 で標準出力へまとめる。アプリが答えないときは決まった JSON（`no_response`）に置き換える。
 - **判定は `UiBridge` の 1 か所**: 入口 `enter()` で、溜まった指示（`interrupted`、1 回だけ）→ `stopped` → `disabled` → ユーザー補助の接続 → 操作なら `paused` の順に見る。段階は `UiBridgePolicy.level()`（Android 非依存・`UiBridgePolicyTest`）。常に OFF の画面は固定の名簿に、`Settings.ACTION_SETTINGS` / `ACTION_ACCESSIBILITY_SETTINGS` / アプリ情報 / APK を開く Intent の解決先を足したもの（機種ごとに名前の違う設定画面・インストーラーを拾うため）。
+- **取り消せない操作（1.2.67・利用者の要望）**: `UiBridgePolicy.irreversible`（表示文字・説明・ヒントは漢字・かな・ハングルなら含むか、ラテン・キリル文字は語の頭で当てる。ID は名前を語に分けて頭で当てる。`IrreversibleLabelTest`）。`operate` は tap / long / enter の相手（`#N` は直前の look の要素、`text=` などは選択子の文字）で、`noti press` は返信の有無とボタンの名前で判定し、`gateOperate(…, irreversible)` が段階 ask / auto でも `approve`（`pkg` なし＝まとめて許可を出さない）を通す。まとめて許可（`grants`）も見ない。`UiBridgeSettings.confirmIrreversible`（既定 true）で切れる。⚠ 座標の操作は名前が無いので見ない。聞き過ぎる側に倒す（聞き漏らすと取り返しがつかないため）。
 - **許可の保存先は SharedPreferences（`UiBridgeSettings`）**。共有ホームのファイルにすると、ターミナルで root として動く AI が自分で書き換えられる。⚠ 同じ uid のプロセスに対する防壁ではないので、「うっかり広げない」までが保証の範囲。
 - **通知のボタンは `controlToken`（プロセス内の乱数）を持つ**。`UiBridgeReceiver` は exported=false だが、AI は同じ uid で `cmd activity broadcast` を打てるので、印の無い放送は捨てる。承認はさらに要求ごとの nonce を持つ。再開は CLI に置かない（AI が自分で一時停止を解けないように）。
 - **割り込み**: 一時停止・指示・停止は `generation` を進める。承認待ち・`wait` の待ちループは 250 ミリ秒ごとに `alive(gen)` で確かめ、変わっていれば理由ごと投げる。指示は次の呼び出しの返事（`interrupted` + `message`）として 1 回だけ渡し、`events.jsonl` にも `ui_interrupt` を書く。
