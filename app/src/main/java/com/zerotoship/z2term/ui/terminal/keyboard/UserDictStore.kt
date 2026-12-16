@@ -204,6 +204,100 @@ object UserDictStore {
         return result
     }
 
+    /** 辞書の 1 語 (一覧と編集の単位)。 */
+    data class Entry(val reading: String, val word: String)
+
+    /** 1 語の編集・削除の結果 (1.2.63)。 */
+    sealed interface EditResult {
+        data object Success : EditResult
+        /** 辞書の中にその語が無い (別の操作で変わった)。 */
+        data object NotFound : EditResult
+        data object InvalidReading : EditResult
+        data object InvalidWord : EditResult
+        data object DictionaryMissing : EditResult
+        data object TooLarge : EditResult
+        data class Failed(val message: String) : EditResult
+    }
+
+    /**
+     * 辞書 [name] の語をファイルの順に返す (1.2.63)。変換と同じ読み方 ([parse]) なので、
+     * 候補にならない行 (コメント・送り仮名あり見出しなど) は出ない。辞書が無ければ null。
+     */
+    suspend fun entries(context: Context, name: String): List<Entry>? = withContext(Dispatchers.IO) {
+        val file = dictionaryFile(context.applicationContext, name) ?: return@withContext null
+        runCatching { parse(decode(file.readBytes())) }.getOrNull()
+            ?.flatMap { (reading, words) -> words.map { Entry(reading, it) } }
+    }
+
+    /**
+     * 辞書 [name] の 1 語 [old] を [new] に直す。[new] が null なら消す (1.2.63)。
+     * ⚠ 辞書を丸ごと作り直さず、その語を持つ行だけを書き換える ([rewrite])。コメント・ほかの語・
+     * 品詞などの列はそのまま残る。書き戻しは [registerWord] と同じく UTF-8。
+     */
+    suspend fun editWord(context: Context, name: String, old: Entry, new: Entry?): EditResult {
+        val target = new?.let { Entry(it.reading.trim(), it.word.trim()) }
+        if (target != null) {
+            if (!isPlainKanaReading(target.reading)) return EditResult.InvalidReading
+            if (registrationLine(target.reading, target.word) == null) return EditResult.InvalidWord
+        }
+        val app = context.applicationContext
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = dictionaryFile(app, name) ?: return@runCatching EditResult.DictionaryMissing
+                val text = rewrite(decode(file.readBytes()), old, target) ?: return@runCatching EditResult.NotFound
+                if (text.toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES) return@runCatching EditResult.TooLarge
+                file.writeText(text, Charsets.UTF_8)
+                EditResult.Success
+            }.getOrElse { e ->
+                Log.w(TAG, "edit failed: ${e.message}")
+                EditResult.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+        if (result == EditResult.Success) reload(app)
+        return result
+    }
+
+    private fun dictionaryFile(context: Context, name: String): File? =
+        dir(context).listFiles()?.firstOrNull { it.isFile && it.name == name }
+
+    /**
+     * 辞書の本文から 1 語 [old] を [new] に置き換えた本文を返す (null なら消す)。語が無ければ null。
+     *
+     * 行の読み方は [parse] と同じ。表形式の行は読みと表記の列だけを替え、3 列目以降 (品詞・注釈) は残す。
+     * SKK 形式の行 (`よみ /候補1/候補2/`) は、その候補だけを替える・抜く。読みを変えたときと、
+     * `/` `;` を含む語 (SKK の行には書けない) は、候補を抜いて直後に表形式の 1 行を足す。
+     * 同じ語が何行もあれば、最初の 1 つを替えて残りは抜く (どれかが残ると直したことにならない)。
+     */
+    internal fun rewrite(text: String, old: Entry, new: Entry?): String? {
+        var found = false
+        val out = ArrayList<String>()
+        for (raw in text.lines()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line[0] == ';' || line[0] == '#') { out += raw; continue }
+            val cols = line.split(COLUMN_SEP).filter { it.isNotEmpty() }
+            if (cols.size >= 2 && (cols.size >= 3 || !cols[1].startsWith("/"))) {
+                if (cols[0] != old.reading || cols[1].trim() != old.word) { out += raw; continue }
+                if (!found && new != null) out += (listOf(new.reading, new.word) + cols.drop(2)).joinToString("\t")
+                found = true
+                continue
+            }
+            val sp = line.indexOfFirst { it == ' ' || it == '\t' }
+            val reading = if (sp > 0) line.substring(0, sp) else null
+            val body = if (sp > 0) line.substring(sp + 1).trim() else ""
+            if (reading != old.reading || !body.startsWith("/")) { out += raw; continue }
+            val candidates = body.split('/').filter { it.isNotEmpty() }
+            val at = candidates.indexOfFirst { it.substringBefore(';').trim() == old.word }
+            if (at < 0) { out += raw; continue }
+            val kept = candidates.filterIndexed { i, c -> i == at || c.substringBefore(';').trim() != old.word }.toMutableList()
+            val inPlace = !found && new != null && new.reading == reading && '/' !in new.word && ';' !in new.word
+            if (inPlace) kept[kept.indexOf(candidates[at])] = new!!.word else kept.remove(candidates[at])
+            if (kept.isNotEmpty()) out += "$reading /" + kept.joinToString("/") + "/"
+            if (!found && new != null && !inPlace) out += registrationLine(new.reading, new.word)!!.trimEnd('\n')
+            found = true
+        }
+        return if (found) out.joinToString("\n") else null
+    }
+
     /** 取り込んだ辞書 [name] を消す。 */
     suspend fun remove(context: Context, name: String) {
         val app = context.applicationContext

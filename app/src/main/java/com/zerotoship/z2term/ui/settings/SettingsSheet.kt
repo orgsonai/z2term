@@ -235,6 +235,8 @@ fun SettingsSheet(
     var imeHistoryOpen by remember { mutableStateOf(false) }
     // 自分で足した顔文字・AA の一覧。true の間 [CustomKaomojiSheet] を表示する。
     var customKaomojiOpen by remember { mutableStateOf(false) }
+    // 語の一覧を開いているユーザー辞書の名前 (1.2.63)。非 null の間 [UserDictWordsSheet] を出す。
+    var userDictWordsOpen by remember { mutableStateOf<String?>(null) }
     // カスタム配列エディタは別 Dialog ではなく、設定画面の同じ Surface 内で固定ページに切り替える。
     var keyLayoutEditingId by remember { mutableStateOf<String?>(null) }
     // 持ち出し / 引き継ぎ (0.8.239)。秘密を含めるときだけ合言葉を要る形にする。
@@ -965,6 +967,12 @@ fun SettingsSheet(
                                     fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.weight(1f)
                                 )
+                                // 1 語ずつ直す・消す (1.2.63)。辞書ごと消さなくてよい。
+                                ActionButton(
+                                    label = stringResource(R.string.settings_user_dict_words),
+                                    onClick = { userDictWordsOpen = f.name }
+                                )
+                                Spacer(Modifier.width(6.dp))
                                 ActionButton(
                                     label = stringResource(R.string.settings_user_dict_remove),
                                     danger = true,
@@ -2190,6 +2198,9 @@ fun SettingsSheet(
     // IME 学習履歴の管理シート (キーボードパッチ)。設定シートと**重ねて**開く。
     if (customKaomojiOpen) {
         CustomKaomojiSheet(onDismiss = { customKaomojiOpen = false })
+    }
+    userDictWordsOpen?.let { name ->
+        UserDictWordsSheet(dictionaryName = name, onDismiss = { userDictWordsOpen = null })
     }
     if (imeHistoryOpen) {
         ImeHistorySheet(onDismiss = { imeHistoryOpen = false })

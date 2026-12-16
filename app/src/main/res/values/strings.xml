@@ -167,6 +167,18 @@
     <string name="settings_user_dict_add">Import a dictionary file</string>
     <string name="settings_user_dict_file" tools:ignore="PluralsCandidate">%1$s  %2$d words</string>
     <string name="settings_user_dict_remove">Remove</string>
+    <string name="settings_user_dict_words">Words</string>
+    <string name="user_dict_words_count">%1$d words</string>
+    <string name="user_dict_words_desc">Tap a word to change its reading or spelling, or to delete it. Other words and other dictionaries stay as they are.</string>
+    <string name="user_dict_words_search_hint">Filter by reading or word</string>
+    <string name="user_dict_words_empty">This dictionary has no words.</string>
+    <string name="user_dict_words_more">%1$d more words. Narrow the list with the filter.</string>
+    <string name="user_dict_word_edit_title">Edit word</string>
+    <string name="user_dict_word_delete_confirm">Delete this word?</string>
+    <string name="user_dict_word_saved">Saved</string>
+    <string name="user_dict_word_deleted">Deleted</string>
+    <string name="user_dict_word_not_found">This word is no longer in the dictionary (it may have been changed elsewhere).</string>
+    <string name="user_dict_word_failed">Could not change the word: %1$s</string>
     <string name="settings_section_kaomoji_custom">Your own emoticons and ASCII art</string>
     <string name="settings_kaomoji_custom_desc">What you add here appears in the ✎ tab of the emoticon pad on the keyboard. Multi-line art is fine: press Enter for a new line. Leading spaces are kept.</string>
     <string name="settings_kaomoji_custom_text">Emoticon / ASCII art</string>
