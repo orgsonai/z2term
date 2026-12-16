@@ -1576,6 +1576,14 @@ Fonts: %14$d</string>
     <string name="ui_bridge_irreversible_title">This may not be undoable</string>
     <string name="ui_bridge_confirm_irreversible">Always ask before buttons that cannot be undone</string>
     <string name="ui_bridge_confirm_irreversible_desc">Buttons named like send, post, buy, pay, order or delete ask you every time, even for apps set to No approval or while approval is granted for some minutes. So does OK or Yes when the screen or dialog mentions such an action. Taps by coordinates are judged by the button under them; screens without buttons, such as games, cannot be checked.</string>
+    <string name="ui_bridge_macro_title">The AI runs the macro “%1$s”</string>
+    <string name="ui_bridge_macro_irreversible">May not be undoable: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Cannot be checked by name: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Macros with steps that cannot be checked</string>
+    <string name="ui_bridge_macro_unverifiable_desc">When a macro the AI runs (z2-ui run) presses by coordinates, or in another way whose button name is unknown, what to do before it runs.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Ask every time</string>
+    <string name="ui_bridge_macro_unverifiable_run">Run without asking</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Do not run</string>
     <string name="ui_bridge_end">End the AI\'s task</string>
     <string name="ui_bridge_done">The AI\'s work in other apps is done</string>
     <string name="settings_ime_next_word">Predictive input</string>

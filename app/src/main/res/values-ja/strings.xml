@@ -1554,6 +1554,14 @@ SSH 接続先 %3$d 件
     <string name="ui_bridge_irreversible_title">取り消せないかもしれない操作です</string>
     <string name="ui_bridge_confirm_irreversible">取り消せない操作は毎回確認する</string>
     <string name="ui_bridge_confirm_irreversible_desc">送信・投稿・購入・支払い・注文・削除などの名前のボタンは、「確認なし」のアプリでも、まとめて許可している間でも、毎回通知で聞きます。画面やダイアログにそうした言葉があるときの「OK」「はい」も同じです。座標で押す操作はその位置のボタンで判断します。ゲームのように部品の無い画面は確認できません。</string>
+    <string name="ui_bridge_macro_title">AI がマクロ「%1$s」を動かします</string>
+    <string name="ui_bridge_macro_irreversible">取り消せないかもしれない操作: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">名前で確かめられない押し方: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">名前で確かめられない手順のあるマクロ</string>
+    <string name="ui_bridge_macro_unverifiable_desc">AI が動かすマクロ（z2-ui run）に、座標で押すなどボタンの名前が分からない手順があるとき、動かす前にどうするか。</string>
+    <string name="ui_bridge_macro_unverifiable_ask">毎回確認</string>
+    <string name="ui_bridge_macro_unverifiable_run">確認せずに動かす</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">動かさない</string>
     <string name="ui_bridge_end">AI の作業を終える</string>
     <string name="ui_bridge_done">AI のアプリ操作が終わりました</string>
     <string name="settings_ime_next_word">予測変換</string>

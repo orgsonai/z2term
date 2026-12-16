@@ -13,7 +13,7 @@ package com.zerotoship.z2term.automation
 internal object UiBridgeGuide {
     /** ガイドに必ず載っている CLI の命令。UiBridgeGuideTest が照らし合わせる。 */
     val VERBS = listOf("front", "look", "status", "shot", "colors", "seq", "tap", "long", "type", "enter", "key", "open", "wait", "wait-change",
-        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "noti", "done", "allow", "pause", "say", "stop", "mcp")
+        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "run", "noti", "done", "allow", "pause", "say", "stop", "mcp")
 
     val TEXT = """
 # z2-ui guide for AI agents
@@ -370,6 +370,15 @@ notification. You learn about it as the reply to your next call:
 - `exists`: a macro with that name already exists. Choose another name; never ask to overwrite the user's macros.
 - `nothing_recorded`: nothing succeeded since mark. Names: 1 to 64 letters, digits, `_` or `-`. At most 64 steps (`too_long`).
 - Only save when the user wants a reusable routine.
+- `z2-ui run <name> [VALUE...]` runs a saved macro on the phone, at full speed, without you between steps: use it for
+  a routine you or the user saved, instead of repeating it step by step. `z2-ui run` alone lists the macros. It waits up
+  to 80 s and returns `run` (state completed, or `macro_failed` with the step and error). `--no-wait` returns the `id`
+  at once; read the result later with `z2-ui run --status <id>`. MCP: run (name, args, wait, status).
+- Before it starts, z2-ui checks the whole macro: every app it touches must be at level auto (`not_auto` otherwise);
+  steps that press irreversible buttons ask the user once; steps that press by coordinates, press enter in the focused
+  field or generate steps cannot be checked by name, and the user decides whether such macros ask, run or are refused
+  (`unverifiable`). While it runs, the macro has its own stop bar, and other z2-ui operations answer `busy`.
+- NEVER start macros with `z2-action` yourself: it bypasses these checks. Use `z2-ui run` only.
 
 ## 14. Notifications
 
@@ -442,6 +451,9 @@ notification. You learn about it as the reply to your next call:
 | no_notification_access | notification access missing | ask the user |
 | timeout | a seq ran over 60 s; later steps were not run | look, then continue with fewer steps |
 | not_met (seq) | seq --until: the element never appeared | look or shot, then decide |
+| not_auto | z2-ui run: the macro touches an app not set to auto | ask the user, or operate step by step |
+| unverifiable | z2-ui run: the user does not allow macros with unchecked presses | operate step by step |
+| macro_failed | the macro stopped, failed or timed out (see `run`) | look, then decide |
 | not_met | colors --until did not see the condition in time | read the colours in the reply; shot if unsure |
 | bad_args | wrong command or arguments | read this guide and fix the call |
 | no_response | z2term did not answer | check that z2term is running; ask the user |

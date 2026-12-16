@@ -301,6 +301,7 @@ internal object UiBridge {
                 say(app, text); success()
             }
             "stop" -> { count(args, 0); stop(app); success() }
+            "run" -> runMacro(app, settings, args)
             "done" -> {
                 val stay = when (args) {
                     emptyList<String>() -> false
@@ -686,6 +687,82 @@ internal object UiBridge {
         return success().apply { if (repeat != null) put("rounds", rounds) }.put("steps", results)
     }
 
+    /** `z2-ui run` で AI が動かしているマクロの実行 id。停止・■・OFF でマクロも止める。 */
+    @Volatile private var aiRun: String? = null
+    private const val RUN_WAIT_MS = 80_000L
+
+    /**
+     * `z2-ui run [NAME [VALUE...] [--no-wait] | --status ID]` (1.2.69・利用者の要望): AI が画面操作のマクロを動かす道。
+     * AI が考える時間なしにスマホの速さで動く。z2-action を直に動かすと許可・承認・確認を通らないので、
+     * AI にはこの道だけを使わせる (ガイド)。動かす前に [UiBridgeMacro.plan] で中身を調べ、
+     * - 触るアプリがどれも「確認なし」(auto) でなければ断る (マクロの 1 手ごとには聞けないため)
+     * - 取り消せない名前のボタンを押す手順があれば ([UiBridgeSettings.confirmIrreversible])、名前で確かめられない
+     *   押し方があれば ([UiBridgeSettings.macroUnverifiable] が聞く設定なら)、動かす前に 1 回だけ聞く
+     * 待つのは最大 80 秒。終わらなければ実行中として返し、`--status ID` で後から結果を読む。
+     */
+    private fun runMacro(app: Context, settings: UiBridgeSettings, args: List<String>): JSONObject {
+        val store = ActionRuntime.store(app)
+        if (args.isEmpty()) { enter(settings, false); return success().put("macros", JSONArray(store.runnableNames())) }
+        if (args[0] == "--status") {
+            count(args, 2)
+            enter(settings, false)
+            val status = try { ActionRuntime.status(args[1]) } catch (e: Exception) { throw Refusal("not_found", e.message ?: "No such run") }
+            return macroResult(status)
+        }
+        val noWait = "--no-wait" in args
+        val rest = args.filter { it != "--no-wait" }
+        val name = rest[0]
+        val gen = enter(settings, true)
+        device(app)
+        if (ActionRuntime.running) throw Refusal("busy", "An action macro is already running")
+        val program = try { store.snapshot(name, rest.drop(1)) } catch (e: Exception) {
+            throw Refusal("not_found", "Cannot load macro $name: ${e.message}")
+        }
+        val plan = UiBridgeMacro.plan(program)
+        val front = runBlocking { AndroidUiLook.window() }?.pkg
+        val apps = plan.packages + listOfNotNull(front.takeIf { plan.current })
+        for (pkg in apps) when (level(app, settings, pkg)) {
+            Level.OFF -> refuseOff(app, pkg)
+            Level.LOOK, Level.ASK -> throw Refusal("not_auto", "Macro $name operates $pkg, which is not set to auto; macros run without per-step approval")
+            Level.AUTO -> Unit
+        }
+        val reasons = mutableListOf<String>()
+        if (settings.confirmIrreversible && plan.irreversible.isNotEmpty())
+            reasons += app.getString(R.string.ui_bridge_macro_irreversible, plan.irreversible.take(3).joinToString(", "))
+        if (plan.unverifiable.isNotEmpty()) when (settings.macroUnverifiable) {
+            MacroUnverifiable.REFUSE -> throw Refusal("unverifiable",
+                "Macro $name presses by coordinates or other ways that cannot be checked (${plan.unverifiable.take(3).joinToString(", ")}); " +
+                    "the user set such macros not to run")
+            MacroUnverifiable.ASK -> reasons += app.getString(R.string.ui_bridge_macro_unverifiable, plan.unverifiable.take(3).joinToString(", "))
+            MacroUnverifiable.RUN -> Unit
+        }
+        if (reasons.isNotEmpty()) approve(app, app.getString(R.string.ui_bridge_macro_title, name), reasons.joinToString("\n"), null, gen)
+        alive(app, gen)
+        val id = try { ActionRuntime.start(app, name, args = rest.drop(1)) } catch (e: Exception) {
+            throw Refusal("busy", e.message ?: "Cannot start macro")
+        }
+        aiRun = id
+        front?.let { lastPackage = it }
+        if (noWait) return success().put("id", id).put("state", "running")
+        val deadline = SystemClock.elapsedRealtime() + RUN_WAIT_MS
+        while (true) {
+            val status = runCatching { ActionRuntime.status(id) }.getOrNull()
+            val state = status?.optString("state")
+            if (status != null && state !in setOf("queued", "running", "paused")) return macroResult(status)
+            if (SystemClock.elapsedRealtime() > deadline) return success().put("id", id).put("state", state ?: "running")
+                .put("message", "Still running; check with z2-ui run --status $id")
+            try { alive(app, gen) } catch (e: Refusal) { runCatching { ActionRuntime.stop(id) }; throw e }
+            Thread.sleep(200)
+        }
+    }
+
+    /** マクロの結果。最後まで動いたら ok、失敗・時間切れ・止めたなら `macro_failed` (どこで止まったかを付ける)。 */
+    private fun macroResult(status: JSONObject): JSONObject = when (status.optString("state")) {
+        "completed" -> success().put("run", status)
+        "queued", "running", "paused" -> success().put("run", status)
+        else -> failure("macro_failed", "Macro ended as ${status.optString("state")}: ${status.optString("error")}").put("run", status)
+    }
+
     /** 今の画面に [target] があるか (待たない)。読める段階のアプリだけを見る。 */
     private fun present(app: Context, settings: UiBridgeSettings, target: Target.Find, gen: Int): Boolean = runBlocking {
         AndroidUiLook.waitFor(target, 0L, readable = { level(app, settings, it).rank >= Level.LOOK.rank }, alive = { alive(app, gen) })
@@ -843,6 +920,7 @@ internal object UiBridge {
     }
 
     fun stop(app: Context) {
+        aiRun?.let { id -> aiRun = null; runCatching { ActionRuntime.stop(id) } }
         UiBridgeRecorder.mark()
         val settings = UiBridgeSettings(app)
         settings.enabled = false
@@ -863,6 +941,7 @@ internal object UiBridge {
      * 許可まで外す非常停止は、通知の「停止」と設定の OFF に残す。
      */
     fun end(app: Context) {
+        aiRun?.let { id -> aiRun = null; runCatching { ActionRuntime.stop(id) } }
         UiBridgeRecorder.mark()
         ended = true
         paused = false
@@ -912,6 +991,7 @@ internal object UiBridge {
 
     /** 設定画面から OFF にしたときも、実行中の 1 手と承認待ちを止める。 */
     fun disabled(app: Context) {
+        aiRun?.let { id -> aiRun = null; runCatching { ActionRuntime.stop(id) } }
         paused = false
         message = null
         grants.clear()

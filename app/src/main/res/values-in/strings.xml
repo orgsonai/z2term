@@ -1460,6 +1460,14 @@ Font: %14$d</string>
     <string name="ui_bridge_irreversible_title">Ini mungkin tidak bisa dibatalkan</string>
     <string name="ui_bridge_confirm_irreversible">Selalu tanya sebelum tombol yang tidak bisa dibatalkan</string>
     <string name="ui_bridge_confirm_irreversible_desc">Tombol seperti kirim, posting, beli, bayar, pesan, atau hapus selalu ditanyakan, bahkan untuk aplikasi tanpa persetujuan atau selama izin beberapa menit. Begitu juga OK atau Ya bila layar atau dialog menyebut tindakan seperti itu. Ketukan dengan koordinat dinilai dari tombol di bawahnya; layar tanpa tombol, seperti game, tidak bisa diperiksa.</string>
+    <string name="ui_bridge_macro_title">AI menjalankan makro “%1$s”</string>
+    <string name="ui_bridge_macro_irreversible">Mungkin tidak bisa dibatalkan: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Tidak bisa diperiksa dengan nama: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Makro dengan langkah yang tidak bisa diperiksa</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Apa yang dilakukan sebelum makro yang dijalankan AI (z2-ui run) menekan dengan koordinat atau cara lain tanpa nama tombol yang diketahui.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Selalu tanya</string>
+    <string name="ui_bridge_macro_unverifiable_run">Jalankan tanpa bertanya</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Jangan jalankan</string>
     <string name="ui_bridge_end">Akhiri tugas AI</string>
     <string name="ui_bridge_done">AI selesai mengoperasikan aplikasi</string>
     <string name="settings_ime_next_word">Teks prediktif</string>

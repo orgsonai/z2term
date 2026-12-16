@@ -1469,6 +1469,14 @@ Yazı tipleri: %14$d</string>
     <string name="ui_bridge_irreversible_title">Bu işlem geri alınamayabilir</string>
     <string name="ui_bridge_confirm_irreversible">Geri alınamayan düğmelerden önce her zaman sor</string>
     <string name="ui_bridge_confirm_irreversible_desc">Gönder, paylaş, satın al, öde, sipariş ver veya sil gibi düğmeler, onaysız uygulamalarda ve dakikalık izin sırasında bile her seferinde sorar. Ekran veya iletişim kutusu böyle bir işlemden söz ediyorsa Tamam ve Evet de öyle. Koordinatla dokunmalar altındaki düğmeye göre değerlendirilir; oyunlar gibi düğmesiz ekranlar denetlenemez.</string>
+    <string name="ui_bridge_macro_title">YZ “%1$s” makrosunu çalıştırıyor</string>
+    <string name="ui_bridge_macro_irreversible">Geri alınamayabilir: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Adla denetlenemez: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Denetlenemeyen adımları olan makrolar</string>
+    <string name="ui_bridge_macro_unverifiable_desc">YZ’nin çalıştırdığı makro (z2-ui run) koordinatla ya da düğme adı bilinmeyen başka bir yolla basıyorsa çalıştırmadan önce ne yapılacağı.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Her seferinde sor</string>
+    <string name="ui_bridge_macro_unverifiable_run">Sormadan çalıştır</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Çalıştırma</string>
     <string name="ui_bridge_end">YZ’nin görevini bitir</string>
     <string name="ui_bridge_done">YZ uygulamaları kullanmayı bitirdi</string>
     <string name="settings_ime_next_word">Tahminli giriş</string>

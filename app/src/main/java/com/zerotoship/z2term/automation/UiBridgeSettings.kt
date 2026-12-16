@@ -63,6 +63,14 @@ internal class UiBridgeSettings(context: Context) {
         get() = prefs.getBoolean(KEY_CONFIRM_IRREVERSIBLE, true)
         set(value) { prefs.edit().putBoolean(KEY_CONFIRM_IRREVERSIBLE, value).apply() }
 
+    /**
+     * `z2-ui run` で AI が動かすマクロに、名前で確かめられない押し方 (座標の tap など、[UiBridgeMacro]) があるとき
+     * どうするか (1.2.69・利用者の要望で選べるように)。既定は毎回聞く。
+     */
+    var macroUnverifiable: MacroUnverifiable
+        get() = MacroUnverifiable.parse(prefs.getString(KEY_MACRO_UNVERIFIABLE, null))
+        set(value) { prefs.edit().putString(KEY_MACRO_UNVERIFIABLE, value.key).apply() }
+
     /** AI が最後に MCP で繋いだ時刻 (epoch ms、0 = まだ)。登録できたかを画面で確かめるためだけのもの (1.0.176)。 */
     var mcpLastConnect: Long
         get() = prefs.getLong(KEY_MCP_LAST_CONNECT, 0L)
@@ -104,12 +112,27 @@ internal class UiBridgeSettings(context: Context) {
         private const val KEY_SHOW_TRAIL = "show_trail"
         private const val KEY_SHOW_BAR = "show_bar"
         private const val KEY_CONFIRM_IRREVERSIBLE = "confirm_irreversible"
+        private const val KEY_MACRO_UNVERIFIABLE = "macro_unverifiable"
         private const val KEY_MCP_LAST_CONNECT = "mcp_last_connect"
         private const val KEY_SERIAL = "serial_access"
     }
 }
 
 /** AI とシリアル (1.0.208)。OFF = 道具を見せない / READ = 読むだけ / SEND = 送るのも可。 */
+/** `z2-ui run` のマクロに名前で確かめられない押し方があるとき (1.2.69)。 */
+internal enum class MacroUnverifiable(val key: String) {
+    /** 動かす前に毎回通知で聞く (既定)。 */
+    ASK("ask"),
+    /** 聞かずに動かす (名前のある取り消せない操作は、取り消せない操作の確認の設定に従って聞く)。 */
+    RUN("run"),
+    /** 動かさない。 */
+    REFUSE("refuse");
+
+    companion object {
+        fun parse(key: String?): MacroUnverifiable = entries.firstOrNull { it.key == key } ?: ASK
+    }
+}
+
 internal enum class SerialAccess(val key: String) {
     OFF("off"), READ("read"), SEND("send");
 

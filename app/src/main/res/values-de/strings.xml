@@ -1470,6 +1470,14 @@ Schriften: %14$d</string>
     <string name="ui_bridge_irreversible_title">Das lässt sich womöglich nicht rückgängig machen</string>
     <string name="ui_bridge_confirm_irreversible">Vor nicht umkehrbaren Tasten immer fragen</string>
     <string name="ui_bridge_confirm_irreversible_desc">Tasten wie Senden, Posten, Kaufen, Bezahlen, Bestellen oder Löschen fragen jedes Mal nach, auch bei Apps ohne Bestätigung und während einer zeitweisen Erlaubnis. Ebenso OK oder Ja, wenn Bildschirm oder Dialog so eine Aktion nennen. Tippen über Koordinaten wird nach der Taste darunter beurteilt; Bildschirme ohne Tasten wie Spiele lassen sich nicht prüfen.</string>
+    <string name="ui_bridge_macro_title">Die KI startet das Makro „%1$s“</string>
+    <string name="ui_bridge_macro_irreversible">Womöglich nicht umkehrbar: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Nicht über den Namen prüfbar: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Makros mit nicht prüfbaren Schritten</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Wenn ein Makro, das die KI startet (z2-ui run), über Koordinaten oder sonst ohne bekannten Tastennamen tippt: was vor dem Start geschehen soll.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Jedes Mal fragen</string>
+    <string name="ui_bridge_macro_unverifiable_run">Ohne Nachfrage starten</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Nicht starten</string>
     <string name="ui_bridge_end">KI-Aufgabe beenden</string>
     <string name="ui_bridge_done">Die KI hat die Bedienung der Apps beendet</string>
     <string name="settings_ime_next_word">Wortvorhersage</string>

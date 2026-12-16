@@ -325,6 +325,12 @@ internal object UiBridgeMcp {
                 "write_notes" -> "note" to listOf(text("package"), a.optString("text"))
                 "save" -> "save" to listOf(text("name"))
                 "done" -> "done" to listOfNotNull("--stay".takeIf { a.optBoolean("stay") })
+                "run" -> "run" to buildList {
+                    optional("status")?.let { add("--status"); add(it); return@buildList }
+                    optional("name")?.let { add(it) }
+                    a.optJSONArray("args")?.let { values -> for (i in 0 until values.length()) add(values.optString(i)) }
+                    if (a.has("wait") && !a.optBoolean("wait")) add("--no-wait")
+                }
                 "notifications" -> "noti" to listOf("list")
                 "press_notification" -> "noti" to listOfNotNull("press", text("key"), text("label"), optional("reply"))
                 else -> throw Refusal("bad_args", "Unknown tool: $name")
@@ -500,6 +506,13 @@ internal object UiBridgeMcp {
             tool("save", "Save the operations since mark as a z2-action macro that replays without the AI. Typing and enter become a tap on the field followed by type / enter. Fails if they include scrolling, appending text or other steps z2-action cannot replay.",
                 mapOf("name" to prop("string", "1..64 letters, digits, _ or -")), listOf("name")),
             tool("notifications", "List current notifications with their buttons."),
+            tool("run", "Run a saved screen-action macro (from save) at phone speed, without you thinking between steps. " +
+                "Without name: list the macros. Every app it touches must be set to auto; macros that press irreversible buttons " +
+                "or press by coordinates may need the user's approval first. Waits up to 80 s for the result.",
+                mapOf("name" to prop("string", "Macro name"),
+                    "args" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Values for $1..$9"),
+                    "wait" to prop("boolean", "Wait for the result (default true)"),
+                    "status" to prop("string", "Instead of running: read the result of an earlier run by its id"))),
             tool("done", "Call when you have finished working in other apps (or stopped): removes the stop bar and the " +
                 "notification and brings z2term back to the front so the user sees you are done. Works even after ended or stopped.",
                 mapOf("stay" to prop("boolean", "Leave the current app in front (when the user wants to look at the result there)"))),

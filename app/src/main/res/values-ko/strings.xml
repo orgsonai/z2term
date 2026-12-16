@@ -1464,6 +1464,14 @@ SSH 연결: %3$d
     <string name="ui_bridge_irreversible_title">되돌릴 수 없을지도 모르는 조작입니다</string>
     <string name="ui_bridge_confirm_irreversible">되돌릴 수 없는 버튼은 매번 확인</string>
     <string name="ui_bridge_confirm_irreversible_desc">보내기·게시·구매·결제·주문·삭제 같은 이름의 버튼은 승인 없음 앱이나 몇 분 허용 중에도 매번 알림으로 묻습니다. 화면이나 대화상자에 그런 말이 있을 때의 확인·예도 같습니다. 좌표로 누르는 조작은 그 위치의 버튼으로 판단하며, 게임처럼 버튼이 없는 화면은 확인할 수 없습니다.</string>
+    <string name="ui_bridge_macro_title">AI가 매크로 「%1$s」를 실행합니다</string>
+    <string name="ui_bridge_macro_irreversible">되돌릴 수 없을지도 모르는 조작: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">이름으로 확인할 수 없는 누르기: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">이름으로 확인할 수 없는 단계가 있는 매크로</string>
+    <string name="ui_bridge_macro_unverifiable_desc">AI가 실행하는 매크로(z2-ui run)에 좌표로 누르는 등 버튼 이름을 알 수 없는 단계가 있을 때 실행 전에 어떻게 할지.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">매번 확인</string>
+    <string name="ui_bridge_macro_unverifiable_run">확인 없이 실행</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">실행하지 않음</string>
     <string name="ui_bridge_end">AI 작업 끝내기</string>
     <string name="ui_bridge_done">AI의 앱 조작이 끝났습니다</string>
     <string name="settings_ime_next_word">예측 입력</string>

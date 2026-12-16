@@ -40,6 +40,7 @@ import com.zerotoship.z2term.R
 import com.zerotoship.z2term.automation.UiBridge
 import com.zerotoship.z2term.automation.UiBridgePolicy
 import com.zerotoship.z2term.automation.UiBridgePolicy.Level
+import com.zerotoship.z2term.automation.MacroUnverifiable
 import com.zerotoship.z2term.automation.SerialAccess
 import com.zerotoship.z2term.automation.UiBridgeSettings
 import com.zerotoship.z2term.edge.AndroidActions
@@ -87,6 +88,7 @@ fun UiBridgeBody() {
     val showTrail = remember(tick) { settings.showTrail }
     val showBar = remember(tick) { settings.showBar }
     var confirmIrreversible by remember(tick) { mutableStateOf(settings.confirmIrreversible) }
+    var macroUnverifiable by remember(tick) { mutableStateOf(settings.macroUnverifiable) }
     val lastConnect = remember(tick) { settings.mcpLastConnect }
     val serialAccess = remember(tick) { settings.serialAccess }
     var editingGrant by remember { mutableStateOf(false) }
@@ -189,6 +191,21 @@ fun UiBridgeBody() {
         desc = stringResource(R.string.ui_bridge_confirm_irreversible_desc),
         checked = confirmIrreversible,
         onChange = { settings.confirmIrreversible = it; confirmIrreversible = it }
+    )
+
+    // z2-ui run で AI が動かすマクロに、名前で確かめられない押し方 (座標など) があるとき (1.2.69・利用者の要望)。
+    Text(stringResource(R.string.ui_bridge_macro_unverifiable_title), color = ZtsTextPrimary, fontSize = 13.sp,
+        fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
+    Text(stringResource(R.string.ui_bridge_macro_unverifiable_desc), color = ZtsTextSecondary, fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace)
+    Choice(
+        options = listOf(
+            MacroUnverifiable.ASK to stringResource(R.string.ui_bridge_macro_unverifiable_ask),
+            MacroUnverifiable.RUN to stringResource(R.string.ui_bridge_macro_unverifiable_run),
+            MacroUnverifiable.REFUSE to stringResource(R.string.ui_bridge_macro_unverifiable_refuse),
+        ),
+        selected = macroUnverifiable,
+        onSelect = { settings.macroUnverifiable = it; macroUnverifiable = it },
     )
 
     // AI の操作中、操作先の上に ‖ と ■ の帯を出す (1.0.102)。通知欄まで指が届かないときの非常停止。

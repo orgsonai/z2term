@@ -1459,6 +1459,14 @@ Phông chữ: %14$d</string>
     <string name="ui_bridge_irreversible_title">Thao tác này có thể không hoàn tác được</string>
     <string name="ui_bridge_confirm_irreversible">Luôn hỏi trước các nút không hoàn tác được</string>
     <string name="ui_bridge_confirm_irreversible_desc">Các nút như gửi, đăng bài, mua, thanh toán, đặt hàng hoặc xóa sẽ hỏi mỗi lần, kể cả với ứng dụng không cần duyệt hay trong lúc đã cho phép vài phút. Nút OK hoặc Có cũng vậy khi màn hình hay hộp thoại nhắc đến thao tác đó. Thao tác theo tọa độ được xét theo nút bên dưới; màn hình không có nút như trò chơi thì không kiểm tra được.</string>
+    <string name="ui_bridge_macro_title">AI chạy macro “%1$s”</string>
+    <string name="ui_bridge_macro_irreversible">Có thể không hoàn tác được: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Không kiểm tra được bằng tên: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Macro có bước không kiểm tra được</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Làm gì trước khi chạy macro do AI khởi động (z2-ui run) khi nó bấm theo tọa độ hoặc cách khác không biết tên nút.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Luôn hỏi</string>
+    <string name="ui_bridge_macro_unverifiable_run">Chạy không cần hỏi</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Không chạy</string>
     <string name="ui_bridge_end">Kết thúc tác vụ của AI</string>
     <string name="ui_bridge_done">AI đã thao tác xong các ứng dụng</string>
     <string name="settings_ime_next_word">Nhập dự đoán</string>

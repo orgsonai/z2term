@@ -1480,6 +1480,14 @@ Polices : %14$d</string>
     <string name="ui_bridge_irreversible_title">Cette action est peut-être irréversible</string>
     <string name="ui_bridge_confirm_irreversible">Toujours demander avant les boutons irréversibles</string>
     <string name="ui_bridge_confirm_irreversible_desc">Les boutons comme envoyer, publier, acheter, payer, commander ou supprimer demandent à chaque fois, même pour les applis sans approbation ou pendant une autorisation de quelques minutes. De même pour OK ou Oui quand l’écran ou la boîte de dialogue mentionne une telle action. Les appuis par coordonnées sont jugés d’après le bouton dessous ; les écrans sans boutons, comme les jeux, ne peuvent pas être vérifiés.</string>
+    <string name="ui_bridge_macro_title">L’IA lance la macro « %1$s »</string>
+    <string name="ui_bridge_macro_irreversible">Peut-être irréversible : %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Impossible à vérifier par nom : %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Macros avec des étapes non vérifiables</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Que faire avant de lancer une macro que l’IA exécute (z2-ui run) quand elle appuie par coordonnées ou autrement sans nom de bouton connu.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Toujours demander</string>
+    <string name="ui_bridge_macro_unverifiable_run">Lancer sans demander</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Ne pas lancer</string>
     <string name="ui_bridge_end">Terminer la tâche de l’IA</string>
     <string name="ui_bridge_done">L’IA a fini d’utiliser les applis</string>
     <string name="settings_ime_next_word">Saisie prédictive</string>

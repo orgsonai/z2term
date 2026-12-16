@@ -1483,6 +1483,14 @@ Fuentes: %14$d</string>
     <string name="ui_bridge_irreversible_title">Puede que esto no se pueda deshacer</string>
     <string name="ui_bridge_confirm_irreversible">Preguntar siempre antes de botones irreversibles</string>
     <string name="ui_bridge_confirm_irreversible_desc">Los botones como enviar, publicar, comprar, pagar, pedir o eliminar preguntan cada vez, incluso en apps sin aprobación o mientras hay un permiso por minutos. También OK o Sí cuando la pantalla o el diálogo mencionan una acción así. Los toques por coordenadas se juzgan por el botón que hay debajo; las pantallas sin botones, como los juegos, no se pueden comprobar.</string>
+    <string name="ui_bridge_macro_title">La IA ejecuta la macro «%1$s»</string>
+    <string name="ui_bridge_macro_irreversible">Puede no poder deshacerse: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">No se puede comprobar por nombre: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Macros con pasos que no se pueden comprobar</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Qué hacer antes de ejecutar una macro que lanza la IA (z2-ui run) cuando pulsa por coordenadas u otra forma sin nombre de botón conocido.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Preguntar siempre</string>
+    <string name="ui_bridge_macro_unverifiable_run">Ejecutar sin preguntar</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">No ejecutar</string>
     <string name="ui_bridge_end">Terminar la tarea de la IA</string>
     <string name="ui_bridge_done">La IA terminó de usar las apps</string>
     <string name="settings_ime_next_word">Texto predictivo</string>

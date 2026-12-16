@@ -1480,6 +1480,14 @@ Font: %14$d</string>
     <string name="ui_bridge_irreversible_title">Potrebbe non essere annullabile</string>
     <string name="ui_bridge_confirm_irreversible">Chiedi sempre prima dei pulsanti irreversibili</string>
     <string name="ui_bridge_confirm_irreversible_desc">I pulsanti come invia, pubblica, acquista, paga, ordina o elimina chiedono ogni volta, anche per le app senza approvazione o durante un permesso a tempo. Lo stesso per OK o Sì quando la schermata o la finestra parlano di un’azione simile. I tocchi per coordinate sono giudicati dal pulsante sottostante; le schermate senza pulsanti, come i giochi, non si possono controllare.</string>
+    <string name="ui_bridge_macro_title">L’IA avvia la macro «%1$s»</string>
+    <string name="ui_bridge_macro_irreversible">Forse non annullabile: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Non verificabile per nome: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Macro con passi non verificabili</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Cosa fare prima di avviare una macro lanciata dall’IA (z2-ui run) che preme per coordinate o in altro modo senza un nome di pulsante noto.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Chiedi ogni volta</string>
+    <string name="ui_bridge_macro_unverifiable_run">Avvia senza chiedere</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Non avviare</string>
     <string name="ui_bridge_end">Termina il compito dell’IA</string>
     <string name="ui_bridge_done">L’IA ha finito di usare le app</string>
     <string name="settings_ime_next_word">Testo predittivo</string>

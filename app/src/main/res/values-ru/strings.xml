@@ -1489,6 +1489,14 @@
     <string name="ui_bridge_irreversible_title">Это действие может быть необратимым</string>
     <string name="ui_bridge_confirm_irreversible">Всегда спрашивать перед необратимыми кнопками</string>
     <string name="ui_bridge_confirm_irreversible_desc">Кнопки вроде «Отправить», «Опубликовать», «Купить», «Оплатить», «Заказать» или «Удалить» спрашивают каждый раз — даже в приложениях без подтверждения и во время разрешения на несколько минут. Так же и «OK» или «Да», если на экране или в диалоге упомянуто такое действие. Нажатия по координатам оцениваются по кнопке под ними; экраны без кнопок, например игры, проверить нельзя.</string>
+    <string name="ui_bridge_macro_title">ИИ запускает макрос «%1$s»</string>
+    <string name="ui_bridge_macro_irreversible">Может быть необратимо: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable">Нельзя проверить по названию: %1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">Макросы с непроверяемыми шагами</string>
+    <string name="ui_bridge_macro_unverifiable_desc">Что делать перед запуском макроса ИИ (z2-ui run), если он нажимает по координатам или иначе без известного названия кнопки.</string>
+    <string name="ui_bridge_macro_unverifiable_ask">Спрашивать каждый раз</string>
+    <string name="ui_bridge_macro_unverifiable_run">Запускать без вопроса</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">Не запускать</string>
     <string name="ui_bridge_end">Завершить задачу ИИ</string>
     <string name="ui_bridge_done">ИИ закончил работу с приложениями</string>
     <string name="settings_ime_next_word">Предиктивный ввод</string>

@@ -1471,6 +1471,14 @@ SSH 連線目標 %3$d 個
     <string name="ui_bridge_irreversible_title">此操作可能無法復原</string>
     <string name="ui_bridge_confirm_irreversible">無法復原的按鈕每次都確認</string>
     <string name="ui_bridge_confirm_irreversible_desc">名稱像傳送、發佈、購買、支付、下單、刪除的按鈕，即使應用程式設為無需確認、或在按分鐘允許期間，也會每次用通知詢問。畫面或對話框提到這類操作時的「確定」「是」也一樣。按座標的操作依該位置的按鈕判斷；像遊戲那樣沒有按鈕的畫面無法檢查。</string>
+    <string name="ui_bridge_macro_title">AI 將執行巨集「%1$s」</string>
+    <string name="ui_bridge_macro_irreversible">可能無法復原：%1$s</string>
+    <string name="ui_bridge_macro_unverifiable">無法依名稱檢查：%1$s</string>
+    <string name="ui_bridge_macro_unverifiable_title">含無法檢查步驟的巨集</string>
+    <string name="ui_bridge_macro_unverifiable_desc">AI 執行的巨集（z2-ui run）依座標點按，或以其他不知道按鈕名稱的方式操作時，執行前要怎麼做。</string>
+    <string name="ui_bridge_macro_unverifiable_ask">每次都詢問</string>
+    <string name="ui_bridge_macro_unverifiable_run">不詢問直接執行</string>
+    <string name="ui_bridge_macro_unverifiable_refuse">不執行</string>
     <string name="ui_bridge_end">結束 AI 的工作</string>
     <string name="ui_bridge_done">AI 已完成應用程式操作</string>
     <string name="settings_ime_next_word">預測輸入</string>
