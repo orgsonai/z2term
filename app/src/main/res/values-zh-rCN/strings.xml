@@ -1470,7 +1470,7 @@ SSH 连接目标 %3$d 个
     <string name="ui_bridge_show_bar_desc">AI 操作期间，在应用上方显示带有 ‖（暂停）和 ■（结束）的小条。■ 结束当前任务，并保留 AI 操作的许可（通知中的停止会同时关闭许可）。可用手指拖到任意位置。下拉通知栏也会暂停。AI 无法按这个小条。</string>
     <string name="ui_bridge_irreversible_title">此操作可能无法撤销</string>
     <string name="ui_bridge_confirm_irreversible">无法撤销的按钮每次都确认</string>
-    <string name="ui_bridge_confirm_irreversible_desc">名称像发送、发布、购买、支付、下单、删除的按钮，即使应用设为无需确认、或在按分钟允许期间，也会每次用通知询问。按坐标的操作没有名称，不会检查。</string>
+    <string name="ui_bridge_confirm_irreversible_desc">名称像发送、发布、购买、支付、下单、删除的按钮，即使应用设为无需确认、或在按分钟允许期间，也会每次用通知询问。屏幕或对话框提到这类操作时的“确定”“是”也一样。按坐标的操作按该位置的按钮判断；像游戏那样没有按钮的画面无法检查。</string>
     <string name="ui_bridge_end">结束 AI 的任务</string>
     <string name="ui_bridge_done">AI 已完成应用操作</string>
     <string name="settings_ime_next_word">预测输入</string>

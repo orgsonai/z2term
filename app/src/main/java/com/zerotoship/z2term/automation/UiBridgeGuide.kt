@@ -60,9 +60,11 @@ Each app has a level. Apps not listed use `default` (normally `look`).
   e.g. "Tap 'Send' in Example". The user may press "Allow for N min" so later operations in that app run without asking.
 - Buttons whose name looks irreversible (send, post, publish, submit, buy, pay, order, checkout, delete, transfer, and
   the same words in other languages; also a notification reply) always wait for the user's approval, even at level
-  `auto` and while "Allow for N min" is active (`confirm_irreversible` in status; the user can turn it off). This only
-  works when you address the button by name or `#N`: a tap by coordinates has no name and is never checked, so never
-  press such buttons by coordinates.
+  `auto` and while "Allow for N min" is active (`confirm_irreversible` in status; the user can turn it off). A bare
+  confirmation button (OK, Yes, Confirm, はい, 確認, ...) is treated the same when the screen or dialog around it
+  mentions such an action ("Delete this message?" then OK). A tap by coordinates is judged by the element under that
+  point; where the screen has no elements (games, canvases) nothing can be checked, so never press irreversible
+  buttons there yourself: ask the user.
 - `denied`: the user said no (or did not answer in 60 s). Do NOT repeat the same operation. Tell the user what you
   wanted to do and why, and ask how to continue.
 - `z2-ui allow <package> <level>` asks the user to change a level. Widening needs the user's approval in a notification.

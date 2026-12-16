@@ -1468,7 +1468,7 @@ Yazı tipleri: %14$d</string>
     <string name="ui_bridge_show_bar_desc">YZ çalışırken uygulamanın üzerinde ‖ (duraklat) ve ■ (bitir) bulunan küçük bir çubuk kalır. ■ geçerli görevi bitirir ve YZ işlemini açık tutar; bildirimdeki Durdur onu da kapatır. Çubuğu istediğiniz yere sürükleyin. Bildirim panelini aşağı çekmek de duraklatır. YZ çubuğa basamaz.</string>
     <string name="ui_bridge_irreversible_title">Bu işlem geri alınamayabilir</string>
     <string name="ui_bridge_confirm_irreversible">Geri alınamayan düğmelerden önce her zaman sor</string>
-    <string name="ui_bridge_confirm_irreversible_desc">Gönder, paylaş, satın al, öde, sipariş ver veya sil gibi düğmeler, onaysız uygulamalarda ve dakikalık izin sırasında bile her seferinde sorar. Koordinatla yapılan işlemlerin adı olmadığından denetlenmez.</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Gönder, paylaş, satın al, öde, sipariş ver veya sil gibi düğmeler, onaysız uygulamalarda ve dakikalık izin sırasında bile her seferinde sorar. Ekran veya iletişim kutusu böyle bir işlemden söz ediyorsa Tamam ve Evet de öyle. Koordinatla dokunmalar altındaki düğmeye göre değerlendirilir; oyunlar gibi düğmesiz ekranlar denetlenemez.</string>
     <string name="ui_bridge_end">YZ’nin görevini bitir</string>
     <string name="ui_bridge_done">YZ uygulamaları kullanmayı bitirdi</string>
     <string name="settings_ime_next_word">Tahminli giriş</string>

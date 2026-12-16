@@ -1553,7 +1553,7 @@ SSH 接続先 %3$d 件
     <string name="ui_bridge_show_bar_desc">AI の操作中、操作先のアプリの上に ‖ (一時停止) と ■ (終了) の小さな帯を出します。■ は今の作業を終わらせ、許可はそのまま残します (通知の「停止」は許可も OFF にします)。指で好きな場所へ動かせます。通知欄を下ろしても一時停止します。AI は帯を押せません。</string>
     <string name="ui_bridge_irreversible_title">取り消せないかもしれない操作です</string>
     <string name="ui_bridge_confirm_irreversible">取り消せない操作は毎回確認する</string>
-    <string name="ui_bridge_confirm_irreversible_desc">送信・投稿・購入・支払い・注文・削除などの名前のボタンは、「確認なし」のアプリでも、まとめて許可している間でも、毎回通知で聞きます。座標で押す操作は名前が分からないので対象外です。</string>
+    <string name="ui_bridge_confirm_irreversible_desc">送信・投稿・購入・支払い・注文・削除などの名前のボタンは、「確認なし」のアプリでも、まとめて許可している間でも、毎回通知で聞きます。画面やダイアログにそうした言葉があるときの「OK」「はい」も同じです。座標で押す操作はその位置のボタンで判断します。ゲームのように部品の無い画面は確認できません。</string>
     <string name="ui_bridge_end">AI の作業を終える</string>
     <string name="ui_bridge_done">AI のアプリ操作が終わりました</string>
     <string name="settings_ime_next_word">予測変換</string>

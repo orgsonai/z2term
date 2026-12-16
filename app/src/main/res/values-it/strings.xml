@@ -1479,7 +1479,7 @@ Font: %14$d</string>
     <string name="ui_bridge_show_bar_desc">Mentre l’IA opera, una piccola barra con ‖ (pausa) e ■ (termina) resta sopra l’app. ■ termina il compito in corso e lascia attivo il controllo dell’IA; Stop nella notifica lo disattiva anche. Si può trascinare. Anche abbassare la tendina delle notifiche mette in pausa. L’IA non può premere la barra.</string>
     <string name="ui_bridge_irreversible_title">Potrebbe non essere annullabile</string>
     <string name="ui_bridge_confirm_irreversible">Chiedi sempre prima dei pulsanti irreversibili</string>
-    <string name="ui_bridge_confirm_irreversible_desc">I pulsanti come invia, pubblica, acquista, paga, ordina o elimina chiedono ogni volta, anche per le app senza approvazione o durante un permesso a tempo. Le operazioni per coordinate non hanno nome e non vengono controllate.</string>
+    <string name="ui_bridge_confirm_irreversible_desc">I pulsanti come invia, pubblica, acquista, paga, ordina o elimina chiedono ogni volta, anche per le app senza approvazione o durante un permesso a tempo. Lo stesso per OK o Sì quando la schermata o la finestra parlano di un’azione simile. I tocchi per coordinate sono giudicati dal pulsante sottostante; le schermate senza pulsanti, come i giochi, non si possono controllare.</string>
     <string name="ui_bridge_end">Termina il compito dell’IA</string>
     <string name="ui_bridge_done">L’IA ha finito di usare le app</string>
     <string name="settings_ime_next_word">Testo predittivo</string>

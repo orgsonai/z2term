@@ -463,7 +463,7 @@ internal object UiBridge {
                         val gen = enter(settings, true)
                         device(app)
                         // 返信を付けて押すのは送ること。ボタンの名前が送信・削除などのときも毎回聞く (1.2.67)。
-                        gateOperate(app, settings, pkg, what, gen, args.getOrNull(3) != null || UiBridgePolicy.irreversible(args[2]))
+                        gateOperate(app, settings, pkg, what, gen) { args.getOrNull(3) != null || UiBridgePolicy.irreversible(args[2]) }
                         alive(app, gen)
                     } }
                 }
@@ -968,14 +968,16 @@ internal object UiBridge {
      * [irreversible] (送信・購入・削除などの名前のボタン) は、「確認なし」でもまとめて許可の間でも毎回聞き、
      * 「このあと N 分は許可」は出さない (1.2.67)。
      */
-    private fun gateOperate(app: Context, settings: UiBridgeSettings, pkg: String, what: String, gen: Int, irreversible: Boolean = false) {
+    private fun gateOperate(app: Context, settings: UiBridgeSettings, pkg: String, what: String, gen: Int,
+        irreversible: () -> Boolean = { false }) {
         val level = level(app, settings, pkg)
         when (level) {
             Level.OFF -> refuseOff(app, pkg)
             Level.LOOK -> throw Refusal("read_only", "$pkg is read-only for AI operation")
             Level.ASK, Level.AUTO -> Unit
         }
-        if (irreversible && settings.confirmIrreversible) {
+        // 判定は段階を確かめてから (させないアプリの画面を確認のために読まない)。
+        if (settings.confirmIrreversible && irreversible()) {
             approve(app, app.getString(R.string.ui_bridge_irreversible_title), what, null, gen)
             return
         }
@@ -1017,13 +1019,11 @@ internal object UiBridge {
         val gen = enter(settings, true)
         device(app)
         val window = runBlocking { AndroidUiLook.window() } ?: throw Refusal("no_window", "No foreground app window")
-        // 押す・長押し・確定キーは、相手の名前が送信・購入・削除などなら毎回聞く (1.2.67)。座標は名前が無いので見られない。
-        val irreversible = op in setOf("tap", "long", "enter") && when (target) {
-            is Target.Ref -> AndroidUiLook.lastElement(target.n)?.let { UiBridgePolicy.irreversible(it.text, it.desc, it.hint, id = it.id) } == true
-            is Target.Find -> UiBridgePolicy.irreversible(target.selector.toString())
-            is Target.Point -> false
+        // 押す・長押し・確定キーは、相手が送信・購入・削除などなら毎回聞く (1.2.67)。座標は下の要素の名前で、
+        // 「OK」「はい」のような確認のボタンは同じ画面の文で見る (1.2.68)。
+        gateOperate(app, settings, window.pkg, describe(app, op, window.pkg, target, text), gen) {
+            op in setOf("tap", "long", "enter") && runBlocking { irreversibleTarget(target) }
         }
-        gateOperate(app, settings, window.pkg, describe(app, op, window.pkg, target, text), gen, irreversible)
         alive(app, gen)
         device(app)
         // 画面の変化を見張るのは `--watch` のときだけ (1.2.65)。1.2.64 までは要素の操作で毎回見張り、変わらないと
@@ -1047,6 +1047,28 @@ internal object UiBridge {
             }
         } ?: (target as? Target.Point)?.let { JSONObject().put("at", JSONArray(listOf(it.x, it.y))) }
         return success().apply { targetJson?.let { put("target", it) }; changed?.let { put("changed", it) } }.putPeek(peek)
+    }
+
+    /**
+     * 押す相手が取り消せないかもしれないか (1.2.67・1.2.68)。
+     * - `#N` は直前の look の要素、`text=` などは選択子の文字、座標はその位置のいちばん小さい要素の名前で見る。
+     * - 「OK」「はい」「確認」のように、それだけでは中身の分からない確認のボタンは、同じ画面 (ダイアログなら
+     *   その窓) の文に送信・購入・削除などの語があれば当てる。全画面のページでは画面のどこかにその語があれば聞く
+     *   (聞き過ぎる側)。
+     * 読むのは look の結果を書き換えない [AndroidUiLook.peekElements] (番号を振り直さない)。
+     */
+    private suspend fun irreversibleTarget(target: Target): Boolean {
+        var screen: List<AndroidUiLook.Element>? = null
+        suspend fun elements() = screen ?: AndroidUiLook.peekElements().also { screen = it }
+        val (labels, id) = when (target) {
+            is Target.Ref -> AndroidUiLook.lastElement(target.n)?.let { listOf(it.text, it.desc, it.hint) to it.id } ?: (emptyList<String?>() to null)
+            is Target.Find -> target.selector.toString().let { listOf(it, it.substringAfter('=')) } to null
+            is Target.Point -> AndroidUiLook.elementAt(elements(), target.x, target.y)
+                ?.let { listOf(it.text, it.desc, it.hint) to it.id } ?: (emptyList<String?>() to null)
+        }
+        if (UiBridgePolicy.irreversible(*labels.toTypedArray(), id = id)) return true
+        if (!UiBridgePolicy.confirmLike(*labels.toTypedArray())) return false
+        return elements().any { UiBridgePolicy.irreversible(it.text, it.desc, it.hint) }
     }
 
     /** 操作の後 1 秒以内に画面が変わったか。遷移の完了までは保証しない。 */

@@ -1470,7 +1470,7 @@ SSH 連線目標 %3$d 個
     <string name="ui_bridge_show_bar_desc">AI 操作期間，在應用程式上方顯示帶有 ‖（暫停）和 ■（結束）的小條。■ 結束目前的工作，並保留 AI 操作的許可（通知中的停止會同時關閉許可）。可用手指拖到任意位置。下拉通知欄也會暫停。AI 無法按這個小條。</string>
     <string name="ui_bridge_irreversible_title">此操作可能無法復原</string>
     <string name="ui_bridge_confirm_irreversible">無法復原的按鈕每次都確認</string>
-    <string name="ui_bridge_confirm_irreversible_desc">名稱像傳送、發佈、購買、支付、下單、刪除的按鈕，即使應用程式設為無需確認、或在按分鐘允許期間，也會每次用通知詢問。按座標的操作沒有名稱，不會檢查。</string>
+    <string name="ui_bridge_confirm_irreversible_desc">名稱像傳送、發佈、購買、支付、下單、刪除的按鈕，即使應用程式設為無需確認、或在按分鐘允許期間，也會每次用通知詢問。畫面或對話框提到這類操作時的「確定」「是」也一樣。按座標的操作依該位置的按鈕判斷；像遊戲那樣沒有按鈕的畫面無法檢查。</string>
     <string name="ui_bridge_end">結束 AI 的工作</string>
     <string name="ui_bridge_done">AI 已完成應用程式操作</string>
     <string name="settings_ime_next_word">預測輸入</string>

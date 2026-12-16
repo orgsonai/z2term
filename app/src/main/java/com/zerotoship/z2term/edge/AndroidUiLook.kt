@@ -227,6 +227,19 @@ internal object AndroidUiLook {
     fun lastElement(n: Int): Element? = last?.elements?.getOrNull(n - 1)
 
     /**
+     * 今の前面の窓の部品を読む (look の結果は書き換えない。番号の振り直しを起こさない)。
+     * 取り消せない操作の確認 (1.2.68) が、座標の下の要素とダイアログの文を見るのに使う。読めなければ空。
+     */
+    suspend fun peekElements(): List<Element> {
+        val window = window() ?: return emptyList()
+        return runCatching { read(window, true) }.getOrDefault(emptyList())
+    }
+
+    /** [x], [y] (画面のピクセル) を含む要素のうち、いちばん小さいもの (1.2.68)。 */
+    fun elementAt(elements: List<Element>, x: Int, y: Int): Element? =
+        elements.filter { it.box.contains(x, y) }.minByOrNull { it.box.width().toLong() * it.box.height() }
+
+    /**
      * 直前の look で [selector] に当たる入力欄がちょうど 1 つならそれ (z2-ui と同じく入力欄の `text=` はヒント)。
      * 記録した手順を保存するとき、入力欄を押した操作を click にしないためだけに使う。
      */

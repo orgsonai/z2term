@@ -78,6 +78,24 @@ internal object UiBridgePolicy {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * それだけでは何をするか分からない確認のボタン (1.2.68)。「削除しますか？」のダイアログの「OK」のように、
+     * 取り消せない操作を確定させることがある。これを押すときは、同じ画面の文に取り消せない語があるかも見る。
+     */
+    private val CONFIRM_WORDS = Regex(
+        "^\\s*(" + listOf("ok", "okay", "yes", "confirm", "continue", "proceed", "agree", "accept", "i agree", "done",
+            "はい", "確認", "確定", "続行", "続ける", "同意", "同意する", "実行", "了解", "進む", "決定",
+            "是", "确定", "確定", "确认", "確認", "继续", "繼續", "확인", "예", "계속",
+            "sí", "si", "aceptar", "continuar", "confirmar", "oui", "continuer", "confirmer", "ja", "weiter", "bestätigen",
+            "conferma", "continua", "sim", "да", "подтвердить", "продолжить", "evet", "onayla", "devam",
+            "có", "xác nhận", "tiếp tục", "ya", "konfirmasi", "lanjutkan").joinToString("|") { Regex.escape(it) } +
+            ")\\s*[.!。！]?\\s*$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** それだけでは中身の分からない確認のボタンか (1.2.68)。 */
+    fun confirmLike(vararg labels: String?): Boolean = labels.filterNotNull().any { CONFIRM_WORDS.matches(it) }
+
     /** ID の名前 (`pkg:id/send_button` の `send_button`) を語に分けて当てる。 */
     private val IRREVERSIBLE_ID_WORDS = setOf("send", "post", "publish", "submit", "buy", "purchase", "pay", "order",
         "checkout", "subscribe", "delete", "erase", "remove", "transfer", "tweet")

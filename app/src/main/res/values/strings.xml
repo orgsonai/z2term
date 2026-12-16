@@ -1575,7 +1575,7 @@ Fonts: %14$d</string>
     <string name="ui_bridge_show_bar_desc">While the AI operates, a small bar with ‖ (pause) and ■ (end) stays on top of the app. ■ ends the current task and keeps AI operation on; Stop in the notification also turns it off. Drag the bar anywhere. Pulling down the notification shade also pauses. The AI cannot press the bar.</string>
     <string name="ui_bridge_irreversible_title">This may not be undoable</string>
     <string name="ui_bridge_confirm_irreversible">Always ask before buttons that cannot be undone</string>
-    <string name="ui_bridge_confirm_irreversible_desc">Buttons named like send, post, buy, pay, order or delete ask you every time, even for apps set to No approval or while approval is granted for some minutes. Operations by coordinates have no name and are not checked.</string>
+    <string name="ui_bridge_confirm_irreversible_desc">Buttons named like send, post, buy, pay, order or delete ask you every time, even for apps set to No approval or while approval is granted for some minutes. So does OK or Yes when the screen or dialog mentions such an action. Taps by coordinates are judged by the button under them; screens without buttons, such as games, cannot be checked.</string>
     <string name="ui_bridge_end">End the AI\'s task</string>
     <string name="ui_bridge_done">The AI\'s work in other apps is done</string>
     <string name="settings_ime_next_word">Predictive input</string>
