@@ -1436,6 +1436,7 @@ Phông chữ: %14$d</string>
     <string name="ui_bridge_show_bar">Hiện nút dừng trên ứng dụng</string>
     <string name="ui_bridge_show_bar_desc">Khi AI thao tác, một thanh nhỏ có ‖ (tạm dừng) và ■ (kết thúc) nằm trên ứng dụng. ■ kết thúc tác vụ hiện tại và giữ thao tác AI bật; Dừng trong thông báo cũng tắt nó. Kéo thanh đến đâu cũng được. Kéo ngăn thông báo xuống cũng tạm dừng. AI không thể nhấn vào thanh.</string>
     <string name="ui_bridge_end">Kết thúc tác vụ của AI</string>
+    <string name="ui_bridge_done">AI đã thao tác xong các ứng dụng</string>
     <string name="settings_ime_next_word">Nhập dự đoán</string>
     <string name="settings_ime_next_word_desc">Hiển thị từ dài hơn và cụm từ cố định khi gõ; nhấn Chuyển đổi thì chỉ còn từ khớp chính xác. Sau khi xác nhận, hiển thị từ tiếp theo hoặc cụm từ cố định. Khi bàn phím tiếng Nhật đang mở, chỗ của thanh gợi ý luôn được giữ để terminal không bị dịch lên xuống. Tắt: gợi ý chỉ hiện khi đang gõ.</string>
 

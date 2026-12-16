@@ -322,6 +322,7 @@ internal object UiBridgeMcp {
                 "notes" -> "notes" to listOf(text("package"))
                 "write_notes" -> "note" to listOf(text("package"), a.optString("text"))
                 "save" -> "save" to listOf(text("name"))
+                "done" -> "done" to listOfNotNull("--stay".takeIf { a.optBoolean("stay") })
                 "notifications" -> "noti" to listOf("list")
                 "press_notification" -> "noti" to listOfNotNull("press", text("key"), text("label"), optional("reply"))
                 else -> throw Refusal("bad_args", "Unknown tool: $name")
@@ -489,6 +490,9 @@ internal object UiBridgeMcp {
             tool("save", "Save the operations since mark as a z2-action macro that replays without the AI. Typing and enter become a tap on the field followed by type / enter. Fails if they include scrolling, appending text or other steps z2-action cannot replay.",
                 mapOf("name" to prop("string", "1..64 letters, digits, _ or -")), listOf("name")),
             tool("notifications", "List current notifications with their buttons."),
+            tool("done", "Call when you have finished working in other apps (or stopped): removes the stop bar and the " +
+                "notification and brings z2term back to the front so the user sees you are done. Works even after ended or stopped.",
+                mapOf("stay" to prop("boolean", "Leave the current app in front (when the user wants to look at the result there)"))),
             tool("press_notification", "Press a notification button, with reply text if the button has a reply field.",
                 mapOf("key" to prop("string", "Notification key from notifications"), "label" to prop("string", "Button label"),
                     "reply" to prop("string", "Reply text")), listOf("key", "label")),

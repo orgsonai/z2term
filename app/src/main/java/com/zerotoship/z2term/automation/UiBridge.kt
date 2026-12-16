@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
@@ -298,6 +299,14 @@ internal object UiBridge {
                 say(app, text); success()
             }
             "stop" -> { count(args, 0); stop(app); success() }
+            "done" -> {
+                val stay = when (args) {
+                    emptyList<String>() -> false
+                    listOf("--stay") -> true
+                    else -> throw Refusal("bad_args", "z2-ui done [--stay]")
+                }
+                done(app, settings, stay)
+            }
             "allow" -> if (args.isEmpty()) status(app, settings) else exclusive { allow(app, settings, args) }
             "front" -> { count(args, 0); enter(settings, false); front(app, settings) }
             "look" -> {
@@ -614,6 +623,7 @@ internal object UiBridge {
             if (verb !in SEQ_VERBS) throw Refusal("bad_args", "Step ${n + 1}: $verb cannot be used in seq")
             val picture = verb == "shot" || step.any { it == "--shot" || it == "--settle" }
             if (picture && n != steps.lastIndex) throw Refusal("bad_args", "Step ${n + 1}: shot and --shot only in the last step")
+            if (verb == "done" && n != steps.lastIndex) throw Refusal("bad_args", "Step ${n + 1}: done only as the last step")
         }
         // `--peek` は別のファイル (peek.jpg) なので最後の撮影と上書きし合わない。ただし 2 回あると先の 1 枚が消える。
         if (steps.count { step -> "--peek" in step } > 1) throw Refusal("bad_args", "seq takes --peek at most once")
@@ -653,7 +663,7 @@ internal object UiBridge {
     private const val SEQ_LIMIT_MS = 60_000L
     /** seq に入れられる命令 (と seq だけの sleep)。許可の変更・覚え書き・停止などは入れない。 */
     private val SEQ_VERBS = setOf("front", "look", "shot", "colors", "tap", "long", "type", "enter", "key", "open", "scroll",
-        "swipe", "drag", "wait", "wait-change", "noti", "sleep")
+        "swipe", "drag", "wait", "wait-change", "noti", "sleep", "done")
 
     private class LookFlags(val all: Boolean, val tree: Boolean, val within: Int?)
 
@@ -809,6 +819,41 @@ internal object UiBridge {
         AndroidUiLook.forget()
         deleteShots(app)
         main.post { NotificationManagerCompat.from(app).cancel(NOTIFY_RUNNING); endSession() }
+    }
+
+    /**
+     * `z2-ui done [--stay]` (1.2.61): AI が作業の終わりを明示する。帯と常駐通知をすぐ消し、撮った画面を消し、
+     * 既定では z2term を前面に戻す。帯が 120 秒残ったままだと、人は終わったのか分からず ■ を押し、その印が
+     * 次の作業の最初の呼び出しを止めていた。
+     *
+     * 他のアプリには触れないので、`ended` / 一時停止 / 停止 / OFF でも通す (z2term へ戻れないままにしない)。
+     * ■ の印と溜まった指示はここで受け取り、`ended` / `message` として返事に載せる (AI が取りこぼさないように)。
+     * まとめて許可 ([grants]) は人が決めた期限なので残す。
+     */
+    private fun done(app: Context, settings: UiBridgeSettings, stay: Boolean): JSONObject {
+        val wasEnded = ended
+        ended = false
+        val note = message
+        message = null
+        AndroidUiLook.forget()
+        deleteShots(app)
+        main.post {
+            main.removeCallbacks(idle)
+            NotificationManagerCompat.from(app).cancel(NOTIFY_RUNNING)
+            endSession()
+            Toast.makeText(app, R.string.ui_bridge_done, Toast.LENGTH_SHORT).show()
+        }
+        val back = !stay && run {
+            val intent = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return@run false
+            runBlocking { withContext(Dispatchers.Main) { AppLaunch.launch(app, intent, "full") } }
+            true
+        }
+        return success().put("returned", back).apply {
+            if (wasEnded) put("ended", true)
+            note?.let { put("message", it) }
+            if (paused) put("paused", true)
+            if (settings.stopped) put("stopped", true)
+        }
     }
 
     /** 設定画面から OFF にしたときも、実行中の 1 手と承認待ちを止める。 */
@@ -1072,6 +1117,9 @@ internal object UiBridge {
     private val idle = Runnable {
         appContext?.let { app ->
             worker.execute { deleteShots(app) }
+            // ■ の印は今の作業にだけ効かせる。呼ばれないまま作業の区切り (120 秒) が来たら捨て、
+            // 終わった作業への ■ が次の作業の最初の呼び出しを `ended` で止めないようにする (1.2.61)。
+            ended = false
             if (!paused) { NotificationManagerCompat.from(app).cancel(NOTIFY_RUNNING); endSession() }
         }
     }

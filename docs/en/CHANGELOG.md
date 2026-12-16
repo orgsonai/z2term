@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.61 (versionCode 1234)** You can now tell when an AI has finished operating other apps. When done, the AI calls `z2-ui done` (MCP: `done`), which removes the bar and the ongoing notification at once and brings z2term back to the front (`--stay` keeps the current app). Until now they stayed for 2 minutes after the last move. Also fixed: pressing ■ on the bar after a task had finished made the first move of the next task fail as "ended". ■ now only applies to the current task.
+
 **1.2.60 (versionCode 1233)** When recording (⚪) a screen that scrolls only its lower part (decorations above, a log pane below), a run of empty lines no longer appears where the pane starts scrolling.
 
 **1.2.59 (versionCode 1232)** Text written on a line after erasing it could be treated as continuing onto the next line. When a line that had wrapped was erased and written again, copying, URL detection and the terminal recording (⚪) joined two lines into one. It showed up mostly on narrow screens where long lines wrap.

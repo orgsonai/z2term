@@ -13,7 +13,7 @@ package com.zerotoship.z2term.automation
 internal object UiBridgeGuide {
     /** ガイドに必ず載っている CLI の命令。UiBridgeGuideTest が照らし合わせる。 */
     val VERBS = listOf("front", "look", "status", "shot", "colors", "seq", "tap", "long", "type", "enter", "key", "open", "wait", "wait-change",
-        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "noti", "allow", "pause", "say", "stop", "mcp")
+        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "noti", "done", "allow", "pause", "say", "stop", "mcp")
 
     val TEXT = """
 # z2-ui guide for AI agents
@@ -129,6 +129,7 @@ Safety checks you will meet:
 | `z2-ui drag X1,Y1 X2,Y2 ... [--step MS] [--hold MS]` | Touch the first point and move through every point without lifting, as ONE gesture. 2 to 256 points, `--step` 20 to 1000 ms per segment (default 100), whole drag at most 30000 ms. Speed is constant along the path. `--hold` (0 to 2000, default 0) keeps the finger still on the first point before moving: some screens only pick up a touch that rests for a few frames, and without it a fast first move is lost. For puzzle games, drawing, and anything that ends when the finger lifts. |
 | `z2-ui wait <selector> [MS]` | Wait until an element matching text=/desc=/id= appears, 1 to 30000 ms (default 5000). `not_found` on timeout. |
 | `z2-ui wait-change [MS]` | Wait until the screen differs from the latest look. `unchanged` on timeout. |
+| `z2-ui done [--stay]` | You finished (section 16). Removes the stop bar and the notification at once and brings z2term to the front (`returned`). `--stay` leaves the current app in front. Works even when paused, `ended` or `stopped`, because it does not touch other apps. |
 
 Add `--shot` to any operation (tap, long, type, enter, key, open, scroll, swipe, drag, noti press) to get the screen
 after it in the same reply: z2-ui waits until the screen stops moving (at most 3 s, or `--settle MS` up to 10000),
@@ -232,7 +233,7 @@ Two commands cut both:
 - Runs several z2-ui steps in one call, in order, without coming back to you between them. Each STEP is a normal
   command without `z2-ui`: `z2-ui seq tap '#3' -- wait 'text=Done' -- tap 'text=OK' --shot`.
 - `sleep MS` (1 to 10000) waits inside a seq. Allowed steps: front, look, shot, colors, tap, long, type, enter, key,
-  open, scroll, swipe, drag, wait, wait-change, noti, sleep. At most 32 steps.
+  open, scroll, swipe, drag, wait, wait-change, noti, sleep, and done as the last step. At most 32 steps.
 - Stops at the first failing step. The reply is `{"ok":true,"steps":[...]}` with each step's own result and `verb`;
   on failure `ok` is false, `error` is the step's error code, and `failed_step` tells which step (1-based).
 - `shot` and `--shot` only in the LAST step (each capture overwrites the previous file). `--peek` saves a separate
@@ -303,8 +304,9 @@ notification. You learn about it as the reply to your next call:
   Do not loop rapidly. Wait (for example 10 to 30 seconds), check `z2-ui status` (`paused`), or stop and tell the user
   you are waiting. You cannot resume yourself.
 - `ended`: the user pressed ■ on the stop bar to end this task. Stop now, do not call operations again for this
-  task, and report what you did and what is left. AI operation stays on, so the user may give you a new task later.
-  It is delivered once.
+  task, call `z2-ui done`, and report what you did and what is left. AI operation stays on, so the user may give you
+  a new task later. It is delivered once, and only within the task: once you have not called z2-ui for 120 s (or
+  after `done`), a ■ pressed earlier no longer affects the next task.
 - `stopped`: the user stopped AI operation. End the task now, do not call operations again, and report what you did
   and what is left. Only the user can turn it back on.
 - `locked`: the screen is off or locked. Ask the user to unlock; do not try to unlock it yourself.
@@ -361,7 +363,7 @@ notification. You learn about it as the reply to your next call:
   append), key (name), open (target), wait (selector, ms), wait_change (ms), scroll (target, direction),
   swipe (x1, y1, x2, y2, ms), drag (points as [[x, y], ...], step, hold_ms),
   and `cells` {origin, step, cols, rows} on tap, long, drag and colors, with "cCrR" as the target or as points, notes (package), write_notes (package, text), mark, save (name), notifications,
-  press_notification (key, label, reply), status, guide.
+  press_notification (key, label, reply), done (stay), status, guide.
 - Each tool result is the same JSON as the CLI, as text. `isError` is true when `ok` is false.
 - Operation tools (tap, long, type, enter, key, open, scroll, swipe, drag) accept `shot` (boolean), `settle_ms`, `box`
   ([x, y, w, h]), `if_changed`, `expect_change` and `grid` (with `radius`, `hex`); shot accepts the same except `shot`:
@@ -377,7 +379,11 @@ notification. You learn about it as the reply to your next call:
 - Use the minimum number of operations. Look before every operation; do not chain operations blindly.
 - Never enter passwords or one-time codes. If a login is needed, ask the user to do it, then continue.
 - Do not read notifications or messages beyond what the task needs, and do not copy private content elsewhere.
-- When you finish, tell the user what you did in which app, and anything you could not do.
+- When you finish working in other apps, call `z2-ui done` (MCP: done) as your last call, also after `ended`,
+  `stopped` or a failure. Without it the stop bar stays up for 2 minutes and the user cannot tell whether you are
+  still working. Its reply may carry `ended` true or a `message` from the user that arrived meanwhile: read it.
+  Use `--stay` only when the user wants to see the result in that app.
+- Then tell the user what you did in which app, and anything you could not do.
 - The log at `/root/.z2term/ui/log.jsonl` records your calls and how long each took (`ms`; typed text is recorded only as a length). The user can read it.
 
 ## 17. Error codes
@@ -385,8 +391,8 @@ notification. You learn about it as the reply to your next call:
 | error | meaning | what to do |
 |---|---|---|
 | disabled | AI operation is off | ask the user to turn it on |
-| ended | the user ended this task (stop bar ■) | end the task and report |
-| stopped | the user pressed Stop | end the task and report |
+| ended | the user ended this task (stop bar ■) | call done, end the task and report |
+| stopped | the user pressed Stop | call done, end the task and report |
 | paused | the user paused you | wait; you cannot resume |
 | interrupted | new instruction in `message` | follow the message |
 | no_accessibility | accessibility service off | ask the user |

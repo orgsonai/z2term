@@ -320,7 +320,7 @@ internal object UiBridgeReplay {
     /** [line] が z2-action の 1 行。書き直せないときは [unsupported] に操作名。読むだけの操作は両方 null。 */
     data class Step(val line: String?, val unsupported: String?, val coordinates: Boolean = false)
 
-    private val READ_ONLY = setOf("front", "look", "status", "shot", "colors", "notes", "note", "mark", "save", "allow", "pause", "say", "stop")
+    private val READ_ONLY = setOf("front", "look", "status", "shot", "colors", "notes", "note", "mark", "save", "allow", "pause", "say", "stop", "done")
 
     private fun selector(named: Named): String? = listOfNotNull(
         named.id?.let { "id=$it" },
