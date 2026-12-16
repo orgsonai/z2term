@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Usato solo per questa scheda. Il sistema scelto nelle Impostazioni non cambia.</string>
     <string name="new_tab_os_none">Nessun sistema installato. Installane uno da “Distribuzione” nelle Impostazioni.</string>
     <string name="settings_section_key_layout">Disposizione dei tasti (la tua)</string>
-    <string name="settings_key_layout_desc">Scegli qui le facce da usare e il loro ordine. Duplica qualsiasi faccia per crearne una tua; usa Modifica su una faccia personalizzata per rinominarla o cambiarne i tasti.</string>
+    <string name="settings_key_layout_desc">Scegli qui le facce da usare e il loro ordine. Modifica cambia direttamente nome e tasti di qualsiasi faccia, anche quelle integrate; Duplica crea una copia separata.</string>
     <string name="settings_keyboard_faces_title">Facce usate dalla tastiera</string>
     <string name="settings_keyboard_faces_desc">Attiva o disattiva ogni faccia integrata o personalizzata, poi usa le frecce per impostare l’ordine usato dal tasto faccia successiva. Almeno una faccia resta attiva.</string>
     <string name="settings_keyboard_faces_preview">Ordine della faccia successiva: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Lettere — semplice (integrata, inizialmente disattivata)</string>
     <string name="settings_keyboard_face_builtin_number">Numeri (integrata)</string>
     <string name="settings_keyboard_face_builtin_romaji">Giapponese — romaji (integrata, inizialmente disattivata)</string>
+    <string name="settings_keyboard_face_edited">%1$s (modificata)</string>
     <string name="settings_key_layout_new_name">Le mie lettere</string>
     <string name="settings_key_layout_new_kana_name">Il mio giapponese</string>
     <string name="settings_key_layout_new_number_name">I miei numeri</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Ripristina i valori duplicati</string>
     <string name="settings_key_layout_restore_default_title">Ripristinare la disposizione duplicata originale?</string>
     <string name="settings_key_layout_restore_default_msg">Ripristina il nome, la disposizione delle lettere e quella dei simboli allo stato creato da Duplica, comprese le modifiche già salvate. Premi poi Salva per mantenere il risultato ripristinato.</string>
+    <string name="settings_key_layout_restore_builtin">Ripristina l’impostazione integrata</string>
+    <string name="settings_key_layout_restore_builtin_title">Tornare alla disposizione integrata?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Riporta nome e tasti alla disposizione fornita con l’app, comprese le modifiche salvate. Premi Salva per confermare il risultato.</string>
     <string name="settings_key_layout_delete_confirm_title">Eliminare questa faccia della tastiera?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” verrà eliminata e non potrà essere ripristinata.</string>
     <string name="settings_key_layout_multi_select">Selezione multipla</string>

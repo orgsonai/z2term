@@ -138,6 +138,9 @@ import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardStyle
 import com.zerotoship.z2term.ui.terminal.keyboard.CustomKaomojiStore
 import com.zerotoship.z2term.ui.terminal.keyboard.UserDictStore
 import com.zerotoship.z2term.ui.terminal.keyboard.asTemplate
+import com.zerotoship.z2term.ui.terminal.keyboard.builtinFaceTemplate
+import com.zerotoship.z2term.ui.terminal.keyboard.matchesDefaults
+import com.zerotoship.z2term.ui.terminal.keyboard.withBuiltinDefaults
 import com.zerotoship.z2term.ui.terminal.keyboard.asciiKeyLayout
 import com.zerotoship.z2term.ui.terminal.keyboard.newKeyLayoutId
 import com.zerotoship.z2term.ui.terminal.keyboard.nextActiveAfterRemove
@@ -331,19 +334,29 @@ fun SettingsSheet(
     ) {
         val specialKeyLabel = stringResource(R.string.settings_special_key_bar)
         val editingSpecialKeys = keyLayoutEditingId == SPECIAL_KEY_LAYOUT_ID
+        // 内蔵面はそのまま編集する (1.2.62)。編集してあればその配列、無ければ内蔵の配列から始める。
+        // 「デフォルト」はいつも今の版の内蔵の配列 (アプリの更新で変わっても戻せば新しい形になる)。
+        val editingBuiltin = keyLayoutEditingId in KeyboardFaceEntry.BUILTIN_IDS
         val editingLayout = remember(settings.keyboardLayoutsJson, settings.specialKeyLayoutJson, keyLayoutEditingId, specialKeyLabel) {
             if (editingSpecialKeys) specialKeyLayoutFromJson(settings.specialKeyLayoutJson, specialKeyLabel)
             else KeyLayoutJson.listFromJsonString(settings.keyboardLayoutsJson)
-                .firstOrNull { it.id == keyLayoutEditingId }
+                .firstOrNull { it.id == keyLayoutEditingId }?.withBuiltinDefaults()
+                ?: keyLayoutEditingId?.let(::builtinFaceTemplate)
         }
         if (editingLayout != null) {
             KeyLayoutEditorSheet(
                 initial = editingLayout,
                 requireEscapeHatch = !editingSpecialKeys,
-                allowDelete = !editingSpecialKeys,
+                allowDelete = !editingSpecialKeys && !editingBuiltin,
+                restoresBuiltin = editingBuiltin,
                 onSave = { saved ->
                     if (editingSpecialKeys) {
                         session.setSpecialKeyLayoutJson(KeyLayoutJson.toPrettyJsonString(saved))
+                    } else if (editingBuiltin) {
+                        // 内蔵と同じに戻したなら編集を持たない (内蔵の面そのものに戻る)。
+                        val latest = KeyLayoutJson.listFromJsonString(settings.keyboardLayoutsJson)
+                        val next = if (saved.matchesDefaults()) latest.removeLayout(saved.id) else latest.upsertLayout(saved)
+                        session.setKeyboardLayoutsJson(KeyLayoutJson.toJsonString(next))
                     } else {
                         val latest = KeyLayoutJson.listFromJsonString(settings.keyboardLayoutsJson)
                         session.setKeyboardLayoutsJson(KeyLayoutJson.toJsonString(latest.upsertLayout(saved)))
@@ -3063,6 +3076,7 @@ private fun KeyLayoutSection(
     val builtinAsciiSimpleLabel = stringResource(R.string.settings_keyboard_face_builtin_ascii_simple)
     val builtinNumberLabel = stringResource(R.string.settings_keyboard_face_builtin_number)
     val builtinRomajiLabel = stringResource(R.string.settings_keyboard_face_builtin_romaji)
+    val editedLabel = stringResource(R.string.settings_keyboard_face_edited)
     var keyboardTestText by remember { mutableStateOf("") }
     // 一覧の「削除」で確認を待っている自作配列 (1.0.142)。
     var deletePending by remember { mutableStateOf<KeyLayout?>(null) }
@@ -3144,7 +3158,7 @@ private fun KeyLayoutSection(
             fontFamily = FontFamily.Monospace,
         )
         faceEntries.forEachIndexed { index, entry ->
-            val label = entry.customLayout?.let { layout ->
+            val label = entry.customLayout?.takeUnless { entry.isBuiltin }?.let { layout ->
                 val target = when (entry.face) {
                     KeyboardFace.KANA -> "あ"
                     KeyboardFace.ASCII -> if (layout.styleId == KeyboardStyle.COMPACT.id) "ABC-S" else "ABC"
@@ -3152,21 +3166,21 @@ private fun KeyLayoutSection(
                     KeyboardFace.ROMAJI -> "あa"
                 }
                 "★ ${layout.name.ifBlank { layout.id }}  [$target]"
-            } ?: if (entry.id == KeyboardFaceEntry.BUILTIN_ASCII_SIMPLE_ID) {
+            } ?: (if (entry.id == KeyboardFaceEntry.BUILTIN_ASCII_SIMPLE_ID) {
                 builtinAsciiSimpleLabel
             } else when (entry.face) {
                 KeyboardFace.KANA -> builtinKanaLabel
                 KeyboardFace.ASCII -> builtinAsciiLabel
                 KeyboardFace.NUMBER -> builtinNumberLabel
                 KeyboardFace.ROMAJI -> builtinRomajiLabel
-            }
+            }).let { if (entry.isEditedBuiltin) editedLabel.format(it) else it }
             FaceOrderRow(
                 label = label,
                 enabled = entry.id in enabledFaceIds,
                 canDisable = enabledFaceIds.size > 1 || entry.id !in enabledFaceIds,
                 canMoveUp = index > 0,
                 canMoveDown = index < faceEntries.lastIndex,
-                canEdit = entry.customLayout != null,
+                canEdit = true,
                 onEnabledChange = { enable ->
                     val changed = LinkedHashSet(enabledFaceIds)
                     if (enable) changed += entry.id else if (changed.size > 1) changed -= entry.id
@@ -3197,9 +3211,10 @@ private fun KeyLayoutSection(
                         else -> duplicate(asciiSource(compact = false), newName)
                     }
                 },
-                onEdit = entry.customLayout?.let { layout -> { onEditLayout(layout.id) } },
-                // 複製したもの (自作の面) だけ消せる。内蔵の面には出さない (1.0.142)。
-                onDelete = entry.customLayout?.let { layout -> { deletePending = layout } },
+                // 内蔵の面もそのまま編集できる (1.2.62)。id は内蔵面の id のまま。
+                onEdit = { onEditLayout(entry.customLayout?.id ?: entry.id) },
+                // 複製したもの (自作の面) だけ消せる。内蔵の面には出さない (1.0.142)。編集した内蔵面も同じ。
+                onDelete = entry.customLayout?.takeUnless { entry.isBuiltin }?.let { layout -> { deletePending = layout } },
             )
         }
         deletePending?.let { layout ->

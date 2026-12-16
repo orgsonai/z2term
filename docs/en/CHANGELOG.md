@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.62 (versionCode 1235)** The built-in keyboard faces (kana, romaji, letters, simple letters, numbers) can now be edited in place, without duplicating them first. Press Edit in the face list under ⚙ Settings › Keyboard & input. An edited face is marked "(edited)", and "Restore the built-in default" in the editor brings back the layout that comes with the app. Duplicate is still there for keeping the same face twice.
+
 **1.2.61 (versionCode 1234)** You can now tell when an AI has finished operating other apps. When done, the AI calls `z2-ui done` (MCP: `done`), which removes the bar and the ongoing notification at once and brings z2term back to the front (`--stay` keeps the current app). Until now they stayed for 2 minutes after the last move. Also fixed: pressing ■ on the bar after a task had finished made the first move of the next task fail as "ended". ■ now only applies to the current task.
 
 **1.2.60 (versionCode 1233)** When recording (⚪) a screen that scrolls only its lower part (decorations above, a log pane below), a run of empty lines no longer appears where the pane starts scrolling.

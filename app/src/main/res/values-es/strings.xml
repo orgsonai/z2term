@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Solo se usa en esta pestaña. El sistema elegido en Ajustes no cambia.</string>
     <string name="new_tab_os_none">No hay ningún sistema instalado. Instala uno desde «Distribución» en Ajustes.</string>
     <string name="settings_section_key_layout">Distribución de teclas (propia)</string>
-    <string name="settings_key_layout_desc">Elige aquí los planos que quieres usar y su orden. Duplica cualquier plano para crear el tuyo; usa Editar en un plano propio para renombrarlo o cambiar sus teclas.</string>
+    <string name="settings_key_layout_desc">Elige aquí los planos que quieres usar y su orden. Editar cambia directamente el nombre y las teclas de cualquier plano, también los integrados; Duplicar crea una copia aparte.</string>
     <string name="settings_keyboard_faces_title">Planos que usa el teclado</string>
     <string name="settings_keyboard_faces_desc">Activa o desactiva cada plano integrado o propio y usa las flechas para fijar el orden que sigue la tecla de plano siguiente. Siempre queda al menos un plano activo.</string>
     <string name="settings_keyboard_faces_preview">Orden de planos: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Letras: sencillo (integrado, desactivado al principio)</string>
     <string name="settings_keyboard_face_builtin_number">Números (integrado)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japonés: romaji (integrado, desactivado al principio)</string>
+    <string name="settings_keyboard_face_edited">%1$s (editado)</string>
     <string name="settings_key_layout_new_name">Mis letras</string>
     <string name="settings_key_layout_new_kana_name">Mi japonés</string>
     <string name="settings_key_layout_new_number_name">Mis números</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Restaurar el duplicado original</string>
     <string name="settings_key_layout_restore_default_title">¿Restaurar la distribución duplicada original?</string>
     <string name="settings_key_layout_restore_default_msg">Esto devuelve el nombre, la distribución de letras y la de símbolos al estado creado por Duplicar, incluidos los cambios ya guardados. Pulsa Guardar después para conservar el resultado restaurado.</string>
+    <string name="settings_key_layout_restore_builtin">Restaurar el predeterminado integrado</string>
+    <string name="settings_key_layout_restore_builtin_title">¿Volver a la distribución integrada?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Devuelve el nombre y las teclas a la distribución que trae la app, incluidos los cambios guardados. Pulsa Guardar para conservar el resultado.</string>
     <string name="settings_key_layout_delete_confirm_title">¿Eliminar este plano de teclado?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” se eliminará y no se podrá restaurar.</string>
     <string name="settings_key_layout_multi_select">Selección múltiple</string>

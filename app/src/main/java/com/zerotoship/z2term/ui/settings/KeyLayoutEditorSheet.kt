@@ -74,6 +74,8 @@ fun KeyLayoutEditorSheet(
     onDismiss: () -> Unit,
     requireEscapeHatch: Boolean = true,
     allowDelete: Boolean = true,
+    /** 内蔵面の編集 (1.2.62)。「デフォルトに戻す」は複製した時点ではなく内蔵の配列へ戻す。 */
+    restoresBuiltin: Boolean = false,
 ) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -269,7 +271,8 @@ fun KeyLayoutEditorSheet(
                     }
 
                     EditorButton(
-                        label = stringResource(R.string.settings_key_layout_restore_default),
+                        label = stringResource(if (restoresBuiltin) R.string.settings_key_layout_restore_builtin
+                            else R.string.settings_key_layout_restore_default),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -370,9 +373,12 @@ fun KeyLayoutEditorSheet(
     }
     if (resetPending) {
         ConfirmDialog(
-            title = stringResource(R.string.settings_key_layout_restore_default_title),
-            message = stringResource(R.string.settings_key_layout_restore_default_msg),
-            confirmLabel = stringResource(R.string.settings_key_layout_restore_default),
+            title = stringResource(if (restoresBuiltin) R.string.settings_key_layout_restore_builtin_title
+                else R.string.settings_key_layout_restore_default_title),
+            message = stringResource(if (restoresBuiltin) R.string.settings_key_layout_restore_builtin_msg
+                else R.string.settings_key_layout_restore_default_msg),
+            confirmLabel = stringResource(if (restoresBuiltin) R.string.settings_key_layout_restore_builtin
+                else R.string.settings_key_layout_restore_default),
             confirmColor = ZtsError,
             onConfirm = {
                 resetPending = false

@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Hanya dipakai untuk tab ini. OS yang dipilih di Setelan tidak berubah.</string>
     <string name="new_tab_os_none">Belum ada OS terpasang. Pasang dari “Distro” di Setelan.</string>
     <string name="settings_section_key_layout">Tata letak tombol (milik Anda)</string>
-    <string name="settings_key_layout_desc">Pilih tampilan yang dipakai dan urutannya di sini. Duplikat tampilan mana pun untuk membuat milik Anda; pakai Sunting pada tampilan khusus untuk mengganti nama atau tombolnya.</string>
+    <string name="settings_key_layout_desc">Pilih tampilan yang dipakai dan urutannya di sini. Sunting mengubah nama dan tombol tampilan mana pun secara langsung, termasuk yang bawaan; Duplikat membuat salinan terpisah.</string>
     <string name="settings_keyboard_faces_title">Tampilan yang dipakai keyboard</string>
     <string name="settings_keyboard_faces_desc">Aktifkan atau nonaktifkan setiap tampilan bawaan atau khusus, lalu pakai panah untuk mengatur urutan tombol tampilan berikutnya. Minimal satu tampilan tetap aktif.</string>
     <string name="settings_keyboard_faces_preview">Urutan tampilan berikutnya: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Huruf — sederhana (bawaan, awalnya nonaktif)</string>
     <string name="settings_keyboard_face_builtin_number">Angka (bawaan)</string>
     <string name="settings_keyboard_face_builtin_romaji">Jepang — romaji (bawaan, awalnya nonaktif)</string>
+    <string name="settings_keyboard_face_edited">%1$s (disunting)</string>
     <string name="settings_key_layout_new_name">Huruf saya</string>
     <string name="settings_key_layout_new_kana_name">Jepang saya</string>
     <string name="settings_key_layout_new_number_name">Angka saya</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Pulihkan bawaan hasil duplikat</string>
     <string name="settings_key_layout_restore_default_title">Pulihkan tata letak asli hasil duplikat?</string>
     <string name="settings_key_layout_restore_default_msg">Ini memulihkan nama, tata letak huruf, dan tata letak simbol ke keadaan saat dibuat dengan Duplikat, termasuk perubahan yang sudah disimpan. Tekan Simpan setelahnya untuk mempertahankan hasilnya.</string>
+    <string name="settings_key_layout_restore_builtin">Kembalikan ke bawaan</string>
+    <string name="settings_key_layout_restore_builtin_title">Kembali ke tata letak bawaan?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Mengembalikan nama dan tombol ke tata letak bawaan aplikasi, termasuk perubahan yang sudah disimpan. Tekan Simpan untuk menetapkan hasilnya.</string>
     <string name="settings_key_layout_delete_confirm_title">Hapus tampilan keyboard ini?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” akan dihapus dan tidak bisa dipulihkan.</string>
     <string name="settings_key_layout_multi_select">Pilihan ganda</string>

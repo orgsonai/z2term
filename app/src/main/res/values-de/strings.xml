@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Nur für diesen Tab. Das in den Einstellungen gewählte System bleibt.</string>
     <string name="new_tab_os_none">Kein System installiert. Installiere eines unter „Distribution“ in den Einstellungen.</string>
     <string name="settings_section_key_layout">Tastenlayout (dein eigenes)</string>
-    <string name="settings_key_layout_desc">Wähle hier die zu nutzenden Flächen und ihre Reihenfolge. Dupliziere eine Fläche, um deine eigene zu machen; mit Bearbeiten an einer eigenen Fläche benennst du sie um oder änderst ihre Tasten.</string>
+    <string name="settings_key_layout_desc">Wähle hier die zu nutzenden Flächen und ihre Reihenfolge. Mit Bearbeiten änderst du Namen und Tasten jeder Fläche direkt, auch der eingebauten; Duplizieren legt eine eigene Kopie an.</string>
     <string name="settings_keyboard_faces_title">Von der Tastatur genutzte Flächen</string>
     <string name="settings_keyboard_faces_desc">Schalte jede eingebaute oder eigene Fläche ein oder aus und lege dann mit den Pfeilen die Reihenfolge für die Taste „nächste Fläche“ fest. Mindestens eine Fläche bleibt aktiv.</string>
     <string name="settings_keyboard_faces_preview">Reihenfolge der nächsten Fläche: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Buchstaben — einfach (eingebaut, anfangs aus)</string>
     <string name="settings_keyboard_face_builtin_number">Zahlen (eingebaut)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japanisch — Romaji (eingebaut, anfangs aus)</string>
+    <string name="settings_keyboard_face_edited">%1$s (bearbeitet)</string>
     <string name="settings_key_layout_new_name">Meine Buchstaben</string>
     <string name="settings_key_layout_new_kana_name">Mein Japanisch</string>
     <string name="settings_key_layout_new_number_name">Meine Zahlen</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Duplizierte Standards wiederherstellen</string>
     <string name="settings_key_layout_restore_default_title">Das ursprünglich duplizierte Layout wiederherstellen?</string>
     <string name="settings_key_layout_restore_default_msg">Stellt Name, Buchstabenlayout und Symbollayout auf den Stand von Duplizieren zurück, einschließlich schon gespeicherter Änderungen. Drücke danach Speichern, um das Ergebnis zu behalten.</string>
+    <string name="settings_key_layout_restore_builtin">Auf eingebaute Vorgabe zurücksetzen</string>
+    <string name="settings_key_layout_restore_builtin_title">Zur eingebauten Belegung zurückkehren?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Setzt Namen und Tasten auf die mit der App gelieferte Belegung zurück, auch gespeicherte Änderungen. Tippe auf Speichern, um das Ergebnis zu übernehmen.</string>
     <string name="settings_key_layout_delete_confirm_title">Diese Tastaturfläche löschen?</string>
     <string name="settings_key_layout_delete_confirm_msg">„%1$s“ wird gelöscht und kann nicht wiederhergestellt werden.</string>
     <string name="settings_key_layout_multi_select">Mehrfachauswahl</string>

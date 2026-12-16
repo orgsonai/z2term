@@ -110,14 +110,27 @@ enum class KeyboardFace(val id: String) {
 /**
  * `next_face` が巡回する 1 枚。内蔵面と保存済みカスタム配列を同じ列で扱う。
  * [id] は並び順・ON/OFF保存用の安定IDで、カスタム配列は元の layout id を含む。
+ *
+ * 内蔵面を編集したとき (1.2.62) は、[id] は内蔵面のまま [customLayout] に編集した配列が入る
+ * ([isBuiltin] が true で [customLayout] がある)。並び・ON/OFF の保存値は変わらない。
  */
 data class KeyboardFaceEntry(
     val id: String,
     val face: KeyboardFace,
     val customLayout: KeyLayout? = null,
 ) {
+    /** 内蔵面か (編集してあっても true)。 */
+    val isBuiltin: Boolean get() = id in BUILTIN_IDS
+
+    /** 編集した内蔵面か。 */
+    val isEditedBuiltin: Boolean get() = isBuiltin && customLayout != null
+
+    /**
+     * 切替キーの表示。内蔵面は名前を変えたときだけ名前を使う (編集の雛形の名前は内蔵の表示と同じで、
+     * 4 文字で切ると `ABC-S` が `ABC-` になるため)。
+     */
     val switchLabel: String
-        get() = customLayout?.name?.trim()?.takeIf { it.isNotEmpty() }?.take(4)
+        get() = customLayout?.name?.trim()?.takeIf { it.isNotEmpty() && !(isBuiltin && it == customLayout?.defaultName) }?.take(4)
             ?: if (id == BUILTIN_ASCII_SIMPLE_ID) "ABC-S" else face.switchLabel
 
     /** グローバル選択ではなく、この面自身が使う描画スタイル。 */
@@ -132,6 +145,12 @@ data class KeyboardFaceEntry(
         const val BUILTIN_NUMBER_ID = "builtin:number"
         const val BUILTIN_ROMAJI_ID = "builtin:romaji"
         private const val CUSTOM_PREFIX = "custom:"
+
+        /**
+         * 内蔵面の id。⚠ 内蔵面を編集した配列 (1.2.62) も、保存の束にこの id のまま入る
+         * ([KeyboardFaceConfig.allEntries] が内蔵面へ結び付け、自作の面には並べない)。
+         */
+        val BUILTIN_IDS = setOf(BUILTIN_KANA_ID, BUILTIN_ASCII_ID, BUILTIN_ASCII_SIMPLE_ID, BUILTIN_NUMBER_ID, BUILTIN_ROMAJI_ID)
 
         fun builtin(face: KeyboardFace): KeyboardFaceEntry = KeyboardFaceEntry(
             id = when (face) {
@@ -162,16 +181,23 @@ data class KeyboardFaceEntry(
 object KeyboardFaceConfig {
     private const val SEPARATOR = ","
 
-    /** 内蔵面（シンプル英字を含む）+ 保存済みカスタム面を、保存順に並べる。 */
+    /**
+     * 内蔵面（シンプル英字を含む）+ 保存済みカスタム面を、保存順に並べる。
+     * 束の中で id が内蔵面と同じ配列は、その内蔵面を編集したもの (1.2.62) として内蔵面に持たせる。
+     */
     fun allEntries(orderValue: String?, layouts: List<KeyLayout>): List<KeyboardFaceEntry> {
+        val (edited, custom) = layouts.partition { it.id in KeyboardFaceEntry.BUILTIN_IDS }
+        val overrides = edited.associateBy { it.id }
+        fun builtin(entry: KeyboardFaceEntry) = overrides[entry.id]
+            ?.let { entry.copy(customLayout = it.copy(faceId = entry.face.id)) } ?: entry
         val known = buildList {
-            add(KeyboardFaceEntry.builtin(KeyboardFace.KANA))
+            add(builtin(KeyboardFaceEntry.builtin(KeyboardFace.KANA)))
             // ⚠ 保存済みの並びに無い面は、この順のまま末尾へ足される (既定 OFF なので巡回は変わらない)。
-            add(KeyboardFaceEntry.builtin(KeyboardFace.ROMAJI))
-            add(KeyboardFaceEntry.builtin(KeyboardFace.ASCII))
-            add(KeyboardFaceEntry.builtinAsciiSimple())
-            add(KeyboardFaceEntry.builtin(KeyboardFace.NUMBER))
-            layouts.forEach { add(KeyboardFaceEntry.custom(it)) }
+            add(builtin(KeyboardFaceEntry.builtin(KeyboardFace.ROMAJI)))
+            add(builtin(KeyboardFaceEntry.builtin(KeyboardFace.ASCII)))
+            add(builtin(KeyboardFaceEntry.builtinAsciiSimple()))
+            add(builtin(KeyboardFaceEntry.builtin(KeyboardFace.NUMBER)))
+            custom.forEach { add(KeyboardFaceEntry.custom(it)) }
         }
         val byId = known.associateBy { it.id }
         val requested = parseOrder(orderValue)
@@ -270,7 +296,7 @@ object KeyboardFaceConfig {
     fun initialEntryId(saved: String?, entries: List<KeyboardFaceEntry>): String {
         entries.firstOrNull { it.id == saved }?.let { return it.id }
         val legacyFace = KeyboardFace.entries.firstOrNull { it.id == saved }
-        entries.firstOrNull { it.customLayout == null && it.face == legacyFace }?.let { return it.id }
+        entries.firstOrNull { it.isBuiltin && it.face == legacyFace }?.let { return it.id }
         return entries.firstOrNull { it.id == KeyboardFaceEntry.BUILTIN_ASCII_ID }?.id
             ?: entries.firstOrNull()?.id
             ?: KeyboardFaceEntry.BUILTIN_ASCII_ID

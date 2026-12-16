@@ -41,6 +41,40 @@ fun KeyLayout.asTemplate(id: String, name: String): KeyLayout {
     )
 }
 
+/**
+ * 内蔵面 ([KeyboardFaceEntry.BUILTIN_IDS]) を、そのまま編集できる配列にする (1.2.62)。
+ * id は内蔵面の id、名前は切替キーの表示。「デフォルト」は今の版の内蔵の配列。内蔵面でなければ null。
+ * 複製の元 (設定の面の一覧の「複製」) と同じ配列から作る。
+ */
+fun builtinFaceTemplate(entryId: String): KeyLayout? {
+    fun ascii(compact: Boolean) = asciiKeyLayout(compact = compact, hasFaceKey = true, symbols = false, fourWayFlick = !compact)
+        .copy(symbolRows = asciiKeyLayout(compact = compact, hasFaceKey = true, symbols = true, fourWayFlick = !compact).rows)
+    val source = when (entryId) {
+        KeyboardFaceEntry.BUILTIN_KANA_ID -> japaneseKeyLayout()
+        KeyboardFaceEntry.BUILTIN_ASCII_ID -> ascii(compact = false)
+        KeyboardFaceEntry.BUILTIN_ASCII_SIMPLE_ID -> ascii(compact = true)
+        KeyboardFaceEntry.BUILTIN_NUMBER_ID -> numberKeyLayout()
+        KeyboardFaceEntry.BUILTIN_ROMAJI_ID -> romajiKeyLayout(hasFaceKey = true)
+            .copy(symbolRows = romajiKeyLayout(hasFaceKey = true, symbols = true).rows)
+        else -> return null
+    }
+    val name = if (entryId == KeyboardFaceEntry.BUILTIN_ASCII_SIMPLE_ID) "ABC-S" else KeyboardFace.byId(source.faceId).switchLabel
+    return source.withEditorDefaults().asTemplate(id = entryId, name = name)
+}
+
+/**
+ * 編集してある内蔵面の「デフォルト」を、今の版の内蔵の配列に差し替える。アプリの更新で内蔵の配列が
+ * 変わっても、「デフォルトに戻す」で新しい配列になる (編集した中身はそのまま)。内蔵面でなければそのまま。
+ */
+fun KeyLayout.withBuiltinDefaults(): KeyLayout {
+    val template = builtinFaceTemplate(id) ?: return this
+    return copy(defaultName = template.defaultName, defaultRows = template.defaultRows, defaultSymbolRows = template.defaultSymbolRows)
+}
+
+/** 名前と配列が「デフォルト」と同じか。内蔵面なら編集を持たず、内蔵の面そのものに戻してよい。 */
+fun KeyLayout.matchesDefaults(): Boolean =
+    defaultRows != null && KeyLayoutCodec.encode(restoreDefaults()) == KeyLayoutCodec.encode(this)
+
 /** 均等 1 枠ぶんちょうどの固定幅だけを [KeyWidth.Auto] へ戻す。 */
 private fun KeyWidth.toTemplateWidth(): KeyWidth = when (this) {
     is KeyWidth.Auto -> KeyWidth.Auto

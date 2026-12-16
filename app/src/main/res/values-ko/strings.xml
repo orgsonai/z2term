@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">이 탭에서만 사용합니다. 설정에서 고른 OS는 바뀌지 않습니다.</string>
     <string name="new_tab_os_none">설치된 OS가 없습니다. 설정의 ‘배포판’에서 설치하세요.</string>
     <string name="settings_section_key_layout">키 배열 (직접 만들기)</string>
-    <string name="settings_key_layout_desc">쓸 면과 그 순서를 여기서 고릅니다. 아무 면이나 복제하면 자신만의 면이 되고, 직접 만든 면은 편집으로 이름과 키를 바꿀 수 있습니다.</string>
+    <string name="settings_key_layout_desc">쓸 면과 그 순서를 여기서 고릅니다. 편집으로 기본 면을 포함한 모든 면의 이름과 키를 바로 바꿀 수 있고, 복제는 따로 된 사본을 만듭니다.</string>
     <string name="settings_keyboard_faces_title">키보드가 쓰는 면</string>
     <string name="settings_keyboard_faces_desc">내장 면과 직접 만든 면을 각각 켜고 끈 다음, 화살표로 다음 면 키가 도는 순서를 정하세요. 최소한 한 면은 켜진 채로 남습니다.</string>
     <string name="settings_keyboard_faces_preview">다음 면 순서: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">영문 — 단순 (내장, 처음에는 꺼짐)</string>
     <string name="settings_keyboard_face_builtin_number">숫자 (내장)</string>
     <string name="settings_keyboard_face_builtin_romaji">일본어 — 로마자 (내장, 처음에는 꺼짐)</string>
+    <string name="settings_keyboard_face_edited">%1$s (편집됨)</string>
     <string name="settings_key_layout_new_name">내 영문</string>
     <string name="settings_key_layout_new_kana_name">내 일본어</string>
     <string name="settings_key_layout_new_number_name">내 숫자</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">복제한 기본 상태로 되돌리기</string>
     <string name="settings_key_layout_restore_default_title">복제했을 때의 배열로 되돌릴까요?</string>
     <string name="settings_key_layout_restore_default_msg">이미 저장한 변경까지 포함해, 이름・영문 배열・기호 배열을 복제로 만들어진 상태로 되돌립니다. 되돌린 결과를 남기려면 그다음에 저장을 누르세요.</string>
+    <string name="settings_key_layout_restore_builtin">기본값으로 되돌리기</string>
+    <string name="settings_key_layout_restore_builtin_title">기본 배열로 되돌릴까요?</string>
+    <string name="settings_key_layout_restore_builtin_msg">저장한 변경을 포함해 이름과 키 배열을 앱에 들어 있는 원래 상태로 되돌립니다. 결과를 확정하려면 저장을 누르세요.</string>
     <string name="settings_key_layout_delete_confirm_title">이 키보드 면을 삭제할까요?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s”이(가) 삭제되며 되돌릴 수 없습니다.</string>
     <string name="settings_key_layout_multi_select">여러 개 선택</string>

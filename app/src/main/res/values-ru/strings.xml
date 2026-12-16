@@ -61,7 +61,7 @@
     <string name="new_tab_os_hint">Только для этой вкладки. ОС, выбранная в настройках, не меняется.</string>
     <string name="new_tab_os_none">Ни одна ОС не установлена. Установите её в «Дистрибутив» в настройках.</string>
     <string name="settings_section_key_layout">Раскладка клавиш (своя)</string>
-    <string name="settings_key_layout_desc">Здесь выбираются используемые раскладки и их порядок. Продублируйте любую раскладку, чтобы сделать свою; «Изменить» у своей раскладки позволяет переименовать её или поменять клавиши.</string>
+    <string name="settings_key_layout_desc">Здесь выбираются используемые раскладки и их порядок. «Изменить» меняет имя и клавиши любой раскладки напрямую, в том числе встроенной; «Дублировать» создаёт отдельную копию.</string>
     <string name="settings_keyboard_faces_title">Раскладки клавиатуры</string>
     <string name="settings_keyboard_faces_desc">Включайте и выключайте встроенные и свои раскладки, затем стрелками задайте порядок для клавиши смены раскладки. Хотя бы одна раскладка остаётся включённой.</string>
     <string name="settings_keyboard_faces_preview">Порядок смены: %1$s</string>
@@ -70,6 +70,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Латиница — простая (встроенная, изначально выключена)</string>
     <string name="settings_keyboard_face_builtin_number">Цифры (встроенная)</string>
     <string name="settings_keyboard_face_builtin_romaji">Японская — ромадзи (встроенная, изначально выключена)</string>
+    <string name="settings_keyboard_face_edited">%1$s (изменена)</string>
     <string name="settings_key_layout_new_name">Мои буквы</string>
     <string name="settings_key_layout_new_kana_name">Мой японский</string>
     <string name="settings_key_layout_new_number_name">Мои цифры</string>
@@ -106,6 +107,9 @@
     <string name="settings_key_layout_restore_default">Вернуть исходную копию</string>
     <string name="settings_key_layout_restore_default_title">Вернуть исходную продублированную раскладку?</string>
     <string name="settings_key_layout_restore_default_msg">Имя, раскладка букв и раскладка символов вернутся к состоянию сразу после дублирования, включая уже сохранённые изменения. Затем нажмите «Сохранить», чтобы оставить результат.</string>
+    <string name="settings_key_layout_restore_builtin">Вернуть встроенную</string>
+    <string name="settings_key_layout_restore_builtin_title">Вернуть встроенную раскладку?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Возвращает имя и клавиши к раскладке из приложения, включая сохранённые изменения. Нажмите «Сохранить», чтобы оставить результат.</string>
     <string name="settings_key_layout_delete_confirm_title">Удалить эту раскладку клавиатуры?</string>
     <string name="settings_key_layout_delete_confirm_msg">«%1$s» будет удалена без возможности восстановления.</string>
     <string name="settings_key_layout_multi_select">Несколько клавиш</string>

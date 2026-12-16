@@ -61,7 +61,7 @@
     <string name="new_tab_os_hint">Chỉ dùng cho thẻ này. Hệ điều hành đã chọn trong Cài đặt không đổi.</string>
     <string name="new_tab_os_none">Chưa cài hệ điều hành nào. Hãy cài từ “Bản phân phối” trong Cài đặt.</string>
     <string name="settings_section_key_layout">Bố cục phím (của riêng bạn)</string>
-    <string name="settings_key_layout_desc">Chọn các mặt phím sẽ dùng và thứ tự của chúng tại đây. Nhân bản bất kỳ mặt phím nào để làm của riêng; dùng Sửa trên mặt phím tùy chỉnh để đổi tên hoặc đổi phím.</string>
+    <string name="settings_key_layout_desc">Chọn các mặt phím sẽ dùng và thứ tự của chúng tại đây. Sửa thay đổi trực tiếp tên và phím của bất kỳ mặt phím nào, kể cả mặt có sẵn; Nhân bản tạo một bản sao riêng.</string>
     <string name="settings_keyboard_faces_title">Các mặt phím bàn phím dùng</string>
     <string name="settings_keyboard_faces_desc">Bật hoặc tắt từng mặt phím tích hợp hay tùy chỉnh, rồi dùng mũi tên đặt thứ tự cho phím chuyển mặt. Luôn còn ít nhất một mặt phím được bật.</string>
     <string name="settings_keyboard_faces_preview">Thứ tự chuyển mặt: %1$s</string>
@@ -70,6 +70,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Chữ cái — đơn giản (tích hợp, ban đầu tắt)</string>
     <string name="settings_keyboard_face_builtin_number">Số (tích hợp)</string>
     <string name="settings_keyboard_face_builtin_romaji">Tiếng Nhật — romaji (tích hợp, ban đầu tắt)</string>
+    <string name="settings_keyboard_face_edited">%1$s (đã sửa)</string>
     <string name="settings_key_layout_new_name">Chữ của tôi</string>
     <string name="settings_key_layout_new_kana_name">Tiếng Nhật của tôi</string>
     <string name="settings_key_layout_new_number_name">Số của tôi</string>
@@ -106,6 +107,9 @@
     <string name="settings_key_layout_restore_default">Khôi phục bản nhân bản ban đầu</string>
     <string name="settings_key_layout_restore_default_title">Khôi phục bố cục nhân bản ban đầu?</string>
     <string name="settings_key_layout_restore_default_msg">Thao tác này đưa tên, bố cục chữ và bố cục ký hiệu về trạng thái lúc Nhân bản tạo ra, kể cả các thay đổi đã lưu. Sau đó nhấn Lưu để giữ kết quả đã khôi phục.</string>
+    <string name="settings_key_layout_restore_builtin">Khôi phục mặc định có sẵn</string>
+    <string name="settings_key_layout_restore_builtin_title">Quay lại bố cục có sẵn?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Đưa tên và phím về bố cục đi kèm ứng dụng, kể cả các thay đổi đã lưu. Nhấn Lưu để giữ kết quả.</string>
     <string name="settings_key_layout_delete_confirm_title">Xóa mặt phím này?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” sẽ bị xóa và không khôi phục được.</string>
     <string name="settings_key_layout_multi_select">Chọn nhiều</string>

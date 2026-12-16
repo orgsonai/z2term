@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">仅用于此标签页。设置中选择的系统不会改变。</string>
     <string name="new_tab_os_none">尚未安装任何系统。请在设置的“发行版”中安装。</string>
     <string name="settings_section_key_layout">键位布局（自制）</string>
-    <string name="settings_key_layout_desc">在这里统一设置要使用的面和它们的顺序。用任意一个面的“复制”做出自制面；自制面可以从“编辑”改名字或改键位。</string>
+    <string name="settings_key_layout_desc">在这里统一设置要使用的面和它们的顺序。用“编辑”可以直接改任何面（包括内置的面）的名字和键位；“复制”用来另外排一个面。</string>
     <string name="settings_keyboard_faces_title">键盘使用的面</string>
     <string name="settings_keyboard_faces_desc">逐个开关内置面和自制面，再用箭头决定切换键的循环顺序。至少要保留一个面处于开启状态。</string>
     <string name="settings_keyboard_faces_preview">切换顺序: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">字母 · 简易（内置，默认关闭）</string>
     <string name="settings_keyboard_face_builtin_number">数字（内置）</string>
     <string name="settings_keyboard_face_builtin_romaji">日文 · 罗马字（内置，默认关闭）</string>
+    <string name="settings_keyboard_face_edited">%1$s（已编辑）</string>
     <string name="settings_key_layout_new_name">我的字母</string>
     <string name="settings_key_layout_new_kana_name">我的日文</string>
     <string name="settings_key_layout_new_number_name">我的数字</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">恢复成复制时的样子</string>
     <string name="settings_key_layout_restore_default_title">要恢复成刚复制时的状态吗？</string>
     <string name="settings_key_layout_restore_default_msg">包括已保存的改动在内，名称、字母布局和符号布局都会回到刚复制完的状态。要确定这个结果，请随后按“保存”。</string>
+    <string name="settings_key_layout_restore_builtin">恢复内置默认</string>
+    <string name="settings_key_layout_restore_builtin_title">要恢复为内置键位吗？</string>
+    <string name="settings_key_layout_restore_builtin_msg">包括已保存的修改在内，把名字和键位恢复为应用自带的状态。要确定结果，请点“保存”。</string>
     <string name="settings_key_layout_delete_confirm_title">要删除这个键盘面吗？</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s”将被删除，且无法恢复。</string>
     <string name="settings_key_layout_multi_select">多选</string>

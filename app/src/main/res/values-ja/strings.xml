@@ -65,7 +65,7 @@
     <string name="new_tab_os_none">入っている OS がありません。設定の「ディストロ」から入れてください。</string>
     <!-- 自分で作るキー配列 (0.8.408〜0.8.411・段階 2〜4 + 既定サイズ) -->
     <string name="settings_section_key_layout">キー配列（自分で作る）</string>
-    <string name="settings_key_layout_desc">使用する面と順番をここでまとめて設定します。各面の「複製」から自作面を作り、自作面は「編集」から名前やキーを変更できます。</string>
+    <string name="settings_key_layout_desc">使用する面と順番をここでまとめて設定します。「編集」で、内蔵の面も含めて名前やキーをそのまま変更できます。「複製」は別の面として並べたいときに使います。</string>
     <string name="settings_keyboard_faces_title">使用するキーボード面</string>
     <string name="settings_keyboard_faces_desc">内蔵面と自作面を個別に ON/OFF し、矢印でネクストフェイスの順番を決めます。最低 1 面は ON のままです。</string>
     <string name="settings_keyboard_faces_preview">ネクストフェイスの順番: %1$s</string>
@@ -74,6 +74,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">英字・シンプル（内蔵・初期OFF）</string>
     <string name="settings_keyboard_face_builtin_number">数字（内蔵）</string>
     <string name="settings_keyboard_face_builtin_romaji">日本語・ローマ字（内蔵・初期OFF）</string>
+    <string name="settings_keyboard_face_edited">%1$s（編集済み）</string>
     <string name="settings_key_layout_new_name">じぶんの英字</string>
     <string name="settings_key_layout_new_kana_name">じぶんの日本語</string>
     <string name="settings_key_layout_new_number_name">じぶんの数字</string>
@@ -110,6 +111,9 @@
     <string name="settings_key_layout_restore_default">複製時のデフォルトに戻す</string>
     <string name="settings_key_layout_restore_default_title">複製した最初の状態へ戻しますか？</string>
     <string name="settings_key_layout_restore_default_msg">保存済みの変更も含め、名前・英字・記号の配列を複製直後の状態へ戻します。戻した結果を確定するには「保存」を押してください。</string>
+    <string name="settings_key_layout_restore_builtin">デフォルトに戻す</string>
+    <string name="settings_key_layout_restore_builtin_title">内蔵の配列へ戻しますか？</string>
+    <string name="settings_key_layout_restore_builtin_msg">保存済みの変更も含め、名前とキーの配列をアプリに入っている元の状態へ戻します。戻した結果を確定するには「保存」を押してください。</string>
     <string name="settings_key_layout_delete_confirm_title">このキーボード面を削除しますか？</string>
     <string name="settings_key_layout_delete_confirm_msg">「%1$s」は削除され、元に戻せません。</string>
     <string name="settings_key_layout_multi_select">複数選択</string>

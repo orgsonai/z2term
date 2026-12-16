@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Usado só nesta aba. O sistema escolhido nas Configurações não muda.</string>
     <string name="new_tab_os_none">Não há nenhum sistema instalado. Instale um em “Distribuição”, nas Configurações.</string>
     <string name="settings_section_key_layout">Layout das teclas (o seu)</string>
-    <string name="settings_key_layout_desc">Escolha aqui as faces a usar e a ordem delas. Duplique qualquer face para criar a sua; use Editar numa face personalizada para renomeá-la ou mudar as teclas.</string>
+    <string name="settings_key_layout_desc">Escolha aqui as faces a usar e a ordem delas. Editar muda diretamente o nome e as teclas de qualquer face, inclusive as embutidas; Duplicar cria uma cópia separada.</string>
     <string name="settings_keyboard_faces_title">Faces usadas pelo teclado</string>
     <string name="settings_keyboard_faces_desc">Ative ou desative cada face integrada ou personalizada e depois use as setas para definir a ordem usada pela tecla de próxima face. Pelo menos uma face fica ativada.</string>
     <string name="settings_keyboard_faces_preview">Ordem da próxima face: %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Letras — simples (integrado, desativado no início)</string>
     <string name="settings_keyboard_face_builtin_number">Números (integrado)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japonês — romaji (integrado, desativado no início)</string>
+    <string name="settings_keyboard_face_edited">%1$s (editada)</string>
     <string name="settings_key_layout_new_name">Minhas letras</string>
     <string name="settings_key_layout_new_kana_name">Meu japonês</string>
     <string name="settings_key_layout_new_number_name">Meus números</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Restaurar o padrão duplicado</string>
     <string name="settings_key_layout_restore_default_title">Restaurar o layout duplicado original?</string>
     <string name="settings_key_layout_restore_default_msg">Isto restaura o nome, o layout de letras e o layout de símbolos ao estado criado por Duplicar, incluindo mudanças já salvas. Depois, pressione Salvar para manter o resultado restaurado.</string>
+    <string name="settings_key_layout_restore_builtin">Restaurar o padrão embutido</string>
+    <string name="settings_key_layout_restore_builtin_title">Voltar ao layout embutido?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Volta o nome e as teclas ao layout que vem com o app, incluindo as mudanças salvas. Toque em Salvar para manter o resultado.</string>
     <string name="settings_key_layout_delete_confirm_title">Excluir esta face do teclado?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” será excluída e não poderá ser restaurada.</string>
     <string name="settings_key_layout_multi_select">Seleção múltipla</string>

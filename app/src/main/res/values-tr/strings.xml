@@ -61,7 +61,7 @@
     <string name="new_tab_os_hint">Yalnızca bu sekme için kullanılır. Ayarlar’da seçili işletim sistemi değişmez.</string>
     <string name="new_tab_os_none">Kurulu işletim sistemi yok. Ayarlar’daki “Dağıtım”dan bir tane kurun.</string>
     <string name="settings_section_key_layout">Tuş düzeni (kendinizin)</string>
-    <string name="settings_key_layout_desc">Kullanılacak yüzleri ve sıralarını buradan seçin. Kendinizinkini yapmak için herhangi bir yüzü çoğaltın; adını veya tuşlarını değiştirmek için özel yüzde Düzenle’yi kullanın.</string>
+    <string name="settings_key_layout_desc">Kullanılacak yüzleri ve sıralarını buradan seçin. Düzenle, yerleşik olanlar dahil her yüzün adını ve tuşlarını doğrudan değiştirir; Çoğalt ayrı bir kopya oluşturur.</string>
     <string name="settings_keyboard_faces_title">Klavyenin kullandığı yüzler</string>
     <string name="settings_keyboard_faces_desc">Her yerleşik veya özel yüzü açıp kapatın, sonra sonraki yüz tuşunun kullandığı sırayı oklarla ayarlayın. En az bir yüz etkin kalır.</string>
     <string name="settings_keyboard_faces_preview">Sonraki yüz sırası: %1$s</string>
@@ -70,6 +70,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Harfler — basit (yerleşik, başta kapalı)</string>
     <string name="settings_keyboard_face_builtin_number">Rakamlar (yerleşik)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japonca — romaji (yerleşik, başta kapalı)</string>
+    <string name="settings_keyboard_face_edited">%1$s (düzenlendi)</string>
     <string name="settings_key_layout_new_name">Harflerim</string>
     <string name="settings_key_layout_new_kana_name">Japoncam</string>
     <string name="settings_key_layout_new_number_name">Rakamlarım</string>
@@ -106,6 +107,9 @@
     <string name="settings_key_layout_restore_default">Çoğaltılmış varsayılanları geri yükle</string>
     <string name="settings_key_layout_restore_default_title">Çoğaltılmış özgün düzen geri yüklensin mi?</string>
     <string name="settings_key_layout_restore_default_msg">Bu, adı, harf düzenini ve sembol düzenini, zaten kaydedilmiş değişiklikler dahil Çoğalt’ın oluşturduğu duruma döndürür. Geri yüklenen sonucu tutmak için ardından Kaydet’e basın.</string>
+    <string name="settings_key_layout_restore_builtin">Yerleşik varsayılana dön</string>
+    <string name="settings_key_layout_restore_builtin_title">Yerleşik düzene dönülsün mü?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Kaydedilmiş değişiklikler dahil adı ve tuşları uygulamayla gelen düzene döndürür. Sonucu korumak için Kaydet’e dokunun.</string>
     <string name="settings_key_layout_delete_confirm_title">Bu klavye yüzü silinsin mi?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” silinecek ve geri getirilemeyecek.</string>
     <string name="settings_key_layout_multi_select">Çoklu seçim</string>

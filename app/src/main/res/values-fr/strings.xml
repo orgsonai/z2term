@@ -62,7 +62,7 @@
     <string name="new_tab_os_hint">Pour cet onglet seulement. Le système choisi dans les Paramètres ne change pas.</string>
     <string name="new_tab_os_none">Aucun système installé. Installez-en un depuis « Distribution » dans les Paramètres.</string>
     <string name="settings_section_key_layout">Disposition des touches (la vôtre)</string>
-    <string name="settings_key_layout_desc">Choisissez ici les faces à utiliser et leur ordre. Dupliquez une face pour créer la vôtre ; Modifier sur une face personnalisée permet de la renommer ou de changer ses touches.</string>
+    <string name="settings_key_layout_desc">Choisissez ici les faces à utiliser et leur ordre. Modifier change directement le nom et les touches de n’importe quelle face, y compris les faces intégrées ; Dupliquer crée une copie séparée.</string>
     <string name="settings_keyboard_faces_title">Faces utilisées par le clavier</string>
     <string name="settings_keyboard_faces_desc">Activez ou désactivez chaque face intégrée ou personnalisée, puis réglez avec les flèches l’ordre de la touche face suivante. Au moins une face reste active.</string>
     <string name="settings_keyboard_faces_preview">Ordre de la face suivante : %1$s</string>
@@ -71,6 +71,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Lettres — simple (intégré, désactivé au départ)</string>
     <string name="settings_keyboard_face_builtin_number">Chiffres (intégré)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japonais — romaji (intégré, désactivé au départ)</string>
+    <string name="settings_keyboard_face_edited">%1$s (modifiée)</string>
     <string name="settings_key_layout_new_name">Mes lettres</string>
     <string name="settings_key_layout_new_kana_name">Mon japonais</string>
     <string name="settings_key_layout_new_number_name">Mes chiffres</string>
@@ -107,6 +108,9 @@
     <string name="settings_key_layout_restore_default">Restaurer les valeurs dupliquées</string>
     <string name="settings_key_layout_restore_default_title">Restaurer la disposition dupliquée d’origine ?</string>
     <string name="settings_key_layout_restore_default_msg">Remet le nom, la disposition des lettres et celle des symboles dans l’état créé par Dupliquer, y compris les changements déjà enregistrés. Appuyez ensuite sur Enregistrer pour garder le résultat.</string>
+    <string name="settings_key_layout_restore_builtin">Restaurer la disposition intégrée</string>
+    <string name="settings_key_layout_restore_builtin_title">Revenir à la disposition intégrée ?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Remet le nom et les touches tels que fournis avec l’appli, modifications enregistrées comprises. Appuyez sur Enregistrer pour conserver le résultat.</string>
     <string name="settings_key_layout_delete_confirm_title">Supprimer cette face du clavier ?</string>
     <string name="settings_key_layout_delete_confirm_msg">« %1$s » sera supprimée et ne pourra pas être restaurée.</string>
     <string name="settings_key_layout_multi_select">Sélection multiple</string>

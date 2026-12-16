@@ -69,7 +69,7 @@
     <string name="new_tab_os_none">No OS is installed. Install one from “Distro” in Settings.</string>
     <!-- Custom key layouts (0.8.408–0.8.411, stages 2–4 + default sizing) -->
     <string name="settings_section_key_layout">Key layout (your own)</string>
-    <string name="settings_key_layout_desc">Choose the faces to use and their order here. Duplicate any face to make your own; use Edit on a custom face to rename it or change its keys.</string>
+    <string name="settings_key_layout_desc">Choose the faces to use and their order here. Edit changes a face\'s name and keys directly, including the built-in ones; Duplicate makes a separate copy.</string>
     <string name="settings_keyboard_faces_title">Faces used by the keyboard</string>
     <string name="settings_keyboard_faces_desc">Turn each built-in or custom face on or off, then use the arrows to set the order used by the next-face key. At least one face stays enabled.</string>
     <string name="settings_keyboard_faces_preview">Next-face order: %1$s</string>
@@ -78,6 +78,7 @@
     <string name="settings_keyboard_face_builtin_ascii_simple">Letters — simple (built in, initially off)</string>
     <string name="settings_keyboard_face_builtin_number">Numbers (built in)</string>
     <string name="settings_keyboard_face_builtin_romaji">Japanese — romaji (built in, initially off)</string>
+    <string name="settings_keyboard_face_edited">%1$s (edited)</string>
     <string name="settings_key_layout_new_name">My letters</string>
     <string name="settings_key_layout_new_kana_name">My Japanese</string>
     <string name="settings_key_layout_new_number_name">My numbers</string>
@@ -114,6 +115,9 @@
     <string name="settings_key_layout_restore_default">Restore duplicated defaults</string>
     <string name="settings_key_layout_restore_default_title">Restore the original duplicated layout?</string>
     <string name="settings_key_layout_restore_default_msg">This restores the name, letter layout and symbol layout to the state created by Duplicate, including changes already saved. Press Save afterward to keep the restored result.</string>
+    <string name="settings_key_layout_restore_builtin">Restore the built-in default</string>
+    <string name="settings_key_layout_restore_builtin_title">Go back to the built-in layout?</string>
+    <string name="settings_key_layout_restore_builtin_msg">Returns the name and the keys to the layout that comes with the app, including saved changes. Press Save to keep the result.</string>
     <string name="settings_key_layout_delete_confirm_title">Delete this keyboard face?</string>
     <string name="settings_key_layout_delete_confirm_msg">“%1$s” will be deleted and cannot be restored.</string>
     <string name="settings_key_layout_multi_select">Multiple selection</string>
