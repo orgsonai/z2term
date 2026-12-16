@@ -120,7 +120,7 @@ There is no `key shade`: the notification shade (system UI) is never available t
 
 - Before an operation on `#n`, the element from the last `look` is compared with what is on screen now. If the kind, text, ID or position differs, nothing is sent and `error:"stale"` is returned. The AI can continue after another `look`.
 - If the element changes right before the tap, nothing is tapped. Operations are never resent or silently turned into coordinate taps, the same as `z2-action`.
-- A successful operation returns `{"ok":true}` as soon as it was sent (1.2.65). Only with `--watch` (MCP: `"watch": true`) does it also return `changed`: whether the screen changed within one second. Up to 1.2.64 element operations always watched and waited a full second when nothing changed. Check the result with `--shot`, `wait` or `look`.
+- A successful operation returns `{"ok":true}` as soon as it was sent (1.2.65). From 1.2.66 it also returns the element actually operated as `target` (role, text, description, hint, id; `at` for coordinates), so an AI that mixed up numbers and pressed the wrong element notices before its next step. The guide tells the AI to address anything that cannot be undone (send, post, buy, delete, close) by name (`text=` and so on), not by number. Only with `--watch` (MCP: `"watch": true`) does it also return `changed`: whether the screen changed within one second. Up to 1.2.64 element operations always watched and waited a full second when nothing changed. Check the result with `--shot`, `wait` or `look`.
 
 ### 4.2.1 Going faster: colours as text and several steps per call (1.0.38)
 

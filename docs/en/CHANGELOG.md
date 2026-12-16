@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.66 (versionCode 1239)** AI app control makes mistaken presses noticeable. Operation replies now include what was actually pressed (the button's name and so on). The AI guide now tells the AI to address anything that cannot be undone, such as send, buy or delete, by name rather than by number, and to keep notes of what it learned in an app the first time. Also fixed: operating with an old number after the screen changed could return an internal error instead of "the screen changed; look again".
+
 **1.2.65 (versionCode 1238)** AI app control is faster. An AI can now hand `seq` conditions such as "tap this if it is shown" (`if` / `unless`) and "repeat until this appears" (`--repeat` / `--until`), and the phone reacts in about 0.1 s instead of waiting seconds for the AI to think between steps. Watching for one second whether the screen changed after an element operation now happens only on request (`--watch`), so operations that change nothing no longer wait that second. `wait` and `wait-change` now check every 0.1 s instead of 0.25 s.
 
 **1.2.64 (versionCode 1237)** ⚙ Settings has a new "Battery and network" group that gathers settings affecting the whole app. Low-power mode and the data limit moved here from Command list › Servers, and background process protection from "Permissions, lock and notifications". The 🔒 background keep-alive and 🔅 screen-on lock switches are always here too, whether or not their toolbar buttons are hidden. The display language (Language) moved from the end of "Keyboard, input" to the top of the "Display" group, and the "/ Language" marker now sits in "Display / Language". All values are kept.

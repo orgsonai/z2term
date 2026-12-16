@@ -1013,15 +1013,23 @@ internal object UiBridge {
         // 1 秒まるまる待っていた (AI の 1 手が遅くなる)。結果は --shot / wait / wait-change / 次の look で見る。
         // 座標で押すときは頼まれても見張らない (swipe と同じ理由)。
         @Suppress("NAME_SHADOWING") val watch = watch && target !is Target.Point
+        var acted: AndroidUiLook.Element? = null
         val changed = runBlocking {
             val before = if (watch) AndroidUiLook.fingerprint() else null
-            AndroidUiLook.act(op, target, text, append, { pkg ->
+            acted = AndroidUiLook.act(op, target, text, append, { pkg ->
                 if (pkg != window.pkg) throw Refusal("changed", "The foreground app changed; look again")
             }, holdMs, peek)
             if (watch) changedAfter(before) else null
         }
         touch(app, window.pkg)
-        return success().apply { changed?.let { put("changed", it) } }.putPeek(peek)
+        // 相手にした要素を返す (1.2.66)。番号を読み違えて別の要素を押したとき、AI が次の手の前に気づけるように。
+        val targetJson = acted?.let { e ->
+            JSONObject().put("role", e.role).apply {
+                e.text?.let { put("text", it) }; e.desc?.let { put("desc", it) }
+                e.hint?.let { put("hint", it) }; e.id?.let { put("id", it) }
+            }
+        } ?: (target as? Target.Point)?.let { JSONObject().put("at", JSONArray(listOf(it.x, it.y))) }
+        return success().apply { targetJson?.let { put("target", it) }; changed?.let { put("changed", it) } }.putPeek(peek)
     }
 
     /** 操作の後 1 秒以内に画面が変わったか。遷移の完了までは保証しない。 */

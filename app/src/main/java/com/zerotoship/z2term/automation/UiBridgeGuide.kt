@@ -148,7 +148,9 @@ that closes on release). MS must be shorter than the gesture; leave at least 300
 wait up to a third of a second for Android's limit. `held` false means the image may show the screen after release:
 use a smaller MS or a longer gesture. `--peek` and `--shot` can be combined (MCP: `peek_ms`).
 
-Operation results: `{"ok":true}`, returned as soon as the operation was sent. Add `--watch` (MCP: `"watch": true`) to an
+Operation results: `{"ok":true,"target":{...}}`, returned as soon as the operation was sent. `target` is the element
+that was actually operated (`role` and its `text`, `desc`, `hint`, `id`), or `{"at":[x,y]}` for coordinates. Read it
+after every operation: if it is not the element you meant, stop, look and tell the user what happened. Add `--watch` (MCP: `"watch": true`) to an
 element operation or `key` to also get `changed`: whether the screen changed within one second (it waits up to that
 second when nothing changes). Coordinate operations (`tap @X,Y`, `long @X,Y`, `swipe`, `drag`) never watch: screens
 operated by coordinates are usually a single drawn surface where changes cannot be detected. Check the result with
@@ -335,7 +337,9 @@ notification. You learn about it as the reply to your next call:
 - `z2-ui note <package> <text>` or `z2-ui note <package> -` (text from stdin): replaces your notes, up to 64 KiB.
   The app version is recorded automatically.
 - Read notes before working in an app. If `notes.current` is false (the app was updated), use them but verify each step.
-- Write notes after you learn something reusable. Keep them short and factual. Prefer resource ids over labels,
+- Write notes after you learn something reusable, at the latest when you finish your first task in an app: how to
+  reach screens, which buttons only work by coordinates or long press, what is missing from look. The next task then
+  skips the exploring, which is most of the time of a first task. Keep them short and factual. Prefer resource ids over labels,
   because labels change with language and updates. Suggested structure:
   - Screens: how to reach each screen, e.g. "Search: tap id=org.example.app:id/search (magnifier, top right)".
   - Elements: ids or stable selectors for important buttons and fields.
@@ -392,6 +396,9 @@ notification. You learn about it as the reply to your next call:
 - Do only what the user asked. Before irreversible actions (sending messages, posting, purchases, deleting,
   changing account settings), make sure the user explicitly asked for that exact action. If in doubt, ask first.
 - Use the minimum number of operations. Look before every operation; do not chain operations blindly.
+- Address anything that cannot be undone (send, post, buy, pay, delete, close, sign out) by name (`text=`, `desc=`,
+  `id=`), not by `#N`: numbers are reassigned at every look and are easy to mix up after the screen changes (for
+  example after closing one of several items). Check `target` in the reply before the next step.
 - Never enter passwords or one-time codes. If a login is needed, ask the user to do it, then continue.
 - Do not read notifications or messages beyond what the task needs, and do not copy private content elsewhere.
 - When you finish working in other apps, call `z2-ui done` (MCP: done) as your last call, also after `ended`,

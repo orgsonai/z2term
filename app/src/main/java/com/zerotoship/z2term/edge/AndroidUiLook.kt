@@ -247,7 +247,10 @@ internal object AndroidUiLook {
                 var visit = next(root(window.service, window.id)?.also { chain += it }
                     ?: throw Refusal("no_window", "The foreground window has no readable content"), emptyList(), null)
                 for (i in wanted.path) {
-                    val child = visit.node.getChild(i)?.also { chain += it } ?: throw Refusal("stale", "The screen changed; look again")
+                    // ⚠ 子の数より大きい番号で getChild を呼ぶと、null ではなく配列の範囲外で落ちる
+                    // (「length=1; index=1」の error として AI に返っていた。1.2.66)。数を見てから取る。
+                    val child = (if (i < visit.node.childCount) visit.node.getChild(i) else null)?.also { chain += it }
+                        ?: throw Refusal("stale", "The screen changed; look again")
                     visit = next(child, visit.path + i, visit)
                 }
                 val found = element(visit, window, all = true)
@@ -278,8 +281,12 @@ internal object AndroidUiLook {
     }
 
     /** [op] (`tap` / `long` / `type` / `enter`) を 1 回だけ送る。 */
+    /**
+     * 操作を送る。要素で指したときは、実際に相手にした要素を返す (1.2.66。AI が押した相手を返事で確かめられるように)。
+     * 座標のときは null。
+     */
     suspend fun act(op: String, target: Target, text: String?, append: Boolean, gate: (String) -> Unit,
-        holdMs: Long = 600, peek: Peek? = null) {
+        holdMs: Long = 600, peek: Peek? = null): Element? {
         val window = window() ?: throw Refusal("no_window", "No foreground app window")
         gate(window.pkg)
         if (target is Target.Point) {
@@ -287,7 +294,7 @@ internal object AndroidUiLook {
             if (!window.bounds.contains(target.x, target.y)) throw Refusal("outside", "The point is outside the foreground app window")
             if (AndroidActions.gesturesInFlight()) throw Refusal("busy", "Wait for the previous gesture to finish")
             gesture(window.service, listOf(target.x to target.y), if (op == "long") holdMs else 80, peek)
-            return
+            return null
         }
         val located = locate(window, target)
         try {
@@ -326,6 +333,7 @@ internal object AndroidUiLook {
                 }
                 else -> throw Refusal("bad_args", "Unknown operation: $op")
             }
+            return located.element
         } finally { located.retained.forEach { it.recycle() } }
     }
 
