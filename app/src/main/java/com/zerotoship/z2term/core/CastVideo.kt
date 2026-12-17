@@ -19,8 +19,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.emulator.TerminalEmulator
-import com.zerotoship.z2term.icon.setZ2SmallIcon
 import com.zerotoship.z2term.emulator.resolveTheme
+import com.zerotoship.z2term.icon.setZ2SmallIcon
 import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.settings.CustomThemeStore
 import com.zerotoship.z2term.ui.terminal.drawBuffer
@@ -31,95 +31,132 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.ceil
 
 /**
- * 再生用の記録 (.cast) を MP4 にする (1.2.77・利用者の要望)。外のライブラリは使わず、Android の
- * 動画の変換器 (MediaCodec の H.264) と MediaMuxer だけで作る (ライセンスの追加なし)。
+ * 再生用の記録 (.cast) を MP4 (1.2.77) と GIF (1.2.78) に書き出す (利用者の要望)。外のライブラリは使わない
+ * (MP4 は Android の MediaCodec の H.264 と MediaMuxer、GIF は自前の [GifWriter]。ライセンスの追加なし)。
  *
  * - **見た目はタブと同じ** (利用者の決定): タブの描画と同じ [drawBuffer] で、今の書体 ([TerminalFontOptions]) と
  *   色の組み合わせ (テーマ) で 1 コマずつ画像に描く。記録は見えない [TerminalEmulator] に流す。
- * - **大きさは横 1280 に収める** (利用者の決定): 記録の桁数 (途中の大きさの変化も含めた最大) から文字の大きさを決める。
- *   縦は行数で決まる。変換器が受けない大きさなら同じ比で小さくする。
- * - **時間は再生と同じ** (利用者の決定): 待ちは速さで割り、maxWait 秒より長くは待たない
- *   ([CastFrames.timeline])。画面が変わったコマだけを、その時刻を付けて渡す (最大 1 秒 [FPS] コマ)。最後の画面は [HOLD_END_SECONDS] 秒見せる。
- * - 画像 (ARGB) を YUV420 に直して `getInputImage` へ書く (どの機種の変換器でも受ける形)。時刻を自分で付けられるのは
- *   この渡し方だけ (Surface に描くと、変換にかかった時間がそのまま動画の時刻になる)。
+ * - **大きさは横幅で指定し、縦横比は保つ** (利用者の決定、[ExportOptions.width]): 記録の中で最大の桁数
+ *   ([CastFrames.largestSize]) が横幅に収まるように文字の大きさを決め、縦は行数で決まる。MP4 は 16 の倍数に揃え、
+ *   変換器が受けない大きさなら同じ比で小さくする。
+ * - **時間** ([ExportTimeline]): 待ちは速さで割り、長い待ちは縮める。1/[ExportOptions.fps] 秒の枠ごとに、画面が
+ *   変わった枠だけを 1 コマにする。範囲 ([ExportOptions.from]〜[ExportOptions.to]) を切り出せる。最後の画面は
+ *   [HOLD_END_SECONDS] 秒見せる。
+ * - MP4 は画像 (ARGB) を YUV420 に直して `getInputImage` へ時刻つきで書く (Surface に描くと、変換にかかった時間が
+ *   そのまま動画の時刻になって、時刻を付けられないため)。
+ * - GIF は全部のコマで共通の 256 色。先に一度コマを描いて色を数え ([GifPalette])、それから書く。
  */
 internal object CastVideo {
-    const val TARGET_WIDTH = 1280
-    const val FPS = 30
     const val HOLD_END_SECONDS = 1.0
     private const val PAD_PX = 8
     private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
 
-    /**
-     * [recording] を [out] へ MP4 で書く。[onProgress] は 0〜100。[cancelled] が true になったら止めて false。
-     * 書けたら true。途中で失敗したら例外 (書きかけのファイルは消す)。
-     */
-    fun encode(context: Context, recording: Cast.Recording, out: File, speed: Double, maxWait: Double,
-        onProgress: (Int) -> Unit, cancelled: () -> Boolean): Boolean {
-        val snapshot = runBlocking { AppSettings(context).flow.first() }
-        CustomThemeStore.ensureLoaded(context)
-        val theme = resolveTheme(snapshot.themeName, CustomThemeStore.theme.value)
-        val typeface = TerminalFontOptions.loadTypeface(context, TerminalFontOptions.byId(snapshot.fontId)) ?: Typeface.MONOSPACE
+    /** 文字の大きさと画像の大きさ。[codec] は MP4 の変換器の名前 (GIF は null)。 */
+    private class Layout(val textPaint: Paint, val cellW: Float, val lineHeight: Float, val baseline: Float,
+        val width: Int, val height: Int, val codec: String?)
 
-        val (maxCols, maxRows) = CastFrames.largestSize(recording)
-        val probe = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 100f }
-        val cellW100 = probe.measureText("M").coerceAtLeast(1f)
-        var textSize = (TARGET_WIDTH - 2 * PAD_PX) * 100f / (maxCols * cellW100)
-        var chosen: Triple<Int, Int, String>? = null
-        while (chosen == null) {
-            val (w, h) = frameSize(typeface, textSize, maxCols, maxRows)
-            val name = encoderFor(w, h)
-            if (name != null) chosen = Triple(w, h, name)
-            else {
-                textSize *= 0.9f
-                if (textSize < 4f) throw IllegalStateException("No video encoder accepts this screen size")
+    /** 見えない画面と、それを描く画像。 */
+    private class Screen(context: Context, recording: Cast.Recording, private val layout: Layout,
+        snapshot: AppSettings.Snapshot) {
+        val emu = TerminalEmulator(output = {}, initialRows = recording.rows, initialColumns = recording.cols)
+        private val bitmap = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        private val canvas = android.graphics.Canvas(bitmap)
+        private val bgPaint = Paint().apply { isAntiAlias = false }
+        private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val underlinePaint = Paint().apply { strokeWidth = (layout.textPaint.textSize / 14f).coerceAtLeast(1f) }
+        val pixels = IntArray(layout.width * layout.height)
+
+        init {
+            CustomThemeStore.ensureLoaded(context)
+            emu.colors.applyTheme(resolveTheme(snapshot.themeName, CustomThemeStore.theme.value))
+            emu.ambiguousAsWide = snapshot.ambiguousAsWide
+        }
+
+        fun apply(e: Cast.Event) {
+            when (e.type) {
+                "o" -> { val b = e.data.toByteArray(Charsets.UTF_8); emu.processBytes(b, b.size) }
+                "r" -> Cast.size(e.data)?.let { (c, r) -> emu.resize(r, c) }
             }
         }
-        val (width, height, codecName) = checkNotNull(chosen)
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; this.textSize = textSize; isSubpixelText = true }
-        val metrics = textPaint.fontMetrics
-        val lineHeight = (metrics.descent - metrics.ascent + metrics.leading).coerceAtLeast(1f)
-        val cellW = textPaint.measureText("M").coerceAtLeast(1f)
-        val baseline = -metrics.ascent
-        val bgPaint = Paint().apply { isAntiAlias = false }
-        val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val underlinePaint = Paint().apply { strokeWidth = (textSize / 14f).coerceAtLeast(1f) }
 
-        val emu = TerminalEmulator(output = {}, initialRows = recording.rows, initialColumns = recording.cols)
-        emu.colors.applyTheme(theme)
-        emu.ambiguousAsWide = snapshot.ambiguousAsWide
-
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        val pixels = IntArray(width * height)
-        fun render() {
+        fun render(): IntArray {
             bgPaint.color = emu.colors.defaultBackground
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+            canvas.drawRect(0f, 0f, layout.width.toFloat(), layout.height.toFloat(), bgPaint)
             canvas.save()
             canvas.translate(PAD_PX.toFloat(), PAD_PX.toFloat())
-            drawBuffer(canvas, emu, textPaint, bgPaint, handlePaint, underlinePaint, cellW, lineHeight, baseline,
-                emu.buffer.rows, emu.buffer.columns, scrollOffset = 0, selection = null)
+            drawBuffer(canvas, emu, layout.textPaint, bgPaint, handlePaint, underlinePaint, layout.cellW, layout.lineHeight,
+                layout.baseline, emu.buffer.rows, emu.buffer.columns, scrollOffset = 0, selection = null)
             canvas.restore()
-            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            bitmap.getPixels(pixels, 0, layout.width, 0, 0, layout.width, layout.height)
+            return pixels
         }
 
+        fun recycle() = bitmap.recycle()
+    }
+
+    /**
+     * [recording] を [options] のとおり [out] へ書き出す。[onProgress] は 0〜100。
+     * 途中で失敗したら例外 (書きかけのファイルは消す)。
+     */
+    fun export(context: Context, recording: Cast.Recording, out: File, options: ExportOptions, onProgress: (Int) -> Unit) {
+        val snapshot = runBlocking { AppSettings(context).flow.first() }
+        val typeface = TerminalFontOptions.loadTypeface(context, TerminalFontOptions.byId(snapshot.fontId)) ?: Typeface.MONOSPACE
+        val layout = layout(typeface, recording, options)
+        var ok = false
+        try {
+            when (options.format) {
+                ExportFormat.MP4 -> mp4(context, recording, layout, snapshot, options, out, onProgress)
+                ExportFormat.GIF -> gif(context, recording, layout, snapshot, options, out, onProgress)
+            }
+            ok = true
+        } finally {
+            if (!ok) out.delete()
+        }
+    }
+
+    /** 横幅 ([ExportOptions.width]) に最大の桁数が収まる文字の大きさ。MP4 は変換器が受ける大きさまで縮める。 */
+    private fun layout(typeface: Typeface, recording: Cast.Recording, options: ExportOptions): Layout {
+        val (cols, rows) = CastFrames.largestSize(recording)
+        val probe = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 100f }
+        val cellW100 = probe.measureText("M").coerceAtLeast(1f)
+        var textSize = (options.width - 2 * PAD_PX) * 100f / (cols * cellW100)
+        while (true) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; this.textSize = textSize; isSubpixelText = true }
+            val m = paint.fontMetrics
+            val lineHeight = (m.descent - m.ascent + m.leading).coerceAtLeast(1f)
+            val cellW = paint.measureText("M").coerceAtLeast(1f)
+            var w = ceil(cols * cellW + 2 * PAD_PX).toInt().coerceAtLeast(16)
+            var h = ceil(rows * lineHeight + 2 * PAD_PX).toInt().coerceAtLeast(16)
+            if (options.format == ExportFormat.GIF) return Layout(paint, cellW, lineHeight, -m.ascent, w, h, null)
+            w = ((w + 15) / 16) * 16; h = ((h + 15) / 16) * 16
+            encoderFor(w, h)?.let { return Layout(paint, cellW, lineHeight, -m.ascent, w, h, it) }
+            textSize *= 0.9f
+            if (textSize < 4f) throw IllegalStateException("No video encoder accepts this screen size")
+        }
+    }
+
+    private fun mp4(context: Context, recording: Cast.Recording, layout: Layout, snapshot: AppSettings.Snapshot,
+        options: ExportOptions, out: File, onProgress: (Int) -> Unit) {
+        val width = layout.width; val height = layout.height
+        val screen = Screen(context, recording, layout, snapshot)
         val format = MediaFormat.createVideoFormat(MIME, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, (width * height * 3).coerceIn(1_000_000, 12_000_000))
-            setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+            setInteger(MediaFormat.KEY_FRAME_RATE, options.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
-        val codec = MediaCodec.createByCodecName(codecName)
+        val codec = MediaCodec.createByCodecName(checkNotNull(layout.codec))
         var muxer: MediaMuxer? = null
         var track = -1
         var muxing = false
         val info = MediaCodec.BufferInfo()
-        var ok = false
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
@@ -148,7 +185,7 @@ internal object CastVideo {
             }
 
             var lastPts = -1L
-            fun submit(seconds: Double, end: Boolean = false) {
+            fun submit(seconds: Double, pixels: IntArray?) {
                 var pts = (seconds * 1_000_000).toLong()
                 if (pts <= lastPts) pts = lastPts + 1
                 lastPts = pts
@@ -157,7 +194,7 @@ internal object CastVideo {
                     index = codec.dequeueInputBuffer(10_000L)
                     if (index < 0) drain(false)
                 } while (index < 0)
-                if (end) {
+                if (pixels == null) {
                     codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     return
                 }
@@ -167,48 +204,45 @@ internal object CastVideo {
                 drain(false)
             }
 
-            val times = CastFrames.timeline(recording, speed, maxWait)
-            val events = recording.events
-            var slot = 0L
-            var dirty = true   // 最初の空の画面も 1 コマ
-            var shown = -1
-            for (i in events.indices) {
-                if (cancelled()) return false
-                val eventSlot = (times[i] * FPS).toLong()
-                if (dirty && eventSlot > slot) { render(); submit(slot.toDouble() / FPS); dirty = false }
-                slot = maxOf(slot, eventSlot)
-                val e = events[i]
-                when (e.type) {
-                    "o" -> { val b = e.data.toByteArray(Charsets.UTF_8); emu.processBytes(b, b.size); dirty = true }
-                    "r" -> Cast.size(e.data)?.let { (c, r) -> emu.resize(r, c); dirty = true }
-                }
-                val percent = (i + 1) * 100 / events.size
-                if (percent != shown) { shown = percent; onProgress(percent) }
-            }
-            render()
-            submit(slot.toDouble() / FPS)
-            submit(slot.toDouble() / FPS + HOLD_END_SECONDS)   // 最後の画面を見せておく
-            submit(slot.toDouble() / FPS + HOLD_END_SECONDS + 1.0 / FPS, end = true)
+            val endTime = ExportTimeline.run(recording, options, HOLD_END_SECONDS,
+                apply = { screen.apply(recording.events[it]) },
+                emit = { t -> submit(t, screen.render()) },
+                progress = onProgress)
+            // 最後の画面を終わりまで見せる (同じ絵をもう 1 コマ)。
+            submit(endTime, screen.pixels)
+            submit(endTime + 1.0 / options.fps, null)
             drain(true)
-            ok = true
-            return true
         } finally {
             runCatching { codec.stop() }; runCatching { codec.release() }
             runCatching { if (muxing) muxer?.stop() }; runCatching { muxer?.release() }
-            bitmap.recycle()
-            if (!ok) out.delete()
+            screen.recycle()
         }
     }
 
-    /** 文字の大きさから動画の大きさ (変換器が好む 16 の倍数)。 */
-    private fun frameSize(typeface: Typeface, textSize: Float, cols: Int, rows: Int): Pair<Int, Int> {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; this.textSize = textSize }
-        val m = p.fontMetrics
-        val lineHeight = (m.descent - m.ascent + m.leading).coerceAtLeast(1f)
-        val w = ceil(cols * p.measureText("M") + 2 * PAD_PX).toInt()
-        val h = ceil(rows * lineHeight + 2 * PAD_PX).toInt()
-        fun up16(v: Int) = ((v + 15) / 16) * 16
-        return up16(w.coerceAtLeast(64)) to up16(h.coerceAtLeast(64))
+    private fun gif(context: Context, recording: Cast.Recording, layout: Layout, snapshot: AppSettings.Snapshot,
+        options: ExportOptions, out: File, onProgress: (Int) -> Unit) {
+        // 1 回目: コマを描いて色を数える (全部のコマで共通の 256 色を決めるため)。
+        val counting = Screen(context, recording, layout, snapshot)
+        val builder = GifPalette.Builder()
+        try {
+            ExportTimeline.run(recording, options, HOLD_END_SECONDS,
+                apply = { counting.apply(recording.events[it]) },
+                emit = { builder.add(counting.render(), step = 3) },
+                progress = { onProgress(it * 3 / 10) })
+        } finally { counting.recycle() }
+        val palette = builder.build()
+        // 2 回目: 書く。
+        val screen = Screen(context, recording, layout, snapshot)
+        try {
+            BufferedOutputStream(FileOutputStream(out), 64 * 1024).use { stream ->
+                val writer = GifWriter(stream, layout.width, layout.height, palette)
+                val endTime = ExportTimeline.run(recording, options, HOLD_END_SECONDS,
+                    apply = { screen.apply(recording.events[it]) },
+                    emit = { t -> writer.frame(t, screen.render()) },
+                    progress = { onProgress(30 + it * 7 / 10) })
+                writer.finish(endTime)
+            }
+        } finally { screen.recycle() }
     }
 
     /** その大きさを受ける H.264 の変換器の名前。無ければ null。 */
@@ -250,17 +284,20 @@ internal object CastVideo {
 }
 
 /**
- * MP4 にする仕事の受付 (1.2.77)。1 本ずつ順に変換し、進み具合を通知と [jobs] (⚪ の画面) に出す。
- * できたら「開く」付きの通知を出す。置き場は ⚪ の保存先 (ログと同じフォルダ)。
+ * 書き出しの受付 (1.2.77、GIF と指定は 1.2.78)。1 本ずつ順に変換し、進み具合を通知と [jobs] (⚪ の画面) に出す。
+ * できたら「開く」付きの通知を出す。置き場は ⚪ の保存先 (ログと同じフォルダ)、名前は記録と同じで拡張子だけ違う。
  */
 internal object CastVideoJobs {
     private const val CHANNEL = "z2term_cast_video"
     private const val NOTIFY_BASE = 7900
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "z2term-mp4").apply { isDaemon = true } }
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "z2term-export").apply { isDaemon = true } }
 
-    /** 変換を待っている・している記録 (ファイル名 → 進み具合 0〜100、待ちは -1)。 */
+    /** 待っている・変換している仕事 ([key] → 進み具合 0〜100、待ちは -1)。 */
     private val _jobs = MutableStateFlow<Map<String, Int>>(emptyMap())
     val jobs: StateFlow<Map<String, Int>> = _jobs.asStateFlow()
+
+    /** ⚪ の画面で行を見分ける名前 (記録のファイル名と形)。 */
+    fun key(castName: String, format: ExportFormat) = "$castName|${format.ext}"
 
     /** ⚪ の保存先 (ホームの下の実体のフォルダ)。 */
     fun logDir(context: Context, snapshot: AppSettings.Snapshot): File {
@@ -268,37 +305,39 @@ internal object CastVideoJobs {
         return File(File(context.filesDir, "shared_home"), rel)
     }
 
-    /** できる MP4 の置き場。記録と同じ名前の .mp4 (作り直すと上書き。記録から作り直せるものなので)。 */
-    fun outputFor(dir: File, castName: String): File = File(dir, castName.removeSuffix(".cast") + ".mp4")
+    /** できるファイルの置き場。記録と同じ名前で拡張子だけ違う (作り直すと上書き。記録から作り直せるものなので)。 */
+    fun outputFor(dir: File, castName: String, format: ExportFormat): File =
+        File(dir, castName.removeSuffix(".cast") + "." + format.ext)
 
     /**
-     * 記録を変換に回す。[key] は ⚪ の画面で行を見分ける名前 (記録のファイル名)。[load] は変換の順番が来てから
-     * 裏で呼ぶ (画面から押したときに読み込みで止めない)。同じ [key] が待っている・変換中なら何もしない。
+     * 記録を書き出しに回す。[load] は順番が来てから裏で呼ぶ (画面から押したときに読み込みで止めない)。
+     * 同じ記録・同じ形が待っている・変換中なら何もしない。
      */
-    fun start(context: Context, key: String, out: File, speed: Double = 1.0, maxWait: Double = 2.0, load: () -> Cast.Recording) {
+    fun start(context: Context, castName: String, out: File, options: ExportOptions, load: () -> Cast.Recording) {
         val app = context.applicationContext
+        val key = key(castName, options.format)
         if (_jobs.value.containsKey(key)) return
         _jobs.update { it + (key to -1) }
         val id = NOTIFY_BASE + (key.hashCode() and 0xff)
         worker.execute {
             channel(app)
-            fun notify(text: String, percent: Int?) = runCatching {
+            fun notify(percent: Int) = runCatching {
                 NotificationManagerCompat.from(app).notify(id, NotificationCompat.Builder(app, CHANNEL)
                     .setZ2SmallIcon(app).setContentTitle(app.getString(R.string.log_mp4_working))
-                    .setContentText(text).setOnlyAlertOnce(true).setOngoing(true)
-                    .apply { if (percent != null) setProgress(100, percent, false) }.build())
+                    .setContentText(out.name).setOnlyAlertOnce(true).setOngoing(true)
+                    .setProgress(100, percent, false).build())
             }
             try {
-                notify(out.name, 0)
+                notify(0)
                 out.parentFile?.mkdirs()
                 val recording = load()
-                CastVideo.encode(app, recording, out, speed, maxWait, onProgress = { p ->
+                CastVideo.export(app, recording, out, options) { p ->
                     _jobs.update { it + (key to p) }
-                    notify(out.name, p)
-                }, cancelled = { false })
-                done(app, id, out)
+                    notify(p)
+                }
+                done(app, id, out, options.format)
             } catch (e: Throwable) {
-                Log.w("CastVideoJobs", "mp4 failed: $key", e)
+                Log.w("CastVideoJobs", "export failed: $key", e)
                 runCatching {
                     NotificationManagerCompat.from(app).notify(id, NotificationCompat.Builder(app, CHANNEL)
                         .setZ2SmallIcon(app).setContentTitle(app.getString(R.string.log_mp4_failed))
@@ -310,18 +349,18 @@ internal object CastVideoJobs {
         }
     }
 
-    private fun done(app: Context, id: Int, out: File) = runCatching {
+    private fun done(app: Context, id: Int, out: File, format: ExportFormat) = runCatching {
         NotificationManagerCompat.from(app).notify(id, NotificationCompat.Builder(app, CHANNEL)
             .setZ2SmallIcon(app).setContentTitle(app.getString(R.string.log_mp4_done))
             .setContentText(out.name).setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(app, id, viewIntent(app, out),
+            .setContentIntent(PendingIntent.getActivity(app, id, viewIntent(app, out, format),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
     }
 
-    /** MP4 を他のアプリ (動画の再生) で開く Intent。 */
-    fun viewIntent(context: Context, file: File): Intent {
+    /** できたファイルを他のアプリ (動画・画像を見るもの) で開く Intent。 */
+    fun viewIntent(context: Context, file: File, format: ExportFormat): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.sharedfiles", file)
-        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4")
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, format.mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

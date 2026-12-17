@@ -1307,7 +1307,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
     override val viewUnreadable: String get() = "z2-view: nicht lesbare Datei:"
     override val sessionReplayAsk: String get() = "z2-session replay: aufgezeichnet mit %s, dieser Tab hat %s. Positionsbasierte Bildschirme können zerfallen. Trotzdem abspielen? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: die Aufzeichnung änderte die Größe (%s); die Tab-Größe wurde nicht geändert"
-    override val sessionReplayMp4: String get() = "z2-session replay: die MP4 wird im Hintergrund erstellt; eine Benachrichtigung meldet, wann sie fertig ist"
+    override val sessionReplayMp4: String get() = "z2-session replay: der Export läuft im Hintergrund; eine Benachrichtigung meldet, wann er fertig ist"
 
     override val vncHelp: String get() = """
         |# z2-vnc [Host][:Port] … einen VNC-Bildschirm in einem neuen Tab öffnen (vorher nichts eintragen).
@@ -1685,7 +1685,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |#           --alt (Vollbild-Apps) --raw (Farben und Steuerzeichen behalten) --mask (Schlüssel verbergen) --timestamp (Zeit pro Zeile)
         |#           --replay (auch eine .cast-Aufzeichnung: Zeiten und Größenänderungen)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … spielt eine .cast in einem unsichtbaren Bildschirm ab, schreibt den zu erwartenden Log-Inhalt nach <Name>.dryrun.txt und zeigt die Änderungen zum letzten Ergebnis
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4] … spielt eine .cast in diesem Tab wie aufgezeichnet ab (Strg+C stoppt). Am besten in der aufgezeichneten Größe
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … spielt eine .cast in diesem Tab wie aufgezeichnet ab (Strg+C stoppt). Am besten in der aufgezeichneten Größe
         |# z2-session attach <Tab>             … mit diesem Tab verbunden bleiben und einfach darin tippen
         |#   verlassen mit Strg+] (jederzeit) oder mit ~. am Zeilenanfang (wie bei ssh)
         |#   ⚠ über SSH geht nur Strg+]: Das ssh vor dir frisst ~. und beendet die SSH-Sitzung

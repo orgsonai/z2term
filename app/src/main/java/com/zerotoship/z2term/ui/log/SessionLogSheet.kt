@@ -3,6 +3,7 @@ package com.zerotoship.z2term.ui.log
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import java.io.File
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,8 +19,11 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
@@ -42,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -50,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.core.Cast
 import com.zerotoship.z2term.core.CastVideoJobs
+import com.zerotoship.z2term.core.ExportFormat
+import com.zerotoship.z2term.core.ExportOptions
 import com.zerotoship.z2term.core.TerminalSession
 import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
@@ -441,20 +448,22 @@ private fun LogActionButton(label: String, onClick: () -> Unit) {
 }
 
 /**
- * 保存先にある再生用の記録 (.cast) の一覧 (1.2.77)。新しい順に [CAST_LIST_MAX] 件まで。行ごとに「MP4」で変換を始め
- * (裏で 1 本ずつ。進み具合は通知とこの行)、できていれば「開く」で動画のアプリへ渡す。
+ * 保存先にある再生用の記録 (.cast) の一覧 (1.2.77、GIF と指定は 1.2.78)。新しい順に [CAST_LIST_MAX] 件まで。
+ * 行ごとに「書き出す」で小窓を開き、形・横幅・1 秒のコマ数・始めと終わりを決めて書き出す (裏で 1 本ずつ。
+ * 進み具合は通知とこの行)。できていれば「MP4 を開く」「GIF を開く」で他のアプリへ渡す。
  */
 @Composable
 private fun CastVideoList(settings: AppSettings.Snapshot) {
     val context = LocalContext.current
     val jobs by CastVideoJobs.jobs.collectAsState()
     val dir = remember(settings.sessionLogDir) { CastVideoJobs.logDir(context, settings) }
-    // 変換が終わる (jobs が変わる) たびに一覧と「開く」を読み直す。
+    // 書き出しが終わる (jobs が変わる) たびに一覧と「開く」を読み直す。
     val casts = remember(dir, jobs.keys) {
         dir.listFiles { f -> f.isFile && f.name.endsWith(".cast") }
             ?.sortedByDescending { it.lastModified() }?.take(CAST_LIST_MAX).orEmpty()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var exporting by remember { mutableStateOf<File?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.log_mp4_title),
             color = ZtsTextPrimary,
@@ -474,49 +483,176 @@ private fun CastVideoList(settings: AppSettings.Snapshot) {
             fontFamily = FontFamily.Monospace
         )
         casts.forEach { cast ->
-            val mp4 = CastVideoJobs.outputFor(dir, cast.name)
-            val progress = jobs[cast.name]
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = cast.name,
-                        color = ZtsTextPrimary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Text(
-                        text = formatSize(cast.length()),
-                        color = ZtsTextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-                if (progress != null) {
-                    Text(
-                        text = if (progress < 0) stringResource(R.string.log_mp4_waiting)
-                            else stringResource(R.string.log_mp4_progress, progress),
-                        color = ZtsGreen,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                } else {
-                    if (mp4.isFile) LogActionButton(label = stringResource(R.string.log_mp4_open)) {
-                        runCatching { context.startActivity(CastVideoJobs.viewIntent(context, mp4)) }
-                    }
-                    LogActionButton(label = stringResource(R.string.log_mp4_make)) {
-                        CastVideoJobs.start(context, cast.name, mp4) {
-                            cast.bufferedReader(Charsets.UTF_8).use { Cast.read(it) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = cast.name + "  " + formatSize(cast.length()),
+                    color = ZtsTextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LogActionButton(label = stringResource(R.string.log_mp4_make)) { exporting = cast }
+                    ExportFormat.entries.forEach { format ->
+                        val name = format.ext.uppercase()
+                        val progress = jobs[CastVideoJobs.key(cast.name, format)]
+                        val made = CastVideoJobs.outputFor(dir, cast.name, format)
+                        when {
+                            progress != null -> Text(
+                                text = if (progress < 0) stringResource(R.string.log_mp4_waiting, name)
+                                    else stringResource(R.string.log_mp4_progress, name, progress),
+                                color = ZtsGreen,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            made.isFile -> LogActionButton(label = stringResource(R.string.log_mp4_open, name)) {
+                                runCatching { context.startActivity(CastVideoJobs.viewIntent(context, made, format)) }
+                            }
                         }
                     }
                 }
             }
         }
     }
+    exporting?.let { cast ->
+        ExportDialog(onDismiss = { exporting = null }) { options ->
+            exporting = null
+            CastVideoJobs.start(context, cast.name, CastVideoJobs.outputFor(dir, cast.name, options.format), options) {
+                cast.bufferedReader(Charsets.UTF_8).use { Cast.read(it) }
+            }
+        }
+    }
+}
+
+/**
+ * 書き出しの小窓 (1.2.78・利用者の要望)。形・横幅・1 秒のコマ数・始めと終わり (秒)。形・横幅・コマ数は次も覚えておく
+ * (形ごと)。始めと終わりは記録ごとに違うので、毎回空 (最初から最後まで) で開く。読めない値は書き出しを押せない。
+ */
+@Composable
+private fun ExportDialog(onDismiss: () -> Unit, onExport: (ExportOptions) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(EXPORT_PREFS, Context.MODE_PRIVATE) }
+    var format by remember { mutableStateOf(runCatching { ExportFormat.parse(prefs.getString("format", "mp4")!!) }.getOrDefault(ExportFormat.MP4)) }
+    fun saved(f: ExportFormat, key: String, fallback: Int) = prefs.getInt("${f.ext}_$key", fallback).toString()
+    var width by remember(format) { mutableStateOf(saved(format, "width", ExportOptions.defaults(format).width)) }
+    var fps by remember(format) { mutableStateOf(saved(format, "fps", ExportOptions.defaults(format).fps)) }
+    var from by remember { mutableStateOf("") }
+    var to by remember { mutableStateOf("") }
+    val options = runCatching {
+        ExportOptions.parse(format.ext, width = width, fps = fps, from = from, to = to, speed = null, maxWait = null)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZtsBgCard,
+        title = {
+            Text(
+                text = stringResource(R.string.log_mp4_make),
+                color = ZtsTextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.log_export_format),
+                    color = ZtsTextSecondary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExportFormat.entries.forEach { f ->
+                        val selected = f == format
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) ZtsGreen else ZtsBgSecondary)
+                                .border(1.dp, ZtsBorder, RoundedCornerShape(6.dp))
+                                .clickable { format = f }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = f.ext.uppercase(),
+                                color = if (selected) Color.Black else ZtsTextPrimary,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
+                ExportField(stringResource(R.string.log_export_width), width) { width = it }
+                ExportField(stringResource(R.string.log_export_fps), fps) { fps = it }
+                ExportField(stringResource(R.string.log_export_from), from) { from = it }
+                ExportField(stringResource(R.string.log_export_to), to) { to = it }
+                options.exceptionOrNull()?.let {
+                    Text(
+                        text = it.message.orEmpty(),
+                        color = ZtsTextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = options.isSuccess, onClick = {
+                val o = options.getOrNull() ?: return@TextButton
+                prefs.edit().putString("format", o.format.ext)
+                    .putInt("${o.format.ext}_width", o.width).putInt("${o.format.ext}_fps", o.fps).apply()
+                onExport(o)
+            }) {
+                Text(
+                    text = stringResource(R.string.log_mp4_make),
+                    color = if (options.isSuccess) ZtsGreen else ZtsTextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    color = ZtsTextSecondary,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+    )
+}
+
+/** 小窓の数の欄 (数字のキーボード)。 */
+@Composable
+private fun ExportField(title: String, value: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title,
+            color = ZtsTextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(ZtsBgSecondary)
+                .border(1.dp, ZtsBorder, RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' }) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = TextStyle(color = ZtsTextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                cursorBrush = SolidColor(ZtsGreen),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 /** ⚪ の画面に並べる再生用の記録の数。 */
 private const val CAST_LIST_MAX = 10
+/** 書き出しの小窓が覚えておく値 (形・形ごとの横幅とコマ数)。 */
+private const val EXPORT_PREFS = "cast_export"

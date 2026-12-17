@@ -1308,7 +1308,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
     override val viewUnreadable: String get() = "z2-view: file illeggibile:"
     override val sessionReplayAsk: String get() = "z2-session replay: registrato a %s, questa scheda è %s. Le schermate disegnate per posizione possono rompersi. Riprodurre comunque? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: la registrazione ha cambiato dimensione (%s); la dimensione della scheda non è stata cambiata"
-    override val sessionReplayMp4: String get() = "z2-session replay: creazione dell’MP4 in background; una notifica avviserà quando è pronto"
+    override val sessionReplayMp4: String get() = "z2-session replay: esportazione in background; una notifica avviserà quando è pronta"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:porta] … apre uno schermo VNC in una nuova scheda (non serve registrare nulla prima).
@@ -1686,7 +1686,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |#           --alt (app a schermo intero) --raw (colori e controlli così come sono) --mask (nascondi le chiavi) --timestamp (ora per riga)
         |#           --replay (anche una registrazione .cast: tempi e cambi di dimensione)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … riproduce un .cast in uno schermo nascosto, scrive ciò che conterrebbe il registro in <nome>.dryrun.txt e mostra le differenze dal risultato precedente
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4] … riproduce un .cast in questa scheda come registrato (Ctrl+C ferma). Meglio alla dimensione registrata
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … riproduce un .cast in questa scheda come registrato (Ctrl+C ferma). Meglio alla dimensione registrata
         |# z2-session attach <scheda>          … resta collegato a quella scheda e scrivici direttamente
         |#   esci con Ctrl+] (in qualsiasi momento), o con ~. a inizio riga (come in ssh)
         |#   ⚠ via SSH funziona solo Ctrl+]: lo ssh davanti a te si mangia ~. e chiude la sessione SSH

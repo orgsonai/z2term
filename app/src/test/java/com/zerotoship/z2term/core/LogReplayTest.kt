@@ -165,4 +165,36 @@ class LogReplayTest {
         assertEquals(listOf(1.0, 1.5, 3.5, 3.7), t.map { Math.round(it * 1000) / 1000.0 })
         assertEquals(80 to 40, CastFrames.largestSize(rec))
     }
+
+    /** 書き出しの指定 (1.2.78): 省いた値は形ごとの既定、読めない値・範囲の外は断る。 */
+    @Test fun exportOptionsDefaultsAndLimits() {
+        assertEquals(ExportOptions(ExportFormat.MP4, 1280, 30), ExportOptions.parse("mp4", null, "-", "", null, null, null))
+        assertEquals(ExportOptions(ExportFormat.GIF, 640, 10), ExportOptions.parse("GIF", null, null, null, null, null, null))
+        assertEquals(ExportOptions(ExportFormat.GIF, 480, 5, from = 2.0, to = 8.5),
+            ExportOptions.parse("gif", "480", "5", "2", "8.5", null, null))
+        for (bad in listOf(
+            listOf("webm", null, null, null, null), listOf("mp4", "100", null, null, null), listOf("mp4", null, "31", null, null),
+            listOf("mp4", null, null, "5", "3"), listOf("mp4", "wide", null, null, null)))
+            try { ExportOptions.parse(bad[0]!!, bad[1], bad[2], bad[3], bad[4], null, null); org.junit.Assert.fail(bad.toString()) }
+            catch (e: IllegalArgumentException) { /* 断る */ }
+    }
+
+    /**
+     * 書き出すコマの時刻 (1.2.78): 枠ごとに画面が変わった枠だけ。範囲を切り出すと、始めより前の出来事は画面に当てるだけで、
+     * 始めの時点の画面が 0 秒のコマ。終わりより後は出さない。
+     */
+    @Test fun exportTimelineFramesAndRange() {
+        val rec = Cast.Recording(20, 5, (0 until 20).map { Cast.Event(it * 0.05, "o", "x") })   // 0〜0.95 秒に 20 回
+        val all = ArrayList<Double>()
+        val end = ExportTimeline.run(rec, ExportOptions(ExportFormat.GIF, 640, 10), 1.0, apply = {}, emit = { all += it })
+        assertEquals(listOf(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), all.map { Math.round(it * 10) / 10.0 })
+        assertEquals(1.9, end, 1e-9)                       // 最後のコマ (0.9) + 1 秒
+        val applied = ArrayList<Int>()
+        val part = ArrayList<Double>()
+        val partEnd = ExportTimeline.run(rec, ExportOptions(ExportFormat.GIF, 640, 10, from = 0.3, to = 0.6), 1.0,
+            apply = { applied += it }, emit = { part += it })
+        assertEquals(0, applied.first())                   // 始めより前の出来事も画面に当てる
+        assertEquals(listOf(0.0, 0.1, 0.2, 0.3), part.map { Math.round(it * 10) / 10.0 })
+        assertEquals(0.3, partEnd, 1e-9)                   // 終わり (0.6) − 始め (0.3)
+    }
 }

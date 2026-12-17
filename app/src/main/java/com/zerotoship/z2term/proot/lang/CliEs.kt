@@ -1307,7 +1307,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
     override val viewUnreadable: String get() = "z2-view: archivo ilegible:"
     override val sessionReplayAsk: String get() = "z2-session replay: grabado a %s, esta pestaña es %s. Las pantallas dibujadas por posición pueden romperse. ¿Reproducir igualmente? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: la grabación cambió de tamaño (%s); no se cambió el tamaño de la pestaña"
-    override val sessionReplayMp4: String get() = "z2-session replay: creando el MP4 en segundo plano; una notificación avisará cuando termine"
+    override val sessionReplayMp4: String get() = "z2-session replay: exportando en segundo plano; una notificación avisará cuando termine"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:puerto] … abre una pantalla VNC en una pestaña nueva (no hay que registrar nada antes).
@@ -1679,7 +1679,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#           --alt (apps a pantalla completa) --raw (colores y controles tal cual) --mask (ocultar claves) --timestamp (hora por línea)
         |#           --replay (también una grabación .cast: tiempos y cambios de tamaño)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … reproduce un .cast en una pantalla oculta, escribe lo que contendría el registro en <nombre>.dryrun.txt y muestra los cambios respecto al resultado anterior
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4] … reproduce un .cast en esta pestaña tal como se grabó (Ctrl+C detiene). Mejor al tamaño grabado
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … reproduce un .cast en esta pestaña tal como se grabó (Ctrl+C detiene). Mejor al tamaño grabado
         |# z2-session attach <pest>            … quédate conectado a esa pestaña y escribe en ella sin más
         |#   se sale con Ctrl+] (en cualquier momento) o con ~. al principio de una línea (como en ssh)
         |#   ⚠ por SSH solo funciona Ctrl+]: el ssh que tienes delante se come el ~. y corta la sesión SSH

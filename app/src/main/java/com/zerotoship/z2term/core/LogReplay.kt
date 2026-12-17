@@ -370,3 +370,105 @@ internal object CastFrames {
     fun line(frame: Frame): String =
         String.format(java.util.Locale.US, "%.3f", frame.wait) + " " + java.util.Base64.getEncoder().encodeToString(frame.bytes)
 }
+
+/** 書き出す形 (1.2.78)。 */
+internal enum class ExportFormat(val ext: String, val mime: String) {
+    MP4("mp4", "video/mp4"), GIF("gif", "image/gif");
+
+    companion object {
+        fun parse(value: String): ExportFormat = entries.firstOrNull { it.ext == value.lowercase() }
+            ?: throw IllegalArgumentException("format must be mp4 or gif")
+    }
+}
+
+/**
+ * 動画・GIF に書き出すときの指定 (1.2.78・利用者の要望)。
+ * - [width]: 横幅 (画素)。縦は記録の桁数と行数の比で決まる (縦横比は保つ)。
+ * - [fps]: 1 秒あたりの最大のコマ数 (画面が変わったコマだけを作る。減らすとファイルが小さくなる)。
+ * - [from] / [to]: 書き出す範囲 (再生の時刻で秒。長い待ちを縮めた後の時刻)。[to] が null なら最後まで。
+ * 既定は MP4 が横 1280・30 コマ、GIF が横 640・10 コマ (利用者の決定)。
+ */
+internal data class ExportOptions(
+    val format: ExportFormat,
+    val width: Int,
+    val fps: Int,
+    val from: Double = 0.0,
+    val to: Double? = null,
+    val speed: Double = 1.0,
+    val maxWait: Double = 2.0,
+) {
+    init {
+        require(width in WIDTH_MIN..WIDTH_MAX) { "width must be $WIDTH_MIN..$WIDTH_MAX" }
+        require(fps in 1..FPS_MAX) { "fps must be 1..$FPS_MAX" }
+        require(from >= 0.0) { "from must be 0 or more seconds" }
+        require(to == null || to > from) { "to must be after from" }
+        require(speed in 0.1..20.0) { "speed must be 0.1..20" }
+        require(maxWait in 0.0..60.0) { "max-wait must be 0..60 seconds" }
+    }
+
+    companion object {
+        const val WIDTH_MIN = 160
+        const val WIDTH_MAX = 3840
+        const val FPS_MAX = 30
+
+        fun defaults(format: ExportFormat) = when (format) {
+            ExportFormat.MP4 -> ExportOptions(format, 1280, 30)
+            ExportFormat.GIF -> ExportOptions(format, 640, 10)
+        }
+
+        /** 端末から渡る値 (空・"-" は既定)。読めなければ [IllegalArgumentException]。 */
+        fun parse(format: String, width: String?, fps: String?, from: String?, to: String?, speed: String?, maxWait: String?): ExportOptions {
+            val f = ExportFormat.parse(format)
+            val base = defaults(f)
+            fun given(v: String?) = v?.trim()?.takeIf { it.isNotEmpty() && it != "-" }
+            fun number(name: String, v: String?) = given(v)?.let { it.toDoubleOrNull() ?: throw IllegalArgumentException("$name is not a number: $it") }
+            return ExportOptions(
+                format = f,
+                width = number("width", width)?.toInt() ?: base.width,
+                fps = number("fps", fps)?.toInt() ?: base.fps,
+                from = number("from", from) ?: 0.0,
+                to = number("to", to),
+                speed = number("speed", speed) ?: 1.0,
+                maxWait = number("max-wait", maxWait) ?: 2.0,
+            )
+        }
+    }
+}
+
+/**
+ * 書き出すコマの時刻を決める (1.2.78、Android 非依存)。記録の出来事を順に画面へ当てながら、
+ * 1/[ExportOptions.fps] 秒の枠ごとに、画面が変わった枠だけを 1 コマにする。範囲 ([ExportOptions.from]〜
+ * [ExportOptions.to]) の外のコマは出さない (始めより前の出来事も画面には当てる。始めの時点の画面が最初のコマ)。
+ * [apply] は出来事を画面に当てる、[emit] はその時点の画面を 0 秒始まりの時刻で 1 コマ出す。
+ * 戻り値は最後のコマの後の終わりの時刻 (0 秒始まり。最後の画面を [holdEnd] 秒見せる。[ExportOptions.to] で切る)。
+ */
+internal object ExportTimeline {
+    private const val EPS = 1e-9
+    fun run(recording: Cast.Recording, options: ExportOptions, holdEnd: Double,
+        apply: (Int) -> Unit, emit: (Double) -> Unit, progress: (Int) -> Unit = {}): Double {
+        val times = CastFrames.timeline(recording, options.speed, options.maxWait)
+        val step = 1.0 / options.fps
+        val from = options.from
+        val to = options.to ?: Double.MAX_VALUE
+        var frameAt = from
+        var dirty = true
+        var last = from
+        var shown = -1
+        val events = recording.events
+        for (k in events.indices) {
+            val t = times[k]
+            if (t > to + EPS) break
+            // 小数の誤差 (0.5 + 0.1 が 0.6 より少し大きいなど) で、枠の境目ちょうどの出来事が前の枠に入らないよう少し余裕を持つ。
+            if (t >= frameAt + step - EPS) {
+                if (dirty) { emit(frameAt - from); last = frameAt; dirty = false }
+                frameAt = if (t < from) from else from + Math.floor((t - from) / step + EPS) * step
+            }
+            apply(k)
+            dirty = true
+            val p = (k + 1) * 100 / events.size
+            if (p != shown) { shown = p; progress(p) }
+        }
+        if (dirty && frameAt <= to + EPS) { emit(frameAt - from); last = frameAt }
+        return minOf(last + holdEnd, to) - from
+    }
+}

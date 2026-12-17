@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.78 (versionCode 1251)** Replay recordings can now also be exported as GIF, and the size, frame count and range can be chosen. Use `z2-session replay <file>.cast --gif`, or Export on a row of the list on the ⚪ double-tap sheet, which opens a small dialog for the format (MP4 / GIF), width, frames per second, and start and end (seconds). Changing the width keeps the aspect ratio; fewer frames make a smaller file. Defaults are 1280 wide at 30 frames per second for MP4 and 640 wide at 10 for GIF. Format, width and frames are remembered. On the command line: `--width`, `--fps`, `--from`, `--to`. GIF is also made inside z2term with no outside components.
+
 **1.2.77 (versionCode 1250)** A replay recording (.cast) can now be turned into an MP4 video, with `z2-session replay <file>.cast --mp4` or MP4 in the "Make an MP4 from a replay recording" list on the ⚪ double-tap sheet. It uses the current tab's font and colors, fits 1280 wide, and cuts long pauses to 2 seconds. Conversion runs in the background with progress in a notification; when done, Open in the notification or the list plays it in a video app. The MP4 goes next to the log with the recording's name. Only Android's built-in video encoder is used, no outside components.
 
 **1.2.76 (versionCode 1249)** A replay recording (.cast) can now be played in a tab as it was recorded (`z2-session replay <file>.cast`). `--speed 2` doubles the speed, `--speed 0.5` slows it down, and Ctrl+C stops (the screen is restored). Long pauses are cut to 2 seconds (`--max-wait` changes this). If the tab size differs from the recording, screens drawn by position may break, so it asks before playing. No outside components are used.
