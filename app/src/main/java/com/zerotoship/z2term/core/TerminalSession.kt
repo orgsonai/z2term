@@ -1224,7 +1224,8 @@ class TerminalSession(
                                         lg.append(chunk)
                                     }
                                 } else {
-                                    lineRecorder?.let { r -> synchronized(emulator.buffer) { r.drain() } }
+                                    // 動き続けている行を数えてから (1.2.73)、確定した行を取り出す。
+                                    lineRecorder?.let { r -> synchronized(emulator.buffer) { r.observe(emulator.buffer); r.drain() } }
                                         ?.let { lg.appendText(it) }
                                 }
                             }

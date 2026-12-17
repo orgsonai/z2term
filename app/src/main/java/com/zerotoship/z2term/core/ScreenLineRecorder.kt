@@ -21,6 +21,11 @@ import com.zerotoship.z2term.emulator.TerminalRow
  *    ([TerminalBuffer.mergeKeptReprint] と同じ考え方。こちらは折り返しをまとめた行で比べるので、
  *    回転で折り返しが変わっても一致する)。
  * 4. **別画面** (エディタなど) は、[keepAlternate] のときだけ、出るときの画面を 1 回書く。
+ * 5. **動き続けている行は書かない** (1.2.73、[observe])。全部消す直前の画面と止めたときの画面から、
+ *    その場で何度も書き換わっていた行 (座標で描く雨・考え中の回転表示などのアニメーション) を外す。
+ *    出力のたびに (多くても [OBSERVE_NANOS] に 1 回) 画面の行を見て、前の中身が画面のどこにも残っていない
+ *    書き換えを「その場の書き換え」と数える (スクロールで上へずれただけの行は、前の中身が上の行に残るので数えない)。
+ *    直近 [ANIM_WINDOW_NANOS] に [ANIM_EDITS] 回以上なら動き続けている行とみる。1 秒ごとの時計のような行は残る。
  *
  * 記録を始める前から画面に出ていた行は書かない ([skip] = 始めたときのカーソルより上の行数)。
  * 大きさを広げて履歴から画面へ戻ってきた行も、もう書いたので数えて飛ばす。
@@ -55,6 +60,11 @@ internal class ScreenLineRecorder(
     private var matcher: Matcher? = null
     /** 最後に画面を全部消した時刻 (まだなら null)。 */
     private var lastClearAt: Long? = null
+    /** 最後に画面を見た時刻と、そのときの各行 ([observe])。 */
+    private var lastObserveAt: Long? = null
+    private var observedRows: List<String>? = null
+    /** 行ごとの「その場の書き換え」の時刻 (直近 [ANIM_WINDOW_NANOS] の分だけ)。 */
+    private val edits = HashMap<Int, ArrayDeque<Long>>()
 
     // ---- バッファからの知らせ ----
 
@@ -77,7 +87,8 @@ internal class ScreenLineRecorder(
     }
 
     override fun screenClearing(screen: Array<TerminalRow>) {
-        val snapshot = screenLines(screen)
+        val snapshot = screenLines(stillRows(screen))
+        edits.clear(); observedRows = null
         skip = 0
         if (paused) return
         // もう消えている画面をまた消した (ESC[2J に続く ESC[3J など)。見分けている途中のものを続ける。
@@ -104,6 +115,41 @@ internal class ScreenLineRecorder(
     }
 
     // ---- TerminalSession から ----
+
+    /**
+     * 出力の塊を画面へ反映した後に呼ぶ (1.2.73)。画面の行を見て、その場で書き換わった行を数える。
+     * 多くても [OBSERVE_NANOS] に 1 回 (大量の出力で重くしない)。別画面に居る間は見ない。バッファのロックの中で呼ぶ。
+     */
+    fun observe(buffer: TerminalBuffer) {
+        val now = clock()
+        lastObserveAt?.let { if (now - it < OBSERVE_NANOS) return }
+        lastObserveAt = now
+        if (!buffer.primaryActive) { observedRows = null; return }
+        val rows = buffer.primaryScreenRows().map { it.toText() }
+        val prev = observedRows
+        observedRows = rows
+        if (prev == null || prev.size != rows.size) { edits.clear(); return }
+        val present = rows.toHashSet()
+        for (i in rows.indices) {
+            val before = prev[i]
+            val after = rows[i]
+            // 前の中身が画面のどこかに残っていれば、ずれただけ (スクロール)。空になった・空から書いたのも数えない。
+            if (before == after || before.isBlank() || after.isBlank() || before in present) continue
+            val times = edits.getOrPut(i) { ArrayDeque() }
+            times.addLast(now)
+            while (times.isNotEmpty() && now - times.first() > ANIM_WINDOW_NANOS) times.removeFirst()
+        }
+    }
+
+    /** 動き続けている行を除いた画面の行 ([observe])。 */
+    private fun stillRows(screen: Array<TerminalRow>): Array<TerminalRow> {
+        if (edits.isEmpty()) return screen
+        val now = clock()
+        val moving = edits.filter { (_, times) -> times.count { now - it <= ANIM_WINDOW_NANOS } >= ANIM_EDITS }.keys
+        if (moving.isEmpty()) return screen
+        // 上から [skip] 行 (もう書いた・記録の前からある行) は数を変えないよう残す (飛ばす行の数がずれないように)。
+        return screen.filterIndexed { i, _ -> i < skip || i !in moving }.toTypedArray()
+    }
 
     /** 書く分を取り出す。無ければ null。バッファのロックの中で呼ぶ。 */
     fun drain(): String? {
@@ -132,7 +178,7 @@ internal class ScreenLineRecorder(
      */
     fun finish(buffer: TerminalBuffer): String {
         if (!paused) {
-            val lines = screenLines(buffer.primaryScreenRows())
+            val lines = screenLines(stillRows(buffer.primaryScreenRows()))
             val m = matcher
             if (m != null) { lines.forEach { m.feed(it) }; m.finish() } else lines.forEach { emit(it) }
             buffer.alternateScreenRowsIfActive()?.let { alt ->
@@ -286,5 +332,10 @@ internal class ScreenLineRecorder(
         const val GIVE_UP_LINES = 40
         /** 画面を全部消す間がこれより短ければ、その間の画面はアプリが描き直している 1 コマと見る。 */
         const val REPAINT_NANOS = 2_000_000_000L
+        /** 画面の行を見る最短の間隔 (1.2.73)。 */
+        const val OBSERVE_NANOS = 100_000_000L
+        /** 動き続けている行とみる「その場の書き換え」の回数と、数える長さ (1.2.73)。 */
+        const val ANIM_EDITS = 4
+        const val ANIM_WINDOW_NANOS = 2_000_000_000L
     }
 }

@@ -77,7 +77,7 @@ class LogReplayTest {
             now = (t * 1e9).toLong()
             emu.processBytes(s.toByteArray())
             emu.mergeKeptReprint()
-            synchronized(emu.buffer) { live.drain() }?.let { log.append(it) }
+            synchronized(emu.buffer) { live.observe(emu.buffer); live.drain() }?.let { log.append(it) }
             events += Cast.Event(t, "o", s)
         }
         log.append(synchronized(emu.buffer) { emu.buffer.lineListener = null; live.finish(emu.buffer) })
@@ -101,5 +101,41 @@ class LogReplayTest {
         assertEquals(1, d.removed); assertEquals(1, d.added)
         assertEquals(listOf("@@ line 2", "-b", "+x"), d.lines)
         assertEquals(0, LineDiff.diff(listOf("a"), listOf("a")).added)
+    }
+
+    /**
+     * 座標で描くアニメーション (雨) は、全部消す直前の画面から外す (1.2.73)。止まった見出しと、
+     * スクロールで流れるログ欄の行は残す。1 秒ごとに変わる時計の行も残す。
+     */
+    @Test fun animatedRowsAreLeftOutAtClear() {
+        val events = ArrayList<Cast.Event>()
+        val rnd = java.util.Random(7)
+        events += Cast.Event(0.0, "o", "\u001b[2J\u001b[H")
+        var t = 0.0
+        var logN = 0
+        for (frame in 0 until 75) {        // 3 秒、0.04 秒ごと
+            t = frame * 0.04
+            val sb = StringBuilder()
+            for (row in 1..3) {             // 1〜3 行目: 雨 (毎回ちがう文字)
+                sb.append("\u001b[$row;1H")
+                repeat(20) { sb.append(if (rnd.nextInt(3) == 0) ('A' + rnd.nextInt(26)) else ' ') }
+            }
+            sb.append("\u001b[4;1HCLOCK ${(t).toInt()}")      // 4 行目: 1 秒ごとの時計
+            sb.append("\u001b[5;1H== HEADER ==")              // 5 行目: 止まった見出し
+            if (frame % 10 == 0) {                              // 6〜8 行目: スクロール範囲のログ欄
+                logN++
+                sb.append("\u001b[6;8r\u001b[8;1H\r\nlog line $logN\u001b[r")
+            }
+            events += Cast.Event(t, "o", sb.toString())
+        }
+        events += Cast.Event(t + 0.04, "o", "\u001b[2J\u001b[Hafter\r\n")
+        val dry = LogDryRun.run(Cast.Recording(20, 10, events), keepAlternate = false)
+        val lines = dry.text.split('\n')
+        assertTrue(dry.text, "== HEADER ==" in lines)
+        assertTrue(dry.text, lines.any { it.startsWith("CLOCK") })
+        assertTrue(dry.text, "log line $logN" in lines)
+        // 雨の行 (大文字と空白だけで 20 桁の行) は残らない。
+        assertTrue(dry.text, lines.none { it.isNotBlank() && it.all { c -> c == ' ' || c in 'A'..'Z' } && it.length > 8 })
+        assertTrue(dry.text, "after" in lines)
     }
 }

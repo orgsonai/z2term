@@ -235,7 +235,7 @@ internal object LogDryRun {
                     val bytes = e.data.toByteArray(Charsets.UTF_8)
                     emu.processBytes(bytes, bytes.size)
                     emu.mergeKeptReprint()
-                    synchronized(emu.buffer) { recorder.drain() }?.let { out.append(it) }
+                    synchronized(emu.buffer) { recorder.observe(emu.buffer); recorder.drain() }?.let { out.append(it) }
                     outputs++
                 }
                 "r" -> Cast.size(e.data)?.let { (cols, rows) ->
