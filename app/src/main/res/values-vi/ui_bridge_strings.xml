@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">Nhật ký hoạt động: ~/.z2term/ui/log.jsonl (văn bản đã nhập không được ghi)</string>
     <string name="ui_bridge_channel">AI điều khiển ứng dụng</string>
     <string name="ui_bridge_ask_channel">Phê duyệt thao tác AI</string>
+    <string name="ui_bridge_ask_quiet_channel">Xác nhận thao tác AI (hiện trên thanh)</string>
     <string name="ui_bridge_running_title">AI đang điều khiển một ứng dụng</string>
     <string name="ui_bridge_paused_title">Đã tạm dừng điều khiển AI</string>
     <string name="ui_bridge_grant_left">Không cần phê duyệt · còn %1$d phút</string>

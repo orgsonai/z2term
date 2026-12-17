@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">Etkinlik kaydı: ~/.z2term/ui/log.jsonl (yazılan metin kaydedilmez)</string>
     <string name="ui_bridge_channel">YZ uygulama kontrolü</string>
     <string name="ui_bridge_ask_channel">YZ işlem onayı</string>
+    <string name="ui_bridge_ask_quiet_channel">YZ işlemleri onayı (şeritte gösterildiğinde)</string>
     <string name="ui_bridge_running_title">YZ bir uygulamayı kontrol ediyor</string>
     <string name="ui_bridge_paused_title">YZ kontrolü duraklatıldı</string>
     <string name="ui_bridge_grant_left">Onay gerekmiyor · %1$d dk kaldı</string>

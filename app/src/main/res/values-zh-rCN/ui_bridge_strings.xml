@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">操作记录：~/.z2term/ui/log.jsonl（不记录输入的文字）</string>
     <string name="ui_bridge_channel">AI 操作应用</string>
     <string name="ui_bridge_ask_channel">AI 操作确认</string>
+    <string name="ui_bridge_ask_quiet_channel">AI 操作确认（显示在条带上时）</string>
     <string name="ui_bridge_running_title">AI 正在操作应用</string>
     <string name="ui_bridge_paused_title">AI 操作已暂停</string>
     <string name="ui_bridge_grant_left">无需确认 · 剩余 %1$d 分钟</string>

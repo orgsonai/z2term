@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">Registro: ~/.z2term/ui/log.jsonl (no se guarda el texto escrito)</string>
     <string name="ui_bridge_channel">Control de apps por IA</string>
     <string name="ui_bridge_ask_channel">Aprobación de acciones de IA</string>
+    <string name="ui_bridge_ask_quiet_channel">Aprobación de acciones de IA (en la barra)</string>
     <string name="ui_bridge_running_title">La IA está controlando una app</string>
     <string name="ui_bridge_paused_title">Control de IA en pausa</string>
     <string name="ui_bridge_grant_left">Sin aprobación · quedan %1$d min</string>

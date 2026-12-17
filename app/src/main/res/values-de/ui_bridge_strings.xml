@@ -23,6 +23,7 @@
     <string name="ui_bridge_log_note">Aktivitätsprotokoll: ~/.z2term/ui/log.jsonl (getippter Text wird nicht aufgezeichnet)</string>
     <string name="ui_bridge_channel">App-Steuerung durch KI</string>
     <string name="ui_bridge_ask_channel">Freigabe von KI-Aktionen</string>
+    <string name="ui_bridge_ask_quiet_channel">Freigabe von KI-Aktionen (in der Leiste angezeigt)</string>
     <string name="ui_bridge_running_title">KI steuert eine App</string>
     <string name="ui_bridge_paused_title">KI-Steuerung pausiert</string>
     <string name="ui_bridge_grant_left">Keine Freigabe nötig · noch %1$d Min.</string>

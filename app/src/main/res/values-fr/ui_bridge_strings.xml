@@ -23,6 +23,7 @@
     <string name="ui_bridge_log_note">Journal d’activité : ~/.z2term/ui/log.jsonl (le texte saisi n’est pas enregistré)</string>
     <string name="ui_bridge_channel">Contrôle des applis par l’IA</string>
     <string name="ui_bridge_ask_channel">Approbation des actions de l’IA</string>
+    <string name="ui_bridge_ask_quiet_channel">Approbation des actions de l’IA (affichée dans la barre)</string>
     <string name="ui_bridge_running_title">L’IA contrôle une appli</string>
     <string name="ui_bridge_paused_title">Contrôle par l’IA en pause</string>
     <string name="ui_bridge_grant_left">Sans approbation · encore %1$d min</string>

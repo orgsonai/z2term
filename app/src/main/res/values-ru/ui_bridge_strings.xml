@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">Журнал действий: ~/.z2term/ui/log.jsonl (вводимый текст не записывается)</string>
     <string name="ui_bridge_channel">Управление приложениями ИИ</string>
     <string name="ui_bridge_ask_channel">Одобрение действий ИИ</string>
+    <string name="ui_bridge_ask_quiet_channel">Подтверждение действий ИИ (показано на полосе)</string>
     <string name="ui_bridge_running_title">ИИ управляет приложением</string>
     <string name="ui_bridge_paused_title">Управление ИИ на паузе</string>
     <string name="ui_bridge_grant_left">Без одобрения · осталось %1$d мин</string>

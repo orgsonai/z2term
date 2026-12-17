@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.74 (versionCode 1247)** When the AI bar opens to show the confirmation choices (bar not folded, or "Open it for that moment"), the confirmation notification is now silent, with no sound or banner, since the bar and a banner both popped up in front of you. It stays in the shade, so you can still answer there. With the bar off or staying folded (mark only / nothing), it appears as a banner as before.
+
 **1.2.73 (versionCode 1246)** Fixed confirmations and folding on the AI bar. Dismissing the confirmation notification no longer counts as Deny while the bar shows the same confirmation; it waits for your answer on the bar (pulling down the shade could deny it). A bar opened by an AI question can now be folded by tapping its text ("?" before the name while the question is pending; before, it stayed open and could not be folded).
 
 **1.2.72 (versionCode 1245)** Output that the terminal log (⚪) records badly can now be replayed as many times as needed to check it (a log dry run). With "Also keep a replay recording" on in the ⚪ settings, the output is also written, with its timing and screen-size changes, to a `.cast` next to the log (asciicast v2, the format common for terminal recordings, so other players open it too; keys you type are not recorded). `z2-session log dryrun <file>.cast` replays it in a hidden screen and writes what the log would contain to `<file>.dryrun.txt`, showing the lines that changed when there is an earlier result. It is for checking what changes when the recording logic is fixed, with the same material.

@@ -79,6 +79,8 @@ internal object UiBridge {
     private const val CHANNEL = "z2term_ui_v2"
     private const val LEGACY_CHANNEL = "z2term_ui"
     private const val CHANNEL_ASK = "z2term_ui_ask"
+    /** 帯が開いて選択肢を見せているときの確認 (1.2.73)。音もバナーも無し。重要度は作った後で変えられないので別のチャンネル。 */
+    private const val CHANNEL_ASK_QUIET = "z2term_ui_ask_quiet"
     private const val NOTIFY_RUNNING = 7820
     private const val NOTIFY_ASK = 7821
     private const val IDLE_MS = 120_000L
@@ -1316,6 +1318,9 @@ internal object UiBridge {
         // 承認は対象アプリの上にバナーで出したいので、高い重要度の別チャンネルにする。
         if (manager.getNotificationChannel(CHANNEL_ASK) == null) manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ASK, app.getString(R.string.ui_bridge_ask_channel), NotificationManager.IMPORTANCE_HIGH))
+        if (manager.getNotificationChannel(CHANNEL_ASK_QUIET) == null) manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ASK_QUIET, app.getString(R.string.ui_bridge_ask_quiet_channel), NotificationManager.IMPORTANCE_LOW)
+                .apply { setShowBadge(false); setSound(null, null); enableVibration(false) })
     }
 
     private fun broadcast(app: Context, action: String, code: Int, mutable: Boolean = false, extra: Intent.() -> Unit = {}) =
@@ -1421,6 +1426,9 @@ internal object UiBridge {
         if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app)
     }
 
+    /** 問い・確認が来たとき帯が開いて選択肢を見せるか (畳んでいない、または「そのときだけ開く」。1.2.73)。 */
+    private fun barOpensFor(settings: UiBridgeSettings) = !settings.barFolded || settings.foldedQuestion == FoldedQuestion.OPEN
+
     /** 帯を畳んでいて、問い・確認が帯に出ないか (通知だけが頼りになる、1.2.71)。 */
     private fun questionHidden(settings: UiBridgeSettings) = settings.barFolded && settings.foldedQuestion == FoldedQuestion.HIDE
 
@@ -1487,17 +1495,6 @@ internal object UiBridge {
         }
         try {
             channels(app)
-            val builder = NotificationCompat.Builder(app, CHANNEL_ASK)
-                .setZ2SmallIcon(app)
-                .setContentTitle(title).setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(false)
-                // 通知を払ったとき (1.2.73): 帯に同じ問いが出ていれば待ち続け、出ていなければ断る ([onBroadcast])。
-                // 1.2.72 までは払う = 拒否で、通知欄を下ろしただけで確認が「拒否」になることがあった (利用者の報告)。
-                .setDeleteIntent(answer("dismissed", 7825))
-                .addAction(0, app.getString(R.string.ui_bridge_allow), answer("allow", 7826))
-                .addAction(0, app.getString(R.string.ui_bridge_deny), answer("deny", 7827))
-            if (pkg != null) builder.addAction(0, app.getString(R.string.ui_bridge_allow_for, minutes), answer("grant", 7828))
             // 帯にも同じ選択肢を出す (1.2.70)。どちらで答えてもよい。通知が出せなくても帯があれば聞ける。
             val answers = listOfNotNull("allow", "deny", "grant".takeIf { pkg != null })
             barQuestion = BarQuestion("$title\n$text", answers.map {
@@ -1512,6 +1509,21 @@ internal object UiBridge {
                 }
             }
             showRunning(app)
+            // 帯が開いて選択肢を見せるときは、通知は音もバナーも無しにする (1.2.73・利用者の要望)。
+            // 帯を出していない・畳んだまま (印だけ / 何も出さない) のときは、今までどおり目立つ通知で聞く。
+            val quiet = barShown() && barOpensFor(UiBridgeSettings(app))
+            val builder = NotificationCompat.Builder(app, if (quiet) CHANNEL_ASK_QUIET else CHANNEL_ASK)
+                .setZ2SmallIcon(app)
+                .setContentTitle(title).setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH).setAutoCancel(false)
+                .setSilent(quiet)
+                // 通知を払ったとき (1.2.73): 帯に同じ問いが出ていれば待ち続け、出ていなければ断る ([onBroadcast])。
+                // 1.2.72 までは払う = 拒否で、通知欄を下ろしただけで確認が「拒否」になることがあった (利用者の報告)。
+                .setDeleteIntent(answer("dismissed", 7825))
+                .addAction(0, app.getString(R.string.ui_bridge_allow), answer("allow", 7826))
+                .addAction(0, app.getString(R.string.ui_bridge_deny), answer("deny", 7827))
+            if (pkg != null) builder.addAction(0, app.getString(R.string.ui_bridge_allow_for, minutes), answer("grant", 7828))
             val notified = try {
                 NotificationManagerCompat.from(app).notify(NOTIFY_ASK, builder.build()); true
             } catch (e: SecurityException) { false }

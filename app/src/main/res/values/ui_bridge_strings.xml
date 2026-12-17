@@ -24,6 +24,7 @@
     <string name="ui_bridge_log_note">Activity log: ~/.z2term/ui/log.jsonl (typed text is not recorded)</string>
     <string name="ui_bridge_channel">AI app control</string>
     <string name="ui_bridge_ask_channel">AI action approval</string>
+    <string name="ui_bridge_ask_quiet_channel">Approval of AI actions (shown on the bar)</string>
     <string name="ui_bridge_running_title">AI is controlling an app</string>
     <string name="ui_bridge_paused_title">AI control paused</string>
     <string name="ui_bridge_grant_left">No approval needed · %1$d min left</string>
