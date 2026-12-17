@@ -1342,7 +1342,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override val viewUnreadable: String get() = "z2-view: 읽을 수 없는 파일:"
     override val sessionReplayAsk: String get() = "z2-session replay: 기록은 %s, 이 탭은 %s입니다. 좌표로 그리는 화면은 깨질 수 있습니다. 그래도 재생할까요? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: 기록 도중 크기가 바뀌었습니다 (%s). 탭 크기는 바꾸지 않았습니다"
-    override val sessionReplayMp4: String get() = "z2-session replay: 백그라운드에서 내보내고 있습니다. 끝나면 알림으로 알려 드립니다"
+    override val sessionReplayMp4: String get() = "z2-session replay: 백그라운드에서 내보내고 있습니다. 진행 상황은 알림에 나오고, 끝나면 사라집니다"
 
     override val vncHelp: String get() = """
         |# z2-vnc [호스트][:포트] … VNC 화면을 새 탭에서 엽니다(미리 등록할 필요 없음).

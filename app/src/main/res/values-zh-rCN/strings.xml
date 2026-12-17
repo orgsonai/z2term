@@ -895,7 +895,6 @@
     <string name="log_mp4_waiting">%1$s 排队中</string>
     <string name="log_mp4_none">还没有回放用的记录 (打开上方的“同时保留回放用的记录”再记录，就会出现在这里)</string>
     <string name="log_mp4_working">正在导出</string>
-    <string name="log_mp4_done">导出完成</string>
     <string name="log_mp4_failed">无法导出</string>
     <string name="log_mp4_channel">终端记录的导出</string>
     <string name="log_export_format">格式</string>

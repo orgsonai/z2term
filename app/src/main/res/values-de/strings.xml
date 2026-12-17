@@ -901,7 +901,6 @@
     <string name="log_mp4_waiting">%1$s wartet</string>
     <string name="log_mp4_none">Noch keine Wiedergabe-Aufzeichnungen (oben Auch eine Wiedergabe-Aufzeichnung einschalten und aufzeichnen)</string>
     <string name="log_mp4_working">Wird exportiert</string>
-    <string name="log_mp4_done">Export fertig</string>
     <string name="log_mp4_failed">Export fehlgeschlagen</string>
     <string name="log_mp4_channel">Exporte von Terminal-Aufzeichnungen</string>
     <string name="log_export_format">Format</string>

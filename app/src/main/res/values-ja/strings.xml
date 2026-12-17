@@ -957,7 +957,6 @@
     <string name="log_mp4_waiting">%1$s 順番待ち</string>
     <string name="log_mp4_none">再生用の記録はまだありません (上の「再生用の記録も取る」を ON にして記録すると、ここに出ます)</string>
     <string name="log_mp4_working">書き出しています</string>
-    <string name="log_mp4_done">書き出しました</string>
     <string name="log_mp4_failed">書き出せませんでした</string>
     <string name="log_mp4_channel">端末の記録の書き出し</string>
     <string name="log_export_format">形</string>

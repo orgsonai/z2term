@@ -900,7 +900,6 @@
     <string name="log_mp4_waiting">%1$s sırada</string>
     <string name="log_mp4_none">Henüz yeniden oynatma kaydı yok (yukarıdaki Yeniden oynatma kaydı da tut seçeneğini açıp kaydedin)</string>
     <string name="log_mp4_working">Dışa aktarılıyor</string>
-    <string name="log_mp4_done">Dışa aktarma hazır</string>
     <string name="log_mp4_failed">Dışa aktarılamadı</string>
     <string name="log_mp4_channel">Terminal kayıtlarının dışa aktarımı</string>
     <string name="log_export_format">Biçim</string>

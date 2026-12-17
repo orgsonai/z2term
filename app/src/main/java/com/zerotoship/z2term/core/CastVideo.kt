@@ -1,8 +1,8 @@
 package com.zerotoship.z2term.core
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -311,11 +311,15 @@ internal object CastVideo {
 
 /**
  * 書き出しの受付 (1.2.77、GIF と指定は 1.2.78)。1 本ずつ順に変換し、進み具合を通知と [jobs] (⚪ の画面) に出す。
- * できたら「開く」付きの通知を出す。置き場は ⚪ の保存先 (ログと同じフォルダ)、名前は記録と同じで拡張子だけ違う。
+ * 終わったら進み具合の通知を消す。失敗したときの通知も 10 秒で消える (1.2.88。通知欄に何も残さない)。置き場は ⚪ の保存先 (ログと同じフォルダ)、名前は記録と同じで拡張子だけ違う。
+ * 通知はどれも runCatching の中で出す (通知の許可が無ければ出ないだけで、書き出しは続く)。lint はそれを読めないので抑止する。
  */
+@SuppressLint("MissingPermission")
 internal object CastVideoJobs {
     private const val CHANNEL = "z2term_cast_video"
     private const val NOTIFY_BASE = 7900
+    /** 失敗の通知を見せておく長さ (1.2.88)。過ぎたら自分で消える。 */
+    private const val FAILED_SHOWN_MS = 10_000L
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "z2term-export").apply { isDaemon = true } }
 
     /** 待っている・変換している仕事 ([key] → 進み具合 0〜100、待ちは -1)。 */
@@ -361,26 +365,22 @@ internal object CastVideoJobs {
                     _jobs.update { it + (key to p) }
                     notify(p)
                 }
-                done(app, id, out, options.format)
+                // 終わったら進み具合の通知を消すだけ (1.2.88)。できたものは ⚪ の一覧の「開く」から開く。
+                // 1.2.87 までは「開く」付きの通知を残していたが、押すまで通知欄に溜まってうるさかった。
+                runCatching { NotificationManagerCompat.from(app).cancel(id) }
             } catch (e: Throwable) {
                 Log.w("CastVideoJobs", "export failed: $key", e)
+                // 失敗も知らせるが、通知欄には残さない (1.2.88): 少し見せたら自分で消える。
                 runCatching {
                     NotificationManagerCompat.from(app).notify(id, NotificationCompat.Builder(app, CHANNEL)
                         .setZ2SmallIcon(app).setContentTitle(app.getString(R.string.log_mp4_failed))
-                        .setContentText(e.message ?: e.javaClass.simpleName).build())
+                        .setContentText(e.message ?: e.javaClass.simpleName)
+                        .setTimeoutAfter(FAILED_SHOWN_MS).build())
                 }
             } finally {
                 _jobs.update { it - key }
             }
         }
-    }
-
-    private fun done(app: Context, id: Int, out: File, format: ExportFormat) = runCatching {
-        NotificationManagerCompat.from(app).notify(id, NotificationCompat.Builder(app, CHANNEL)
-            .setZ2SmallIcon(app).setContentTitle(app.getString(R.string.log_mp4_done))
-            .setContentText(out.name).setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(app, id, viewIntent(app, out, format),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
     }
 
     /** できたファイルを他のアプリ (動画・画像を見るもの) で開く Intent。 */

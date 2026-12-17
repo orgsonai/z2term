@@ -909,7 +909,6 @@
     <string name="log_mp4_waiting">%1$s en attente</string>
     <string name="log_mp4_none">Pas encore d’enregistrement à rejouer (activez plus haut Garder aussi un enregistrement à rejouer puis enregistrez)</string>
     <string name="log_mp4_working">Export en cours</string>
-    <string name="log_mp4_done">Export prêt</string>
     <string name="log_mp4_failed">Échec de l’export</string>
     <string name="log_mp4_channel">Exports des enregistrements du terminal</string>
     <string name="log_export_format">Format</string>

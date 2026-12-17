@@ -973,7 +973,6 @@
     <string name="log_mp4_waiting">%1$s waiting</string>
     <string name="log_mp4_none">No replay recordings yet (turn on Also keep a replay recording above and record)</string>
     <string name="log_mp4_working">Exporting</string>
-    <string name="log_mp4_done">Export ready</string>
     <string name="log_mp4_failed">Could not export</string>
     <string name="log_mp4_channel">Exports of terminal recordings</string>
     <string name="log_export_format">Format</string>

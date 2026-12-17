@@ -895,7 +895,6 @@
     <string name="log_mp4_waiting">%1$s 排隊中</string>
     <string name="log_mp4_none">還沒有重播用的記錄 (開啟上方的「同時保留重播用的記錄」再記錄，就會出現在這裡)</string>
     <string name="log_mp4_working">正在匯出</string>
-    <string name="log_mp4_done">匯出完成</string>
     <string name="log_mp4_failed">無法匯出</string>
     <string name="log_mp4_channel">終端記錄的匯出</string>
     <string name="log_export_format">格式</string>

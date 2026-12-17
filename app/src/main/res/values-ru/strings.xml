@@ -916,7 +916,6 @@
     <string name="log_mp4_waiting">%1$s в очереди</string>
     <string name="log_mp4_none">Записей для повтора пока нет (включите выше Также сохранять запись и запишите)</string>
     <string name="log_mp4_working">Экспорт</string>
-    <string name="log_mp4_done">Экспорт готов</string>
     <string name="log_mp4_failed">Не удалось экспортировать</string>
     <string name="log_mp4_channel">Экспорт записей терминала</string>
     <string name="log_export_format">Формат</string>

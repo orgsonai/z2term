@@ -909,7 +909,6 @@
     <string name="log_mp4_waiting">%1$s aguardando</string>
     <string name="log_mp4_none">Ainda não há gravações para reproduzir (ative acima Guardar também uma gravação e grave)</string>
     <string name="log_mp4_working">Exportando</string>
-    <string name="log_mp4_done">Exportação pronta</string>
     <string name="log_mp4_failed">Não foi possível exportar</string>
     <string name="log_mp4_channel">Exportações de gravações do terminal</string>
     <string name="log_export_format">Formato</string>

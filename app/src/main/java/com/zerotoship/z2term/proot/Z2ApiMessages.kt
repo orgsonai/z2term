@@ -265,8 +265,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
 
     /** `z2-session replay --mp4 / --gif` (1.2.77・1.2.78): 書き出しを裏で始めたとき。 */
     open val sessionReplayMp4: String get() = t(
-        en = "z2-session replay: exporting in the background; a notification tells you when it is done",
-        ja = "z2-session replay: 裏で書き出しています。できたら通知で知らせます"
+        en = "z2-session replay: exporting in the background; the progress notification goes away when it is done",
+        ja = "z2-session replay: 裏で書き出しています。進み具合は通知に出て、終わると消えます"
     )
 
     open val viewUnreadable: String get() = t(

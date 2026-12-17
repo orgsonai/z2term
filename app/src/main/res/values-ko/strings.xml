@@ -894,7 +894,6 @@
     <string name="log_mp4_waiting">%1$s 대기 중</string>
     <string name="log_mp4_none">아직 재생용 기록이 없습니다 (위의 재생용 기록도 남기기를 켜고 기록하면 여기에 나옵니다)</string>
     <string name="log_mp4_working">내보내는 중</string>
-    <string name="log_mp4_done">내보내기 완료</string>
     <string name="log_mp4_failed">내보내지 못했습니다</string>
     <string name="log_mp4_channel">터미널 기록 내보내기</string>
     <string name="log_export_format">형식</string>

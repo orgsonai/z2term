@@ -1308,7 +1308,7 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
     override val viewUnreadable: String get() = "z2-view: file illeggibile:"
     override val sessionReplayAsk: String get() = "z2-session replay: registrato a %s, questa scheda è %s. Le schermate disegnate per posizione possono rompersi. Riprodurre comunque? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: la registrazione ha cambiato dimensione (%s); la dimensione della scheda non è stata cambiata"
-    override val sessionReplayMp4: String get() = "z2-session replay: esportazione in background; una notifica avviserà quando è pronta"
+    override val sessionReplayMp4: String get() = "z2-session replay: esportazione in background; la notifica di avanzamento scompare al termine"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:porta] … apre uno schermo VNC in una nuova scheda (non serve registrare nulla prima).

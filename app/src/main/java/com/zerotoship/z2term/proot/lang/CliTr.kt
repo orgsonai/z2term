@@ -1308,7 +1308,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override val viewUnreadable: String get() = "z2-view: dosya okunamıyor:"
     override val sessionReplayAsk: String get() = "z2-session replay: %s ile kaydedildi, bu sekme %s. Konuma göre çizilen ekranlar bozulabilir. Yine de oynatılsın mı? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: kayıt sırasında boyut değişti (%s); sekme boyutu değiştirilmedi"
-    override val sessionReplayMp4: String get() = "z2-session replay: arka planda dışa aktarılıyor; bitince bildirim gelecek"
+    override val sessionReplayMp4: String get() = "z2-session replay: arka planda dışa aktarılıyor; ilerleme bildirimi bitince kaybolur"
 
     override val vncHelp: String get() = """
         |# z2-vnc [ana makine][:port] … yeni sekmede bir VNC ekranı açar (önceden kayıt gerekmez).

@@ -909,7 +909,6 @@
     <string name="log_mp4_waiting">%1$s in attesa</string>
     <string name="log_mp4_none">Ancora nessuna registrazione da riprodurre (attiva sopra Tieni anche una registrazione e registra)</string>
     <string name="log_mp4_working">Esportazione in corso</string>
-    <string name="log_mp4_done">Esportazione pronta</string>
     <string name="log_mp4_failed">Esportazione non riuscita</string>
     <string name="log_mp4_channel">Esportazioni delle registrazioni del terminale</string>
     <string name="log_export_format">Formato</string>

@@ -1292,7 +1292,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
     override val viewUnreadable: String get() = "z2-view: 无法读取的文件:"
     override val sessionReplayAsk: String get() = "z2-session replay: 记录时为 %s，这个标签页是 %s。按坐标绘制的画面可能会乱。仍要播放吗? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: 记录中途大小变过 (%s)。没有改变标签页的大小"
-    override val sessionReplayMp4: String get() = "z2-session replay: 正在后台导出，完成后会用通知告诉你"
+    override val sessionReplayMp4: String get() = "z2-session replay: 正在后台导出，进度显示在通知中，完成后通知会消失"
 
     override val vncHelp: String get() = """
         |# z2-vnc [主机][:端口] … 在新标签页中打开 VNC 画面(无需事先登记)。

@@ -893,7 +893,6 @@
     <string name="log_mp4_waiting">%1$s menunggu</string>
     <string name="log_mp4_none">Belum ada rekaman putar ulang (aktifkan Simpan juga rekaman di atas lalu rekam)</string>
     <string name="log_mp4_working">Mengekspor</string>
-    <string name="log_mp4_done">Ekspor selesai</string>
     <string name="log_mp4_failed">Gagal mengekspor</string>
     <string name="log_mp4_channel">Ekspor rekaman terminal</string>
     <string name="log_export_format">Format</string>

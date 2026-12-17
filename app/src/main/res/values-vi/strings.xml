@@ -892,7 +892,6 @@
     <string name="log_mp4_waiting">%1$s đang chờ</string>
     <string name="log_mp4_none">Chưa có bản ghi phát lại (bật Giữ thêm bản ghi để phát lại ở trên rồi ghi)</string>
     <string name="log_mp4_working">Đang xuất</string>
-    <string name="log_mp4_done">Đã xuất xong</string>
     <string name="log_mp4_failed">Không xuất được</string>
     <string name="log_mp4_channel">Xuất bản ghi terminal</string>
     <string name="log_export_format">Định dạng</string>

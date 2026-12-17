@@ -1308,7 +1308,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
     override val viewUnreadable: String get() = "z2-view: файл не читается:"
     override val sessionReplayAsk: String get() = "z2-session replay: записано при %s, эта вкладка %s. Экраны, рисуемые по координатам, могут поехать. Всё равно проиграть? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: размер в записи менялся (%s); размер вкладки не менялся"
-    override val sessionReplayMp4: String get() = "z2-session replay: экспорт идёт в фоне; уведомление сообщит, когда будет готово"
+    override val sessionReplayMp4: String get() = "z2-session replay: экспорт идёт в фоне; уведомление о ходе исчезнет, когда он закончится"
 
     override val vncHelp: String get() = """
         |# z2-vnc [хост][:порт] … открыть экран VNC в новой вкладке (заранее ничего регистрировать не нужно).

@@ -1308,7 +1308,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     override val viewUnreadable: String get() = "z2-view: file tidak terbaca:"
     override val sessionReplayAsk: String get() = "z2-session replay: direkam pada %s, tab ini %s. Layar yang digambar per posisi bisa rusak. Tetap putar? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: ukuran rekaman berubah (%s); ukuran tab tidak diubah"
-    override val sessionReplayMp4: String get() = "z2-session replay: mengekspor di latar belakang; notifikasi akan memberi tahu saat selesai"
+    override val sessionReplayMp4: String get() = "z2-session replay: mengekspor di latar belakang; notifikasi kemajuan hilang saat selesai"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:port] … membuka layar VNC di tab baru (tidak perlu mendaftarkan apa pun dulu).

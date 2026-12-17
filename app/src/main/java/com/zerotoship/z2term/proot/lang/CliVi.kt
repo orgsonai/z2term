@@ -1308,7 +1308,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override val viewUnreadable: String get() = "z2-view: không đọc được tệp:"
     override val sessionReplayAsk: String get() = "z2-session replay: ghi ở %s, tab này là %s. Màn hình vẽ theo tọa độ có thể bị vỡ. Vẫn phát? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: bản ghi đã đổi kích thước (%s); kích thước tab không bị đổi"
-    override val sessionReplayMp4: String get() = "z2-session replay: đang xuất ở nền; khi xong sẽ có thông báo"
+    override val sessionReplayMp4: String get() = "z2-session replay: đang xuất ở nền; thông báo tiến độ sẽ biến mất khi xong"
 
     override val vncHelp: String get() = """
         |# z2-vnc [máy][:cổng] … mở một màn hình VNC trong thẻ mới (không cần đăng ký trước).
