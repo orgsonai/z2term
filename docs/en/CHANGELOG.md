@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.84 (versionCode 1257)** GIF exports no longer come out slightly shorter than asked (4.93 s when fitting into 5 s, for example); the rounding of each frame's length was adding up.
+
 **1.2.83 (versionCode 1256)** Recording exports (MP4 / GIF) no longer come out narrower than requested (576 for 640, 1216 for 1280). They are now exactly the requested width, with the largest text that fits.
 
 **1.2.82 (versionCode 1255)** Recording exports (MP4 / GIF) can now be fitted into a given length. With `--fit 10`, or "Fit into" in the Export dialog on the ⚪ sheet, everything is sped up by one factor to exactly that length. Exports that are already shorter stay as they are. It works together with the range (start, end) and frame settings.

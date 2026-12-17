@@ -34,6 +34,14 @@ class GifWriterTest {
         assertEquals(listOf(10, 20, 100), decoded.delays)       // 変わらないコマは飛ばし、前のコマを長く
         val expected = listOf(base, changed, flat)
         for ((i, frame) in expected.withIndex()) assertArrayEquals("frame $i", frame, decoded.frames[i])
+        // 1/30 秒ずつ 30 コマ: コマごとに丸めると 3/100 秒 × 30 = 0.9 秒になる。始めからの時刻で丸めれば 1 秒ちょうど
+        val many = ByteArrayOutputStream()
+        val g2 = GifWriter(many, w, h, palette)
+        for (i in 0 until 30) g2.frame(i / 30.0, if (i % 2 == 0) base else flat)
+        g2.finish(1.0)
+        val d2 = MiniGifReader(many.toByteArray()).delays
+        assertEquals(30, d2.size)
+        assertEquals(100, d2.sum())
     }
 
     /** テスト用の読み手。全体の色の表・前のコマを残す・LZW だけを読む。 */

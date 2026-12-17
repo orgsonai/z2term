@@ -12,12 +12,15 @@ import java.io.OutputStream
  * - 2 コマ目からは、前のコマと違う四角だけを書く (端末は一部だけ変わることが多いので小さくなる)。
  *   前のコマは残す (disposal = 1)。変わった所が無いコマは書かず、前のコマを長く見せる。
  * - 1 コマの長さは 1/100 秒単位 (最短 2。それより短いとブラウザが 1/10 秒に延ばすため)。最後まで来たら繰り返す。
+ *   丸めはコマごとではなく、始めからの時刻で行う (誤差がたまらないので、全体の長さが終わりの時刻と合う。1.2.84)。
  * - 画素の圧縮は GIF の LZW (12 ビットまで、表が一杯になったら最初から)。
  */
 internal class GifWriter(private val out: OutputStream, private val width: Int, private val height: Int,
     private val palette: GifPalette) {
     private var shown: ByteArray? = null
     private var pending: Pending? = null
+    /** ここまでに書いたコマの長さの合計 (1/100 秒)。 */
+    private var writtenCs = 0L
 
     private class Pending(val time: Double, val left: Int, val top: Int, val w: Int, val h: Int, val pixels: ByteArray)
 
@@ -59,21 +62,23 @@ internal class GifWriter(private val out: OutputStream, private val width: Int, 
         val h = bottom - top + 1
         val sub = ByteArray(w * h)
         for (y in 0 until h) System.arraycopy(idx, (top + y) * width + left, sub, y * w, w)
-        pending?.let { write(it, time - it.time) }
+        pending?.let { write(it, time) }
         pending = Pending(time, left, top, w, h, sub)
         shown = idx
     }
 
     /** 終わり。最後のコマを [endTime] 秒まで見せて閉じる (out は閉じない)。 */
     fun finish(endTime: Double) {
-        pending?.let { write(it, endTime - it.time) }
+        pending?.let { write(it, endTime) }
         pending = null
         out.write(0x3B)
         out.flush()
     }
 
-    private fun write(f: Pending, seconds: Double) {
-        val delay = Math.round(seconds * 100).toInt().coerceIn(2, 65535)
+    /** [f] を、次のコマの時刻 [until] 秒まで見せるコマとして書く。 */
+    private fun write(f: Pending, until: Double) {
+        val delay = (Math.round(until * 100) - writtenCs).toInt().coerceIn(2, 65535)
+        writtenCs += delay
         out.write(byteArrayOf(0x21, 0xF9.toByte(), 0x04, 0x04))   // 描画の制御: 前のコマを残す
         short(delay)
         out.write(0); out.write(0)
