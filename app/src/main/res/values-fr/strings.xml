@@ -899,6 +899,10 @@
     <string name="log_mp4_title">Exporter un enregistrement (MP4 / GIF)</string>
     <string name="log_mp4_desc">Enregistrements à rejouer (.cast) du dossier, du plus récent. Exporter choisit le format (MP4 / GIF), la largeur, les images par seconde, le début et la fin, et crée un .mp4 / .gif du même nom (police et couleurs actuelles, proportions conservées). Ouvrez-le avec les boutons une fois prêt</string>
     <string name="log_replay_play">Lire</string>
+    <string name="log_cast_delete">Supprimer</string>
+    <string name="log_cast_delete_title">Supprimer des fichiers</string>
+    <string name="log_cast_delete_desc">Choisissez ce qu\'il faut supprimer. Le journal texte (.txt) est conservé.</string>
+    <string name="log_cast_delete_busy">(en cours d\'utilisation)</string>
     <string name="log_mp4_make">Exporter</string>
     <string name="log_mp4_open">Ouvrir %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d %%</string>

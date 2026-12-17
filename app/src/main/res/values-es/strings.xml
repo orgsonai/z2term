@@ -900,6 +900,10 @@
     <string name="log_mp4_title">Exportar una grabación (MP4 / GIF)</string>
     <string name="log_mp4_desc">Grabaciones para reproducir (.cast) en la carpeta, de la más nueva. Exportar elige formato (MP4 / GIF), ancho, fotogramas por segundo, inicio y fin, y crea un .mp4 / .gif con el mismo nombre (fuente y colores actuales, se mantiene la proporción). Ábrelo con los botones cuando esté listo</string>
     <string name="log_replay_play">Reproducir</string>
+    <string name="log_cast_delete">Eliminar</string>
+    <string name="log_cast_delete_title">Eliminar archivos</string>
+    <string name="log_cast_delete_desc">Elige qué eliminar. El registro de texto (.txt) se conserva.</string>
+    <string name="log_cast_delete_busy">(en uso)</string>
     <string name="log_mp4_make">Exportar</string>
     <string name="log_mp4_open">Abrir %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

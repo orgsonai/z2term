@@ -906,6 +906,10 @@
     <string name="log_mp4_title">Экспорт записи (MP4 / GIF)</string>
     <string name="log_mp4_desc">Записи для повтора (.cast) в папке сохранения, сначала новые. Экспорт задаёт формат (MP4 / GIF), ширину, кадры в секунду, начало и конец и создаёт .mp4 / .gif с тем же именем (текущий шрифт и цвета, пропорции сохраняются). Когда готово, откройте кнопкой</string>
     <string name="log_replay_play">Воспроизвести</string>
+    <string name="log_cast_delete">Удалить</string>
+    <string name="log_cast_delete_title">Удалить файлы</string>
+    <string name="log_cast_delete_desc">Выберите, что удалить. Текстовый журнал (.txt) сохранится.</string>
+    <string name="log_cast_delete_busy">(используется)</string>
     <string name="log_mp4_make">Экспорт</string>
     <string name="log_mp4_open">Открыть %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

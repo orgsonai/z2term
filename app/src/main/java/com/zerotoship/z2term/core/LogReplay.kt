@@ -7,6 +7,7 @@ import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -169,6 +170,7 @@ internal class CastWriter(
         private set
 
     init {
+        openFiles += key(file)
         val head = Cast.header(cols, rows, System.currentTimeMillis() / 1000)
         executor.execute { write(head) }
         executor.scheduleWithFixedDelay({ runCatching { out?.flush() } }, 500, 500, TimeUnit.MILLISECONDS)
@@ -214,10 +216,18 @@ internal class CastWriter(
     fun close() {
         if (closed) return
         closed = true
+        openFiles -= key(file)
         runCatching {
             executor.execute { runCatching { out?.flush(); out?.close() } }
             executor.shutdown()
         }
+    }
+
+    companion object {
+        /** 書いている途中の記録 (1.2.87)。⚪ の画面の「削除」が、記録中のタブの .cast を消さないように見る。 */
+        private val openFiles: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private fun key(file: File): String = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+        fun isWriting(file: File): Boolean = key(file) in openFiles
     }
 }
 

@@ -884,6 +884,10 @@
     <string name="log_mp4_title">재생용 기록 내보내기 (MP4 / GIF)</string>
     <string name="log_mp4_desc">저장 폴더의 재생용 기록(.cast)을 최신순으로 보여 줍니다. 내보내기에서 형식(MP4 / GIF)·가로 폭·초당 프레임 수·시작과 끝을 정해 같은 이름의 .mp4 / .gif를 만듭니다 (지금의 글꼴과 색, 가로세로 비율 유지). 완성되면 버튼으로 엽니다</string>
     <string name="log_replay_play">재생</string>
+    <string name="log_cast_delete">삭제</string>
+    <string name="log_cast_delete_title">파일 삭제</string>
+    <string name="log_cast_delete_desc">삭제할 것을 고르세요. 텍스트 로그(.txt)는 남습니다.</string>
+    <string name="log_cast_delete_busy">(사용 중)</string>
     <string name="log_mp4_make">내보내기</string>
     <string name="log_mp4_open">%1$s 열기</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

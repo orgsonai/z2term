@@ -963,6 +963,10 @@
     <string name="log_mp4_title">Export a replay recording (MP4 / GIF)</string>
     <string name="log_mp4_desc">Replay recordings (.cast) in the save folder, newest first. Export picks the format (MP4 / GIF), width, frames per second, and start and end, and makes a .mp4 / .gif with the same name (current font and colors, aspect ratio kept). Open it from the buttons when it is ready</string>
     <string name="log_replay_play">Play</string>
+    <string name="log_cast_delete">Delete</string>
+    <string name="log_cast_delete_title">Delete files</string>
+    <string name="log_cast_delete_desc">Choose what to delete. The text log (.txt) is kept.</string>
+    <string name="log_cast_delete_busy">(in use)</string>
     <string name="log_mp4_make">Export</string>
     <string name="log_mp4_open">Open %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

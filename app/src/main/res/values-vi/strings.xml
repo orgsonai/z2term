@@ -882,6 +882,10 @@
     <string name="log_mp4_title">Xuất bản ghi phát lại (MP4 / GIF)</string>
     <string name="log_mp4_desc">Các bản ghi phát lại (.cast) trong thư mục lưu, mới nhất trước. Xuất để chọn định dạng (MP4 / GIF), chiều rộng, số khung mỗi giây, điểm đầu và cuối, rồi tạo .mp4 / .gif cùng tên (phông và màu hiện tại, giữ tỉ lệ khung). Khi xong, mở bằng các nút</string>
     <string name="log_replay_play">Phát</string>
+    <string name="log_cast_delete">Xóa</string>
+    <string name="log_cast_delete_title">Xóa tệp</string>
+    <string name="log_cast_delete_desc">Chọn mục cần xóa. Nhật ký văn bản (.txt) được giữ lại.</string>
+    <string name="log_cast_delete_busy">(đang dùng)</string>
     <string name="log_mp4_make">Xuất</string>
     <string name="log_mp4_open">Mở %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

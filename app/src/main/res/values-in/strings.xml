@@ -883,6 +883,10 @@
     <string name="log_mp4_title">Ekspor rekaman putar ulang (MP4 / GIF)</string>
     <string name="log_mp4_desc">Rekaman putar ulang (.cast) di folder simpan, terbaru dulu. Ekspor memilih format (MP4 / GIF), lebar, bingkai per detik, serta awal dan akhir, lalu membuat .mp4 / .gif bernama sama (font dan warna saat ini, rasio aspek tetap). Buka lewat tombol setelah jadi</string>
     <string name="log_replay_play">Putar</string>
+    <string name="log_cast_delete">Hapus</string>
+    <string name="log_cast_delete_title">Hapus berkas</string>
+    <string name="log_cast_delete_desc">Pilih yang akan dihapus. Log teks (.txt) tetap disimpan.</string>
+    <string name="log_cast_delete_busy">(sedang dipakai)</string>
     <string name="log_mp4_make">Ekspor</string>
     <string name="log_mp4_open">Buka %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

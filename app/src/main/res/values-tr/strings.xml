@@ -890,6 +890,10 @@
     <string name="log_mp4_title">Yeniden oynatma kaydını dışa aktar (MP4 / GIF)</string>
     <string name="log_mp4_desc">Kayıt klasöründeki yeniden oynatma kayıtları (.cast), en yeni önce. Dışa aktar ile biçim (MP4 / GIF), genişlik, saniyedeki kare sayısı, başlangıç ve bitiş seçilir ve aynı adla .mp4 / .gif yapılır (geçerli yazı tipi ve renkler, en-boy oranı korunur). Hazır olunca düğmelerle açın</string>
     <string name="log_replay_play">Oynat</string>
+    <string name="log_cast_delete">Sil</string>
+    <string name="log_cast_delete_title">Dosyaları sil</string>
+    <string name="log_cast_delete_desc">Silinecekleri seçin. Metin günlüğü (.txt) korunur.</string>
+    <string name="log_cast_delete_busy">(kullanımda)</string>
     <string name="log_mp4_make">Dışa aktar</string>
     <string name="log_mp4_open">%1$s aç</string>
     <string name="log_mp4_progress">%1$s %%%2$d</string>

@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -33,6 +37,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +61,7 @@ import com.zerotoship.z2term.R
 import com.zerotoship.z2term.core.CastPlayback
 import com.zerotoship.z2term.core.Cast
 import com.zerotoship.z2term.core.CastVideoJobs
+import com.zerotoship.z2term.core.CastWriter
 import com.zerotoship.z2term.core.ExportFormat
 import com.zerotoship.z2term.core.ExportOptions
 import com.zerotoship.z2term.core.TerminalSession
@@ -65,6 +71,7 @@ import com.zerotoship.z2term.ui.theme.ZtsBgCard
 import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
 import com.zerotoship.z2term.ui.theme.ZtsBorder
+import com.zerotoship.z2term.ui.theme.ZtsError
 import com.zerotoship.z2term.ui.theme.ZtsGreen
 import com.zerotoship.z2term.ui.theme.ZtsTextPrimary
 import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
@@ -452,18 +459,22 @@ private fun LogActionButton(label: String, onClick: () -> Unit) {
  * 保存先にある再生用の記録 (.cast) の一覧 (1.2.77、GIF と指定は 1.2.78)。新しい順に [CAST_LIST_MAX] 件まで。
  * 行ごとに「再生」(1.2.85。新しいタブで z2-session replay) と、「書き出す」で小窓を開き、形・横幅・1 秒のコマ数・始めと終わりを決めて書き出す (裏で 1 本ずつ。
  * 進み具合は通知とこの行)。できていれば「MP4 を開く」「GIF を開く」で他のアプリへ渡す。
+ * 「削除」(1.2.87) は小窓で .cast・.mp4・.gif から消すものを選ぶ。記録中・書き出し中のファイルは選べない。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
     val context = LocalContext.current
     val jobs by CastVideoJobs.jobs.collectAsState()
     val dir = remember(settings.sessionLogDir) { CastVideoJobs.logDir(context, settings) }
-    // 書き出しが終わる (jobs が変わる) たびに一覧と「開く」を読み直す。
-    val casts = remember(dir, jobs.keys) {
+    // 書き出しが終わる (jobs が変わる) たび・消したたびに一覧と「開く」を読み直す。
+    var refresh by remember { mutableIntStateOf(0) }
+    val casts = remember(dir, jobs.keys, refresh) {
         dir.listFiles { f -> f.isFile && f.name.endsWith(".cast") }
             ?.sortedByDescending { it.lastModified() }?.take(CAST_LIST_MAX).orEmpty()
     }
     var exporting by remember { mutableStateOf<File?>(null) }
+    var deleting by remember { mutableStateOf<File?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.log_mp4_title),
@@ -491,7 +502,8 @@ private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // ボタンが 5 つ並ぶと狭い画面では収まらないので、はみ出す分は次の段へ (1.2.87)。
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // 再生 (1.2.85・利用者の要望): 新しいタブを開いて z2-session replay を流す。画面は閉じてそのタブを見せる
                     LogActionButton(label = stringResource(R.string.log_replay_play)) {
                         CastPlayback.play(context, cast)
@@ -515,8 +527,16 @@ private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
                             }
                         }
                     }
+                    LogActionButton(label = stringResource(R.string.log_cast_delete)) { deleting = cast }
                 }
             }
+        }
+    }
+    deleting?.let { cast ->
+        DeleteCastDialog(cast, dir, jobs, onDismiss = { deleting = null }) { files ->
+            deleting = null
+            files.forEach { runCatching { it.delete() } }
+            refresh++
         }
     }
     exporting?.let { cast ->
@@ -613,6 +633,89 @@ private fun ExportDialog(onDismiss: () -> Unit, onExport: (ExportOptions) -> Uni
                 Text(
                     text = stringResource(R.string.log_mp4_make),
                     color = if (options.isSuccess) ZtsGreen else ZtsTextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    color = ZtsTextSecondary,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+    )
+}
+
+/**
+ * 記録を消す小窓 (1.2.87)。.cast とそこから書き出した .mp4・.gif のうち、あるものを並べ、消すものを選ぶ (はじめは全部選んだ状態)。
+ * 記録中の .cast ([CastWriter.isWriting]) と書き出し中・待ちの .mp4・.gif ([CastVideoJobs.jobs]) は選べない。
+ * 消すのは選んだファイルだけ (読みやすい形のログ .txt は残す)。
+ */
+@Composable
+private fun DeleteCastDialog(cast: File, dir: File, jobs: Map<String, Int>, onDismiss: () -> Unit, onDelete: (List<File>) -> Unit) {
+    class Item(val file: File, val busy: Boolean)
+    val items = remember(cast, jobs) {
+        listOf(Item(cast, CastWriter.isWriting(cast))) + ExportFormat.entries.mapNotNull { format ->
+            CastVideoJobs.outputFor(dir, cast.name, format).takeIf { it.isFile }
+                ?.let { Item(it, jobs.containsKey(CastVideoJobs.key(cast.name, format))) }
+        }
+    }
+    var chosen by remember(items) { mutableStateOf(items.filterNot { it.busy }.map { it.file }.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZtsBgCard,
+        title = {
+            Text(
+                text = stringResource(R.string.log_cast_delete_title),
+                color = ZtsTextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.log_cast_delete_desc),
+                    color = ZtsTextSecondary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                items.forEach { item ->
+                    val checked = item.file in chosen
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !item.busy) { chosen = if (checked) chosen - item.file else chosen + item.file },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null,
+                            enabled = !item.busy,
+                            colors = CheckboxDefaults.colors(checkedColor = ZtsGreen, uncheckedColor = ZtsTextSecondary,
+                                checkmarkColor = Color.Black)
+                        )
+                        Text(
+                            text = item.file.name + "  " + formatSize(item.file.length()) +
+                                if (item.busy) "  " + stringResource(R.string.log_cast_delete_busy) else "",
+                            color = if (item.busy) ZtsTextSecondary else ZtsTextPrimary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = chosen.isNotEmpty(), onClick = { onDelete(chosen.toList()) }) {
+                Text(
+                    text = stringResource(R.string.log_cast_delete),
+                    color = if (chosen.isNotEmpty()) ZtsError else ZtsTextSecondary,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
