@@ -1653,6 +1653,8 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |#   --dir <~ 下的文件夹>  --name <文件名: {date} {tab}>  --time <日期格式: yyyy MM dd HH mm ss>
         |#   on|off: --auto (新标签页自动记录) --scrollback (开始前的内容也写) --append (同名就追加)
         |#           --alt (全屏程序也记) --raw (保留颜色和控制字符) --mask (遮住密钥) --timestamp (行首加时间)
+        |#           --replay (同时记录 .cast：含时间和大小变化)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … 在看不见的屏幕上重放 .cast，把日志应写的内容写到 <名称>.dryrun.txt，并显示与上次结果的差异
         |# z2-session attach <目标>            … 一直连着那个标签页，像平常一样打字
         |#   退出用 Ctrl+] (随时)，或在行首打 ~. (和 ssh 一样)
         |#   ⚠ 通过 SSH 只有 Ctrl+] 有效 (~. 会被前面那层 ssh 吃掉，连 SSH 一起断)

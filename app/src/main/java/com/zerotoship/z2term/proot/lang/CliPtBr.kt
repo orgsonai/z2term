@@ -1681,6 +1681,8 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |#   --dir <pasta sob ~>  --name <nome: {date} {tab}>  --time <formato de data: yyyy MM dd HH mm ss>
         |#   on|off: --auto (gravar abas novas) --scrollback (o que já estava lá) --append (mesmo nome: acrescentar)
         |#           --alt (apps em tela cheia) --raw (cores e controles como estão) --mask (ocultar chaves) --timestamp (hora por linha)
+        |#           --replay (também uma gravação .cast: tempos e mudanças de tamanho)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … reproduz um .cast numa tela oculta, grava o que o registro conteria em <nome>.dryrun.txt e mostra as mudanças em relação ao resultado anterior
         |# z2-session attach <aba>             … fica conectado a essa aba e só digita nela
         |#   saia com Ctrl+] (a qualquer momento), ou com ~. no começo de uma linha (como no ssh)
         |#   ⚠ por SSH só o Ctrl+] funciona: o ssh na sua frente come o ~. e derruba a sessão SSH

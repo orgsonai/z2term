@@ -942,6 +942,8 @@
     <string name="log_alt_screen_desc">自分の画面を持つアプリ（エディタなど）は、出るときの画面を 1 回だけ書きます</string>
     <string name="log_raw">色や制御文字をそのまま残す</string>
     <string name="log_raw_desc">不具合報告用の生ログ。OFF なら人が読めるテキストに直します</string>
+    <string name="log_replay">再生用の記録も取る</string>
+    <string name="log_replay_desc">出力を時刻と画面の大きさの変化つきで、ログと同じ場所の .cast に書きます (asciicast v2。他の再生ソフトでも開けます)。z2-session log dryrun で流し直して、ログに何が書かれるかを確かめられます。打ったキーは記録しません</string>
     <string name="log_timestamp">各行の先頭に日時を付ける</string>
     <!-- ハイフンは ISO 日付の見本の一部。en dash に替えると実際の出力と食い違う。 -->
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">[2026-07-27 08:42:13] のように、桁の揃った日時を行頭に付けます。生ログのときは付きません（バイト列をそのまま残すため）</string>

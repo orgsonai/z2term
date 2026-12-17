@@ -1681,6 +1681,8 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
         |#   --dir <cartella sotto ~>  --name <nome file: {date} {tab}>  --time <formato data: yyyy MM dd HH mm ss>
         |#   on|off: --auto (registra le nuove schede) --scrollback (ciò che c’era già) --append (stesso nome: accoda)
         |#           --alt (app a schermo intero) --raw (colori e controlli così come sono) --mask (nascondi le chiavi) --timestamp (ora per riga)
+        |#           --replay (anche una registrazione .cast: tempi e cambi di dimensione)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … riproduce un .cast in uno schermo nascosto, scrive ciò che conterrebbe il registro in <nome>.dryrun.txt e mostra le differenze dal risultato precedente
         |# z2-session attach <scheda>          … resta collegato a quella scheda e scrivici direttamente
         |#   esci con Ctrl+] (in qualsiasi momento), o con ~. a inizio riga (come in ssh)
         |#   ⚠ via SSH funziona solo Ctrl+]: lo ssh davanti a te si mangia ~. e chiude la sessione SSH

@@ -877,6 +877,8 @@
     <string name="log_alt_screen_desc">Ứng dụng có màn hình riêng (trình soạn thảo…): ghi màn hình đó một lần, khi thoát ra</string>
     <string name="log_raw">Giữ màu và mã điều khiển</string>
     <string name="log_raw_desc">Nhật ký thô để báo lỗi. Tắt sẽ chuyển thành văn bản dễ đọc</string>
+    <string name="log_replay">Giữ thêm bản ghi để phát lại</string>
+    <string name="log_replay_desc">Ghi đầu ra kèm thời điểm và các lần đổi kích thước màn hình vào tệp .cast cạnh nhật ký (asciicast v2, trình phát khác cũng mở được). z2-session log dryrun phát lại để kiểm tra nhật ký sẽ ghi gì. Không ghi các phím đã gõ</string>
     <string name="log_timestamp">Đóng dấu thời gian mỗi dòng</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Thêm ngày giờ độ rộng cố định vào đầu mỗi dòng, như [2026-07-27 08:42:13]. Không áp dụng cho nhật ký thô, vốn phải giữ nguyên từng byte</string>
     <string name="log_mask">Che khóa và token</string>

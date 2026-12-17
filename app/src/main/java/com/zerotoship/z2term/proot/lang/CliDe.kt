@@ -1680,6 +1680,8 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
         |#   --dir <Ordner unter ~>  --name <Dateiname: {date} {tab}>  --time <Datumsformat: yyyy MM dd HH mm ss>
         |#   on|off: --auto (neue Tabs aufzeichnen) --scrollback (schon Vorhandenes) --append (gleicher Name: anhängen)
         |#           --alt (Vollbild-Apps) --raw (Farben und Steuerzeichen behalten) --mask (Schlüssel verbergen) --timestamp (Zeit pro Zeile)
+        |#           --replay (auch eine .cast-Aufzeichnung: Zeiten und Größenänderungen)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … spielt eine .cast in einem unsichtbaren Bildschirm ab, schreibt den zu erwartenden Log-Inhalt nach <Name>.dryrun.txt und zeigt die Änderungen zum letzten Ergebnis
         |# z2-session attach <Tab>             … mit diesem Tab verbunden bleiben und einfach darin tippen
         |#   verlassen mit Strg+] (jederzeit) oder mit ~. am Zeilenanfang (wie bei ssh)
         |#   ⚠ über SSH geht nur Strg+]: Das ssh vor dir frisst ~. und beendet die SSH-Sitzung

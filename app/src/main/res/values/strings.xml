@@ -958,6 +958,8 @@
     <string name="log_alt_screen_desc">Apps with their own full screen (editors and the like): writes that screen once, when you leave it</string>
     <string name="log_raw">Keep colors and control codes</string>
     <string name="log_raw_desc">Raw log for bug reports. Off converts it to human-readable text</string>
+    <string name="log_replay">Also keep a replay recording</string>
+    <string name="log_replay_desc">Writes the output with its timing and screen-size changes to a .cast file next to the log (asciicast v2, other players can open it). z2-session log dryrun replays it to check what the log would contain. Keys you type are not recorded</string>
     <string name="log_timestamp">Timestamp every line</string>
     <!-- The hyphens are inside an ISO date sample; an en dash would misdescribe the output. -->
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Prefixes each line with a fixed-width date and time, like [2026-07-27 08:42:13]. Not applied to raw logs, which must stay byte-for-byte</string>

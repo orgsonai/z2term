@@ -1674,6 +1674,8 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#   --dir <carpeta bajo ~>  --name <nombre: {date} {tab}>  --time <formato de fecha: yyyy MM dd HH mm ss>
         |#   on|off: --auto (grabar pestañas nuevas) --scrollback (lo que ya había) --append (mismo nombre: añadir)
         |#           --alt (apps a pantalla completa) --raw (colores y controles tal cual) --mask (ocultar claves) --timestamp (hora por línea)
+        |#           --replay (también una grabación .cast: tiempos y cambios de tamaño)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … reproduce un .cast en una pantalla oculta, escribe lo que contendría el registro en <nombre>.dryrun.txt y muestra los cambios respecto al resultado anterior
         |# z2-session attach <pest>            … quédate conectado a esa pestaña y escribe en ella sin más
         |#   se sale con Ctrl+] (en cualquier momento) o con ~. al principio de una línea (como en ssh)
         |#   ⚠ por SSH solo funciona Ctrl+]: el ssh que tienes delante se come el ~. y corta la sesión SSH

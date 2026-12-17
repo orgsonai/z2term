@@ -894,6 +894,8 @@
     <string name="log_alt_screen_desc">Apps com tela cheia própria (editores etc.): escreve essa tela uma vez, ao sair dela</string>
     <string name="log_raw">Manter as cores e os códigos de controle</string>
     <string name="log_raw_desc">Registro bruto para relatar bugs. Desativado converte em texto legível</string>
+    <string name="log_replay">Guardar também uma gravação para reproduzir</string>
+    <string name="log_replay_desc">Grava a saída com os tempos e as mudanças de tamanho da tela num arquivo .cast ao lado do registro (asciicast v2; outros reprodutores abrem). z2-session log dryrun a reproduz para conferir o que o registro conteria. As teclas digitadas não são gravadas</string>
     <string name="log_timestamp">Data e hora em cada linha</string>
     <string name="log_timestamp_desc">Coloca antes de cada linha a data e a hora com largura fixa, como [2026-07-27 08:42:13]. Não é aplicado aos registros brutos, que precisam ficar byte a byte</string>
     <string name="log_mask">Ocultar chaves e tokens</string>

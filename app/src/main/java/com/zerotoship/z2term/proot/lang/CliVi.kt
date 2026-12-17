@@ -1681,6 +1681,8 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#   --dir <thư mục dưới ~>  --name <tên tệp: {date} {tab}>  --time <định dạng ngày: yyyy MM dd HH mm ss>
         |#   on|off: --auto (tự ghi thẻ mới) --scrollback (phần đã có) --append (cùng tên: ghi tiếp)
         |#           --alt (ứng dụng toàn màn hình) --raw (giữ màu và ký tự điều khiển) --mask (che khóa) --timestamp (giờ mỗi dòng)
+        |#           --replay (thêm bản ghi .cast: thời điểm và thay đổi kích thước)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … phát lại .cast trên màn hình ẩn, ghi nội dung nhật ký dự kiến vào <tên>.dryrun.txt và hiện khác biệt so với kết quả trước
         |# z2-session attach <thẻ>             … nối vào thẻ đó và gõ trực tiếp
         |#   thoát bằng Ctrl+] (bất cứ lúc nào), hoặc ~. ở đầu dòng (như ssh)
         |#   ⚠ qua SSH chỉ Ctrl+] hoạt động: ssh phía trước bạn nuốt ~. và đóng phiên SSH

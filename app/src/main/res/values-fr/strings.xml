@@ -894,6 +894,8 @@
     <string name="log_alt_screen_desc">Apps avec leur propre plein écran (éditeurs, etc.) : écrit cet écran une fois, en le quittant</string>
     <string name="log_raw">Garder les couleurs et codes de contrôle</string>
     <string name="log_raw_desc">Journal brut pour les rapports de bug. Désactivé le convertit en texte lisible</string>
+    <string name="log_replay">Garder aussi un enregistrement à rejouer</string>
+    <string name="log_replay_desc">Écrit la sortie avec ses horaires et les changements de taille d’écran dans un fichier .cast à côté du journal (asciicast v2, d’autres lecteurs l’ouvrent). z2-session log dryrun le rejoue pour vérifier ce que contiendrait le journal. Les touches tapées ne sont pas enregistrées</string>
     <string name="log_timestamp">Horodater chaque ligne</string>
     <string name="log_timestamp_desc">Préfixe chaque ligne d’une date et heure à largeur fixe, comme [2026-07-27 08:42:13]. Pas pour les journaux bruts, qui doivent rester octet pour octet</string>
     <string name="log_mask">Masquer clés et jetons</string>

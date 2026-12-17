@@ -894,6 +894,8 @@
     <string name="log_alt_screen_desc">App con schermo intero proprio (editor e simili): scrive quello schermo una volta, quando lo lasci</string>
     <string name="log_raw">Mantieni colori e codici di controllo</string>
     <string name="log_raw_desc">Registro grezzo per segnalare bug. Disattivato lo converte in testo leggibile</string>
+    <string name="log_replay">Tieni anche una registrazione da riprodurre</string>
+    <string name="log_replay_desc">Scrive l’output con i tempi e i cambi di dimensione dello schermo in un file .cast accanto al registro (asciicast v2, altri lettori lo aprono). z2-session log dryrun la riproduce per verificare cosa conterrebbe il registro. I tasti digitati non vengono registrati</string>
     <string name="log_timestamp">Data e ora su ogni riga</string>
     <string name="log_timestamp_desc">Antepone a ogni riga una data e un’ora a larghezza fissa, come [2026-07-27 08:42:13]. Non si applica ai registri grezzi, che devono restare identici byte per byte</string>
     <string name="log_mask">Maschera chiavi e token</string>

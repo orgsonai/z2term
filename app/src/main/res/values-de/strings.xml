@@ -886,6 +886,8 @@
     <string name="log_alt_screen_desc">Apps mit eigenem Vollbild (Editoren usw.): schreibt diesen Bildschirm einmal, wenn du ihn verlässt</string>
     <string name="log_raw">Farben und Steuercodes behalten</string>
     <string name="log_raw_desc">Rohprotokoll für Fehlerberichte. Aus wandelt in lesbaren Text um</string>
+    <string name="log_replay">Auch eine Wiedergabe-Aufzeichnung</string>
+    <string name="log_replay_desc">Schreibt die Ausgabe mit Zeiten und Änderungen der Bildschirmgröße in eine .cast-Datei neben dem Log (asciicast v2, andere Player können sie öffnen). z2-session log dryrun spielt sie ab, um zu prüfen, was im Log stünde. Getippte Tasten werden nicht aufgezeichnet</string>
     <string name="log_timestamp">Jede Zeile mit Zeitstempel</string>
     <string name="log_timestamp_desc">Stellt jeder Zeile Datum und Uhrzeit fester Breite voran, wie [2026-07-27 08:42:13]. Nicht bei Rohprotokollen, die Byte für Byte bleiben müssen</string>
     <string name="log_mask">Schlüssel und Tokens maskieren</string>

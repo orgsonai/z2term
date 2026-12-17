@@ -233,6 +233,13 @@ fun SessionLogSheet(
                 checked = settings.sessionLogRaw,
                 onChange = { session.setSessionLogRaw(it) }
             )
+            // 再生用の記録 (1.2.72): ログのドライラン (z2-session log dryrun) の材料。
+            LogToggle(
+                title = stringResource(R.string.log_replay),
+                description = stringResource(R.string.log_replay_desc),
+                checked = settings.sessionLogReplay,
+                onChange = { session.setSessionLogReplay(it) }
+            )
             LogToggle(
                 title = stringResource(R.string.log_mask),
                 description = stringResource(R.string.log_mask_desc),

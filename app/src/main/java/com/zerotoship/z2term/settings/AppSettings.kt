@@ -302,6 +302,8 @@ class AppSettings(private val context: Context) {
          * 描くので、平坦なテキストにしても意味のある内容にならず、ファイルだけが膨れるため。
          */
         val sessionLogAltScreen: Boolean = DEFAULT_SESSION_LOG_ALT_SCREEN,
+        /** 再生用の記録 (asciicast v2) も取るか (1.2.72・ログのドライランの材料)。既定 OFF。 */
+        val sessionLogReplay: Boolean = DEFAULT_SESSION_LOG_REPLAY,
         /**
          * 新しいタブが繋がったら、⚪ を押さなくても記録を始めるか (既定 OFF)。
          *
@@ -625,6 +627,10 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_SESSION_LOG_RAW] = value }
     }
 
+    suspend fun setSessionLogReplay(value: Boolean) {
+        context.dataStore.edit { it[KEY_SESSION_LOG_REPLAY] = value }
+    }
+
     suspend fun setSessionLogAltScreen(value: Boolean) {
         context.dataStore.edit { it[KEY_SESSION_LOG_ALT_SCREEN] = value }
     }
@@ -805,6 +811,7 @@ class AppSettings(private val context: Context) {
             sessionLogAppend = p[KEY_SESSION_LOG_APPEND] ?: DEFAULT_SESSION_LOG_APPEND,
             sessionLogRaw = p[KEY_SESSION_LOG_RAW] ?: DEFAULT_SESSION_LOG_RAW,
             sessionLogAltScreen = p[KEY_SESSION_LOG_ALT_SCREEN] ?: DEFAULT_SESSION_LOG_ALT_SCREEN,
+            sessionLogReplay = p[KEY_SESSION_LOG_REPLAY] ?: DEFAULT_SESSION_LOG_REPLAY,
             sessionLogAutoStart = p[KEY_SESSION_LOG_AUTO_START] ?: DEFAULT_SESSION_LOG_AUTO_START,
             sessionLogMaskSecrets = p[KEY_SESSION_LOG_MASK] ?: DEFAULT_SESSION_LOG_MASK,
             sessionLogTimestamp = p[KEY_SESSION_LOG_TIMESTAMP] ?: DEFAULT_SESSION_LOG_TIMESTAMP,
@@ -1508,6 +1515,7 @@ class AppSettings(private val context: Context) {
         private val KEY_SESSION_LOG_APPEND = booleanPreferencesKey("session_log_append")
         private val KEY_SESSION_LOG_RAW = booleanPreferencesKey("session_log_raw")
         private val KEY_SESSION_LOG_ALT_SCREEN = booleanPreferencesKey("session_log_alt_screen")
+        private val KEY_SESSION_LOG_REPLAY = booleanPreferencesKey("session_log_replay")
         private val KEY_UPDATE_DOWNLOAD_DIR = stringPreferencesKey("update_download_dir")
         private val KEY_UPDATE_KEEP_APK = booleanPreferencesKey("update_keep_apk")
 
@@ -1529,6 +1537,7 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_SESSION_LOG_RAW = false
         /** 全画面表示 (alt screen) 中も書くか (既定 OFF)。 */
         const val DEFAULT_SESSION_LOG_ALT_SCREEN = false
+        const val DEFAULT_SESSION_LOG_REPLAY = false
         /** 新しいタブが繋がったら自動で記録を始めるか (既定 OFF)。 */
         const val DEFAULT_SESSION_LOG_AUTO_START = false
         /** 鍵・トークンらしき部分を伏せ字にするか (既定 ON)。 */

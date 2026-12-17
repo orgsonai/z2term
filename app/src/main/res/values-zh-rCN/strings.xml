@@ -880,6 +880,8 @@
     <string name="log_alt_screen_desc">有自己全屏画面的程序（编辑器等）：离开时把那个画面写一次</string>
     <string name="log_raw">保留颜色和控制字符</string>
     <string name="log_raw_desc">用于故障报告的原始日志。关闭则转换成人能读的文本</string>
+    <string name="log_replay">同时保留回放用的记录</string>
+    <string name="log_replay_desc">把输出连同时间和屏幕大小的变化写到日志旁边的 .cast 文件（asciicast v2，其他播放器也能打开）。用 z2-session log dryrun 重放，确认日志会写入什么。不记录按下的键</string>
     <string name="log_timestamp">每行开头加上时间</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">像 [2026-07-27 08:42:13] 这样，在行首加上位数对齐的日期时间。原始日志不会加（要原样保留字节序列）</string>
     <string name="log_mask">把密钥和令牌打码</string>

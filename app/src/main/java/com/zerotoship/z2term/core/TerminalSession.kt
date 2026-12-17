@@ -162,7 +162,9 @@ class TerminalSession(
         val paused: Boolean = false,
         val path: String = "",
         val realPath: String = "",
-        val bytes: Long = 0L
+        val bytes: Long = 0L,
+        /** 再生用の記録 (1.2.72) の置き場。取っていなければ空。 */
+        val replayPath: String = "",
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -308,6 +310,11 @@ class TerminalSession(
      * 置くのも外すのもバッファのロックの中で行う ([ScreenLineRecorder])。
      */
     @Volatile private var lineRecorder: ScreenLineRecorder? = null
+    /**
+     * 再生用の記録 (asciicast v2、1.2.72)。⚪ の設定「再生用の記録も取る」のときだけ、記録と一緒に始めて一緒に止める。
+     * 出力と大きさの変化を、どちらもエミュレータのスレッドから渡す (届いた順に並べるため)。
+     */
+    @Volatile private var castWriter: CastWriter? = null
     private val _logState = MutableStateFlow(LogState())
     val logState: StateFlow<LogState> = _logState.asStateFlow()
 
@@ -662,6 +669,7 @@ class TerminalSession(
     fun setSessionLogAppend(value: Boolean) { scope.launch { settings.setSessionLogAppend(value) } }
     fun setSessionLogRaw(value: Boolean) { scope.launch { settings.setSessionLogRaw(value) } }
     fun setSessionLogAltScreen(value: Boolean) { scope.launch { settings.setSessionLogAltScreen(value) } }
+    fun setSessionLogReplay(value: Boolean) { scope.launch { settings.setSessionLogReplay(value) } }
     fun setSessionLogAutoStart(value: Boolean) { scope.launch { settings.setSessionLogAutoStart(value) } }
     fun setSessionLogMaskSecrets(value: Boolean) { scope.launch { settings.setSessionLogMaskSecrets(value) } }
     fun setSessionLogTimestamp(value: Boolean) { scope.launch { settings.setSessionLogTimestamp(value) } }
@@ -1220,6 +1228,8 @@ class TerminalSession(
                                         ?.let { lg.appendText(it) }
                                 }
                             }
+                            // 再生用の記録 (1.2.72) は別画面も含めて全部 (ドライランで同じ画面を作り直すため)。
+                            if (!logPaused) castWriter?.output(chunk)
                             // 繋ぎっぱなしの相手へも同じ塊を流す (z2-session attach)。
                             // ⚠ ログと違い **alt screen でも必ず流す** — 相手は画面を再現している
                             // ので、間引くと vi 等に入った瞬間に表示が固まる。
@@ -1406,6 +1416,8 @@ class TerminalSession(
         // 「リサイズしたのに数フレーム古いバッファが残って見える」状態を消す。
         scope.launch(emulatorDispatcher) {
             emulator.resize(rows, cols)
+            // 再生用の記録 (1.2.72): 大きさが変わると全画面の TUI は全部描き直すので、記録しないと再現が崩れる。
+            castWriter?.resize(cols, rows)
             bumpRedrawImmediate()
         }
         // 大きさの通知も SSH では 1 つのパケットなので、書き込みと同じ列に並べる (1.0.158)。
@@ -1654,11 +1666,21 @@ class TerminalSession(
             }
         logger = lg
         logPaused = false
+        // 再生用の記録 (1.2.72): 同じフォルダに、ログと同じ名前で拡張子 .cast。いつも新しいファイル (追記しない)。
+        val cast = if (s.sessionLogReplay) runCatching {
+            val base = File(dir, file.name.substringBeforeLast('.', file.name) + ".cast")
+            val castFile = if (base.exists()) SessionLogger.freeName(base) else base
+            val (cols, rows) = synchronized(emulator.buffer) { emulator.buffer.columns to emulator.buffer.rows }
+            CastWriter(castFile, cols, rows, mask = s.sessionLogMaskSecrets,
+                onOpenFailed = { _toastEvents.tryEmit(appContext.getString(R.string.toast_log_start_failed)) })
+        }.getOrNull() else null
+        castWriter = cast
         _logState.value = LogState(
             recording = true,
             path = "~/$relDir/${file.name}",
             realPath = file.absolutePath,
-            bytes = lg.bytesWritten
+            bytes = lg.bytesWritten,
+            replayPath = cast?.let { "~/$relDir/${it.file.name}" }.orEmpty(),
         )
         // 読みやすい形 (1.2.58): 画面から確定した行を集め始める。始めた時点でカーソルより上にある行は
         // 記録の前の分なので飛ばす。「押した時点より前」も残す設定なら、その分 (履歴 + カーソルより上の行) を
@@ -1697,6 +1719,7 @@ class TerminalSession(
         val lg = logger ?: run { _logState.update { it.copy(recording = false, paused = false) }; return }
         logger = null
         logPaused = false
+        castWriter?.let { castWriter = null; it.close() }
         // 画面に残っている行を書いて締める (読みやすい形・1.2.58)。
         lineRecorder?.let { r ->
             lineRecorder = null

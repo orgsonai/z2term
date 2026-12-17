@@ -878,6 +878,8 @@
     <string name="log_alt_screen_desc">Aplikasi dengan layar penuh sendiri (editor, dll.): menulis layar itu sekali, saat keluar darinya</string>
     <string name="log_raw">Pertahankan warna dan kode kontrol</string>
     <string name="log_raw_desc">Log mentah untuk laporan bug. Nonaktif mengubahnya menjadi teks yang mudah dibaca</string>
+    <string name="log_replay">Simpan juga rekaman untuk diputar ulang</string>
+    <string name="log_replay_desc">Menulis keluaran beserta waktunya dan perubahan ukuran layar ke berkas .cast di sebelah log (asciicast v2, pemutar lain bisa membukanya). z2-session log dryrun memutarnya ulang untuk memeriksa isi log. Tombol yang diketik tidak direkam</string>
     <string name="log_timestamp">Cap waktu di setiap baris</string>
     <string name="log_timestamp_desc">Mengawali setiap baris dengan tanggal dan waktu lebar tetap, seperti [2026-07-27 08:42:13]. Tidak diterapkan ke log mentah, yang harus tetap sama persis per byte</string>
     <string name="log_mask">Samarkan kunci dan token</string>

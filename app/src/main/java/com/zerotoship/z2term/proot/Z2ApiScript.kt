@@ -851,7 +851,37 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    [ ${d}# -ge 1 ] || usage
         |    exec /usr/local/bin/z2api 1 session close "${d}1" ;;
         |  group)   exec /usr/local/bin/z2api 1 session group "${d}@" ;;
-        |  log)     exec /usr/local/bin/z2api 1 session log "${d}@" ;;
+        |  log)
+        |    # ドライラン (1.2.72): 記録を z2-view と同じ置き場へ写し、アプリには置き場の名前だけを渡す。
+        |    # 結果は記録の横の <名前>.dryrun.txt (--out で変える)。前の結果があれば、それとの違いも出す。
+        |    if [ "${d}{1:-}" = dryrun ]; then
+        |      shift
+        |      [ ${d}# -ge 1 ] || usage
+        |      src=${d}1; shift
+        |      alt=-; dest=
+        |      while [ ${d}# -gt 0 ]; do
+        |        case "${d}1" in
+        |          --alt) [ ${d}# -ge 2 ] || usage; alt=${d}2; shift 2 ;;
+        |          --out) [ ${d}# -ge 2 ] || usage; dest=${d}2; shift 2 ;;
+        |          *) usage ;;
+        |        esac
+        |      done
+        |      { [ -f "${d}src" ] && [ -r "${d}src" ]; } || { echo "z2-session: cannot read ${d}src" >&2; exit 1; }
+        |      [ -n "${d}dest" ] || dest="${d}{src%.cast}.dryrun.txt"
+        |      DIR=/storage/app/z2api
+        |      mkdir -p "${d}DIR" || exit 1
+        |      stage=${d}(mktemp -d "${d}DIR/dryrun-XXXXXXXXXX") || exit 1
+        |      chmod 777 "${d}stage" 2>/dev/null
+        |      trap 'rm -rf "${d}stage"' 0
+        |      trap 'exit 1' 1 2 15
+        |      cp "${d}src" "${d}stage/in.cast" || exit 1
+        |      if [ -f "${d}dest" ]; then cp "${d}dest" "${d}stage/prev.txt" || exit 1; fi
+        |      Z2API_WAIT=3000 /usr/local/bin/z2api 1 session log dryrun "${d}{stage##*/}" "${d}alt" || exit 1
+        |      cp "${d}stage/out.txt" "${d}dest" || exit 1
+        |      echo "out=${d}dest"
+        |      exit 0
+        |    fi
+        |    exec /usr/local/bin/z2api 1 session log "${d}@" ;;
         |  *) usage ;;
         |esac
     """.trimMargin() + "\n"

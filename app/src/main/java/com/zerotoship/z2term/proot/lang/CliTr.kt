@@ -1681,6 +1681,8 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#   --dir <~ altında klasör>  --name <dosya adı: {date} {tab}>  --time <tarih biçimi: yyyy MM dd HH mm ss>
         |#   on|off: --auto (yeni sekmeleri kaydet) --scrollback (önceden olanlar) --append (aynı ad: sona ekle)
         |#           --alt (tam ekran uygulamalar) --raw (renk ve denetimleri koru) --mask (anahtarları gizle) --timestamp (satır başına saat)
+        |#           --replay (ayrıca .cast kaydı: zamanlar ve boyut değişiklikleri)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … .cast dosyasını görünmez bir ekranda yeniden oynatır, günlüğe yazılacakları <ad>.dryrun.txt dosyasına yazar ve önceki sonuçla farkları gösterir
         |# z2-session attach <sekme>           … o sekmeye bağlı kalır ve doğrudan ona yazarsınız
         |#   Ctrl+] ile (her an) veya satır başında ~. ile çıkın (ssh’deki gibi)
         |#   ⚠ SSH üzerinden yalnızca Ctrl+] çalışır: öndeki ssh ~.’yı yutar ve SSH oturumunu kapatır

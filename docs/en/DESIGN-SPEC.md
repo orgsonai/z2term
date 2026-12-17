@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-17 / Target version: 1.2.71 (versionCode 1244)
+Last updated: 2026-12-17 / Target version: 1.2.72 (versionCode 1245)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -3292,6 +3292,12 @@ entered can only be decided once that chunk has been processed**.
   ASCII alnum" with `_`, so a Japanese-titled tab produced an **all-underscore filename** (e.g.
   `2026-07-24_0941-____________________.txt`) (fixed in 0.8.206; runs of `_` are collapsed, leading/
   trailing `_/./-` trimmed, and it falls back to `term` if empty).
+- **Replay recording and dry run (1.2.72, requested by the user)**: when output is logged badly, the same output can be replayed any number of times afterwards to check what the readable log becomes (`core/LogReplay.kt`).
+  - **The format follows asciicast v2** (the user's decision; only the format is followed, no outside library or code is used). The first line is a header JSON (`width` / `height`), followed by `[seconds, "o", output]` and `[seconds, "r", "COLSxROWS"]`. Input (keys) is not recorded (it contains passwords; output and size are enough to reproduce).
+  - **Recording**: the ⚪ setting "Also keep a replay recording" (`sessionLogReplay`, default off; `z2-session log … --replay on`). It is separate from the raw log, whose format does not change. It starts and stops with the ⚪ recording and writes `<name>.cast` in the log folder (always a new file; `-2`… if the name exists). `CastWriter` receives output chunks right after `processBytes` in the read loop and size changes right after `emulator.resize` in `applySize`, both **from the emulator thread**, so they stay in arrival order. Everything is written, the alternate screen included (nothing while paused). A chunk cut in the middle of UTF-8 carries over to the next. Masking follows the ⚪ setting, but per chunk, so a key split across two chunks may stay visible (waiting for whole lines would break the timing of full-screen redraws).
+  - **Dry run**: `z2-session log dryrun <recording> [--alt on|off] [--out file]`. The terminal copies the recording to `/storage/app/z2api/<stage>/in.cast` (and the previous result to `prev.txt`) and passes only the stage name to the app (as z2-view does). `LogDryRun` feeds it to a hidden `TerminalEmulator` at the recorded size and collects `ScreenLineRecorder` lines in the same order as a tab (apply → `mergeKeptReprint` → `drain`). **The recorded time drives the `ScreenLineRecorder` clock** (it tells redraws apart by the interval between full clears). The result goes to `<name>.dryrun.txt` next to the recording; the reply is name=value lines (`lines` `outputs` `resizes` `seconds` `size` `alt` `compare=first|same|changed`) and the changes from the previous result (`LineDiff`: the middle after equal head and tail lines, compared by LCS; counts only when too large). Recordings up to 64 MB. Broken lines (such as a last line cut while writing) are skipped and counted in `skipped`.
+  - Difference: the screen at the moment recording started is not in the recording, so a dry run starts from an empty screen (the same as starting to record in a new tab).
+  - Unit test `LogReplayTest` (reading and writing, UTF-8 carry-over, a tab's log equals the dry run, size changes, the diff). **Recordings of personal tools are never used as test material** (made-up output only).
 
 ### 5.1.2 Receiving shares (B1, 0.8.197)
 

@@ -1681,6 +1681,8 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#   --dir <folder di bawah ~>  --name <nama berkas: {date} {tab}>  --time <format tanggal: yyyy MM dd HH mm ss>
         |#   on|off: --auto (rekam tab baru) --scrollback (yang sudah ada) --append (nama sama: tambahkan)
         |#           --alt (aplikasi layar penuh) --raw (simpan warna dan kontrol) --mask (sembunyikan kunci) --timestamp (waktu per baris)
+        |#           --replay (juga rekaman .cast: waktu dan perubahan ukuran)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … memutar ulang .cast di layar tersembunyi, menulis isi log yang diharapkan ke <nama>.dryrun.txt, dan menampilkan perubahan dari hasil sebelumnya
         |# z2-session attach <tab>             … tetap terhubung ke tab itu dan cukup mengetik di sana
         |#   keluar dengan Ctrl+] (kapan saja), atau dengan ~. di awal baris (seperti di ssh)
         |#   ⚠ lewat SSH hanya Ctrl+] yang berfungsi: ssh di depan Anda menelan ~. dan memutus sesi SSH

@@ -1081,6 +1081,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   --dir <folder under ~>  --name <file name: {date} {tab}>  --time <date format: yyyy MM dd HH mm ss>
         |#   on|off: --auto (record new tabs) --scrollback (what was already there) --append (same name: add on)
         |#           --alt (full-screen apps) --raw (keep colors and controls) --mask (hide keys) --timestamp (time per line)
+        |#           --replay (also a .cast replay recording: timing and size changes)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … replay a .cast in a hidden screen and write what the log would contain to <name>.dryrun.txt, with the changes from the previous result
         |# z2-session attach <tab>             … stay connected to that tab and just type in it
         |#   leave with Ctrl+] (any time), or with ~. at the start of a line (as in ssh)
         |#   ⚠ over SSH only Ctrl+] works: the ssh in front of you eats ~. and drops the SSH session
@@ -1123,6 +1125,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#   --dir <~ からのフォルダ>  --name <ファイル名: {date} {tab}>  --time <日時の書式: yyyy MM dd HH mm ss>
         |#   on|off: --auto (新しいタブは自動で記録) --scrollback (記録の前の分も) --append (同じ名前に追記)
         |#           --alt (全画面表示も) --raw (色や制御文字をそのまま) --mask (鍵を伏せ字) --timestamp (行頭に日時)
+        |#           --replay (再生用の .cast も取る: 時刻と大きさの変化つき)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … 見えない画面で .cast を流し直し、ログに書かれるはずの中身を <名前>.dryrun.txt へ。前の結果との違いも出す
         |# z2-session attach <先>              … そのタブに繋ぎっぱなしにして、普通に打つ
         |#   抜けるのは Ctrl+] (いつでも) か、行頭で ~. (ssh と同じ)
         |#   ⚠ SSH 越しでは Ctrl+] だけが効く (~. は手前の ssh が食って SSH ごと切れる)

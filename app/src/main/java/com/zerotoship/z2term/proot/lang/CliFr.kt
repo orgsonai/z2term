@@ -1681,6 +1681,8 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#   --dir <dossier sous ~>  --name <nom : {date} {tab}>  --time <format de date : yyyy MM dd HH mm ss>
         |#   on|off : --auto (enregistrer les nouveaux onglets) --scrollback (ce qui était déjà là) --append (même nom : ajouter)
         |#            --alt (apps plein écran) --raw (couleurs et contrôles tels quels) --mask (masquer les clés) --timestamp (heure par ligne)
+        |#           --replay (aussi un enregistrement .cast : horaires et changements de taille)
+        |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … rejoue un .cast dans un écran caché, écrit ce que contiendrait le journal dans <nom>.dryrun.txt et montre les changements par rapport au résultat précédent
         |# z2-session attach <onglet>          … reste connecté à cet onglet et tapez-y simplement
         |#   quittez avec Ctrl+] (à tout moment), ou avec ~. en début de ligne (comme dans ssh)
         |#   ⚠ par SSH seul Ctrl+] marche : le ssh devant vous mange ~. et coupe la session SSH
