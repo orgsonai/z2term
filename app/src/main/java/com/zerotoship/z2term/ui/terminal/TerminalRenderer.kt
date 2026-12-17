@@ -223,7 +223,7 @@ fun TerminalRenderer(
                     nc.withTranslation(x = hPadPx - scrollX.coerceIn(0f, maxScrollXPx)) {
                         drawBuffer(
                             nativeCanvas = nc,
-                            session = session,
+                            emu = session.emulator,
                             textPaint = textPaint,
                             bgPaint = bgPaint,
                             handlePaint = handlePaint,
@@ -260,7 +260,7 @@ private fun glyphAt(row: TerminalRow, col: Int): String {
     return ch.toString()
 }
 
-private const val H_PAD_DP = 4f  // 端末描画の左右余白 (dp)
+internal const val H_PAD_DP = 4f  // 端末描画の左右余白 (dp)
 private const val SELECTION_OVERLAY_ARGB: Int = 0x6622C55E.toInt() // ZtsGreen translucent
 private const val HANDLE_FILL_ARGB: Int = 0xFF22C55E.toInt()
 private const val HANDLE_BORDER_ARGB: Int = 0xFF0A0A0A.toInt()
@@ -268,9 +268,13 @@ private const val PREEDIT_BG_ARGB: Int = 0x3322C55E // 変換中プリエディ�
 private const val SEARCH_MATCH_ARGB: Int = 0x66FFD54F.toInt()   // 検索ヒット (薄い琥珀)
 private const val SEARCH_CURRENT_ARGB: Int = 0xCCFF9800.toInt() // 現在ヒット (濃いオレンジ)
 
-private fun drawBuffer(
+/**
+ * 画面の中身 ([emu]) を描く。タブの描画のほか、再生用の記録を動画にするとき ([com.zerotoship.z2term.core.CastVideo]、
+ * 1.2.77) も同じ描き方を使う (1.2.76 まではタブ (TerminalSession) を受け取っていたが、使うのはエミュレータだけだった)。
+ */
+internal fun drawBuffer(
     nativeCanvas: android.graphics.Canvas,
-    session: TerminalSession,
+    emu: com.zerotoship.z2term.emulator.TerminalEmulator,
     textPaint: Paint,
     bgPaint: Paint,
     handlePaint: Paint,
@@ -285,11 +289,10 @@ private fun drawBuffer(
     composingText: String = "",
     searchMatches: List<SearchMatch> = emptyList(),
     currentMatch: SearchMatch? = null
-): Unit = synchronized(session.emulator.buffer) {
+): Unit = synchronized(emu.buffer) {
     // The reader must see one complete update: scrollback eviction/insertion and screen
     // shifting are a single transaction shared with processBytes and resize.
 
-    val emu = session.emulator
     val buf = emu.buffer
     val colors = emu.colors
     // 検索ヒットを行ごとに引けるようにしておく (可視行ループでの線形走査を避ける)。

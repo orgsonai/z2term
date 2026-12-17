@@ -857,12 +857,13 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    # (Python などの無い OS のタブでも動く)。受け渡しはドライランと同じ置き場。Ctrl+C で止めて画面を戻す。
         |    [ ${d}# -ge 1 ] || usage
         |    src=${d}1; shift
-        |    speed=1; maxwait=2; yes=
+        |    speed=1; maxwait=2; yes=; mp4=
         |    while [ ${d}# -gt 0 ]; do
         |      case "${d}1" in
         |        --speed) [ ${d}# -ge 2 ] || usage; speed=${d}2; shift 2 ;;
         |        --max-wait) [ ${d}# -ge 2 ] || usage; maxwait=${d}2; shift 2 ;;
         |        -y|--yes) yes=1; shift ;;
+        |        --mp4) mp4=1; shift ;;
         |        *) usage ;;
         |      esac
         |    done
@@ -876,6 +877,12 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    trap 'restore; exit 130' 2
         |    trap 'exit 1' 1 15
         |    cp "${d}src" "${d}stage/in.cast" || exit 1
+        |    # MP4 にする (1.2.77): アプリが記録を読んで裏で変換し、終わったら通知で知らせる。画面には流さない。
+        |    if [ -n "${d}mp4" ]; then
+        |      Z2API_WAIT=3000 /usr/local/bin/z2api 1 session replay-mp4 "${d}{stage##*/}" "${d}speed" "${d}maxwait" "${d}{src##*/}" || exit 1
+        |      echo "${m.sessionReplayMp4}"
+        |      exit 0
+        |    fi
         |    info=${d}(Z2API_WAIT=3000 /usr/local/bin/z2api 1 session replay "${d}{stage##*/}" "${d}speed" "${d}maxwait") || exit 1
         |    size=${d}(printf '%s\n' "${d}info" | sed -n 's/^size=//p')
         |    here=${d}(stty size 2>/dev/null | awk '{ print ${d}2 "x" ${d}1 }')

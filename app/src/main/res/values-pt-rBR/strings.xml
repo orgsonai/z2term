@@ -896,6 +896,17 @@
     <string name="log_raw_desc">Registro bruto para relatar bugs. Desativado converte em texto legível</string>
     <string name="log_replay">Guardar também uma gravação para reproduzir</string>
     <string name="log_replay_desc">Grava a saída com os tempos e as mudanças de tamanho da tela num arquivo .cast ao lado do registro (asciicast v2; outros reprodutores abrem). z2-session log dryrun a reproduz para conferir o que o registro conteria. As teclas digitadas não são gravadas</string>
+    <string name="log_mp4_title">Fazer um MP4 de uma gravação</string>
+    <string name="log_mp4_desc">Gravações para reproduzir (.cast) na pasta, da mais nova. MP4 cria um .mp4 com o mesmo nome (fonte e cores atuais, 1280 de largura, pausas longas cortadas para 2 segundos). Abrir reproduz num app de vídeo</string>
+    <string name="log_mp4_make">MP4</string>
+    <string name="log_mp4_open">Abrir</string>
+    <string name="log_mp4_progress">Convertendo %1$d%%</string>
+    <string name="log_mp4_waiting">Aguardando</string>
+    <string name="log_mp4_none">Ainda não há gravações para reproduzir (ative acima Guardar também uma gravação e grave)</string>
+    <string name="log_mp4_working">Criando o MP4</string>
+    <string name="log_mp4_done">O MP4 está pronto</string>
+    <string name="log_mp4_failed">Não foi possível criar o MP4</string>
+    <string name="log_mp4_channel">MP4 das gravações do terminal</string>
     <string name="log_timestamp">Data e hora em cada linha</string>
     <string name="log_timestamp_desc">Coloca antes de cada linha a data e a hora com largura fixa, como [2026-07-27 08:42:13]. Não é aplicado aos registros brutos, que precisam ficar byte a byte</string>
     <string name="log_mask">Ocultar chaves e tokens</string>

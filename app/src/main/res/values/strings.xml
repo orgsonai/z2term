@@ -960,6 +960,17 @@
     <string name="log_raw_desc">Raw log for bug reports. Off converts it to human-readable text</string>
     <string name="log_replay">Also keep a replay recording</string>
     <string name="log_replay_desc">Writes the output with its timing and screen-size changes to a .cast file next to the log (asciicast v2, other players can open it). z2-session log dryrun replays it to check what the log would contain. Keys you type are not recorded</string>
+    <string name="log_mp4_title">Make an MP4 from a replay recording</string>
+    <string name="log_mp4_desc">Replay recordings (.cast) in the save folder, newest first. MP4 makes a .mp4 with the same name (current font and colors, 1280 wide, long pauses cut to 2 seconds). Open plays it in a video app</string>
+    <string name="log_mp4_make">MP4</string>
+    <string name="log_mp4_open">Open</string>
+    <string name="log_mp4_progress">Converting %1$d%%</string>
+    <string name="log_mp4_waiting">Waiting</string>
+    <string name="log_mp4_none">No replay recordings yet (turn on Also keep a replay recording above and record)</string>
+    <string name="log_mp4_working">Making an MP4</string>
+    <string name="log_mp4_done">MP4 is ready</string>
+    <string name="log_mp4_failed">Could not make the MP4</string>
+    <string name="log_mp4_channel">MP4 from terminal recordings</string>
     <string name="log_timestamp">Timestamp every line</string>
     <!-- The hyphens are inside an ISO date sample; an en dash would misdescribe the output. -->
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Prefixes each line with a fixed-width date and time, like [2026-07-27 08:42:13]. Not applied to raw logs, which must stay byte-for-byte</string>

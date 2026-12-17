@@ -879,6 +879,17 @@
     <string name="log_raw_desc">Nhật ký thô để báo lỗi. Tắt sẽ chuyển thành văn bản dễ đọc</string>
     <string name="log_replay">Giữ thêm bản ghi để phát lại</string>
     <string name="log_replay_desc">Ghi đầu ra kèm thời điểm và các lần đổi kích thước màn hình vào tệp .cast cạnh nhật ký (asciicast v2, trình phát khác cũng mở được). z2-session log dryrun phát lại để kiểm tra nhật ký sẽ ghi gì. Không ghi các phím đã gõ</string>
+    <string name="log_mp4_title">Tạo MP4 từ bản ghi phát lại</string>
+    <string name="log_mp4_desc">Các bản ghi phát lại (.cast) trong thư mục lưu, mới nhất trước. MP4 tạo tệp .mp4 cùng tên (phông và màu hiện tại, rộng 1280, khoảng chờ dài rút còn 2 giây). Mở để xem bằng ứng dụng video</string>
+    <string name="log_mp4_make">MP4</string>
+    <string name="log_mp4_open">Mở</string>
+    <string name="log_mp4_progress">Đang chuyển %1$d%%</string>
+    <string name="log_mp4_waiting">Đang chờ</string>
+    <string name="log_mp4_none">Chưa có bản ghi phát lại (bật Giữ thêm bản ghi để phát lại ở trên rồi ghi)</string>
+    <string name="log_mp4_working">Đang tạo MP4</string>
+    <string name="log_mp4_done">MP4 đã xong</string>
+    <string name="log_mp4_failed">Không tạo được MP4</string>
+    <string name="log_mp4_channel">MP4 từ bản ghi terminal</string>
     <string name="log_timestamp">Đóng dấu thời gian mỗi dòng</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Thêm ngày giờ độ rộng cố định vào đầu mỗi dòng, như [2026-07-27 08:42:13]. Không áp dụng cho nhật ký thô, vốn phải giữ nguyên từng byte</string>
     <string name="log_mask">Che khóa và token</string>

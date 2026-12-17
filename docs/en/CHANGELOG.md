@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.77 (versionCode 1250)** A replay recording (.cast) can now be turned into an MP4 video, with `z2-session replay <file>.cast --mp4` or MP4 in the "Make an MP4 from a replay recording" list on the ⚪ double-tap sheet. It uses the current tab's font and colors, fits 1280 wide, and cuts long pauses to 2 seconds. Conversion runs in the background with progress in a notification; when done, Open in the notification or the list plays it in a video app. The MP4 goes next to the log with the recording's name. Only Android's built-in video encoder is used, no outside components.
+
 **1.2.76 (versionCode 1249)** A replay recording (.cast) can now be played in a tab as it was recorded (`z2-session replay <file>.cast`). `--speed 2` doubles the speed, `--speed 0.5` slows it down, and Ctrl+C stops (the screen is restored). Long pauses are cut to 2 seconds (`--max-wait` changes this). If the tab size differs from the recording, screens drawn by position may break, so it asks before playing. No outside components are used.
 
 **1.2.75 (versionCode 1248)** Full-screen animation (rain drawn by coordinates, spinners and the like) no longer ends up in the terminal log (⚪). When the screen is written just before a full clear or when recording stops, rows that kept being rewritten in place are left out. Rows that scroll away and rows such as a clock that changes once a second stay. Before, recording a full-screen demo left 12 rows of rain from the moment before it switched. Checked by replaying the same recording with the 1.2.72 dry run.

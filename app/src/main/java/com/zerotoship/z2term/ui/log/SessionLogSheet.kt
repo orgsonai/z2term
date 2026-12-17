@@ -48,6 +48,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zerotoship.z2term.R
+import com.zerotoship.z2term.core.Cast
+import com.zerotoship.z2term.core.CastVideoJobs
 import com.zerotoship.z2term.core.TerminalSession
 import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
@@ -257,6 +259,11 @@ fun SessionLogSheet(
 
             LogDivider()
 
+            // 再生用の記録を MP4 に (1.2.77・利用者の要望)。保存先の .cast を新しい順に並べ、行ごとに変換・開く。
+            CastVideoList(settings)
+
+            LogDivider()
+
             // 画面に出たものはそのまま入る、を隠さずに書く (記録中はボタンが点灯している、と対で守る約束)。
             // 伏せ字は「完全ではない」を必ず添える — ここを書かないと、伏せ字 ON を安全の保証と
             // 受け取られてしまう。
@@ -432,3 +439,84 @@ private fun LogActionButton(label: String, onClick: () -> Unit) {
         )
     }
 }
+
+/**
+ * 保存先にある再生用の記録 (.cast) の一覧 (1.2.77)。新しい順に [CAST_LIST_MAX] 件まで。行ごとに「MP4」で変換を始め
+ * (裏で 1 本ずつ。進み具合は通知とこの行)、できていれば「開く」で動画のアプリへ渡す。
+ */
+@Composable
+private fun CastVideoList(settings: AppSettings.Snapshot) {
+    val context = LocalContext.current
+    val jobs by CastVideoJobs.jobs.collectAsState()
+    val dir = remember(settings.sessionLogDir) { CastVideoJobs.logDir(context, settings) }
+    // 変換が終わる (jobs が変わる) たびに一覧と「開く」を読み直す。
+    val casts = remember(dir, jobs.keys) {
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".cast") }
+            ?.sortedByDescending { it.lastModified() }?.take(CAST_LIST_MAX).orEmpty()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.log_mp4_title),
+            color = ZtsTextPrimary,
+            fontSize = 13.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = stringResource(R.string.log_mp4_desc),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        if (casts.isEmpty()) Text(
+            text = stringResource(R.string.log_mp4_none),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        casts.forEach { cast ->
+            val mp4 = CastVideoJobs.outputFor(dir, cast.name)
+            val progress = jobs[cast.name]
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = cast.name,
+                        color = ZtsTextPrimary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        text = formatSize(cast.length()),
+                        color = ZtsTextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                if (progress != null) {
+                    Text(
+                        text = if (progress < 0) stringResource(R.string.log_mp4_waiting)
+                            else stringResource(R.string.log_mp4_progress, progress),
+                        color = ZtsGreen,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                } else {
+                    if (mp4.isFile) LogActionButton(label = stringResource(R.string.log_mp4_open)) {
+                        runCatching { context.startActivity(CastVideoJobs.viewIntent(context, mp4)) }
+                    }
+                    LogActionButton(label = stringResource(R.string.log_mp4_make)) {
+                        CastVideoJobs.start(context, cast.name, mp4) {
+                            cast.bufferedReader(Charsets.UTF_8).use { Cast.read(it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** ⚪ の画面に並べる再生用の記録の数。 */
+private const val CAST_LIST_MAX = 10

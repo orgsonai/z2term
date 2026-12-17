@@ -342,6 +342,30 @@ internal object CastFrames {
         return Plan(frames, total, resizes)
     }
 
+    /**
+     * 記録の各出来事を、再生・動画の中の時刻 (秒) に直す (1.2.77、MP4 にするとき [CastVideo] が使う)。
+     * 待ちは [speed] で割り、[maxWait] 秒より長くは待たない ([build] と同じ)。
+     */
+    fun timeline(recording: Cast.Recording, speed: Double, maxWait: Double): DoubleArray {
+        val out = DoubleArray(recording.events.size)
+        var last = 0.0
+        var at = 0.0
+        recording.events.forEachIndexed { i, e ->
+            at += ((e.seconds - last) / speed).coerceIn(0.0, maxWait)
+            last = e.seconds
+            out[i] = at
+        }
+        return out
+    }
+
+    /** 記録の中でいちばん大きい画面 (列, 行)。途中の大きさの変化も見る (MP4 の大きさを決めるため)。 */
+    fun largestSize(recording: Cast.Recording): Pair<Int, Int> {
+        var cols = recording.cols
+        var rows = recording.rows
+        recording.events.forEach { e -> if (e.type == "r") Cast.size(e.data)?.let { (c, r) -> cols = maxOf(cols, c); rows = maxOf(rows, r) } }
+        return cols to rows
+    }
+
     /** 台本が読む 1 行: 「待つ秒 (小数 3 桁) 空白 base64」。 */
     fun line(frame: Frame): String =
         String.format(java.util.Locale.US, "%.3f", frame.wait) + " " + java.util.Base64.getEncoder().encodeToString(frame.bytes)

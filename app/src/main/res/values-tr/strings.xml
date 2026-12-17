@@ -887,6 +887,17 @@
     <string name="log_raw_desc">Hata raporları için ham kayıt. Kapalı, okunabilir metne dönüştürür</string>
     <string name="log_replay">Yeniden oynatma kaydı da tut</string>
     <string name="log_replay_desc">Çıktıyı zamanları ve ekran boyutu değişiklikleriyle birlikte günlüğün yanındaki .cast dosyasına yazar (asciicast v2, başka oynatıcılar da açar). z2-session log dryrun bunu yeniden oynatarak günlüğe ne yazılacağını gösterir. Basılan tuşlar kaydedilmez</string>
+    <string name="log_mp4_title">Yeniden oynatma kaydından MP4 yap</string>
+    <string name="log_mp4_desc">Kayıt klasöründeki yeniden oynatma kayıtları (.cast), en yeni önce. MP4 aynı adla bir .mp4 yapar (geçerli yazı tipi ve renkler, 1280 genişlik, uzun beklemeler 2 saniyeye kısaltılır). Aç ile video uygulamasında izlenir</string>
+    <string name="log_mp4_make">MP4</string>
+    <string name="log_mp4_open">Aç</string>
+    <string name="log_mp4_progress">Dönüştürülüyor %%%1$d</string>
+    <string name="log_mp4_waiting">Sırada</string>
+    <string name="log_mp4_none">Henüz yeniden oynatma kaydı yok (yukarıdaki Yeniden oynatma kaydı da tut seçeneğini açıp kaydedin)</string>
+    <string name="log_mp4_working">MP4 hazırlanıyor</string>
+    <string name="log_mp4_done">MP4 hazır</string>
+    <string name="log_mp4_failed">MP4 yapılamadı</string>
+    <string name="log_mp4_channel">Terminal kayıtlarından MP4</string>
     <string name="log_timestamp">Her satıra zaman damgası</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Her satırın başına [2026-07-27 08:42:13] gibi sabit genişlikli tarih ve saat ekler. Bayt bayt aynı kalması gereken ham kayıtlara uygulanmaz</string>
     <string name="log_mask">Anahtarları ve belirteçleri maskele</string>

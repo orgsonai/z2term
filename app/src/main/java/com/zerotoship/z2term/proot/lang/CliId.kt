@@ -1308,6 +1308,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     override val viewUnreadable: String get() = "z2-view: file tidak terbaca:"
     override val sessionReplayAsk: String get() = "z2-session replay: direkam pada %s, tab ini %s. Layar yang digambar per posisi bisa rusak. Tetap putar? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: ukuran rekaman berubah (%s); ukuran tab tidak diubah"
+    override val sessionReplayMp4: String get() = "z2-session replay: membuat MP4 di latar belakang; notifikasi akan memberi tahu saat selesai"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:port] … membuka layar VNC di tab baru (tidak perlu mendaftarkan apa pun dulu).
@@ -1685,7 +1686,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#           --alt (aplikasi layar penuh) --raw (simpan warna dan kontrol) --mask (sembunyikan kunci) --timestamp (waktu per baris)
         |#           --replay (juga rekaman .cast: waktu dan perubahan ukuran)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … memutar ulang .cast di layar tersembunyi, menulis isi log yang diharapkan ke <nama>.dryrun.txt, dan menampilkan perubahan dari hasil sebelumnya
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … memutar .cast di tab ini seperti saat direkam (Ctrl+C berhenti). Paling baik pada ukuran saat direkam
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4] … memutar .cast di tab ini seperti saat direkam (Ctrl+C berhenti). Paling baik pada ukuran saat direkam
         |# z2-session attach <tab>             … tetap terhubung ke tab itu dan cukup mengetik di sana
         |#   keluar dengan Ctrl+] (kapan saja), atau dengan ~. di awal baris (seperti di ssh)
         |#   ⚠ lewat SSH hanya Ctrl+] yang berfungsi: ssh di depan Anda menelan ~. dan memutus sesi SSH

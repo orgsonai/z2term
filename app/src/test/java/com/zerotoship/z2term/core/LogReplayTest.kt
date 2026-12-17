@@ -156,4 +156,13 @@ class LogReplayTest {
         assertEquals("0.495", line.substringBefore(' '))
         assertEquals("「c」", String(java.util.Base64.getDecoder().decode(line.substringAfter(' ')), Charsets.UTF_8))
     }
+
+    /** MP4 (1.2.77): 動画の中の時刻は再生と同じ縮め方。動画の大きさは途中の大きさの変化も含めた最大で決める。 */
+    @Test fun videoTimelineAndLargestSize() {
+        val rec = Cast.Recording(46, 30, listOf(
+            Cast.Event(1.0, "o", "a"), Cast.Event(1.5, "r", "80x24"), Cast.Event(20.0, "o", "b"), Cast.Event(20.2, "r", "60x40")))
+        val t = CastFrames.timeline(rec, speed = 1.0, maxWait = 2.0)
+        assertEquals(listOf(1.0, 1.5, 3.5, 3.7), t.map { Math.round(it * 1000) / 1000.0 })
+        assertEquals(80 to 40, CastFrames.largestSize(rec))
+    }
 }

@@ -3,4 +3,6 @@
     <cache-path name="shared" path="shared-files/" />
     <!-- クリップボード履歴の画像・ファイルの写し。内蔵キーボードが入力欄へ渡すときに使う。 -->
     <files-path name="clip" path="clipboard-files/" />
+    <!-- 端末ログの記録から作った MP4 を動画の再生アプリで開く (1.2.77)。渡すのは開くファイルだけ (その都度の許可)。 -->
+    <files-path name="home" path="shared_home/" />
 </paths>

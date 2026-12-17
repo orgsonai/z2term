@@ -1342,6 +1342,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override val viewUnreadable: String get() = "z2-view: 읽을 수 없는 파일:"
     override val sessionReplayAsk: String get() = "z2-session replay: 기록은 %s, 이 탭은 %s입니다. 좌표로 그리는 화면은 깨질 수 있습니다. 그래도 재생할까요? [y/N] "
     override val sessionReplayResized: String get() = "z2-session replay: 기록 도중 크기가 바뀌었습니다 (%s). 탭 크기는 바꾸지 않았습니다"
+    override val sessionReplayMp4: String get() = "z2-session replay: 백그라운드에서 MP4를 만들고 있습니다. 끝나면 알림으로 알려 드립니다"
 
     override val vncHelp: String get() = """
         |# z2-vnc [호스트][:포트] … VNC 화면을 새 탭에서 엽니다(미리 등록할 필요 없음).
@@ -1711,7 +1712,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#           --alt (전체 화면 앱도) --raw (색·제어 문자 그대로) --mask (키 가리기) --timestamp (줄마다 시각)
         |#           --replay (재생용 .cast도 기록: 시각과 크기 변화 포함)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … .cast를 보이지 않는 화면에 다시 흘려 로그에 쓰일 내용을 <이름>.dryrun.txt에 쓰고, 이전 결과와의 차이도 보여 줍니다
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … .cast를 이 탭에서 기록된 그대로 재생합니다 (Ctrl+C로 멈춤). 기록할 때와 같은 크기로 보는 것이 좋습니다
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4] … .cast를 이 탭에서 기록된 그대로 재생합니다 (Ctrl+C로 멈춤). 기록할 때와 같은 크기로 보는 것이 좋습니다
         |# z2-session attach <탭>             … 그 탭에 붙어서 그대로 입력합니다
         |#   나오려면 Ctrl+] (언제든) 또는 줄 첫머리에서 ~. (ssh와 같습니다)
         |#   ⚠ SSH 너머에서는 Ctrl+]만 듣습니다: 앞에 있는 ssh가 ~.을 먹고 SSH 세션을 끊습니다
