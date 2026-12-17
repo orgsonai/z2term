@@ -822,7 +822,7 @@ not reach the clipboard — Android only lets the foreground app write to it.
 
 A **group bar** sits at the top of the **snippet tab in 📜**.
 
-- **`+ Group`** makes a shelf ("daily", "git", …); tapping it lists only the snippets on that shelf. **"All"** brings everything back. Under "All", each row shows its group name in green above the command (ungrouped ones show none; 1.0.26). The group you picked last is selected again the next time you open the tab (0.9.4).
+- **`+ Group`** makes a shelf ("daily", "git", …); tapping it lists only the snippets on that shelf. **"All"** brings everything back. Under "All", each row shows its group name above the command (ungrouped ones show none; 1.0.26). Each group has its own colour for the name, and with a group open its commands are shown in that colour (1.2.79; eight colours assigned in the order of the groups). The group you picked last is selected again the next time you open the tab (0.9.4).
 - Which shelf a snippet sits on is chosen in the **Group field inside ✎ (edit)**. With a group open, "+ New" creates the snippet **already on that shelf**.
 - **Tap the name of the open shelf again** (it carries a `✎`) to rename or delete it. ⚠ **Deleting a shelf never deletes the snippets on it** — they go back to "Ungrouped" and stay listed under "All".
 - You can still reorder while a shelf is open. Press **Edit** in the header and **drag a row by the ≡ just left of its ✕** up or down, then press **Done** (1.0.29). Shelf (group) chips get a ≡ too and can be dragged left or right. While editing, ✎ and QR are hidden, a **✕** appears, and tapping a row does not insert the command. ⚠ Doing so leaves the order of snippets on other shelves untouched.

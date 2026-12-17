@@ -502,6 +502,10 @@ private fun SnippetsBody(
                             groupName = if (selectedGroup.isEmpty()) {
                                 groups.firstOrNull { it.id == s.groupId }?.name?.ifBlank { null }
                             } else null,
+                            // グループごとの色 (1.2.79・利用者の要望)。「すべて」ではグループ名を、グループのタブでは
+                            // コマンドをその色で出す。未分類は色を付けない。
+                            groupColor = groupColor(groups, s.groupId),
+                            colorCommand = selectedGroup.isNotEmpty(),
                             dragging = dragging,
                             arranging = arranging,
                             dragOffsetY = if (dragging) dragDy else 0f,
@@ -1020,6 +1024,9 @@ private fun GroupEditForm(
 private fun SnippetRow(
     snippet: Snippet,
     groupName: String?,
+    /** そのグループの色 (未分類は null)。グループ名と、[colorCommand] のときはコマンドもこの色。 */
+    groupColor: Color?,
+    colorCommand: Boolean,
     dragging: Boolean,
     arranging: Boolean,
     dragOffsetY: Float,
@@ -1058,7 +1065,7 @@ private fun SnippetRow(
                     if (groupName != null) {
                         Text(
                             text = groupName,
-                            color = ZtsGreen,
+                            color = groupColor ?: ZtsGreen,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
@@ -1080,7 +1087,7 @@ private fun SnippetRow(
             }
             Text(
                 text = snippet.command.ifBlank { stringResource(R.string.snippets_empty_command) },
-                color = ZtsTextPrimary,
+                color = if (colorCommand && groupColor != null) groupColor else ZtsTextPrimary,
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
@@ -1337,3 +1344,19 @@ private fun SmallButton(
         )
     }
 }
+
+/**
+ * グループの色 (1.2.79・利用者の要望)。グループの並び順に [GROUP_COLORS] を順に割り当てる (9 個目からは最初に戻る)。
+ * どれも暗い背景で読める明るさ。並べ替えるとそれに合わせて色も入れ替わる。未分類 ([groupId] が空・無いグループ) は null。
+ */
+private fun groupColor(groups: List<SnippetGroup>, groupId: String): Color? {
+    if (groupId.isEmpty()) return null
+    val index = groups.indexOfFirst { it.id == groupId }
+    return if (index < 0) null else GROUP_COLORS[index % GROUP_COLORS.size]
+}
+
+/** グループに割り当てる色。緑・水色・琥珀・桃・紫・橙・青緑・黄。 */
+private val GROUP_COLORS = listOf(
+    Color(0xFF22C55E), Color(0xFF38BDF8), Color(0xFFF59E0B), Color(0xFFF472B6),
+    Color(0xFFA78BFA), Color(0xFFFB923C), Color(0xFF2DD4BF), Color(0xFFFACC15),
+)
