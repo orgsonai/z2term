@@ -106,6 +106,11 @@ internal object UiBridge {
      */
     private class BarQuestion(val text: String, val choices: List<String>, val pick: (Int) -> Unit)
     @Volatile private var barQuestion: BarQuestion? = null
+    /**
+     * 問いで自動で開いた帯を、人が文字を押して畳んだ問い (1.2.73)。その問いの間は畳んだまま「?」の印だけ出す。
+     * 1.2.71・1.2.72 は問いの間は開いたままで、文字を押しても畳めなかった (利用者の報告)。
+     */
+    @Volatile private var collapsedQuestion: BarQuestion? = null
     /** 帯の 2 行目に流す AI の言葉 (`z2-ui tell`) と、最後に始めた操作 (1.2.70)。 */
     @Volatile private var aiNote: String? = null
     @Volatile private var activity: String? = null
@@ -121,6 +126,8 @@ internal object UiBridge {
     private class Pending(val nonce: String, val minutes: Int) {
         val latch = CountDownLatch(1)
         @Volatile var answer: String? = null
+        /** 答えた場所 (1.2.73)。"bar" か "notification"。断った理由を AI に返すため。 */
+        @Volatile var source: String? = null
     }
 
     fun submit(context: Context, args: List<String>, reply: (Boolean, String) -> Unit) {
@@ -1391,9 +1398,10 @@ internal object UiBridge {
         val question = barQuestion
         val folded = settings.barFolded
         val mode = settings.foldedQuestion
-        val open = !folded || (question != null && mode == FoldedQuestion.OPEN)
+        val collapsed = question != null && question === collapsedQuestion
+        val open = !folded || (question != null && mode == FoldedQuestion.OPEN && !collapsed)
         ActionRunOverlay.setDetail(if (open) barLine(app) else lastPackage?.let { label(app, it) }.orEmpty())
-        ActionRunOverlay.setMark(folded && question != null && mode == FoldedQuestion.MARK)
+        ActionRunOverlay.setMark(folded && question != null && (mode == FoldedQuestion.MARK || collapsed))
         if (question != null && open) ActionRunOverlay.showQuestion(question, question.text, question.choices, question.pick)
         else ActionRunOverlay.clearQuestion()
     }
@@ -1401,7 +1409,15 @@ internal object UiBridge {
     /** 帯の文字の部分を押したとき (1.2.71)。畳む・開くを切り替え、次の作業でも覚えておく。 */
     private fun toggleFold(app: Context) {
         val settings = UiBridgeSettings(app)
-        settings.barFolded = !settings.barFolded
+        val question = barQuestion
+        // 問いで自動で開いている帯を押したら、その問いの間は畳む (印だけ出す)。畳んだ状態の設定はそのまま。
+        if (settings.barFolded && question != null && settings.foldedQuestion == FoldedQuestion.OPEN && question !== collapsedQuestion) {
+            collapsedQuestion = question
+        } else {
+            settings.barFolded = !settings.barFolded
+            if (!settings.barFolded) collapsedQuestion = null
+            else if (question != null) collapsedQuestion = question
+        }
         if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app)
     }
 
@@ -1476,7 +1492,9 @@ internal object UiBridge {
                 .setContentTitle(title).setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(false)
-                .setDeleteIntent(answer("deny", 7825))
+                // 通知を払ったとき (1.2.73): 帯に同じ問いが出ていれば待ち続け、出ていなければ断る ([onBroadcast])。
+                // 1.2.72 までは払う = 拒否で、通知欄を下ろしただけで確認が「拒否」になることがあった (利用者の報告)。
+                .setDeleteIntent(answer("dismissed", 7825))
                 .addAction(0, app.getString(R.string.ui_bridge_allow), answer("allow", 7826))
                 .addAction(0, app.getString(R.string.ui_bridge_deny), answer("deny", 7827))
             if (pkg != null) builder.addAction(0, app.getString(R.string.ui_bridge_allow_for, minutes), answer("grant", 7828))
@@ -1489,7 +1507,9 @@ internal object UiBridge {
                     else -> app.getString(R.string.ui_bridge_allow_for, minutes)
                 }
             }) { index ->
-                if (pending === request && request.answer == null) { request.answer = answers[index]; request.latch.countDown() }
+                if (pending === request && request.answer == null) {
+                    request.source = "bar"; request.answer = answers[index]; request.latch.countDown()
+                }
             }
             showRunning(app)
             val notified = try {
@@ -1510,7 +1530,8 @@ internal object UiBridge {
                     lastPackage = pkg
                     showRunning(app)
                 }
-                else -> throw Refusal("denied", "Denied from the notification")
+                "dismissed" -> throw Refusal("denied", "The approval notification was dismissed")
+                else -> throw Refusal("denied", if (request.source == "bar") "Denied on the stop bar" else "Denied from the notification")
             }
         } finally {
             pending = null
@@ -1540,6 +1561,7 @@ internal object UiBridge {
 
     private fun clearBarQuestion(app: Context) {
         barQuestion = null
+        collapsedQuestion = null
         main.post { if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app) }
     }
 
@@ -1605,7 +1627,13 @@ internal object UiBridge {
             UiBridgeReceiver.ANSWER -> {
                 val request = pending ?: return
                 if (intent.getStringExtra(UiBridgeReceiver.EXTRA_NONCE) != request.nonce) return
-                request.answer = intent.getStringExtra(UiBridgeReceiver.EXTRA_ANSWER)
+                val answer = intent.getStringExtra(UiBridgeReceiver.EXTRA_ANSWER)
+                // 通知を払っただけで、帯に同じ問いが出ているなら、帯で答えてもらう (1.2.73)。
+                if (answer == "dismissed" && ActionRunOverlay.owner == ActionRunOverlay.Owner.AI &&
+                    !questionHidden(UiBridgeSettings(app))) return
+                if (request.answer != null) return
+                request.source = "notification"
+                request.answer = answer
                 request.latch.countDown()
             }
         }
