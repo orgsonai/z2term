@@ -912,6 +912,7 @@
     <string name="log_export_fps">Fotogrammi al secondo</string>
     <string name="log_export_from">Inizio (secondi)</string>
     <string name="log_export_to">Fine (secondi; vuoto = fino alla fine)</string>
+    <string name="log_export_fit">Stare in (secondi; vuoto = non accorciare)</string>
     <string name="log_timestamp">Data e ora su ogni riga</string>
     <string name="log_timestamp_desc">Antepone a ogni riga una data e un’ora a larghezza fissa, come [2026-07-27 08:42:13]. Non si applica ai registri grezzi, che devono restare identici byte per byte</string>
     <string name="log_mask">Maschera chiavi e token</string>

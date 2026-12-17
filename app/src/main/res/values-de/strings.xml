@@ -904,6 +904,7 @@
     <string name="log_export_fps">Bilder pro Sekunde</string>
     <string name="log_export_from">Anfang (Sekunden)</string>
     <string name="log_export_to">Ende (Sekunden; leer = bis zum Schluss)</string>
+    <string name="log_export_fit">Kürzen auf (Sekunden; leer = nicht kürzen)</string>
     <string name="log_timestamp">Jede Zeile mit Zeitstempel</string>
     <string name="log_timestamp_desc">Stellt jeder Zeile Datum und Uhrzeit fester Breite voran, wie [2026-07-27 08:42:13]. Nicht bei Rohprotokollen, die Byte für Byte bleiben müssen</string>
     <string name="log_mask">Schlüssel und Tokens maskieren</string>

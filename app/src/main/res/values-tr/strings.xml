@@ -903,6 +903,7 @@
     <string name="log_export_fps">Saniyedeki kare</string>
     <string name="log_export_from">Başlangıç (saniye)</string>
     <string name="log_export_to">Bitiş (saniye; boş = sonuna kadar)</string>
+    <string name="log_export_fit">Sığdır (saniye; boş = kısaltma)</string>
     <string name="log_timestamp">Her satıra zaman damgası</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Her satırın başına [2026-07-27 08:42:13] gibi sabit genişlikli tarih ve saat ekler. Bayt bayt aynı kalması gereken ham kayıtlara uygulanmaz</string>
     <string name="log_mask">Anahtarları ve belirteçleri maskele</string>

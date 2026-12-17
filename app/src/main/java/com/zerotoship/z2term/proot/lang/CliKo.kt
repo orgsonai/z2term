@@ -1712,7 +1712,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |#           --alt (전체 화면 앱도) --raw (색·제어 문자 그대로) --mask (키 가리기) --timestamp (줄마다 시각)
         |#           --replay (재생용 .cast도 기록: 시각과 크기 변화 포함)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … .cast를 보이지 않는 화면에 다시 흘려 로그에 쓰일 내용을 <이름>.dryrun.txt에 쓰고, 이전 결과와의 차이도 보여 줍니다
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … .cast를 이 탭에서 기록된 그대로 재생합니다 (Ctrl+C로 멈춤). 기록할 때와 같은 크기로 보는 것이 좋습니다
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec] [--fit sec]] … .cast를 이 탭에서 기록된 그대로 재생합니다 (Ctrl+C로 멈춤). 기록할 때와 같은 크기로 보는 것이 좋습니다
         |# z2-session attach <탭>             … 그 탭에 붙어서 그대로 입력합니다
         |#   나오려면 Ctrl+] (언제든) 또는 줄 첫머리에서 ~. (ssh와 같습니다)
         |#   ⚠ SSH 너머에서는 Ctrl+]만 듣습니다: 앞에 있는 ssh가 ~.을 먹고 SSH 세션을 끊습니다

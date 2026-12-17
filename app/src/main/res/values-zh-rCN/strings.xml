@@ -898,6 +898,7 @@
     <string name="log_export_fps">每秒帧数</string>
     <string name="log_export_from">开始 (秒)</string>
     <string name="log_export_to">结束 (秒；留空则到最后)</string>
+    <string name="log_export_fit">压缩到 (秒；留空则不压缩)</string>
     <string name="log_timestamp">每行开头加上时间</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">像 [2026-07-27 08:42:13] 这样，在行首加上位数对齐的日期时间。原始日志不会加（要原样保留字节序列）</string>
     <string name="log_mask">把密钥和令牌打码</string>

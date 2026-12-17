@@ -1679,7 +1679,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |#           --alt (apps a pantalla completa) --raw (colores y controles tal cual) --mask (ocultar claves) --timestamp (hora por línea)
         |#           --replay (también una grabación .cast: tiempos y cambios de tamaño)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … reproduce un .cast en una pantalla oculta, escribe lo que contendría el registro en <nombre>.dryrun.txt y muestra los cambios respecto al resultado anterior
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … reproduce un .cast en esta pestaña tal como se grabó (Ctrl+C detiene). Mejor al tamaño grabado
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec] [--fit sec]] … reproduce un .cast en esta pestaña tal como se grabó (Ctrl+C detiene). Mejor al tamaño grabado
         |# z2-session attach <pest>            … quédate conectado a esa pestaña y escribe en ella sin más
         |#   se sale con Ctrl+] (en cualquier momento) o con ~. al principio de una línea (como en ssh)
         |#   ⚠ por SSH solo funciona Ctrl+]: el ssh que tienes delante se come el ~. y corta la sesión SSH

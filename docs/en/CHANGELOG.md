@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.82 (versionCode 1255)** Recording exports (MP4 / GIF) can now be fitted into a given length. With `--fit 10`, or "Fit into" in the Export dialog on the ⚪ sheet, everything is sped up by one factor to exactly that length. Exports that are already shorter stay as they are. It works together with the range (start, end) and frame settings.
+
 **1.2.81 (versionCode 1254)** With a group open in the command list, the group colour now goes on the command names instead of the commands (1.2.79 coloured the commands). Recording exports no longer come out slightly wider than requested (656 for 640, for example), and MP4 videos are no longer one second too long at the end.
 
 **1.2.80 (versionCode 1253)** Fixed 1.2.75's "rows that keep moving are not logged" treating the top row of a log pane scrolling in the middle of the screen as moving, which dropped one real log line. Found by replaying a full-screen demo recording with the dry run.

@@ -198,4 +198,15 @@ class LogReplayTest {
         assertEquals(listOf(0.0, 0.1, 0.2, 0.3), part.map { Math.round(it * 10) / 10.0 })
         assertEquals(0.3, partEnd, 1e-9)                   // 終わり (0.6) − 始め (0.3)
     }
+
+    /** 指定の長さに収める (1.2.82): 全体 (範囲 + 最後の画面) をちょうどその長さに。元から短ければそのまま。 */
+    @Test fun exportTimelineFitsIntoDuration() {
+        val rec = Cast.Recording(20, 5, (0..20).map { Cast.Event(it * 0.5, "o", "x") })   // 0〜10 秒
+        fun end(o: ExportOptions) = ExportTimeline.run(rec, o, 1.0, apply = {}, emit = {})
+        val gif = ExportOptions(ExportFormat.GIF, 640, 10)
+        assertEquals(5.5, end(gif.copy(fit = 5.5)), 1e-9)                       // 11 秒 → 5.5 秒
+        assertEquals(11.0, end(gif.copy(fit = 60.0)), 1e-9)                     // 短いのでそのまま
+        assertEquals(2.5, end(gif.copy(from = 2.0, to = 6.0, fit = 2.5)), 1e-9) // 範囲 4 秒 → 2.5 秒
+        assertEquals(4.0, end(gif.copy(from = 2.0, to = 6.0, fit = 10.0)), 1e-9)
+    }
 }

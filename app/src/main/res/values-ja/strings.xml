@@ -960,6 +960,7 @@
     <string name="log_export_fps">1 秒のコマ数</string>
     <string name="log_export_from">始め (秒)</string>
     <string name="log_export_to">終わり (秒。空なら最後まで)</string>
+    <string name="log_export_fit">収める長さ (秒。空なら縮めない)</string>
     <string name="log_timestamp">各行の先頭に日時を付ける</string>
     <!-- ハイフンは ISO 日付の見本の一部。en dash に替えると実際の出力と食い違う。 -->
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">[2026-07-27 08:42:13] のように、桁の揃った日時を行頭に付けます。生ログのときは付きません（バイト列をそのまま残すため）</string>

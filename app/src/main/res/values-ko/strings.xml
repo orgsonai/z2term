@@ -897,6 +897,7 @@
     <string name="log_export_fps">초당 프레임 수</string>
     <string name="log_export_from">시작 (초)</string>
     <string name="log_export_to">끝 (초. 비우면 끝까지)</string>
+    <string name="log_export_fit">맞출 길이 (초. 비우면 줄이지 않음)</string>
     <string name="log_timestamp">줄마다 시각 붙이기</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">줄마다 [2026-07-27 08:42:13]처럼 폭이 일정한 날짜와 시각을 앞에 붙입니다. 바이트 그대로여야 하는 원본 로그에는 적용하지 않습니다</string>
     <string name="log_mask">키와 토큰 가리기</string>

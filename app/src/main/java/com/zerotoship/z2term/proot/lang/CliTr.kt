@@ -1686,7 +1686,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#           --alt (tam ekran uygulamalar) --raw (renk ve denetimleri koru) --mask (anahtarları gizle) --timestamp (satır başına saat)
         |#           --replay (ayrıca .cast kaydı: zamanlar ve boyut değişiklikleri)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … .cast dosyasını görünmez bir ekranda yeniden oynatır, günlüğe yazılacakları <ad>.dryrun.txt dosyasına yazar ve önceki sonuçla farkları gösterir
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … bir .cast dosyasını bu sekmede kaydedildiği gibi oynatır (Ctrl+C durdurur). En iyisi kayıttaki boyutta
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec] [--fit sec]] … bir .cast dosyasını bu sekmede kaydedildiği gibi oynatır (Ctrl+C durdurur). En iyisi kayıttaki boyutta
         |# z2-session attach <sekme>           … o sekmeye bağlı kalır ve doğrudan ona yazarsınız
         |#   Ctrl+] ile (her an) veya satır başında ~. ile çıkın (ssh’deki gibi)
         |#   ⚠ SSH üzerinden yalnızca Ctrl+] çalışır: öndeki ssh ~.’yı yutar ve SSH oturumunu kapatır

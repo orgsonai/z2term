@@ -1686,7 +1686,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
         |#           --alt (aplikasi layar penuh) --raw (simpan warna dan kontrol) --mask (sembunyikan kunci) --timestamp (waktu per baris)
         |#           --replay (juga rekaman .cast: waktu dan perubahan ukuran)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … memutar ulang .cast di layar tersembunyi, menulis isi log yang diharapkan ke <nama>.dryrun.txt, dan menampilkan perubahan dari hasil sebelumnya
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … memutar .cast di tab ini seperti saat direkam (Ctrl+C berhenti). Paling baik pada ukuran saat direkam
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec] [--fit sec]] … memutar .cast di tab ini seperti saat direkam (Ctrl+C berhenti). Paling baik pada ukuran saat direkam
         |# z2-session attach <tab>             … tetap terhubung ke tab itu dan cukup mengetik di sana
         |#   keluar dengan Ctrl+] (kapan saja), atau dengan ~. di awal baris (seperti di ssh)
         |#   ⚠ lewat SSH hanya Ctrl+] yang berfungsi: ssh di depan Anda menelan ~. dan memutus sesi SSH

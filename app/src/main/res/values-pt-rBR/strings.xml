@@ -912,6 +912,7 @@
     <string name="log_export_fps">Quadros por segundo</string>
     <string name="log_export_from">Início (segundos)</string>
     <string name="log_export_to">Fim (segundos; vazio = até o final)</string>
+    <string name="log_export_fit">Caber em (segundos; vazio = não encurtar)</string>
     <string name="log_timestamp">Data e hora em cada linha</string>
     <string name="log_timestamp_desc">Coloca antes de cada linha a data e a hora com largura fixa, como [2026-07-27 08:42:13]. Não é aplicado aos registros brutos, que precisam ficar byte a byte</string>
     <string name="log_mask">Ocultar chaves e tokens</string>

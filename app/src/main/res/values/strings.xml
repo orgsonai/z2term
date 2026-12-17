@@ -976,6 +976,7 @@
     <string name="log_export_fps">Frames per second</string>
     <string name="log_export_from">Start (seconds)</string>
     <string name="log_export_to">End (seconds; empty = to the end)</string>
+    <string name="log_export_fit">Fit into (seconds; empty = do not shorten)</string>
     <string name="log_timestamp">Timestamp every line</string>
     <!-- The hyphens are inside an ISO date sample; an en dash would misdescribe the output. -->
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Prefixes each line with a fixed-width date and time, like [2026-07-27 08:42:13]. Not applied to raw logs, which must stay byte-for-byte</string>

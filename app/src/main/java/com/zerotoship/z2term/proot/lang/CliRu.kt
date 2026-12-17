@@ -1686,7 +1686,7 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
         |#           --alt (полноэкранные программы) --raw (цвета и управляющие как есть) --mask (скрывать ключи) --timestamp (время в строке)
         |#           --replay (также запись .cast: время и изменения размера)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … проигрывает .cast на невидимом экране, пишет ожидаемое содержимое журнала в <имя>.dryrun.txt и показывает отличия от прошлого результата
-        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec]] … проигрывает .cast в этой вкладке как записано (Ctrl+C останавливает). Лучше при записанном размере
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] [--mp4|--gif [--width N] [--fps N] [--from sec] [--to sec] [--fit sec]] … проигрывает .cast в этой вкладке как записано (Ctrl+C останавливает). Лучше при записанном размере
         |# z2-session attach <вкладка>          … остаётся подключённым к этой вкладке и пишет в неё напрямую
         |#   выход - Ctrl+] (в любой момент) или ~. в начале строки (как в ssh)
         |#   ⚠ через SSH работает только Ctrl+]: ssh перед вами съедает ~. и закрывает сеанс SSH

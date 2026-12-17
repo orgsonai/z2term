@@ -895,6 +895,7 @@
     <string name="log_export_fps">Khung mỗi giây</string>
     <string name="log_export_from">Bắt đầu (giây)</string>
     <string name="log_export_to">Kết thúc (giây; để trống = đến hết)</string>
+    <string name="log_export_fit">Gói trong (giây; để trống = không rút ngắn)</string>
     <string name="log_timestamp">Đóng dấu thời gian mỗi dòng</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Thêm ngày giờ độ rộng cố định vào đầu mỗi dòng, như [2026-07-27 08:42:13]. Không áp dụng cho nhật ký thô, vốn phải giữ nguyên từng byte</string>
     <string name="log_mask">Che khóa và token</string>

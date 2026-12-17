@@ -857,7 +857,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    # (Python などの無い OS のタブでも動く)。受け渡しはドライランと同じ置き場。Ctrl+C で止めて画面を戻す。
         |    [ ${d}# -ge 1 ] || usage
         |    src=${d}1; shift
-        |    speed=1; maxwait=2; yes=; fmt=; width=-; fps=-; from=-; to=-
+        |    speed=1; maxwait=2; yes=; fmt=; width=-; fps=-; from=-; to=-; fit=-
         |    while [ ${d}# -gt 0 ]; do
         |      case "${d}1" in
         |        --speed) [ ${d}# -ge 2 ] || usage; speed=${d}2; shift 2 ;;
@@ -869,6 +869,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |        --fps) [ ${d}# -ge 2 ] || usage; fps=${d}2; shift 2 ;;
         |        --from) [ ${d}# -ge 2 ] || usage; from=${d}2; shift 2 ;;
         |        --to) [ ${d}# -ge 2 ] || usage; to=${d}2; shift 2 ;;
+        |        --fit) [ ${d}# -ge 2 ] || usage; fit=${d}2; shift 2 ;;
         |        *) usage ;;
         |      esac
         |    done
@@ -885,7 +886,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    # MP4 / GIF に書き出す (1.2.77・1.2.78): アプリが記録を読んで裏で変換し、終わったら通知で知らせる。画面には流さない。
         |    if [ -n "${d}fmt" ]; then
         |      Z2API_WAIT=3000 /usr/local/bin/z2api 1 session replay-export "${d}{stage##*/}" "${d}fmt" "${d}speed" "${d}maxwait" \
-        |        "${d}width" "${d}fps" "${d}from" "${d}to" "${d}{src##*/}" || exit 1
+        |        "${d}width" "${d}fps" "${d}from" "${d}to" "${d}{src##*/}" "${d}fit" || exit 1
         |      echo "${m.sessionReplayMp4}"
         |      exit 0
         |    fi

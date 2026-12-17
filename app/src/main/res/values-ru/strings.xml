@@ -919,6 +919,7 @@
     <string name="log_export_fps">Кадров в секунду</string>
     <string name="log_export_from">Начало (секунды)</string>
     <string name="log_export_to">Конец (секунды; пусто = до конца)</string>
+    <string name="log_export_fit">Уложить в (секунды; пусто = не сокращать)</string>
     <string name="log_timestamp">Отметка времени в каждой строке</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Добавляет в начало каждой строки дату и время фиксированной ширины, например [2026-07-27 08:42:13]. Не применяется к сырым журналам, которые должны совпадать байт в байт</string>
     <string name="log_mask">Скрывать ключи и токены</string>

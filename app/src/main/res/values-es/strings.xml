@@ -913,6 +913,7 @@
     <string name="log_export_fps">Fotogramas por segundo</string>
     <string name="log_export_from">Inicio (segundos)</string>
     <string name="log_export_to">Fin (segundos; vacío = hasta el final)</string>
+    <string name="log_export_fit">Ajustar a (segundos; vacío = no acortar)</string>
     <string name="log_timestamp">Marca de tiempo en cada línea</string>
     <string name="log_timestamp_desc" tools:ignore="TypographyDashes">Antepone a cada línea una fecha y hora de ancho fijo, como [2026-07-27 08:42:13]. No se aplica a los registros en bruto, que deben quedar byte a byte</string>
     <string name="log_mask">Enmascarar claves y tokens</string>

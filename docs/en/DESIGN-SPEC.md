@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-17 / Target version: 1.2.81 (versionCode 1254)
+Last updated: 2026-12-17 / Target version: 1.2.82 (versionCode 1255)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -3308,6 +3308,7 @@ entered can only be decided once that chunk has been processed**.
   - Difference: the screen at the moment recording started is not in the recording, so a dry run starts from an empty screen (the same as starting to record in a new tab).
   - Unit test `LogReplayTest` (reading and writing, UTF-8 carry-over, a tab's log equals the dry run, size changes, the diff). **Recordings of personal tools are never used as test material** (made-up output only).
 - **GIF and export options (1.2.78, requested by the user)**: `--gif`, `--width N` (aspect ratio kept), `--fps N` (1 to 30; only frames where the screen changed, so a lower value means fewer frames), `--from sec` / `--to sec` (cut on the playback time, after long pauses are shortened). Defaults are 1280 wide at 30 frames for MP4 and 640 wide at 10 frames for GIF (the user's decision). `ExportOptions` (options, defaults, range checks) and `ExportTimeline` (frame times per slot; events before the start still reach the screen and the screen at the start is the frame at 0 s; slot boundaries compare with a 1e-9 s margin) are Android-free (`LogReplayTest`). GIF uses our own `GifWriter` (GIF89a, looping, previous frame kept and only the changed rectangle written, 1/100 s, LZW up to 12 bits) and `GifPalette` (colours counted in 5-bit-per-channel boxes, median cut into one shared 256-colour table, using the true average colour of each box). Frames are drawn once to count colours before writing (progress 30% and 70%). `GifWriterTest` reads the result back with a small reader inside the test to check pictures and durations. On the ⚪ sheet each row has Export, opening a small dialog (format, width, frames per second, start, end; format, width and frames are remembered per format, start and end start empty), plus Open MP4 / Open GIF when made. The script uses `session replay-export` (renamed from 1.2.77's `replay-mp4`, unreleased).
+- **Fitting into a length (`--fit sec`, 1.2.82, requested by the user)**: `ExportTimeline` shrinks the times after the start, and the time the last screen is shown, by one factor only when the whole export (range content plus the last screen; cut at the end when one is given, counted like the return value) is longer than `fit`. Shorter exports stay as they are (never slowed down). It is measured after long pauses are shortened. The frame cap (`fps`) still applies. The ⚪ dialog has "Fit into" too (empty each time). The script passes it as the 10th argument of `replay-export`.
 
 ### 5.1.2 Receiving shares (B1, 0.8.197)
 

@@ -524,7 +524,7 @@ private fun CastVideoList(settings: AppSettings.Snapshot) {
 }
 
 /**
- * 書き出しの小窓 (1.2.78・利用者の要望)。形・横幅・1 秒のコマ数・始めと終わり (秒)。形・横幅・コマ数は次も覚えておく
+ * 書き出しの小窓 (1.2.78・利用者の要望)。形・横幅・1 秒のコマ数・始めと終わり (秒)・収める長さ (秒、1.2.82)。形・横幅・コマ数は次も覚えておく
  * (形ごと)。始めと終わりは記録ごとに違うので、毎回空 (最初から最後まで) で開く。読めない値は書き出しを押せない。
  */
 @Composable
@@ -537,8 +537,9 @@ private fun ExportDialog(onDismiss: () -> Unit, onExport: (ExportOptions) -> Uni
     var fps by remember(format) { mutableStateOf(saved(format, "fps", ExportOptions.defaults(format).fps)) }
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
+    var fit by remember { mutableStateOf("") }
     val options = runCatching {
-        ExportOptions.parse(format.ext, width = width, fps = fps, from = from, to = to, speed = null, maxWait = null)
+        ExportOptions.parse(format.ext, width = width, fps = fps, from = from, to = to, speed = null, maxWait = null, fit = fit)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -584,6 +585,8 @@ private fun ExportDialog(onDismiss: () -> Unit, onExport: (ExportOptions) -> Uni
                 ExportField(stringResource(R.string.log_export_fps), fps) { fps = it }
                 ExportField(stringResource(R.string.log_export_from), from) { from = it }
                 ExportField(stringResource(R.string.log_export_to), to) { to = it }
+                // 指定の長さに収める (1.2.82・利用者の要望)。全体を同じ割合で速める。毎回空 (縮めない) で開く。
+                ExportField(stringResource(R.string.log_export_fit), fit) { fit = it }
                 options.exceptionOrNull()?.let {
                     Text(
                         text = it.message.orEmpty(),

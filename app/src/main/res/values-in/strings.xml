@@ -896,6 +896,7 @@
     <string name="log_export_fps">Bingkai per detik</string>
     <string name="log_export_from">Awal (detik)</string>
     <string name="log_export_to">Akhir (detik; kosong = sampai selesai)</string>
+    <string name="log_export_fit">Muatkan ke (detik; kosong = tidak dipersingkat)</string>
     <string name="log_timestamp">Cap waktu di setiap baris</string>
     <string name="log_timestamp_desc">Mengawali setiap baris dengan tanggal dan waktu lebar tetap, seperti [2026-07-27 08:42:13]. Tidak diterapkan ke log mentah, yang harus tetap sama persis per byte</string>
     <string name="log_mask">Samarkan kunci dan token</string>
