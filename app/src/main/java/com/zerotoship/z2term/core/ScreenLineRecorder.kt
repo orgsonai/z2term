@@ -23,8 +23,8 @@ import com.zerotoship.z2term.emulator.TerminalRow
  * 4. **別画面** (エディタなど) は、[keepAlternate] のときだけ、出るときの画面を 1 回書く。
  * 5. **動き続けている行は書かない** (1.2.73、[observe])。全部消す直前の画面と止めたときの画面から、
  *    その場で何度も書き換わっていた行 (座標で描く雨・考え中の回転表示などのアニメーション) を外す。
- *    出力のたびに (多くても [OBSERVE_NANOS] に 1 回) 画面の行を見て、前の中身が画面のどこにも残っていない
- *    書き換えを「その場の書き換え」と数える (スクロールで上へずれただけの行は、前の中身が上の行に残るので数えない)。
+ *    出力のたびに (多くても [OBSERVE_NANOS] に 1 回) 画面の行を見て、前の中身も今の中身も、もう片方の画面のどこにも
+ *    無い書き換えを「その場の書き換え」と数える (スクロールでずれただけの行は、どちらかが別の行にあるので数えない)。
  *    直近 [ANIM_WINDOW_NANOS] に [ANIM_EDITS] 回以上なら動き続けている行とみる。1 秒ごとの時計のような行は残る。
  *
  * 記録を始める前から画面に出ていた行は書かない ([skip] = 始めたときのカーソルより上の行数)。
@@ -130,11 +130,14 @@ internal class ScreenLineRecorder(
         observedRows = rows
         if (prev == null || prev.size != rows.size) { edits.clear(); return }
         val present = rows.toHashSet()
+        val previous = prev.toHashSet()
         for (i in rows.indices) {
             val before = prev[i]
             val after = rows[i]
-            // 前の中身が画面のどこかに残っていれば、ずれただけ (スクロール)。空になった・空から書いたのも数えない。
-            if (before == after || before.isBlank() || after.isBlank() || before in present) continue
+            // ずれただけ (スクロール) の行は数えない: 前の中身が今の画面のどこかに残っている (範囲の下の方の行)、
+            // または今の中身が前の画面のどこかにあった (範囲のいちばん上の行。前の中身は範囲の外へ押し出されて消える。
+            // 1.2.80: これを数えていて、ログ欄の本物の行が 1 行外れていた)。空になった・空から書いたのも数えない。
+            if (before == after || before.isBlank() || after.isBlank() || before in present || after in previous) continue
             val times = edits.getOrPut(i) { ArrayDeque() }
             times.addLast(now)
             while (times.isNotEmpty() && now - times.first() > ANIM_WINDOW_NANOS) times.removeFirst()

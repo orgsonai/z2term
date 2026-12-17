@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.80 (versionCode 1253)** Fixed 1.2.75's "rows that keep moving are not logged" treating the top row of a log pane scrolling in the middle of the screen as moving, which dropped one real log line. Found by replaying a full-screen demo recording with the dry run.
+
 **1.2.79 (versionCode 1252)** The command list now gives each group its own colour. Under "All" the group names use their group's colour, and with a group open its commands are shown in that colour. Eight colours are assigned in the order of the groups.
 
 **1.2.78 (versionCode 1251)** Replay recordings can now also be exported as GIF, and the size, frame count and range can be chosen. Use `z2-session replay <file>.cast --gif`, or Export on a row of the list on the ⚪ double-tap sheet, which opens a small dialog for the format (MP4 / GIF), width, frames per second, and start and end (seconds). Changing the width keeps the aspect ratio; fewer frames make a smaller file. Defaults are 1280 wide at 30 frames per second for MP4 and 640 wide at 10 for GIF. Format, width and frames are remembered. On the command line: `--width`, `--fps`, `--from`, `--to`. GIF is also made inside z2term with no outside components.

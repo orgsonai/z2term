@@ -133,7 +133,8 @@ class LogReplayTest {
         val lines = dry.text.split('\n')
         assertTrue(dry.text, "== HEADER ==" in lines)
         assertTrue(dry.text, lines.any { it.startsWith("CLOCK") })
-        assertTrue(dry.text, "log line $logN" in lines)
+        // スクロール範囲のログ欄は、消す直前に欄に残っていた行が全部残る (いちばん上の行も。1.2.80)。
+        for (n in maxOf(1, logN - 2)..logN) assertTrue(dry.text, "log line $n" in lines)
         // 雨の行 (大文字と空白だけで 20 桁の行) は残らない。
         assertTrue(dry.text, lines.none { it.isNotBlank() && it.all { c -> c == ' ' || c in 'A'..'Z' } && it.length > 8 })
         assertTrue(dry.text, "after" in lines)
