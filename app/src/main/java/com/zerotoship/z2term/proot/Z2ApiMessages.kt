@@ -251,6 +251,18 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         ja = "usage: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <ファイル|-> [題名]"
     )
 
+    /** `z2-session replay` (1.2.76): 記録とタブの大きさが違うときの問い。printf の書式 (%s が 2 つ: 記録・タブ)。 */
+    open val sessionReplayAsk: String get() = t(
+        en = "z2-session replay: recorded at %s, this tab is %s. Screens drawn by position may break. Play anyway? [y/N] ",
+        ja = "z2-session replay: 記録は %s、このタブは %s です。座標で描く画面は崩れることがあります。このまま流しますか? [y/N] "
+    )
+
+    /** `z2-session replay` (1.2.76): 記録の途中で大きさが変わっていたとき。printf の書式 (%s: 大きさの並び)。 */
+    open val sessionReplayResized: String get() = t(
+        en = "z2-session replay: the recording changed size (%s); the tab size was not changed",
+        ja = "z2-session replay: 記録の途中で大きさが変わっていました (%s)。タブの大きさは変えていません"
+    )
+
     open val viewUnreadable: String get() = t(
         en = "z2-view: unreadable file:",
         ja = "z2-view: 読めないファイル:"
@@ -1083,6 +1095,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#           --alt (full-screen apps) --raw (keep colors and controls) --mask (hide keys) --timestamp (time per line)
         |#           --replay (also a .cast replay recording: timing and size changes)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … replay a .cast in a hidden screen and write what the log would contain to <name>.dryrun.txt, with the changes from the previous result
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … show a .cast in this tab as it was recorded (Ctrl+C stops). Best at the recorded size
         |# z2-session attach <tab>             … stay connected to that tab and just type in it
         |#   leave with Ctrl+] (any time), or with ~. at the start of a line (as in ssh)
         |#   ⚠ over SSH only Ctrl+] works: the ssh in front of you eats ~. and drops the SSH session
@@ -1127,6 +1140,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |#           --alt (全画面表示も) --raw (色や制御文字をそのまま) --mask (鍵を伏せ字) --timestamp (行頭に日時)
         |#           --replay (再生用の .cast も取る: 時刻と大きさの変化つき)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … 見えない画面で .cast を流し直し、ログに書かれるはずの中身を <名前>.dryrun.txt へ。前の結果との違いも出す
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … .cast をこのタブで記録どおりに再生する (Ctrl+C で止める)。記録したときと同じ大きさで見るのがよい
         |# z2-session attach <先>              … そのタブに繋ぎっぱなしにして、普通に打つ
         |#   抜けるのは Ctrl+] (いつでも) か、行頭で ~. (ssh と同じ)
         |#   ⚠ SSH 越しでは Ctrl+] だけが効く (~. は手前の ssh が食って SSH ごと切れる)

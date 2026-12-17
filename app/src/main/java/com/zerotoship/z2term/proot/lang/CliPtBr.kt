@@ -1306,6 +1306,8 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
     override val viewUsage: String get() = "uso: z2-view [--edge PAINEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <arquivo|-> [título]"
 
     override val viewUnreadable: String get() = "z2-view: arquivo ilegível:"
+    override val sessionReplayAsk: String get() = "z2-session replay: gravado em %s, esta aba tem %s. Telas desenhadas por posição podem quebrar. Reproduzir mesmo assim? [y/N] "
+    override val sessionReplayResized: String get() = "z2-session replay: a gravação mudou de tamanho (%s); o tamanho da aba não foi alterado"
 
     override val vncHelp: String get() = """
         |# z2-vnc [host][:porta] … abre uma tela VNC em uma nova aba (não é preciso cadastrar nada antes).
@@ -1683,6 +1685,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
         |#           --alt (apps em tela cheia) --raw (cores e controles como estão) --mask (ocultar chaves) --timestamp (hora por linha)
         |#           --replay (também uma gravação .cast: tempos e mudanças de tamanho)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … reproduz um .cast numa tela oculta, grava o que o registro conteria em <nome>.dryrun.txt e mostra as mudanças em relação ao resultado anterior
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … reproduz um .cast nesta aba como foi gravado (Ctrl+C para). Melhor no tamanho gravado
         |# z2-session attach <aba>             … fica conectado a essa aba e só digita nela
         |#   saia com Ctrl+] (a qualquer momento), ou com ~. no começo de uma linha (como no ssh)
         |#   ⚠ por SSH só o Ctrl+] funciona: o ssh na sua frente come o ~. e derruba a sessão SSH

@@ -851,6 +851,48 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    [ ${d}# -ge 1 ] || usage
         |    exec /usr/local/bin/z2api 1 session close "${d}1" ;;
         |  group)   exec /usr/local/bin/z2api 1 session group "${d}@" ;;
+        |  replay)
+        |    # 画面で再生 (1.2.76): 再生用の記録 (.cast) を、このタブにそのまま流して見せる。アプリが記録を読んで
+        |    # 「待つ秒 base64」の 1 行 1 コマにまとめ、ここでは sh・sleep・base64 だけで時間どおりに書き出す
+        |    # (Python などの無い OS のタブでも動く)。受け渡しはドライランと同じ置き場。Ctrl+C で止めて画面を戻す。
+        |    [ ${d}# -ge 1 ] || usage
+        |    src=${d}1; shift
+        |    speed=1; maxwait=2; yes=
+        |    while [ ${d}# -gt 0 ]; do
+        |      case "${d}1" in
+        |        --speed) [ ${d}# -ge 2 ] || usage; speed=${d}2; shift 2 ;;
+        |        --max-wait) [ ${d}# -ge 2 ] || usage; maxwait=${d}2; shift 2 ;;
+        |        -y|--yes) yes=1; shift ;;
+        |        *) usage ;;
+        |      esac
+        |    done
+        |    { [ -f "${d}src" ] && [ -r "${d}src" ]; } || { echo "z2-session: cannot read ${d}src" >&2; exit 1; }
+        |    DIR=/storage/app/z2api
+        |    mkdir -p "${d}DIR" || exit 1
+        |    stage=${d}(mktemp -d "${d}DIR/replay-XXXXXXXXXX") || exit 1
+        |    chmod 777 "${d}stage" 2>/dev/null
+        |    restore() { printf '\033[?1049l\033[r\033[0m\033[?25h\r\n'; }
+        |    trap 'rm -rf "${d}stage"' 0
+        |    trap 'restore; exit 130' 2
+        |    trap 'exit 1' 1 15
+        |    cp "${d}src" "${d}stage/in.cast" || exit 1
+        |    info=${d}(Z2API_WAIT=3000 /usr/local/bin/z2api 1 session replay "${d}{stage##*/}" "${d}speed" "${d}maxwait") || exit 1
+        |    size=${d}(printf '%s\n' "${d}info" | sed -n 's/^size=//p')
+        |    here=${d}(stty size 2>/dev/null | awk '{ print ${d}2 "x" ${d}1 }')
+        |    if [ -z "${d}yes" ] && [ -n "${d}here" ] && [ "${d}here" != "${d}size" ]; then
+        |      printf "${m.sessionReplayAsk}" "${d}size" "${d}here"
+        |      ans=
+        |      read -r ans < /dev/tty || ans=
+        |      case "${d}ans" in y|Y|yes|YES) ;; *) exit 0 ;; esac
+        |    fi
+        |    while read -r w b; do
+        |      case "${d}w" in 0.000|'') ;; *) sleep "${d}w" ;; esac
+        |      printf '%s' "${d}b" | base64 -d 2>/dev/null
+        |    done < "${d}stage/frames.txt"
+        |    restore
+        |    rs=${d}(printf '%s\n' "${d}info" | sed -n 's/^resizes=//p')
+        |    [ -z "${d}rs" ] || { printf "${m.sessionReplayResized}" "${d}rs"; echo; }
+        |    exit 0 ;;
         |  log)
         |    # ドライラン (1.2.72): 記録を z2-view と同じ置き場へ写し、アプリには置き場の名前だけを渡す。
         |    # 結果は記録の横の <名前>.dryrun.txt (--out で変える)。前の結果があれば、それとの違いも出す。

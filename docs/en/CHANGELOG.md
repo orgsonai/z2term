@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.76 (versionCode 1249)** A replay recording (.cast) can now be played in a tab as it was recorded (`z2-session replay <file>.cast`). `--speed 2` doubles the speed, `--speed 0.5` slows it down, and Ctrl+C stops (the screen is restored). Long pauses are cut to 2 seconds (`--max-wait` changes this). If the tab size differs from the recording, screens drawn by position may break, so it asks before playing. No outside components are used.
+
 **1.2.75 (versionCode 1248)** Full-screen animation (rain drawn by coordinates, spinners and the like) no longer ends up in the terminal log (⚪). When the screen is written just before a full clear or when recording stops, rows that kept being rewritten in place are left out. Rows that scroll away and rows such as a clock that changes once a second stay. Before, recording a full-screen demo left 12 rows of rain from the moment before it switched. Checked by replaying the same recording with the 1.2.72 dry run.
 
 **1.2.74 (versionCode 1247)** When the AI bar opens to show the confirmation choices (bar not folded, or "Open it for that moment"), the confirmation notification is now silent, with no sound or banner, since the bar and a banner both popped up in front of you. It stays in the shade, so you can still answer there. With the bar off or staying folded (mark only / nothing), it appears as a banner as before.

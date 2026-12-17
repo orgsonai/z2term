@@ -1306,6 +1306,8 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override val viewUsage: String get() = "cách dùng: z2-view [--edge BẢNG:MỤC] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [tiêu đề]"
 
     override val viewUnreadable: String get() = "z2-view: không đọc được tệp:"
+    override val sessionReplayAsk: String get() = "z2-session replay: ghi ở %s, tab này là %s. Màn hình vẽ theo tọa độ có thể bị vỡ. Vẫn phát? [y/N] "
+    override val sessionReplayResized: String get() = "z2-session replay: bản ghi đã đổi kích thước (%s); kích thước tab không bị đổi"
 
     override val vncHelp: String get() = """
         |# z2-vnc [máy][:cổng] … mở một màn hình VNC trong thẻ mới (không cần đăng ký trước).
@@ -1683,6 +1685,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |#           --alt (ứng dụng toàn màn hình) --raw (giữ màu và ký tự điều khiển) --mask (che khóa) --timestamp (giờ mỗi dòng)
         |#           --replay (thêm bản ghi .cast: thời điểm và thay đổi kích thước)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … phát lại .cast trên màn hình ẩn, ghi nội dung nhật ký dự kiến vào <tên>.dryrun.txt và hiện khác biệt so với kết quả trước
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … phát .cast trong tab này như lúc ghi (Ctrl+C để dừng). Tốt nhất ở cùng kích thước lúc ghi
         |# z2-session attach <thẻ>             … nối vào thẻ đó và gõ trực tiếp
         |#   thoát bằng Ctrl+] (bất cứ lúc nào), hoặc ~. ở đầu dòng (như ssh)
         |#   ⚠ qua SSH chỉ Ctrl+] hoạt động: ssh phía trước bạn nuốt ~. và đóng phiên SSH

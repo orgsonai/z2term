@@ -1306,6 +1306,8 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
     override val viewUsage: String get() = "utilisation : z2-view [--edge PANNEAU:ÉLÉMENT] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <fichier|-> [titre]"
 
     override val viewUnreadable: String get() = "z2-view : fichier illisible :"
+    override val sessionReplayAsk: String get() = "z2-session replay : enregistré en %s, cet onglet fait %s. Les écrans dessinés par position peuvent se déformer. Lire quand même ? [y/N] "
+    override val sessionReplayResized: String get() = "z2-session replay : l’enregistrement a changé de taille (%s) ; la taille de l’onglet n’a pas été modifiée"
 
     override val vncHelp: String get() = """
         |# z2-vnc [hôte][:port] … ouvre un écran VNC dans un nouvel onglet (rien à enregistrer avant).
@@ -1683,6 +1685,7 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
         |#            --alt (apps plein écran) --raw (couleurs et contrôles tels quels) --mask (masquer les clés) --timestamp (heure par ligne)
         |#           --replay (aussi un enregistrement .cast : horaires et changements de taille)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … rejoue un .cast dans un écran caché, écrit ce que contiendrait le journal dans <nom>.dryrun.txt et montre les changements par rapport au résultat précédent
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … rejoue un .cast dans cet onglet tel qu’enregistré (Ctrl+C arrête). Idéalement à la taille enregistrée
         |# z2-session attach <onglet>          … reste connecté à cet onglet et tapez-y simplement
         |#   quittez avec Ctrl+] (à tout moment), ou avec ~. en début de ligne (comme dans ssh)
         |#   ⚠ par SSH seul Ctrl+] marche : le ssh devant vous mange ~. et coupe la session SSH

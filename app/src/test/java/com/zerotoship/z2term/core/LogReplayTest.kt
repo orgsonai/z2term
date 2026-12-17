@@ -138,4 +138,22 @@ class LogReplayTest {
         assertTrue(dry.text, lines.none { it.isNotBlank() && it.all { c -> c == ' ' || c in 'A'..'Z' } && it.length > 8 })
         assertTrue(dry.text, "after" in lines)
     }
+
+    /** 画面での再生 (1.2.76): 近い出力は 1 コマにまとめ、待ちは速さで割って上限で切る。中身は 1 バイトも変えない。 */
+    @Test fun replayFramesMergeCloseOutputAndCapWaits() {
+        val events = listOf(
+            Cast.Event(0.0, "o", "a"), Cast.Event(0.01, "o", "b"),      // 0.01 秒差: 同じコマ
+            Cast.Event(1.0, "o", "「c」"),                               // 1 秒後: 次のコマ
+            Cast.Event(1.5, "r", "60x20"),
+            Cast.Event(30.0, "o", "d"),                                  // 長い放置: 上限で切る
+        )
+        val plan = CastFrames.build(Cast.Recording(20, 5, events), speed = 2.0, maxWait = 2.0)
+        assertEquals(listOf("ab", "「c」", "d"), plan.frames.map { String(it.bytes, Charsets.UTF_8) })
+        assertEquals(0.495, plan.frames[1].wait, 1e-9)     // 直前の出力 (0.01 秒) から 0.99 秒 ÷ 2 倍速
+        assertEquals(2.0 + 0.25, plan.frames[2].wait, 1e-9) // 「r」までの 0.25 秒 + 上限の 2 秒
+        assertEquals(listOf("60x20"), plan.resizes)
+        val line = CastFrames.line(plan.frames[1])
+        assertEquals("0.495", line.substringBefore(' '))
+        assertEquals("「c」", String(java.util.Base64.getDecoder().decode(line.substringAfter(' ')), Charsets.UTF_8))
+    }
 }

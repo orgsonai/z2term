@@ -1306,6 +1306,8 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override val viewUsage: String get() = "kullanım: z2-view [--edge PANEL:ÖĞE] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <file|-> [başlık]"
 
     override val viewUnreadable: String get() = "z2-view: dosya okunamıyor:"
+    override val sessionReplayAsk: String get() = "z2-session replay: %s ile kaydedildi, bu sekme %s. Konuma göre çizilen ekranlar bozulabilir. Yine de oynatılsın mı? [y/N] "
+    override val sessionReplayResized: String get() = "z2-session replay: kayıt sırasında boyut değişti (%s); sekme boyutu değiştirilmedi"
 
     override val vncHelp: String get() = """
         |# z2-vnc [ana makine][:port] … yeni sekmede bir VNC ekranı açar (önceden kayıt gerekmez).
@@ -1683,6 +1685,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |#           --alt (tam ekran uygulamalar) --raw (renk ve denetimleri koru) --mask (anahtarları gizle) --timestamp (satır başına saat)
         |#           --replay (ayrıca .cast kaydı: zamanlar ve boyut değişiklikleri)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … .cast dosyasını görünmez bir ekranda yeniden oynatır, günlüğe yazılacakları <ad>.dryrun.txt dosyasına yazar ve önceki sonuçla farkları gösterir
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … bir .cast dosyasını bu sekmede kaydedildiği gibi oynatır (Ctrl+C durdurur). En iyisi kayıttaki boyutta
         |# z2-session attach <sekme>           … o sekmeye bağlı kalır ve doğrudan ona yazarsınız
         |#   Ctrl+] ile (her an) veya satır başında ~. ile çıkın (ssh’deki gibi)
         |#   ⚠ SSH üzerinden yalnızca Ctrl+] çalışır: öndeki ssh ~.’yı yutar ve SSH oturumunu kapatır

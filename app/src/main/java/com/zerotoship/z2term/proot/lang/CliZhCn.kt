@@ -1290,6 +1290,8 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
     override val viewUsage: String get() = "用法: z2-view [--edge PANEL:ITEM] [--controls FILE.json] [--text|--html] [--pinch text|page] [--text-size N] [--no-refresh] [--no-find] <文件|-> [标题]"
 
     override val viewUnreadable: String get() = "z2-view: 无法读取的文件:"
+    override val sessionReplayAsk: String get() = "z2-session replay: 记录时为 %s，这个标签页是 %s。按坐标绘制的画面可能会乱。仍要播放吗? [y/N] "
+    override val sessionReplayResized: String get() = "z2-session replay: 记录中途大小变过 (%s)。没有改变标签页的大小"
 
     override val vncHelp: String get() = """
         |# z2-vnc [主机][:端口] … 在新标签页中打开 VNC 画面(无需事先登记)。
@@ -1655,6 +1657,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
         |#           --alt (全屏程序也记) --raw (保留颜色和控制字符) --mask (遮住密钥) --timestamp (行首加时间)
         |#           --replay (同时记录 .cast：含时间和大小变化)
         |# z2-session log dryrun <file.cast> [--alt on|off] [--out file] … 在看不见的屏幕上重放 .cast，把日志应写的内容写到 <名称>.dryrun.txt，并显示与上次结果的差异
+        |# z2-session replay <file.cast> [--speed N] [--max-wait sec] [-y] … 在这个标签页按记录播放 .cast (Ctrl+C 停止)。最好用记录时的大小观看
         |# z2-session attach <目标>            … 一直连着那个标签页，像平常一样打字
         |#   退出用 Ctrl+] (随时)，或在行首打 ~. (和 ssh 一样)
         |#   ⚠ 通过 SSH 只有 Ctrl+] 有效 (~. 会被前面那层 ssh 吃掉，连 SSH 一起断)

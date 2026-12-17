@@ -290,3 +290,59 @@ internal object LineDiff {
         return Result(removed, added, lines, truncated)
     }
 }
+
+/**
+ * 画面での再生 (`z2-session replay`、1.2.76・利用者の要望) の材料を作る。
+ * 再生そのものはタブの中の台本 (sh) がする: 1 行 1 コマの「待つ秒 base64 の出力」を順に書き出す。
+ * アプリはここで記録を読み、近い出力を 1 コマにまとめる (台本が 1 コマごとに sleep と base64 を起こすので、
+ * 細かすぎると追いつかない)。
+ * - 待ち時間は [speed] で割り、[maxWait] 秒より長くは待たない (長い放置を飛ばす)。
+ * - 前のコマから [minGap] 秒 (速さで割った後) より近い出力は、前のコマに足す。
+ * - 大きさの変化 ("r") はタブの大きさを変えられないので、[Plan.resizes] に集めて知らせるだけ。
+ */
+internal object CastFrames {
+    class Frame(val wait: Double, val bytes: ByteArray)
+    class Plan(val frames: List<Frame>, val seconds: Double, val resizes: List<String>)
+
+    fun build(recording: Cast.Recording, speed: Double, maxWait: Double, minGap: Double = 0.04): Plan {
+        require(speed > 0) { "speed must be positive" }
+        val frames = ArrayList<Frame>()
+        val resizes = ArrayList<String>()
+        var last = 0.0
+        var pendingWait = 0.0
+        var current: java.io.ByteArrayOutputStream? = null
+        var currentWait = 0.0
+        var total = 0.0
+        fun flush() {
+            current?.let { frames += Frame(currentWait, it.toByteArray()) }
+            current = null
+        }
+        for (e in recording.events) {
+            val gap = ((e.seconds - last) / speed).coerceIn(0.0, maxWait)
+            last = e.seconds
+            pendingWait += gap
+            when (e.type) {
+                "o" -> {
+                    val bytes = e.data.toByteArray(Charsets.UTF_8)
+                    val open = current
+                    if (open != null && pendingWait < minGap) {
+                        open.write(bytes)
+                    } else {
+                        flush()
+                        currentWait = pendingWait
+                        total += pendingWait
+                        current = java.io.ByteArrayOutputStream().apply { write(bytes) }
+                    }
+                    pendingWait = 0.0
+                }
+                "r" -> resizes += e.data
+            }
+        }
+        flush()
+        return Plan(frames, total, resizes)
+    }
+
+    /** 台本が読む 1 行: 「待つ秒 (小数 3 桁) 空白 base64」。 */
+    fun line(frame: Frame): String =
+        String.format(java.util.Locale.US, "%.3f", frame.wait) + " " + java.util.Base64.getEncoder().encodeToString(frame.bytes)
+}

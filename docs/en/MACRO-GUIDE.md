@@ -641,7 +641,7 @@ z2-session attach 2                  # leave with ~. at the start of a line (as 
 - **`send` only types — it does not run anything.** Add `--enter` when you do want it executed
   (so nothing starts running behind your back).
 - A name given with `new <name>` is **pinned**: neither the distro name nor the shell's title overwrites it.
-- **Recording (⚪) is driven with `z2-session log`** (1.2.57). Its settings are the ones on the ⚪ double-tap sheet, shared by all tabs and saved (`--dir` `--name` `--time`, and the `on`/`off` switches `--auto` `--scrollback` `--append` `--alt` `--replay` `--raw` `--mask` `--timestamp`). `z2-session log dryrun <recording>.cast` replays a replay recording to check what the log would contain (1.2.72). For a macro to record its own tab, pass `"$Z2_SESSION_ID"` as the tab.
+- **Recording (⚪) is driven with `z2-session log`** (1.2.57). Its settings are the ones on the ⚪ double-tap sheet, shared by all tabs and saved (`--dir` `--name` `--time`, and the `on`/`off` switches `--auto` `--scrollback` `--append` `--alt` `--replay` `--raw` `--mask` `--timestamp`). `z2-session log dryrun <recording>.cast` replays a replay recording to check what the log would contain (1.2.72). `z2-session replay <recording>.cast` plays it in the tab (1.2.76). For a macro to record its own tab, pass `"$Z2_SESSION_ID"` as the tab.
 - **Keys go through `z2-session key`** (0.8.311). ⚠ `send` is a paste, so passing `\x03` to it
   **does not make Ctrl+C** — you just get the characters `^C`.
 
