@@ -241,7 +241,7 @@ class LogReplayTest {
         val all = ArrayList<Double>()
         val end = ExportTimeline.run(rec, ExportOptions(ExportFormat.GIF, 640, 10), 1.0, apply = {}, emit = { all += it })
         assertEquals(listOf(0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), all.map { Math.round(it * 10) / 10.0 })
-        assertEquals(1.9, end, 1e-9)                       // 最後のコマ (0.9) + 1 秒
+        assertEquals(1.95, end, 1e-9)                      // 最後の出来事 (0.95) + 1 秒 (コマの区切り 0.9 からは数えない)
         val applied = ArrayList<Int>()
         val part = ArrayList<Double>()
         val partEnd = ExportTimeline.run(rec, ExportOptions(ExportFormat.GIF, 640, 10, from = 0.3, to = 0.6), 1.0,
@@ -260,5 +260,10 @@ class LogReplayTest {
         assertEquals(11.0, end(gif.copy(fit = 60.0)), 1e-9)                     // 短いのでそのまま
         assertEquals(2.5, end(gif.copy(from = 2.0, to = 6.0, fit = 2.5)), 1e-9) // 範囲 4 秒 → 2.5 秒
         assertEquals(4.0, end(gif.copy(from = 2.0, to = 6.0, fit = 10.0)), 1e-9)
+        // 最後の出来事がコマの区切りに乗らなくても、ちょうどその長さ (1.2.86。1.2.85 までは最大 1 コマ短かった)。
+        val odd = Cast.Recording(20, 5, (0..27).map { Cast.Event(it * 0.37, "o", "x") })   // 0〜9.99 秒
+        val mp4 = ExportOptions(ExportFormat.MP4, 1280, 30, fit = 5.0)
+        assertEquals(5.0, ExportTimeline.run(odd, mp4, 1.0, apply = {}, emit = {}), 1e-9)
+        assertEquals(5.0, ExportTimeline.run(odd, gif.copy(fit = 5.0), 1.0, apply = {}, emit = {}), 1e-9)
     }
 }

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.86 (versionCode 1259)** Recording exports (MP4 / GIF) fitted into a length no longer come out slightly shorter (4.97 s when fitting into 5 s, for example). The end is now counted from the time of the last event, not from the start of the last frame slot.
+
 **1.2.85 (versionCode 1258)** Replay recordings (`.cast`) now include the screen as it was when recording started. Starting during a full-screen app made playback and exports begin with an empty screen and only a few changed characters. Dry runs do not count that starting screen as log content. The recording list on the ⚪ double-tap sheet also has Play, which opens a new tab and plays the recording there.
 
 **1.2.84 (versionCode 1257)** GIF exports no longer come out slightly shorter than asked (4.93 s when fitting into 5 s, for example); the rounding of each frame's length was adding up.

@@ -470,7 +470,8 @@ internal data class ExportOptions(
  * 1/[ExportOptions.fps] 秒の枠ごとに、画面が変わった枠だけを 1 コマにする。範囲 ([ExportOptions.from]〜
  * [ExportOptions.to]) の外のコマは出さない (始めより前の出来事も画面には当てる。始めの時点の画面が最初のコマ)。
  * [apply] は出来事を画面に当てる、[emit] はその時点の画面を 0 秒始まりの時刻で 1 コマ出す。
- * 戻り値は最後のコマの後の終わりの時刻 (0 秒始まり。最後の画面を [holdEnd] 秒見せる。[ExportOptions.to] で切る)。
+ * 戻り値は終わりの時刻 (0 秒始まり。最後の出来事の時刻 + [holdEnd]。[ExportOptions.to] で切る)。コマの区切りへ切り下げた
+ * 時刻からは数えない (1.2.86。そうすると [ExportOptions.fit] の長さより最大 1 コマ短くなっていた)。
  * [ExportOptions.fit] があり、全体 (範囲 + [holdEnd]) がそれより長ければ、始めから後の時刻を同じ割合で縮めて収める
  * (1.2.82。最後の画面を見せる分も同じ割合で縮む)。
  */
@@ -491,7 +492,6 @@ internal object ExportTimeline {
         val to = options.to?.let { from + (it - from) * scale } ?: Double.MAX_VALUE
         var frameAt = from
         var dirty = true
-        var last = from
         var shown = -1
         val events = recording.events
         for (k in events.indices) {
@@ -499,7 +499,7 @@ internal object ExportTimeline {
             if (t > to + EPS) break
             // 小数の誤差 (0.5 + 0.1 が 0.6 より少し大きいなど) で、枠の境目ちょうどの出来事が前の枠に入らないよう少し余裕を持つ。
             if (t >= frameAt + step - EPS) {
-                if (dirty) { emit(frameAt - from); last = frameAt; dirty = false }
+                if (dirty) { emit(frameAt - from); dirty = false }
                 frameAt = if (t < from) from else from + Math.floor((t - from) / step + EPS) * step
             }
             apply(k)
@@ -507,7 +507,8 @@ internal object ExportTimeline {
             val p = (k + 1) * 100 / events.size
             if (p != shown) { shown = p; progress(p) }
         }
-        if (dirty && frameAt <= to + EPS) { emit(frameAt - from); last = frameAt }
-        return minOf(last + holdEnd, to) - from
+        if (dirty && frameAt <= to + EPS) emit(frameAt - from)
+        // 終わりは全体の長さ (total) と同じ数え方: 範囲の終わり (縮めた後) + 最後の画面を見せる分。
+        return minOf(from + (rangeEnd - from) * scale + holdEnd, to) - from
     }
 }
