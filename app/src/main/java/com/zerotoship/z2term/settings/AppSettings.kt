@@ -584,7 +584,7 @@ class AppSettings(private val context: Context) {
          */
         val freeformDock: Boolean = DEFAULT_FREEFORM_DOCK,
         val sshResponsive: Boolean = false,
-        val attachedFrame: Boolean = false,
+        val attachedFrame: Boolean = DEFAULT_ATTACHED_FRAME,
         /** しまったアプリのアイコン (1.2.50) を枠で囲むか (1.2.53 で切れるようにした。既定 ON)。 */
         val freeformIconFrame: Boolean = DEFAULT_FREEFORM_ICON_FRAME,
     )
@@ -872,7 +872,7 @@ class AppSettings(private val context: Context) {
                 ?: DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS,
             freeformDock = p[KEY_FREEFORM_DOCK] ?: DEFAULT_FREEFORM_DOCK,
             sshResponsive = p[KEY_SSH_RESPONSIVE] ?: false,
-            attachedFrame = p[KEY_ATTACHED_FRAME] ?: false,
+            attachedFrame = p[KEY_ATTACHED_FRAME] ?: DEFAULT_ATTACHED_FRAME,
             freeformIconFrame = p[KEY_FREEFORM_ICON_FRAME] ?: DEFAULT_FREEFORM_ICON_FRAME
         )
     }.onEach { lastKnown = it }
@@ -1672,6 +1672,7 @@ class AppSettings(private val context: Context) {
         /** エッジパネルの外側の長押しで設定を開く。既定 ON (1.0.84 までの動き)。 */
         const val DEFAULT_EDGE_OUTSIDE_LONG_PRESS_SETTINGS = true
         const val DEFAULT_FREEFORM_DOCK = true
+        const val DEFAULT_ATTACHED_FRAME = true
         const val DEFAULT_FREEFORM_ICON_FRAME = true
 
         /** 猶予の選択肢 (秒)。`-1` は「アプリの起動時だけ」。 */

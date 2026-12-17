@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.90 (versionCode 1263)** Freeform window outlines are now on by default. If you turned them off, they stay off.
+
 **1.2.89 (versionCode 1262)** Added options to prioritize SSH responsiveness with the screen off and outline freeform windows in green. Both default to off. Outlines require Android 14 or later and Accessibility.
 
 **1.2.88 (versionCode 1261)** Recording exports (MP4 / GIF) no longer leave an "Open" notification when done; it stayed in the shade until tapped and got in the way. The progress notification goes away when the export finishes. Open the result from the list on the ⚪ double-tap sheet. A failure is still shown, but that notification goes away after 10 seconds. Nothing is left in the shade.

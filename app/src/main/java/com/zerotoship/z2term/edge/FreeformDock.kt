@@ -144,7 +144,7 @@ internal object FreeformDock {
     private val check = Runnable { pending = false; evaluate() }
 
     /** 設定 (浮かべる・アイコンの枠・窓の枠)。[track] のたびに読み直し、設定画面からは [setOptions] で届く。 */
-    @Volatile private var outline = false
+    @Volatile private var outline = Build.VERSION.SDK_INT >= 34 && AppSettings.DEFAULT_ATTACHED_FRAME
     @Volatile private var dock = AppSettings.DEFAULT_FREEFORM_DOCK
     @Volatile private var iconFrame = AppSettings.DEFAULT_FREEFORM_ICON_FRAME
 
