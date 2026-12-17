@@ -58,9 +58,9 @@ internal object CastVideo {
     private const val PAD_PX = 8
     private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
 
-    /** 文字の大きさと画像の大きさ。[codec] は MP4 の変換器の名前 (GIF は null)。 */
+    /** 文字の大きさと画像の大きさ。[left] は画面を描き始める横の位置。[codec] は MP4 の変換器の名前 (GIF は null)。 */
     private class Layout(val textPaint: Paint, val cellW: Float, val lineHeight: Float, val baseline: Float,
-        val width: Int, val height: Int, val codec: String?)
+        val width: Int, val height: Int, val left: Float, val codec: String?)
 
     /** 見えない画面と、それを描く画像。 */
     private class Screen(context: Context, recording: Cast.Recording, private val layout: Layout,
@@ -90,7 +90,7 @@ internal object CastVideo {
             bgPaint.color = emu.colors.defaultBackground
             canvas.drawRect(0f, 0f, layout.width.toFloat(), layout.height.toFloat(), bgPaint)
             canvas.save()
-            canvas.translate(PAD_PX.toFloat(), PAD_PX.toFloat())
+            canvas.translate(layout.left, PAD_PX.toFloat())
             drawBuffer(canvas, emu, layout.textPaint, bgPaint, handlePaint, underlinePaint, layout.cellW, layout.lineHeight,
                 layout.baseline, emu.buffer.rows, emu.buffer.columns, scrollOffset = 0, selection = null)
             canvas.restore()
@@ -121,29 +121,47 @@ internal object CastVideo {
         }
     }
 
-    /** 横幅 ([ExportOptions.width]) に最大の桁数が収まる文字の大きさ。MP4 は変換器が受ける大きさまで縮める。 */
+    /**
+     * 画像の横幅は指定どおり ([ExportOptions.width]。MP4 は 16 の倍数に切り下げ)。その中に最大の桁数が収まる
+     * いちばん大きい文字を探し、余った数ピクセルは左右の余白に分ける (1.2.83)。
+     * 1.2.78〜1.2.80 は横 640 の指定で 656 に、1.2.81〜1.2.82 は縮めすぎて 576 になっていた
+     * (文字の幅は大きさにぴったり比例しないため、比で 1 回縮めるやり方では合わない)。
+     * MP4 で変換器がその大きさを受けないときは、横幅を 1 割ずつ狭めて探し直す。
+     */
     private fun layout(typeface: Typeface, recording: Cast.Recording, options: ExportOptions): Layout {
         val (cols, rows) = CastFrames.largestSize(recording)
-        val probe = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 100f }
-        val cellW100 = probe.measureText("M").coerceAtLeast(1f)
-        var textSize = (options.width - 2 * PAD_PX) * 100f / (cols * cellW100)
+        var width = if (options.format == ExportFormat.GIF) options.width else (options.width / 16) * 16
         while (true) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; this.textSize = textSize; isSubpixelText = true }
+            val room = width - 2 * PAD_PX
+            val paint = fitText(typeface, cols, room)
             val m = paint.fontMetrics
             val lineHeight = (m.descent - m.ascent + m.leading).coerceAtLeast(1f)
             val cellW = paint.measureText("M").coerceAtLeast(1f)
-            var w = ceil(cols * cellW + 2 * PAD_PX).toInt().coerceAtLeast(16)
+            val left = PAD_PX + ((room - cols * cellW) / 2f).coerceAtLeast(0f)
             var h = ceil(rows * lineHeight + 2 * PAD_PX).toInt().coerceAtLeast(16)
-            // 文字の幅は大きさに比例しきらない (端数の丸め) ので、指定の横幅を超えたら少し小さくして測り直す
-            // (1.2.81。1.2.78〜1.2.80 は横 640 の指定で 656 になっていた)。MP4 は 16 の倍数に切り上げても超えないように。
-            val limit = if (options.format == ExportFormat.GIF) options.width else (options.width / 16) * 16
-            if (w > limit && textSize > 4f) { textSize *= limit.toFloat() / w * 0.995f; continue }
-            if (options.format == ExportFormat.GIF) return Layout(paint, cellW, lineHeight, -m.ascent, w, h, null)
-            w = ((w + 15) / 16) * 16; h = ((h + 15) / 16) * 16
-            encoderFor(w, h)?.let { return Layout(paint, cellW, lineHeight, -m.ascent, w, h, it) }
-            textSize *= 0.9f
-            if (textSize < 4f) throw IllegalStateException("No video encoder accepts this screen size")
+            if (options.format == ExportFormat.GIF) return Layout(paint, cellW, lineHeight, -m.ascent, width, h, left, null)
+            h = ((h + 15) / 16) * 16
+            encoderFor(width, h)?.let { return Layout(paint, cellW, lineHeight, -m.ascent, width, h, left, it) }
+            width = ((width * 9 / 10) / 16) * 16
+            if (width < 64) throw IllegalStateException("No video encoder accepts this screen size")
         }
+    }
+
+    /** [cols] 桁が [room] ピクセルに収まる、いちばん大きい文字 (二分探索)。 */
+    private fun fitText(typeface: Typeface, cols: Int, room: Int): Paint {
+        fun paint(size: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface; textSize = size; isSubpixelText = true
+        }
+        fun fits(size: Float) = cols * paint(size).measureText("M") <= room
+        val guess = room * 100f / (cols * paint(100f).measureText("M").coerceAtLeast(1f))
+        var lo = 1f
+        var hi = guess * 1.1f
+        if (fits(hi)) lo = hi
+        else repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (fits(mid)) lo = mid else hi = mid
+        }
+        return paint(lo)
     }
 
     private fun mp4(context: Context, recording: Cast.Recording, layout: Layout, snapshot: AppSettings.Snapshot,
