@@ -1,0 +1,7 @@
+1.2.88
+
+- Terminal recording (⚪): play replay recordings in a tab and export them to MP4 / GIF (width, frame rate, range, fit length). Recordings start with the screen as it was. Play, export and delete from the list.
+- AI app control: answer or fold the AI's questions on the band; send, buy, delete and the like are confirmed every time. The AI can run saved macros.
+- Edit built-in keyboard layouts in place; edit user dictionary words one by one.
+- New "Battery and network" group in ⚙ Settings.
+- Command list groups are colored.
