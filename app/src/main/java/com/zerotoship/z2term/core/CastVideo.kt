@@ -134,6 +134,10 @@ internal object CastVideo {
             val cellW = paint.measureText("M").coerceAtLeast(1f)
             var w = ceil(cols * cellW + 2 * PAD_PX).toInt().coerceAtLeast(16)
             var h = ceil(rows * lineHeight + 2 * PAD_PX).toInt().coerceAtLeast(16)
+            // 文字の幅は大きさに比例しきらない (端数の丸め) ので、指定の横幅を超えたら少し小さくして測り直す
+            // (1.2.81。1.2.78〜1.2.80 は横 640 の指定で 656 になっていた)。MP4 は 16 の倍数に切り上げても超えないように。
+            val limit = if (options.format == ExportFormat.GIF) options.width else (options.width / 16) * 16
+            if (w > limit && textSize > 4f) { textSize *= limit.toFloat() / w * 0.995f; continue }
             if (options.format == ExportFormat.GIF) return Layout(paint, cellW, lineHeight, -m.ascent, w, h, null)
             w = ((w + 15) / 16) * 16; h = ((h + 15) / 16) * 16
             encoderFor(w, h)?.let { return Layout(paint, cellW, lineHeight, -m.ascent, w, h, it) }
@@ -208,9 +212,13 @@ internal object CastVideo {
                 apply = { screen.apply(recording.events[it]) },
                 emit = { t -> submit(t, screen.render()) },
                 progress = onProgress)
-            // 最後の画面を終わりまで見せる (同じ絵をもう 1 コマ)。
-            submit(endTime, screen.pixels)
-            submit(endTime + 1.0 / options.fps, null)
+            // 最後の画面を終わりまで見せる。MP4 の最後のコマの長さは、作り手 (MediaMuxer) が 1 つ前のコマとの間隔で
+            // 決めるので、同じ絵を終わりの直前に 1 コマ間隔で 2 つ置き、終わりの時刻ちょうどで止める
+            // (1.2.81。1.2.77〜1.2.80 は最後の待ちがもう一度足され、動画が 1 秒長かった)。
+            val step = 1.0 / options.fps
+            submit(endTime - 2 * step, screen.pixels)
+            submit(endTime - step, screen.pixels)
+            submit(endTime, null)
             drain(true)
         } finally {
             runCatching { codec.stop() }; runCatching { codec.release() }

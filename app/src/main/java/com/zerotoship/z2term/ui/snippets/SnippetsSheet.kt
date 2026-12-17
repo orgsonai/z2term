@@ -503,9 +503,10 @@ private fun SnippetsBody(
                                 groups.firstOrNull { it.id == s.groupId }?.name?.ifBlank { null }
                             } else null,
                             // グループごとの色 (1.2.79・利用者の要望)。「すべて」ではグループ名を、グループのタブでは
-                            // コマンドをその色で出す。未分類は色を付けない。
+                            // コマンドの名前 (ラベル) をその色で出す (1.2.81。1.2.79・1.2.80 はコマンドに付けていた)。
+                            // 未分類は色を付けない。
                             groupColor = groupColor(groups, s.groupId),
-                            colorCommand = selectedGroup.isNotEmpty(),
+                            colorLabel = selectedGroup.isNotEmpty(),
                             dragging = dragging,
                             arranging = arranging,
                             dragOffsetY = if (dragging) dragDy else 0f,
@@ -1024,9 +1025,9 @@ private fun GroupEditForm(
 private fun SnippetRow(
     snippet: Snippet,
     groupName: String?,
-    /** そのグループの色 (未分類は null)。グループ名と、[colorCommand] のときはコマンドもこの色。 */
+    /** そのグループの色 (未分類は null)。グループ名と、[colorLabel] のときはコマンドの名前 (ラベル) もこの色。 */
     groupColor: Color?,
-    colorCommand: Boolean,
+    colorLabel: Boolean,
     dragging: Boolean,
     arranging: Boolean,
     dragOffsetY: Float,
@@ -1076,7 +1077,7 @@ private fun SnippetRow(
                     if (snippet.label.isNotBlank()) {
                         Text(
                             text = snippet.label,
-                            color = ZtsTextSecondary,
+                            color = if (colorLabel && groupColor != null) groupColor else ZtsTextSecondary,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
@@ -1087,7 +1088,7 @@ private fun SnippetRow(
             }
             Text(
                 text = snippet.command.ifBlank { stringResource(R.string.snippets_empty_command) },
-                color = if (colorCommand && groupColor != null) groupColor else ZtsTextPrimary,
+                color = ZtsTextPrimary,
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
