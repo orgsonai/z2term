@@ -243,6 +243,9 @@ fun dropbearBootstrapScript(
         |    echo "${strings.authKeysHint}"
         |    echo "${strings.authKeysExample}"
         |  fi
+        |  if [ "${d}{Z2_SUPERVISED:-0}" = 1 ] && [ -f /${ServerSupervisorScript.STATUS_REL}/ssh-responsive ]; then
+        |    SEC_FLAGS="${d}SEC_FLAGS -K 3"
+        |  fi
         |  exec dropbear -F -p "${d}BIND_SPEC" -R -E ${d}SEC_FLAGS
         |fi
         |

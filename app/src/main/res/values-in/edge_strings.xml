@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Biru</string>
     <string name="edge_bar_purple">Ungu</string>
     <string name="edge_bar_pink">Merah muda</string>
+    <string name="settings_attached_frame">Bingkai jendela bebas</string>
+    <string name="settings_attached_frame_desc">Menambahkan tepi hijau di dalam jendela bebas yang dibuka oleh z2term. Memerlukan Aksesibilitas.</string>
 </resources>

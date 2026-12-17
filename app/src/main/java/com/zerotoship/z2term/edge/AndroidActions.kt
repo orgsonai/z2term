@@ -104,15 +104,29 @@ class AndroidActions : AccessibilityService() {
             // 端末によってはシステムバーの分だけ窓が短い。幅いっぱいで高さが 85% 以上なら画面いっぱいと見る。
             val full = bounds.width() >= screen.width - 1 && bounds.height() >= screen.height * 85 / 100
             val before = result[pkg]
-            result[pkg] = AppWindow(before?.full == true || full, if (full) before?.bounds else bounds)
+            result[pkg] = AppWindow(id, before?.full == true || full, if (full) before?.bounds else bounds)
         }
         return result
     }
 
     /** [appWindows] の 1 件。[bounds] は画面いっぱいではない窓の四角 (無ければ null)。 */
-    internal data class AppWindow(val full: Boolean, val bounds: Rect?)
+    internal data class AppWindow(val id: Int, val full: Boolean, val bounds: Rect?)
+
+    private var normalTimeout = 100L
+    private var fastNotices = false
+
+    internal fun frameNotices(active: Boolean) {
+        if (active == fastNotices) return
+        val timeout = if (active) 0L else normalTimeout
+        runCatching {
+            val info = serviceInfo
+            if (info.notificationTimeout != timeout) serviceInfo = info.apply { notificationTimeout = timeout }
+            fastNotices = active
+        }
+    }
 
     override fun onServiceConnected() {
+        normalTimeout = serviceInfo.notificationTimeout
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
         active = this
         EdgeRuntime.refreshHandleContrast()
@@ -124,7 +138,7 @@ class AndroidActions : AccessibilityService() {
             event.packageName?.toString()?.let { if (it != foregroundApp) noteForegroundApp(it, event.windowId) }
         }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-            event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) FreeformDock.onWindowsChanged()
+            event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) FreeformDock.onWindowsChanged(this, event?.windowId ?: -1)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) FreeformDock.onClicked(this, event)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) nodeScroll.onScrolled(event)
         if ((autoScroll.running || nodeScroll.running) && (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||

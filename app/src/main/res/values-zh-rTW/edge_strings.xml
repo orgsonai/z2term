@@ -243,4 +243,6 @@
     <string name="edge_bar_blue">藍</string>
     <string name="edge_bar_purple">紫</string>
     <string name="edge_bar_pink">粉紅</string>
+    <string name="settings_attached_frame">為自由視窗加上邊框</string>
+    <string name="settings_attached_frame_desc">在 z2term 開啟的自由視窗內側加上綠色邊框。需要無障礙服務。</string>
 </resources>

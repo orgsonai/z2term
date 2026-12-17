@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Blau</string>
     <string name="edge_bar_purple">Lila</string>
     <string name="edge_bar_pink">Pink</string>
+    <string name="settings_attached_frame">Freiformfenster umranden</string>
+    <string name="settings_attached_frame_desc">Grüner Innenrahmen für von z2term geöffnete Freiformfenster. Erfordert Bedienungshilfen.</string>
 </resources>

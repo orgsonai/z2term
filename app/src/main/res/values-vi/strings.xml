@@ -1556,4 +1556,6 @@ Phông chữ: %14$d</string>
     <string name="oss_purpose_mozc_dict">Từ và chi phí nối từ loại của từ điển chuyển đổi tùy chọn (chỉ khi cài bằng “Cải thiện chuyển đổi tiếng Nhật”)</string>
     <string name="settings_gui_scroll_fling">Tiếp tục cuộn GUI sau khi nhấc ngón tay</string>
     <string name="settings_gui_scroll_fling_desc">Bật: khi vuốt nhanh rồi nhấc tay, việc cuộn tiếp tục với tốc độ đó và chậm dần đến khi dừng (như trên điện thoại). Chạm vào màn hình để dừng (lần chạm đó không phải là nhấp chuột). Tắt: cuộn dừng khi bạn nhấc ngón tay.</string>
+    <string name="settings_ssh_responsive">Ưu tiên phản hồi SSH khi tắt màn hình</string>
+    <string name="settings_ssh_responsive_desc">Giữ CPU thức khi có kết nối SSH kể cả ở chế độ tiết kiệm pin. Tốn pin hơn. Keepalive áp dụng từ lần khởi động dịch vụ sshd tiếp theo.</string>
 </resources>

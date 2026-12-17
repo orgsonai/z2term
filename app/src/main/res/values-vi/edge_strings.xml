@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Xanh dương</string>
     <string name="edge_bar_purple">Tím</string>
     <string name="edge_bar_pink">Hồng</string>
+    <string name="settings_attached_frame">Viền cửa sổ tự do</string>
+    <string name="settings_attached_frame_desc">Thêm viền xanh lá bên trong cửa sổ tự do do z2term mở. Cần quyền Trợ năng.</string>
 </resources>

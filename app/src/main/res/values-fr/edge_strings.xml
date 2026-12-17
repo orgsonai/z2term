@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Bleu</string>
     <string name="edge_bar_purple">Violet</string>
     <string name="edge_bar_pink">Rose</string>
+    <string name="settings_attached_frame">Encadrer les fenêtres libres</string>
+    <string name="settings_attached_frame_desc">Ajoute un cadre vert intérieur aux fenêtres libres ouvertes par z2term. Nécessite l’accessibilité.</string>
 </resources>

@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Blu</string>
     <string name="edge_bar_purple">Viola</string>
     <string name="edge_bar_pink">Rosa</string>
+    <string name="settings_attached_frame">Bordo per finestre libere</string>
+    <string name="settings_attached_frame_desc">Aggiunge un bordo verde interno alle finestre libere aperte da z2term. Richiede Accessibilità.</string>
 </resources>

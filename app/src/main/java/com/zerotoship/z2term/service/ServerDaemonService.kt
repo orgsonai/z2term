@@ -43,6 +43,13 @@ class ServerDaemonService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var refresher: Thread? = null
 
+    private val sshPriority by lazy { SshPriority(this, wakeLock) }
+
+    override fun onCreate() {
+        super.onCreate()
+        sshPriority.start()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -228,6 +235,7 @@ class ServerDaemonService : Service() {
     }
 
     override fun onDestroy() {
+        sshPriority.close()
         super.onDestroy()
         stopNotificationRefresher()
         releaseLocks()

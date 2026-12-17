@@ -243,4 +243,6 @@
     <string name="edge_bar_blue">Azul</string>
     <string name="edge_bar_purple">Morado</string>
     <string name="edge_bar_pink">Rosa</string>
+    <string name="settings_attached_frame">Enmarcar ventanas libres</string>
+    <string name="settings_attached_frame_desc">Añade un borde verde interior a las ventanas libres abiertas por z2term. Requiere Accesibilidad.</string>
 </resources>

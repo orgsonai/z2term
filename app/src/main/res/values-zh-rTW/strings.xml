@@ -1568,4 +1568,6 @@ SSH 連線目標 %3$d 個
     <string name="oss_purpose_mozc_dict">選用轉換詞典的詞語和詞性連接成本（僅在透過「提高日文轉換的準確度」安裝時）</string>
     <string name="settings_gui_scroll_fling">手指離開後 GUI 繼續捲動</string>
     <string name="settings_gui_scroll_fling_desc">開啟: 快速滑動後放開，會以該速度繼續捲動，並逐漸減慢直到停止（與手機相同）。觸碰螢幕即可停止（該觸碰不算點擊）。關閉: 手指離開時停止捲動。</string>
+    <string name="settings_ssh_responsive">螢幕關閉時優先維持 SSH 回應</string>
+    <string name="settings_ssh_responsive_desc">SSH 連線期間，即使在省電模式下也會讓 CPU 保持喚醒，耗電量會增加。定期通訊設定會在下次啟動常駐 sshd 時生效。</string>
 </resources>

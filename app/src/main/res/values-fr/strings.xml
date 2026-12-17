@@ -1577,4 +1577,6 @@ Polices : %14$d</string>
     <string name="oss_purpose_mozc_dict">Mots et coûts de connexion entre catégories grammaticales du dictionnaire de conversion facultatif (seulement s’il est installé avec « Améliorer la conversion japonaise »)</string>
     <string name="settings_gui_scroll_fling">Poursuivre le défilement GUI après avoir levé le doigt</string>
     <string name="settings_gui_scroll_fling_desc">Activé : après un balayage rapide, le défilement continue à cette vitesse et ralentit jusqu’à l’arrêt (comme sur un téléphone). Touchez l’écran pour l’arrêter (ce toucher n’est pas un clic). Désactivé : le défilement s’arrête quand vous levez le doigt.</string>
+    <string name="settings_ssh_responsive">Prioriser SSH quand l’écran est éteint</string>
+    <string name="settings_ssh_responsive_desc">Garde le processeur actif pendant les connexions SSH même en mode économie. Consomme plus de batterie. Les messages de maintien sont appliqués au prochain démarrage du service sshd.</string>
 </resources>

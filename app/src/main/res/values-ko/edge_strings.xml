@@ -243,4 +243,6 @@
     <string name="edge_bar_blue">파랑</string>
     <string name="edge_bar_purple">보라</string>
     <string name="edge_bar_pink">분홍</string>
+    <string name="settings_attached_frame">자유형 창 테두리 표시</string>
+    <string name="settings_attached_frame_desc">z2term에서 연 자유형 창 안쪽에 녹색 테두리를 표시합니다. 접근성 권한이 필요합니다.</string>
 </resources>

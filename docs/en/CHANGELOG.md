@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.89 (versionCode 1262)** Added options to prioritize SSH responsiveness with the screen off and outline freeform windows in green. Both default to off. Outlines require Android 14 or later and Accessibility.
+
 **1.2.88 (versionCode 1261)** Recording exports (MP4 / GIF) no longer leave an "Open" notification when done; it stayed in the shade until tapped and got in the way. The progress notification goes away when the export finishes. Open the result from the list on the ⚪ double-tap sheet. A failure is still shown, but that notification goes away after 10 seconds. Nothing is left in the shade.
 
 **1.2.87 (versionCode 1260)** The replay recording list on the ⚪ double-tap sheet now has Delete. Choose which of the recording (`.cast`) and the MP4 / GIF exported from it to delete. Files still being recorded or exported cannot be chosen. The text log (`.txt`) is kept. Buttons that do not fit wrap onto the next line.

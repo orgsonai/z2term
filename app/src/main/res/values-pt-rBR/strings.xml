@@ -1577,4 +1577,6 @@ Fontes: %14$d</string>
     <string name="oss_purpose_mozc_dict">Palavras e custos de conexão entre classes gramaticais do dicionário de conversão opcional (somente se instalado em “Melhorar a conversão de japonês”)</string>
     <string name="settings_gui_scroll_fling">Continuar a rolagem GUI depois de levantar o dedo</string>
     <string name="settings_gui_scroll_fling_desc">Ativado: ao deslizar rápido, a rolagem continua nessa velocidade e vai diminuindo até parar (como em um celular). Toque na tela para parar (esse toque não é um clique). Desativado: a rolagem para quando você levanta o dedo.</string>
+    <string name="settings_ssh_responsive">Priorizar SSH com a tela apagada</string>
+    <string name="settings_ssh_responsive_desc">Mantém a CPU ativa durante conexões SSH mesmo na economia de energia. Consome mais bateria. O keepalive passa a valer na próxima inicialização do serviço sshd.</string>
 </resources>

@@ -1568,4 +1568,6 @@ SSH 连接目标 %3$d 个
     <string name="oss_purpose_mozc_dict">可选转换词典的词语和词性连接成本（仅在通过“提高日文转换的准确度”安装时）</string>
     <string name="settings_gui_scroll_fling">手指离开后 GUI 继续滚动</string>
     <string name="settings_gui_scroll_fling_desc">开启: 快速滑动后松手，会按该速度继续滚动，并逐渐减慢直到停止（与手机相同）。触摸屏幕即可停止（该触摸不算点击）。关闭: 手指离开时停止滚动。</string>
+    <string name="settings_ssh_responsive">息屏时优先保证 SSH 响应</string>
+    <string name="settings_ssh_responsive_desc">SSH 连接期间，即使在省电模式下也会保持 CPU 唤醒，耗电量会增加。定期通信设置在下次启动常驻 sshd 时生效。</string>
 </resources>

@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Синий</string>
     <string name="edge_bar_purple">Фиолетовый</string>
     <string name="edge_bar_pink">Розовый</string>
+    <string name="settings_attached_frame">Рамки для свободных окон</string>
+    <string name="settings_attached_frame_desc">Зелёная внутренняя рамка для свободных окон, открытых из z2term. Требуются специальные возможности.</string>
 </resources>

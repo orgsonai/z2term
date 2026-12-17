@@ -1065,6 +1065,13 @@ fun SettingsSheet(
                         if (settings.keepAliveService) com.zerotoship.z2term.service.TerminalService.start(context)
                     }
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                ToggleField(
+                    title = stringResource(R.string.settings_ssh_responsive),
+                    description = stringResource(R.string.settings_ssh_responsive_desc),
+                    checked = settings.sshResponsive,
+                    onChange = { session.setSshResponsive(it) }
+                )
                 // ツールバーの🔒と同じく、常駐サーバー稼働中はトグル不可にして終了の出口を出す
                 // (0.8.211)。素通しにすると「常駐に閉じ込められてセッションを終了できない」状態になる。
                 ToggleField(
@@ -1734,6 +1741,15 @@ fun SettingsSheet(
                     checked = settings.freeformDock,
                     onChange = { session.setFreeformDock(it) }
                 )
+                if (Build.VERSION.SDK_INT >= 34) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ToggleField(
+                        title = stringResource(R.string.settings_attached_frame),
+                        description = stringResource(R.string.settings_attached_frame_desc),
+                        checked = settings.attachedFrame,
+                        onChange = { session.setAttachedFrame(it) }
+                    )
+                }
                 // しまったアイコンを枠で囲むか (1.2.53・利用者の指定。既定 ON)。
                 Spacer(modifier = Modifier.height(8.dp))
                 ToggleField(

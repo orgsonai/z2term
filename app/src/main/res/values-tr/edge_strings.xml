@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">Mavi</string>
     <string name="edge_bar_purple">Mor</string>
     <string name="edge_bar_pink">Pembe</string>
+    <string name="settings_attached_frame">Serbest pencereleri çerçevele</string>
+    <string name="settings_attached_frame_desc">z2term ile açılan serbest pencerelere yeşil iç kenarlık ekler. Erişilebilirlik gerekir.</string>
 </resources>

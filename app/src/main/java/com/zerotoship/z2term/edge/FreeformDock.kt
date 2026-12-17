@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -125,6 +126,12 @@ internal object FreeformDock {
         /** 枠で押されたボタン ([Button]) と、その時刻。窓が消えたときに [PRESS_MS] 以内なら使う。 */
         var pressed: Button? = null
         var pressedAt = 0L
+        var frame: AttachedFrame? = null
+        fun detach() {
+            if (Build.VERSION.SDK_INT >= 34) frame?.close()
+            frame = null
+        }
+
         var icon: View? = null
         var params: WindowManager.LayoutParams? = null
         val key get() = profile?.let { "$pkg@$it" } ?: pkg
@@ -136,25 +143,30 @@ internal object FreeformDock {
     private var dueAt = 0L
     private val check = Runnable { pending = false; evaluate() }
 
-    /** 設定の 2 つ (浮かべる・アイコンの枠)。[track] のたびに読み直し、設定画面からは [setOptions] で届く。 */
+    /** 設定 (浮かべる・アイコンの枠・窓の枠)。[track] のたびに読み直し、設定画面からは [setOptions] で届く。 */
+    @Volatile private var outline = false
     @Volatile private var dock = AppSettings.DEFAULT_FREEFORM_DOCK
     @Volatile private var iconFrame = AppSettings.DEFAULT_FREEFORM_ICON_FRAME
 
     /** 設定の値を読む。読めなければ既定のまま。 */
     private fun loadOptions(context: Context) {
         val s = runCatching { runBlocking { AppSettings(context.applicationContext).flow.first() } }.getOrNull() ?: return
+        outline = Build.VERSION.SDK_INT >= 34 && s.attachedFrame
         dock = s.freeformDock; iconFrame = s.freeformIconFrame
     }
 
     /**
      * 設定を変えたとき (どのスレッドからでもよい)。null の項目は変えない。
-     * 浮かべるのを切ったら、浮かべているアイコンを消して見張りもやめる。
+     * 浮かべるのを切ったら、浮かべているアイコンを消す。窓の枠も切ったら見張りをやめる。
      */
-    fun setOptions(dock: Boolean? = null, iconFrame: Boolean? = null) {
+    fun setOptions(dock: Boolean? = null, iconFrame: Boolean? = null, frame: Boolean? = null) {
+        frame?.let { outline = Build.VERSION.SDK_INT >= 34 && it }
         dock?.let { this.dock = it }
         iconFrame?.let { this.iconFrame = it }
         main.post {
-            if (!this.dock) { clearNow(); return@post }
+            if (!this.dock && !outline) { clearNow(); return@post }
+            if (!this.dock) entries.values.filter { it.icon != null }.forEach { drop(it) }
+            if (!outline) detachAll()
             // アイコンの枠を変えたら、浮かんでいるアイコンを描き直す (置いた場所はアプリごとに覚えている)。
             if (iconFrame != null) AndroidActions.overlayHost()?.let { service ->
                 entries.values.filter { it.icon != null }.forEach { removeIcon(it); showIcon(service, it) }
@@ -168,19 +180,36 @@ internal object FreeformDock {
         // z2term 自身をフリーフォームで開いたときも同じに扱う (1.2.23。1.2.17〜1.2.22 は除いていた)。
         val pkg = target.component?.packageName ?: target.`package` ?: return
         loadOptions(context)
-        if (!dock) return
+        if (!dock && !outline) return
         val profile = user?.let { runCatching { AppProfiles.serial(context, it) }.getOrNull() }
         val copy = Intent(target)
         main.post {
             val entry = Entry(pkg, copy, options, user, profile)
-            entries.remove(entry.key)?.let { removeIcon(it) }
+            entries[entry.key]?.let { drop(it) }
             entries[entry.key] = entry
             schedule()
         }
     }
 
     /** 窓が替わったとき ([AndroidActions] のメインスレッド)。見張っているものが無ければ何もしない。 */
-    fun onWindowsChanged() { if (entries.isNotEmpty()) schedule() }
+    fun onWindowsChanged(service: AndroidActions, id: Int) {
+        if (entries.isEmpty()) return
+        // Translation follows the parent directly. Only adjust local dimensions on resize.
+        if (outline && Build.VERSION.SDK_INT >= 34) {
+            val entry = entries.values.firstOrNull { it.frame?.windowId == id }
+            if (entry != null) runCatching {
+                val bounds = android.graphics.Rect()
+                service.windows.firstOrNull { it.id == id }?.getBoundsInScreen(bounds)
+                if (!bounds.isEmpty) entry.frame?.resize(bounds)
+            }.onFailure { entry.detach() }
+        }
+        schedule()
+    }
+
+    private fun detachAll() {
+        entries.values.forEach { it.detach() }
+        AndroidActions.overlayHost()?.frameNotices(false)
+    }
 
     /**
      * 何かが押された知らせ ([AndroidActions] のメインスレッド)。見張っている窓の枠のボタンなら覚えておく。
@@ -216,12 +245,14 @@ internal object FreeformDock {
 
     private fun clearNow() {
         main.removeCallbacks(check); pending = false
+        detachAll()
         entries.values.forEach { removeIcon(it) }
         entries.clear()
     }
 
     /** 見張りをやめる。浮かべたアイコンも消す。 */
     private fun drop(entry: Entry) {
+        entry.detach()
         removeIcon(entry)
         entries.remove(entry.key)
     }
@@ -237,16 +268,28 @@ internal object FreeformDock {
 
     private fun evaluate() {
         val service = AndroidActions.overlayHost() ?: return
-        // 画面が消えている・ロック中は窓が見えないだけなので、何も変えない。
+        // 消灯・ロック中は枠を外し、窓の追跡情報は残す。
         val power = service.getSystemService(PowerManager::class.java)
         val keyguard = service.getSystemService(KeyguardManager::class.java)
-        if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) return
+        if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) {
+            if (outline) detachAll()
+            return
+        }
         val shown = runCatching { service.appWindows() }.getOrNull() ?: return
         val now = SystemClock.elapsedRealtime()
         var again = 0L
         for (entry in entries.values.toList()) {
             val window = shown[entry.pkg]
             val full = window?.full
+            val bounds = window?.bounds
+            if (Build.VERSION.SDK_INT >= 34 && outline && window != null && !window.full &&
+                bounds != null && !bounds.isEmpty) {
+                if (entry.frame?.windowId != window.id) entry.detach()
+                runCatching {
+                    if (entry.frame == null) entry.frame = AttachedFrame.create(service, window.id, bounds)
+                    else entry.frame?.resize(bounds)
+                }.onFailure { entry.detach() }
+            } else entry.detach()
             when {
                 // 小さい窓で見ていたアプリが画面いっぱいになった = 最大化した。見張りをやめる。
                 full == true && entry.small -> drop(entry)
@@ -259,7 +302,7 @@ internal object FreeformDock {
                 // 枠の「×」の直後に消えた = 閉じた。浮かべずに見張りをやめる。
                 entry.seen && entry.icon == null && recent(entry, now) == Button.CLOSE -> drop(entry)
                 // 「−」の直後に消えた = しまった。一度だけ見えなかったのでは決めず、少し後にもう 1 回見てから浮かべる。
-                entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
+                dock && entry.seen && entry.icon == null && recent(entry, now) == Button.MINIMIZE -> {
                     if (entry.goneAt == 0L) entry.goneAt = now
                     if (now - entry.goneAt >= GONE_MS) {
                         entry.pressed = null
@@ -274,6 +317,7 @@ internal object FreeformDock {
                 else -> if (again == 0L) again = 1_000L
             }
         }
+        if (outline) service.frameNotices(entries.values.any { it.frame != null })
         if (again > 0L) schedule(again)
     }
 

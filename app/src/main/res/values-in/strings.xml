@@ -1557,4 +1557,6 @@ Font: %14$d</string>
     <string name="oss_purpose_mozc_dict">Kata dan biaya sambungan kelas kata dari kamus konversi opsional (hanya jika dipasang lewat “Tingkatkan konversi bahasa Jepang”)</string>
     <string name="settings_gui_scroll_fling">Lanjutkan guliran GUI setelah jari diangkat</string>
     <string name="settings_gui_scroll_fling_desc">Aktif: setelah usapan cepat, guliran berlanjut dengan kecepatan itu lalu melambat sampai berhenti (seperti di ponsel). Sentuh layar untuk menghentikannya (sentuhan itu bukan klik). Nonaktif: guliran berhenti saat jari diangkat.</string>
+    <string name="settings_ssh_responsive">Prioritaskan SSH saat layar mati</string>
+    <string name="settings_ssh_responsive_desc">CPU tetap aktif selama koneksi SSH meski dalam mode hemat daya. Baterai lebih boros. Keepalive berlaku saat layanan sshd dimulai lagi.</string>
 </resources>

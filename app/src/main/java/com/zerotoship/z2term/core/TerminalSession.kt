@@ -720,6 +720,17 @@ class TerminalSession(
         scope.launch { settings.setFreeformDock(enabled) }
         com.zerotoship.z2term.edge.FreeformDock.setOptions(dock = enabled)
     }
+    fun setSshResponsive(enabled: Boolean) {
+        scope.launch {
+            settings.setSshResponsive(enabled)
+        }
+    }
+    fun setAttachedFrame(enabled: Boolean) {
+        scope.launch {
+            settings.setAttachedFrame(enabled)
+            com.zerotoship.z2term.edge.FreeformDock.setOptions(frame = enabled)
+        }
+    }
     fun setFreeformIconFrame(enabled: Boolean) {
         scope.launch { settings.setFreeformIconFrame(enabled) }
         com.zerotoship.z2term.edge.FreeformDock.setOptions(iconFrame = enabled)

@@ -1566,4 +1566,6 @@ Yazı tipleri: %14$d</string>
     <string name="oss_purpose_mozc_dict">İsteğe bağlı dönüştürme sözlüğünün kelimeleri ve sözcük türü bağlantı maliyetleri (yalnızca “Japonca dönüştürmeyi iyileştir” ile yüklendiğinde)</string>
     <string name="settings_gui_scroll_fling">Parmak kalktıktan sonra GUI kaydırması sürsün</string>
     <string name="settings_gui_scroll_fling_desc">Açık: hızla kaydırıp bırakınca kaydırma o hızla sürer, yavaşlayarak durur (telefondaki gibi). Durdurmak için ekrana dokunun (bu dokunuş tıklama sayılmaz). Kapalı: parmağınızı kaldırınca kaydırma durur.</string>
+    <string name="settings_ssh_responsive">Ekran kapalıyken SSH yanıtına öncelik ver</string>
+    <string name="settings_ssh_responsive_desc">Güç tasarrufunda bile SSH bağlantısı sırasında işlemciyi uyanık tutar. Pil tüketimi artar. Düzenli iletiler sshd hizmeti yeniden başladığında uygulanır.</string>
 </resources>

@@ -1646,4 +1646,6 @@ SSH 接続先 %3$d 件
     <string name="oss_purpose_mozc_dict">後から入れる変換辞書の語と品詞接続コスト（「日本語変換の精度を上げる」で入れた人だけ）</string>
     <string name="settings_gui_scroll_fling">GUI スクロールを指を離した後も続ける</string>
     <string name="settings_gui_scroll_fling_desc">ON は、はらうように離すとその速さのままスクロールが続き、だんだん遅くなって止まります（スマホと同じ）。滑っている間に画面を触ると止まります（その指はクリックになりません）。OFF は指を離したところで止まります。</string>
+    <string name="settings_ssh_responsive">スリープ中のSSH応答速度を優先</string>
+    <string name="settings_ssh_responsive_desc">常駐の内蔵SSHサーバーに接続中は、省電力モードでもCPUを起こします。電池消費が増えます。定期通信の変更は常駐sshdの次回起動から反映されます。</string>
 </resources>

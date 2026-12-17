@@ -1668,4 +1668,6 @@ Fonts: %14$d</string>
     <string name="oss_purpose_mozc_dict">Words and part-of-speech connection costs of the optional conversion dictionary (only when installed with “Improve Japanese conversion”)</string>
     <string name="settings_gui_scroll_fling">GUI keep scrolling after lifting the finger</string>
     <string name="settings_gui_scroll_fling_desc">On: flick and the scrolling carries on at that speed, slowing down until it stops (as on a phone). Touch the screen to stop it (that touch is not a click). Off: scrolling stops when you lift your finger.</string>
+    <string name="settings_ssh_responsive">Prioritize SSH response with screen off</string>
+    <string name="settings_ssh_responsive_desc">Keeps the CPU awake during built-in SSH connections, even in low-power mode. Uses more battery. Keepalives apply on the next resident sshd start.</string>
 </resources>

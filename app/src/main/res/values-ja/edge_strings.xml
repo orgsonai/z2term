@@ -256,4 +256,6 @@
     <string name="edge_bar_blue">青</string>
     <string name="edge_bar_purple">紫</string>
     <string name="edge_bar_pink">ピンク</string>
+    <string name="settings_attached_frame">フリーフォームの窓を枠で囲む</string>
+    <string name="settings_attached_frame_desc">z2termから開いたフリーフォームの窓の内側に緑の枠を付けます。ユーザー補助が必要です。</string>
 </resources>

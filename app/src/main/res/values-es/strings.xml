@@ -1580,4 +1580,6 @@ Fuentes: %14$d</string>
     <string name="oss_purpose_mozc_dict">Palabras y costes de conexión entre categorías gramaticales del diccionario de conversión opcional (solo si se instala con «Mejorar la conversión japonesa»)</string>
     <string name="settings_gui_scroll_fling">Seguir desplazando la GUI al levantar el dedo</string>
     <string name="settings_gui_scroll_fling_desc">Activado: al deslizar rápido, el desplazamiento sigue a esa velocidad y se va frenando hasta parar (como en un teléfono). Toca la pantalla para detenerlo (ese toque no es un clic). Desactivado: el desplazamiento se detiene al levantar el dedo.</string>
+    <string name="settings_ssh_responsive">Priorizar SSH con la pantalla apagada</string>
+    <string name="settings_ssh_responsive_desc">Mantiene la CPU activa durante conexiones SSH incluso en modo ahorro. Consume más batería. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd.</string>
 </resources>

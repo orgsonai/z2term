@@ -886,6 +886,8 @@ out of the box, so there is nothing to add to `~/.bashrc`.
 
 ## 7. Connecting to Z2Term from a PC (SSH server)
 
+**Slow input with the screen off?** Turn on Settings › Battery and network › Prioritize SSH response with screen off (off by default). This applies to the built-in `sshd` run as a resident server. Connections keep the CPU awake even in low-power mode, using more battery. Restart the resident `sshd` to apply keepalive changes after finishing your work, since restarting disconnects clients.
+
 You can turn your phone into an SSH server and log in from a PC.
 
 1. Run `passwd` in the terminal to **set the root password** (first time only).
@@ -1662,6 +1664,8 @@ Reported differences include OS-standard windows scaling the entire content whil
 No external app or root is used. Freeform requests the non-public AOSP Bundle key `android.activity.windowingMode=5`, whose support depends on the OS. `ActivityOptions.setLaunchBounds` is used only for explicit `--bounds-only` requests. Split requests `FLAG_ACTIVITY_LAUNCH_ADJACENT`.
 The Motorola extension is the non-public Bundle key `key_moto_flags` with `0x100000` (inheritable global freeform). Its value, task classification and inheritance were checked in the Android 16 framework implementation; support on future OS versions or other models is not guaranteed. No external service, signature permission or hidden method invocation is used.
 Freeform fails if not enabled on the device. Entering split screen is supported from Android 12L; earlier versions require an existing split session.
+
+**Distinguishing windows from the background** On Android 14 or later, enable Accessibility and Settings › Edge panel › Outline freeform windows (off by default). Small windows opened by z2term get a green inner border independent of the floating icon setting. Windows reported as full-screen are excluded. Edges may lag during resizing.
 
 **Floating apps you put away (1.2.17)**: when an app opened in a freeform window (an edge panel item or `z2-intent --window freeform`) is put away with the window's − button, its icon floats on the screen inside a frame with a green outline (the frame since 1.2.50). **Tap** it to bring the freeform window back, **drag** it to move it (the place is remembered per app). To **remove** it, drag it to the **✕ that appears at the bottom** once you start moving it and let go there (1.2.18; it used to vanish on a long press, so pressing a moment before moving removed it). Holding before moving still just moves it. Each app you put away gets its own icon. **Only the − button makes it float** (1.2.22). Closing with × or the trash, going home, swiping it from recent apps, or the app closing or crashing on its own does not. z2term recognises − from the notice that a caption button was pressed; with some devices' button names − cannot be recognised and nothing floats. Maximizing the freeform window stops floating it. Needs the accessibility service (z2term Android actions). Turn it off with “Float apps put away from a freeform window” under ⚙ Settings › Edge panel (on by default). The frame around the icon alone has its own switch, “Frame the icons of put-away apps” (on by default, 1.2.53).
 

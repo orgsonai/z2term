@@ -95,6 +95,7 @@ object ServerDaemonManager {
             // サーバーの定義をジョブファイルとして書き出す。以後の追加・変更・削除も同じ経路で
             // 反映され、supervisor は動いたまま拾う (無停止リロード)。
             writeJobs(rootfs, entries)
+            setSshPriority(File(rootfs, ServerSupervisorScript.STATUS_REL), settings.sshResponsive)
 
             val spec = DistroSpec.byId(distroId) ?: DistroSpec.ALPINE
             val launcher = ProotLauncher(context)
@@ -220,6 +221,15 @@ object ServerDaemonManager {
                 ?.let { f.name.removeSuffix(it) } ?: return@forEach
             if (id !in keep) f.delete()
         }
+    }
+
+    fun updateSshPriority(context: Context, enabled: Boolean) = synchronized(this) {
+        if (activeDistroId != null) setSshPriority(statusDir(context), enabled)
+    }
+
+    private fun setSshPriority(dir: File, enabled: Boolean) {
+        val marker = File(dir, "ssh-responsive")
+        if (enabled) marker.createNewFile() else marker.delete()
     }
 
     private fun stopLocked() {
