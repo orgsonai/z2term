@@ -890,6 +890,7 @@
     <string name="log_replay_desc">Schreibt die Ausgabe mit Zeiten und Änderungen der Bildschirmgröße in eine .cast-Datei neben dem Log (asciicast v2, andere Player können sie öffnen). z2-session log dryrun spielt sie ab, um zu prüfen, was im Log stünde. Getippte Tasten werden nicht aufgezeichnet</string>
     <string name="log_mp4_title">Wiedergabe-Aufzeichnung exportieren (MP4 / GIF)</string>
     <string name="log_mp4_desc">Wiedergabe-Aufzeichnungen (.cast) im Speicherordner, neueste zuerst. Exportieren wählt Format (MP4 / GIF), Breite, Bilder pro Sekunde sowie Anfang und Ende und erstellt eine .mp4 / .gif mit demselben Namen (aktuelle Schrift und Farben, Seitenverhältnis bleibt). Danach über die Knöpfe öffnen</string>
+    <string name="log_replay_play">Abspielen</string>
     <string name="log_mp4_make">Exportieren</string>
     <string name="log_mp4_open">%1$s öffnen</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

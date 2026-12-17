@@ -882,6 +882,7 @@
     <string name="log_replay_desc">Menulis keluaran beserta waktunya dan perubahan ukuran layar ke berkas .cast di sebelah log (asciicast v2, pemutar lain bisa membukanya). z2-session log dryrun memutarnya ulang untuk memeriksa isi log. Tombol yang diketik tidak direkam</string>
     <string name="log_mp4_title">Ekspor rekaman putar ulang (MP4 / GIF)</string>
     <string name="log_mp4_desc">Rekaman putar ulang (.cast) di folder simpan, terbaru dulu. Ekspor memilih format (MP4 / GIF), lebar, bingkai per detik, serta awal dan akhir, lalu membuat .mp4 / .gif bernama sama (font dan warna saat ini, rasio aspek tetap). Buka lewat tombol setelah jadi</string>
+    <string name="log_replay_play">Putar</string>
     <string name="log_mp4_make">Ekspor</string>
     <string name="log_mp4_open">Buka %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

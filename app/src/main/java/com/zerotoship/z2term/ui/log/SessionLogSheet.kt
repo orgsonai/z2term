@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zerotoship.z2term.R
+import com.zerotoship.z2term.core.CastPlayback
 import com.zerotoship.z2term.core.Cast
 import com.zerotoship.z2term.core.CastVideoJobs
 import com.zerotoship.z2term.core.ExportFormat
@@ -267,7 +268,7 @@ fun SessionLogSheet(
             LogDivider()
 
             // 再生用の記録を MP4 に (1.2.77・利用者の要望)。保存先の .cast を新しい順に並べ、行ごとに変換・開く。
-            CastVideoList(settings)
+            CastVideoList(settings, onPlay = closeSheet)
 
             LogDivider()
 
@@ -449,11 +450,11 @@ private fun LogActionButton(label: String, onClick: () -> Unit) {
 
 /**
  * 保存先にある再生用の記録 (.cast) の一覧 (1.2.77、GIF と指定は 1.2.78)。新しい順に [CAST_LIST_MAX] 件まで。
- * 行ごとに「書き出す」で小窓を開き、形・横幅・1 秒のコマ数・始めと終わりを決めて書き出す (裏で 1 本ずつ。
+ * 行ごとに「再生」(1.2.85。新しいタブで z2-session replay) と、「書き出す」で小窓を開き、形・横幅・1 秒のコマ数・始めと終わりを決めて書き出す (裏で 1 本ずつ。
  * 進み具合は通知とこの行)。できていれば「MP4 を開く」「GIF を開く」で他のアプリへ渡す。
  */
 @Composable
-private fun CastVideoList(settings: AppSettings.Snapshot) {
+private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
     val context = LocalContext.current
     val jobs by CastVideoJobs.jobs.collectAsState()
     val dir = remember(settings.sessionLogDir) { CastVideoJobs.logDir(context, settings) }
@@ -491,6 +492,11 @@ private fun CastVideoList(settings: AppSettings.Snapshot) {
                     fontFamily = FontFamily.Monospace
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // 再生 (1.2.85・利用者の要望): 新しいタブを開いて z2-session replay を流す。画面は閉じてそのタブを見せる
+                    LogActionButton(label = stringResource(R.string.log_replay_play)) {
+                        CastPlayback.play(context, cast)
+                        onPlay()
+                    }
                     LogActionButton(label = stringResource(R.string.log_mp4_make)) { exporting = cast }
                     ExportFormat.entries.forEach { format ->
                         val name = format.ext.uppercase()

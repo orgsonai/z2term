@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.85 (versionCode 1258)** Replay recordings (`.cast`) now include the screen as it was when recording started. Starting during a full-screen app made playback and exports begin with an empty screen and only a few changed characters. Dry runs do not count that starting screen as log content. The recording list on the ⚪ double-tap sheet also has Play, which opens a new tab and plays the recording there.
+
 **1.2.84 (versionCode 1257)** GIF exports no longer come out slightly shorter than asked (4.93 s when fitting into 5 s, for example); the rounding of each frame's length was adding up.
 
 **1.2.83 (versionCode 1256)** Recording exports (MP4 / GIF) no longer come out narrower than requested (576 for 640, 1216 for 1280). They are now exactly the requested width, with the largest text that fits.

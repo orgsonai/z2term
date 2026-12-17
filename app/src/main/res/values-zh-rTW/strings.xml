@@ -884,6 +884,7 @@
     <string name="log_replay_desc">把輸出連同時間和螢幕大小的變化寫到日誌旁邊的 .cast 檔（asciicast v2，其他播放器也能開啟）。用 z2-session log dryrun 重播，確認日誌會寫入什麼。不記錄按下的鍵</string>
     <string name="log_mp4_title">匯出重播用的記錄 (MP4 / GIF)</string>
     <string name="log_mp4_desc">依新到舊列出儲存位置的重播用記錄 (.cast)。按匯出選擇格式 (MP4 / GIF)、寬度、每秒影格數、開始和結束，產生同名的 .mp4 / .gif (目前的字型和顏色，保持長寬比)。完成後用按鈕開啟</string>
+    <string name="log_replay_play">播放</string>
     <string name="log_mp4_make">匯出</string>
     <string name="log_mp4_open">開啟 %1$s</string>
     <string name="log_mp4_progress">%1$s %2$d%%</string>

@@ -25,6 +25,7 @@ import com.zerotoship.z2term.distro.DistroDownloader
 import com.zerotoship.z2term.distro.DistroInstaller
 import com.zerotoship.z2term.distro.DistroOperations
 import com.zerotoship.z2term.distro.DistroSpec
+import com.zerotoship.z2term.emulator.ScreenAnsi
 import com.zerotoship.z2term.emulator.TerminalEmulator
 import com.zerotoship.z2term.emulator.resolveTheme
 import com.zerotoship.z2term.settings.CustomThemeStore
@@ -1668,14 +1669,28 @@ class TerminalSession(
         logger = lg
         logPaused = false
         // 再生用の記録 (1.2.72): 同じフォルダに、ログと同じ名前で拡張子 .cast。いつも新しいファイル (追記しない)。
+        var castSize = 0 to 0
         val cast = if (s.sessionLogReplay) runCatching {
             val base = File(dir, file.name.substringBeforeLast('.', file.name) + ".cast")
             val castFile = if (base.exists()) SessionLogger.freeName(base) else base
             val (cols, rows) = synchronized(emulator.buffer) { emulator.buffer.columns to emulator.buffer.rows }
+            castSize = cols to rows
             CastWriter(castFile, cols, rows, mask = s.sessionLogMaskSecrets,
                 onOpenFailed = { _toastEvents.tryEmit(appContext.getString(R.string.toast_log_start_failed)) })
         }.getOrNull() else null
         castWriter = cast
+        // 始めた時点の画面を最初に書き、印を置く (1.2.85)。全画面のソフトは変わった所しか送らないので、
+        // これが無いと再生の最初が空の画面に差分だけになる。エミュレータのスレッドで書くので、出力の塊
+        // ([castWriter] への output) と順番が入れ替わらない。ここより前に積まれた塊があっても、
+        // この画面が消して描き直すので再生には響かない。
+        if (cast != null) scope.launch(emulatorDispatcher) {
+            val (screen, size) = synchronized(emulator.buffer) {
+                ScreenAnsi.startState(emulator) to (emulator.buffer.columns to emulator.buffer.rows)
+            }
+            if (size != castSize) cast.resize(size.first, size.second)
+            cast.output(screen.toByteArray(Charsets.UTF_8))
+            cast.mark(Cast.START_MARK)
+        }
         _logState.value = LogState(
             recording = true,
             path = "~/$relDir/${file.name}",

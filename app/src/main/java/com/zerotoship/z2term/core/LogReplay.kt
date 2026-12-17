@@ -22,10 +22,18 @@ import java.util.concurrent.TimeUnit
  * {"version": 2, "width": 46, "height": 40, "timestamp": 1765900000}
  * [0.012345, "o", "画面への出力 (UTF-8 の文字列)"]
  * [3.500000, "r", "80x24"]          ← 画面の大きさが変わった (列x行)
+ * [0.000100, "m", "z2-start"]       ← 印 (asciicast の marker)。ここまでが「始めた時点の画面」(1.2.85)
  * ```
+ * 記録を始めたとき、最初に今の画面 (色・カーソル・全画面のソフトの最中ならその下の画面も) を 1 つの "o" で書き、
+ * 続けて印 [Cast.START_MARK] を置く。全画面のソフトは変わった所しか送らないので、これが無いと
+ * 再生の最初が空の画面に差分だけになる (1.2.72〜1.2.84)。印の前は記録の前からあった画面なので、
+ * ドライランはログの中身に数えない。
  * 入力 (キー) は取らない (パスワードが入るため。再現には出力と大きさで足りる)。
  */
 internal object Cast {
+    /** 「ここまでが始めた時点の画面」の印 ("m" の中身・1.2.85)。 */
+    const val START_MARK = "z2-start"
+
     /** 見出しの 1 行。 */
     fun header(cols: Int, rows: Int, epochSeconds: Long): String =
         "{\"version\": 2, \"width\": $cols, \"height\": $rows, \"timestamp\": $epochSeconds, " +
@@ -185,6 +193,12 @@ internal class CastWriter(
         submit(Cast.event(seconds(), "r", "${cols}x$rows"))
     }
 
+    /** 印 ("m")。[Cast.START_MARK] など。 */
+    fun mark(label: String) {
+        if (closed) return
+        submit(Cast.event(seconds(), "m", label))
+    }
+
     private fun submit(line: String) {
         bytesWritten += line.length + 1
         runCatching { executor.execute { write(line) } }
@@ -221,7 +235,7 @@ internal object LogDryRun {
     fun run(recording: Cast.Recording, keepAlternate: Boolean, mask: Boolean = false): Result {
         val emu = TerminalEmulator(output = {}, initialRows = recording.rows, initialColumns = recording.cols)
         var nowNanos = 0L
-        val recorder = ScreenLineRecorder(0, keepAlternate, clock = { nowNanos })
+        var recorder = ScreenLineRecorder(0, keepAlternate, clock = { nowNanos })
         synchronized(emu.buffer) { emu.buffer.lineListener = recorder }
         val out = StringBuilder()
         var outputs = 0
@@ -241,6 +255,14 @@ internal object LogDryRun {
                 "r" -> Cast.size(e.data)?.let { (cols, rows) ->
                     emu.resize(rows, cols)
                     resizes++
+                }
+                // ここまでは記録の前からあった画面 (1.2.85)。タブで記録を始めたときと同じく、
+                // それまでの分は捨てて、カーソルより上の行を飛ばして集め直す。
+                "m" -> if (e.data == Cast.START_MARK) synchronized(emu.buffer) {
+                    out.setLength(0)
+                    val skip = if (emu.buffer.primaryActive) emu.cursorRow else 0
+                    recorder = ScreenLineRecorder(skip, keepAlternate, clock = { nowNanos })
+                    emu.buffer.lineListener = recorder
                 }
             }
         }

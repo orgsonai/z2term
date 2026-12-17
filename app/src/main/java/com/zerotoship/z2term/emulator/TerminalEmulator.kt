@@ -244,6 +244,13 @@ class TerminalEmulator(
     private var altSavedScrollTop = 0
     private var altSavedScrollBottom = 0
 
+    // 今の画面を組み直すときの読み口 ([ScreenAnsi.startState]・1.2.85)。
+    internal val scrollRegionTop: Int get() = scrollTop
+    internal val scrollRegionBottom: Int get() = scrollBottom
+    internal val autoWrapOn: Boolean get() = autoWrap
+    internal val altSavedRow: Int get() = altSavedCursorRow
+    internal val altSavedCol: Int get() = altSavedCursorCol
+
     /**
      * 入力バイト列を処理する。
      */

@@ -8,7 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.zerotoship.z2term.core.TerminalSession
-import com.zerotoship.z2term.emulator.SgrAttribute
+import com.zerotoship.z2term.emulator.ScreenAnsi
 import com.zerotoship.z2term.proot.Z2ApiMsg
 import com.zerotoship.z2term.settings.LocaleHelper
 import java.io.File
@@ -52,9 +52,6 @@ object AttachServer {
 
     /** 読み取りの塊 ([TerminalSession] の 8192) と同じ。長さ 2 byte に必ず収まる。 */
     private const val MAX_PAYLOAD = 8192
-
-    /** ESC (0x1B)。⚠ ソースに生の制御文字を書かない — 経路の途中で消える。 */
-    private const val ESC = "\u001B"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -277,91 +274,13 @@ object AttachServer {
     // --- 画面を色ごと組み直す -----------------------------------------------
 
     /**
-     * 遡れる分 (スクロールバック) と今の画面を SGR 込みで作る。
-     *
+     * 遡れる分 (スクロールバック) と今の画面を SGR 込みで作る (中身は [ScreenAnsi.withScrollback]。
+     * 1.2.85 で再生用の記録と共用にするため移した)。
      * ⚠ `getAllText()` を使わない — あれは平文なので **色と装飾が全部落ちる**。
-     * 遡れる分を古い順に流してから今の画面を描くので、流した分は繋いだ側の端末で上へ送られ、
-     * そちらの遡れる分に入る (1.1.16。1.1.15 までは今の画面だけで、繋ぐ前のログが読めなかった)。
-     * 全画面のソフト (alt screen) の間は、本物と同じく遡れる分が無いので今の画面だけ。
      * ⚠ 組み立てる間はバッファを押さえる (途中で出力が進むと、流した行と画面がずれる)。
      */
     private fun renderScreen(term: TerminalSession): ByteArray = synchronized(term.emulator.buffer) {
-        val buf = term.emulator.buffer
-        val sb = StringBuilder()
-        sb.append(ESC).append("[0m").append(ESC).append("[2J").append(ESC).append("[H")
-        var curFg = SgrAttribute.DEFAULT
-        var curBg = SgrAttribute.DEFAULT
-        val total = buf.totalRows  // 遡れる分 + 画面 (alt screen の間は画面だけ)
-        for (r in 0 until total) {
-            val row = runCatching { buf.getRow(r) }.getOrNull() ?: continue
-            for (c in 0 until row.columns) {
-                val cell = row.getCell(c)
-                if (cell.wideCont) continue
-                if (cell.fgAttr != curFg || cell.bgAttr != curBg) {
-                    sb.append(sgrFor(cell.fgAttr, cell.bgAttr))
-                    curFg = cell.fgAttr
-                    curBg = cell.bgAttr
-                }
-                sb.append(cell.char)
-            }
-            sb.append(ESC).append("[0m").append(ESC).append("[K")
-            curFg = SgrAttribute.DEFAULT
-            curBg = SgrAttribute.DEFAULT
-            if (r < total - 1) sb.append("\r\n")
-        }
-        // カーソルは最後に置く (途中で動かすと組み立て中の位置が残る)。最後の画面ぶんの行が見えているので、画面の中の位置で指せる
-        sb.append(ESC).append("[")
-            .append(term.emulator.cursorRow + 1).append(";")
-            .append(term.emulator.cursorCol + 1).append("H")
-        sb.toString().toByteArray(Charsets.UTF_8)
-    }
-
-    /**
-     * 属性 2 つぶんの SGR。⚠ **必ず `0` (全部戻す) から組む** — 差分だけ出すと、
-     * 消し忘れた装飾が以降の行へ延々と尾を引く。
-     */
-    private fun sgrFor(fg: Int, bg: Int): String {
-        val p = ArrayList<String>(8)
-        p.add("0")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_BOLD)) p.add("1")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_ITALIC)) p.add("3")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_UNDERLINE)) p.add("4")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_BLINK)) p.add("5")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_INVERSE)) p.add("7")
-        if (SgrAttribute.hasFlag(fg, SgrAttribute.FLAG_STRIKE)) p.add("9")
-        when {
-            SgrAttribute.isIndexed(fg) -> {
-                val i = SgrAttribute.getIndex(fg)
-                when {
-                    i < 8 -> p.add("${30 + i}")
-                    i < 16 -> p.add("${90 + i - 8}")
-                    else -> { p.add("38"); p.add("5"); p.add("$i") }
-                }
-            }
-            SgrAttribute.isRgb(fg) -> {
-                p.add("38"); p.add("2")
-                p.add("${SgrAttribute.getR(fg)}")
-                p.add("${SgrAttribute.getG(fg)}")
-                p.add("${SgrAttribute.getB(fg)}")
-            }
-        }
-        when {
-            SgrAttribute.isIndexed(bg) -> {
-                val i = SgrAttribute.getIndex(bg)
-                when {
-                    i < 8 -> p.add("${40 + i}")
-                    i < 16 -> p.add("${100 + i - 8}")
-                    else -> { p.add("48"); p.add("5"); p.add("$i") }
-                }
-            }
-            SgrAttribute.isRgb(bg) -> {
-                p.add("48"); p.add("2")
-                p.add("${SgrAttribute.getR(bg)}")
-                p.add("${SgrAttribute.getG(bg)}")
-                p.add("${SgrAttribute.getB(bg)}")
-            }
-        }
-        return ESC + "[" + p.joinToString(";") + "m"
+        ScreenAnsi.withScrollback(term.emulator).toByteArray(Charsets.UTF_8)
     }
 
     // --- フレームの読み書き --------------------------------------------------

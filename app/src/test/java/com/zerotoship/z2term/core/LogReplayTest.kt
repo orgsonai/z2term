@@ -1,5 +1,6 @@
 package com.zerotoship.z2term.core
 
+import com.zerotoship.z2term.emulator.ScreenAnsi
 import com.zerotoship.z2term.emulator.TerminalEmulator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -85,6 +86,57 @@ class LogReplayTest {
         assertEquals(log.toString(), dry.text)
         assertTrue(dry.text, "line 01 of the listing" in dry.text && "続き 2" in dry.text)
         assertEquals(4, dry.outputs)
+    }
+
+    /**
+     * 記録の最初に置く今の画面 (1.2.85)。全画面のソフトの最中でも、別の画面に流すと同じ画面・カーソル・
+     * スクロールの範囲になり、続きの差分が同じ所に描かれ、ソフトを抜けると同じ通常の画面へ戻る。
+     */
+    @Test fun startStateRebuildsTheScreen() {
+        val a = TerminalEmulator(output = {}, initialRows = 6, initialColumns = 20)
+        a.processBytes("one\r\n\u001b[31mtwo\u001b[0m\r\nthree 「全角」".toByteArray())
+        a.processBytes("\u001b[?1049h\u001b[2;4Hfull\u001b[2;5r\u001b[4;7H\u001b[?25l".toByteArray())
+        val b = TerminalEmulator(output = {}, initialRows = 6, initialColumns = 20)
+        b.processBytes(ScreenAnsi.startState(a).toByteArray())
+        fun same() {
+            assertEquals(a.buffer.getAllText(includeScrollback = false), b.buffer.getAllText(includeScrollback = false))
+            assertEquals(a.cursorRow to a.cursorCol, b.cursorRow to b.cursorCol)
+        }
+        same()
+        assertEquals(false, b.cursorVisible)
+        assertEquals(a.scrollRegionTop to a.scrollRegionBottom, b.scrollRegionTop to b.scrollRegionBottom)
+        val more = "\u001b[5;1H\nnext".toByteArray()          // 範囲の下端で改行 = 範囲の中だけ送られる
+        a.processBytes(more); b.processBytes(more)
+        same()
+        val leave = "\u001b[?1049l".toByteArray()
+        a.processBytes(leave); b.processBytes(leave)
+        same()
+        assertTrue(b.buffer.getAllText(includeScrollback = false), "three 「全角」" in b.buffer.getAllText(includeScrollback = false))
+        assertEquals(a.buffer.getScreenRow(1).getCell(0).fgAttr, b.buffer.getScreenRow(1).getCell(0).fgAttr)
+    }
+
+    /** 印 ([Cast.START_MARK]) より前は記録の前からあった画面。タブで途中から記録したときと同じ行になる (1.2.85)。 */
+    @Test fun dryRunSkipsTheScreenBeforeTheStartMark() {
+        val before = "old 1\r\nold 2\r\n$ "
+        val after = "ls\r\nnew line\r\n$ "
+        val emu = TerminalEmulator(output = {}, initialRows = 6, initialColumns = 20)
+        emu.processBytes(before.toByteArray())
+        val start = ScreenAnsi.startState(emu)
+        // タブ: ここで記録を始める (カーソルより上の行は記録の前の分なので飛ばす)
+        val live = ScreenLineRecorder(emu.cursorRow, keepAlternate = false, clock = { 0L })
+        synchronized(emu.buffer) { emu.buffer.lineListener = live }
+        emu.processBytes(after.toByteArray())
+        val log = StringBuilder()
+        synchronized(emu.buffer) { live.observe(emu.buffer); live.drain() }?.let { log.append(it) }
+        log.append(synchronized(emu.buffer) { emu.buffer.lineListener = null; live.finish(emu.buffer) })
+        val events = listOf(
+            Cast.Event(0.0, "o", start),
+            Cast.Event(0.0, "m", Cast.START_MARK),
+            Cast.Event(1.0, "o", after),
+        )
+        val dry = LogDryRun.run(Cast.Recording(20, 6, events), keepAlternate = false)
+        assertEquals(log.toString(), dry.text)
+        assertTrue(dry.text, "new line" in dry.text && "old 1" !in dry.text)
     }
 
     /** 大きさの変化を記録どおりに当てる (当てないと、広い画面で出した行が折り返す)。 */
