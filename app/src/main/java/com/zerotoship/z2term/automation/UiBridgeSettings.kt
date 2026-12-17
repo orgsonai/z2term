@@ -56,6 +56,19 @@ internal class UiBridgeSettings(context: Context) {
         set(value) { prefs.edit().putBoolean(KEY_SHOW_BAR, value).apply() }
 
     /**
+     * AI の帯を畳んでいるか (1.2.71・利用者の要望)。帯の文字の部分を押して切り替え、次の作業でも覚えておく。
+     * 畳んだ帯は 1.2.69 までと同じ大きさ (名前とアプリ名、‖ と ■)。
+     */
+    var barFolded: Boolean
+        get() = prefs.getBoolean(KEY_BAR_FOLDED, false)
+        set(value) { prefs.edit().putBoolean(KEY_BAR_FOLDED, value).apply() }
+
+    /** 帯を畳んでいる間に問い・確認が来たとき (1.2.71・利用者の要望で選べるように)。既定はそのときだけ開く。 */
+    var foldedQuestion: FoldedQuestion
+        get() = FoldedQuestion.parse(prefs.getString(KEY_FOLDED_QUESTION, null))
+        set(value) { prefs.edit().putString(KEY_FOLDED_QUESTION, value.key).apply() }
+
+    /**
      * 取り消せないかもしれない操作 (送信・投稿・購入・削除など、[UiBridgePolicy.irreversible]) は、許可が「確認なし」でも
      * まとめて許可の間でも、毎回通知で人に聞く (1.2.67・利用者の要望)。既定 ON。
      */
@@ -111,6 +124,8 @@ internal class UiBridgeSettings(context: Context) {
         private const val KEY_STRICT_SETTLE = "strict_settle"
         private const val KEY_SHOW_TRAIL = "show_trail"
         private const val KEY_SHOW_BAR = "show_bar"
+        private const val KEY_BAR_FOLDED = "bar_folded"
+        private const val KEY_FOLDED_QUESTION = "folded_question"
         private const val KEY_CONFIRM_IRREVERSIBLE = "confirm_irreversible"
         private const val KEY_MACRO_UNVERIFIABLE = "macro_unverifiable"
         private const val KEY_MCP_LAST_CONNECT = "mcp_last_connect"
@@ -130,6 +145,20 @@ internal enum class MacroUnverifiable(val key: String) {
 
     companion object {
         fun parse(key: String?): MacroUnverifiable = entries.firstOrNull { it.key == key } ?: ASK
+    }
+}
+
+/** 帯を畳んでいる間に AI の問い (`z2-ui ask`) や確認が来たとき (1.2.71)。 */
+internal enum class FoldedQuestion(val key: String) {
+    /** 答えるまでの間だけ開いて選択肢を出し、答えたら畳み直す (既定)。 */
+    OPEN("open"),
+    /** 畳んだまま、名前の前に「?」の印だけ出す。開けば選択肢が見える。 */
+    MARK("mark"),
+    /** 畳んだまま何も出さない。確認は通知で答える。 */
+    HIDE("hide");
+
+    companion object {
+        fun parse(key: String?): FoldedQuestion = entries.firstOrNull { it.key == key } ?: OPEN
     }
 }
 

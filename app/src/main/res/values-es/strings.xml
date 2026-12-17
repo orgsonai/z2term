@@ -1491,6 +1491,11 @@ Fuentes: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Preguntar siempre</string>
     <string name="ui_bridge_macro_unverifiable_run">Ejecutar sin preguntar</string>
     <string name="ui_bridge_macro_unverifiable_refuse">No ejecutar</string>
+    <string name="ui_bridge_folded_question_title">Cuando la barra está plegada</string>
+    <string name="ui_bridge_folded_question_desc">Toca el texto de la barra para plegarla y vuelve a tocarlo para abrirla. Plegada solo muestra Control de la IA y el nombre de la app, y sigue plegada en la siguiente tarea. Elige qué pasa cuando la IA hace una pregunta o llega una confirmación (enviar, borrar…) mientras está plegada.</string>
+    <string name="ui_bridge_folded_question_open">Abrirla en ese momento</string>
+    <string name="ui_bridge_folded_question_mark">Seguir plegada, mostrar una marca</string>
+    <string name="ui_bridge_folded_question_hide">Seguir plegada, no mostrar nada (confirmar en la notificación)</string>
     <string name="ui_bridge_end">Terminar la tarea de la IA</string>
     <string name="ui_bridge_done">La IA terminó de usar las apps</string>
     <string name="settings_ime_next_word">Texto predictivo</string>

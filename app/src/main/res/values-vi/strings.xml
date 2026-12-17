@@ -1467,6 +1467,11 @@ Phông chữ: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Luôn hỏi</string>
     <string name="ui_bridge_macro_unverifiable_run">Chạy không cần hỏi</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Không chạy</string>
+    <string name="ui_bridge_folded_question_title">Khi thanh được thu gọn</string>
+    <string name="ui_bridge_folded_question_desc">Chạm vào chữ trên thanh để thu gọn, chạm lần nữa để mở. Thanh thu gọn chỉ hiện Thao tác AI và tên ứng dụng, và vẫn thu gọn ở tác vụ tiếp theo. Chọn điều xảy ra khi AI đặt câu hỏi hoặc có xác nhận (gửi, xóa…) trong lúc thanh thu gọn.</string>
+    <string name="ui_bridge_folded_question_open">Mở ra lúc đó</string>
+    <string name="ui_bridge_folded_question_mark">Giữ thu gọn, hiện dấu</string>
+    <string name="ui_bridge_folded_question_hide">Giữ thu gọn, không hiện gì (xác nhận trong thông báo)</string>
     <string name="ui_bridge_end">Kết thúc tác vụ của AI</string>
     <string name="ui_bridge_done">AI đã thao tác xong các ứng dụng</string>
     <string name="settings_ime_next_word">Nhập dự đoán</string>

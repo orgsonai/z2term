@@ -1562,6 +1562,11 @@ SSH 接続先 %3$d 件
     <string name="ui_bridge_macro_unverifiable_ask">毎回確認</string>
     <string name="ui_bridge_macro_unverifiable_run">確認せずに動かす</string>
     <string name="ui_bridge_macro_unverifiable_refuse">動かさない</string>
+    <string name="ui_bridge_folded_question_title">帯を畳んでいる間</string>
+    <string name="ui_bridge_folded_question_desc">帯の文字の部分を押すと畳み、もう一度押すと開きます。畳んだ帯は「AI の操作」とアプリ名だけになり、次の作業でも畳んだままです。畳んでいる間に AI の問いや、送信・削除などの確認が来たときの出し方を選びます。</string>
+    <string name="ui_bridge_folded_question_open">そのときだけ開く</string>
+    <string name="ui_bridge_folded_question_mark">畳んだまま印だけ出す</string>
+    <string name="ui_bridge_folded_question_hide">畳んだまま何も出さない（確認は通知で）</string>
     <string name="ui_bridge_end">AI の作業を終える</string>
     <string name="ui_bridge_done">AI のアプリ操作が終わりました</string>
     <string name="settings_ime_next_word">予測変換</string>

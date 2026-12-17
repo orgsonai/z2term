@@ -1477,6 +1477,11 @@ Yazı tipleri: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Her seferinde sor</string>
     <string name="ui_bridge_macro_unverifiable_run">Sormadan çalıştır</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Çalıştırma</string>
+    <string name="ui_bridge_folded_question_title">Şerit katlıyken</string>
+    <string name="ui_bridge_folded_question_desc">Katlamak için şeritteki yazıya dokunun, açmak için yeniden dokunun. Katlı şerit yalnızca YZ işlemi ve uygulama adını gösterir ve sonraki görevde de katlı kalır. Katlıyken YZ bir soru sorduğunda veya bir onay (gönderme, silme…) geldiğinde ne olacağını seçin.</string>
+    <string name="ui_bridge_folded_question_open">O an için aç</string>
+    <string name="ui_bridge_folded_question_mark">Katlı kalsın, işaret göster</string>
+    <string name="ui_bridge_folded_question_hide">Katlı kalsın, hiçbir şey gösterme (onay bildirimde)</string>
     <string name="ui_bridge_end">YZ’nin görevini bitir</string>
     <string name="ui_bridge_done">YZ uygulamaları kullanmayı bitirdi</string>
     <string name="settings_ime_next_word">Tahminli giriş</string>

@@ -1488,6 +1488,11 @@ Font: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Chiedi ogni volta</string>
     <string name="ui_bridge_macro_unverifiable_run">Avvia senza chiedere</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Non avviare</string>
+    <string name="ui_bridge_folded_question_title">Quando la barra è chiusa</string>
+    <string name="ui_bridge_folded_question_desc">Tocca il testo della barra per chiuderla e toccalo di nuovo per aprirla. Chiusa mostra solo Controllo dell’IA e il nome dell\'app, e resta chiusa anche per l\'attività successiva. Scegli cosa succede quando l\'IA fa una domanda o arriva una conferma (invio, eliminazione…) mentre è chiusa.</string>
+    <string name="ui_bridge_folded_question_open">Aprirla in quel momento</string>
+    <string name="ui_bridge_folded_question_mark">Restare chiusa, mostrare un segno</string>
+    <string name="ui_bridge_folded_question_hide">Restare chiusa, non mostrare nulla (conferma nella notifica)</string>
     <string name="ui_bridge_end">Termina il compito dell’IA</string>
     <string name="ui_bridge_done">L’IA ha finito di usare le app</string>
     <string name="settings_ime_next_word">Testo predittivo</string>

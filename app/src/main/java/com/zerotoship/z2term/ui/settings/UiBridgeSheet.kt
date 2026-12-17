@@ -40,6 +40,7 @@ import com.zerotoship.z2term.R
 import com.zerotoship.z2term.automation.UiBridge
 import com.zerotoship.z2term.automation.UiBridgePolicy
 import com.zerotoship.z2term.automation.UiBridgePolicy.Level
+import com.zerotoship.z2term.automation.FoldedQuestion
 import com.zerotoship.z2term.automation.MacroUnverifiable
 import com.zerotoship.z2term.automation.SerialAccess
 import com.zerotoship.z2term.automation.UiBridgeSettings
@@ -89,6 +90,7 @@ fun UiBridgeBody() {
     val showBar = remember(tick) { settings.showBar }
     var confirmIrreversible by remember(tick) { mutableStateOf(settings.confirmIrreversible) }
     var macroUnverifiable by remember(tick) { mutableStateOf(settings.macroUnverifiable) }
+    var foldedQuestion by remember(tick) { mutableStateOf(settings.foldedQuestion) }
     val lastConnect = remember(tick) { settings.mcpLastConnect }
     val serialAccess = remember(tick) { settings.serialAccess }
     var editingGrant by remember { mutableStateOf(false) }
@@ -215,6 +217,23 @@ fun UiBridgeBody() {
         checked = showBar,
         onChange = { settings.showBar = it; UiBridge.barChanged(context) }
     )
+
+    // 帯を畳んでいる間に問い・確認が来たとき (1.2.71・利用者の要望)。帯を出すときだけ意味がある。
+    if (showBar) {
+        Text(stringResource(R.string.ui_bridge_folded_question_title), color = ZtsTextPrimary, fontSize = 13.sp,
+            fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.ui_bridge_folded_question_desc), color = ZtsTextSecondary, fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace)
+        Choice(
+            options = listOf(
+                FoldedQuestion.OPEN to stringResource(R.string.ui_bridge_folded_question_open),
+                FoldedQuestion.MARK to stringResource(R.string.ui_bridge_folded_question_mark),
+                FoldedQuestion.HIDE to stringResource(R.string.ui_bridge_folded_question_hide),
+            ),
+            selected = foldedQuestion,
+            onSelect = { settings.foldedQuestion = it; foldedQuestion = it; UiBridge.barChanged(context) },
+        )
+    }
 
     // AI の指の軌跡を画面に描く (1.0.46)。AI が撮る画像には写さない。
     ToggleRow(

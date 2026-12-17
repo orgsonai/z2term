@@ -98,6 +98,10 @@ internal object ActionRunOverlay {
     /** いま出している問いの印。同じ問いを出し直さない (選びかけの指を消さないため)。 */
     private var questionKey: Any? = null
     private var runName = ""
+    /** 名前の前に「?」を出すか (1.2.71、畳んだ AI の帯に問いが来ている印)。 */
+    private var nameMark = false
+    private var pausedNow = false
+    private var resumingNow = false
     private var hidden = false
     /** z2-ui の指が帯の下を通っている数。0 になるまで戻さない。 */
     private var held = 0
@@ -120,7 +124,8 @@ internal object ActionRunOverlay {
     fun show(host: AccessibilityService?, name: String, stop: () -> Unit, toggle: () -> Unit,
         force: Boolean = false, owner: Owner = Owner.MACRO, stopLabel: String? = null,
         human: (() -> Boolean)? = null, humanOn: Boolean = false,
-        level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null, openList: (() -> Unit)? = null): Boolean {
+        level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null, openList: (() -> Unit)? = null,
+        tapText: (() -> Unit)? = null): Boolean {
         dismiss()
         if (host == null || !(force || enabled(host))) return false
         fun dp(value: Int) = ActionUi.dp(host, value)
@@ -188,6 +193,8 @@ internal object ActionRunOverlay {
             if (x >= stopText.left) stopText.performClick()
             else if (x >= toggleText.left - (if (humanView == null) dp(4) else 0)) toggleText.performClick()
             else if (humanView != null && x >= humanView.left - dp(4)) humanView.performClick()
+            // 文字の部分を押したとき (1.2.71、AI の帯を畳む・開く)。
+            else tapText?.invoke()
         }
         if (!shown) return false
         progress = progressView; this.nameView = nameView; toggleView = toggleText; runName = name
@@ -555,11 +562,27 @@ internal object ActionRunOverlay {
         toggle.contentDescription = context.getString(if (paused) R.string.action_macro_resume else R.string.action_macro_pause)
         toggle.isEnabled = !resuming
         toggle.alpha = if (resuming) 0.4f else 1f
-        nameView?.text = when {
-            resuming -> context.getString(R.string.action_macro_resuming, runName)
-            paused -> context.getString(R.string.action_macro_paused, runName)
+        pausedNow = paused; resumingNow = resuming
+        renderName()
+    }
+
+    /** 名前の前に「?」の印を出す・消す (1.2.71)。 */
+    fun setMark(on: Boolean) {
+        if (nameMark == on) return
+        nameMark = on
+        renderName()
+    }
+
+    private fun renderName() {
+        val view = nameView ?: return
+        val context = view.context
+        val base = when {
+            resumingNow -> context.getString(R.string.action_macro_resuming, runName)
+            pausedNow -> context.getString(R.string.action_macro_paused, runName)
             else -> runName
         }
+        val text = if (nameMark) "? $base" else base
+        if (view.text.toString() != text) view.text = text
     }
 
     /** 帯を閉じる (実行が終わったとき・AI の通知を消したとき・選ぶ帯の ×)。 */
@@ -569,6 +592,7 @@ internal object ActionRunOverlay {
         if (view != null) runCatching { service?.getSystemService(WindowManager::class.java)?.removeViewImmediate(view) }
         service = null; root = null; params = null; progress = null; nameView = null; toggleView = null
         questionBox = null; questionKey = null
+        nameMark = false; pausedNow = false; resumingNow = false
         hidden = false; held = 0; owner = null
     }
 

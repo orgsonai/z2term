@@ -1488,6 +1488,11 @@ Polices : %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Toujours demander</string>
     <string name="ui_bridge_macro_unverifiable_run">Lancer sans demander</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Ne pas lancer</string>
+    <string name="ui_bridge_folded_question_title">Quand la barre est repliée</string>
+    <string name="ui_bridge_folded_question_desc">Touchez le texte de la barre pour la replier, et touchez-le à nouveau pour l\'ouvrir. Repliée, elle n\'affiche que Commande par l’IA et le nom de l\'app, et reste repliée pour la tâche suivante. Choisissez ce qui se passe quand l\'IA pose une question ou qu\'une confirmation (envoyer, supprimer…) arrive pendant qu\'elle est repliée.</string>
+    <string name="ui_bridge_folded_question_open">L\'ouvrir à ce moment-là</string>
+    <string name="ui_bridge_folded_question_mark">Rester repliée, afficher une marque</string>
+    <string name="ui_bridge_folded_question_hide">Rester repliée, ne rien afficher (confirmer dans la notification)</string>
     <string name="ui_bridge_end">Terminer la tâche de l’IA</string>
     <string name="ui_bridge_done">L’IA a fini d’utiliser les applis</string>
     <string name="settings_ime_next_word">Saisie prédictive</string>

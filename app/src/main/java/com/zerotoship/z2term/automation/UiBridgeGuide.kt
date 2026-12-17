@@ -356,6 +356,8 @@ until you finish. Use the stop bar instead (the small bar over the app with ‖ 
   Run it with a long command timeout (for example 10 minutes): if your call is cut off, the question stays on the bar
   and your next z2-ui calls wait behind it until the user answers or presses ■.
   Example: `z2-ui ask 'Which tab should I close?' 'Example Domain' 'Search results' 'None'`.
+- The user may fold the bar. A folded bar shows neither your tell line nor the operation; depending on the user's
+  setting, a question opens it, shows only a mark, or stays hidden until they open it. So an ask may take longer.
 - Ask when you need the user's decision to continue (which item, whether to go on after something unexpected), instead
   of guessing or stopping without a word. Do not use ask to get approval for irreversible buttons: z2-ui already asks
   the user for those, on the bar and in a notification (section 3).

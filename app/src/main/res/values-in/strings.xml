@@ -1468,6 +1468,11 @@ Font: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Selalu tanya</string>
     <string name="ui_bridge_macro_unverifiable_run">Jalankan tanpa bertanya</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Jangan jalankan</string>
+    <string name="ui_bridge_folded_question_title">Saat bilah dilipat</string>
+    <string name="ui_bridge_folded_question_desc">Ketuk teks pada bilah untuk melipatnya, lalu ketuk lagi untuk membukanya. Bilah yang dilipat hanya menampilkan Operasi AI dan nama aplikasi, dan tetap dilipat untuk tugas berikutnya. Pilih apa yang terjadi saat AI bertanya atau konfirmasi (kirim, hapus…) datang ketika bilah dilipat.</string>
+    <string name="ui_bridge_folded_question_open">Buka saat itu saja</string>
+    <string name="ui_bridge_folded_question_mark">Tetap dilipat, tampilkan tanda</string>
+    <string name="ui_bridge_folded_question_hide">Tetap dilipat, jangan tampilkan apa pun (konfirmasi di notifikasi)</string>
     <string name="ui_bridge_end">Akhiri tugas AI</string>
     <string name="ui_bridge_done">AI selesai mengoperasikan aplikasi</string>
     <string name="settings_ime_next_word">Teks prediktif</string>

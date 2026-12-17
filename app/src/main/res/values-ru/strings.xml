@@ -1497,6 +1497,11 @@
     <string name="ui_bridge_macro_unverifiable_ask">Спрашивать каждый раз</string>
     <string name="ui_bridge_macro_unverifiable_run">Запускать без вопроса</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Не запускать</string>
+    <string name="ui_bridge_folded_question_title">Когда полоса свёрнута</string>
+    <string name="ui_bridge_folded_question_desc">Нажмите на текст полосы, чтобы свернуть её, и ещё раз, чтобы развернуть. Свёрнутая полоса показывает только «Управление ИИ» и имя приложения и остаётся свёрнутой в следующей задаче. Выберите, что делать, если ИИ задаёт вопрос или приходит подтверждение (отправка, удаление…), пока она свёрнута.</string>
+    <string name="ui_bridge_folded_question_open">Развернуть на это время</string>
+    <string name="ui_bridge_folded_question_mark">Оставить свёрнутой, показать знак</string>
+    <string name="ui_bridge_folded_question_hide">Оставить свёрнутой, ничего не показывать (подтверждать в уведомлении)</string>
     <string name="ui_bridge_end">Завершить задачу ИИ</string>
     <string name="ui_bridge_done">ИИ закончил работу с приложениями</string>
     <string name="settings_ime_next_word">Предиктивный ввод</string>

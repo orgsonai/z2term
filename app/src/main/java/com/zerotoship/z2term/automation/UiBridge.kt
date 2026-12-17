@@ -1372,14 +1372,41 @@ internal object UiBridge {
         if (ActionRunOverlay.owner != ActionRunOverlay.Owner.AI) {
             val shown = ActionRunOverlay.show(AndroidActions.overlayHost(), app.getString(R.string.ui_bridge_bar_name),
                 stop = { end(app) }, toggle = { if (paused) resume(app) else pause(app) },
-                force = true, owner = ActionRunOverlay.Owner.AI, stopLabel = app.getString(R.string.ui_bridge_end))
+                force = true, owner = ActionRunOverlay.Owner.AI, stopLabel = app.getString(R.string.ui_bridge_end),
+                tapText = { toggleFold(app) })
             if (!shown) return
         }
-        ActionRunOverlay.setDetail(barLine(app))
         ActionRunOverlay.setPaused(paused, false)
-        // 確認・問いは、帯を出し直したときにも出す (1.2.70)。
-        barQuestion?.let { q -> ActionRunOverlay.showQuestion(q, q.text, q.choices, q.pick) } ?: ActionRunOverlay.clearQuestion()
+        refreshBar(app)
     }
+
+    /**
+     * 帯の 2 行目と下の欄を今の状態に合わせる (メインスレッド、AI の帯が出ているとき)。
+     * 畳んでいる間 (1.2.71) は 1.2.69 までと同じ大きさ (2 行目はアプリ名だけ、欄は出さない)。問い・確認が来たら
+     * [UiBridgeSettings.foldedQuestion] に従い、そのときだけ開く・「?」の印だけ出す・何も出さない。
+     * 確認・問いは、帯を出し直したときにも出す (1.2.70)。
+     */
+    private fun refreshBar(app: Context) {
+        val settings = UiBridgeSettings(app)
+        val question = barQuestion
+        val folded = settings.barFolded
+        val mode = settings.foldedQuestion
+        val open = !folded || (question != null && mode == FoldedQuestion.OPEN)
+        ActionRunOverlay.setDetail(if (open) barLine(app) else lastPackage?.let { label(app, it) }.orEmpty())
+        ActionRunOverlay.setMark(folded && question != null && mode == FoldedQuestion.MARK)
+        if (question != null && open) ActionRunOverlay.showQuestion(question, question.text, question.choices, question.pick)
+        else ActionRunOverlay.clearQuestion()
+    }
+
+    /** 帯の文字の部分を押したとき (1.2.71)。畳む・開くを切り替え、次の作業でも覚えておく。 */
+    private fun toggleFold(app: Context) {
+        val settings = UiBridgeSettings(app)
+        settings.barFolded = !settings.barFolded
+        if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app)
+    }
+
+    /** 帯を畳んでいて、問い・確認が帯に出ないか (通知だけが頼りになる、1.2.71)。 */
+    private fun questionHidden(settings: UiBridgeSettings) = settings.barFolded && settings.foldedQuestion == FoldedQuestion.HIDE
 
     /** 常駐通知を消したとき (メインスレッド)。 */
     private fun endSession() {
@@ -1468,7 +1495,7 @@ internal object UiBridge {
             val notified = try {
                 NotificationManagerCompat.from(app).notify(NOTIFY_ASK, builder.build()); true
             } catch (e: SecurityException) { false }
-            if (!notified && !barShown()) throw Refusal("denied", "Cannot ask for approval (notifications are blocked)")
+            if (!notified && (questionHidden(UiBridgeSettings(app)) || !barShown())) throw Refusal("denied", "Cannot ask for approval (notifications are blocked)")
             val deadline = SystemClock.elapsedRealtime() + ANSWER_MS
             while (!request.latch.await(250, TimeUnit.MILLISECONDS)) {
                 alive(app, gen)
@@ -1488,7 +1515,7 @@ internal object UiBridge {
         } finally {
             pending = null
             NotificationManagerCompat.from(app).cancel(NOTIFY_ASK)
-            clearBarQuestion()
+            clearBarQuestion(app)
         }
     }
 
@@ -1511,9 +1538,9 @@ internal object UiBridge {
     /** AI の帯がいま出ているか (メインスレッドで確かめる)。 */
     private fun barShown(): Boolean = runBlocking { withContext(Dispatchers.Main) { ActionRunOverlay.owner == ActionRunOverlay.Owner.AI } }
 
-    private fun clearBarQuestion() {
+    private fun clearBarQuestion(app: Context) {
         barQuestion = null
-        main.post { if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) ActionRunOverlay.clearQuestion() }
+        main.post { if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app) }
     }
 
     /**
@@ -1548,7 +1575,7 @@ internal object UiBridge {
             return success().put("answer", choices[index]).put("index", index)
         } finally {
             asking = null
-            clearBarQuestion()
+            clearBarQuestion(app)
         }
     }
 
@@ -1556,7 +1583,7 @@ internal object UiBridge {
     private fun showActivity(app: Context, what: String) {
         activity = what
         // 操作マクロの帯 (z2-ui run の実行中) には書かない。
-        main.post { if (session && ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) ActionRunOverlay.setDetail(barLine(app)) }
+        main.post { if (session && ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) refreshBar(app) }
     }
 
     /** 帯の 2 行目。AI の言葉 › 最後の操作 (どちらも無ければアプリ名)。長ければ帯が流して見せる。 */

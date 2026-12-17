@@ -1472,6 +1472,11 @@ SSH 연결: %3$d
     <string name="ui_bridge_macro_unverifiable_ask">매번 확인</string>
     <string name="ui_bridge_macro_unverifiable_run">확인 없이 실행</string>
     <string name="ui_bridge_macro_unverifiable_refuse">실행하지 않음</string>
+    <string name="ui_bridge_folded_question_title">띠를 접어 둔 동안</string>
+    <string name="ui_bridge_folded_question_desc">띠의 글자 부분을 누르면 접히고, 다시 누르면 펼쳐집니다. 접은 띠는 AI 조작과 앱 이름만 보이며, 다음 작업에서도 접힌 채로 나옵니다. 접어 둔 동안 AI의 질문이나 보내기·삭제 같은 확인이 올 때 어떻게 할지 고릅니다.</string>
+    <string name="ui_bridge_folded_question_open">그때만 펼치기</string>
+    <string name="ui_bridge_folded_question_mark">접은 채로 표시만 하기</string>
+    <string name="ui_bridge_folded_question_hide">접은 채로 아무것도 안 보이기 (확인은 알림에서)</string>
     <string name="ui_bridge_end">AI 작업 끝내기</string>
     <string name="ui_bridge_done">AI의 앱 조작이 끝났습니다</string>
     <string name="settings_ime_next_word">예측 입력</string>

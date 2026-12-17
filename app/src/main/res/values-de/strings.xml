@@ -1478,6 +1478,11 @@ Schriften: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Jedes Mal fragen</string>
     <string name="ui_bridge_macro_unverifiable_run">Ohne Nachfrage starten</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Nicht starten</string>
+    <string name="ui_bridge_folded_question_title">Wenn die Leiste eingeklappt ist</string>
+    <string name="ui_bridge_folded_question_desc">Tippe auf den Text der Leiste, um sie einzuklappen, und erneut, um sie zu öffnen. Eingeklappt zeigt sie nur KI-Bedienung und den App-Namen und bleibt auch bei der nächsten Aufgabe eingeklappt. Wähle, was passiert, wenn die KI eine Frage stellt oder eine Bestätigung (Senden, Löschen…) kommt, während sie eingeklappt ist.</string>
+    <string name="ui_bridge_folded_question_open">In dem Moment öffnen</string>
+    <string name="ui_bridge_folded_question_mark">Eingeklappt lassen, Zeichen zeigen</string>
+    <string name="ui_bridge_folded_question_hide">Eingeklappt lassen, nichts zeigen (Bestätigung in der Benachrichtigung)</string>
     <string name="ui_bridge_end">KI-Aufgabe beenden</string>
     <string name="ui_bridge_done">Die KI hat die Bedienung der Apps beendet</string>
     <string name="settings_ime_next_word">Wortvorhersage</string>

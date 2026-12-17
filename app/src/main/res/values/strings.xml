@@ -1584,6 +1584,11 @@ Fonts: %14$d</string>
     <string name="ui_bridge_macro_unverifiable_ask">Ask every time</string>
     <string name="ui_bridge_macro_unverifiable_run">Run without asking</string>
     <string name="ui_bridge_macro_unverifiable_refuse">Do not run</string>
+    <string name="ui_bridge_folded_question_title">When the bar is folded</string>
+    <string name="ui_bridge_folded_question_desc">Tap the text on the bar to fold it, and tap again to open it. A folded bar shows only AI operation and the app name, and stays folded for the next task. Choose what happens when the AI asks a question, or a confirmation (send, delete…) arrives, while it is folded.</string>
+    <string name="ui_bridge_folded_question_open">Open it for that moment</string>
+    <string name="ui_bridge_folded_question_mark">Stay folded, show a mark</string>
+    <string name="ui_bridge_folded_question_hide">Stay folded, show nothing (confirm in the notification)</string>
     <string name="ui_bridge_end">End the AI\'s task</string>
     <string name="ui_bridge_done">The AI\'s work in other apps is done</string>
     <string name="settings_ime_next_word">Predictive input</string>

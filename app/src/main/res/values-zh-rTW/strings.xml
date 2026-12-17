@@ -1479,6 +1479,11 @@ SSH 連線目標 %3$d 個
     <string name="ui_bridge_macro_unverifiable_ask">每次都詢問</string>
     <string name="ui_bridge_macro_unverifiable_run">不詢問直接執行</string>
     <string name="ui_bridge_macro_unverifiable_refuse">不執行</string>
+    <string name="ui_bridge_folded_question_title">橫條摺疊時</string>
+    <string name="ui_bridge_folded_question_desc">點按橫條上的文字即可摺疊，再點一次展開。摺疊後只顯示「AI 操作」和應用程式名稱，下次工作也維持摺疊。選擇摺疊期間 AI 提問或出現確認（傳送、刪除等）時的處理方式。</string>
+    <string name="ui_bridge_folded_question_open">只在當時展開</string>
+    <string name="ui_bridge_folded_question_mark">維持摺疊，只顯示標記</string>
+    <string name="ui_bridge_folded_question_hide">維持摺疊，不顯示（在通知中確認）</string>
     <string name="ui_bridge_end">結束 AI 的工作</string>
     <string name="ui_bridge_done">AI 已完成應用程式操作</string>
     <string name="settings_ime_next_word">預測輸入</string>
