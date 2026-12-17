@@ -325,6 +325,12 @@ internal object UiBridgeMcp {
                 "write_notes" -> "note" to listOf(text("package"), a.optString("text"))
                 "save" -> "save" to listOf(text("name"))
                 "done" -> "done" to listOfNotNull("--stay".takeIf { a.optBoolean("stay") })
+                "tell" -> "tell" to listOf(text("text"))
+                "ask" -> "ask" to buildList {
+                    add(text("question"))
+                    val choices = a.optJSONArray("choices") ?: throw Refusal("bad_args", "ask needs choices")
+                    for (i in 0 until choices.length()) add(choices.optString(i))
+                }
                 "run" -> "run" to buildList {
                     optional("status")?.let { add("--status"); add(it); return@buildList }
                     optional("name")?.let { add(it) }
@@ -516,6 +522,15 @@ internal object UiBridgeMcp {
             tool("done", "Call when you have finished working in other apps (or stopped): removes the stop bar and the " +
                 "notification and brings z2term back to the front so the user sees you are done. Works even after ended or stopped.",
                 mapOf("stay" to prop("boolean", "Leave the current app in front (when the user wants to look at the result there)"))),
+            tool("tell", "Show one short line from you on the stop bar over the app (the user is watching the phone, not your chat). " +
+                "Stays until your next tell or done. Use it when you start a new part of the task.",
+                mapOf("text" to prop("string", "1..200 characters")), listOf("text")),
+            tool("ask", "Ask the user on the stop bar and wait until they pick a choice (no time limit). Returns answer and index, " +
+                "or said when the user wrote an answer instead. Use it when you need the user's decision to continue; " +
+                "irreversible buttons are already confirmed by z2-ui itself.",
+                mapOf("question" to prop("string", "1..300 characters"),
+                    "choices" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))
+                        .put("description", "1..6 choices, each 1..40 characters, all different")), listOf("question", "choices")),
             tool("press_notification", "Press a notification button, with reply text if the button has a reply field.",
                 mapOf("key" to prop("string", "Notification key from notifications"), "label" to prop("string", "Button label"),
                     "reply" to prop("string", "Reply text")), listOf("key", "label")),

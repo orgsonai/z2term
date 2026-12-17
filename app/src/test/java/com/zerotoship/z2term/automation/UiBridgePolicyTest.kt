@@ -260,4 +260,15 @@ class UiBridgePolicyTest {
         assertEquals("a b", UiBridgePolicy.clean("a\nb"))
         assertEquals("abc…", UiBridgePolicy.clean("abcdef", limit = 3))
     }
+
+    /** `z2-ui ask` (1.2.70): 問い 1 つと選択肢 1〜6 個。空・長すぎ・同じ選択肢は断る。 */
+    @Test fun askTakesAQuestionAndUpToSixDistinctChoices() {
+        assertEquals("どれを閉じますか" to listOf("Example Domain", "検索結果"),
+            UiBridgePolicy.askArgs(listOf(" どれを閉じますか ", "Example  Domain", "検索結果 ")))
+        assertEquals(6, UiBridgePolicy.askArgs(listOf("q") + (1..6).map { "c$it" }).second.size)
+        for (bad in listOf(listOf("q"), listOf("q") + (1..7).map { "c$it" }, listOf(" ", "a"), listOf("q", " "),
+            listOf("q", "a", "a"), listOf("x".repeat(UiBridgePolicy.ASK_TEXT_MAX + 1), "a"),
+            listOf("q", "x".repeat(UiBridgePolicy.ASK_CHOICE_MAX + 1))))
+            assertEquals(bad.toString(), "bad_args", refusal { UiBridgePolicy.askArgs(bad) })
+    }
 }

@@ -99,6 +99,16 @@ internal object UiBridge {
     @Volatile private var ended = false
     @Volatile private var lastPackage: String? = null
     @Volatile private var pending: Pending? = null
+    /** `z2-ui ask` で答えを待っている問い (1.2.70)。 */
+    @Volatile private var asking: Pending? = null
+    /**
+     * 帯に出している問い (1.2.70)。確認 (許可／拒否) と `z2-ui ask`。帯を出し直したときにも出す ([syncBar])。
+     */
+    private class BarQuestion(val text: String, val choices: List<String>, val pick: (Int) -> Unit)
+    @Volatile private var barQuestion: BarQuestion? = null
+    /** 帯の 2 行目に流す AI の言葉 (`z2-ui tell`) と、最後に始めた操作 (1.2.70)。 */
+    @Volatile private var aiNote: String? = null
+    @Volatile private var activity: String? = null
     private var protectedCache: Set<String>? = null
 
     /** 操作を送っている最中。z2-action はこの間始めない。 */
@@ -301,6 +311,17 @@ internal object UiBridge {
                 say(app, text); success()
             }
             "stop" -> { count(args, 0); stop(app); success() }
+            "tell" -> {
+                count(args, 1)
+                val text = args[0].trim().replace(Regex("\\s+"), " ").takeIf { it.isNotEmpty() && it.length <= UiBridgePolicy.TELL_MAX }
+                    ?: throw Refusal("bad_args", "z2-ui tell TEXT (1..${UiBridgePolicy.TELL_MAX} characters)")
+                enter(settings, false)
+                aiNote = text
+                activity = null
+                showRunning(app)
+                success()
+            }
+            "ask" -> ask(app, settings, args)
             "run" -> runMacro(app, settings, args)
             "done" -> {
                 val stay = when (args) {
@@ -1051,6 +1072,7 @@ internal object UiBridge {
     private fun gateOperate(app: Context, settings: UiBridgeSettings, pkg: String, what: String, gen: Int,
         irreversible: () -> Boolean = { false }) {
         val level = level(app, settings, pkg)
+        if (level.rank >= Level.ASK.rank) showActivity(app, what)
         when (level) {
             Level.OFF -> refuseOff(app, pkg)
             Level.LOOK -> throw Refusal("read_only", "$pkg is read-only for AI operation")
@@ -1296,7 +1318,9 @@ internal object UiBridge {
 
     @Volatile private var appContext: Context? = null
     // 一時停止中は通知を消さない (再開のボタンがここにしか無い)。撮った画面は一時停止中でも消す。
-    private val idle = Runnable {
+    private val idle: Runnable = Runnable {
+        // 問いの答えを待っている間は帯を閉じない (時間切れの無い問い、1.2.70)。
+        if (asking != null) { main.postDelayed(idleAgain, IDLE_MS); return@Runnable }
         appContext?.let { app ->
             worker.execute { deleteShots(app) }
             // ■ の印は今の作業にだけ効かせる。呼ばれないまま作業の区切り (120 秒) が来たら捨て、
@@ -1306,9 +1330,13 @@ internal object UiBridge {
         }
     }
 
+    private val idleAgain = Runnable { idle.run() }
+
     // --- 停止の帯と通知欄 (1.0.102、issue #2) ---
 
     private const val SHADE_POLL_MS = 150L
+    /** 通知欄から許可したあと、通知欄が閉じて元の窓が戻るのを待つ長さ (1.2.70)。 */
+    private const val SHADE_SETTLE_MS = 3000L
     /** 常駐通知を出している間 (= AI の操作が続いている間)。メインスレッドだけで触る。 */
     private var session = false
     /** 前回見たときに通知欄が開いていたか。開いた瞬間だけ一時停止する。 */
@@ -1325,7 +1353,7 @@ internal object UiBridge {
         override fun run() {
             if (!session) return
             val open = AndroidActions.systemUiFocused()
-            if (open && !shadeOpen && !paused && pending == null && SystemClock.uptimeMillis() >= shadeQuietUntil)
+            if (open && !shadeOpen && !paused && pending == null && asking == null && SystemClock.uptimeMillis() >= shadeQuietUntil)
                 appContext?.let { pause(it) }
             shadeOpen = open
             main.postDelayed(this, SHADE_POLL_MS)
@@ -1347,13 +1375,17 @@ internal object UiBridge {
                 force = true, owner = ActionRunOverlay.Owner.AI, stopLabel = app.getString(R.string.ui_bridge_end))
             if (!shown) return
         }
-        ActionRunOverlay.setDetail(lastPackage?.let { label(app, it) }.orEmpty())
+        ActionRunOverlay.setDetail(barLine(app))
         ActionRunOverlay.setPaused(paused, false)
+        // 確認・問いは、帯を出し直したときにも出す (1.2.70)。
+        barQuestion?.let { q -> ActionRunOverlay.showQuestion(q, q.text, q.choices, q.pick) } ?: ActionRunOverlay.clearQuestion()
     }
 
     /** 常駐通知を消したとき (メインスレッド)。 */
     private fun endSession() {
         session = false
+        aiNote = null
+        activity = null
         main.removeCallbacks(shadeWatch)
         ActionRunOverlay.dismiss(ActionRunOverlay.Owner.AI)
     }
@@ -1421,17 +1453,29 @@ internal object UiBridge {
                 .addAction(0, app.getString(R.string.ui_bridge_allow), answer("allow", 7826))
                 .addAction(0, app.getString(R.string.ui_bridge_deny), answer("deny", 7827))
             if (pkg != null) builder.addAction(0, app.getString(R.string.ui_bridge_allow_for, minutes), answer("grant", 7828))
-            try {
-                NotificationManagerCompat.from(app).notify(NOTIFY_ASK, builder.build())
-            } catch (e: SecurityException) {
-                throw Refusal("denied", "Cannot ask for approval (notifications are blocked)")
+            // 帯にも同じ選択肢を出す (1.2.70)。どちらで答えてもよい。通知が出せなくても帯があれば聞ける。
+            val answers = listOfNotNull("allow", "deny", "grant".takeIf { pkg != null })
+            barQuestion = BarQuestion("$title\n$text", answers.map {
+                when (it) {
+                    "allow" -> app.getString(R.string.ui_bridge_allow)
+                    "deny" -> app.getString(R.string.ui_bridge_deny)
+                    else -> app.getString(R.string.ui_bridge_allow_for, minutes)
+                }
+            }) { index ->
+                if (pending === request && request.answer == null) { request.answer = answers[index]; request.latch.countDown() }
             }
+            showRunning(app)
+            val notified = try {
+                NotificationManagerCompat.from(app).notify(NOTIFY_ASK, builder.build()); true
+            } catch (e: SecurityException) { false }
+            if (!notified && !barShown()) throw Refusal("denied", "Cannot ask for approval (notifications are blocked)")
             val deadline = SystemClock.elapsedRealtime() + ANSWER_MS
             while (!request.latch.await(250, TimeUnit.MILLISECONDS)) {
                 alive(app, gen)
                 if (SystemClock.elapsedRealtime() > deadline) throw Refusal("denied", "No answer within 60 seconds")
             }
             alive(app, gen)
+            if (request.answer == "allow" || request.answer == "grant") settleShade()
             when (request.answer) {
                 "allow" -> Unit
                 "grant" -> if (pkg != null) {
@@ -1444,8 +1488,80 @@ internal object UiBridge {
         } finally {
             pending = null
             NotificationManagerCompat.from(app).cancel(NOTIFY_ASK)
+            clearBarQuestion()
         }
     }
+
+    /**
+     * 通知欄から答えたあと (1.2.70)。通知のボタンは通知欄を閉じないので、開いたまま操作に進むと前面の窓が
+     * 見つからず `no_window` になっていた (許可したのに押されない)。通知欄を閉じ、元のアプリの窓が戻るのを
+     * [SHADE_SETTLE_MS] まで待つ。閉じられない古い Android では、人が閉じるのをその間だけ待つ。
+     */
+    private fun settleShade() {
+        fun shadeUp() = runBlocking { withContext(Dispatchers.Main) { AndroidActions.systemUiFocused() } }
+        if (!shadeUp()) return
+        runBlocking { withContext(Dispatchers.Main) { AndroidActions.dismissShade() } }
+        val deadline = SystemClock.elapsedRealtime() + SHADE_SETTLE_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(100)
+            if (!shadeUp() && runBlocking { AndroidUiLook.window() } != null) return
+        }
+    }
+
+    /** AI の帯がいま出ているか (メインスレッドで確かめる)。 */
+    private fun barShown(): Boolean = runBlocking { withContext(Dispatchers.Main) { ActionRunOverlay.owner == ActionRunOverlay.Owner.AI } }
+
+    private fun clearBarQuestion() {
+        barQuestion = null
+        main.post { if (ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) ActionRunOverlay.clearQuestion() }
+    }
+
+    /**
+     * `z2-ui ask QUESTION CHOICE...` (1.2.70): 帯に問いと選択肢を出し、人が選ぶまで待つ。AI の操作中は人が
+     * チャットを見ていないので、続けるのに人の判断が要るときはここで聞く。時間切れは無い (利用者の決定)。
+     * 返事は `answer` (選んだ文字) と `index` (0 から)。通知の「指示を送る」で書いた文は `said` で返す。
+     * ■ は `ended`、停止は `stopped`。一時停止の間も待ち続ける (操作ではないため)。
+     */
+    private fun ask(app: Context, settings: UiBridgeSettings, args: List<String>): JSONObject {
+        val (question, choices) = UiBridgePolicy.askArgs(args)
+        var gen = enter(settings, false)
+        if (!settings.showBar) throw Refusal("no_bar", "The stop bar is off in z2term's AI settings; ask the user in your own chat")
+        if (ActionRuntime.running) throw Refusal("busy", "A macro is running; wait until it ends")
+        val request = Pending(UUID.randomUUID().toString(), 0)
+        asking = request
+        try {
+            barQuestion = BarQuestion(question, choices) { index ->
+                if (asking === request && request.answer == null) { request.answer = index.toString(); request.latch.countDown() }
+            }
+            showRunning(app)
+            if (!barShown()) throw Refusal("no_bar", "Cannot show the stop bar; ask the user in your own chat")
+            while (!request.latch.await(250, TimeUnit.MILLISECONDS)) {
+                if (generation.get() == gen) continue
+                message?.let { message = null; return success().put("said", it) }
+                if (ended) { ended = false; throw Refusal("ended", "The user ended this task from the stop bar; stop and report what you did") }
+                if (settings.stopped || !settings.enabled) throw Refusal("stopped", "Stopped from the notification")
+                // 一時停止だけなら待ち続ける。帯が消えていたら (通知を消したなど) 出し直す。
+                gen = generation.get()
+                showRunning(app)
+            }
+            val index = request.answer?.toIntOrNull() ?: throw Refusal("stopped", "The question was cancelled")
+            return success().put("answer", choices[index]).put("index", index)
+        } finally {
+            asking = null
+            clearBarQuestion()
+        }
+    }
+
+    /** 操作を始めるとき、帯の 2 行目にその操作を出す (1.2.70)。 */
+    private fun showActivity(app: Context, what: String) {
+        activity = what
+        // 操作マクロの帯 (z2-ui run の実行中) には書かない。
+        main.post { if (session && ActionRunOverlay.owner == ActionRunOverlay.Owner.AI) ActionRunOverlay.setDetail(barLine(app)) }
+    }
+
+    /** 帯の 2 行目。AI の言葉 › 最後の操作 (どちらも無ければアプリ名)。長ければ帯が流して見せる。 */
+    private fun barLine(app: Context): String =
+        listOfNotNull(aiNote, activity ?: lastPackage?.let { label(app, it) }.takeIf { aiNote == null }).joinToString(" › ")
 
     /** [UiBridgeReceiver] から。印が違う放送 (AI が打ったもの・前のプロセスの通知) は捨てる。 */
     internal fun onBroadcast(app: Context, intent: Intent) {

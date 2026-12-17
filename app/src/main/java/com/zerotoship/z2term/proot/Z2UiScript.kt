@@ -8,7 +8,8 @@ package com.zerotoship.z2term.proot
  * だけを読む作りでも理由が届くよう 2>&1 でまとめる。アプリが答えないとき (JSON でないとき) は
  * 決まった形の JSON に置き換える。終了コードは成功 0・失敗 非0 のまま。
  *
- * 待ち時間は承認待ち (60 秒) と wait (最大 30 秒) を収める 100 秒。
+ * 待ち時間は承認待ち (60 秒) と wait (最大 30 秒) を収める 100 秒。`ask` (1.2.70) だけは人が選ぶまで
+ * 時間切れが無いので、z2api の「forever」で待つ (アプリが起動し直したら待つのをやめる)。
  *
  * `--help` (引数なしも) は AI 用ガイドを出す ([com.zerotoship.z2term.automation.UiBridgeGuide])。
  * [lang] は他の z2-* と呼び方を揃えるために受け取るだけで使わない。
@@ -34,7 +35,8 @@ fun z2UiScript(lang: String): String {
         |    # id を拾って JSON-RPC のエラーにする (待っている側を宙吊りにしない)。
         |    while IFS= read -r line || [ -n "${d}line" ]; do
         |      [ -n "${d}line" ] || continue
-        |      if out=${d}(Z2API_WAIT=1000 z2api 1 ui mcp "${d}line" 2>/dev/null); then
+        |      case "${d}line" in *'"name":"ask"'*|*'"name": "ask"'*) wait=forever ;; *) wait=1000 ;; esac
+        |      if out=${d}(Z2API_WAIT=${d}wait z2api 1 ui mcp "${d}line" 2>/dev/null); then
         |        [ -z "${d}out" ] || printf '%s
 ' "${d}out"
         |      else
@@ -51,7 +53,8 @@ fun z2UiScript(lang: String): String {
         |      set -- note "${d}2" "${d}{text%.}"
         |    fi ;;
         |esac
-        |out=${d}(Z2API_WAIT=1000 z2api 1 ui "${d}@" 2>&1)
+        |case "${d}{1:-}" in ask) wait=forever ;; *) wait=1000 ;; esac
+        |out=${d}(Z2API_WAIT=${d}wait z2api 1 ui "${d}@" 2>&1)
         |rc=${d}?
         |case "${d}out" in
         |  '{'*) printf '%s\n' "${d}out" ;;

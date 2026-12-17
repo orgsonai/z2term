@@ -128,6 +128,29 @@ internal object UiBridgePolicy {
     fun grantMinutes(value: Int) = value.coerceIn(1, GRANT_MAX_MINUTES)
 
     /** `wait` / `wait-change` の待ち時間（ミリ秒）。 */
+    /** `z2-ui tell` の文字数の上限 (1.2.70)。帯に流す 1 行なので短く。 */
+    const val TELL_MAX = 200
+    /** `z2-ui ask` の問いの文字数・選択肢の数・選択肢 1 つの文字数の上限 (1.2.70)。 */
+    const val ASK_TEXT_MAX = 300
+    const val ASK_CHOICES_MAX = 6
+    const val ASK_CHOICE_MAX = 40
+
+    /**
+     * `z2-ui ask QUESTION CHOICE...` の引数を読む (1.2.70)。前後の空白は落とす。選択肢は 1〜[ASK_CHOICES_MAX] 個、
+     * 同じものを 2 度書かない (答えを名前で返すので、区別できなくなる)。
+     */
+    fun askArgs(args: List<String>): Pair<String, List<String>> {
+        val usage = "z2-ui ask QUESTION CHOICE... (1..$ASK_CHOICES_MAX choices)"
+        if (args.size !in 2..ASK_CHOICES_MAX + 1) throw Refusal("bad_args", usage)
+        val question = args[0].trim().takeIf { it.isNotEmpty() && it.length <= ASK_TEXT_MAX }
+            ?: throw Refusal("bad_args", "The question must be 1..$ASK_TEXT_MAX characters")
+        val choices = args.drop(1).map { it.trim().replace(Regex("\\s+"), " ") }
+        if (choices.any { it.isEmpty() || it.length > ASK_CHOICE_MAX })
+            throw Refusal("bad_args", "Each choice must be 1..$ASK_CHOICE_MAX characters")
+        if (choices.toSet().size != choices.size) throw Refusal("bad_args", "Choices must differ")
+        return question to choices
+    }
+
     const val WAIT_DEFAULT_MS = 5000L
     const val WAIT_MAX_MS = 30_000L
 
@@ -392,7 +415,8 @@ internal object UiBridgeReplay {
     /** [line] が z2-action の 1 行。書き直せないときは [unsupported] に操作名。読むだけの操作は両方 null。 */
     data class Step(val line: String?, val unsupported: String?, val coordinates: Boolean = false)
 
-    private val READ_ONLY = setOf("front", "look", "status", "shot", "colors", "notes", "note", "mark", "save", "allow", "pause", "say", "stop", "done")
+    private val READ_ONLY = setOf("front", "look", "status", "shot", "colors", "notes", "note", "mark", "save", "allow", "pause", "say", "stop", "done",
+        "tell", "ask")
 
     private fun selector(named: Named): String? = listOfNotNull(
         named.id?.let { "id=$it" },

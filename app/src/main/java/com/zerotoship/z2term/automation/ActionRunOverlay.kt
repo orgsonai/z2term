@@ -93,6 +93,10 @@ internal object ActionRunOverlay {
     private var progress: TextView? = null
     private var nameView: TextView? = null
     private var toggleView: TextView? = null
+    /** AI の帯の下に出す問い (1.2.70)。AI の帯のときだけある。 */
+    private var questionBox: LinearLayout? = null
+    /** いま出している問いの印。同じ問いを出し直さない (選びかけの指を消さないため)。 */
+    private var questionKey: Any? = null
     private var runName = ""
     private var hidden = false
     /** z2-ui の指が帯の下を通っている数。0 になるまで戻さない。 */
@@ -156,13 +160,20 @@ internal object ActionRunOverlay {
             addView(toggleText, LinearLayout.LayoutParams(-2, -2).apply { if (humanText == null) leftMargin = dp(4) })
             addView(stopText, LinearLayout.LayoutParams(-2, -2))
         }
-        val window = levelRow?.let { row ->
-            LinearLayout(host).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(bar, LinearLayout.LayoutParams(-2, -2))
-                addView(row.view, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        // AI の帯は、確認と AI の問いの選択肢を下に出す欄を持つ (1.2.70、ふだんは隠す)。
+        val question = if (owner == Owner.AI) LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                setColor(ActionUi.cardColor); setStroke(dp(1), ActionUi.lineColor); cornerRadius = dp(8).toFloat()
             }
-        } ?: bar
+        } else null
+        val window = if (levelRow != null || question != null) LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar, LinearLayout.LayoutParams(-2, -2))
+            levelRow?.let { addView(it.view, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) }) }
+            question?.let { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) }) }
+        } else bar
         val shown = attach(host, window, bar, owner, nameView, progressView, longPress = { x ->
             val humanView = humanText
             // 名前の長押しで z2term の操作マクロの一覧を開く (1.1.61)。開く前の一時停止は [openList] がする。
@@ -180,7 +191,51 @@ internal object ActionRunOverlay {
         }
         if (!shown) return false
         progress = progressView; this.nameView = nameView; toggleView = toggleText; runName = name
+        questionBox = question
         return true
+    }
+
+    /**
+     * AI の帯の下に問いと選択肢を出す (1.2.70、メインスレッド)。AI の操作中は対象アプリが前にいて、人は AI の
+     * チャットも通知欄も見ていない。確認 (許可／拒否) と `z2-ui ask` の問いを、目の前の帯で答えられるようにする。
+     * 選択肢は本物の指でだけ押せる ([genuineTaps]。AI の指で自分の問いに答えられないように)。
+     * [key] が出しているものと同じなら何もしない。AI の帯を出していなければ何もしない。
+     */
+    fun showQuestion(key: Any, text: String, choices: List<String>, pick: (Int) -> Unit) {
+        val box = questionBox ?: return
+        if (questionKey === key && box.visibility == View.VISIBLE) return
+        val host = box.context
+        fun dp(value: Int) = ActionUi.dp(host, value)
+        box.removeAllViews()
+        box.addView(ActionUi.label(host, text, 13f, ActionUi.textColor).apply {
+            maxWidth = ActionRuntime.screen(host).width - dp(48)
+            setPadding(dp(12), dp(8), dp(12), dp(4))
+        }, LinearLayout.LayoutParams(-2, -2))
+        choices.forEachIndexed { index, choice ->
+            box.addView(ActionUi.label(host, choice, 14f, ActionUi.accentColor, ActionUi.medium).apply {
+                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+                maxWidth = ActionRuntime.screen(host).width - dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = dp(44)
+                setPadding(dp(12), 0, dp(12), 0)
+                background = ActionUi.pressable(host, 0)
+                setOnClickListener { pick(index) }
+                genuineTaps(this)
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        questionKey = key
+        box.visibility = View.VISIBLE
+        refit()
+    }
+
+    /** [showQuestion] の欄を閉じる。出していなければ何もしない。 */
+    fun clearQuestion() {
+        val box = questionBox ?: return
+        questionKey = null
+        if (box.visibility == View.GONE) return
+        box.removeAllViews()
+        box.visibility = View.GONE
+        refit()
     }
 
     /**
@@ -513,6 +568,7 @@ internal object ActionRunOverlay {
         val view = root
         if (view != null) runCatching { service?.getSystemService(WindowManager::class.java)?.removeViewImmediate(view) }
         service = null; root = null; params = null; progress = null; nameView = null; toggleView = null
+        questionBox = null; questionKey = null
         hidden = false; held = 0; owner = null
     }
 

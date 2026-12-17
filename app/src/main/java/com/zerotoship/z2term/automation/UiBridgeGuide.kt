@@ -13,7 +13,8 @@ package com.zerotoship.z2term.automation
 internal object UiBridgeGuide {
     /** ガイドに必ず載っている CLI の命令。UiBridgeGuideTest が照らし合わせる。 */
     val VERBS = listOf("front", "look", "status", "shot", "colors", "seq", "tap", "long", "type", "enter", "key", "open", "wait", "wait-change",
-        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "run", "noti", "done", "allow", "pause", "say", "stop", "mcp")
+        "scroll", "swipe", "drag", "notes", "note", "mark", "save", "run", "noti", "done", "allow", "pause", "say", "stop", "mcp",
+        "tell", "ask")
 
     val TEXT = """
 # z2-ui guide for AI agents
@@ -59,8 +60,8 @@ Each app has a level. Apps not listed use `default` (normally `look`).
 - With `ask`, the call blocks while the user decides. The notification shows exactly what you are doing,
   e.g. "Tap 'Send' in Example". The user may press "Allow for N min" so later operations in that app run without asking.
 - Buttons whose name looks irreversible (send, post, publish, submit, buy, pay, order, checkout, delete, transfer, and
-  the same words in other languages; also a notification reply) always wait for the user's approval, even at level
-  `auto` and while "Allow for N min" is active (`confirm_irreversible` in status; the user can turn it off). A bare
+  the same words in other languages; also a notification reply) always wait for the user's approval (asked on the
+  stop bar and in a notification), even at level `auto` and while "Allow for N min" is active (`confirm_irreversible` in status; the user can turn it off). A bare
   confirmation button (OK, Yes, Confirm, はい, 確認, ...) is treated the same when the screen or dialog around it
   mentions such an action ("Delete this message?" then OK). A tap by coordinates is judged by the element under that
   point; where the screen has no elements (games, canvases) nothing can be checked, so never press irreversible
@@ -338,6 +339,27 @@ notification. You learn about it as the reply to your next call:
 - `z2-ui pause`, `z2-ui say <text>` and `z2-ui stop` exist for the user (tiles and panels do the same as the
   notification). Do not call them yourself.
 
+### Talking to the user while you work: tell and ask
+
+While you operate other apps, the user is looking at the phone, not at your chat. Your text replies do not reach them
+until you finish. Use the stop bar instead (the small bar over the app with ‖ and ■):
+
+- The bar's second line shows the operation you are doing (for example "Tap 'Next' in Vivaldi"), automatically.
+- `z2-ui tell <text>` (1 to 200 characters) puts one short line from you in front of it, for example
+  `z2-ui tell 'Opening the 3 search results in new tabs'`. It stays until your next tell or done. Use it when you
+  start a new part of the task, not before every operation.
+- `z2-ui ask <question> <choice> [<choice>...]` (1 to 6 choices, each up to 40 characters, question up to 300)
+  shows the question with the choices under the bar and WAITS until the user picks one. There is no time limit.
+  The reply is `{"ok":true,"answer":"<choice>","index":N}`. If the user writes an answer instead (the notification's
+  "Send instruction"), the reply is `{"ok":true,"said":"<text>"}`: follow that text. ■ gives `ended`, Stop gives
+  `stopped`. `no_bar` means the user turned the bar off: ask in your own chat after `done` instead.
+  Run it with a long command timeout (for example 10 minutes): if your call is cut off, the question stays on the bar
+  and your next z2-ui calls wait behind it until the user answers or presses ■.
+  Example: `z2-ui ask 'Which tab should I close?' 'Example Domain' 'Search results' 'None'`.
+- Ask when you need the user's decision to continue (which item, whether to go on after something unexpected), instead
+  of guessing or stopping without a word. Do not use ask to get approval for irreversible buttons: z2-ui already asks
+  the user for those, on the bar and in a notification (section 3).
+
 ## 12. Notes per app (your memory across sessions)
 
 - `z2-ui notes <package>`: returns `exists`, `text`, `noted_version` and `app_version`.
@@ -398,7 +420,7 @@ notification. You learn about it as the reply to your next call:
   append), key (name), open (target), wait (selector, ms), wait_change (ms), scroll (target, direction),
   swipe (x1, y1, x2, y2, ms), drag (points as [[x, y], ...], step, hold_ms),
   and `cells` {origin, step, cols, rows} on tap, long, drag and colors, with "cCrR" as the target or as points, notes (package), write_notes (package, text), mark, save (name), notifications,
-  press_notification (key, label, reply), done (stay), status, guide.
+  press_notification (key, label, reply), tell (text), ask (question, choices as an array), done (stay), status, guide.
 - Each tool result is the same JSON as the CLI, as text. `isError` is true when `ok` is false.
 - Operation tools (tap, long, type, enter, key, open, scroll, swipe, drag) accept `watch` (boolean), `shot` (boolean), `settle_ms`, `box`
   ([x, y, w, h]), `if_changed`, `expect_change` and `grid` (with `radius`, `hex`); shot accepts the same except `shot`:
@@ -439,6 +461,7 @@ notification. You learn about it as the reply to your next call:
 | locked | screen off or locked | ask the user to unlock |
 | busy | another operation or macro is running | wait and retry once |
 | no_window | no readable foreground app | open an app or look again |
+| no_bar | ask: the stop bar is off or cannot be shown | call done and ask in your own chat |
 | stale / no_look / changed | your view of the screen is outdated | look again |
 | not_found / ambiguous | selector found nothing / several | look and use `#N` |
 | not_tappable / not_input / not_scrollable / disabled_element | the element cannot do that | pick another element |
