@@ -1559,4 +1559,13 @@ Font: %14$d</string>
     <string name="settings_gui_scroll_fling_desc">Aktif: setelah usapan cepat, guliran berlanjut dengan kecepatan itu lalu melambat sampai berhenti (seperti di ponsel). Sentuh layar untuk menghentikannya (sentuhan itu bukan klik). Nonaktif: guliran berhenti saat jari diangkat.</string>
     <string name="settings_ssh_responsive">Prioritaskan SSH saat layar mati</string>
     <string name="settings_ssh_responsive_desc">CPU tetap aktif selama koneksi SSH meski dalam mode hemat daya. Baterai lebih boros. Keepalive berlaku saat layanan sshd dimulai lagi.</string>
+    <string name="log_text_list_open">Daftar log</string>
+    <string name="log_text_list_desc">Log yang mudah dibaca di folder simpan: buka di terminal, salin jalurnya, atau hapus.</string>
+    <string name="log_text_list_back">Kembali</string>
+    <string name="log_text_list_title">Log</string>
+    <string name="log_text_list_help">Terbaru lebih dulu. “Buka di terminal” membuka tab baru dan menampilkan log tanpa stempel waktu di awal baris. File yang sedang direkam tidak dapat dihapus.</string>
+    <string name="log_text_none">Belum ada log.</string>
+    <string name="log_text_open">Buka di terminal</string>
+    <string name="log_copy_path">Salin jalur</string>
+    <string name="log_text_delete_title">Hapus log ini?</string>
 </resources>

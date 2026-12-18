@@ -35,6 +35,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,7 +65,9 @@ import com.zerotoship.z2term.core.CastVideoJobs
 import com.zerotoship.z2term.core.CastWriter
 import com.zerotoship.z2term.core.ExportFormat
 import com.zerotoship.z2term.core.ExportOptions
+import com.zerotoship.z2term.core.SessionManager
 import com.zerotoship.z2term.core.TerminalSession
+import com.zerotoship.z2term.core.TextLogView
 import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
 import com.zerotoship.z2term.ui.theme.ZtsBgCard
@@ -113,6 +116,9 @@ fun SessionLogSheet(
         forceClose = true
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
+    // ログの一覧 (1.2.97) は同じシートの中の別の画面。戻る・「戻る」でこの画面へ。
+    var showTextLogs by remember { mutableStateOf(false) }
+    LaunchedEffect(showTextLogs) { scrollState.scrollTo(0) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -123,8 +129,19 @@ fun SessionLogSheet(
         contentWindowInsets = { WindowInsets.systemBars },
         dragHandle = { Z2TermDragHandle(onClose = closeSheet) }
     ) {
-        BackHandler(onBack = closeSheet)
-        Column(
+        BackHandler(onBack = { if (showTextLogs) showTextLogs = false else closeSheet() })
+        if (showTextLogs) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                TextLogList(settings, onBack = { showTextLogs = false }, onOpen = closeSheet)
+            }
+        } else Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
@@ -271,6 +288,19 @@ fun SessionLogSheet(
                 enabled = !settings.sessionLogRaw,
                 onChange = { session.setSessionLogTimestamp(it) }
             )
+
+            LogDivider()
+
+            // 読みやすい形のログの一覧 (1.2.97・利用者の要望)。数が多くなるので別の画面に分ける。
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.log_text_list_desc),
+                    color = ZtsTextSecondary,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                LogActionButton(label = stringResource(R.string.log_text_list_open)) { showTextLogs = true }
+            }
 
             LogDivider()
 
@@ -527,6 +557,9 @@ private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
                             }
                         }
                     }
+                    LogActionButton(label = stringResource(R.string.log_copy_path)) {
+                        copyToClipboard(context, TextLogView.homePath(context, cast))
+                    }
                     LogActionButton(label = stringResource(R.string.log_cast_delete)) { deleting = cast }
                 }
             }
@@ -546,6 +579,118 @@ private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
                 cast.bufferedReader(Charsets.UTF_8).use { Cast.read(it) }
             }
         }
+    }
+}
+
+/**
+ * 読みやすい形のログの一覧 (1.2.97・利用者の要望)。保存先の .cast・.mp4・.gif 以外のファイルを新しい順に。
+ * 行ごとに「端末で開く」(新しいタブで時刻を外して出す。[TextLogView])・「パスをコピー」・「削除」(確かめてから)。
+ * 記録中・一時停止中のファイルは消せない (書き手が開いたまま名前だけ消えると、その後の記録が見えなくなる)。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TextLogList(settings: AppSettings.Snapshot, onBack: () -> Unit, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val dir = remember(settings.sessionLogDir) { CastVideoJobs.logDir(context, settings) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val logs = remember(dir, refresh) {
+        dir.listFiles { f ->
+            f.isFile && !f.name.startsWith(".") && f.extension.lowercase() !in setOf("cast", "mp4", "gif")
+        }?.sortedByDescending { it.lastModified() }?.take(TEXT_LOG_LIST_MAX).orEmpty()
+    }
+    val sessions by SessionManager.sessions.collectAsState()
+    val writing = sessions.filterIsInstance<TerminalSession>()
+        .map { it.logState.value }.filter { it.recording || it.paused }.map { it.realPath }.toSet()
+    var deleting by remember { mutableStateOf<File?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LogActionButton(label = stringResource(R.string.log_text_list_back), onClick = onBack)
+        Text(
+            text = stringResource(R.string.log_text_list_title),
+            color = ZtsGreen,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = stringResource(R.string.log_text_list_help),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        if (logs.isEmpty()) Text(
+            text = stringResource(R.string.log_text_none),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        logs.forEach { file ->
+            val busy = file.absolutePath in writing
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = file.name + "  " + formatSize(file.length()) +
+                        if (busy) "  " + stringResource(R.string.log_cast_delete_busy) else "",
+                    color = ZtsTextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LogActionButton(label = stringResource(R.string.log_text_open)) {
+                        TextLogView.show(context, file)
+                        onOpen()
+                    }
+                    LogActionButton(label = stringResource(R.string.log_copy_path)) {
+                        copyToClipboard(context, TextLogView.homePath(context, file))
+                    }
+                    if (!busy) LogActionButton(label = stringResource(R.string.log_cast_delete)) { deleting = file }
+                }
+            }
+        }
+    }
+    deleting?.let { file ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            containerColor = ZtsBgCard,
+            title = {
+                Text(
+                    text = stringResource(R.string.log_text_delete_title),
+                    color = ZtsTextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            },
+            text = {
+                Text(
+                    text = file.name + "  " + formatSize(file.length()),
+                    color = ZtsTextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    runCatching { file.delete() }
+                    refresh++
+                }) {
+                    Text(
+                        text = stringResource(R.string.log_cast_delete),
+                        color = ZtsError,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = ZtsTextSecondary,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        )
     }
 }
 
@@ -764,6 +909,8 @@ private fun ExportField(title: String, value: String, onChange: (String) -> Unit
     }
 }
 
+/** ログの一覧に並べる数 (新しい順)。 */
+private const val TEXT_LOG_LIST_MAX = 200
 /** ⚪ の画面に並べる再生用の記録の数。 */
 private const val CAST_LIST_MAX = 10
 /** 書き出しの小窓が覚えておく値 (形・形ごとの横幅とコマ数)。 */

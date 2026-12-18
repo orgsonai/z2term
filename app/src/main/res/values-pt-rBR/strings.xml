@@ -1579,4 +1579,13 @@ Fontes: %14$d</string>
     <string name="settings_gui_scroll_fling_desc">Ativado: ao deslizar rápido, a rolagem continua nessa velocidade e vai diminuindo até parar (como em um celular). Toque na tela para parar (esse toque não é um clique). Desativado: a rolagem para quando você levanta o dedo.</string>
     <string name="settings_ssh_responsive">Priorizar SSH com a tela apagada</string>
     <string name="settings_ssh_responsive_desc">Mantém a CPU ativa durante conexões SSH mesmo na economia de energia. Consome mais bateria. O keepalive passa a valer na próxima inicialização do serviço sshd.</string>
+    <string name="log_text_list_open">Lista de logs</string>
+    <string name="log_text_list_desc">Logs legíveis da pasta de salvamento: abra no terminal, copie o caminho ou exclua.</string>
+    <string name="log_text_list_back">Voltar</string>
+    <string name="log_text_list_title">Logs</string>
+    <string name="log_text_list_help">Mais recentes primeiro. “Abrir no terminal” abre uma nova aba e mostra o log sem os horários no início de cada linha. Arquivos em gravação não podem ser excluídos.</string>
+    <string name="log_text_none">Ainda não há logs.</string>
+    <string name="log_text_open">Abrir no terminal</string>
+    <string name="log_copy_path">Copiar caminho</string>
+    <string name="log_text_delete_title">Excluir este log?</string>
 </resources>

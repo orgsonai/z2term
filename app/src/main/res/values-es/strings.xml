@@ -1582,4 +1582,13 @@ Fuentes: %14$d</string>
     <string name="settings_gui_scroll_fling_desc">Activado: al deslizar rápido, el desplazamiento sigue a esa velocidad y se va frenando hasta parar (como en un teléfono). Toca la pantalla para detenerlo (ese toque no es un clic). Desactivado: el desplazamiento se detiene al levantar el dedo.</string>
     <string name="settings_ssh_responsive">Priorizar SSH con la pantalla apagada</string>
     <string name="settings_ssh_responsive_desc">Mantiene la CPU activa durante conexiones SSH incluso en modo ahorro. Consume más batería. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd.</string>
+    <string name="log_text_list_open">Lista de registros</string>
+    <string name="log_text_list_desc">Registros legibles de la carpeta de guardado: ábrelos en el terminal, copia la ruta o elimínalos.</string>
+    <string name="log_text_list_back">Atrás</string>
+    <string name="log_text_list_title">Registros</string>
+    <string name="log_text_list_help">Los más recientes primero. «Abrir en el terminal» abre una pestaña nueva y muestra el registro sin las marcas de tiempo al inicio de cada línea. Los archivos que se están grabando no se pueden eliminar.</string>
+    <string name="log_text_none">Aún no hay registros.</string>
+    <string name="log_text_open">Abrir en el terminal</string>
+    <string name="log_copy_path">Copiar ruta</string>
+    <string name="log_text_delete_title">¿Eliminar este registro?</string>
 </resources>

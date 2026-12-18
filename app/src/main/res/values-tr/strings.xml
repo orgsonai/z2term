@@ -1568,4 +1568,13 @@ Yazı tipleri: %14$d</string>
     <string name="settings_gui_scroll_fling_desc">Açık: hızla kaydırıp bırakınca kaydırma o hızla sürer, yavaşlayarak durur (telefondaki gibi). Durdurmak için ekrana dokunun (bu dokunuş tıklama sayılmaz). Kapalı: parmağınızı kaldırınca kaydırma durur.</string>
     <string name="settings_ssh_responsive">Ekran kapalıyken SSH yanıtına öncelik ver</string>
     <string name="settings_ssh_responsive_desc">Güç tasarrufunda bile SSH bağlantısı sırasında işlemciyi uyanık tutar. Pil tüketimi artar. Düzenli iletiler sshd hizmeti yeniden başladığında uygulanır.</string>
+    <string name="log_text_list_open">Günlük listesi</string>
+    <string name="log_text_list_desc">Kayıt klasöründeki okunabilir günlükler: terminalde açın, yolu kopyalayın veya silin.</string>
+    <string name="log_text_list_back">Geri</string>
+    <string name="log_text_list_title">Günlükler</string>
+    <string name="log_text_list_help">En yeniler önce. “Terminalde aç” yeni bir sekme açar ve günlüğü satır başındaki zaman damgaları olmadan gösterir. Kaydedilmekte olan dosyalar silinemez.</string>
+    <string name="log_text_none">Henüz günlük yok.</string>
+    <string name="log_text_open">Terminalde aç</string>
+    <string name="log_copy_path">Yolu kopyala</string>
+    <string name="log_text_delete_title">Bu günlük silinsin mi?</string>
 </resources>

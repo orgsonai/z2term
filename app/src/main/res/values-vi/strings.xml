@@ -1558,4 +1558,13 @@ Phông chữ: %14$d</string>
     <string name="settings_gui_scroll_fling_desc">Bật: khi vuốt nhanh rồi nhấc tay, việc cuộn tiếp tục với tốc độ đó và chậm dần đến khi dừng (như trên điện thoại). Chạm vào màn hình để dừng (lần chạm đó không phải là nhấp chuột). Tắt: cuộn dừng khi bạn nhấc ngón tay.</string>
     <string name="settings_ssh_responsive">Ưu tiên phản hồi SSH khi tắt màn hình</string>
     <string name="settings_ssh_responsive_desc">Giữ CPU thức khi có kết nối SSH kể cả ở chế độ tiết kiệm pin. Tốn pin hơn. Keepalive áp dụng từ lần khởi động dịch vụ sshd tiếp theo.</string>
+    <string name="log_text_list_open">Danh sách nhật ký</string>
+    <string name="log_text_list_desc">Nhật ký dễ đọc trong thư mục lưu: mở trong terminal, sao chép đường dẫn hoặc xóa.</string>
+    <string name="log_text_list_back">Quay lại</string>
+    <string name="log_text_list_title">Nhật ký</string>
+    <string name="log_text_list_help">Mới nhất trước. “Mở trong terminal” mở một thẻ mới và hiển thị nhật ký không có dấu thời gian ở đầu dòng. Không thể xóa tệp đang ghi.</string>
+    <string name="log_text_none">Chưa có nhật ký.</string>
+    <string name="log_text_open">Mở trong terminal</string>
+    <string name="log_copy_path">Sao chép đường dẫn</string>
+    <string name="log_text_delete_title">Xóa nhật ký này?</string>
 </resources>

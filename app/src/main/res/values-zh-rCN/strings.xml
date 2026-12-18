@@ -1570,4 +1570,13 @@ SSH 连接目标 %3$d 个
     <string name="settings_gui_scroll_fling_desc">开启: 快速滑动后松手，会按该速度继续滚动，并逐渐减慢直到停止（与手机相同）。触摸屏幕即可停止（该触摸不算点击）。关闭: 手指离开时停止滚动。</string>
     <string name="settings_ssh_responsive">息屏时优先保证 SSH 响应</string>
     <string name="settings_ssh_responsive_desc">SSH 连接期间，即使在省电模式下也会保持 CPU 唤醒，耗电量会增加。定期通信设置在下次启动常驻 sshd 时生效。</string>
+    <string name="log_text_list_open">日志列表</string>
+    <string name="log_text_list_desc">保存文件夹中的可读日志：可在终端中打开、复制路径或删除。</string>
+    <string name="log_text_list_back">返回</string>
+    <string name="log_text_list_title">日志</string>
+    <string name="log_text_list_help">按从新到旧排列。“在终端中打开”会打开新标签页，并去掉行首时间显示日志。正在记录的文件无法删除。</string>
+    <string name="log_text_none">还没有日志。</string>
+    <string name="log_text_open">在终端中打开</string>
+    <string name="log_copy_path">复制路径</string>
+    <string name="log_text_delete_title">删除此日志？</string>
 </resources>
