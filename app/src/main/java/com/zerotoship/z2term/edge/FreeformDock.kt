@@ -75,6 +75,8 @@ internal object FreeformDock {
      */
     private const val CHECK_MS = 150L
     /** 消えたと決めるまで。窓の出入りの途中で一瞬だけ一覧から外れることがあるので、もう 1 回見て確かめる。 */
+    /** 窓の切り替わりの動きが終わるのを待って見直すまでの時間 (1.2.99)。 */
+    private const val SETTLE_RECHECK_MS = 600L
     private const val GONE_MS = 200L
     /** 開いてからこの時間内に窓が出てこなければ、見張りをやめる (開けなかった)。 */
     private const val APPEAR_MS = 15_000L
@@ -308,10 +310,21 @@ internal object FreeformDock {
             val held = entry.frame
             val last = entry.last
             if (held != null && window != null && !window.full && window.id != held.windowId &&
-                bounds != null && last != null && last.contains(bounds) && last != bounds) continue
+                bounds != null && last != null && last.contains(bounds) && last != bounds) {
+                // 画面が切り替わる動きの途中 (新しい窓が横から入ってくる) もこう見える。動きが
+                // 終わったあとに知らせが来ないことがあるので、少し後にもう一度見る (1.2.99)。
+                android.util.Log.i("FreeformDock", "keep frame ${held.windowId}: window ${window.id} $bounds inside $last")
+                again = if (again == 0L) SETTLE_RECHECK_MS else minOf(again, SETTLE_RECHECK_MS)
+                continue
+            }
             if (Build.VERSION.SDK_INT >= 34 && outline && window != null && !window.full &&
                 bounds != null && !bounds.isEmpty) {
-                if (entry.frame?.windowId != window.id) entry.detach()
+                if (entry.frame != null && entry.frame?.windowId != window.id) {
+                    android.util.Log.i("FreeformDock", "move frame ${entry.frame?.windowId} -> ${window.id} $bounds")
+                    entry.detach()
+                    // 切り替わりの動きの最中に付けた場合に備え、落ち着いたあとにもう一度見る (1.2.99)。
+                    again = if (again == 0L) SETTLE_RECHECK_MS else minOf(again, SETTLE_RECHECK_MS)
+                }
                 if (entry.frame == null) {
                     if (entry.frameFailed != window.id) {
                         entry.frame = runCatching { AttachedFrame.create(service, window.id) }.getOrNull()
