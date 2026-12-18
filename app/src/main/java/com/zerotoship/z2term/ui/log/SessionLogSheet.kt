@@ -504,7 +504,7 @@ private fun CastVideoList(settings: AppSettings.Snapshot, onPlay: () -> Unit) {
                 )
                 // ボタンが 5 つ並ぶと狭い画面では収まらないので、はみ出す分は次の段へ (1.2.87)。
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // 再生 (1.2.85・利用者の要望): 新しいタブを開いて z2-session replay を流す。画面は閉じてそのタブを見せる
+                    // 再生 (1.2.85・利用者の要望): 新しいタブで記録を直接読む。画面は閉じてそのタブを見せる
                     LogActionButton(label = stringResource(R.string.log_replay_play)) {
                         CastPlayback.play(context, cast)
                         onPlay()

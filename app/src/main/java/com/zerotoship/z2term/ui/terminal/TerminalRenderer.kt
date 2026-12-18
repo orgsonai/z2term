@@ -69,6 +69,8 @@ fun TerminalRenderer(
         onDispose { TerminalScrollViewport.remove(viewportOwner) }
     }
     val redrawTick by session.redrawTick.collectAsState()
+    val replay by session.playback.collectAsState()
+    val displayed = replay?.emu ?: session.emulator
     val scrollOffset by session.scrollOffset.collectAsState()
     val settings by session.settingsFlow.collectAsState()
     val selection by session.selection.collectAsState()
@@ -90,8 +92,8 @@ fun TerminalRenderer(
     // 知らせる番号 (animationRevision) が変わるまで寝る。⚠ 以前の 100 ms ごとの見回りは
     // 1 回ごとにメインスレッドへ戻ってフレームを要求するので、アニメが無くても
     // アプリの CPU のかなりの部分を使っていた。
-    LaunchedEffect(session.id) {
-        val buf = session.emulator.buffer
+    LaunchedEffect(displayed) {
+        val buf = displayed.buffer
         buf.animationRevision.collect {
             while (buf.hasActiveAnimations()) {
                 withFrameMillis { /* フレーム同期 */ }
@@ -141,9 +143,27 @@ fun TerminalRenderer(
         val canvasHPx = with(density) { maxHeight.toPx() }
         // 左右に余白を設け、文字が画面端で見切れないようにする (選択も端までしやすく)。
         val hPadPx = H_PAD_DP * density.density
+        // Older recordings only have a grid. Measure the actual typeface, including Android font scaling.
+        val recorded = replay
+        LaunchedEffect(session.id, recorded, canvasWPx, canvasHPx, typeface, density) {
+            if (recorded != null && recorded.fontSp == null && canvasWPx > 2 * hPadPx && canvasHPx > 0) {
+                val probe = Paint(textPaint)
+                var low = com.zerotoship.z2term.settings.AppSettings.MIN_FONT_SIZE_SP
+                var high = com.zerotoship.z2term.settings.AppSettings.MAX_FONT_SIZE_SP
+                repeat(12) {
+                    val mid = (low + high) / 2
+                    probe.textSize = with(density) { mid.sp.toPx() }
+                    val fm = probe.fontMetrics
+                    if (probe.measureText("M") * recorded.cols <= canvasWPx - 2 * hPadPx &&
+                        (fm.descent - fm.ascent + fm.leading) * recorded.rows <= canvasHPx) low = mid
+                    else high = mid
+                }
+                session.setTabFontSize(low)
+            }
+        }
         val cols = ((canvasWPx - 2 * hPadPx) / cellW).toInt().coerceAtLeast(1)
         val rows = (canvasHPx / lineHeight).toInt().coerceAtLeast(1)
-        val noWrapActive = noWrap && !altScreen
+        val noWrapActive = recorded == null && noWrap && !altScreen
         val ptyCols = ptyColumns(cols, noWrap, altScreen, settings.noWrapCols)
         val contentCols = if (noWrapActive) maxOf(cols, bufferCols) else cols
         val maxScrollXPx = if (noWrapActive) maxScrollX(contentCols, cellW, canvasWPx, hPadPx) else 0f
@@ -177,7 +197,7 @@ fun TerminalRenderer(
         // session.id をキーに含めないと、同寸の新規タブへ切り替えたとき再実行されず、
         // 新 session の cellMetrics が初期値(0)のままになる。すると pixelToAbsCell() が
         // null を返し、ピンチで resize するまで長押し選択が効かない。
-        LaunchedEffect(session.id, cellW, lineHeight, rows, cols, contentCols, maxScrollXPx) {
+        LaunchedEffect(session.id, displayed, cellW, lineHeight, rows, cols, contentCols, maxScrollXPx) {
             session.updateCellMetrics(
                 CellMetrics(
                     cellW = cellW,
@@ -191,7 +211,7 @@ fun TerminalRenderer(
             )
             // Kitty graphics 等で `c=N`/`r=N` 省略時に画像ピクセル数から
             // セル数を自動算出するためのヒントを emulator に伝える。
-            session.emulator.setCellMetricsHint(cellW, lineHeight)
+            displayed.setCellMetricsHint(cellW, lineHeight)
         }
 
         Canvas(modifier = Modifier.matchParentSize().onGloballyPositioned { layout ->
@@ -217,13 +237,19 @@ fun TerminalRenderer(
             drawIntoCanvas { canvas ->
                 val nc = canvas.nativeCanvas
                 // パディング部分も含め全面を背景色で塗ってから、中身を右へずらして描く。
-                bgPaint.color = session.emulator.colors.defaultBackground
+                bgPaint.color = displayed.colors.defaultBackground
                 nc.drawRect(0f, 0f, canvasWPx, lineHeight * rows, bgPaint)
                 nc.withClip(0f, 0f, canvasWPx, canvasHPx) {
                     nc.withTranslation(x = hPadPx - scrollX.coerceIn(0f, maxScrollXPx)) {
+                        // Preserve the recorded grid even if the keyboard or orientation has changed.
+                        if (recorded != null) {
+                            val fit = minOf(1f, (canvasWPx - 2 * hPadPx) / (cellW * recorded.cols),
+                                canvasHPx / (lineHeight * recorded.rows)).coerceAtLeast(0f)
+                            nc.scale(fit, fit)
+                        }
                         drawBuffer(
                             nativeCanvas = nc,
-                            emu = session.emulator,
+                            emu = displayed,
                             textPaint = textPaint,
                             bgPaint = bgPaint,
                             handlePaint = handlePaint,
@@ -231,9 +257,9 @@ fun TerminalRenderer(
                             cellW = cellW,
                             lineHeight = lineHeight,
                             baselineOffset = baselineOffset,
-                            canvasRows = rows,
-                            canvasCols = contentCols,
-                            scrollOffset = scrollOffset,
+                            canvasRows = recorded?.rows ?: rows,
+                            canvasCols = recorded?.cols ?: contentCols,
+                            scrollOffset = if (recorded == null) scrollOffset else 0,
                             selection = selection,
                             composingText = composingText,
                             searchMatches = searchMatches,

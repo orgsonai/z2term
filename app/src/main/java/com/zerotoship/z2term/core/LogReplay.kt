@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
  * ```
  * {"version": 2, "width": 46, "height": 40, "timestamp": 1765900000}
  * [0.012345, "o", "画面への出力 (UTF-8 の文字列)"]
+ * [3.490000, "m", "z2-font-sp:12.0"]  ← このタブの文字サイズ。開始時は見出しの z2_font_sp。
  * [3.500000, "r", "80x24"]          ← 画面の大きさが変わった (列x行)
  * [0.000100, "m", "z2-start"]       ← 印 (asciicast の marker)。ここまでが「始めた時点の画面」(1.2.85)
  * ```
@@ -35,9 +36,16 @@ internal object Cast {
     /** 「ここまでが始めた時点の画面」の印 ("m" の中身・1.2.85)。 */
     const val START_MARK = "z2-start"
 
+    private const val FONT_MARK = "z2-font-sp:"
+    fun fontMark(sp: Float) = "$FONT_MARK$sp"
+    fun fontSize(label: String): Float? =
+        if (label.startsWith(FONT_MARK)) label.removePrefix(FONT_MARK).toFloatOrNull()?.takeIf { it in 4f..32f }
+        else null
+
     /** 見出しの 1 行。 */
-    fun header(cols: Int, rows: Int, epochSeconds: Long): String =
+    fun header(cols: Int, rows: Int, epochSeconds: Long, fontSp: Float? = null): String =
         "{\"version\": 2, \"width\": $cols, \"height\": $rows, \"timestamp\": $epochSeconds, " +
+            (fontSp?.let { "\"z2_font_sp\": $it, " } ?: "") +
             "\"env\": {\"TERM\": \"xterm-256color\"}}"
 
     /** 出来事の 1 行。[seconds] は記録を始めてからの秒。 */
@@ -61,7 +69,7 @@ internal object Cast {
     }
 
     /** 読んだ記録。 */
-    class Recording(val cols: Int, val rows: Int, val events: List<Event>)
+    class Recording(val cols: Int, val rows: Int, val events: List<Event>, val fontSp: Float? = null)
 
     /** 1 つの出来事。[type] は "o" (出力) / "r" (大きさ) / ほか (読み飛ばす)。 */
     class Event(val seconds: Double, val type: String, val data: String)
@@ -71,11 +79,7 @@ internal object Cast {
      * 見出しが無い・大きさが読めないときは [IllegalArgumentException]。
      */
     fun read(reader: BufferedReader, skipped: IntArray = IntArray(1)): Recording {
-        val head = reader.readLine() ?: throw IllegalArgumentException("empty recording")
-        val cols = Regex("\"width\"\\s*:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()
-        val rows = Regex("\"height\"\\s*:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()
-        if (!head.trimStart().startsWith("{") || cols == null || rows == null || cols !in 1..2000 || rows !in 1..2000)
-            throw IllegalArgumentException("not an asciicast v2 recording (no width/height in the first line)")
+        val header = readHeader(reader)
         val events = ArrayList<Event>()
         while (true) {
             val line = reader.readLine() ?: break
@@ -83,7 +87,18 @@ internal object Cast {
             val e = parseEvent(line)
             if (e == null) skipped[0]++ else events += e
         }
-        return Recording(cols, rows, events)
+        return Recording(header.cols, header.rows, events, header.fontSp)
+    }
+
+    fun readHeader(reader: BufferedReader): Recording {
+        val head = reader.readLine() ?: throw IllegalArgumentException("empty recording")
+        val cols = Regex("\"width\"\\s*:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()
+        val rows = Regex("\"height\"\\s*:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()
+        if (!head.trimStart().startsWith("{") || cols == null || rows == null || cols !in 1..2000 || rows !in 1..2000)
+            throw IllegalArgumentException("not an asciicast v2 recording (no width/height in the first line)")
+        val font = Regex("\"z2_font_sp\"\\s*:\\s*([0-9.]+)").find(head)?.groupValues?.get(1)
+            ?.toFloatOrNull()?.takeIf { it in 4f..32f }
+        return Recording(cols, rows, emptyList(), font)
     }
 
     /** `[秒, "種類", "中身"]` を読む。読めなければ null。 */
@@ -94,15 +109,15 @@ internal object Cast {
         val seconds = line.substring(i, comma).trim().toDoubleOrNull() ?: return null
         val type = readString(line, comma + 1) ?: return null
         val afterType = line.indexOf(',', type.second).takeIf { it >= 0 } ?: return null
-        val data = readString(line, afterType + 1) ?: return null
+        val data = readString(line, afterType + 1, line.length.coerceAtMost(8192)) ?: return null
         return Event(seconds, type.first, data.first)
     }
 
     /** [from] から最初の JSON の文字列を読む。中身と、閉じた引用符の次の位置。 */
-    private fun readString(s: String, from: Int): Pair<String, Int>? {
+    private fun readString(s: String, from: Int, capacity: Int = 16): Pair<String, Int>? {
         var i = s.indexOf('"', from).takeIf { it >= 0 } ?: return null
         i++
-        val sb = StringBuilder()
+        val sb = StringBuilder(capacity)
         while (i < s.length) {
             val c = s[i]
             when {
@@ -118,7 +133,12 @@ internal object Cast {
                         '"', '\\', '/' -> sb.append(e)
                         'u' -> {
                             if (i + 6 > s.length) return null
-                            sb.append(s.substring(i + 2, i + 6).toIntOrNull(16)?.toChar() ?: return null)
+                            // Decode frequent escaped control codes without creating substrings.
+                            var code = 0
+                            for (digit in i + 2 until i + 6) {
+                                code = code * 16 + (s[digit].digitToIntOrNull(16) ?: return null)
+                            }
+                            sb.append(code.toChar())
                             i += 4
                         }
                         else -> return null
@@ -156,7 +176,17 @@ internal class CastWriter(
     mask: Boolean,
     private val clock: () -> Long = System::nanoTime,
     private val onOpenFailed: (Throwable) -> Unit = {},
+    fontSp: Float? = null,
 ) {
+    private var lastFont = fontSp
+
+    @Synchronized
+    fun fontChanged(sp: Float) {
+        if (sp == lastFont) return
+        lastFont = sp
+        mark(Cast.fontMark(sp))
+    }
+
     private val started = clock()
     private val decoder = Utf8Decoder()
     private val masker = if (mask) SecretMasker() else null
@@ -171,7 +201,7 @@ internal class CastWriter(
 
     init {
         openFiles += key(file)
-        val head = Cast.header(cols, rows, System.currentTimeMillis() / 1000)
+        val head = Cast.header(cols, rows, System.currentTimeMillis() / 1000, fontSp)
         executor.execute { write(head) }
         executor.scheduleWithFixedDelay({ runCatching { out?.flush() } }, 500, 500, TimeUnit.MILLISECONDS)
     }
@@ -364,8 +394,9 @@ internal object CastFrames {
                         currentWait = pendingWait
                         total += pendingWait
                         current = java.io.ByteArrayOutputStream().apply { write(bytes) }
+                        // Accumulate from the start of the frame, even across a long burst.
+                        pendingWait = 0.0
                     }
-                    pendingWait = 0.0
                 }
                 "r" -> resizes += e.data
             }

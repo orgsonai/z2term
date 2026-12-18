@@ -401,6 +401,43 @@ class TerminalSession(
         if (tabSp == null) base else base.copy(fontSizeSp = tabSp)
     }.stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = AppSettings.Snapshot())
 
+    private val _playback = MutableStateFlow<CastPlayback.Screen?>(null)
+    internal val playback = _playback.asStateFlow()
+    @Volatile private var playbackJob: Job? = null
+
+    /** The new tab starts its normal shell only once playback has ended or been interrupted. */
+    internal fun playRecording(file: File) {
+        check(_uiState.value.state == TerminalState.IDLE)
+        _uiState.value = UiState(TerminalState.RUNNING, "replay")
+        playbackJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            try {
+                val prefs = settings.flow.first()
+                withContext(Dispatchers.IO) {
+                    CastPlayback.stream(file, screen = { view ->
+                        withContext(Dispatchers.Main) {
+                            if (_playback.value == null) {
+                                view.emu.colors.applyTheme(resolveTheme(prefs.themeName, CustomThemeStore.theme.value))
+                                view.emu.ambiguousAsWide = prefs.ambiguousAsWide
+                            }
+                            view.fontSp?.let { setTabFontSize(it) }
+                            _playback.value = view
+                        }
+                    }, redraw = { bumpRedrawImmediate() })
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Cast playback failed", e)
+                _toastEvents.tryEmit(appContext.getString(R.string.banner_start_failed, file.name))
+            } finally {
+                _playback.value = null
+                playbackJob = null
+                _uiState.update { if (it.mode == "replay") UiState() else it }
+                bumpRedrawImmediate()
+            }
+        }
+    }
+
     private var channel: ProcessChannel? = null
 
     /** シリアルのタブなら、その口 (1.0.208、AI の `serial_*` 道具が使う)。USB でもネットワーク越しでも。それ以外のタブは null。 */
@@ -447,6 +484,7 @@ class TerminalSession(
      * 「外から殺された」と記録される。
      */
     private fun closeChannel() {
+        playbackJob?.cancel()
         synchronized(audioOutputs) {
             selfClosed = true
             audioOutputs.closeAll()
@@ -505,6 +543,7 @@ class TerminalSession(
             combine(settingsFlow, CustomThemeStore.theme) { snapshot, custom ->
                 snapshot to custom
             }.collect { (snapshot, custom) ->
+                castWriter?.fontChanged(snapshot.fontSizeSp)
                 val theme = resolveTheme(snapshot.themeName, custom)
                 emulator.colors.applyTheme(theme)
                 emulator.buffer.scrollbackCapacity = snapshot.scrollbackLines
@@ -1353,6 +1392,10 @@ class TerminalSession(
     @Volatile private var lastInputAt = 0L
 
     fun writeBytes(bytes: ByteArray) {
+        if (_uiState.value.mode == "replay") {
+            if (bytes.size == 1 && bytes[0].toInt() == 3) playbackJob?.cancel()
+            return
+        }
         lastInputAt = SystemClock.elapsedRealtime()
         // ユーザー入力時は必ず最下行へジャンプ。
         // スクロールバック中に typing 結果が見えなくなる事故を防ぐ。
@@ -1687,6 +1730,7 @@ class TerminalSession(
             val (cols, rows) = synchronized(emulator.buffer) { emulator.buffer.columns to emulator.buffer.rows }
             castSize = cols to rows
             CastWriter(castFile, cols, rows, mask = s.sessionLogMaskSecrets,
+                fontSp = tabFontSize.value ?: s.fontSizeSp,
                 onOpenFailed = { _toastEvents.tryEmit(appContext.getString(R.string.toast_log_start_failed)) })
         }.getOrNull() else null
         castWriter = cast

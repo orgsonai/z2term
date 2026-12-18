@@ -489,7 +489,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    LaunchedEffect(active.id) {
+    LaunchedEffect(active.id, terminalState.mode == "replay") {
         // IDLE 状態のセッションだけ自動的にローカル PTY を立ち上げる。
         // SSH などで外部から STARTING に進められたセッションは触らない。
         if (active.uiState.value.state == com.zerotoship.z2term.core.TerminalSession.TerminalState.IDLE) {

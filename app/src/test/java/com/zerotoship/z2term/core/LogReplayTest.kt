@@ -25,6 +25,43 @@ class LogReplayTest {
         assertNull(Cast.parseEvent("[1.0, \"o\", \"broken"))
     }
 
+    @Test fun rapidOutputDoesNotCollapseIntoOneFrame() {
+        val events = (0..100).map { Cast.Event(it * 0.01, "o", "a") }
+        val plan = CastFrames.build(Cast.Recording(20, 5, events), 1.0, 2.0)
+        assertTrue(plan.frames.size >= 20)
+        assertTrue(plan.seconds in 0.95..1.0)
+        assertEquals(101, plan.frames.sumOf { it.bytes.size })
+    }
+
+    @Test fun streamRestoresFontAndGridWithoutStartingAShell() {
+        assertNull(Cast.readHeader(Cast.header(96, 59, 0).reader().buffered()).fontSp)
+        assertNull(Cast.fontSize("z2-font-sp:NaN"))
+        assertNull(Cast.fontSize("z2-font-sp:1000"))
+        val file = Files.createTempFile("playback", ".cast").toFile()
+        try {
+            file.writeText(listOf(
+                Cast.header(96, 59, 0, 8.5f),
+                Cast.event(0.0, "o", "abc"),
+                Cast.event(0.0, "m", Cast.fontMark(12f)),
+                Cast.event(0.0, "r", "80x25"),
+                Cast.event(0.0, "o", "\u001b[Hdone")
+            ).joinToString("\n"))
+            val screens = mutableListOf<CastPlayback.Screen>()
+            var draws = 0
+            kotlinx.coroutines.runBlocking {
+                CastPlayback.stream(file, { screens.add(it) }, { draws++ })
+            }
+            assertEquals(listOf(8.5f, 12f, 12f), screens.map { it.fontSp })
+            assertEquals(96, screens.first().cols)
+            assertEquals(80, screens.last().emu.buffer.columns)
+            assertEquals(25, screens.last().emu.buffer.rows)
+            assertEquals(4, screens.last().emu.cursorCol)
+            assertTrue(draws > 0)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun readsHeaderAndSkipsBrokenLines() {
         val text = Cast.header(46, 40, 0) + "\n" + Cast.event(0.1, "o", "a") + "\n[2.0, \"o\", \"cut\n" +
             Cast.event(3.0, "r", "80x24") + "\n"
@@ -41,10 +78,14 @@ class LogReplayTest {
         try {
             val file = dir.resolve("t.cast")
             var now = 0L
-            val w = CastWriter(file, 20, 5, mask = false, clock = { now })
+            val w = CastWriter(file, 20, 5, mask = false, clock = { now }, fontSp = 9f)
             val bytes = "あい\r\n".toByteArray()
             now = 1_000_000_000L; w.output(bytes.copyOfRange(0, 2))
             now = 2_000_000_000L; w.output(bytes.copyOfRange(2, bytes.size))
+            now = 2_500_000_000L
+            w.fontChanged(9f)
+            w.fontChanged(12f)
+            w.fontChanged(12f)
             now = 3_000_000_000L; w.resize(30, 6)
             w.close()
             val deadline = System.currentTimeMillis() + 3000
@@ -52,8 +93,12 @@ class LogReplayTest {
             do {
                 Thread.sleep(20)
                 rec = Cast.read(file.readText().reader().buffered())
-            } while (rec.events.size < 2 && System.currentTimeMillis() < deadline)
+            } while (rec.events.size < 3 && System.currentTimeMillis() < deadline)
             assertEquals("あい\r\n", rec.events.filter { it.type == "o" }.joinToString("") { it.data })
+            assertEquals(9f, rec.fontSp)
+            val changed = rec.events.single { it.type == "m" }
+            assertEquals(12f, Cast.fontSize(changed.data))
+            assertEquals(2.5, changed.seconds, 1e-6)
             assertEquals("30x6", rec.events.last { it.type == "r" }.data)
             assertEquals(3.0, rec.events.last().seconds, 1e-6)
         } finally { dir.deleteRecursively() }
@@ -202,11 +247,11 @@ class LogReplayTest {
         )
         val plan = CastFrames.build(Cast.Recording(20, 5, events), speed = 2.0, maxWait = 2.0)
         assertEquals(listOf("ab", "「c」", "d"), plan.frames.map { String(it.bytes, Charsets.UTF_8) })
-        assertEquals(0.495, plan.frames[1].wait, 1e-9)     // 直前の出力 (0.01 秒) から 0.99 秒 ÷ 2 倍速
+        assertEquals(0.5, plan.frames[1].wait, 1e-9)       // 前のコマの先頭から 1 秒 ÷ 2 倍速
         assertEquals(2.0 + 0.25, plan.frames[2].wait, 1e-9) // 「r」までの 0.25 秒 + 上限の 2 秒
         assertEquals(listOf("60x20"), plan.resizes)
         val line = CastFrames.line(plan.frames[1])
-        assertEquals("0.495", line.substringBefore(' '))
+        assertEquals("0.500", line.substringBefore(' '))
         assertEquals("「c」", String(java.util.Base64.getDecoder().decode(line.substringAfter(' ')), Charsets.UTF_8))
     }
 

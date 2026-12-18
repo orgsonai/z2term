@@ -1,48 +1,73 @@
 package com.zerotoship.z2term.core
 
 import android.content.Context
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import com.zerotoship.z2term.emulator.TerminalEmulator
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.ensureActive
 import java.io.File
 
-/**
- * ⚪ の画面の「再生」(1.2.85・利用者の要望)。新しいタブを開き、シェルが立ち上がったら
- * `z2-session replay <記録> -y` を流す。再生そのものは端末のコマンドと同じ (Ctrl+C で止まる)。
- *
- * ⚠ 画面を閉じても続くよう、画面の寿命ではなくここの scope で待つ。
- */
+/** Play directly from the recording. No shell, PTY echo, clipboard writes or terminal replies. */
 internal object CastPlayback {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-    /** シェルが動き出すのを待つ上限。OS の取り込みなどで長くかかるときは流さない (タブは開いたまま)。 */
-    private const val START_TIMEOUT_MS = 60_000L
-    /** 動き出してからプロンプトが出るまでの余裕。早すぎると起動の表示に混ざる。 */
-    private const val PROMPT_SETTLE_MS = 600L
+    data class Screen(val emu: TerminalEmulator, val cols: Int, val rows: Int, val fontSp: Float?)
 
     fun play(context: Context, cast: File) {
-        val app = context.applicationContext
-        val home = File(app.filesDir, "shared_home")
-        val rel = cast.relativeToOrNull(home)?.invariantSeparatorsPath ?: return
-        val command = "z2-session replay ~/" + shellQuote(rel) + " -y"
-        val tab = SessionManager.openNew(app)
+        val tab = SessionManager.openNew(context.applicationContext)
         tab.setLabel(("▶ " + cast.name.removeSuffix(".cast")).take(20), pinned = true)
-        scope.launch {
-            val plan = tab.startupPlan()
-            if (plan is TerminalSession.StartupPlan.Start || plan is TerminalSession.StartupPlan.NeedOsInstall) tab.startTerminal()
-            val running = withTimeoutOrNull(START_TIMEOUT_MS) {
-                tab.uiState.first { it.state == TerminalSession.TerminalState.RUNNING }
-            } ?: return@launch
-            if (running.state != TerminalSession.TerminalState.RUNNING) return@launch
-            delay(PROMPT_SETTLE_MS)
-            tab.pasteText(command, syncClipboard = false, submit = true)
-        }
+        tab.playRecording(cast)
     }
 
-    /** sh の 1 語に。'...' で囲み、中の ' は '\'' にする。 */
-    fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+    /** Run on a worker. Keep one event in flight, never a second copy of the entire recording. */
+    suspend fun stream(file: File, screen: suspend (Screen) -> Unit, redraw: () -> Unit) {
+        file.bufferedReader(Charsets.UTF_8, 64 * 1024).use { reader ->
+            val header = Cast.readHeader(reader)
+            val emu = TerminalEmulator(output = {}, initialRows = header.rows, initialColumns = header.cols)
+            var view = Screen(emu, header.cols, header.rows, header.fontSp)
+            screen(view)
+            var last = 0.0
+            var deadline = System.nanoTime()
+            var nextDraw = deadline
+            var dirty = false
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val event = Cast.parseEvent(reader.readLine() ?: break) ?: continue
+                if (!event.seconds.isFinite()) continue
+                // Use the recording clock: decoding, parsing and scheduling time count towards the wait.
+                deadline += ((event.seconds - last).coerceIn(0.0, 2.0) * 1e9).toLong()
+                last = event.seconds
+                if (dirty && deadline > nextDraw) {
+                    val untilDraw = nextDraw - System.nanoTime()
+                    if (untilDraw > 0) delay((untilDraw + 999_999) / 1_000_000)
+                    redraw()
+                    nextDraw = System.nanoTime() + 16_000_000L
+                }
+                val wait = deadline - System.nanoTime()
+                if (wait > 0) delay((wait + 999_999) / 1_000_000)
+                when (event.type) {
+                    "o" -> {
+                        emu.processBytes(event.data.toByteArray(Charsets.UTF_8))
+                        emu.mergeKeptReprint()
+                    }
+                    "r" -> Cast.size(event.data)?.let { (cols, rows) ->
+                        emu.resize(rows, cols)
+                        view = view.copy(cols = cols, rows = rows)
+                        screen(view)
+                    }
+                    "m" -> Cast.fontSize(event.data)?.let {
+                        view = view.copy(fontSp = it)
+                        screen(view)
+                    }
+                }
+                // Keep every terminal operation. Only coalesce screen invalidations.
+                val now = System.nanoTime()
+                dirty = now < nextDraw
+                if (!dirty) {
+                    redraw()
+                    nextDraw = now + 16_000_000L
+                }
+            }
+            redraw()
+            delay(250)
+        }
+    }
 }
