@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.102 (versionCode 1275)** Reverted the 1.2.101 change that left the green freeform outline only on the strip at the top of the window. Instead, for windows with a shadow margin such as dialogs, the margin is measured and the outline is placed to match.
+
 **1.2.101 (versionCode 1274)** Fixed the green freeform outline shifting up and to the left when a dialog (such as an account switcher) opens. The whole outline is now drawn on the caption bar Android places on top of the window, so menus and dialogs no longer move it.
 
 **1.2.100 (versionCode 1273)** When a freeform window switches screens with a slide from the side, the green outline could stay shifted slightly to the left. The window to outline is now checked again after the animation ends.

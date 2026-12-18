@@ -1,5 +1,6 @@
 package com.zerotoship.z2term.edge
 
+import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -23,12 +24,9 @@ import kotlin.math.roundToInt
 /**
  * One window-local layer. No screen coordinates, input channel or display overlay.
  *
- * With [parent], this is attached to the caption bar the system draws over the top of the parent window.
- * The caption sits above every window of the app, so since 1.2.101 the whole outline is drawn here, down to
- * the parent's bottom on screen, and the parent's own outline is hidden. Menus and dialogs then cannot cover
- * or shift it: a dialog window has shadow insets the accessibility API does not report, so an outline attached
- * to it lands up and to the left. Before the parent is measured only the top part is drawn (1.2.96).
- * Line width and radius follow the parent's on-screen size.
+ * With [parent], this is the top part of the parent's outline, attached to the caption bar the system draws
+ * over the top of the parent window (1.2.96). It has the top edge, the top corners and the sides down to the
+ * bottom of the caption. Line width and radius follow the parent's on-screen size.
  */
 @RequiresApi(34)
 internal class AttachedFrame private constructor(
@@ -42,17 +40,46 @@ internal class AttachedFrame private constructor(
     /** Called on the main thread after the outline changed size. */
     var onResized: (() -> Unit)? = null
     private var unit = 1f
-    /** The window on screen at the last measurement (main thread). */
-    val screenRect = Rect()
-    private var fullHeight = -1f
-    private var shown = true
 
-    /** Hide or show this outline (a caption part draws it instead). Main thread. */
-    fun setShown(value: Boolean) {
-        if (shown == value) return
-        shown = value
-        if (local.isEmpty) return
-        runCatching { SurfaceControl.Transaction().use { it.setVisibility(root, value).apply() } }
+    /**
+     * The window's surface insets (1.2.102). Dialog-like windows draw their shadow outside the window frame,
+     * so the surface, and an overlay attached to it, starts up and to the left of the frame. Accessibility
+     * does not report them; a shot of the window alone has the surface's size, so the difference is the inset.
+     */
+    private var insetX = 0
+    private var insetY = 0
+    private var placedX = 0
+    private var placedY = 0
+    private var insetTries = 0
+    private var insetKnown = false
+
+    /** Main thread. Once per window, retried a few times if the shot fails (for example, rate limits). */
+    private fun measureInset(bounds: Rect) {
+        if (parent != null || insetKnown || insetTries >= 3) return
+        insetTries++
+        insetKnown = true
+        runCatching {
+            service.takeScreenshotOfWindow(windowId, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                    val buffer = result.hardwareBuffer
+                    val w = buffer.width
+                    val h = buffer.height
+                    buffer.close()
+                    val dx = (w - bounds.width()) / 2
+                    val dy = (h - bounds.height()) / 2
+                    Log.i("AttachedFrame", "window $windowId surface=${w}x$h local=$bounds inset=$dx,$dy")
+                    if (dx in 1..MAX_INSET && dy in 1..MAX_INSET && kotlin.math.abs(dx - dy) <= 2) {
+                        insetX = dx
+                        insetY = dy
+                        if (!local.isEmpty) resize(Rect(local), scale)
+                    }
+                }
+                override fun onFailure(errorCode: Int) {
+                    Log.i("AttachedFrame", "window $windowId shot failed $errorCode")
+                    insetKnown = false
+                }
+            })
+        }.onFailure { insetKnown = false }
     }
     private val root = SurfaceControl.Builder().setName("z2term frame").build()
     private val edges = mutableListOf<SurfaceControl>()
@@ -138,9 +165,7 @@ internal class AttachedFrame private constructor(
                 try {
                     val window = service.windows.firstOrNull { it.id == windowId } ?: continue
                     val screen = Rect().also { window.getBoundsInScreen(it) }
-                    // A caption part also follows the parent's height, which can change on its own.
-                    if (!settled && parent == null && screen.width() == previous.width() &&
-                        screen.height() == previous.height()) continue
+                    if (!settled && screen.width() == previous.width() && screen.height() == previous.height()) continue
                     // Screen coordinates include freeform scaling. The attached surface inherits that
                     // transform, so its geometry must come from the unscaled window-local root.
                     val node = window.getRoot(0) ?: continue
@@ -149,7 +174,11 @@ internal class AttachedFrame private constructor(
                     val bounds = Rect().also { node.getBoundsInWindow(it) }
                     if (bounds.isEmpty) continue
                     if (settled) Log.i("AttachedFrame", "window $windowId screen=$screen local=$bounds")
-                    withContext(Dispatchers.Main.immediate) { resize(bounds, screen) }
+                    val s = screen.width().toFloat() / bounds.width()
+                    withContext(Dispatchers.Main.immediate) {
+                        resize(bounds, s)
+                        if (settled) measureInset(Rect(bounds))
+                    }
                     previous.set(screen)
                 } catch (e: CancellationException) {
                     throw e
@@ -161,20 +190,15 @@ internal class AttachedFrame private constructor(
         boundsChanged()
     }
 
-    private fun resize(bounds: Rect, screen: Rect) {
-        val screenScale = screen.width().toFloat() / bounds.width()
+    private fun resize(bounds: Rect, screenScale: Float) {
         scale = screenScale
         // A caption part draws in its own window's units, matching the parent's on-screen line and radius.
         val u = parent?.let { (it.scale / screenScale).takeIf { v -> v.isFinite() && v > 0f } } ?: 1f
-        // A caption part reaches down to the parent's bottom on screen, in this window's units.
-        val p = parent?.screenRect
-        val full = if (p != null && !p.isEmpty && p.bottom > screen.top) (p.bottom - screen.top) / screenScale else -1f
-        screenRect.set(screen)
-        if (local == bounds && unit == u && fullHeight == full) return
+        if (local == bounds && unit == u && placedX == insetX && placedY == insetY) return
         val w = bounds.width().toFloat()
-        val h = if (full > 0f) full else bounds.height().toFloat()
-        val top = parent != null && full <= 0f
-        val r = if (top) minOf(radius * u, w / 2) else minOf(radius * u, w / 2, h / 2)
+        val h = bounds.height().toFloat()
+        val top = parent != null
+        val r = if (top) minOf(radius * u, w / 2) else minOf(radius.toFloat(), w / 2, h / 2)
         val cornerScale = r / radius
         val t = thickness * cornerScale
         val horizontal = w - 2 * r
@@ -190,18 +214,17 @@ internal class AttachedFrame private constructor(
                 tx.setScale(corner, cornerScale, cornerScale).setPosition(corner, x, y)
                 if (i >= 2) tx.setVisibility(corner, !top)
             }
-            tx.setPosition(root, bounds.left.toFloat(), bounds.top.toFloat())
-                .setVisibility(root, shown).apply()
+            tx.setPosition(root, (bounds.left + insetX).toFloat(), (bounds.top + insetY).toFloat())
+                .setVisibility(root, true).apply()
         }
         local.set(bounds)
         unit = u
-        fullHeight = full
-        parent?.setShown(full <= 0f)
+        placedX = insetX
+        placedY = insetY
         onResized?.invoke()
     }
 
     fun close() {
-        parent?.setShown(true)
         choreographer.removeFrameCallback(callback)
         requests.close()
         scope.cancel()
@@ -214,6 +237,9 @@ internal class AttachedFrame private constructor(
     }
 
     companion object {
+        /** Larger differences are not shadows (the shot and the frame disagree for another reason). */
+        private const val MAX_INSET = 400
+
         fun create(service: AndroidActions, windowId: Int, parent: AttachedFrame? = null): AttachedFrame? {
             val frame = AttachedFrame(service, windowId, parent)
             return try {
