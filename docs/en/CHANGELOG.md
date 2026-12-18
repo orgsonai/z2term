@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.101 (versionCode 1274)** Fixed the green freeform outline shifting up and to the left when a dialog (such as an account switcher) opens. The whole outline is now drawn on the caption bar Android places on top of the window, so menus and dialogs no longer move it.
+
 **1.2.100 (versionCode 1273)** When a freeform window switches screens with a slide from the side, the green outline could stay shifted slightly to the left. The window to outline is now checked again after the animation ends.
 
 **1.2.99 (versionCode 1272)** The log button (⚪ / 🔴) on each pane title in a group (left of the expand button) is now always shown; before, it appeared only after pressing the toolbar ⚪. Pressing it starts recording that tab alone, pressing again pauses, and pressing once more resumes into the same file. The toolbar ⚪ still starts or stops the whole group at once.
