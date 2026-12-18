@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.96 (versionCode 1269)** The green freeform outline now reaches around the caption bar at the top of the window (the strip with the close button). Android draws that bar over the window, so it used to hide the top of the outline.
+
 **1.2.95 (versionCode 1268)** To find out why the green outline does not reach the caption bar of freeform windows, the app log now records the windows on screen when an outline is attached. Nothing visible changes.
 
 **1.2.94 (versionCode 1267)** Fixed the green freeform outline moving to an app's menu or other small window. When an app has several windows, the outline goes on the largest one. A window that cannot take the outline is no longer retried on every window change.

@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent
 import org.json.JSONObject
 import kotlinx.coroutines.*
 import androidx.core.net.toUri
+import kotlin.math.abs
 
 /** Global/coordinate actions use window metadata; explicit UI requests inspect non-editable nodes. */
 class AndroidActions : AccessibilityService() {
@@ -112,6 +113,17 @@ class AndroidActions : AccessibilityService() {
                 else -> AppWindow(id, before?.full == true, bounds)
             }
         }
+        // 窓の上に重なる (または真上に接する) 同じ幅の別の窓 = システムが描く掴む所 (1.2.96)。
+        for (e in result.entries) {
+            val b = e.value.bounds ?: continue
+            if (e.value.full) continue
+            val caption = found.firstOrNull { (cid, cb) ->
+                cid != e.value.id && abs(cb.left - b.left) <= 2 && abs(cb.right - b.right) <= 2 &&
+                    (abs(cb.top - b.top) <= 2 || abs(cb.bottom - b.top) <= 2) && cb.height() * 3 < b.height() &&
+                    packageOf(cid) != e.key
+            }?.first
+            if (caption != null) e.setValue(e.value.copy(caption = caption))
+        }
         return result
     }
 
@@ -134,7 +146,7 @@ class AndroidActions : AccessibilityService() {
     }
 
     /** [appWindows] の 1 件。[bounds] は画面いっぱいではない窓の四角 (無ければ null)。 */
-    internal data class AppWindow(val id: Int, val full: Boolean, val bounds: Rect?)
+    internal data class AppWindow(val id: Int, val full: Boolean, val bounds: Rect?, val caption: Int? = null)
 
     private var normalTimeout = 100L
     private var fastNotices = false

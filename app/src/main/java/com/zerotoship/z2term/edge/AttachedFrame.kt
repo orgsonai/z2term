@@ -20,9 +20,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** One window-local layer. No screen coordinates, input channel or display overlay. */
+/**
+ * One window-local layer. No screen coordinates, input channel or display overlay.
+ *
+ * With [parent], this is the top part of the parent's outline, attached to the caption bar the system draws
+ * over the top of the parent window (1.2.96). It has the top edge, the top corners and the sides down to the
+ * bottom of the caption. Line width and radius follow the parent's on-screen size.
+ */
 @RequiresApi(34)
-internal class AttachedFrame private constructor(private val service: AndroidActions, val windowId: Int) {
+internal class AttachedFrame private constructor(
+    private val service: AndroidActions,
+    val windowId: Int,
+    private val parent: AttachedFrame? = null,
+) {
+    /** Screen pixels per window-local pixel (freeform windows can be scaled). */
+    @Volatile var scale = 1f
+        private set
+    /** Called on the main thread after the outline changed size. */
+    var onResized: (() -> Unit)? = null
+    private var unit = 1f
     private val root = SurfaceControl.Builder().setName("z2term frame").build()
     private val edges = mutableListOf<SurfaceControl>()
     private val corners = mutableListOf<SurfaceControl>()
@@ -116,7 +132,8 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
                     val bounds = Rect().also { node.getBoundsInWindow(it) }
                     if (bounds.isEmpty) continue
                     if (settled) Log.i("AttachedFrame", "window $windowId screen=$screen local=$bounds")
-                    withContext(Dispatchers.Main.immediate) { resize(bounds) }
+                    val s = screen.width().toFloat() / bounds.width()
+                    withContext(Dispatchers.Main.immediate) { resize(bounds, s) }
                     previous.set(screen)
                 } catch (e: CancellationException) {
                     throw e
@@ -128,29 +145,36 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
         boundsChanged()
     }
 
-    private fun resize(bounds: Rect) {
-        if (local == bounds) return
+    private fun resize(bounds: Rect, screenScale: Float) {
+        scale = screenScale
+        // A caption part draws in its own window's units, matching the parent's on-screen line and radius.
+        val u = parent?.let { (it.scale / screenScale).takeIf { v -> v.isFinite() && v > 0f } } ?: 1f
+        if (local == bounds && unit == u) return
         val w = bounds.width().toFloat()
         val h = bounds.height().toFloat()
-        val r = minOf(radius.toFloat(), w / 2, h / 2)
-        val scale = r / radius
-        val t = thickness * scale
+        val top = parent != null
+        val r = if (top) minOf(radius * u, w / 2) else minOf(radius.toFloat(), w / 2, h / 2)
+        val cornerScale = r / radius
+        val t = thickness * cornerScale
         val horizontal = w - 2 * r
-        val vertical = h - 2 * r
+        val vertical = if (top) (h - r).coerceAtLeast(0f) else h - 2 * r
         SurfaceControl.Transaction().use { tx ->
             tx.setScale(edges[0], horizontal, t).setPosition(edges[0], r, 0f)
-            tx.setScale(edges[1], horizontal, t).setPosition(edges[1], r, h - t)
+            tx.setScale(edges[1], horizontal, t).setPosition(edges[1], r, h - t).setVisibility(edges[1], !top)
             tx.setScale(edges[2], t, vertical).setPosition(edges[2], 0f, r)
             tx.setScale(edges[3], t, vertical).setPosition(edges[3], w - t, r)
             corners.forEachIndexed { i, corner ->
                 val x = if (i % 2 == 0) 0f else w - r
                 val y = if (i < 2) 0f else h - r
-                tx.setScale(corner, scale, scale).setPosition(corner, x, y)
+                tx.setScale(corner, cornerScale, cornerScale).setPosition(corner, x, y)
+                if (i >= 2) tx.setVisibility(corner, !top)
             }
             tx.setPosition(root, bounds.left.toFloat(), bounds.top.toFloat())
                 .setVisibility(root, true).apply()
         }
         local.set(bounds)
+        unit = u
+        onResized?.invoke()
     }
 
     fun close() {
@@ -166,8 +190,8 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
     }
 
     companion object {
-        fun create(service: AndroidActions, windowId: Int): AttachedFrame? {
-            val frame = AttachedFrame(service, windowId)
+        fun create(service: AndroidActions, windowId: Int, parent: AttachedFrame? = null): AttachedFrame? {
+            val frame = AttachedFrame(service, windowId, parent)
             return try {
                 frame.attach()
                 frame

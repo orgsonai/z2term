@@ -129,7 +129,15 @@ internal object FreeformDock {
         var frame: AttachedFrame? = null
         /** 枠を付けられなかった窓の id。同じ窓には付け直さない (1.2.94)。消灯・設定の切り替えで忘れる。 */
         var frameFailed: Int? = null
+        /** システムが窓の上に重ねて描く掴む所に付けた、枠の上側 (1.2.96)。 */
+        var caption: AttachedFrame? = null
+        var captionFailed: Int? = null
+        fun detachCaption() {
+            if (Build.VERSION.SDK_INT >= 34) caption?.close()
+            caption = null
+        }
         fun detach() {
+            detachCaption()
             if (Build.VERSION.SDK_INT >= 34) frame?.close()
             frame = null
         }
@@ -197,13 +205,30 @@ internal object FreeformDock {
     fun onWindowsChanged(id: Int, boundsChanged: Boolean) {
         if (entries.isEmpty()) return
         if (boundsChanged && outline && Build.VERSION.SDK_INT >= 34) {
-            entries.values.firstOrNull { it.frame?.windowId == id }?.frame?.boundsChanged()
+            for (e in entries.values) {
+                if (e.frame?.windowId == id) e.frame?.boundsChanged()
+                if (e.caption?.windowId == id) e.caption?.boundsChanged()
+            }
         }
         schedule()
     }
 
+    /** 掴む所の窓 [captionId] に枠の上側を付ける・外す (1.2.96)。枠の本体があるときだけ。 */
+    @androidx.annotation.RequiresApi(34)
+    private fun attachCaption(service: AndroidActions, entry: Entry, captionId: Int?) {
+        val frame = entry.frame
+        if (frame == null || captionId == null) { entry.detachCaption(); return }
+        if (entry.caption?.windowId != captionId) entry.detachCaption()
+        if (entry.caption == null && entry.captionFailed != captionId) {
+            entry.caption = runCatching { AttachedFrame.create(service, captionId, frame) }.getOrNull()
+            entry.captionFailed = if (entry.caption == null) captionId else null
+        }
+        // 本体の大きさが変わったら、上側も線の太さと角の丸みを合わせ直す。
+        frame.onResized = { entry.caption?.boundsChanged() }
+    }
+
     private fun detachAll() {
-        entries.values.forEach { it.detach(); it.frameFailed = null }
+        entries.values.forEach { it.detach(); it.frameFailed = null; it.captionFailed = null }
         AndroidActions.overlayHost()?.frameNotices(false)
     }
 
@@ -290,6 +315,7 @@ internal object FreeformDock {
                 } else if (entry.last != bounds) {
                     runCatching { entry.frame?.boundsChanged() }.onFailure { entry.detach() }
                 }
+                attachCaption(service, entry, window.caption)
             } else entry.detach()
             when {
                 // 小さい窓で見ていたアプリが画面いっぱいになった = 最大化した。見張りをやめる。
