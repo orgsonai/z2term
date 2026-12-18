@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.106 (versionCode 1279)** Fixed two causes of early exits in Electron apps on z2k involving read-only process information and PCI device detection.
+
 **1.2.105 (versionCode 1278)** Arch can fetch AUR recipes without systemd. You can check for ARM64 or source alternatives before building.
 
 **1.2.104 (versionCode 1277)** Reworded the "Prioritize SSH response with screen off" setting to state that battery use rises only while connected to the built-in SSH server and stays the same without a connection.

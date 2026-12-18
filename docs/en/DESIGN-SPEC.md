@@ -1,6 +1,8 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-19 / Target version: 1.2.105 (versionCode 1278)
+Last updated: 2026-12-19 / Target version: 1.2.106 (versionCode 1279)
+
+z2k reopens synthetic copies of `/proc/<pid>/status` and `loginuid` in read-only mode. Guests receive an empty PCI list only when Android denies a read of `/proc/bus/pci/devices` with EACCES. Readable lists pass through unchanged.
 
 When the Arch AUR helper is installed, terminal startup provisions `/usr/local/bin/yay` and preserves existing user commands. For root sync and fetch requests without a caller, the launcher passes `SUDO_USER=alarm` to child processes. Files created by that account appear owned by UID 0, so the Git ownership exception covers only descendants of `/var/cache/z2term-aur/` for this invocation. Custom build directories and configuration saves bypass the helper. Diagnostics read .SRCINFO and PKGBUILD as text and leave architecture checks enabled.
 

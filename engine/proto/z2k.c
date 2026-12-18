@@ -1521,6 +1521,19 @@ static size_t put_dec(char *o, unsigned long v) {
     return n;
 }
 
+// memfd_create の fd は必ず O_RDWR。dup や F_SETFL ではアクセスモードを変えられず、
+// 読み取り専用の fd だけを受け取るプロセス間通信で拒まれる。書き込み用の fd は
+// 成否を問わずここで閉じる。内部のリンクをたどるので O_NOFOLLOW は引き継がない。
+static long proc_readonly_fd(long mfd, long flags) {
+    char path[48];
+    size_t n = put_str_raw(path, "/proc/self/fd/");
+    path[n + put_dec(path + n, (unsigned long)mfd)] = 0;
+    long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path,
+                         O_RDONLY | (flags & (O_CLOEXEC | 04000 /* O_NONBLOCK */)), 0, 0, 0);
+    z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
+    return fd;
+}
+
 // 成功ならその fd (>= 0)、作れなければ負の値 (呼んだ側は本物を開く)
 static int g_proc_lock;
 // ほかのプロセスの見かけの uid・gid・グループ・capability (§cred)。相手も z2k で root の見せかけなら、
@@ -1617,15 +1630,14 @@ static long proc_fake_open_locked(const char *host, int kind, long flags) {
         }
     }
     if (kind == 2 && n > 0 && in[n - 1] == '\n') out[o++] = '\n';
-    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", (flags & O_CLOEXEC) ? 1 /* MFD_CLOEXEC */ : 0, 0, 0, 0, 0);
+    long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-proc", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
     if (mfd < 0) return mfd;
     for (size_t w = 0; w < o;) {
         long r = z2_raw_svc(SYS_write, mfd, (long)(out + w), (long)(o - w), 0, 0, 0);
         if (r <= 0) { z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0); return -EIO; }
         w += (size_t)r;
     }
-    z2_raw_svc(SYS_lseek, mfd, 0, 0 /* SEEK_SET */, 0, 0, 0);
-    return mfd;
+    return proc_readonly_fd(mfd, flags);
 }
 
 // ---- ハードリンクの代用 (--link2symlink。z2root と同じ形) ------------------------------------
@@ -3411,7 +3423,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             a[1] = (unsigned long long)(uintptr_t)xname;
         }
         if (g_fakeroot && nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
-            int kind = proc_fake_kind(h1);
+            int kind = (a[2] & (O_DIRECTORY | 010000000 /* O_PATH */)) ? 0 : proc_fake_kind(h1);
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
         }
         if (nr == SYS_openat && g_userns.on && a[1] == (unsigned long long)(uintptr_t)h1 && userns_proc_open(h1, (long)a[2], ret))
@@ -3497,6 +3509,16 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
         if (nr == SYS_openat && *ret == -EACCES && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int sk = proc_sys_kind(h1);
             if (sk) { long f = proc_sys_open(sk, (long)a[2]); if (f >= 0) *ret = f; }
+            // PCI 一覧を読めない端末では、検出ライブラリが描画プロセスごと終了する。
+            // 読み取りが EACCES の場合だけ、見えるデバイスが 0 件の一覧を返す。
+            else if (g_z2p.root_len && streq(h1, "/proc/bus/pci/devices") &&
+                     !(a[2] & (O_DIRECTORY | O_CREAT | O_TRUNC | 010000000 /* O_PATH */))) {
+                long mfd = z2_raw_svc(SYS_memfd_create, (long)"z2k-pci", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+                if (mfd >= 0) {
+                    long f = proc_readonly_fd(mfd, (long)a[2]);
+                    if (f >= 0) *ret = f;
+                }
+            }
             // 負荷の情報 (PSI) は Android が読ませない。PSI の無いカーネルと同じく「無い」と答える (1.1.110)。
             // Docker の BuildKit は無ければ使わずに進むが、EACCES だと「failed to solve」で build ごと止まっていた
             else if (startswith(h1, "/proc/pressure/")) *ret = -ENOENT;
