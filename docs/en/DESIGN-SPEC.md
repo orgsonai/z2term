@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-18 / Target version: 1.2.102 (versionCode 1275)
+Last updated: 2026-12-18 / Target version: 1.2.103 (versionCode 1276)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -370,7 +370,7 @@ emulator state updates are concentrated on a **dedicated single thread** (`z2ter
 
 While keep-alive is on it holds a `PARTIAL_WAKE_LOCK` (keeps the CPU running) and **nothing else**. It is released on detach (keep-alive off), stop and destroy.
 
-**SSH responsiveness (1.2.89)** `sshResponsive` defaults to off. The built-in supervised sshd checks the `ssh-responsive` marker at startup and passes `-K 3` to Dropbear when enabled. Existing connections stay open. When the service has no CPU lock, it checks for Dropbear children of resident server PIDs every three seconds and holds an extra wake lock only during connections.
+**SSH responsiveness (1.2.89)** `sshResponsive` defaults to off. The built-in supervised sshd checks the `ssh-responsive` marker at startup and passes `-K 3` to Dropbear when enabled. Existing connections stay open. When the screen is off or the service has no CPU lock, it checks for Dropbear children of resident server PIDs every three seconds and holds an extra wake lock only during connections without the service lock. With the screen off, the phone pings the Wi-Fi router about every 50 ms. Close unused SSH sessions to save battery. Probes are skipped on VPNs and networks without a supported gateway.An ICMP socket bound to the default Wi-Fi network targets its private IPv4 default gateway.
 
 **Renewed before it expires (1.0.180)**: the WakeLock is held through `RenewingWakeLock`. Each hold carries a 1-hour timeout and renews itself every 30 minutes (`acquire(timeout)` on a non-reference-counted lock replaces the previous timeout). Through 1.0.179 it was taken once with an 8-hour timeout and only renewed in `onStartCommand`, so **8 hours after start-up the service was still running but no WakeLock was held**: with the screen off the CPU slept, the SSH tab's keepalive stopped and the tab dropped within about 15 minutes (seen on a real device). The timeout stays, so if renewal ever stops the lock is still let go within an hour. `onDestroy` calls `close()`, so a start-up thread that tries to acquire afterwards is refused. `ServerDaemonService` uses the same class.
 
@@ -1778,6 +1778,7 @@ Bulk output stability (unreleased): Processing a PTY chunk, resizing and renderi
   - ⚠ **That entry point lives in its own file**, apart from [`IconStore`] (`icon/NotificationIcon.kt`). Mixing an `object` and top-level functions in one file makes Android lint (K2 UAST) throw a `ClassCastException` while analysing it, **aborting the whole lint run** (hit for real on AGP 9.1.1). ⚠ Only lint falls over — **compilation and the app itself are fine** — so nothing shows it until lint is run. Splitting the file is the whole fix.
   - **No editing screen in the app** (the user's call). Assigning and drawing are done entirely through `z2-icon`, leaving one source of truth on the device side (the same shape as `z2-tile`). `edit` only opens `$EDITOR`, so **the rectangular selection of a familiar editor works as-is**. ⚠ `nano` / `vim` / `vi` are tried in turn so it still works where `$EDITOR` is unset, and closing without touching anything does not apply anything (opening the wrong thing happens).
 
+- **`z2-screen wake` (1.2.103)** Request screen wake without dismissing the lock screen or changing the screen timeout. (SCREEN_DIM_WAKE_LOCK + ACQUIRE_CAUSES_WAKEUP, 3 s)
 - **`z2-screen` (0.8.257 — hold off the OS screen timeout, with a deadline)**: the answer to "I want to watch a long build, so stop the screen turning itself off **for an hour**". `z2-screen keepon 1h` / `keepon off` / `status`.
   - ⚠ **This is not the toolbar's 🔅, and that one is left alone** (the user said so explicitly). 🔅 is `FLAG_KEEP_SCREEN_ON`: it only holds **while the app is on screen**, so it does nothing once you fold the app away. This one writes `Settings.System.SCREEN_OFF_TIMEOUT` — the **OS-wide** setting — so it holds in the background and on the home screen. **They are not merged**: dropping either one takes away a use case the other cannot cover.
   - **A macro cannot do this**, measured: `/system/bin/settings` is visible from the rootfs, but calling it as the app's UID throws `SecurityException` (that binder shell command is for `shell` / `root` only). So it goes the Android way — declare `WRITE_SETTINGS` and write only once the user has explicitly allowed it on the "modify system settings" screen. The way in is Settings › **Screen timeout (z2-screen)**.

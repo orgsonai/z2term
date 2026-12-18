@@ -1587,7 +1587,7 @@
     <string name="settings_gui_scroll_fling">Продолжать прокрутку GUI после отрыва пальца</string>
     <string name="settings_gui_scroll_fling_desc">Вкл.: после быстрого движения прокрутка продолжается с той же скоростью и замедляется до остановки (как на телефоне). Чтобы остановить, коснитесь экрана (это касание не считается щелчком). Выкл.: прокрутка останавливается, когда вы убираете палец.</string>
     <string name="settings_ssh_responsive">Приоритет SSH при выключенном экране</string>
-    <string name="settings_ssh_responsive_desc">Во время SSH-соединения процессор остаётся активным даже в режиме экономии энергии. Расход заряда растёт. Keepalive применяется при следующем запуске службы sshd.</string>
+    <string name="settings_ssh_responsive_desc">Во время SSH-соединения процессор остаётся активным даже в режиме экономии энергии. Расход заряда растёт. Keepalive применяется при следующем запуске службы sshd. При выключенном экране отправляет ping Wi-Fi-роутеру каждые 50 мс.</string>
     <string name="log_text_list_open">Список журналов</string>
     <string name="log_text_list_desc">Читаемые журналы в папке сохранения: откройте в терминале, скопируйте путь или удалите.</string>
     <string name="log_text_list_back">Назад</string>

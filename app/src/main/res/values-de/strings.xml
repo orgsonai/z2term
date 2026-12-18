@@ -1568,7 +1568,7 @@ Schriften: %14$d</string>
     <string name="settings_gui_scroll_fling">GUI nach dem Loslassen weiterscrollen</string>
     <string name="settings_gui_scroll_fling_desc">Ein: Nach dem Wischen läuft das Scrollen mit dieser Geschwindigkeit weiter und wird langsamer, bis es stoppt (wie auf dem Telefon). Eine Berührung des Bildschirms stoppt es (diese Berührung ist kein Klick). Aus: Das Scrollen stoppt, sobald du den Finger hebst.</string>
     <string name="settings_ssh_responsive">SSH bei ausgeschaltetem Bildschirm priorisieren</string>
-    <string name="settings_ssh_responsive_desc">Hält die CPU bei SSH-Verbindungen auch im Energiesparmodus wach. Erhöht den Akkuverbrauch. Keepalives gelten ab dem nächsten Start des Hintergrunddienstes sshd.</string>
+    <string name="settings_ssh_responsive_desc">Hält die CPU bei SSH-Verbindungen auch im Energiesparmodus wach. Erhöht den Akkuverbrauch. Keepalives gelten ab dem nächsten Start des Hintergrunddienstes sshd. Bei ausgeschaltetem Display wird der WLAN-Router alle 50 ms angepingt.</string>
     <string name="log_text_list_open">Protokollliste</string>
     <string name="log_text_list_desc">Lesbare Protokolle im Speicherordner: im Terminal öffnen, Pfad kopieren oder löschen.</string>
     <string name="log_text_list_back">Zurück</string>

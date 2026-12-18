@@ -532,6 +532,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |  exit 1
         |}
         |case "${d}{1:-status}" in
+        |  wake) [ ${d}# -eq 1 ] || usage; exec /usr/local/bin/z2api 1 screen wake ;;
         |  status) exec /usr/local/bin/z2api 1 screen status ;;
         |  keepon)
         |    [ ${d}# -ge 2 ] || usage

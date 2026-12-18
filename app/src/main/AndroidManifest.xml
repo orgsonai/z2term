@@ -48,6 +48,7 @@
 
     <!-- バックグラウンド維持強化（M3 で利用） -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
 
     <!-- sshd 稼働中に Wi-Fi 無線の省電力 (PSM) を抑止して LAN 到達性を保つ WifiLock 用。
          これが無いと画面消灯/アイドルで Wi-Fi が省電力に入り、LAN からの着信が届かず

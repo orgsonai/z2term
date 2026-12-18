@@ -544,6 +544,9 @@ class Z2ApiScriptTest {
             // 期限を待たずに戻す / 状態を見る。
             assertEquals("ARGS: 1 screen off", run("keepon", "off"))
             assertEquals("ARGS: 1 screen status", run("status"))
+            assertEquals("ARGS: 1 screen wake", run("wake"))
+            assertTrue(run("wake", "extra").contains("usage:"))
+            assertTrue(run("--help").contains("z2-screen wake"))
             assertEquals("ARGS: 1 screen status", run())
             // 読めない時間は**掛けずに**usage を出す (黙って 0 秒や 1 秒で掛けない)。
             assertTrue("時間が無いのに掛かっている: ${run("keepon")}", run("keepon").contains("usage:"))

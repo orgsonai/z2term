@@ -1465,6 +1465,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override fun listenFailed(code: Int): String = "Nhận dạng giọng nói thất bại (lỗi $code)."
 
     override val screenHelp: String get() = """
+        |# z2-screen wake
         |# z2-screen keepon <N|Ns|Nm|Nh> … ngăn màn hình tự tắt trong khoảng thời gian này
         |# z2-screen keepon off          … khôi phục ngay, không chờ hết hạn
         |# z2-screen status              … trạng thái hiện tại dạng JSON
@@ -1478,7 +1479,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
         |# ví dụ z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin()
 
-    override val screenUsage: String get() = "cách dùng: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+    override val screenUsage: String get() = "cách dùng: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
 
     override val tileHelp: String get() = """
         |# z2-tile set <1-$tiles> <macro.sh | lệnh...> [--off <lệnh...>] [-l <nhãn>] [-i <hình>]

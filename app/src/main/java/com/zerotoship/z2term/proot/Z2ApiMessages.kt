@@ -640,6 +640,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
 
     open val screenHelp: String get() = t(
         en = """
+        |# z2-screen wake … wake the screen without unlocking
         |# z2-screen keepon <N|Ns|Nm|Nh> … stop the screen from turning off by itself, for that long
         |# z2-screen keepon off          … put it back now, without waiting for the deadline
         |# z2-screen status              … current state as JSON
@@ -653,6 +654,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         |# e.g. z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin(),
         ja = """
+        |# z2-screen wake … 画面を点灯する（ロックは解除しない）
         |# z2-screen keepon <N|Ns|Nm|Nh> … その時間だけ、画面が自分で消えないようにする
         |# z2-screen keepon off          … 期限を待たずに今すぐ元へ戻す
         |# z2-screen status              … 今の状態を JSON で
@@ -667,8 +669,8 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
     )
 
     open val screenUsage: String get() = t(
-            en = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status",
-            ja = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+            en = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake",
+            ja = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
         )
 
     // --- z2-tile ---

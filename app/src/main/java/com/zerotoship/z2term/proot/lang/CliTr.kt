@@ -1465,6 +1465,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override fun listenFailed(code: Int): String = "Konuşma tanıma başarısız oldu (hata $code)."
 
     override val screenHelp: String get() = """
+        |# z2-screen wake
         |# z2-screen keepon <N|Ns|Nm|Nh> … ekranın bu süre boyunca kendiliğinden kapanmasını önler
         |# z2-screen keepon off          … süre dolmayı beklemeden hemen geri alır
         |# z2-screen status              … geçerli durum JSON olarak
@@ -1478,7 +1479,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
         |# örn. z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin()
 
-    override val screenUsage: String get() = "kullanım: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+    override val screenUsage: String get() = "kullanım: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
 
     override val tileHelp: String get() = """
         |# z2-tile set <1-$tiles> <macro.sh | komut...> [--off <komut...>] [-l <etiket>] [-i <çizim>]

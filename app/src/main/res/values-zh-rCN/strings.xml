@@ -1569,7 +1569,7 @@ SSH 连接目标 %3$d 个
     <string name="settings_gui_scroll_fling">手指离开后 GUI 继续滚动</string>
     <string name="settings_gui_scroll_fling_desc">开启: 快速滑动后松手，会按该速度继续滚动，并逐渐减慢直到停止（与手机相同）。触摸屏幕即可停止（该触摸不算点击）。关闭: 手指离开时停止滚动。</string>
     <string name="settings_ssh_responsive">息屏时优先保证 SSH 响应</string>
-    <string name="settings_ssh_responsive_desc">SSH 连接期间，即使在省电模式下也会保持 CPU 唤醒，耗电量会增加。定期通信设置在下次启动常驻 sshd 时生效。</string>
+    <string name="settings_ssh_responsive_desc">SSH 连接期间，即使在省电模式下也会保持 CPU 唤醒，耗电量会增加。定期通信设置在下次启动常驻 sshd 时生效。 息屏时每50毫秒向 Wi-Fi 路由器发送一次 ping。</string>
     <string name="log_text_list_open">日志列表</string>
     <string name="log_text_list_desc">保存文件夹中的可读日志：可在终端中打开、复制路径或删除。</string>
     <string name="log_text_list_back">返回</string>

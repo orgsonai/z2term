@@ -1578,7 +1578,7 @@ Font: %14$d</string>
     <string name="settings_gui_scroll_fling">Continua lo scorrimento GUI dopo aver alzato il dito</string>
     <string name="settings_gui_scroll_fling_desc">Attivo: dopo uno scorrimento rapido, il movimento continua a quella velocità e rallenta fino a fermarsi (come su un telefono). Tocca lo schermo per fermarlo (quel tocco non è un clic). Disattivo: lo scorrimento si ferma quando alzi il dito.</string>
     <string name="settings_ssh_responsive">Dai priorità a SSH a schermo spento</string>
-    <string name="settings_ssh_responsive_desc">Mantiene attiva la CPU durante le connessioni SSH anche in risparmio energetico. Consuma più batteria. Il keepalive si applica al prossimo avvio del servizio sshd.</string>
+    <string name="settings_ssh_responsive_desc">Mantiene attiva la CPU durante le connessioni SSH anche in risparmio energetico. Consuma più batteria. Il keepalive si applica al prossimo avvio del servizio sshd. A schermo spento invia un ping al router Wi-Fi ogni 50 ms.</string>
     <string name="log_text_list_open">Elenco dei log</string>
     <string name="log_text_list_desc">Log leggibili nella cartella di salvataggio: aprili nel terminale, copia il percorso o eliminali.</string>
     <string name="log_text_list_back">Indietro</string>

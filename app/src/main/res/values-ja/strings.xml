@@ -1647,7 +1647,7 @@ SSH 接続先 %3$d 件
     <string name="settings_gui_scroll_fling">GUI スクロールを指を離した後も続ける</string>
     <string name="settings_gui_scroll_fling_desc">ON は、はらうように離すとその速さのままスクロールが続き、だんだん遅くなって止まります（スマホと同じ）。滑っている間に画面を触ると止まります（その指はクリックになりません）。OFF は指を離したところで止まります。</string>
     <string name="settings_ssh_responsive">スリープ中のSSH応答速度を優先</string>
-    <string name="settings_ssh_responsive_desc">常駐の内蔵SSHサーバーに接続中は、省電力モードでもCPUを起こします。電池消費が増えます。定期通信の変更は常駐sshdの次回起動から反映されます。</string>
+    <string name="settings_ssh_responsive_desc">常駐の内蔵SSHサーバーに接続中は、省電力モードでもCPUを起こします。電池消費が増えます。定期通信の変更は常駐sshdの次回起動から反映されます。 消灯中はWi-Fiルーターにも約50ミリ秒間隔でpingを送ります。</string>
     <string name="log_text_list_open">ログの一覧</string>
     <string name="log_text_list_desc">保存先の読みやすい形のログを、端末で開く・パスをコピーする・削除することができます。</string>
     <string name="log_text_list_back">戻る</string>

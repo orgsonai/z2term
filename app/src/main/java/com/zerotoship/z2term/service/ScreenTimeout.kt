@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.net.toUri
@@ -54,6 +55,20 @@ object ScreenTimeout {
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
     private fun changed() { listeners.forEach { it() } }
+
+    // A shell command has no visible activity. Request a short wake without dismissing keyguard.
+    @Suppress("DEPRECATION")
+    @Synchronized
+    fun wake(context: Context): String {
+        val pm = requireNotNull(context.getSystemService(PowerManager::class.java))
+        if (pm.isInteractive) return "already interactive"
+        val pulse = pm.newWakeLock(
+            PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "z2term:screen-wake"
+        )
+        pulse.acquire(3_000L)
+        return "wake requested"
+    }
 
     // --- 公開 API (Z2ApiBridge から呼ぶ) ---
 

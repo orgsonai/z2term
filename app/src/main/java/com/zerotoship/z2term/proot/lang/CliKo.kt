@@ -1497,6 +1497,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override fun listenFailed(code: Int): String = "음성 인식에 실패했습니다 (오류 $code)."
 
     override val screenHelp: String get() = """
+        |# z2-screen wake
         |# z2-screen keepon <N|Ns|Nm|Nh> … 그동안 화면이 저절로 꺼지지 않게 합니다
         |# z2-screen keepon off         … 기한을 기다리지 않고 지금 되돌립니다
         |# z2-screen status             … 지금 상태를 JSON으로
@@ -1509,7 +1510,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
         |# 예: z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin()
 
-    override val screenUsage: String get() = "사용법: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+    override val screenUsage: String get() = "사용법: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
 
     override val tileHelp: String get() = """
         |# z2-tile set <1-$tiles> <macro.sh | 명령...> [--off <명령...>] [-l <라벨>] [-i <그림>]

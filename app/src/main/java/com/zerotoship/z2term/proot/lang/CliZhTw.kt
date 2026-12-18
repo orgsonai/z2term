@@ -1446,6 +1446,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
     override fun listenFailed(code: Int): String = "語音辨識失敗（錯誤 $code）。"
 
     override val screenHelp: String get() = """
+        |# z2-screen wake
         |# z2-screen keepon <N|Ns|Nm|Nh> … 在這段時間內，讓螢幕不會自己熄滅
         |# z2-screen keepon off          … 不等到期，現在就還原原樣
         |# z2-screen status              … 以 JSON 輸出當前狀態
@@ -1458,7 +1459,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
         |# 例: z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin()
 
-    override val screenUsage: String get() = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+    override val screenUsage: String get() = "usage: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
 
     override val tileHelp: String get() = """
         |# z2-tile set <1-$tiles> <巨集.sh | 指令...> [--off <指令...>] [-l <顯示名>] [-i <圖案名>]

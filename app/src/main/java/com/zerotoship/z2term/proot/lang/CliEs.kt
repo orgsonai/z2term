@@ -1464,6 +1464,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
     override fun listenFailed(code: Int): String = "Falló el reconocimiento de voz (error $code)."
 
     override val screenHelp: String get() = """
+        |# z2-screen wake
         |# z2-screen keepon <N|Ns|Nm|Nh> … impide que la pantalla se apague sola durante ese tiempo
         |# z2-screen keepon off          … devuélvelo ahora, sin esperar al plazo
         |# z2-screen status              … estado actual en JSON
@@ -1477,7 +1478,7 @@ private class ApiMsgEs(d: String) : Z2ApiMsg("es", d) {
         |# p. ej. z2-screen keepon 1h; make; z2-screen keepon off
     """.trimMargin()
 
-    override val screenUsage: String get() = "uso: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status"
+    override val screenUsage: String get() = "uso: z2-screen keepon <N|Ns|Nm|Nh> | keepon off | status | wake"
 
     override val tileHelp: String get() = """
         |# z2-tile set <1-$tiles> <macro.sh | comando...> [--off <comando...>] [-l <rótulo>] [-i <dibujo>]

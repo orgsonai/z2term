@@ -1562,7 +1562,7 @@ SSH 연결: %3$d
     <string name="settings_gui_scroll_fling">손가락을 뗀 뒤에도 GUI 스크롤 계속하기</string>
     <string name="settings_gui_scroll_fling_desc">켜면 튕기듯 손가락을 뗐을 때 그 속도로 스크롤이 이어지다가 점점 느려지며 멈춥니다(휴대전화와 같음). 화면을 터치하면 멈춥니다(그 터치는 클릭이 되지 않습니다). 끄면 손가락을 뗀 곳에서 멈춥니다.</string>
     <string name="settings_ssh_responsive">화면이 꺼져 있을 때 SSH 응답 우선</string>
-    <string name="settings_ssh_responsive_desc">절전 모드에서도 SSH 연결 중에는 CPU를 깨워 둡니다. 배터리 사용량이 늘어납니다. 주기적 통신은 상주 sshd를 다시 시작할 때 적용됩니다.</string>
+    <string name="settings_ssh_responsive_desc">절전 모드에서도 SSH 연결 중에는 CPU를 깨워 둡니다. 배터리 사용량이 늘어납니다. 주기적 통신은 상주 sshd를 다시 시작할 때 적용됩니다. 화면이 꺼지면 Wi-Fi 공유기에 50ms마다 ping을 보냅니다.</string>
     <string name="log_text_list_open">로그 목록</string>
     <string name="log_text_list_desc">저장 폴더의 읽기 쉬운 로그를 터미널에서 열거나, 경로를 복사하거나, 삭제할 수 있습니다.</string>
     <string name="log_text_list_back">뒤로</string>

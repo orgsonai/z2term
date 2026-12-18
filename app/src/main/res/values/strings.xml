@@ -1669,7 +1669,7 @@ Fonts: %14$d</string>
     <string name="settings_gui_scroll_fling">GUI keep scrolling after lifting the finger</string>
     <string name="settings_gui_scroll_fling_desc">On: flick and the scrolling carries on at that speed, slowing down until it stops (as on a phone). Touch the screen to stop it (that touch is not a click). Off: scrolling stops when you lift your finger.</string>
     <string name="settings_ssh_responsive">Prioritize SSH response with screen off</string>
-    <string name="settings_ssh_responsive_desc">Keeps the CPU awake during built-in SSH connections, even in low-power mode. Uses more battery. Keepalives apply on the next resident sshd start.</string>
+    <string name="settings_ssh_responsive_desc">Keeps the CPU awake during built-in SSH connections, even in low-power mode. Uses more battery. Keepalives apply on the next resident sshd start. Pings the Wi-Fi router every 50 ms with the screen off.</string>
     <string name="log_text_list_open">Log list</string>
     <string name="log_text_list_desc">Readable logs in the save folder: open them in the terminal, copy the path or delete them.</string>
     <string name="log_text_list_back">Back</string>

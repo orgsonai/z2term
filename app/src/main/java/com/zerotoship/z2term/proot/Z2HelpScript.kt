@@ -52,6 +52,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-sensor [light|accel|prox]   Read one sensor sample (JSON)
         |  z2-intent -a ACT -d URI ...    Fire any Android Intent (see MACRO-GUIDE)
         |  z2-state [key]                 Current state as JSON (or one key raw)
+        |  z2-screen wake                 Wake the screen without unlocking
         |  z2-screen keepon 1h | off      Stop the screen turning off by itself, for a while
         |  z2-dev awake|anim|childlimit   Switches from the Android developer options
         |  z2-tile set 1 backup.sh        Put a macro/command on a quick-settings tile (12 slots)
@@ -115,6 +116,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-sensor [light|accel|prox]   センサーを1回読む(JSON・照度/加速度/近接)
         |  z2-intent -a ACT -d URI ...    任意の Android Intent を発火(MACRO-GUIDE 参照)
         |  z2-state [キー]                今の状態を JSON で(キー指定でその値だけ)
+        |  z2-screen wake                 ロックを解除せずに画面を点灯する
         |  z2-screen keepon 1h | off      その時間だけ画面が自分で消えないようにする
         |  z2-dev awake|anim|childlimit   開発者向けオプションの切り替え
         |  z2-tile set 1 backup.sh        クイック設定タイルにマクロ/コマンドを割り当て(12枠)
