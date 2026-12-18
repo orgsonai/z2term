@@ -864,6 +864,15 @@ That builds the keys used to verify package signatures; it happens once and need
 
 Switching users does not guarantee isolation on Android. Review the recipe and its sources before proceeding and use only trusted packages. Run `/usr/bin/yay` directly to bypass the helper.
 
+### When a service fails to start
+
+Use `z2compat check` or `z2doctor --linux` to probe systemd, both D-Bus connections and access to process and hardware information. A dash pair means unavailable or unconfirmed. An unresponsive systemd manager is normal on Android. Use `z2compat session COMMAND` for a session bus. Only run `z2compat bus-start` if you need the system bus. It requires the distro’s D-Bus package and configuration. Stop it with `z2compat stop system-bus`.
+
+- Preview packages with `z2compat plan PACKAGE`. On Arch this shows download URLs. Run `z2compat install PACKAGE` to use apt-get, apk or pacman. On failure the tool prints diagnostics and returns the original exit code.
+- Use `z2compat start NAME COMMAND ARGS...` for a foreground service. `z2compat status NAME` checks process liveness. Check port readiness separately. `z2compat log NAME` prints the tail of the latest launch log.
+- Use `z2compat stop NAME` or `z2compat restart NAME COMMAND ARGS...`. Service control requires Python 3.9 or later with pidfd support. Services do not restart automatically at boot.
+- If files created by ordinary users appear owned by root, try `z2compat owners COMMAND` in a new z2k tab. Experimental metadata persists in extended attributes and is visible to other commands using this mode. It cannot recover past ownership or isolate users.
+
 ---
 
 ## 6.5. Running `claude` (Claude Code)
@@ -2202,6 +2211,7 @@ Local GUI tabs read changed areas directly from Xvfb (experimental from 1.1.96, 
 |---|---|
 | `z2-noti list` | **List the notifications on screen right now** (app, title, body). Read-only — it cannot press or dismiss them |
 | `z2-noti trace start [package]` / `z2-noti trace dump` / `z2-noti trace stop` | **Temporary diagnostics for missing notification text (0.8.588)**. Enable capture, start, reproduce, then dump/stop. Records field types and UTF-16 lengths in memory for five minutes, keeping at most 128 events; returns JSON without text values or automatic file writes. Start clears results; process exit loses them. Missing source content cannot be reconstructed. Build and test-code compilation verified; device tests not run |
+| `z2compat` | Linux diagnostics, foreground services and packages. See chapter 6. |
 | `z2doctor` | **Self-check for when something doesn't work.** Lists version, permissions, detection and automation state; every `NG` line tells you what to do. It also shows **how things ended last time** (why they went away, 0.8.376), newest first: `app:` is the app itself, `tab:` is a terminal tab killed from outside (0.8.378), with the free memory at that moment (full history in `~/.z2term/exits.jsonl`). `z2doctor --clip` copies a report (SSIDs and IPs are left out) |
 | `z2adb …` | `adb` to this phone itself (no PC) → see **§7.5** |
 | `sshd` | Start an SSH server → see **§7** (defaults to "this device only" + key auth only) |

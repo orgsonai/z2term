@@ -111,7 +111,7 @@ Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。�
 
 | 功能对比 | Z2Term | Termux + 附加组件 |
 |---|---|---|
-| Linux 发行版 | Alpine / Ubuntu / Arch / Kali（Arch 可检查 AUR 的 ARM64 兼容性） | 使用 `proot-distro` 安装一个 |
+| Linux 发行版 | Alpine / Ubuntu / Arch / Kali · 使用 `z2compat` 进行 Linux 诊断和服务管理（Arch 可检查 AUR 的 ARM64 兼容性） | 使用 `proot-distro` 安装一个 |
 | Linux GUI | 应用内的 GUI 标签页，支持音视频。相同的查看器可打开远程 VNC / RDP 桌面 | 独立的 X11、VNC 或 RDP 查看器应用 |
 | 通过 shell 驱动 Android | 内置（约 40 个 `z2-*` 辅助命令） | 独立的配套应用 |
 | 在设备事件上运行 | 内置（`z2-when`），带有自动化标签页、运行日志和终止开关 | 独立的配套应用，通常需要第三方自动化应用 |

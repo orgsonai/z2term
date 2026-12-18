@@ -1,6 +1,10 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-19 / 対象バージョン: 1.2.106 (versionCode 1279)
+最終更新: 2026-12-19 / 対象バージョン: 1.2.107 (versionCode 1280)
+
+Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。
+
+z2k の `Z2K_OWNERS=1` は rootfs 内のファイル・ディレクトリの仮想 UID/GID を `user.z2k.owner.v1` に記録する。openat の O_CREAT は O_EXCL で新規作成を確認し、既存なら元の指定を使う。mkdirat、root の chown 系、stat・statx・fstat も対象。外部バインドやユーザー名前空間は対象外。属性を扱えない場合は従来の表示になる。所有者を表示する互換機能で、Android の権限やアクセス制御は変えない。
 
 z2k は `/proc/<pid>/status` と `loginuid` の加工済みの写しを読み取り専用で開き直して返す。Android が `/proc/bus/pci/devices` の読み取りを EACCES で拒んだ場合だけ、ゲストには空の一覧を返す。実際に読める PCI 情報はそのまま渡す。
 

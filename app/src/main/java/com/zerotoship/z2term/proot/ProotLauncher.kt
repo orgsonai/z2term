@@ -549,6 +549,7 @@ class ProotLauncher(private val context: Context) {
         // `z2scan`: 自端末/localhost 限定の脆弱性試験 (自己診断 + nmap/lynis ラッパー)。
         ensureZ2ScanScript(rootfs)
         ensureZ2DoctorScript(rootfs)
+        ensureLinuxCompatibility(rootfs)
         // `z2-macro`: 自動化マクロの同梱サンプル (list/install/show/run)。
         ensureZ2MacroScripts(rootfs)
         // `z2-pacman-keyring`: Arch の鍵束を初期化するワンショット (pacman が無い distro では no-op)。
@@ -816,6 +817,7 @@ class ProotLauncher(private val context: Context) {
         // `z2scan`: 自端末/localhost 限定の脆弱性試験 (自己診断 + nmap/lynis ラッパー)。
         ensureZ2ScanScript(rootfs)
         ensureZ2DoctorScript(rootfs)
+        ensureLinuxCompatibility(rootfs)
         // `z2-macro`: 自動化マクロの同梱サンプル (list/install/show/run)。
         ensureZ2MacroScripts(rootfs)
         ensurePacmanKeyringScript(rootfs)
@@ -1807,9 +1809,18 @@ class ProotLauncher(private val context: Context) {
     // Arch の実体はパッケージ管理に任せ、利用者が置いたコマンドは置換しない。
     private fun ensureAurLauncher(rootfs: File) {
         if (!File(rootfs, "usr/bin/yay").isFile) return
+        installManagedTool(rootfs, "aur-launcher.sh", "usr/local/bin/yay", "# z2term-aur-launcher")
+    }
+
+    private fun ensureLinuxCompatibility(rootfs: File) {
+        installManagedTool(rootfs, "z2term-service.py", "usr/local/lib/z2term-service.py", "# z2term-compat")
+        installManagedTool(rootfs, "z2compat", "usr/local/bin/z2compat", "# z2term-compat")
+    }
+
+    private fun installManagedTool(rootfs: File, asset: String, guestPath: String, marker: String) {
         runCatching {
-            val dir = File(rootfs, "usr/local/bin").apply { mkdirs() }
-            val dest = File(dir, "yay")
+            val dest = File(rootfs, guestPath)
+            val dir = requireNotNull(dest.parentFile).apply { mkdirs() }
             val existing = try {
                 android.system.Os.lstat(dest.path)
             } catch (e: android.system.ErrnoException) {
@@ -1818,13 +1829,17 @@ class ProotLauncher(private val context: Context) {
             }
             if (existing != null) {
                 if (!android.system.OsConstants.S_ISREG(existing.st_mode)) return
-                if (dest.bufferedReader().use { it.readLine(); it.readLine() } != "# z2term-aur-launcher") return
+                if (dest.length() > 256 * 1024) return
+                val managed = dest.bufferedReader().use { input ->
+                    input.readLine() == marker || input.readLine() == marker
+                }
+                if (!managed) return
             }
             val lang = if (LocaleHelper.language(context) == LocaleHelper.LANG_JA) "ja" else "en"
-            val body = context.assets.open("aur-launcher.sh").bufferedReader().use { it.readText() }
+            val body = context.assets.open(asset).bufferedReader().use { it.readText() }
                 .replace("@APP_LANG@", lang)
-            if (dest.isFile && dest.readText() == body) return
-            val tmp = File.createTempFile(".aur-", ".tmp", dir)
+            if (dest.isFile && dest.canExecute() && dest.readText() == body) return
+            val tmp = File.createTempFile(".z2-", ".tmp", dir)
             try {
                 tmp.writeText(body)
                 check(tmp.setReadable(true, false) && tmp.setExecutable(true, false))
@@ -1832,7 +1847,7 @@ class ProotLauncher(private val context: Context) {
             } finally {
                 tmp.delete()
             }
-        }.onFailure { Log.w(TAG, "AUR launcher", it) }
+        }.onFailure { Log.w(TAG, "install $guestPath", it) }
     }
 
     /**

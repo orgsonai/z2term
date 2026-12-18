@@ -3125,7 +3125,52 @@ static void proc_link_guest(const char *lnk, char *buf, size_t cap, long *ret) {
     memcpy(buf, gb, gl);
     *ret = (long)gl;
 }
-static int handle_path(long nr, unsigned long long *r, long *ret) {
+// Opt-in guest ownership metadata. This changes stat results, never Android credentials
+// or access checks. Restrict writes to the private rootfs, excluding external binds.
+static int g_owner_meta;
+#define OWNER_ATTR "user.z2k.owner.v1"
+struct guest_owner { unsigned int uid, gid; };
+
+static int owner_private(const char *path) {
+    return g_z2p.root_len && startswith(path, g_z2p.root) && path[g_z2p.root_len] == '/';
+}
+
+static int owner_private_fd(long fd) {
+    char link[48], path[Z2P_MAX];
+    size_t n = put_str_raw(link, "/proc/self/fd/");
+    link[n + put_dec(link + n, (unsigned long)fd)] = 0;
+    long len = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)link, (long)path, sizeof(path) - 1, 0, 0);
+    if (len <= 0) return 0;
+    path[len] = 0;
+    return owner_private(path);
+}
+
+static int owner_read(const char *path, long fd, struct guest_owner *v) {
+    long n = z2_raw_svc(path ? SYS_lgetxattr : SYS_fgetxattr, path ? (long)path : fd,
+                        (long)OWNER_ATTR, (long)v, sizeof(*v), 0, 0);
+    return n == (long)sizeof(*v) && v->uid != CRED_KEEP && v->gid != CRED_KEEP;
+}
+
+static void owner_write(const char *path, long fd, unsigned int uid, unsigned int gid) {
+    struct guest_owner old = {0, 0};
+    if (uid == CRED_KEEP || gid == CRED_KEEP) {
+        if (!owner_read(path, fd, &old)) old = (struct guest_owner){0, 0};
+        if (uid == CRED_KEEP) uid = old.uid;
+        if (gid == CRED_KEEP) gid = old.gid;
+    }
+    if (!uid && !gid) {
+        z2_raw_svc(path ? SYS_lremovexattr : SYS_fremovexattr, path ? (long)path : fd,
+                   (long)OWNER_ATTR, 0, 0, 0, 0);
+        return;
+    }
+    struct guest_owner v = {uid, gid};
+    z2_raw_svc(path ? SYS_lsetxattr : SYS_fsetxattr, path ? (long)path : fd,
+               (long)OWNER_ATTR, (long)&v, sizeof(v), 0, 0);
+}
+
+// Carry the guest values separately until after normal Android uid/gid mapping.
+// A guest UID may itself equal the numeric Android app UID.
+static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_owner *owner) {
     // FUSE (§fuse): /dev/fuse の代わりと、マウント先の中のパス
     if (g_fuse_on && nr == SYS_openat && r[1] && streq((const char *)r[1], "/dev/fuse")) { *ret = fdev_open((long)r[2]); return 1; }
     if (g_fuse_on && nr == SYS_openat && r[1] && (r[2] & O_ACCMODE) == O_RDONLY) {  // FUSE のマウントを /proc/mounts などに足す
@@ -3473,7 +3518,18 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             }
         }
         if ((nr == SYS_getxattr || nr == SYS_lgetxattr) && a[1] && streq((const char *)a[1], SELX_NAME)) { *ret = -ENODATA; return 1; }  // §selx
-        if (nr == 439) {
+        int own_path = g_owner_meta && g_fakeroot && !g_userns.on &&
+                       a[1] == (unsigned long long)(uintptr_t)h1 && owner_private(h1);
+        int own_create = own_path && (g_cred.uid[CR_FS] || g_cred.gid[CR_FS]);
+        // An O_CREAT open can reuse an existing file. Only label an atomic new creation.
+        if (own_create && nr == SYS_openat && (a[2] & O_CREAT) && !(a[2] & 010000000 /* O_PATH */)) {
+            long flags = (long)a[2];
+            a[2] |= O_EXCL;
+            *ret = z2trap_fwd6(nr, a);
+            a[2] = (unsigned long long)flags;
+            if (*ret >= 0) owner_write(0, *ret, g_cred.uid[CR_FS], g_cred.gid[CR_FS]);
+            else if (*ret == -EEXIST && !(flags & O_EXCL)) *ret = z2trap_fwd6(nr, a);
+        } else if (nr == 439) {
             // Android が拒む環境では、毎回試すと SIGSYS の処理中に再び SIGSYS が届く。
             *ret = g_no_faccessat2 ? -ENOSYS : z2trap_fwd6(nr, a);
             if (*ret == -ENOSYS) *ret = faccessat2_emul(a);
@@ -3522,6 +3578,23 @@ static int handle_path(long nr, unsigned long long *r, long *ret) {
             // 負荷の情報 (PSI) は Android が読ませない。PSI の無いカーネルと同じく「無い」と答える (1.1.110)。
             // Docker の BuildKit は無ければ使わずに進むが、EACCES だと「failed to solve」で build ごと止まっていた
             else if (startswith(h1, "/proc/pressure/")) *ret = -ENOENT;
+        }
+        if (own_create && nr == SYS_mkdirat && *ret == 0)
+            owner_write(h1, -1, g_cred.uid[CR_FS], g_cred.gid[CR_FS]);
+        if (g_owner_meta && g_fakeroot && !g_userns.on && nr == SYS_fchownat && g_cred.uid[CR_EFF] == 0 &&
+            (*ret == 0 || *ret == -EPERM || *ret == -EACCES)) {
+            if (own_path) owner_write(h1, -1, (unsigned int)a[2], (unsigned int)a[3]);
+            else if ((a[4] & 0x1000) && a[1] && !*(const char *)a[1] && owner_private_fd((long)(int)a[0]))
+                owner_write(0, (long)(int)a[0], (unsigned int)a[2], (unsigned int)a[3]);
+        }
+        if (g_owner_meta && g_fakeroot && !g_userns.on && *ret == 0 &&
+            (nr == SYS_newfstatat || nr == SYS_statx)) {
+            int sx = nr == SYS_statx;
+            struct guest_owner v;
+            if (own_path && owner_read(h1, -1, &v)) *owner = v;
+            else if (!own_path && (a[sx ? 2 : 3] & 0x1000 /* AT_EMPTY_PATH */) &&
+                     (!a[1] || !*(const char *)a[1]) && owner_private_fd((long)(int)a[0]) &&
+                     owner_read(0, (long)(int)a[0], &v)) *owner = v;
         }
         if (*ret == 0 && (nr == SYS_newfstatat || nr == SYS_statx) && a[ps->path] == (unsigned long long)(uintptr_t)h1)
             lc_fake(nr, h1, nr == SYS_newfstatat ? a[2] : a[4]);
@@ -5146,7 +5219,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
     }
     // sendmsg・recvmsg: 宛先の読み替え (rootfs のとき) と SCM_CREDENTIALS (root の見せかけのとき) (§sock)
     if (nr == SYS_sendmsg || nr == SYS_recvmsg) { r[0] = (unsigned long long)sock_msg(nr, r); return; }
-    if (g_z2p.root_len && handle_path(nr, r, &ret)) {
+    struct guest_owner owner = {CRED_KEEP, CRED_KEEP};
+    if (g_z2p.root_len && handle_path(nr, r, &ret, &owner)) {
         ret = empty_path_fake(nr, r, ret);  // stat を断られる装置・/proc のファイルを fd で (dev_fake_fstat_nr)
         if (nr == SYS_fstatfs || nr == SYS_statx) ret = sysctl_fake_fs(nr, r, ret);  // 名前空間ごとの sysctl の fd
         if (nr == SYS_statx) ret = statx_unique_fix(r, ret);
@@ -5163,8 +5237,8 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
             if (nr == SYS_newfstatat) { u = (unsigned int *)(r[2] + Z2ST_OFF_UID); gid = (unsigned int *)(r[2] + Z2ST_OFF_GID); }
             // struct statx: mask(4) blksize(4) attributes(8) nlink(4) uid(4) gid(4)
             else if (nr == SYS_statx) { u = (unsigned int *)(r[4] + 20); gid = (unsigned int *)(r[4] + 24); }
-            if (u && *u == (unsigned int)g_real_uid) *u = 0;
-            if (gid && *gid == (unsigned int)g_real_gid) *gid = 0;
+            if (u && *u == (unsigned int)g_real_uid) *u = owner.uid == CRED_KEEP ? 0 : owner.uid;
+            if (gid && *gid == (unsigned int)g_real_gid) *gid = owner.gid == CRED_KEEP ? 0 : owner.gid;
         }
         return;
     }
@@ -5173,14 +5247,20 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
         if (ret == -EACCES) ret = dev_fake_fstat((long)(int)r[0], r[1]);  // stat を断られる装置 (dev_fake_stat)
         if (ret == 0) {
             unsigned int *u = (unsigned int *)(r[1] + Z2ST_OFF_UID), *gid = (unsigned int *)(r[1] + Z2ST_OFF_GID);
-            if (*u == (unsigned int)g_real_uid) *u = 0;
-            if (*gid == (unsigned int)g_real_gid) *gid = 0;
+            struct guest_owner v;
+            if (g_owner_meta && !g_userns.on && *u == (unsigned int)g_real_uid &&
+                owner_private_fd((long)(int)r[0]) && owner_read(0, (long)(int)r[0], &v)) owner = v;
+            if (*u == (unsigned int)g_real_uid) *u = owner.uid == CRED_KEEP ? 0 : owner.uid;
+            if (*gid == (unsigned int)g_real_gid) *gid = owner.gid == CRED_KEEP ? 0 : owner.gid;
         }
         r[0] = (unsigned long long)ret;
         return;
     }
     if (g_fakeroot && (nr == SYS_fchown || nr == SYS_fchmod)) {  // fchownat・fchmodat と同じ (fd で指すもの)
         ret = z2trap_fwd6(nr, r);
+        if (g_owner_meta && !g_userns.on && nr == SYS_fchown && g_cred.uid[CR_EFF] == 0 &&
+            (ret == 0 || ret == -EPERM || ret == -EACCES) && owner_private_fd((long)(int)r[0]))
+            owner_write(0, (long)(int)r[0], (unsigned int)r[1], (unsigned int)r[2]);
         r[0] = (unsigned long long)((ret == -EPERM || ret == -EACCES) && g_cred.uid[CR_EFF] == 0 ? 0 : ret);
         return;
     }
@@ -5810,6 +5890,8 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
 
     trace_open(envp);  // Z2K_TRACE= (z2k 自身の記録)
+    for (long i = 0; envp[i]; i++)
+        if (streq(envp[i], "Z2K_OWNERS=1")) g_owner_meta = 1;
     crash_open(envp);  // Z2K_CRASHLOG= (落ちたときの記録・§crash)
 
     // 対象の argv。最初の起動では argv[ai] がそのまま argv[0]

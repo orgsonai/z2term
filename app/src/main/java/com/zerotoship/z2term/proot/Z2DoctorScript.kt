@@ -99,8 +99,8 @@ fun z2doctorScript(lang: String = "ja"): String {
     val allGood = t("doctor.allGood", en = "No problems found.", ja = "問題は見つかりませんでした。")
     val someBad = t("doctor.someBad", en = "issues found:", ja = "気になる点:")
     val usage = t("doctor.usage",
-        en = "usage: z2doctor [--share | --clip]   (--share hands the report to Android's share sheet)",
-        ja = "usage: z2doctor [--share | --clip]   (--share で報告文を共有シートに渡します)"
+        en = "usage: z2doctor [--share | --clip | --linux]   (--share hands the report to Android's share sheet)",
+        ja = "usage: z2doctor [--share | --clip | --linux]   (--share で報告文を共有シートに渡します)"
     )
     val pausedYes = t("doctor.pausedYes", en = "paused", ja = "一時停止中")
 
@@ -137,6 +137,7 @@ fun z2doctorScript(lang: String = "ja"): String {
         |none() { say "--  ${d}1"; }
         |
         |case "${d}1" in
+        |  --linux) exec /usr/local/bin/z2compat check ;;
         |  -h|--help|help) echo "$usage"; exit 0 ;;
         |esac
         |

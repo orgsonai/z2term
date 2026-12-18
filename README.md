@@ -110,7 +110,7 @@ If you want the largest package repository and the most battle-tested tooling on
 
 | | Z2Term | Termux + its add-ons |
 |---|---|---|
-| Linux distribution | Alpine / Ubuntu / Arch / Kali (Arch includes AUR compatibility checks for ARM64) | `proot-distro` installs one |
+| Linux distribution | Alpine / Ubuntu / Arch / Kali · Use `z2compat` for Linux diagnostics and service control (Arch includes AUR compatibility checks for ARM64) | `proot-distro` installs one |
 | Linux GUI | A GUI tab inside the app, with audio and video. The same viewer opens remote VNC / RDP desktops | A separate X11, VNC or RDP viewer app |
 | Drive Android from the shell | Built in (~40 `z2-*` helpers) | A separate companion app |
 | Run on device events | Built in (`z2-when`), with an Automation tab, run logs and a kill switch | A separate companion app, usually with a third-party automation app |

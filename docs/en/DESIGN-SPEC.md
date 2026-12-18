@@ -1,6 +1,10 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-19 / Target version: 1.2.106 (versionCode 1279)
+Last updated: 2026-12-19 / Target version: 1.2.107 (versionCode 1280)
+
+Linux tab startup installs `z2compat` and a service helper, preserving user files. `z2doctor --linux` runs the same diagnostics. The checks query the systemd manager version and D-Bus ListNames. Each managed name and UID has a lock. The helper tracks a single foreground process by session ID and start time and sends SIGTERM via pidfd. A five-second timeout preserves state and returns failure. Command arguments are not saved.
+
+In z2k, `Z2K_OWNERS=1` records virtual UID/GID in `user.z2k.owner.v1` on rootfs files and directories. O_CREAT first tries O_EXCL to distinguish new files from existing ones. This covers openat, mkdirat, root ownership changes, stat, statx and fstat. External mounts and user namespaces are excluded. Unsupported attributes fall back to ordinary guest ownership. Android permissions and access checks remain unchanged.
 
 z2k reopens synthetic copies of `/proc/<pid>/status` and `loginuid` in read-only mode. Guests receive an empty PCI list only when Android denies a read of `/proc/bus/pci/devices` with EACCES. Readable lists pass through unchanged.
 

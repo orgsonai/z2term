@@ -1,0 +1,116 @@
+#!/bin/sh
+# z2term-compat
+set -u
+msg() { case '@APP_LANG@' in ja) echo "$1";; *) echo "$2";; esac; }
+has() { command -v "$1" >/dev/null 2>&1; }
+bus() {
+    has dbus-send && has timeout || return 2
+    [ "$1" != session ] || [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || return 1
+    timeout 3 dbus-send "--$1" --print-reply --reply-timeout=1500 \
+        --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames >/dev/null 2>&1
+}
+manager() {
+    if has apt-get; then echo apt-get
+    elif has apk; then echo apk
+    elif has pacman; then echo pacman
+    else echo '?'; fi
+}
+report() {
+    sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null
+    printf '%s / uid=%s / %s\n' "$(uname -m)" "$(id -u)" "$(manager)"
+    if [ -d /run/systemd/system ] && has systemctl && has timeout &&
+       timeout 3 systemctl show --property=Version --value 2>/dev/null | grep -q '[0-9]'; then
+        echo 'OK systemd'
+    else
+        msg '-- systemd 応答なし。常駐コマンドは z2compat start で個別に起動できます。' '-- No systemd response. Use z2compat start for foreground services.'
+    fi
+    for kind in system session; do
+        if bus "$kind"; then echo "OK D-Bus ($kind)"
+        else
+            result=$?
+            if [ "$result" = 2 ]; then echo "-- D-Bus ($kind): dbus-send / timeout ?"
+            elif [ "$kind" = system ]; then echo '-- D-Bus (system): z2compat bus-start'
+            else echo '-- D-Bus (session): z2compat session COMMAND'; fi
+        fi
+    done
+    for file in /proc/self/status /proc/self/stat /proc/sys/fs/inotify/max_user_watches /proc/bus/pci/devices /sys/bus/pci/devices /sys/fs/cgroup/cgroup.controllers; do
+        if [ -d "$file" ]; then ls "$file" >/dev/null 2>&1
+        else head -c 1 "$file" >/dev/null 2>&1; fi
+        if [ "$?" = 0 ]; then echo "OK $file"; else echo "-- $file"; fi
+    done
+    msg 'サービスはプロセスと応答を別々に確認してください。' 'Check process liveness and service readiness separately.'
+    if has python3; then
+        python3 -I -B -c '
+import fcntl, os, tempfile
+with open("/proc/self/status","rb") as f:
+    print("OK" if fcntl.fcntl(f,fcntl.F_GETFL)&os.O_ACCMODE == os.O_RDONLY else "NG", "status O_RDONLY")
+with tempfile.NamedTemporaryFile(dir="/tmp") as f:
+    print("OK" if os.fstat(f.fileno()).st_uid == os.geteuid() else "NG", "file uid", os.geteuid())
+    try:
+        os.setxattr(f.fileno(), "user.z2check", b"1")
+        print("OK user.xattr")
+    except OSError:
+        print("-- user.xattr")
+' || echo '-- /tmp / proc'
+    else echo '-- python3: service / owner checks unavailable'; fi
+    if has dpkg; then dpkg --audit || echo 'NG dpkg --audit'; fi
+    if has pacman && [ -e /var/lib/pacman/db.lck ]; then echo '-- pacman: /var/lib/pacman/db.lck'; fi
+    if has apk && [ ! -d /run/openrc ]; then echo '-- OpenRC: /run/openrc'; fi
+}
+service() {
+    if ! has python3; then msg 'サービス管理には Python 3 が必要です。' 'Service control requires Python 3.' >&2; return 1; fi
+    [ "$(head -n 1 /usr/local/lib/z2term-service.py)" = '# z2term-compat' ] || exit 1
+    python3 -I -B /usr/local/lib/z2term-service.py "$@"
+}
+case ${1:-check} in
+    check) report ;;
+    owners)
+        shift
+        [ "$#" -gt 0 ] || exit 2
+        grep -q libz2k.so /proc/self/maps 2>/dev/null || { echo 'z2k required' >&2; exit 1; }
+        version=$(z2version --short | sed -n 's/.*(\([0-9]*\)).*/\1/p')
+        [ "${version:-0}" -ge 1280 ] || { echo 'z2k 1.2.107+ required' >&2; exit 1; }
+        export Z2K_OWNERS=1
+        exec "$@" ;;
+    session)
+        shift
+        [ "$#" -gt 0 ] || exit 2
+        if bus session; then exec "$@"; fi
+        exec dbus-run-session -- "$@" ;;
+    bus-start)
+        if bus system; then echo 'OK D-Bus (system)'; exit 0; fi
+        has dbus-send && has timeout && has dbus-daemon || { echo 'dbus-send / timeout / dbus-daemon ?' >&2; exit 1; }
+        [ ! -S /run/dbus/system_bus_socket ] || { echo 'D-Bus socket exists' >&2; exit 1; }
+        mkdir -p /run/dbus || exit 1
+        service start system-bus dbus-daemon --system --nofork --nopidfile || exit 1
+        if ! bus system; then
+            echo 'D-Bus: no reply. Check z2compat log system-bus' >&2
+            exit 1
+        fi
+        echo 'OK D-Bus (system)' ;;
+    start|status|stop|restart|log) service "$@" ;;
+    plan|install)
+        action=$1; shift
+        [ "$#" -gt 0 ] || exit 2
+        for name do case $name in ''|-*|*[!a-zA-Z0-9._+:@-]*) echo "Invalid package: $name" >&2; exit 2;; esac; done
+        case "$(manager):$action" in
+            apt-get:plan) set -- apt-get -s install "$@" ;;
+            apt-get:install) set -- apt-get install "$@" ;;
+            apk:plan) set -- apk add --simulate "$@" ;;
+            apk:install) set -- apk add --interactive "$@" ;;
+            pacman:plan) set -- pacman -Sp "$@" ;;
+            pacman:install) set -- pacman -S "$@" ;;
+            *) echo 'apt-get / apk / pacman ?' >&2; exit 1 ;;
+        esac
+        "$@"; rc=$?
+        if [ "$rc" -ne 0 ]; then report >&2
+        elif [ "$action" = install ]; then
+            msg 'サービスの起動は別途確認してください。' 'Check service startup separately.'
+        fi
+        exit "$rc" ;;
+    *)
+        echo 'z2compat check | plan PKG... | install PKG... | session COMMAND... | bus-start | owners COMMAND...'
+        echo 'z2compat start|restart NAME COMMAND... | status|stop|log NAME'
+        msg '常駐するコマンドをフォアグラウンドモードで指定します。restart でもコマンドを指定してください。' 'Use foreground mode. Supply the command again for restart.'
+        case $1 in help|--help|-h) exit 0;; *) exit 2;; esac ;;
+esac

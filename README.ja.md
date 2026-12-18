@@ -110,7 +110,7 @@ Android のターミナルで、いちばん多くのパッケージと実績が
 
 | | Z2Term | Termux + アドオン群 |
 |---|---|---|
-| Linux ディストロ | Alpine / Ubuntu / Arch / Kali を導入可 (Arch では AUR の ARM64 対応を確認可能) | `proot-distro` で導入 |
+| Linux ディストロ | Alpine / Ubuntu / Arch / Kali を導入可 · 共通の Linux 診断とサービス管理は `z2compat` (Arch では AUR の ARM64 対応を確認可能) | `proot-distro` で導入 |
 | Linux の GUI | アプリ内の GUI タブ（音声・動画つき）。同じビューアでリモートの VNC / RDP も開ける | 別の X11 / VNC / RDP ビューアアプリ |
 | シェルから Android を操作 | 内蔵（約 40 個の `z2-*`） | 別のアプリが必要 |
 | イベントで自動実行 | 内蔵（`z2-when`）。自動化タブ・実行の記録・一括停止つき | 別のアプリ。多くは市販の自動化アプリと併用 |
