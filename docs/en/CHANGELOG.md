@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.98 (versionCode 1271)** Fixed the green freeform outline moving to a menu opened in the window (1.2.94 did not fix it). Android drops the main window from its list while a menu is open, so a smaller window inside the main one is now treated as a menu and the outline stays on the main window.
+
 **1.2.97 (versionCode 1270)** Added Log list to the ⚪ double-tap sheet. It is a separate page listing the readable logs (`.txt` and so on) newest first, each with Open in terminal (a new tab shows the log without the timestamps at the start of each line), Copy path and Delete. Files being recorded cannot be deleted. The replay recording list also gained Copy path.
 
 **1.2.96 (versionCode 1269)** The green freeform outline now reaches around the caption bar at the top of the window (the strip with the close button). Android draws that bar over the window, so it used to hide the top of the outline.

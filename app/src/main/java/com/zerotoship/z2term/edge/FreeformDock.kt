@@ -303,6 +303,12 @@ internal object FreeformDock {
             val window = shown[entry.pkg]
             val full = window?.full
             val bounds = window?.bounds
+            // メニューなどの小窓が開いている間、端末は本体の窓を一覧から外して小窓だけを返す (1.2.98)。
+            // 枠を付けた窓が消え、その内側に同じアプリの小さい窓が出たら、本体はまだあると見て何も変えない。
+            val held = entry.frame
+            val last = entry.last
+            if (held != null && window != null && !window.full && window.id != held.windowId &&
+                bounds != null && last != null && last.contains(bounds) && last != bounds) continue
             if (Build.VERSION.SDK_INT >= 34 && outline && window != null && !window.full &&
                 bounds != null && !bounds.isEmpty) {
                 if (entry.frame?.windowId != window.id) entry.detach()
