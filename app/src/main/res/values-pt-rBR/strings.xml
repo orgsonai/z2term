@@ -1578,7 +1578,7 @@ Fontes: %14$d</string>
     <string name="settings_gui_scroll_fling">Continuar a rolagem GUI depois de levantar o dedo</string>
     <string name="settings_gui_scroll_fling_desc">Ativado: ao deslizar rápido, a rolagem continua nessa velocidade e vai diminuindo até parar (como em um celular). Toque na tela para parar (esse toque não é um clique). Desativado: a rolagem para quando você levanta o dedo.</string>
     <string name="settings_ssh_responsive">Priorizar SSH com a tela apagada</string>
-    <string name="settings_ssh_responsive_desc">Mantém a CPU ativa durante conexões SSH mesmo na economia de energia. Consome mais bateria. O keepalive passa a valer na próxima inicialização do serviço sshd. Com a tela apagada, envia um ping ao roteador Wi-Fi a cada 50 ms.</string>
+    <string name="settings_ssh_responsive_desc">Somente enquanto há conexão com o servidor SSH integrado, mantém a CPU ativa mesmo na economia de energia e, com a tela apagada, envia um ping ao roteador Wi-Fi a cada 50 ms para responder mais rápido. O consumo de bateria só aumenta durante as conexões; sem conexão, não muda. O keepalive passa a valer na próxima inicialização do serviço sshd.</string>
     <string name="log_text_list_open">Lista de logs</string>
     <string name="log_text_list_desc">Logs legíveis da pasta de salvamento: abra no terminal, copie o caminho ou exclua.</string>
     <string name="log_text_list_back">Voltar</string>

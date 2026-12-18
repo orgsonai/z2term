@@ -1557,7 +1557,7 @@ Phông chữ: %14$d</string>
     <string name="settings_gui_scroll_fling">Tiếp tục cuộn GUI sau khi nhấc ngón tay</string>
     <string name="settings_gui_scroll_fling_desc">Bật: khi vuốt nhanh rồi nhấc tay, việc cuộn tiếp tục với tốc độ đó và chậm dần đến khi dừng (như trên điện thoại). Chạm vào màn hình để dừng (lần chạm đó không phải là nhấp chuột). Tắt: cuộn dừng khi bạn nhấc ngón tay.</string>
     <string name="settings_ssh_responsive">Ưu tiên phản hồi SSH khi tắt màn hình</string>
-    <string name="settings_ssh_responsive_desc">Giữ CPU thức khi có kết nối SSH kể cả ở chế độ tiết kiệm pin. Tốn pin hơn. Keepalive áp dụng từ lần khởi động dịch vụ sshd tiếp theo. Khi màn hình tắt, gửi ping đến bộ định tuyến Wi-Fi mỗi 50 ms.</string>
+    <string name="settings_ssh_responsive_desc">Chỉ khi có kết nối tới máy chủ SSH tích hợp, CPU được giữ thức kể cả ở chế độ tiết kiệm pin, và khi màn hình tắt sẽ gửi ping đến bộ định tuyến Wi-Fi mỗi 50 ms để phản hồi nhanh hơn. Chỉ tốn pin hơn trong lúc kết nối; khi không có kết nối thì không thay đổi. Keepalive áp dụng từ lần khởi động dịch vụ sshd tiếp theo.</string>
     <string name="log_text_list_open">Danh sách nhật ký</string>
     <string name="log_text_list_desc">Nhật ký dễ đọc trong thư mục lưu: mở trong terminal, sao chép đường dẫn hoặc xóa.</string>
     <string name="log_text_list_back">Quay lại</string>

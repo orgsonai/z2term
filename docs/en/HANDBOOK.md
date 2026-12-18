@@ -886,7 +886,7 @@ out of the box, so there is nothing to add to `~/.bashrc`.
 
 ## 7. Connecting to Z2Term from a PC (SSH server)
 
-**Slow input with the screen off?** Turn on Settings › Battery and network › Prioritize SSH response with screen off (off by default). This applies to the built-in `sshd` run as a resident server. Connections keep the CPU awake even in low-power mode, using more battery. Restart the resident `sshd` to apply keepalive changes after finishing your work, since restarting disconnects clients. With the screen off, the phone pings the Wi-Fi router about every 50 ms. Close unused SSH sessions to save battery. Probes are skipped on VPNs and networks without a supported gateway.
+**Slow input with the screen off?** Turn on Settings › Battery and network › Prioritize SSH response with screen off (off by default). This applies to the built-in `sshd` run as a resident server. Only while someone is connected does it keep the CPU awake, even in low-power mode. Battery use rises only during connections; with no SSH connection, it stays the same. Restart the resident `sshd` to apply keepalive changes after finishing your work, since restarting disconnects clients. During a connection with the screen off, the phone pings the Wi-Fi router about every 50 ms. Close unused SSH sessions. Probes are skipped on VPNs and networks without a supported gateway.
 
 You can turn your phone into an SSH server and log in from a PC.
 

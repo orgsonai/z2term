@@ -1578,7 +1578,7 @@ Polices : %14$d</string>
     <string name="settings_gui_scroll_fling">Poursuivre le défilement GUI après avoir levé le doigt</string>
     <string name="settings_gui_scroll_fling_desc">Activé : après un balayage rapide, le défilement continue à cette vitesse et ralentit jusqu’à l’arrêt (comme sur un téléphone). Touchez l’écran pour l’arrêter (ce toucher n’est pas un clic). Désactivé : le défilement s’arrête quand vous levez le doigt.</string>
     <string name="settings_ssh_responsive">Prioriser SSH quand l’écran est éteint</string>
-    <string name="settings_ssh_responsive_desc">Garde le processeur actif pendant les connexions SSH même en mode économie. Consomme plus de batterie. Les messages de maintien sont appliqués au prochain démarrage du service sshd. Écran éteint, un ping est envoyé au routeur Wi-Fi toutes les 50 ms.</string>
+    <string name="settings_ssh_responsive_desc">Uniquement pendant une connexion au serveur SSH intégré, garde le processeur actif même en mode économie et, écran éteint, envoie un ping au routeur Wi-Fi toutes les 50 ms pour accélérer les réponses. La consommation de batterie n\'augmente que pendant les connexions ; sans connexion, elle ne change pas. Les messages de maintien sont appliqués au prochain démarrage du service sshd.</string>
     <string name="log_text_list_open">Liste des journaux</string>
     <string name="log_text_list_desc">Journaux lisibles du dossier d’enregistrement : ouvrez-les dans le terminal, copiez le chemin ou supprimez-les.</string>
     <string name="log_text_list_back">Retour</string>

@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-18 / Target version: 1.2.103 (versionCode 1276)
+Last updated: 2026-12-19 / Target version: 1.2.104 (versionCode 1277)
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
@@ -370,7 +370,7 @@ emulator state updates are concentrated on a **dedicated single thread** (`z2ter
 
 While keep-alive is on it holds a `PARTIAL_WAKE_LOCK` (keeps the CPU running) and **nothing else**. It is released on detach (keep-alive off), stop and destroy.
 
-**SSH responsiveness (1.2.89)** `sshResponsive` defaults to off. The built-in supervised sshd checks the `ssh-responsive` marker at startup and passes `-K 3` to Dropbear when enabled. Existing connections stay open. When the screen is off or the service has no CPU lock, it checks for Dropbear children of resident server PIDs every three seconds and holds an extra wake lock only during connections without the service lock. With the screen off, the phone pings the Wi-Fi router about every 50 ms. Close unused SSH sessions to save battery. Probes are skipped on VPNs and networks without a supported gateway.An ICMP socket bound to the default Wi-Fi network targets its private IPv4 default gateway.
+**SSH responsiveness (1.2.89)** `sshResponsive` defaults to off. The built-in supervised sshd checks the `ssh-responsive` marker at startup and passes `-K 3` to Dropbear when enabled. Existing connections stay open. When the screen is off or the service has no CPU lock, it checks for Dropbear children of resident server PIDs every three seconds and holds an extra wake lock only during connections without the service lock. During a connection with the screen off, the phone pings the Wi-Fi router about every 50 ms. The wake lock and pings run only during connections, so battery use without a connection matches the off setting. Probes are skipped on VPNs and networks without a supported gateway.An ICMP socket bound to the default Wi-Fi network targets its private IPv4 default gateway.
 
 **Renewed before it expires (1.0.180)**: the WakeLock is held through `RenewingWakeLock`. Each hold carries a 1-hour timeout and renews itself every 30 minutes (`acquire(timeout)` on a non-reference-counted lock replaces the previous timeout). Through 1.0.179 it was taken once with an 8-hour timeout and only renewed in `onStartCommand`, so **8 hours after start-up the service was still running but no WakeLock was held**: with the screen off the CPU slept, the SSH tab's keepalive stopped and the tab dropped within about 15 minutes (seen on a real device). The timeout stays, so if renewal ever stops the lock is still let go within an hour. `onDestroy` calls `close()`, so a start-up thread that tries to acquire afterwards is refused. `ServerDaemonService` uses the same class.
 

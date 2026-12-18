@@ -1581,7 +1581,7 @@ Fuentes: %14$d</string>
     <string name="settings_gui_scroll_fling">Seguir desplazando la GUI al levantar el dedo</string>
     <string name="settings_gui_scroll_fling_desc">Activado: al deslizar rápido, el desplazamiento sigue a esa velocidad y se va frenando hasta parar (como en un teléfono). Toca la pantalla para detenerlo (ese toque no es un clic). Desactivado: el desplazamiento se detiene al levantar el dedo.</string>
     <string name="settings_ssh_responsive">Priorizar SSH con la pantalla apagada</string>
-    <string name="settings_ssh_responsive_desc">Mantiene la CPU activa durante conexiones SSH incluso en modo ahorro. Consume más batería. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd. Con la pantalla apagada se envía un ping al router Wi-Fi cada 50 ms.</string>
+    <string name="settings_ssh_responsive_desc">Solo mientras hay una conexión al servidor SSH integrado, mantiene la CPU activa incluso en modo ahorro y, con la pantalla apagada, envía un ping al router Wi-Fi cada 50 ms para responder más rápido. El consumo de batería solo aumenta durante las conexiones; sin conexión no cambia. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd.</string>
     <string name="log_text_list_open">Lista de registros</string>
     <string name="log_text_list_desc">Registros legibles de la carpeta de guardado: ábrelos en el terminal, copia la ruta o elimínalos.</string>
     <string name="log_text_list_back">Atrás</string>
