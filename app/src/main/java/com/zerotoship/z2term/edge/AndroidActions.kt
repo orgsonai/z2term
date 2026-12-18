@@ -117,6 +117,22 @@ class AndroidActions : AccessibilityService() {
 
     private fun area(r: Rect) = r.width().toLong() * r.height()
 
+    /**
+     * 窓の枠を付けたときに、画面上の窓を全部ログへ出す (1.2.95・調査用)。システムが描く窓のつまみ
+     * (掴む所・×) がどの窓に属するかを確かめるため。メインスレッド。
+     */
+    @Suppress("DEPRECATION")
+    internal fun logWindows(tag: String) {
+        val current = windows
+        try {
+            for (w in current) {
+                val r = Rect().also { w.getBoundsInScreen(it) }
+                val pkg = runCatching { w.root?.let { n -> try { n.packageName } finally { n.recycle() } } }.getOrNull()
+                android.util.Log.i(tag, "window id=${w.id} type=${w.type} layer=${w.layer} title=${w.title} pkg=$pkg screen=$r")
+            }
+        } finally { current.forEach { it.recycle() } }
+    }
+
     /** [appWindows] の 1 件。[bounds] は画面いっぱいではない窓の四角 (無ければ null)。 */
     internal data class AppWindow(val id: Int, val full: Boolean, val bounds: Rect?)
 

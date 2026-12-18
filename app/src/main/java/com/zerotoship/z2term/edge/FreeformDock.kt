@@ -285,6 +285,7 @@ internal object FreeformDock {
                     if (entry.frameFailed != window.id) {
                         entry.frame = runCatching { AttachedFrame.create(service, window.id) }.getOrNull()
                         entry.frameFailed = if (entry.frame == null) window.id else null
+                        runCatching { service.logWindows("AttachedFrame") }
                     }
                 } else if (entry.last != bounds) {
                     runCatching { entry.frame?.boundsChanged() }.onFailure { entry.detach() }

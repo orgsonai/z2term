@@ -115,6 +115,7 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
                     if ((settled || !previous.isEmpty) && !node.refresh()) continue
                     val bounds = Rect().also { node.getBoundsInWindow(it) }
                     if (bounds.isEmpty) continue
+                    if (settled) Log.i("AttachedFrame", "window $windowId screen=$screen local=$bounds")
                     withContext(Dispatchers.Main.immediate) { resize(bounds) }
                     previous.set(screen)
                 } catch (e: CancellationException) {
