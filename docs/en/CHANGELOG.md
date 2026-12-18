@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.92 (versionCode 1265)** Freeform outlines now use window-local measurements to account for scaled windows. Repeated updates during movement and resizing are grouped.
+
 **1.2.91 (versionCode 1264)** Play in the ⚪ list now streams recordings directly to reduce overhead for frequent full-screen updates. New recordings preserve font size changes. Older recordings use the recorded grid to estimate the font size.
 
 **1.2.90 (versionCode 1263)** Freeform window outlines are now on by default. If you turned them off, they stay off.

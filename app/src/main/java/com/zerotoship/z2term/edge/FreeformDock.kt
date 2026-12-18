@@ -192,16 +192,10 @@ internal object FreeformDock {
     }
 
     /** 窓が替わったとき ([AndroidActions] のメインスレッド)。見張っているものが無ければ何もしない。 */
-    fun onWindowsChanged(service: AndroidActions, id: Int) {
+    fun onWindowsChanged(id: Int, boundsChanged: Boolean) {
         if (entries.isEmpty()) return
-        // Translation follows the parent directly. Only adjust local dimensions on resize.
-        if (outline && Build.VERSION.SDK_INT >= 34) {
-            val entry = entries.values.firstOrNull { it.frame?.windowId == id }
-            if (entry != null) runCatching {
-                val bounds = android.graphics.Rect()
-                service.windows.firstOrNull { it.id == id }?.getBoundsInScreen(bounds)
-                if (!bounds.isEmpty) entry.frame?.resize(bounds)
-            }.onFailure { entry.detach() }
+        if (boundsChanged && outline && Build.VERSION.SDK_INT >= 34) {
+            entries.values.firstOrNull { it.frame?.windowId == id }?.frame?.boundsChanged()
         }
         schedule()
     }
@@ -286,8 +280,8 @@ internal object FreeformDock {
                 bounds != null && !bounds.isEmpty) {
                 if (entry.frame?.windowId != window.id) entry.detach()
                 runCatching {
-                    if (entry.frame == null) entry.frame = AttachedFrame.create(service, window.id, bounds)
-                    else entry.frame?.resize(bounds)
+                    if (entry.frame == null) entry.frame = AttachedFrame.create(service, window.id)
+                    else if (entry.last != bounds) entry.frame?.boundsChanged()
                 }.onFailure { entry.detach() }
             } else entry.detach()
             when {

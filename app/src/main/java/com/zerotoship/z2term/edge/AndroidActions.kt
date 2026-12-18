@@ -137,8 +137,12 @@ class AndroidActions : AccessibilityService() {
             while (windowPackages.size > 64) windowPackages.remove(windowPackages.keys.first())
             event.packageName?.toString()?.let { if (it != foregroundApp) noteForegroundApp(it, event.windowId) }
         }
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-            event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) FreeformDock.onWindowsChanged(this, event?.windowId ?: -1)
+        if (event != null && (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
+            val boundsChanged = event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+                (event.windowChanges and AccessibilityEvent.WINDOWS_CHANGE_BOUNDS) != 0
+            FreeformDock.onWindowsChanged(event.windowId, boundsChanged)
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) FreeformDock.onClicked(this, event)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) nodeScroll.onScrolled(event)
         if ((autoScroll.running || nodeScroll.running) && (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
