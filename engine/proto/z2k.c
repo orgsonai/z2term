@@ -3008,6 +3008,28 @@ static long selx_list_fix(long ret, char *buf, long size, long gnr, long target)
     long g = z2_raw_svc(gnr, target, (long)SELX_NAME, 0, 0, 0, 0);
     return g >= 0 ? ret - (long)sizeof(SELX_NAME) : ret;
 }
+
+// ---- アプリが書けない xattr の名前を user.* へ読み替える (パス版・fd 版の共通) -------------------------------
+// OverlayFS の印は trusted.overlay.* でなく user.overlay.* に置く (アプリは trusted.* を書けない・読めない)。
+// ファイルの capability (security.capability) は、root の見せかけなら user.security.capability に置く (1.1.15)。
+// 本物の root は書けるが、Android はアプリに security.* を書かせない (EPERM)。openSUSE などのイメージは newgidmap に
+// 付いていて、Podman が層を展開できなかった。カーネルはどちらにしても効かせないので、書いた値を読めれば足りる。
+// apk は展開した一時ファイルを開いて fsetxattr で付けるので、fd 版も同じに読み替える (Alpine の
+// gstreamer-ptp-helper などで「Failed to set xattrs」が出て、apk の操作が毎回失敗で終わっていた・1.2.108)
+// 読み替えたら buf (300 バイト) を、そのままなら name を返す
+static const char *xattr_host_name(const char *name, char *buf) {
+    if (!name) return name;
+    if (startswith(name, "trusted.overlay.") && strlen(name) < 300 - 8) {
+        size_t o = put_str_raw(buf, "user.");
+        put_str_raw(buf + o, name + 8);
+        return buf;
+    }
+    if (g_fakeroot && streq(name, "security.capability")) {
+        put_str_raw(buf, "user.security.capability");
+        return buf;
+    }
+    return name;
+}
 // selinuxfs を読み取り専用に見せる (§selx の続き・1.1.39)。go-selinux (runc・Podman)・libselinux は /sys/fs/selinux の statfs が
 // selinuxfs (SELINUX_MAGIC) で、かつ読み取り専用でなければ SELinux が有効と見る。有効だとコンテナの init がラベルを
 // /proc/thread-self/attr/exec に書く (go-selinux はラベルが空でも書く) が、Android はアプリにそれを許さない (EACCES)。
@@ -3208,10 +3230,31 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
         if (*ret >= 0 && (nr != SYS_fcntl || (int)r[1] == 0 || (int)r[1] == 1030)) z2p_fdg_dup((long)(int)r[0], *ret);
         return 1;
     }
-    case SYS_fgetxattr:  // (fd, name, value, size): §selx
-        if (r[1] && streq((const char *)r[1], SELX_NAME)) { *ret = -ENODATA; return 1; }
-        *ret = z2trap_fwd6(nr, r);
+    case SYS_fgetxattr: case SYS_fsetxattr: case SYS_fremovexattr: {  // (fd, name, …): §selx・xattr_host_name
+        if (nr == SYS_fgetxattr && r[1] && streq((const char *)r[1], SELX_NAME)) { *ret = -ENODATA; return 1; }
+        char xname[300];
+        unsigned long long xa[6];
+        memcpy(xa, r, sizeof(xa));
+        xa[1] = (unsigned long long)(uintptr_t)xattr_host_name((const char *)r[1], xname);
+        *ret = z2trap_fwd6(nr, xa);
+        // user.* は fd で呼んでもファイルの権限が要る (パス版の dac_retry と同じく、root なら持ち主のビットを足して呼び直す)
+        if (*ret == -EACCES && dac_root() && xa[1] && startswith((const char *)xa[1], "user.") && (long)(int)r[0] >= 0) {
+            char lnk[40];
+            size_t lo = put_str_raw(lnk, "/proc/self/fd/");
+            lo += put_dec(lnk + lo, (unsigned long)(int)r[0]);
+            lnk[lo] = 0;
+            long n = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)h1, sizeof(h1) - 1, 0, 0);
+            unsigned int old;
+            if (n > 0 && h1[0] == '/') {
+                h1[n] = 0;
+                if (dac_grant(h1, nr == SYS_fgetxattr ? 0400 : 0200, &old)) {
+                    *ret = z2trap_fwd6(nr, xa);
+                    dac_undo(h1, old);
+                }
+            }
+        }
         return 1;
+    }
     case SYS_flistxattr:  // (fd, list, size): §selx
         *ret = selx_list_fix(z2trap_fwd6(nr, r), (char *)r[1], (long)r[2], SYS_fgetxattr, (long)(int)r[0]);
         return 1;
@@ -3450,23 +3493,11 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
         if ((nr == SYS_openat || nr == SYS_newfstatat || nr == SYS_faccessat || nr == 439 || nr == SYS_statx) &&
             a[ps->path] == (unsigned long long)(uintptr_t)h1 && startswith(h1, "/proc/sys/net/") &&
             vnet_sysctl(h1, nr == SYS_openat, nr == SYS_openat ? (long)a[2] : 0, ret)) return 1;  // 名前空間ごとの値 (§vnet N4)
-        // OverlayFS の印は trusted.overlay.* でなく user.overlay.* に置く (アプリは trusted.* を書けない・読めない)
+        // trusted.overlay.*・security.capability を user.* へ (xattr_host_name)
         char xname[300];
         int xnr = nr == SYS_setxattr || nr == SYS_lsetxattr || nr == SYS_getxattr || nr == SYS_lgetxattr ||
                   nr == SYS_removexattr || nr == SYS_lremovexattr;
-        if (xnr && a[1] && startswith((const char *)a[1], "trusted.overlay.") &&
-            strlen((const char *)a[1]) < sizeof(xname) - 8) {
-            size_t xo = put_str_raw(xname, "user.");
-            put_str_raw(xname + xo, (const char *)a[1] + 8);
-            a[1] = (unsigned long long)(uintptr_t)xname;
-        }
-        // ファイルの capability (security.capability) は、root の見せかけなら user.security.capability に置く (1.1.15)。
-        // 本物の root は書けるが、Android はアプリに security.* を書かせない (EPERM)。openSUSE などのイメージは newgidmap に
-        // 付いていて、Podman が層を展開できなかった。カーネルはどちらにしても効かせないので、書いた値を読めれば足りる
-        if (xnr && g_fakeroot && a[1] && streq((const char *)a[1], "security.capability")) {
-            put_str_raw(xname, "user.security.capability");
-            a[1] = (unsigned long long)(uintptr_t)xname;
-        }
+        if (xnr) a[1] = (unsigned long long)(uintptr_t)xattr_host_name((const char *)a[1], xname);
         if (g_fakeroot && nr == SYS_openat && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int kind = (a[2] & (O_DIRECTORY | 010000000 /* O_PATH */)) ? 0 : proc_fake_kind(h1);
             if (kind) { long f = proc_fake_open(h1, kind, (long)a[2]); if (f >= 0) { *ret = f; return 1; } }
@@ -5523,8 +5554,9 @@ static void install_filter(const char *trap_spec) {
     }
     if (g_z2p.root_len) {  // §cg の置き場を指す fd の fstatfs を cgroup2 に見せる・§selx (handle_path)。⚠ 上の表は 96 個の上限ちょうどなので別のフィルタで
         // dup・dup3: 覚えたゲストのパス (g_fdg) を新しい番号へ継ぐ (1.1.32。fcntl の F_DUPFD は下の rlimit のフィルタ)
-        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr, SYS_dup, SYS_dup3 };  // §cg・§selx・g_fdg
-        if (z2trap_install_filter(fsn, 5, Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
+        // fsetxattr・fremovexattr: xattr_host_name の fd 版 (1.2.108)
+        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr, SYS_fsetxattr, SYS_fremovexattr, SYS_dup, SYS_dup3 };  // §cg・§selx・g_fdg
+        if (z2trap_install_filter(fsn, (int)(sizeof(fsn) / sizeof(fsn[0])), Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
     // (0x02000000 = CLONE_NEWCGROUP は受けるが何もしない・1.0.279。0x40000000 = CLONE_NEWNET は §vnet・1.0.282)

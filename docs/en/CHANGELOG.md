@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.108 (versionCode 1281)** Fixed z2k on Alpine reporting "Failed to set xattrs" when installing packages with file capabilities (such as gstreamer-ptp-helper), which made every later apk operation end in failure.
+
 **1.2.107 (versionCode 1280)** Check Linux service and D-Bus availability, manage foreground commands and preview package installation across distros. Added experimental per-command ownership tracking in z2k.
 
 **1.2.106 (versionCode 1279)** Fixed two causes of early exits in Electron apps on z2k involving read-only process information and PCI device detection.
