@@ -553,6 +553,7 @@ class ProotLauncher(private val context: Context) {
         ensureZ2MacroScripts(rootfs)
         // `z2-pacman-keyring`: Arch の鍵束を初期化するワンショット (pacman が無い distro では no-op)。
         ensurePacmanKeyringScript(rootfs)
+        ensureAurLauncher(rootfs)
         // 前回の鍵束初期化が失敗を書き残していれば logcat へ出して消す (切り分け用)。
         drainPacmanKeyringDiag(rootfs)
         // GUI 動画対策: mpv の既定をソフトウェア出力 (vo=x11) にする設定を配置。
@@ -1801,6 +1802,37 @@ class ProotLauncher(private val context: Context) {
             f.setReadable(true, false)
             f.setExecutable(true, false)
         }.onFailure { Log.w(TAG, "z2-pacman-keyring 配置失敗", it) }
+    }
+
+    // Arch の実体はパッケージ管理に任せ、利用者が置いたコマンドは置換しない。
+    private fun ensureAurLauncher(rootfs: File) {
+        if (!File(rootfs, "usr/bin/yay").isFile) return
+        runCatching {
+            val dir = File(rootfs, "usr/local/bin").apply { mkdirs() }
+            val dest = File(dir, "yay")
+            val existing = try {
+                android.system.Os.lstat(dest.path)
+            } catch (e: android.system.ErrnoException) {
+                if (e.errno != android.system.OsConstants.ENOENT) throw e
+                null
+            }
+            if (existing != null) {
+                if (!android.system.OsConstants.S_ISREG(existing.st_mode)) return
+                if (dest.bufferedReader().use { it.readLine(); it.readLine() } != "# z2term-aur-launcher") return
+            }
+            val lang = if (LocaleHelper.language(context) == LocaleHelper.LANG_JA) "ja" else "en"
+            val body = context.assets.open("aur-launcher.sh").bufferedReader().use { it.readText() }
+                .replace("@APP_LANG@", lang)
+            if (dest.isFile && dest.readText() == body) return
+            val tmp = File.createTempFile(".aur-", ".tmp", dir)
+            try {
+                tmp.writeText(body)
+                check(tmp.setReadable(true, false) && tmp.setExecutable(true, false))
+                check(tmp.renameTo(dest))
+            } finally {
+                tmp.delete()
+            }
+        }.onFailure { Log.w(TAG, "AUR launcher", it) }
     }
 
     /**

@@ -1,6 +1,8 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-19 / Target version: 1.2.104 (versionCode 1277)
+Last updated: 2026-12-19 / Target version: 1.2.105 (versionCode 1278)
+
+When the Arch AUR helper is installed, terminal startup provisions `/usr/local/bin/yay` and preserves existing user commands. For root sync and fetch requests without a caller, the launcher passes `SUDO_USER=alarm` to child processes. Files created by that account appear owned by UID 0, so the Git ownership exception covers only descendants of `/var/cache/z2term-aur/` for this invocation. Custom build directories and configuration saves bypass the helper. Diagnostics read .SRCINFO and PKGBUILD as text and leave architecture checks enabled.
 
 **1.0.5 (versionCode 703)**: Added "Z2 Mono" to the terminal fonts. It is a monospaced font made for this app and covers Latin letters, digits and symbols (Japanese and other scripts are drawn with the system font as before). Pick it under "Font family" in Settings. It ships in both the GitHub APK and the F-Droid build.
 
