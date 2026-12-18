@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.94 (versionCode 1267)** Fixed the green freeform outline moving to an app's menu or other small window. When an app has several windows, the outline goes on the largest one. A window that cannot take the outline is no longer retried on every window change.
+
 **1.2.93 (versionCode 1266)** Rounded the green outline so it follows the corners of freeform windows.
 
 **1.2.92 (versionCode 1265)** Freeform outlines now use window-local measurements to account for scaled windows. Repeated updates during movement and resizing are grouped.

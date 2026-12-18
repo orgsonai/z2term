@@ -127,6 +127,8 @@ internal object FreeformDock {
         var pressed: Button? = null
         var pressedAt = 0L
         var frame: AttachedFrame? = null
+        /** 枠を付けられなかった窓の id。同じ窓には付け直さない (1.2.94)。消灯・設定の切り替えで忘れる。 */
+        var frameFailed: Int? = null
         fun detach() {
             if (Build.VERSION.SDK_INT >= 34) frame?.close()
             frame = null
@@ -201,7 +203,7 @@ internal object FreeformDock {
     }
 
     private fun detachAll() {
-        entries.values.forEach { it.detach() }
+        entries.values.forEach { it.detach(); it.frameFailed = null }
         AndroidActions.overlayHost()?.frameNotices(false)
     }
 
@@ -279,10 +281,14 @@ internal object FreeformDock {
             if (Build.VERSION.SDK_INT >= 34 && outline && window != null && !window.full &&
                 bounds != null && !bounds.isEmpty) {
                 if (entry.frame?.windowId != window.id) entry.detach()
-                runCatching {
-                    if (entry.frame == null) entry.frame = AttachedFrame.create(service, window.id)
-                    else if (entry.last != bounds) entry.frame?.boundsChanged()
-                }.onFailure { entry.detach() }
+                if (entry.frame == null) {
+                    if (entry.frameFailed != window.id) {
+                        entry.frame = runCatching { AttachedFrame.create(service, window.id) }.getOrNull()
+                        entry.frameFailed = if (entry.frame == null) window.id else null
+                    }
+                } else if (entry.last != bounds) {
+                    runCatching { entry.frame?.boundsChanged() }.onFailure { entry.detach() }
+                }
             } else entry.detach()
             when {
                 // 小さい窓で見ていたアプリが画面いっぱいになった = 最大化した。見張りをやめる。
