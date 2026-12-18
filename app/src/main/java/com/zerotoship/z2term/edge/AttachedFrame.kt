@@ -1,6 +1,8 @@
 package com.zerotoship.z2term.edge
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.util.Log
 import android.view.Choreographer
@@ -16,13 +18,17 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** One window-local layer. No screen coordinates, input channel or display overlay. */
 @RequiresApi(34)
 internal class AttachedFrame private constructor(private val service: AndroidActions, val windowId: Int) {
     private val root = SurfaceControl.Builder().setName("z2term frame").build()
     private val edges = mutableListOf<SurfaceControl>()
-    private val thickness = 2f * service.resources.displayMetrics.density
+    private val corners = mutableListOf<SurfaceControl>()
+    private val density = service.resources.displayMetrics.density
+    private val thickness = 2f * density
+    private val radius = (24f * density).roundToInt().coerceAtLeast(1)
     private val local = Rect()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val requests = Channel<Boolean>(Channel.CONFLATED)
@@ -55,20 +61,43 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
         }
     }
 
-    private fun attach() {
-        // Share a single solid pixel. A resize only changes four transforms.
-        val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-        pixel.eraseColor(0xff36db94.toInt())
-        val hardware = checkNotNull(pixel.copy(Bitmap.Config.HARDWARE, false))
+    private fun bind(tx: SurfaceControl.Transaction, layer: SurfaceControl, image: Bitmap) {
+        val hardware = checkNotNull(image.copy(Bitmap.Config.HARDWARE, false))
         checkNotNull(hardware.hardwareBuffer).use { buffer ->
-            SurfaceControl.Transaction().use { tx ->
-                repeat(4) {
-                    val edge = SurfaceControl.Builder().setName("z2term edge $it").setParent(root).build()
+            tx.setBuffer(layer, buffer).setVisibility(layer, true)
+        }
+    }
+
+    private fun attach() {
+        // Crop a stroked circle to each quadrant. The straight sections share one pixel.
+        // All buffers are immutable after attachment, including during a live resize.
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xff36db94.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = thickness
+        }
+        val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        pixel.eraseColor(stroke.color)
+        SurfaceControl.Transaction().use { tx ->
+            val hardware = checkNotNull(pixel.copy(Bitmap.Config.HARDWARE, false))
+            checkNotNull(hardware.hardwareBuffer).use { buffer ->
+                repeat(4) { i ->
+                    val edge = SurfaceControl.Builder().setName("z2term edge $i").setParent(root).build()
                     edges.add(edge)
                     tx.setBuffer(edge, buffer).setVisibility(edge, true)
                 }
-                tx.setLayer(root, Int.MAX_VALUE).apply()
             }
+            // Top left, top right, bottom left, bottom right.
+            repeat(4) { i ->
+                val corner = SurfaceControl.Builder().setName("z2term corner $i").setParent(root).build()
+                corners.add(corner)
+                val image = Bitmap.createBitmap(radius, radius, Bitmap.Config.ARGB_8888)
+                val cx = if (i % 2 == 0) radius.toFloat() else 0f
+                val cy = if (i < 2) radius.toFloat() else 0f
+                Canvas(image).drawCircle(cx, cy, radius - thickness / 2, stroke)
+                bind(tx, corner, image)
+            }
+            tx.setLayer(root, Int.MAX_VALUE).apply()
         }
         service.attachAccessibilityOverlayToWindow(windowId, root)
         scope.launch(Dispatchers.IO) {
@@ -102,12 +131,21 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
         if (local == bounds) return
         val w = bounds.width().toFloat()
         val h = bounds.height().toFloat()
-        val t = minOf(thickness, w / 2, h / 2)
+        val r = minOf(radius.toFloat(), w / 2, h / 2)
+        val scale = r / radius
+        val t = thickness * scale
+        val horizontal = w - 2 * r
+        val vertical = h - 2 * r
         SurfaceControl.Transaction().use { tx ->
-            tx.setScale(edges[0], w, t)
-            tx.setScale(edges[1], w, t).setPosition(edges[1], 0f, h - t)
-            tx.setScale(edges[2], t, h)
-            tx.setScale(edges[3], t, h).setPosition(edges[3], w - t, 0f)
+            tx.setScale(edges[0], horizontal, t).setPosition(edges[0], r, 0f)
+            tx.setScale(edges[1], horizontal, t).setPosition(edges[1], r, h - t)
+            tx.setScale(edges[2], t, vertical).setPosition(edges[2], 0f, r)
+            tx.setScale(edges[3], t, vertical).setPosition(edges[3], w - t, r)
+            corners.forEachIndexed { i, corner ->
+                val x = if (i % 2 == 0) 0f else w - r
+                val y = if (i < 2) 0f else h - r
+                tx.setScale(corner, scale, scale).setPosition(corner, x, y)
+            }
             tx.setPosition(root, bounds.left.toFloat(), bounds.top.toFloat())
                 .setVisibility(root, true).apply()
         }
@@ -122,6 +160,7 @@ internal class AttachedFrame private constructor(private val service: AndroidAct
             SurfaceControl.Transaction().use { it.setVisibility(root, false).reparent(root, null).apply() }
         }
         edges.forEach { it.release() }
+        corners.forEach { it.release() }
         root.release()
     }
 
