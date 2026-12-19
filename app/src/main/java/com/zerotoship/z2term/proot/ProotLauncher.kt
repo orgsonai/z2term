@@ -1809,6 +1809,8 @@ class ProotLauncher(private val context: Context) {
     // Arch の実体はパッケージ管理に任せ、利用者が置いたコマンドは置換しない。
     private fun ensureAurLauncher(rootfs: File) {
         if (!File(rootfs, "usr/bin/yay").isFile) return
+        // 入口より先に置く。入口は中継が無ければ yay へそのまま任せる。
+        installManagedTool(rootfs, "aur-makepkg.sh", "usr/local/lib/z2term-aur-makepkg", "# z2term-aur-makepkg")
         installManagedTool(rootfs, "aur-launcher.sh", "usr/local/bin/yay", "# z2term-aur-launcher")
     }
 

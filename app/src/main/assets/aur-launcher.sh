@@ -11,7 +11,9 @@ say() {
 if (( EUID != 0 )) || [[ -n ${SUDO_USER:-}${DOAS_USER:-} ]]; then
     exec "$real" "$@"
 fi
-mode=${1:-}
+# yay without arguments means -Syu, which can build AUR updates.
+(( $# )) || set -- -Syu
+mode=$1
 case $mode in
     -S*[siwlp]*|--search|--info) exec "$real" "$@" ;;
     -S*|--sync|-G*|--getpkgbuild|--z2-arm64) ;;
@@ -19,7 +21,7 @@ case $mode in
 esac
 for arg in "$@"; do
     case $arg in
-        --save|--search|--info|--builddir|--builddir=*) exec "$real" "$@" ;;
+        --save|--search|--info|--builddir|--builddir=*|--makepkg|--makepkg=*) exec "$real" "$@" ;;
     esac
 done
 uid=$(id -u alarm 2>/dev/null)
@@ -27,9 +29,14 @@ if [[ ! $uid =~ ^[1-9][0-9]*$ ]]; then
     exec "$real" "$@"
 fi
 cache=/var/cache/z2term-aur
-[[ ! -L $cache ]] && mkdir -p -m 700 "$cache" &&
-    [[ -O $cache && $(stat -c %a "$cache") == 700 ]] || exit 1
+# alarm needs to pass through the cache to build, but not to list it.
+[[ ! -L $cache ]] && mkdir -p -m 711 "$cache" && [[ -O $cache ]] &&
+    chmod 711 "$cache" || exit 1
 export SUDO_USER=alarm
+# yay 13.1 loses its own switch to SUDO_USER, so makepkg goes through this helper.
+makepkg=()
+helper=/usr/local/lib/z2term-aur-makepkg
+[[ ! -L $helper && -O $helper && -x $helper ]] && makepkg=(--makepkg "$helper")
 # Git checks ownership even for files created by the emulated uid.
 n=${GIT_CONFIG_COUNT:-0}
 [[ $n =~ ^[0-9]+$ ]] || exit 1
@@ -79,7 +86,7 @@ if [[ $1 == --z2-arm64 ]]; then
     done
     exit 0
 fi
-"$real" --builddir "$cache" "$@"
+"$real" --builddir "$cache" "${makepkg[@]}" "$@"
 rc=$?
 if (( rc != 0 && rc < 128 )) && [[ $(uname -m) == aarch64 && $1 == -S && $# == 2 && $2 =~ ^[a-zA-Z0-9_+][a-zA-Z0-9_.+-]*$ ]]; then
     advise "$cache/$2" "$2" >&2

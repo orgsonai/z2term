@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.112 (versionCode 1285)** Installing AUR packages with `yay` on Arch no longer always fails with “Running makepkg as root is not allowed”. A bug in yay 13.1 dropped the request to build as the regular user alarm. A bare `yay` (full update) works the same way.
+
 **1.2.111 (versionCode 1284)** z2k now hides startup messages when it launches Box64 automatically. Your log and banner settings still take precedence.
 
 **1.2.110 (versionCode 1283)** z2k now prefers an installed copy of Box64 for x86_64 programs and uses QEMU when Box64 is absent.
