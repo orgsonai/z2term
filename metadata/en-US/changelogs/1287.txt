@@ -1,0 +1,8 @@
+1.2.114
+
+- z2k: programs for other CPUs (e.g. x86_64) run automatically via Box64 or QEMU.
+- Arch: yay can build AUR packages (fixed makepkg-as-root and PGP checks).
+- Green frame around freeform windows (default on; Android 14+, accessibility).
+- Keep built-in SSH responsive with the screen off; z2-screen wake.
+- Recording: new log list; group panes always show a record button.
+- Fixed apk failing on Alpine after installing packages with file capabilities.
