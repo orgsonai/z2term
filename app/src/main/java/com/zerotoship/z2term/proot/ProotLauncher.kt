@@ -1811,6 +1811,8 @@ class ProotLauncher(private val context: Context) {
         if (!File(rootfs, "usr/bin/yay").isFile) return
         // 入口より先に置く。入口は中継が無ければ yay へそのまま任せる。
         installManagedTool(rootfs, "aur-makepkg.sh", "usr/local/lib/z2term-aur-makepkg", "# z2term-aur-makepkg")
+        // 同じ中継を gpg にも使う (呼ばれた名前で切り替える)。鍵を makepkg と同じ利用者の鍵束へ入れるため。
+        installManagedTool(rootfs, "aur-makepkg.sh", "usr/local/lib/z2term-aur-gpg", "# z2term-aur-makepkg")
         installManagedTool(rootfs, "aur-launcher.sh", "usr/local/bin/yay", "# z2term-aur-launcher")
     }
 

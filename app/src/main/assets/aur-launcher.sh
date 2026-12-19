@@ -21,7 +21,7 @@ case $mode in
 esac
 for arg in "$@"; do
     case $arg in
-        --save|--search|--info|--builddir|--builddir=*|--makepkg|--makepkg=*) exec "$real" "$@" ;;
+        --save|--search|--info|--builddir|--builddir=*|--makepkg|--makepkg=*|--gpg|--gpg=*) exec "$real" "$@" ;;
     esac
 done
 uid=$(id -u alarm 2>/dev/null)
@@ -33,10 +33,12 @@ cache=/var/cache/z2term-aur
 [[ ! -L $cache ]] && mkdir -p -m 711 "$cache" && [[ -O $cache ]] &&
     chmod 711 "$cache" || exit 1
 export SUDO_USER=alarm
-# yay 13.1 loses its own switch to SUDO_USER, so makepkg goes through this helper.
+# yay 13.1 loses its own switch to SUDO_USER, so makepkg and gpg go through helpers.
 makepkg=()
-helper=/usr/local/lib/z2term-aur-makepkg
-[[ ! -L $helper && -O $helper && -x $helper ]] && makepkg=(--makepkg "$helper")
+for tool in makepkg gpg; do
+    helper=/usr/local/lib/z2term-aur-$tool
+    [[ ! -L $helper && -O $helper && -x $helper ]] && makepkg+=("--$tool" "$helper")
+done
 # Git checks ownership even for files created by the emulated uid.
 n=${GIT_CONFIG_COUNT:-0}
 [[ $n =~ ^[0-9]+$ ]] || exit 1
