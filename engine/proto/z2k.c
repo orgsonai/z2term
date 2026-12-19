@@ -449,6 +449,66 @@ static int z2k_proc_exe(const char *g, char *out) {
 // (PATH の候補を順に試すプログラムは「無い」と返されて次へ進む。起動し直してから
 //  失敗すると、呼んだ側は exec が成功したと思ってそこで終わってしまう)
 static long open_exec(const char *h);
+
+// §foreign 別の CPU の ELF (aarch64 の端末で x86_64 のプログラムなど) は、Linux の OS に入っている
+// QEMU のユーザーモード (qemu-<CPU>[-static]) を挟んで動かす (本物のカーネルの binfmt_misc の代わり。
+// QEMU はアプリに同梱しない)。探す順:
+//   1. 今の rootfs の /usr/bin/qemu-<CPU>-static → /usr/bin/qemu-<CPU>
+//   2. 最初の rootfs の /usr/bin/qemu-<CPU>-static (別の CPU のコンテナの中。そこには QEMU が無く、
+//      動的リンクの QEMU はコンテナの ld.so を引いてしまうので、静的リンクのものだけ。binfmt_misc の F 印と同じ)
+// 見つけたものもこの CPU の ELF か確かめる (別の CPU の QEMU を選んで同じ判定を繰り返さないように)
+// 先頭 20 バイトから QEMU の CPU 名。この CPU の ELF・ELF でない・知らない CPU は 0 (*known に知っているか)
+static const char *foreign_cpu(const unsigned char *h, long n, int *known) {
+    *known = 1;
+    if (n < 20 || memcmp(h, ELFMAG, SELFMAG) != 0 || h[5] != 1 /* ELFDATA2LSB */) return 0;
+    unsigned int m = (unsigned int)h[18] | ((unsigned int)h[19] << 8);
+    int c64 = h[4] == 2 /* ELFCLASS64 */;
+    if (m == Z2_EM_MACHINE && c64) return 0;
+    if (m == 62 && c64) return "x86_64";
+    if (m == 3 && !c64) return "i386";
+    if (m == 183 && c64) return "aarch64";
+    if (m == 40 && !c64) return "arm";
+    if (m == 243 && c64) return "riscv64";
+    *known = 0;
+    return 0;
+}
+static int native_elf(const char *host) {
+    long fd = sc(SYS_openat, AT_FDCWD, (long)host, O_RDONLY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    unsigned char h[20];
+    long n = sc(SYS_pread64, fd, (long)h, sizeof(h), 0, 0, 0);
+    sc(SYS_close, fd, 0, 0, 0, 0, 0);
+    int known;
+    return n == (long)sizeof(h) && !memcmp(h, ELFMAG, SELFMAG) && !foreign_cpu(h, n, &known) && known;
+}
+// host の ELF が別の CPU なら、挟む QEMU のゲストのパス (gpath) とホストのパス (hpath) を書いて 1。
+// この CPU のもの・ELF でないものは 0。別の CPU で QEMU が無いときは -ENOEXEC (本物も binfmt が無ければ同じ)
+static long foreign_emu(const char *host, char *gpath, char *hpath) {
+    long fd = open_exec(host);
+    if (fd < 0) return 0;  // 開けないものは今までどおり (理由は呼んだ側の処理で出る)
+    unsigned char h[20];
+    long n = sc(SYS_pread64, fd, (long)h, sizeof(h), 0, 0, 0);
+    sc(SYS_close, fd, 0, 0, 0, 0, 0);
+    int known;
+    const char *cpu = foreign_cpu(h, n, &known);
+    if (!cpu) return n >= 4 && !memcmp(h, ELFMAG, SELFMAG) && !known ? -ENOEXEC : 0;
+    for (int i = 0; i < 3; i++) {  // 0: 今の rootfs の -static / 1: 今の rootfs / 2: 最初の rootfs の -static
+        size_t o = put_str_raw(gpath, "/usr/bin/qemu-");
+        o += put_str_raw(gpath + o, cpu);
+        if (i != 1) o += put_str_raw(gpath + o, "-static");
+        if (i < 2) {
+            if (to_host(gpath, 1, hpath) < 0) continue;
+        } else {
+            size_t rl = strlen(g_default_root);  // 今と同じ rootfs なら 0. で見た
+            if (!rl || (g_z2p.root_len && streq(g_default_root, g_z2p.root)) || rl + o + 1 > Z2P_MAX) break;
+            memcpy(hpath, g_default_root, rl);
+            memcpy(hpath + rl, gpath, o + 1);
+        }
+        if (sc(SYS_faccessat, AT_FDCWD, (long)hpath, 1 /* X_OK */, 0, 0, 0) == 0 && native_elf(hpath)) return 1;
+    }
+    return -ENOEXEC;
+}
+
 static long precheck_exec(const char *path) {
     long r = sc(SYS_faccessat, AT_FDCWD, (long)path, 1 /* X_OK */, 0, 0, 0);
     if (r < 0) return r;
@@ -457,7 +517,13 @@ static long precheck_exec(const char *path) {
     unsigned char h[4] = { 0 };
     long n = sc(SYS_pread64, fd, (long)h, 4, 0, 0, 0);
     sc(SYS_close, fd, 0, 0, 0, 0, 0);
-    if (n >= 4 && !memcmp(h, ELFMAG, SELFMAG)) return 0;
+    if (n >= 4 && !memcmp(h, ELFMAG, SELFMAG)) {
+        // 別の CPU で QEMU が無い ELF は、起動し直す前に断る (起動し直してから load_img で断ると、
+        // 呼んだ側には exec が成功したように見え、z2k の「読み込めない」で終わっていた)
+        char g[Z2P_MAX], hh[Z2P_MAX];  // vfork の子どうしで共有しないよう static にしない
+        long f = foreign_emu(path, g, hh);
+        return f < 0 ? f : 0;
+    }
     if (n >= 2 && h[0] == '#' && h[1] == '!') return 0;
     return -ENOEXEC;  // シェルはこれを見て「スクリプトとして読む」へ進む
 }
@@ -5978,6 +6044,32 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         if (te < 0) die("パスを読み替えられない", load_path, te);
     }
 
+    // プロセスの名前の元 (QEMU を挟んでも、動かすプログラムの名前にする。binfmt_misc と同じ)。fexecve の memfd は argv[0] から
+    const char *comm_path = load_path, *comm_fd = 0;
+    // §foreign 別の CPU の ELF: [qemu-<CPU>, -0, argv[0], プログラム, argv[1..]] に組み直して QEMU を読み込む
+    // (スクリプトのインタプリタが別の CPU のときもここ。最初の起動・execve・fexecve の memfd も同じ道)
+    {
+        static char emu_g[Z2P_MAX], emu_h[Z2P_MAX];
+        static char *eargv[4096];
+        long fe = foreign_emu(load_host, emu_g, emu_h);
+        if (fe < 0) die("この CPU の ELF ではなく、/usr/bin/qemu-<CPU>[-static] も無い", load_path, fe);
+        if (fe > 0) {
+            long k = 0;
+            eargv[k++] = emu_g;
+            eargv[k++] = (char *)"-0";
+            eargv[k++] = cargc > 0 ? cargv[0] : (char *)load_path;
+            comm_fd = eargv[k - 1];
+            eargv[k++] = (char *)load_path;
+            for (long i = 1; i < cargc && k < 4095; i++) eargv[k++] = cargv[i];
+            eargv[k] = 0;
+            cargv = eargv;
+            cargc = k;
+            if (load_xfd >= 0) { sc(SYS_close, load_xfd, 0, 0, 0, 0, 0); load_xfd = -1; }  // QEMU が自分で開く
+            load_path = emu_g;
+            memcpy(load_host, emu_h, strlen(emu_h) + 1);
+        }
+    }
+
     // /proc/self/exe の答え: 実際に読み込むファイル (スクリプトならインタプリタ) の絶対パス
     if (g_z2p.root_len) {
         // rootfs のときは、リンクをたどって正規化したゲストのパス
@@ -6042,7 +6134,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
         // ⚠ 名前は exec に渡されたパスの最後の部分 (本物と同じ。1.1.11)。g_prog (リンクをたどり終えたもの・/proc/self/exe の答え) で
         //   作ると、Alpine の busybox のリンク (sleep・cat など) が全部 busybox になった (z2root は 0.8.113 で argv0 の名前に)。
         //   fexecve (/proc/self/fd/<番号>) のときは名前が分からないので g_prog から
-        const char *nm = startswith(load_path, "/proc/self/fd/") ? g_prog : load_path;
+        const char *nm = !startswith(comm_path, "/proc/self/fd/") ? comm_path : comm_fd ? comm_fd : g_prog;
         const char *base = nm;
         for (const char *q = nm; *q; q++) if (*q == '/') base = q + 1;
         char comm[16];

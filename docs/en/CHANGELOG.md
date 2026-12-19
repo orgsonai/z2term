@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.109 (versionCode 1282)** z2k now runs programs built for another CPU (such as x86_64) automatically through the user-mode QEMU installed in the Linux OS (`qemu-x86_64` and so on). Without QEMU the shell now gets "exec format error"; before, the start looked successful and then ended with z2k's "cannot load" message.
+
 **1.2.108 (versionCode 1281)** Fixed z2k on Alpine reporting "Failed to set xattrs" when installing packages with file capabilities (such as gstreamer-ptp-helper), which made every later apk operation end in failure.
 
 **1.2.107 (versionCode 1280)** Check Linux service and D-Bus availability, manage foreground commands and preview package installation across distros. Added experimental per-command ownership tracking in z2k.

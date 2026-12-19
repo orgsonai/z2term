@@ -873,6 +873,14 @@ Use `z2compat check` or `z2doctor --linux` to probe systemd, both D-Bus connecti
 - Use `z2compat stop NAME` or `z2compat restart NAME COMMAND ARGS...`. Service control requires Python 3.9 or later with pidfd support. Services do not restart automatically at boot.
 - If files created by ordinary users appear owned by root, try `z2compat owners COMMAND` in a new z2k tab. Experimental metadata persists in extended attributes and is visible to other commands using this mode. It cannot recover past ownership or isolate users.
 
+### Running programs built for another CPU
+
+With the z2k engine, a program built for another CPU (such as x86_64) runs through user-mode QEMU when you start it as usual (1.2.109). QEMU is not part of the app, so install `/usr/bin/qemu-x86_64` (or `qemu-x86_64-static`) from your OS packages. Supported CPUs are x86_64, i386, aarch64, arm and riscv64.
+
+- Inside a container for another CPU, the statically linked `qemu-<CPU>-static` of the first OS is used.
+- Dynamically linked programs also need libraries for that CPU.
+- Without QEMU you get "exec format error". Emulating the CPU makes programs much slower.
+
 ---
 
 ## 6.5. Running `claude` (Claude Code)
