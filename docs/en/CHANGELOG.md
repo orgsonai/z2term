@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.114 (versionCode 1287)** `yay` on Arch can now build AUR packages without the regular user alarm. It uses another regular user if one exists. Otherwise, the first run creates z2aur, an account without login used only for builds.
+
 **1.2.113 (versionCode 1286)** AUR packages whose sources carry PGP signatures no longer fail signature checks when built with `yay` on Arch. Keys were imported for one user and checked as another. Builds now also use alarm's home directory instead of a temporary one.
 
 **1.2.112 (versionCode 1285)** Installing AUR packages with `yay` on Arch no longer always fails with “Running makepkg as root is not allowed”. A bug in yay 13.1 dropped the request to build as the regular user alarm. A bare `yay` (full update) works the same way.

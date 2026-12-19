@@ -24,15 +24,31 @@ for arg in "$@"; do
         --save|--search|--info|--builddir|--builddir=*|--makepkg|--makepkg=*|--gpg|--gpg=*) exec "$real" "$@" ;;
     esac
 done
-uid=$(id -u alarm 2>/dev/null)
-if [[ ! $uid =~ ^[1-9][0-9]*$ ]]; then
+# makepkg refuses root. Build as alarm, else the first regular user, else a
+# dedicated account without login that is created once.
+builder=z2aur
+build_user() {
+    local name uid
+    uid=$(id -u alarm 2>/dev/null)
+    [[ $uid =~ ^[1-9][0-9]*$ ]] && { echo alarm; return; }
+    while IFS=: read -r name _ uid _; do
+        [[ $uid =~ ^[0-9]+$ ]] && (( uid >= 1000 && uid < 60000 )) && { echo "$name"; return; }
+    done < <(getent passwd)
+    uid=$(id -u "$builder" 2>/dev/null)
+    [[ $uid =~ ^[1-9][0-9]*$ ]] && { echo "$builder"; return; }
+    command -v useradd >/dev/null || return 1
+    useradd -r -m -d "/var/lib/$builder" -s /usr/bin/nologin -c 'z2term AUR build' "$builder" || return 1
+    say "AUR のビルド用に、ログインできない利用者 $builder を作りました。" "Created $builder, an account without login, to build AUR packages."
+    echo "$builder"
+}
+if ! user=$(build_user); then
     exec "$real" "$@"
 fi
 cache=/var/cache/z2term-aur
-# alarm needs to pass through the cache to build, but not to list it.
+# The build user needs to pass through the cache, but not to list it.
 [[ ! -L $cache ]] && mkdir -p -m 711 "$cache" && [[ -O $cache ]] &&
     chmod 711 "$cache" || exit 1
-export SUDO_USER=alarm
+export SUDO_USER=$user
 # yay 13.1 loses its own switch to SUDO_USER, so makepkg and gpg go through helpers.
 makepkg=()
 for tool in makepkg gpg; do

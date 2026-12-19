@@ -860,7 +860,7 @@ That builds the keys used to verify package signatures; it happens once and need
 (Ctrl-C is fine — the next tab retries). ⚠ Until it completes, `pacman` fails to install **anything** with
 `error: required key missing from keyring` (the GUI install and `sshd` stop for the same reason).
 
-**Using the AUR on Arch**. With yay 13 and the alarm account installed, open a new tab and use `yay -S package`. The root warning still appears. Run `yay --z2-arm64 package` to fetch the recipe without building. If ARM64 is missing, review the suggested changes and search matches. Check each candidate’s actual downloads for compatibility. A failed single-package `-S` also checks the matching cache entry if present.
+**Using the AUR on Arch**. With yay 13 installed, open a new tab and use `yay -S package`. The root warning still appears. Builds run as a regular user (alarm when present). If there is none, the first run creates z2aur, an account without login used only for builds. Run `yay --z2-arm64 package` to fetch the recipe without building. If ARM64 is missing, review the suggested changes and search matches. Check each candidate’s actual downloads for compatibility. A failed single-package `-S` also checks the matching cache entry if present.
 
 Switching users does not guarantee isolation on Android. Review the recipe and its sources before proceeding and use only trusted packages. Run `/usr/bin/yay` directly to bypass the helper.
 
