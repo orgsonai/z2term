@@ -875,11 +875,13 @@ Use `z2compat check` or `z2doctor --linux` to probe systemd, both D-Bus connecti
 
 ### Running programs built for another CPU
 
-With the z2k engine, a program built for another CPU (such as x86_64) runs through user-mode QEMU when you start it as usual (1.2.109). QEMU is not part of the app, so install `/usr/bin/qemu-x86_64` (or `qemu-x86_64-static`) from your OS packages. Supported CPUs are x86_64, i386, aarch64, arm and riscv64.
+z2k now prefers an installed copy of Box64 for x86_64 programs and uses QEMU when Box64 is absent. z2k looks for an executable ELF for the host CPU at `/usr/local/bin/box64` and then `/usr/bin/box64` in the current OS. Neither Box64 nor QEMU is bundled.
 
-- Inside a container for another CPU, the statically linked `qemu-<CPU>-static` of the first OS is used.
-- Dynamically linked programs also need libraries for that CPU.
-- Without QEMU you get "exec format error". Emulating the CPU makes programs much slower.
+Execution by file descriptor, a custom process argument zero (such as with `exec -a`), and direct exec paths without a slash require QEMU. Use `Z2K_X86_64=qemu ./program` if a program fails under Box64. z2k never retries a started program automatically to avoid running it twice.
+
+Install Box64 in the Linux environment. If Arch Linux ARM has no package, consult the [Box64 installation guide](https://github.com/ptitSeb/box64/blob/main/docs/COMPILE.md) and place the ARM64 build for your device at one of the paths above. Automatic launches hide startup logs by default. Use `BOX64_LOG=1 ./program` to check whether Box64 runs.
+
+For QEMU, install `/usr/bin/qemu-<CPU>` or `/usr/bin/qemu-<CPU>-static` (for example, `/usr/bin/qemu-x86_64`). Supported targets are x86_64, i386, aarch64, arm and riscv64. In foreign containers z2k also checks the original OS for static QEMU. Dynamically linked programs may need libraries for the target CPU. Without a suitable emulator you get an exec format error.
 
 ---
 

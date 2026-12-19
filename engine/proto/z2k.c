@@ -451,7 +451,7 @@ static int z2k_proc_exe(const char *g, char *out) {
 static long open_exec(const char *h);
 
 // §foreign 別の CPU の ELF (aarch64 の端末で x86_64 のプログラムなど) は、Linux の OS に入っている
-// QEMU のユーザーモード (qemu-<CPU>[-static]) を挟んで動かす (本物のカーネルの binfmt_misc の代わり。
+// x86_64 は条件が合えば Box64 を優先し、ほかは QEMU のユーザーモード (qemu-<CPU>[-static]) を挟んで動かす (本物のカーネルの binfmt_misc の代わり。
 // QEMU はアプリに同梱しない)。探す順:
 //   1. 今の rootfs の /usr/bin/qemu-<CPU>-static → /usr/bin/qemu-<CPU>
 //   2. 最初の rootfs の /usr/bin/qemu-<CPU>-static (別の CPU のコンテナの中。そこには QEMU が無く、
@@ -481,9 +481,23 @@ static int native_elf(const char *host) {
     int known;
     return n == (long)sizeof(h) && !memcmp(h, ELFMAG, SELFMAG) && !foreign_cpu(h, n, &known) && known;
 }
-// host の ELF が別の CPU なら、挟む QEMU のゲストのパス (gpath) とホストのパス (hpath) を書いて 1。
-// この CPU のもの・ELF でないものは 0。別の CPU で QEMU が無いときは -ENOEXEC (本物も binfmt が無ければ同じ)
-static long foreign_emu(const char *host, char *gpath, char *hpath) {
+// host の ELF が別の CPU なら、挟む変換プログラムのゲストのパス (gpath) とホストのパス (hpath) を書いて 1。
+// この CPU のもの・ELF でないものは 0。別の CPU で変換プログラムが無いときは -ENOEXEC (本物も binfmt が無ければ同じ)
+enum { EMU_QEMU = 1, EMU_BOX64 };
+
+// Box64 は QEMU の -0 を使えない。独自の argv[0] と FD 経由の実行は QEMU に任せる。
+static int box64_ok(const char *path, const char *arg0, char *const *envp) {
+    if (!arg0 || startswith(path, "/proc/self/fd/") || startswith(path, "/dev/fd/")) return 0;
+    const char *base = path;
+    for (const char *p = path; *p; p++) if (*p == '/') base = p + 1;
+    if (base == path || (!streq(arg0, path) && !streq(arg0, base))) return 0;
+    for (long i = 0; envp && envp[i]; i++)
+        if (streq(envp[i], "Z2K_X86_64=qemu")) return 0;
+    return 1;
+}
+
+static long foreign_emu(const char *host, char *gpath, char *hpath,
+                        const char *path, const char *arg0, char *const *envp) {
     long fd = open_exec(host);
     if (fd < 0) return 0;  // 開けないものは今までどおり (理由は呼んだ側の処理で出る)
     unsigned char h[20];
@@ -492,6 +506,14 @@ static long foreign_emu(const char *host, char *gpath, char *hpath) {
     int known;
     const char *cpu = foreign_cpu(h, n, &known);
     if (!cpu) return n >= 4 && !memcmp(h, ELFMAG, SELFMAG) && !known ? -ENOEXEC : 0;
+    if (streq(cpu, "x86_64") && box64_ok(path, arg0, envp)) {
+        for (int i = 0; i < 2; i++) {
+            put_str_raw(gpath, i ? "/usr/bin/box64" : "/usr/local/bin/box64");
+            if (to_host(gpath, 1, hpath) == 0 &&
+                sc(SYS_faccessat, AT_FDCWD, (long)hpath, 1, 0, 0, 0) == 0 &&
+                native_elf(hpath)) return EMU_BOX64;
+        }
+    }
     for (int i = 0; i < 3; i++) {  // 0: 今の rootfs の -static / 1: 今の rootfs / 2: 最初の rootfs の -static
         size_t o = put_str_raw(gpath, "/usr/bin/qemu-");
         o += put_str_raw(gpath + o, cpu);
@@ -504,12 +526,12 @@ static long foreign_emu(const char *host, char *gpath, char *hpath) {
             memcpy(hpath, g_default_root, rl);
             memcpy(hpath + rl, gpath, o + 1);
         }
-        if (sc(SYS_faccessat, AT_FDCWD, (long)hpath, 1 /* X_OK */, 0, 0, 0) == 0 && native_elf(hpath)) return 1;
+        if (sc(SYS_faccessat, AT_FDCWD, (long)hpath, 1 /* X_OK */, 0, 0, 0) == 0 && native_elf(hpath)) return EMU_QEMU;
     }
     return -ENOEXEC;
 }
 
-static long precheck_exec(const char *path) {
+static long precheck_exec(const char *path, const char *guest, const char *arg0, char *const *envp) {
     long r = sc(SYS_faccessat, AT_FDCWD, (long)path, 1 /* X_OK */, 0, 0, 0);
     if (r < 0) return r;
     long fd = open_exec(path);
@@ -518,10 +540,10 @@ static long precheck_exec(const char *path) {
     long n = sc(SYS_pread64, fd, (long)h, 4, 0, 0, 0);
     sc(SYS_close, fd, 0, 0, 0, 0, 0);
     if (n >= 4 && !memcmp(h, ELFMAG, SELFMAG)) {
-        // 別の CPU で QEMU が無い ELF は、起動し直す前に断る (起動し直してから load_img で断ると、
+        // 別の CPU で変換プログラムが無い ELF は、起動し直す前に断る (起動し直してから load_img で断ると、
         // 呼んだ側には exec が成功したように見え、z2k の「読み込めない」で終わっていた)
         char g[Z2P_MAX], hh[Z2P_MAX];  // vfork の子どうしで共有しないよう static にしない
-        long f = foreign_emu(path, g, hh);
+        long f = foreign_emu(path, g, hh, guest, arg0, envp);
         return f < 0 ? f : 0;
     }
     if (n >= 2 && h[0] == '#' && h[1] == '!') return 0;
@@ -933,7 +955,7 @@ static long exec_via_self(const char *path, char *const *argv, char *const *envp
     long e = fz_exec_file(path, host, &xfd);
     if (e == 0) e = to_host(path, 1, host);
     if (e < 0) { if (switched) restore_rootfs(old_root); return e; }
-    long pre = precheck_exec(host);
+    long pre = precheck_exec(host, path, argv ? argv[0] : 0, envp);
     if (xfd >= 0) sc(SYS_close, xfd, 0, 0, 0, 0, 0);
     if (pre < 0) { if (switched) restore_rootfs(old_root); return pre; }
     int setid = 0;  // 実行ファイルの setuid(1)・setgid(2) ビット (setgid はグループの実行ビットがあるときだけ。カーネルと同じ)
@@ -6045,20 +6067,34 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     }
 
     // プロセスの名前の元 (QEMU を挟んでも、動かすプログラムの名前にする。binfmt_misc と同じ)。fexecve の memfd は argv[0] から
+    static char quiet_log[] = "BOX64_LOG=0", quiet_banner[] = "BOX64_NOBANNER=1";
+    char *defaults[2];
+    long ndefaults = 0;
     const char *comm_path = load_path, *comm_fd = 0;
-    // §foreign 別の CPU の ELF: [qemu-<CPU>, -0, argv[0], プログラム, argv[1..]] に組み直して QEMU を読み込む
+    // §foreign 別の CPU の ELF: [box64, プログラム, argv[1..]] または [qemu-<CPU>, -0, argv[0], プログラム, argv[1..]] に組み直す
     // (スクリプトのインタプリタが別の CPU のときもここ。最初の起動・execve・fexecve の memfd も同じ道)
     {
         static char emu_g[Z2P_MAX], emu_h[Z2P_MAX];
         static char *eargv[4096];
-        long fe = foreign_emu(load_host, emu_g, emu_h);
-        if (fe < 0) die("この CPU の ELF ではなく、/usr/bin/qemu-<CPU>[-static] も無い", load_path, fe);
+        long fe = foreign_emu(load_host, emu_g, emu_h, load_path, cargc ? cargv[0] : 0, envp);
+        if (fe < 0) die("この CPU の ELF ではなく、対応する変換プログラムも無い", load_path, fe);
         if (fe > 0) {
             long k = 0;
             eargv[k++] = emu_g;
-            eargv[k++] = (char *)"-0";
-            eargv[k++] = cargc > 0 ? cargv[0] : (char *)load_path;
-            comm_fd = eargv[k - 1];
+            comm_fd = cargc > 0 ? cargv[0] : load_path;
+            if (fe == EMU_QEMU) {
+                eargv[k++] = (char *)"-0";
+                eargv[k++] = (char *)comm_fd;
+            } else if (fe == EMU_BOX64) {
+                // tty でも起動ログを抑える。明示された設定は個別に尊重する。
+                int log_set = 0, banner_set = 0;
+                for (long i = 0; i < envc; i++) {
+                    if (startswith(envp[i], "BOX64_LOG=")) log_set = 1;
+                    if (startswith(envp[i], "BOX64_NOBANNER=")) banner_set = 1;
+                }
+                if (!log_set) defaults[ndefaults++] = quiet_log;
+                if (!banner_set) defaults[ndefaults++] = quiet_banner;
+            }
             eargv[k++] = (char *)load_path;
             for (long i = 1; i < cargc && k < 4095; i++) eargv[k++] = cargv[i];
             eargv[k] = 0;
@@ -6164,7 +6200,7 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     // 初期スタックを今のスタックの下に組む: argc, argv..., 0, envp..., 0, auxv..., AT_NULL
     long nauxv = 0;
     while (auxv[nauxv].a_type != AT_NULL) nauxv++;
-    long words = 1 + (cargc + 1) + (envc + 1) + (nauxv + 1) * 2;
+    long words = 1 + (cargc + 1) + (envc + ndefaults + 1) + (nauxv + 1) * 2;
     // ⚠ スタックは最初から全部確保した匿名メモリに置く ([stack] の自動伸長に頼らない)。
     //   処理役は 30KB ほど使うので、起動直後の浅いスタックからいきなり遠く下を触る。この端末の
     //   カーネルは sp から遠い下方の書き込みで [stack] を伸ばさずメモリ違反にする (z2root も同じ対策)。
@@ -6178,7 +6214,9 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
     for (long i = 0; i < cargc; i++) *w++ = (unsigned long)cargv[i];
     *w++ = 0;
     for (long i = 0; i < envc; i++) *w++ = (unsigned long)envp[i];
+    for (long i = 0; i < ndefaults; i++) *w++ = (unsigned long)defaults[i];
     *w++ = 0;
+    unsigned long *av = w;
     for (long i = 0; i < nauxv; i++) {
         unsigned long t = auxv[i].a_type, v = auxv[i].a_un.a_val;
         switch (t) {
@@ -6199,7 +6237,6 @@ __attribute__((noreturn, used)) void z2k_main(long *sp) {
 
     // デバッガ向けに本当の姿を残す (上の g_info)。読み込みが済んだことを z2k_loaded_hook で知らせる
     {
-        unsigned long *av = nsp + 1 + (cargc + 1) + (envc + 1);
         unsigned long nw = (unsigned long)(nauxv + 1) * 2;
         if (nw > Z2K_INFO_AUXV) nw = Z2K_INFO_AUXV;
         memcpy(g_info.auxv, av, nw * 8);

@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.111 (versionCode 1284)** z2k now hides startup messages when it launches Box64 automatically. Your log and banner settings still take precedence.
+
+**1.2.110 (versionCode 1283)** z2k now prefers an installed copy of Box64 for x86_64 programs and uses QEMU when Box64 is absent.
+
 **1.2.109 (versionCode 1282)** z2k now runs programs built for another CPU (such as x86_64) automatically through the user-mode QEMU installed in the Linux OS (`qemu-x86_64` and so on). Without QEMU the shell now gets "exec format error"; before, the start looked successful and then ended with z2k's "cannot load" message.
 
 **1.2.108 (versionCode 1281)** Fixed z2k on Alpine reporting "Failed to set xattrs" when installing packages with file capabilities (such as gstreamer-ptp-helper), which made every later apk operation end in failure.
