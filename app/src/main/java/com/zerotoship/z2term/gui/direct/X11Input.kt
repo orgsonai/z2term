@@ -13,6 +13,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.ConnectException
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -28,6 +29,11 @@ import java.util.concurrent.TimeUnit
  * CLIPBOARD selections, and selections taken by X clients are read back with XFIXES change
  * notifications. The reader thread ([run]) only routes packets: work that waits for a reply runs
  * on [worker], so selection requests are answered while the screen is not being read.
+ *
+ * The connection uses the phone's own byte order, little-endian ('l'). Xvfb 26 refuses byte-swapped
+ * clients by default ("Prohibited client endianness"), and Arch moved to it on 2026-12-21: the earlier
+ * big-endian ('B') connection was rejected at setup and the GUI tab never connected (1.2.117).
+ * Every request, reply, event and setup field below is therefore little-endian ([le], [writeShortLe]).
  */
 internal class X11Input private constructor(private val socket: LocalSocket) : Closeable {
     private val input = DataInputStream(BufferedInputStream(socket.inputStream, 1 shl 16))
@@ -79,18 +85,18 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
     @Volatile private var loggedErrors = 0
 
     private fun start() {
-        output.writeByte('B'.code)
+        output.writeByte('l'.code)
         output.writeByte(0)
-        output.writeShort(11)
-        repeat(4) { output.writeShort(0) }
+        output.writeShortLe(11)
+        repeat(4) { output.writeShortLe(0) }
         output.flush()
         val status = input.readUnsignedByte()
-        input.readUnsignedByte()
-        val major = input.readUnsignedShort()
-        input.readUnsignedShort()
-        val setupSize = input.readUnsignedShort() * 4
-        if (status != 1 || major != 11 || setupSize < 32) throw IOException("X11 setup rejected")
-        val setup = ByteBuffer.allocate(setupSize)
+        val reasonBytes = input.readUnsignedByte()
+        val major = input.readU16Le()
+        input.readU16Le()
+        val setupSize = input.readU16Le() * 4
+        if (status != 1 || major != 11 || setupSize < 32) throw IOException(setupFailure(input, status, reasonBytes, setupSize))
+        val setup = ByteBuffer.allocate(setupSize).order(ByteOrder.LITTLE_ENDIAN)
         input.readFully(setup.array())
         val base = setup.getInt(4)
         val idMask = setup.getInt(8)
@@ -191,7 +197,7 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
                 if (wait > 0) Thread.sleep(wait)
                 assigned[assignment.keycode] = keysym
                 selfMapped.addLast(assignment.keycode)
-                send(100, 1, ByteBuffer.allocate(4 + 4 * keysymsPerKeycode)
+                send(100, 1, le(4 + 4 * keysymsPerKeycode)
                     .put(assignment.keycode.toByte()).put(keysymsPerKeycode.toByte()).putShort(0)
                     .apply { keymap.row(assignment).forEach(::putInt) }.array()) // ChangeKeyboardMapping
                 X11Keymap.Key(assignment.keycode, shifted = false)
@@ -268,15 +274,15 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
                 String(text, Charsets.UTF_8).toByteArray(Charsets.ISO_8859_1))
             else -> false
         }
-        val event = ByteBuffer.allocate(32).put(SELECTION_NOTIFY.toByte()).put(0).putShort(0)
+        val event = le(32).put(SELECTION_NOTIFY.toByte()).put(0).putShort(0)
             .putInt(time).putInt(requestor).putInt(selection).putInt(target).putInt(if (stored) destination else 0)
-        send(25, 0, ByteBuffer.allocate(40).putInt(requestor).putInt(0).put(event.array()).array()) // SendEvent
+        send(25, 0, le(40).putInt(requestor).putInt(0).put(event.array()).array()) // SendEvent
     }
 
     private fun changeProperty(window: Int, property: Int, type: Int, format: Int, data: ByteArray): Boolean {
         val padded = (data.size + 3) and -4
         if (24 + padded > maxRequestBytes) return false
-        val body = ByteBuffer.allocate(20 + padded).putInt(window).putInt(property).putInt(type)
+        val body = le(20 + padded).putInt(window).putInt(property).putInt(type)
             .put(format.toByte()).put(0).putShort(0).putInt(data.size * 8 / format).put(data)
         send(18, 0, body.array()) // ChangeProperty, Replace
         return true
@@ -326,7 +332,7 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
     }
 
     private fun fake(type: Int, detail: Int, x: Int = 0, y: Int = 0) {
-        val body = ByteBuffer.allocate(32).put(type.toByte()).put(detail.toByte()).putShort(0)
+        val body = le(32).put(type.toByte()).put(detail.toByte()).putShort(0)
             .putInt(0).putInt(if (type == MOTION_NOTIFY) root else 0).putLong(0)
             .putShort(x.toShort()).putShort(y.toShort())
         send(xtestOpcode, 2, body.array()) // XTestFakeInput
@@ -334,14 +340,14 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
 
     private fun queryExtension(name: String): ByteArray? {
         val bytes = name.toByteArray(Charsets.US_ASCII)
-        val body = ByteBuffer.allocate(4 + ((bytes.size + 3) and -4)).putShort(bytes.size.toShort()).putShort(0).put(bytes)
+        val body = le(4 + ((bytes.size + 3) and -4)).putShort(bytes.size.toShort()).putShort(0).put(bytes)
         val reply = directReply(send(98, 0, body.array()))
         return reply.takeIf { it.u8(8) != 0 }
     }
 
     private fun internAtom(name: String): Int {
         val bytes = name.toByteArray(Charsets.US_ASCII)
-        val body = ByteBuffer.allocate(4 + ((bytes.size + 3) and -4)).putShort(bytes.size.toShort()).putShort(0).put(bytes)
+        val body = le(4 + ((bytes.size + 3) and -4)).putShort(bytes.size.toShort()).putShort(0).put(bytes)
         return directReply(send(16, 0, body.array())).getInt(8)
     }
 
@@ -354,7 +360,7 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
             if (reply != null) replies[next] = reply
             output.writeByte(opcode)
             output.writeByte(data)
-            output.writeShort(1 + body.size / 4)
+            output.writeShortLe(1 + body.size / 4)
             output.write(body)
             output.flush()
             sequence = next
@@ -428,8 +434,8 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
                 for (keycode in pressed.values.toSet()) writeFake(KEY_RELEASE, keycode)
                 for (bit in 0 until 8) if (buttons and (1 shl bit) != 0) writeFake(BUTTON_RELEASE, bit + 1)
                 if (restoreAutoRepeat) {
-                    output.writeByte(102); output.writeByte(0); output.writeShort(3)
-                    output.writeInt(KB_AUTO_REPEAT_MODE); output.writeInt(1)
+                    output.writeByte(102); output.writeByte(0); output.writeShortLe(3)
+                    output.writeIntLe(KB_AUTO_REPEAT_MODE); output.writeIntLe(1)
                 }
                 output.flush()
             }
@@ -442,7 +448,7 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
 
     /** Writes XTestFakeInput while [writeLock] is held, for [close]. */
     private fun writeFake(type: Int, detail: Int) {
-        output.writeByte(xtestOpcode); output.writeByte(2); output.writeShort(9)
+        output.writeByte(xtestOpcode); output.writeByte(2); output.writeShortLe(9)
         output.writeByte(type); output.writeByte(detail); output.write(ByteArray(30))
     }
 
@@ -491,11 +497,15 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
         }
 
         private fun words(vararg values: Int): ByteArray =
-            ByteBuffer.allocate(4 * values.size).apply { values.forEach(::putInt) }.array()
+            le(4 * values.size).apply { values.forEach(::putInt) }.array()
+
+        /** A request body or event in the connection's byte order (little-endian, see the class comment). */
+        private fun le(size: Int): ByteBuffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
 
         private fun ByteArray.u8(offset: Int): Int = this[offset].toInt() and 0xff
-        private fun ByteArray.u16(offset: Int): Int = ByteBuffer.wrap(this).getShort(offset).toInt() and 0xffff
-        private fun ByteArray.getInt(offset: Int): Int = ByteBuffer.wrap(this).getInt(offset)
+        private fun ByteArray.u16(offset: Int): Int =
+            ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN).getShort(offset).toInt() and 0xffff
+        private fun ByteArray.getInt(offset: Int): Int = ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN).getInt(offset)
         private fun ByteBuffer.u8(offset: Int): Int = get(offset).toInt() and 0xff
         private fun ByteBuffer.u16(offset: Int): Int = getShort(offset).toInt() and 0xffff
     }

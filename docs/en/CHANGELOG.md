@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.117 (versionCode 1290)** GUI tabs could not connect to the X server and showed nothing. Arch moved to X server 26, which refuses clients whose byte order differs from the server's by default (the log said “X11 setup rejected”). The app now speaks the phone's byte order, and a refused connection logs the X server's reason.
+
 **1.2.116 (versionCode 1289)** A resident server that keeps failing to start is no longer restarted every 3 seconds forever. The wait doubles from 3 seconds up to 5 minutes and resets once the server runs for a minute. If it never lasts a minute for an hour, z2term stops it and notifies you; resume it from the notification or its toggle. New `z2compat enable` reads the start command from a systemd service file (such as `/usr/lib/systemd/system/NAME.service`), registers it as a resident server and starts it. `z2compat enable NAME COMMAND...` takes the command directly, and `z2compat disable NAME` stops and removes it.
 
 **1.2.115 (versionCode 1288)** Shells opened through the built-in SSH server now search `/usr/local/bin` before `/usr/bin`. Before, they skipped the `yay` launcher z2term installs and ran yay itself, so `yay -S` over SSH from a PC failed to fetch the PKGBUILD with “System has not been booted with systemd”. Tabs already worked.

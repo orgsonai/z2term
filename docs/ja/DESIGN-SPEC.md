@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-21 / 対象バージョン: 1.2.116 (versionCode 1289)
+最終更新: 2026-12-21 / 対象バージョン: 1.2.117 (versionCode 1290)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2486,6 +2486,7 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
 
 **直接表示の入力とクリップボード（1.1.97、`X11Input`）**。x11vnc は入力用の接続が1本あるだけで約2 ms ごとに起きるループに入り、z2k 上では1コアの約25%を使っていました（z2root でも約12%）。アプリが入力を直接送ることで、この常駐プロセスをなくしました。受信スレッドはパケットの振り分けだけを行い、返事を待つ処理（選択の取り寄せ・キー配列の読み直し）は送信用の1本のスレッドで順に実行します。
 - キーとポインターは XTEST の FakeInput で送ります。ボタンの状態 bit0〜7 は X のボタン1〜8 に対応します。
+- **バイト順はスマホと同じリトルエンディアン（`'l'`。1.2.117）**: `X11Input` と `X11Damage` は、要求・返事・イベント・接続時の情報をすべてリトルエンディアンで読み書きする（`X11Wire.kt` の `writeShortLe` / `writeIntLe` / `readU16Le`、`ByteBuffer` は `LITTLE_ENDIAN`）。1.2.116 までは `'B'`（ビッグエンディアン）で、X サーバーが並べ替えて読んでいた。X サーバー 26 は並べ替えが要るクライアントを既定で断る（`-byteswappedclients`。並べ替えの処理に安全上の穴が続いたため）ので、Arch が 21.1.26 から 26.1.0 に上がった 2026-12-21 から、接続時に「Prohibited client endianness」で断られて GUI タブがつながらなかった。Xvfb に `+byteswappedclients` を付けて許す道は、閉じられた処理を開け直すことになるので採らない。断られたときは、返事に付いてくる理由の文を例外の文に含めて記録に出す（`setupFailure`）
 - keysym は接続時に読んだキー配列（GetKeyboardMapping）の1列目・2列目から探します。2列目にある文字は、Shift を押していなければ Shift を補って押します。利用者が押している Shift は外しません（Shift+Tab などを保つため）。
 - 配列にない keysym は、読み込んだ時点で空だったキーコードに ChangeKeyboardMapping で割り当てます（1列目と2列目の両方）。押している最中のキーコードは割り当て直さず、最後に使ってから最も時間のたったものを選びます。X のクライアントはイベントを読んだ時点の配列で文字を決めるため、前の使用（押下・解放）から150 ms たつまでは割り当て直しを待ちます。他のクライアントが配列を変えた MappingNotify では配列を読み直し、自分の割り当ては引き継ぎます。
 - 接続中は X サーバーのキーの自動リピートを切ります（Android 側の繰り返しと二重にしないため）。閉じるときに押したままのキー・ボタンを離し、自動リピートを元に戻します。

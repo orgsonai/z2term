@@ -12,12 +12,13 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Watches the Xvfb root over X11. The framebuffer itself is still read from XWD. */
 internal class X11Damage private constructor(private val socket: LocalSocket) : Closeable {
     private val input = DataInputStream(socket.inputStream)
     private val output = DataOutputStream(BufferedOutputStream(socket.outputStream, 256))
-    private val packet = ByteBuffer.allocate(32)
+    private val packet = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
     private val spare = ByteArray(4096)
     private val poll = arrayOf(StructPollfd().apply {
         fd = requireNotNull(socket.fileDescriptor)
@@ -31,19 +32,19 @@ internal class X11Damage private constructor(private val socket: LocalSocket) : 
     private var pending = false
 
     private fun start(width: Int, height: Int) {
-        // Big-endian X11 11.0, with no authentication data (local Xvfb).
-        output.writeByte('B'.code)
+        // Little-endian X11 11.0 (the byte order of the phone, X11Input), with no authentication data (local Xvfb).
+        output.writeByte('l'.code)
         output.writeByte(0)
-        output.writeShort(11)
-        repeat(4) { output.writeShort(0) }
+        output.writeShortLe(11)
+        repeat(4) { output.writeShortLe(0) }
         output.flush()
         val status = input.readUnsignedByte()
-        input.readUnsignedByte()
-        val major = input.readUnsignedShort()
-        input.readUnsignedShort()
-        val setupSize = input.readUnsignedShort() * 4
-        if (status != 1 || major != 11 || setupSize < 32) throw IOException("X11 setup rejected")
-        val setup = ByteBuffer.allocate(setupSize)
+        val reasonBytes = input.readUnsignedByte()
+        val major = input.readU16Le()
+        input.readU16Le()
+        val setupSize = input.readU16Le() * 4
+        if (status != 1 || major != 11 || setupSize < 32) throw IOException(setupFailure(input, status, reasonBytes, setupSize))
+        val setup = ByteBuffer.allocate(setupSize).order(ByteOrder.LITTLE_ENDIAN)
         input.readFully(setup.array())
         val base = setup.getInt(4)
         val mask = setup.getInt(8)
@@ -107,9 +108,9 @@ internal class X11Damage private constructor(private val socket: LocalSocket) : 
         val padding = (4 - name.length % 4) % 4
         output.writeByte(98) // QueryExtension
         output.writeByte(0)
-        output.writeShort(2 + (name.length + padding) / 4)
-        output.writeShort(name.length)
-        output.writeShort(0)
+        output.writeShortLe(2 + (name.length + padding) / 4)
+        output.writeShortLe(name.length)
+        output.writeShortLe(0)
         output.writeBytes(name)
         repeat(padding) { output.writeByte(0) }
         readReply()
@@ -119,8 +120,8 @@ internal class X11Damage private constructor(private val socket: LocalSocket) : 
     private fun request(opcode: Int, minor: Int, vararg words: Int) {
         output.writeByte(opcode)
         output.writeByte(minor)
-        output.writeShort(1 + words.size)
-        words.forEach(output::writeInt)
+        output.writeShortLe(1 + words.size)
+        words.forEach { output.writeIntLe(it) }
     }
 
     private fun readReply() {
