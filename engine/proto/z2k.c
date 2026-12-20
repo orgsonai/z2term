@@ -5144,9 +5144,25 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
             }
             if (e == 0) {
                 z2p_canon(host, sizeof(host));
-                z2p_chroot2(guest, host, 0);  // バインドも新しい / に合わせる (exec し直しにも引き継ぐ。/proc なども本物と同じく外す)
-                if (!thr) {
-                    mnt_detach();             // この表は自分 (と子孫) だけのもの (§ns の mount)
+                if (thr) z2p_chroot2(guest, host, 0);  // スレッド別の写し: バインドも新しい / に合わせる (/proc なども本物と同じく外す)
+                else {
+                    // 相対パスは、本物の作業フォルダと、カーネルがそこからたどった先も渡す (作業フォルダが今の / の外なら、
+                    // そこから戻る chroot)
+                    char kh[Z2P_MAX], cwh[Z2P_MAX], lnk[32];
+                    const char *khp = 0, *cwp = 0;
+                    if (((const char *)r[0])[0] != '/' && z2_raw_svc(SYS_getcwd, (long)cwh, sizeof(cwh), 0, 0, 0, 0) > 0 && cwh[0] == '/') {
+                        cwp = cwh;
+                        long kfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)r[0], 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+                        if (kfd >= 0) {
+                            memcpy(lnk, "/proc/self/fd/", 14);
+                            lnk[14 + put_dec(lnk + 14, (unsigned long)kfd)] = 0;
+                            long kn = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)kh, sizeof(kh) - 1, 0, 0);
+                            z2_raw_svc(SYS_close, kfd, 0, 0, 0, 0, 0);
+                            if (kn > 0 && kh[0] == '/') { kh[kn] = 0; khp = kh; }
+                        }
+                    }
+                    e = z2p_chroot_proc(guest, host, cwp, khp);  // 外のバインドは隠して残す (exec し直しには今の表を引き継ぐ)
+                    if (e == 0) mnt_detach();               // この表は自分 (と子孫) だけのもの (§ns の mount)
                 }
             }
             r[0] = (unsigned long long)e;

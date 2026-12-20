@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.124 (versionCode 1297)** With z2k, Podman containers on Arch (default runtime crun) all failed with “mkdir `/dev`: No such file or directory”. During setup, crun 1.32 briefly enters another place with `chroot` and then returns. z2k's `chroot` dropped the mounts outside the new root (such as the container's contents), so they stayed hidden after returning. Like the real one, `chroot` now only hides what is outside, and everything is visible again after returning.
+
 **1.2.123 (versionCode 1296)** With z2k, containers with a terminal (`docker run -t` / `-it`) failed with “reopen ptmx to get new pty pair: … Permission denied”. runc opens the terminal entry `/dev/pts/ptmx` as a path only and then reopens it for reading and writing. Android does not let apps read or write `/dev/pts/ptmx`, so the reopen now opens `/dev/ptmx`, which works the same.
 
 **1.2.122 (versionCode 1295)** With z2k, Docker and other containers failed to start after runc moved to 1.6.1 (“error mounting "devpts" … chroot: permission denied”). The new runc reopens the mounted `/dev/pts` through `chroot`. z2k checked a `chroot` target by opening it for reading, which Android refuses for `/dev/pts`; it now checks only that the target is a directory you can enter, as the kernel does.

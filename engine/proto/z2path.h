@@ -643,6 +643,115 @@ static void z2p_chroot2(const char *g, const char *host, int keep_sys) {
     g_z2p.nbinds = out;
     memcpy(g_z2p.root, host, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl;
 }
-static void z2p_chroot(const char *g, const char *host) { z2p_chroot2(g, host, 1); }
+
+// プロセスの chroot (1.2.124)。本物の chroot は mount の表を変えず、/ の外が見えなくなるだけなので、作業フォルダや fd を
+// / の外に残しておけば chroot(".") で元の / へ戻れる。z2p_chroot2 は外のバインドを捨てるので戻れなかった。
+// crun 1.32 は「上に重ねた mount を開き直す」のに、重ねた場所へ fchdir → chroot(".") → open("/..") → 元の / の fd へ
+// fchdir → chroot(".") とする。戻す chroot の作業フォルダ (元の /) がゲストのパスに戻せず "/" 扱いになり、/ が
+// proc を重ねた場所のまま残って、rootfs の /dev を作れずにどのコンテナも起きなかった (「mkdir `/dev`: No such file
+// or directory」)。そこで、新しい / の外のバインドはここに隠して残し、/ の外への chroot で戻す。
+// ゲストのパスは最初の chroot の前の / から見たもの。プロセスの表 (スレッド別の写しでないもの) にだけ使う。
+// fork では写り、exec では渡さない (exec の後に / の外へ戻るものは無い)
+static struct {
+    char nsroot[Z2P_MAX];  // 最初の chroot の前の rootfs のホストのパス
+    size_t nslen;
+    char croot[512];       // 今の / のゲストのパス。crlen 0 = chroot していない
+    size_t crlen;
+    struct z2p_bind hid[Z2P_MAX_BINDS];  // 今の / の外のバインド
+    int nhid;
+} g_chr;
+static struct z2p_bind g_chr_all[2 * Z2P_MAX_BINDS];
+
+// 隠したものと今の表 (ゲストを最初の / から見たパスにする) を g_chr_all へ。数か -ENAMETOOLONG
+static int z2p_chr_collect(void) {
+    int n = 0;
+    for (int i = 0; i < g_chr.nhid; i++) g_chr_all[n++] = g_chr.hid[i];
+    for (int i = 0; i < g_z2p.nbinds; i++) {
+        struct z2p_bind b = g_z2p.binds[i];
+        size_t cl = g_chr.crlen;
+        if (cl) {
+            if (b.glen == 1) { memcpy(b.guest, g_chr.croot, cl + 1); b.glen = cl; }
+            else {
+                if (cl + b.glen >= sizeof(b.guest)) return -ENAMETOOLONG;
+                memmove(b.guest + cl, b.guest, b.glen + 1);
+                memcpy(b.guest, g_chr.croot, cl);
+                b.glen += cl;
+            }
+        }
+        g_chr_all[n++] = b;
+    }
+    return n;
+}
+// ホストのパス → 最初の / から見たゲストのパス (g_chr_all の n 個と nsroot のうち、ホスト側が一番長く一致するもの)。当たれば 1
+static int z2p_chr_unmap(int n, const char *host, char *ag, size_t cap) {
+    size_t hl = strlen(host), best = 0;
+    const char *gp = 0;
+    size_t gpl = 0;
+    int found = 0;
+    for (int i = 0; i < n; i++) {
+        const struct z2p_bind *b = &g_chr_all[i];
+        if (hl >= b->hlen && prefix_of(host, b->host, b->hlen) && (!found || b->hlen >= best)) {
+            best = b->hlen; gp = b->guest; gpl = b->glen; found = 1;
+        }
+    }
+    size_t rl = g_chr.nslen;
+    if (rl && hl >= rl && prefix_of(host, g_chr.nsroot, rl) && (!found || rl > best)) { best = rl; gp = ""; gpl = 0; found = 1; }
+    if (!found) return 0;
+    if (gpl == 1) gpl = 0;
+    if (gpl + (hl - best) + 2 > cap) return 0;
+    memcpy(ag, gp, gpl);
+    memcpy(ag + gpl, host + best, hl - best + 1);
+    if (!ag[0]) { ag[0] = '/'; ag[1] = 0; }
+    return 1;
+}
+// chroot。g・host は今の / から見た行き先とそのホストのパス。相対パスのときは、本物の作業フォルダ cwdh と、行き先を
+// カーネルがそこからたどったホストのパス kh も (絶対パスなら 0)。作業フォルダが今の / の外にあれば、行き先は外
+// (元の / へ戻る)。中にあれば ".." は / で止まるので、g のとおり。成功 0
+static long z2p_chroot_proc(const char *g, const char *host, const char *cwdh, const char *kh) {
+    if (!g_chr.crlen) { memcpy(g_chr.nsroot, g_z2p.root, g_z2p.root_len + 1); g_chr.nslen = g_z2p.root_len; g_chr.nhid = 0; }
+    int n = z2p_chr_collect();
+    if (n < 0) return n;
+    char ag[512];
+    const char *nh = host;
+    if (cwdh && kh && g_chr.crlen && z2p_chr_unmap(n, cwdh, ag, sizeof(ag)) && !prefix_of(ag, g_chr.croot, g_chr.crlen) &&
+        z2p_chr_unmap(n, kh, ag, sizeof(ag))) {
+        nh = kh;  // 今の / の外
+    } else {
+        size_t cl = g_chr.crlen, gl = strlen(g);
+        if (gl == 1) gl = 0;
+        if (cl + gl + 1 > sizeof(ag)) return -ENAMETOOLONG;
+        memcpy(ag, g_chr.croot, cl);
+        memcpy(ag + cl, g, gl);
+        ag[cl + gl] = 0;
+        if (!ag[0]) { ag[0] = '/'; ag[1] = 0; }
+    }
+    size_t al = strlen(ag);
+    if (al == 1) nh = g_chr.nsroot;  // 元の /
+    int nb = 0, nd = 0;
+    for (int i = 0; i < n; i++) {
+        struct z2p_bind b = g_chr_all[i];
+        if (al == 1 || prefix_of(b.guest, ag, al)) {  // 新しい / の下: 先頭を外して表へ
+            if (al > 1) {
+                size_t rest = b.glen - al;
+                if (rest == 0) { b.guest[0] = '/'; b.guest[1] = 0; b.glen = 1; }
+                else { memmove(b.guest, b.guest + al, rest + 1); b.glen = rest; }
+            }
+            if (nb < Z2P_MAX_BINDS) g_z2p.binds[nb++] = b;
+        } else if (nd < Z2P_MAX_BINDS) g_chr.hid[nd++] = b;  // 外: 隠す
+    }
+    g_z2p.nbinds = nb;
+    g_chr.nhid = nd;
+    size_t hl = strlen(nh);
+    while (hl > 1 && nh[hl - 1] == '/') hl--;
+    if (nh != g_z2p.root) { memmove(g_z2p.root, nh, hl); g_z2p.root[hl] = 0; g_z2p.root_len = hl; }
+    if (al == 1) { g_chr.crlen = 0; g_chr.croot[0] = 0; g_chr.nhid = 0; }
+    else { memcpy(g_chr.croot, ag, al + 1); g_chr.crlen = al; }
+    return 0;
+}
+// pivot_root: / の付け替え。隠したものは前の / のものなので捨てる
+static void z2p_chroot(const char *g, const char *host) {
+    z2p_chroot2(g, host, 1);
+    g_chr.crlen = 0; g_chr.croot[0] = 0; g_chr.nhid = 0;
+}
 
 #endif

@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.2.124（versionCode 1297）**　z2k で、Arch の Podman（既定の crun）のコンテナがどれも「mkdir `/dev`: No such file or directory」で起動しなかったのを直しました。crun 1.32 は準備の途中で `chroot` で一時的に別の場所へ入り、すぐ元へ戻ります。z2k の `chroot` は入った先の外にあるマウント（コンテナの中身など）を捨てていたので、元へ戻っても見えなくなっていました。本物と同じく、`chroot` は外を見えなくするだけにし、元へ戻れば全部見えるようにしました。
+
 **1.2.123（versionCode 1296）**　z2k で、端末つきのコンテナ（`docker run -t` / `-it`）が「reopen ptmx to get new pty pair: … Permission denied」で起動しなかったのを直しました。runc は端末の入口（`/dev/pts/ptmx`）を場所だけで開いてから読み書きできる形に開き直します。Android の `/dev/pts/ptmx` はアプリが読み書きできないので、開き直しのときは同じ働きの `/dev/ptmx` を開くようにしました。
 
 **1.2.122（versionCode 1295）**　z2k で、runc 1.6.1 に上がってから Docker などのコンテナがどれも起動しなかった（「error mounting "devpts" … chroot: permission denied」）のを直しました。新しい runc は、つないだ `/dev/pts` を開き直すのに `chroot` を使う手順を通ります。z2k は `chroot` の行き先を「中身を読める」かで確かめていて、Android がアプリに中身を読ませない `/dev/pts` で断っていました。本物と同じく「入れるフォルダか」だけを確かめるようにしました。
