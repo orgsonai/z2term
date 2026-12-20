@@ -706,6 +706,9 @@
     <string name="server_failed_title">%1$s angehalten</string>
     <string name="server_failed_text">Der Start ist eine Stunde lang immer wieder fehlgeschlagen, daher versucht z2term es nicht mehr. Prüfe das Protokoll und setze dann fort.</string>
     <string name="server_action_resume">Fortsetzen</string>
+    <string name="gui_check_channel_name">GUI-Verbindungsprüfung</string>
+    <string name="gui_check_failed_title">Die GUI öffnet sich nach dem OS-Update eventuell nicht</string>
+    <string name="gui_check_failed_text">Nach dem Aktualisieren der Linux-Pakete konnte die GUI-Prüfung keine Verbindung herstellen: %1$s. Teile diese Meldung dem Entwickler mit oder öffne einen GUI-Tab zum Testen.</string>
     <string name="resident_dialog_title">Hintergrundserver laufen</string>
     <string name="resident_dialog_message">Solange Hintergrundserver laufen, bleibt die App im Hintergrund. Wegwischen aus den letzten Apps beendet die Sitzung nicht. Du kannst sie hier beenden.</string>
     <string name="resident_dialog_reset_session">Nur die Sitzung beenden</string>

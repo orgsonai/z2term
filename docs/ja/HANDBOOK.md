@@ -2193,6 +2193,7 @@ z2-when 'event:ringer_*'      run 'z2-toast "$Z2_WHEN_EVENT"'     # マナーモ
 | コマンド | できること |
 |---|---|
 | `z2gui start [横x縦]` / `stop` / `status` | Linux のデスクトップ画面を起動／停止／状態（例 `z2gui start 1280x720`） |
+| `z2gui selftest` | GUI につながるかを確かめる（1.2.119）。一時的な画面を起こして、GUI タブと同じつなぎ方で試します。Linux のパッケージを更新して X サーバーなどの版が変わったときは自動で走り、つながらなければ理由を付けて通知します |
 | `z2run <GUIアプリ>` | GUI アプリを起動し、GUI タブも開く |
 | `z2menu list` | いま入っている GUI アプリの一覧（名前・コマンド・説明）を出す |
 

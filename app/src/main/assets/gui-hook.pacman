@@ -1,0 +1,14 @@
+# z2term-gui-hook
+# GUI まわりのパッケージを入れた・更新した後に、z2term の GUI につながるかを試す。
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = xorg-server*
+Target = tigervnc
+Target = openbox
+
+[Action]
+Description = z2term: checking the GUI connection in the background...
+When = PostTransaction
+Exec = /usr/local/bin/z2gui-hook

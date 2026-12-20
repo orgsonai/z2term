@@ -709,6 +709,9 @@
     <string name="server_failed_title">%1$s arrestato</string>
     <string name="server_failed_text">L\'avvio è fallito per un\'ora, quindi z2term ha smesso di riprovare. Controlla il registro, poi riprendi.</string>
     <string name="server_action_resume">Riprendi</string>
+    <string name="gui_check_channel_name">Controllo connessione GUI</string>
+    <string name="gui_check_failed_title">La GUI potrebbe non aprirsi dopo l\'aggiornamento</string>
+    <string name="gui_check_failed_text">Dopo l\'aggiornamento dei pacchetti Linux, il controllo della GUI non è riuscito a connettersi: %1$s. Riferisci questo messaggio allo sviluppatore o apri una scheda GUI per verificare.</string>
     <string name="resident_dialog_title">Ci sono server residenti in esecuzione</string>
     <string name="resident_dialog_message">Finché i server residenti sono attivi, l’app resta in background. Scorrerla via dalle app recenti non chiude la sessione. Puoi chiuderla qui.</string>
     <string name="resident_dialog_reset_session">Chiudi solo la sessione</string>

@@ -704,6 +704,9 @@
     <string name="server_failed_title">%1$s 중지됨</string>
     <string name="server_failed_text">1시간 동안 계속 시작하지 못해 z2term이 재시도를 멈췄습니다. 로그를 확인한 뒤 다시 시작하세요.</string>
     <string name="server_action_resume">다시 시작</string>
+    <string name="gui_check_channel_name">GUI 연결 확인</string>
+    <string name="gui_check_failed_title">OS 업데이트 후 GUI가 열리지 않을 수 있습니다</string>
+    <string name="gui_check_failed_text">Linux 패키지를 업데이트한 뒤 GUI 확인에서 연결하지 못했습니다: %1$s. 이 메시지를 개발자에게 알리거나 GUI 탭을 열어 확인하세요.</string>
     <string name="resident_dialog_title">상주 서버가 돌고 있습니다</string>
     <string name="resident_dialog_message">상주 서버가 도는 동안에는 앱이 백그라운드에 남습니다. 최근 목록에서 밀어내도 세션이 끝나지 않습니다. 여기서 끝낼 수 있습니다.</string>
     <string name="resident_dialog_reset_session">세션만 끝내기</string>

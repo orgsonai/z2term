@@ -705,6 +705,9 @@
     <string name="server_failed_title">已停止 %1$s</string>
     <string name="server_failed_text">一小时内一直启动失败，z2term 已停止重试。请先查看日志，再恢复。</string>
     <string name="server_action_resume">恢复</string>
+    <string name="gui_check_channel_name">GUI 连接检查</string>
+    <string name="gui_check_failed_title">系统更新后 GUI 可能无法打开</string>
+    <string name="gui_check_failed_text">更新 Linux 软件包后，GUI 检查无法连接：%1$s。请把这条消息告诉开发者，或打开 GUI 标签页确认。</string>
     <string name="resident_dialog_title">常驻服务正在运行</string>
     <string name="resident_dialog_message">只要常驻服务还在跑，应用就会一直留在后台。从最近任务里划掉也不会结束会话。可以在这里结束它。</string>
     <string name="resident_dialog_reset_session">只结束会话</string>

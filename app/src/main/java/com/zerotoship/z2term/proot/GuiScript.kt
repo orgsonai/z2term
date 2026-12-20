@@ -601,6 +601,58 @@ fun z2guiScript(
         |  done
         |}
         |
+        |# X サーバーを起こす。本番 (start_x) と試し (selftest_x) で指定がずれないよう、ここ 1 か所に置く (1.2.119)。
+        |# ${d}1=X サーバー ${d}2=:N ${d}3=WxH ${d}4=画面ファイルの置き場 (直接表示) ${d}5=RFB ポート (VNC) ${d}6=ログ。
+        |# 背景で起こすので、呼んだ側の ${d}! が X サーバーの PID になる。
+        |launch_x() {
+        |  if [ "${d}BACKEND" = direct ]; then
+        |    (umask 077; mkdir -p "${d}4") || return 1
+        |    [ ! -L "${d}4/Xvfb_screen0" ] || { echo "Invalid framebuffer path" >&2; return 1; }
+        |    (umask 077; exec setsid "${d}1" "${d}2" -screen 0 "${d}{3}x24" -fbdir "${d}4" -nolisten tcp -extension MIT-SHM -nocursor -noreset) </dev/null >"${d}6" 2>&1 &
+        |  else
+        |    setsid "${d}1" "${d}2" -geometry "${d}3" -depth 24 -SecurityTypes None -localhost -rfbport "${d}5" -extension MIT-SHM -noreset </dev/null >"${d}6" 2>&1 &
+        |  fi
+        |}
+        |
+        |# OS のパッケージを更新した後に、アプリと同じつなぎ方で X サーバーに届くかを試す (1.2.119)。
+        |# 使っている表示方式 (アプリの設定) の X サーバーを :90〜:99 の空きで一時的に起こし、
+        |# アプリ (z2api gui-check) に本番と同じ部品でつながせる。--notify なら、だめなときにアプリが通知する。
+        |# 動いている GUI には触らない (番号が別・止めるのは自分で起こした PID だけ)。
+        |selftest_x() {
+        |  NOTIFY=''
+        |  [ "${d}1" = --notify ] && NOTIFY=--notify
+        |  BACKEND=${d}(/usr/local/bin/z2api 1 gui-check backend 2>/dev/null) || { echo "selftest: z2term app not reachable" >&2; return 1; }
+        |  case "${d}BACKEND" in vnc|direct) ;; *) echo "selftest: unknown backend ${d}BACKEND" >&2; return 1 ;; esac
+        |  # GUI 一式を入れていなければ試すものが無い (失敗ではない)。
+        |  XSERVER=${d}(xbin) || { echo "selftest: ${d}BACKEND: no X server installed"; return 0; }
+        |  n=90
+        |  while [ "${d}n" -le 99 ] && { [ -e "/tmp/.X11-unix/X${d}n" ] || [ -e "/tmp/.X${d}n-lock" ]; }; do n=${d}((n + 1)); done
+        |  [ "${d}n" -le 99 ] || { echo "selftest: no free display" >&2; return 1; }
+        |  frame=".z2term/gui-frames/selftest-${d}n"
+        |  port=${d}((5900 + n))
+        |  log="/tmp/z2gui-selftest-${d}n.log"
+        |  mkdir -p /tmp/.X11-unix 2>/dev/null
+        |  chmod 1777 /tmp/.X11-unix 2>/dev/null
+        |  launch_x "${d}XSERVER" ":${d}n" 640x480 "${d}HOME/${d}frame" "${d}port" "${d}log" || return 1
+        |  xpid=${d}!
+        |  i=0
+        |  while [ "${d}i" -lt 100 ] && [ ! -e "/tmp/.X11-unix/X${d}n" ]; do i=${d}((i + 1)); sleep 0.1; done
+        |  if [ -e "/tmp/.X11-unix/X${d}n" ]; then
+        |    out=${d}(/usr/local/bin/z2api 1 gui-check "${d}BACKEND" "${d}n" "${d}port" "${d}frame" ${d}NOTIFY 2>&1)
+        |    rc=${d}?
+        |  else
+        |    out="${d}XSERVER did not start: ${d}(tail -n 3 "${d}log" 2>/dev/null | tr '\n' ' ')"
+        |    rc=1
+        |    [ -z "${d}NOTIFY" ] || /usr/local/bin/z2api 1 gui-check fail "${d}BACKEND" "${d}out" >/dev/null 2>&1
+        |  fi
+        |  kill "${d}xpid" 2>/dev/null
+        |  i=0
+        |  while [ "${d}i" -lt 30 ] && kill -0 "${d}xpid" 2>/dev/null; do i=${d}((i + 1)); sleep 0.1; done
+        |  kill -9 "${d}xpid" 2>/dev/null
+        |  rm -rf "${d}{HOME:?}/${d}frame" "${d}log" "/tmp/.X11-unix/X${d}n" "/tmp/.X${d}n-lock" 2>/dev/null
+        |  echo "${d}BACKEND: ${d}out"
+        |  return "${d}rc"
+        |}
         |start_x() {
         |  GEOM="${d}{1:-${d}DEFAULT_GEOM}"
         |  CLEAN="${d}2"
@@ -652,13 +704,7 @@ fun z2guiScript(
         |  # 直接表示は X のポインターを描かせない (-nocursor・1.1.104)。アプリが自分で矢印を描くうえ、
         |  # X が画面に描くポインターの移動は XDamage の変更に入らないので、1 秒ごとの全体の読み直しで
         |  # しか動かず、0.5〜1 秒おきに飛ぶ 2 つ目の矢印に見えていた。
-        |  if [ "${d}BACKEND" = direct ]; then
-        |    (umask 077; mkdir -p "${d}FRAME_DIR") || exit 1
-        |    [ ! -L "${d}FRAME_DIR/Xvfb_screen0" ] || { echo "Invalid framebuffer path" >&2; exit 1; }
-        |    (umask 077; exec setsid "${d}XSERVER" "${d}DISP" -screen 0 "${d}{GEOM}x24" -fbdir "${d}FRAME_DIR" -nolisten tcp -extension MIT-SHM -nocursor -noreset) </dev/null >"/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>&1 &
-        |  else
-        |    setsid "${d}XSERVER" "${d}DISP" -geometry "${d}GEOM" -depth 24 -SecurityTypes None -localhost -rfbport "${d}RFBPORT" -extension MIT-SHM -noreset </dev/null >"/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" 2>&1 &
-        |  fi
+        |  launch_x "${d}XSERVER" "${d}DISP" "${d}GEOM" "${d}FRAME_DIR" "${d}RFBPORT" "/tmp/z2gui-xvnc-${d}{DISPLAY_NUM}.log" || exit 1
         |  echo ${d}! >> "${d}PIDFILE" 2>/dev/null
         |  i=0
         |  while [ ${d}i -lt 50 ]; do
@@ -786,6 +832,7 @@ fun z2guiScript(
         |  install) install_pkgs ;;
         |  clean)   clean_pkgs ;;
         |  check)   check_pkgs ;;
+        |  selftest) selftest_x "${d}2" ;;
         |  *[0-9]x[0-9]*) start_x "${d}ACTION" "${d}2" ;;
         |  *) echo "${strings.usage}" ;;
         |esac

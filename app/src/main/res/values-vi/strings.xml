@@ -702,6 +702,9 @@
     <string name="server_failed_title">Đã dừng %1$s</string>
     <string name="server_failed_text">Khởi động thất bại liên tục trong một giờ nên z2term đã ngừng thử lại. Hãy xem nhật ký rồi tiếp tục.</string>
     <string name="server_action_resume">Tiếp tục</string>
+    <string name="gui_check_channel_name">Kiểm tra kết nối GUI</string>
+    <string name="gui_check_failed_title">GUI có thể không mở được sau khi cập nhật hệ điều hành</string>
+    <string name="gui_check_failed_text">Sau khi cập nhật gói Linux, bước kiểm tra GUI không kết nối được: %1$s. Hãy gửi thông báo này cho nhà phát triển hoặc mở một tab GUI để kiểm tra.</string>
     <string name="resident_dialog_title">Máy chủ thường trú đang chạy</string>
     <string name="resident_dialog_message">Khi máy chủ thường trú đang chạy, ứng dụng ở lại chạy nền. Vuốt bỏ khỏi danh sách gần đây không kết thúc phiên. Bạn có thể kết thúc tại đây.</string>
     <string name="resident_dialog_reset_session">Chỉ kết thúc phiên</string>

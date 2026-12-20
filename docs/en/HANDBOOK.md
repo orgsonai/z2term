@@ -2202,6 +2202,7 @@ Local GUI tabs read changed areas directly from Xvfb (experimental from 1.1.96, 
 | Command | What it does |
 |---|---|
 | `z2gui start [WxH]` / `stop` / `status` | Start / stop / status of the Linux desktop (e.g. `z2gui start 1280x720`) |
+| `z2gui selftest` | Check that the GUI connects (1.2.119). It starts a temporary screen and connects the same way a GUI tab does. It also runs automatically when a Linux package update changes the X server or other GUI parts, and notifies you with the reason if it fails |
 | `z2run <GUI app>` | Launch a GUI app and open the GUI tab with it |
 | `z2menu list` | List the GUI applications actually installed (name, command, description) |
 

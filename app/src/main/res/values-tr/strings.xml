@@ -705,6 +705,9 @@
     <string name="server_failed_title">%1$s durduruldu</string>
     <string name="server_failed_text">Bir saat boyunca başlatılamadığı için z2term yeniden denemeyi bıraktı. Günlüğünü kontrol edip devam ettirin.</string>
     <string name="server_action_resume">Devam ettir</string>
+    <string name="gui_check_channel_name">GUI bağlantı denetimi</string>
+    <string name="gui_check_failed_title">İşletim sistemi güncellemesinden sonra GUI açılmayabilir</string>
+    <string name="gui_check_failed_text">Linux paketleri güncellendikten sonra GUI denetimi bağlanamadı: %1$s. Bu mesajı geliştiriciye iletin veya denemek için bir GUI sekmesi açın.</string>
     <string name="resident_dialog_title">Kalıcı sunucular çalışıyor</string>
     <string name="resident_dialog_message">Kalıcı sunucular çalışırken uygulama arka planda kalır. Son uygulamalardan kaydırarak kaldırmak oturumu bitirmez. Buradan bitirebilirsiniz.</string>
     <string name="resident_dialog_reset_session">Yalnızca oturumu bitir</string>

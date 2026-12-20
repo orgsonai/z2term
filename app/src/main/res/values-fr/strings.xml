@@ -709,6 +709,9 @@
     <string name="server_failed_title">%1$s arrêté</string>
     <string name="server_failed_text">Le démarrage a échoué pendant une heure, z2term a donc cessé de réessayer. Consultez son journal, puis reprenez.</string>
     <string name="server_action_resume">Reprendre</string>
+    <string name="gui_check_channel_name">Vérification de la connexion GUI</string>
+    <string name="gui_check_failed_title">La GUI risque de ne pas s\'ouvrir après la mise à jour</string>
+    <string name="gui_check_failed_text">Après la mise à jour des paquets Linux, la vérification de la GUI n\'a pas pu se connecter : %1$s. Transmettez ce message au développeur ou ouvrez un onglet GUI pour vérifier.</string>
     <string name="resident_dialog_title">Des serveurs résidents tournent</string>
     <string name="resident_dialog_message">Tant que des serveurs résidents tournent, l’appli reste en arrière-plan. La balayer hors des applis récentes ne met pas fin à la session. Vous pouvez y mettre fin ici.</string>
     <string name="resident_dialog_reset_session">Terminer seulement la session</string>

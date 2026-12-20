@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.119 (versionCode 1292)** When a Linux package update changes the X server or other GUI parts, z2term now checks in the background that the GUI still connects and notifies you with the reason if it does not, so you no longer find out only when a GUI tab fails. It works with pacman, apt and apk. Run `z2gui selftest` to check by hand.
+
 **1.2.118 (versionCode 1291)** On Arch, installing the GUI stack, GUI audio, adb, the scanner tools or dropbear automatically now updates the whole OS as well. Before, only the installed packages became current, and they could break against older libraries (a partial upgrade, which Arch does not support). The X server and other installed parts are no longer reinstalled each time.
 
 **1.2.117 (versionCode 1290)** GUI tabs could not connect to the X server and showed nothing. Arch moved to X server 26, which refuses clients whose byte order differs from the server's by default (the log said “X11 setup rejected”). The app now speaks the phone's byte order, and a refused connection logs the X server's reason.

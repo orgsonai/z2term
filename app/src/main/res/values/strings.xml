@@ -758,6 +758,9 @@
     <string name="server_failed_title">%1$s stopped</string>
     <string name="server_failed_text">It kept failing to start for an hour, so z2term stopped retrying. Check its log, then resume.</string>
     <string name="server_action_resume">Resume</string>
+    <string name="gui_check_channel_name">GUI connection check</string>
+    <string name="gui_check_failed_title">The GUI may not open after the OS update</string>
+    <string name="gui_check_failed_text">After updating Linux packages, the GUI check could not connect: %1$s. Tell the developer this message, or try opening a GUI tab.</string>
     <!-- Dialog shown when tapping the locked 🔒 while resident servers are running (replaces the keep-alive toggle) -->
     <string name="resident_dialog_title">Resident servers are running</string>
     <string name="resident_dialog_message">While resident servers run, the app stays in the background. Swiping it away from recents will not end the session. You can end it here.</string>

@@ -747,6 +747,9 @@
     <string name="server_failed_title">%1$s を止めました</string>
     <string name="server_failed_text">1 時間起動に失敗し続けたので、起こし直すのをやめました。ログを確かめてから再開してください。</string>
     <string name="server_action_resume">再開</string>
+    <string name="gui_check_channel_name">GUI の接続の確認</string>
+    <string name="gui_check_failed_title">OS の更新のあと、GUI が開けないかもしれません</string>
+    <string name="gui_check_failed_text">Linux のパッケージを更新したあとの確認で、GUI につながりませんでした: %1$s。この文を開発者に伝えるか、GUI タブを開いて確かめてください。</string>
     <!-- 常駐サーバー稼働中に🔒をタップしたときの操作ダイアログ (バックグラウンド常駐トグルの代わり) -->
     <string name="resident_dialog_title">常駐サーバーが動作中</string>
     <string name="resident_dialog_message">常駐サーバーが動いている間、アプリはバックグラウンドに残り続けます。最近履歴からスワイプしてもセッションは消えません。ここから終了できます。</string>

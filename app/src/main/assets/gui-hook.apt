@@ -1,0 +1,3 @@
+// z2term-gui-hook
+// パッケージを入れた・更新した後に、z2term の GUI につながるかを試す (版が変わったときだけ)。
+DPkg::Post-Invoke { "if [ -x /usr/local/bin/z2gui-hook ]; then /usr/local/bin/z2gui-hook || true; fi"; };

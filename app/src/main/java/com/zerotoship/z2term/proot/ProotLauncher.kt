@@ -551,6 +551,7 @@ class ProotLauncher(private val context: Context) {
         ensureZ2ScanScript(rootfs)
         ensureZ2DoctorScript(rootfs)
         ensureLinuxCompatibility(rootfs)
+        ensureGuiUpdateCheck(rootfs)
         // `z2-macro`: 自動化マクロの同梱サンプル (list/install/show/run)。
         ensureZ2MacroScripts(rootfs)
         // `z2-pacman-keyring`: Arch の鍵束を初期化するワンショット (pacman が無い distro では no-op)。
@@ -820,6 +821,7 @@ class ProotLauncher(private val context: Context) {
         ensureZ2ScanScript(rootfs)
         ensureZ2DoctorScript(rootfs)
         ensureLinuxCompatibility(rootfs)
+        ensureGuiUpdateCheck(rootfs)
         // `z2-macro`: 自動化マクロの同梱サンプル (list/install/show/run)。
         ensureZ2MacroScripts(rootfs)
         ensurePacmanKeyringScript(rootfs)
@@ -1879,6 +1881,28 @@ class ProotLauncher(private val context: Context) {
     private fun ensureLinuxCompatibility(rootfs: File) {
         installManagedTool(rootfs, "z2term-service.py", "usr/local/lib/z2term-service.py", "# z2term-compat")
         installManagedTool(rootfs, "z2compat", "usr/local/bin/z2compat", "# z2term-compat")
+    }
+
+    /**
+     * OS のパッケージを更新した後に、GUI につながるかを試すフックを置く (1.2.119)。
+     *
+     * 2026-12-21 に Arch の X サーバーが 26 へ上がり、バイト順の違うクライアントを既定で断るようになって、
+     * アプリの版によらず GUI タブがつながらなくなった (1.2.117 で直した)。OS の更新はアプリと関係なく入るので、
+     * 更新のたびに `z2gui-hook` が GUI まわりの版を見て、変わっていれば `z2gui selftest --notify` を裏で走らせる。
+     * 試しはアプリ自身の接続の部品で行い ([com.zerotoship.z2term.gui.GuiSelfTest])、だめならアプリが通知する。
+     * フックは入っているパッケージ管理の分だけ置く。利用者が書き換えた (目印の無い) ファイルは触らない。
+     */
+    private fun ensureGuiUpdateCheck(rootfs: File) {
+        installManagedTool(rootfs, "gui-hook.sh", "usr/local/bin/z2gui-hook", "# z2term-gui-hook")
+        if (File(rootfs, "usr/bin/pacman").isFile) {
+            installManagedTool(rootfs, "gui-hook.pacman", "etc/pacman.d/hooks/z2term-gui-check.hook", "# z2term-gui-hook")
+        }
+        if (File(rootfs, "usr/bin/apt-get").isFile) {
+            installManagedTool(rootfs, "gui-hook.apt", "etc/apt/apt.conf.d/80z2term-gui-check", "// z2term-gui-hook")
+        }
+        if (File(rootfs, "sbin/apk").isFile || File(rootfs, "usr/bin/apk").isFile) {
+            installManagedTool(rootfs, "gui-hook.apk", "etc/apk/commit_hooks.d/z2term-gui-check", "# z2term-gui-hook")
+        }
     }
 
     private fun installManagedTool(rootfs: File, asset: String, guestPath: String, marker: String) {

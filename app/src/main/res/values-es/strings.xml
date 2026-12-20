@@ -710,6 +710,9 @@
     <string name="server_failed_title">%1$s detenido</string>
     <string name="server_failed_text">No logró iniciarse durante una hora, así que z2term dejó de reintentarlo. Revisa su registro y luego reanúdalo.</string>
     <string name="server_action_resume">Reanudar</string>
+    <string name="gui_check_channel_name">Comprobación de conexión de la GUI</string>
+    <string name="gui_check_failed_title">Puede que la GUI no se abra tras actualizar el SO</string>
+    <string name="gui_check_failed_text">Tras actualizar los paquetes de Linux, la comprobación de la GUI no pudo conectar: %1$s. Envía este mensaje al desarrollador o abre una pestaña GUI para comprobarlo.</string>
     <string name="resident_dialog_title">Hay servidores permanentes en marcha</string>
     <string name="resident_dialog_message">Mientras haya servidores permanentes en marcha, la aplicación se queda en segundo plano. Retirarla de las aplicaciones recientes no termina la sesión. Puedes terminarla aquí.</string>
     <string name="resident_dialog_reset_session">Terminar solo la sesión</string>
