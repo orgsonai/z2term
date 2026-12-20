@@ -625,18 +625,32 @@ fun z2guiScript(
         |  case "${d}BACKEND" in vnc|direct) ;; *) echo "selftest: unknown backend ${d}BACKEND" >&2; return 1 ;; esac
         |  # GUI 一式を入れていなければ試すものが無い (失敗ではない)。
         |  XSERVER=${d}(xbin) || { echo "selftest: ${d}BACKEND: no X server installed"; return 0; }
-        |  n=90
-        |  while [ "${d}n" -le 99 ] && { [ -e "/tmp/.X11-unix/X${d}n" ] || [ -e "/tmp/.X${d}n-lock" ]; }; do n=${d}((n + 1)); done
-        |  [ "${d}n" -le 99 ] || { echo "selftest: no free display" >&2; return 1; }
-        |  frame=".z2term/gui-frames/selftest-${d}n"
-        |  port=${d}((5900 + n))
-        |  log="/tmp/z2gui-selftest-${d}n.log"
         |  mkdir -p /tmp/.X11-unix 2>/dev/null
         |  chmod 1777 /tmp/.X11-unix 2>/dev/null
-        |  launch_x "${d}XSERVER" ":${d}n" 640x480 "${d}HOME/${d}frame" "${d}port" "${d}log" || return 1
-        |  xpid=${d}!
-        |  i=0
-        |  while [ "${d}i" -lt 100 ] && [ ! -e "/tmp/.X11-unix/X${d}n" ]; do i=${d}((i + 1)); sleep 0.1; done
+        |  # 空いている番号を探す。/tmp は OS ごとに別だが、X の抽象名の受け口と RFB のポートは OS をまたいで
+        |  # 共有なので、ほかの OS が同じ番号を使っていると X サーバーはすぐ終わる (/proc/net/unix は読めない)。
+        |  # そのときは次の番号で起こし直す。
+        |  n=90
+        |  xpid=''
+        |  while [ "${d}n" -le 99 ]; do
+        |    if [ -e "/tmp/.X11-unix/X${d}n" ] || [ -e "/tmp/.X${d}n-lock" ]; then n=${d}((n + 1)); continue; fi
+        |    frame=".z2term/gui-frames/selftest-${d}n"
+        |    port=${d}((5900 + n))
+        |    log="/tmp/z2gui-selftest-${d}n.log"
+        |    launch_x "${d}XSERVER" ":${d}n" 640x480 "${d}HOME/${d}frame" "${d}port" "${d}log" || return 1
+        |    xpid=${d}!
+        |    i=0
+        |    while [ "${d}i" -lt 100 ] && [ ! -e "/tmp/.X11-unix/X${d}n" ] && kill -0 "${d}xpid" 2>/dev/null; do i=${d}((i + 1)); sleep 0.1; done
+        |    [ -e "/tmp/.X11-unix/X${d}n" ] && break
+        |    kill -0 "${d}xpid" 2>/dev/null && break
+        |    # すぐ終わった。番号がぶつかっていたかもしれないので次へ (最後の番号なら下で理由を出す)。
+        |    [ "${d}n" -lt 99 ] || break
+        |    [ "${d}(tr -dc 0-9 < "/tmp/.X${d}n-lock" 2>/dev/null)" = "${d}xpid" ] && rm -f "/tmp/.X${d}n-lock"
+        |    rm -rf "${d}{HOME:?}/${d}frame" "${d}log" 2>/dev/null
+        |    xpid=''
+        |    n=${d}((n + 1))
+        |  done
+        |  [ -n "${d}xpid" ] || { echo "selftest: no free display" >&2; return 1; }
         |  if [ -e "/tmp/.X11-unix/X${d}n" ]; then
         |    out=${d}(/usr/local/bin/z2api 1 gui-check "${d}BACKEND" "${d}n" "${d}port" "${d}frame" ${d}NOTIFY 2>&1)
         |    rc=${d}?

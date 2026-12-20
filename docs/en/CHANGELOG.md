@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.120 (versionCode 1293)** The GUI check after an update could wrongly report that the GUI does not connect when two OSes were updated one after another. Its temporary display number collided with the other OS; it now retries with the next number.
+
 **1.2.119 (versionCode 1292)** When a Linux package update changes the X server or other GUI parts, z2term now checks in the background that the GUI still connects and notifies you with the reason if it does not, so you no longer find out only when a GUI tab fails. It works with pacman, apt and apk. Run `z2gui selftest` to check by hand.
 
 **1.2.118 (versionCode 1291)** On Arch, installing the GUI stack, GUI audio, adb, the scanner tools or dropbear automatically now updates the whole OS as well. Before, only the installed packages became current, and they could break against older libraries (a partial upgrade, which Arch does not support). The X server and other installed parts are no longer reinstalled each time.
