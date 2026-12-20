@@ -4420,7 +4420,13 @@ static long sysctl_fake_fs(long nr, const unsigned long long *r, long ret) {
 //   小さなシグナル専用スタックを用意していると (bionic は全スレッドに、Rust・Go も自分で
 //   用意する) そこで動いて溢れる。入口で、スレッドごとの専用スタックに乗り換える。
 //   すでに専用スタックの上にいる (処理役の途中で入れ子になった) ときは乗り換えない。
-#define HSTACK_SIZE (128ul << 10)
+// ⚠ 1.2.125 までは 128KB で、一番下に番兵が無かった。呼び出しの一番深い道は 1.2.102 で既に 150KB ほどあり、
+//   1.2.124 で処理役の入口 (on_sigsys_inner) が 8KB 深くなると、podman の mount の処理などで溢れて、すぐ下の
+//   領域 (Go のヒープ・ほかのスレッドの専用スタック) へパスの文字列を黙って書き込み、Go のプログラムが
+//   SIGSEGV・SIGBUS・「taggedPointerPack」で落ちた。256KB にし、一番下の HSTACK_GUARD を PROT_NONE の
+//   番兵にする (溢れたらその場で落ち、ほかを壊さない)。使わないページは触らないので実メモリは増えない
+#define HSTACK_SIZE (256ul << 10)
+#define HSTACK_GUARD (16ul << 10)  // 番兵 (16KB ページの端末でもページ 1 枚)
 #define HSTACK_SLOTS 1024
 // ⚠ 1.1.16 までは組を外さなかった。vfork の子 (CLONE_VM) は親のメモリのこの表に自分の組を足すので、子を起動する
 //   たびに 1 組と 128KB が増え、1023 回で一杯になった。その後の SIGSYS はプログラムのシグナル専用スタックの上で
@@ -4468,6 +4474,7 @@ static unsigned long hstack_top(void) {
         long m = sc(SYS_mmap, 0, HSTACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | 0x20000, -1, 0);
         if (m < 0 && m > -4096) return 0;
         base = (unsigned long)m;
+        sc(SYS_mprotect, (long)base, HSTACK_GUARD, PROT_NONE, 0, 0, 0);  // 番兵 (上の ⚠)。引き取ったスタックは付いたまま
     }
     int tgid = (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0);
     for (int i = 0; i < HSTACK_SLOTS; i++) {
@@ -5146,6 +5153,61 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
     if (conv) x86_regs_store(ucv, &v);
 #endif
 }
+// chroot の代わり (on_sigsys_inner の SYS_chroot)。成功 0
+// ⚠ noinline: パスを 4 つ (16KB) 持つので、on_sigsys_inner に入れるとどの syscall の処理でもその分スタックが深くなる。
+//   1.2.124〜1.2.125 はここで処理役のスタック (HSTACK_SIZE) が溢れ、下の領域 (Go のヒープなど) を書き換えて、
+//   podman などが SIGSEGV・SIGBUS・「taggedPointerPack」で落ちていた (1.2.126)
+static __attribute__((noinline)) long chroot_trap(const char *path) {
+    if (!g_fakeroot || !g_z2p.root_len) return -EPERM;
+    int thr = fs_thread_private();  // unshare(CLONE_FS) したスレッド: そのスレッドの写しを付け替える (z2path.h の g_z2pov)
+    if (!thr && vm_shared_with_parent()) thr = fs_child_private();  // vfork の子 (上の vm_shared_with_parent)
+    char host[Z2P_MAX], guest[Z2P_MAX];
+    long e = path ? z2p_resolve_at2(AT_FDCWD, path, 1, host, guest) : -EFAULT;
+    if (e == 0) {
+        // 中をカーネルに任せる場所 (/proc など) では "." がそのまま残る ("/proc/asound/.")。末尾の "/." は中に入る
+        // 権限を問うので、Android がアプリを入らせないフォルダで断られる (1.2.124)。行き先そのものにする
+        for (char *pp = host; pp; pp = pp == host ? guest : 0) {
+            size_t l = strlen(pp);
+            while (l >= 2 && pp[l - 1] == '.' && pp[l - 2] == '/') { l -= 2; pp[l] = 0; }
+            if (!l) { pp[0] = '/'; pp[1] = 0; }
+        }
+    }
+    if (e == 0) {
+        // 行き先がフォルダかだけを確かめる。本物の chroot は中へ入れればよく、中身を読める必要は無いので O_PATH
+        // (1.2.122)。O_RDONLY だと Android がアプリに中身を読ませない /dev/pts で EACCES になり、runc 1.6.1 が
+        // devpts をつないだ後に「上に載った mount を開き直す」代わりの手順 (unshare(CLONE_FS) → fchdir →
+        // chroot(".") → open("/..")) が「chroot: permission denied」で止まって、どのコンテナも起きなかった
+        long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+        if (dfd < 0) e = dfd; else z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
+    }
+    if (e == 0) {
+        z2p_canon(host, sizeof(host));
+        if (thr) z2p_chroot2(guest, host, 0);  // スレッド別の写し: バインドも新しい / に合わせる (/proc なども本物と同じく外す)
+        else {
+            // 相対パスは、本物の作業フォルダと、カーネルがそこからたどった先も渡す (作業フォルダが今の / の外なら、
+            // そこから戻る chroot)
+            char kh[Z2P_MAX], cwh[Z2P_MAX], lnk[32];
+            const char *khp = 0, *cwp = 0;
+            // 作業フォルダの名前を覚えている (入れないフォルダへの fchdir・同じホストのバインドが複数) ときは、そのゲストの
+            // 名前が正しいので g のとおり
+            if (path[0] != '/' && z2_raw_svc(SYS_getcwd, (long)cwh, sizeof(cwh), 0, 0, 0, 0) > 0 && cwh[0] == '/' &&
+                !(z2p_vcwd[0] && streq(cwh, z2p_vcwd_host)) && !(z2p_cwdn[0] && streq(cwh, z2p_cwdn_host))) {
+                cwp = cwh;
+                long kfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+                if (kfd >= 0) {
+                    memcpy(lnk, "/proc/self/fd/", 14);
+                    lnk[14 + put_dec(lnk + 14, (unsigned long)kfd)] = 0;
+                    long kn = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)kh, sizeof(kh) - 1, 0, 0);
+                    z2_raw_svc(SYS_close, kfd, 0, 0, 0, 0, 0);
+                    if (kn > 0 && kh[0] == '/') { kh[kn] = 0; khp = kh; }
+                }
+            }
+            e = z2p_chroot_proc(guest, host, cwp, khp);  // 外のバインドは隠して残す (exec し直しには今の表を引き継ぐ)
+            if (e == 0) mnt_detach();               // この表は自分 (と子孫) だけのもの (§ns の mount)
+        }
+    }
+    return e;
+}
 static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long long *r, long nr) {
     (void)sig;
     ucontext_t *uc = (ucontext_t *)ucv;
@@ -5163,58 +5225,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
             r[0] = (unsigned long long)z2_raw_svc(SYS_accept4, (long)r[0], (long)r[1], (long)r[2], 0, 0, 0);
             return;
         }
-        if (anr == SYS_chroot) {  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
-            if (!g_fakeroot || !g_z2p.root_len) { r[0] = (unsigned long long)-EPERM; return; }
-            int thr = fs_thread_private();  // unshare(CLONE_FS) したスレッド: そのスレッドの写しを付け替える (z2path.h の g_z2pov)
-            if (!thr && vm_shared_with_parent()) thr = fs_child_private();  // vfork の子 (上の vm_shared_with_parent)
-            char host[Z2P_MAX], guest[Z2P_MAX];
-            long e = r[0] ? z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, host, guest) : -EFAULT;
-            if (e == 0) {
-                // 中をカーネルに任せる場所 (/proc など) では "." がそのまま残る ("/proc/asound/.")。末尾の "/." は中に入る
-                // 権限を問うので、Android がアプリを入らせないフォルダで断られる (1.2.124)。行き先そのものにする
-                for (char *pp = host; pp; pp = pp == host ? guest : 0) {
-                    size_t l = strlen(pp);
-                    while (l >= 2 && pp[l - 1] == '.' && pp[l - 2] == '/') { l -= 2; pp[l] = 0; }
-                    if (!l) { pp[0] = '/'; pp[1] = 0; }
-                }
-            }
-            if (e == 0) {
-                // 行き先がフォルダかだけを確かめる。本物の chroot は中へ入れればよく、中身を読める必要は無いので O_PATH
-                // (1.2.122)。O_RDONLY だと Android がアプリに中身を読ませない /dev/pts で EACCES になり、runc 1.6.1 が
-                // devpts をつないだ後に「上に載った mount を開き直す」代わりの手順 (unshare(CLONE_FS) → fchdir →
-                // chroot(".") → open("/..")) が「chroot: permission denied」で止まって、どのコンテナも起きなかった
-                long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
-                if (dfd < 0) e = dfd; else z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
-            }
-            if (e == 0) {
-                z2p_canon(host, sizeof(host));
-                if (thr) z2p_chroot2(guest, host, 0);  // スレッド別の写し: バインドも新しい / に合わせる (/proc なども本物と同じく外す)
-                else {
-                    // 相対パスは、本物の作業フォルダと、カーネルがそこからたどった先も渡す (作業フォルダが今の / の外なら、
-                    // そこから戻る chroot)
-                    char kh[Z2P_MAX], cwh[Z2P_MAX], lnk[32];
-                    const char *khp = 0, *cwp = 0;
-                    // 作業フォルダの名前を覚えている (入れないフォルダへの fchdir・同じホストのバインドが複数) ときは、そのゲストの
-                    // 名前が正しいので g のとおり
-                    if (((const char *)r[0])[0] != '/' && z2_raw_svc(SYS_getcwd, (long)cwh, sizeof(cwh), 0, 0, 0, 0) > 0 && cwh[0] == '/' &&
-                        !(z2p_vcwd[0] && streq(cwh, z2p_vcwd_host)) && !(z2p_cwdn[0] && streq(cwh, z2p_cwdn_host))) {
-                        cwp = cwh;
-                        long kfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)r[0], 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
-                        if (kfd >= 0) {
-                            memcpy(lnk, "/proc/self/fd/", 14);
-                            lnk[14 + put_dec(lnk + 14, (unsigned long)kfd)] = 0;
-                            long kn = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lnk, (long)kh, sizeof(kh) - 1, 0, 0);
-                            z2_raw_svc(SYS_close, kfd, 0, 0, 0, 0, 0);
-                            if (kn > 0 && kh[0] == '/') { kh[kn] = 0; khp = kh; }
-                        }
-                    }
-                    e = z2p_chroot_proc(guest, host, cwp, khp);  // 外のバインドは隠して残す (exec し直しには今の表を引き継ぐ)
-                    if (e == 0) mnt_detach();               // この表は自分 (と子孫) だけのもの (§ns の mount)
-                }
-            }
-            r[0] = (unsigned long long)e;
-            return;
-        }
+        if (anr == SYS_chroot) { r[0] = (unsigned long long)chroot_trap((const char *)r[0]); return; }  // chroot: Android はアプリに許さない。rootfs の付け替えで代用する (sshd の権限分離など)
         int priv = anr == SYS_setregid || anr == SYS_setgid || anr == SYS_setreuid || anr == SYS_setuid ||
                    anr == SYS_setresuid || anr == SYS_setresgid || anr == SYS_setfsuid || anr == SYS_setfsgid ||
                    anr == SYS_setgroups ||  // set*id・setgroups
