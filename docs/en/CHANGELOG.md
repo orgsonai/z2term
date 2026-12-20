@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.121 (versionCode 1294)** The GUI check after an update could give wrong results when several OSes ran it at the same time, because the checks interfered with each other. Checks now run one at a time across all OSes.
+
 **1.2.120 (versionCode 1293)** The GUI check after an update could wrongly report that the GUI does not connect when two OSes were updated one after another. Its temporary display number collided with the other OS; it now retries with the next number.
 
 **1.2.119 (versionCode 1292)** When a Linux package update changes the X server or other GUI parts, z2term now checks in the background that the GUI still connects and notifies you with the reason if it does not, so you no longer find out only when a GUI tab fails. It works with pacman, apt and apk. Run `z2gui selftest` to check by hand.

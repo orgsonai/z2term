@@ -625,6 +625,20 @@ fun z2guiScript(
         |  case "${d}BACKEND" in vnc|direct) ;; *) echo "selftest: unknown backend ${d}BACKEND" >&2; return 1 ;; esac
         |  # GUI 一式を入れていなければ試すものが無い (失敗ではない)。
         |  XSERVER=${d}(xbin) || { echo "selftest: ${d}BACKEND: no X server installed"; return 0; }
+        |  # 試しは全 OS を通して 1 つずつ (1.2.121)。/root・X の抽象名の受け口・RFB のポートは OS をまたいで共有で、
+        |  # 同時に流すと画面ファイルを消し合ったり、別の OS の X サーバーにつながったりする。z2api も 1 本のスレッドで、
+        |  # 試しが並ぶとアプリの返事を待ちきれない。共有の /root に印のディレクトリを作れた 1 つだけが進む。
+        |  lock="${d}HOME/.z2term/gui-selftest.lock"
+        |  mkdir -p "${d}HOME/.z2term" 2>/dev/null
+        |  i=0
+        |  until mkdir "${d}lock" 2>/dev/null; do
+        |    i=${d}((i + 1))
+        |    # 1 回の試しは長くても 30 秒ほど。2 分たっても空かなければ、途中で落ちた試しの残りとみなして取り直す。
+        |    if [ "${d}i" -ge 240 ]; then rm -rf "${d}lock"; i=0; continue; fi
+        |    sleep 0.5
+        |  done
+        |  trap 'rm -rf "${d}lock"' EXIT
+        |  trap 'exit 1' INT TERM HUP
         |  mkdir -p /tmp/.X11-unix 2>/dev/null
         |  chmod 1777 /tmp/.X11-unix 2>/dev/null
         |  # 空いている番号を探す。/tmp は OS ごとに別だが、X の抽象名の受け口と RFB のポートは OS をまたいで
@@ -645,7 +659,7 @@ fun z2guiScript(
         |    kill -0 "${d}xpid" 2>/dev/null && break
         |    # すぐ終わった。番号がぶつかっていたかもしれないので次へ (最後の番号なら下で理由を出す)。
         |    [ "${d}n" -lt 99 ] || break
-        |    [ "${d}(tr -dc 0-9 < "/tmp/.X${d}n-lock" 2>/dev/null)" = "${d}xpid" ] && rm -f "/tmp/.X${d}n-lock"
+        |    [ "${d}(tr -dc 0-9 2>/dev/null < "/tmp/.X${d}n-lock")" = "${d}xpid" ] && rm -f "/tmp/.X${d}n-lock"
         |    rm -rf "${d}{HOME:?}/${d}frame" "${d}log" 2>/dev/null
         |    xpid=''
         |    n=${d}((n + 1))
