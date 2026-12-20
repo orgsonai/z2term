@@ -3350,6 +3350,40 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
         if (*ret >= 0 && (nr != SYS_fcntl || (int)r[1] == 0 || (int)r[1] == 1030)) z2p_fdg_dup((long)(int)r[0], *ret);
         return 1;
     }
+    case SYS_fchdir: {  // (fd): 作業フォルダの名前と、Android がアプリを入らせないフォルダ (1.2.124)
+        // crun 1.32 は mount を重ねた後、重ねる前に開いた fd へ fchdir → chroot(".") → open("/..") で重ねたものを開き
+        // 直す。読み専用にする /proc/asound などは本物の root なら入れるが、Android はアプリを入らせない (EACCES) ので
+        // 「fchdir `proc/asound`: Permission denied」でコンテナが起きなかった。断られたら、fd のゲストのパスを今の表で
+        // たどり直し、別の場所 (重ねたもの) で入れるならそこへ入って名前を覚える (z2p_cwdn)。入れなければ本物の作業フォルダは
+        // 動かさずにゲストの作業フォルダだけ覚える (z2p_vcwd。FUSE の中と同じ)。続く chroot(".")・相対パスはゲストの作業
+        // フォルダを使うので本物と同じになり、中を読む操作はカーネルが今までどおり断る
+        long fd = (long)(int)r[0];
+        *ret = z2trap_fwd6(nr, r);
+        if (*ret == 0) {  // 本物が動いた: 覚えた名前は捨て、fd が名前を覚えていればそれ (同じホストのバインドが複数のとき)
+            z2p_vcwd[0] = 0;
+            z2p_cwdn[0] = 0;
+            char g[Z2P_MAX];
+            int fg = 0;
+            if (g_fdg_n && z2p_guest_fd_path2(fd, g, h1, &fg) == 0 && fg && strlen(g) < sizeof(z2p_cwdn) &&
+                z2_raw_svc(SYS_getcwd, (long)z2p_cwdn_host, sizeof(z2p_cwdn_host), 0, 0, 0, 0) > 0)
+                memcpy(z2p_cwdn, g, strlen(g) + 1);
+        } else if (*ret == -EACCES) {
+            char g[Z2P_MAX];
+            if (z2p_guest_fd_path2(fd, g, h1, 0) == 0 && strlen(g) < sizeof(z2p_vcwd)) {
+                if (z2p_map(g, h2) == 0 && !streq(h1, h2) && z2_raw_svc(SYS_chdir, (long)h2, 0, 0, 0, 0, 0) == 0 &&
+                    z2_raw_svc(SYS_getcwd, (long)z2p_cwdn_host, sizeof(z2p_cwdn_host), 0, 0, 0, 0) > 0) {
+                    z2p_vcwd[0] = 0;
+                    memcpy(z2p_cwdn, g, strlen(g) + 1);
+                    *ret = 0;
+                } else if (z2_raw_svc(SYS_getcwd, (long)z2p_vcwd_host, sizeof(z2p_vcwd_host), 0, 0, 0, 0) > 0) {
+                    z2p_cwdn[0] = 0;
+                    memcpy(z2p_vcwd, g, strlen(g) + 1);
+                    *ret = 0;
+                }
+            }
+        }
+        return 1;
+    }
     case SYS_fgetxattr: case SYS_fsetxattr: case SYS_fremovexattr: {  // (fd, name, …): §selx・xattr_host_name
         if (nr == SYS_fgetxattr && r[1] && streq((const char *)r[1], SELX_NAME)) { *ret = -ENODATA; return 1; }
         char xname[300];
@@ -3688,6 +3722,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
             *ret = z2trap_fwd6(nr, a);
         }
         if (nr == SYS_chdir && *ret == 0) {  // 名前が 1 つに決まらないホストなら、chdir したゲストの名前を覚える (z2p_cwdn)
+            z2p_vcwd[0] = 0;  // 入れないフォルダへの fchdir で覚えた作業フォルダ (上の SYS_fchdir) も捨てる
             char ch[Z2P_MAX];
             z2p_cwdn[0] = 0;
             long cl = sc(SYS_getcwd, (long)ch, sizeof(ch), 0, 0, 0, 0);
@@ -5135,6 +5170,15 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
             char host[Z2P_MAX], guest[Z2P_MAX];
             long e = r[0] ? z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, host, guest) : -EFAULT;
             if (e == 0) {
+                // 中をカーネルに任せる場所 (/proc など) では "." がそのまま残る ("/proc/asound/.")。末尾の "/." は中に入る
+                // 権限を問うので、Android がアプリを入らせないフォルダで断られる (1.2.124)。行き先そのものにする
+                for (char *pp = host; pp; pp = pp == host ? guest : 0) {
+                    size_t l = strlen(pp);
+                    while (l >= 2 && pp[l - 1] == '.' && pp[l - 2] == '/') { l -= 2; pp[l] = 0; }
+                    if (!l) { pp[0] = '/'; pp[1] = 0; }
+                }
+            }
+            if (e == 0) {
                 // 行き先がフォルダかだけを確かめる。本物の chroot は中へ入れればよく、中身を読める必要は無いので O_PATH
                 // (1.2.122)。O_RDONLY だと Android がアプリに中身を読ませない /dev/pts で EACCES になり、runc 1.6.1 が
                 // devpts をつないだ後に「上に載った mount を開き直す」代わりの手順 (unshare(CLONE_FS) → fchdir →
@@ -5150,7 +5194,10 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
                     // そこから戻る chroot)
                     char kh[Z2P_MAX], cwh[Z2P_MAX], lnk[32];
                     const char *khp = 0, *cwp = 0;
-                    if (((const char *)r[0])[0] != '/' && z2_raw_svc(SYS_getcwd, (long)cwh, sizeof(cwh), 0, 0, 0, 0) > 0 && cwh[0] == '/') {
+                    // 作業フォルダの名前を覚えている (入れないフォルダへの fchdir・同じホストのバインドが複数) ときは、そのゲストの
+                    // 名前が正しいので g のとおり
+                    if (((const char *)r[0])[0] != '/' && z2_raw_svc(SYS_getcwd, (long)cwh, sizeof(cwh), 0, 0, 0, 0) > 0 && cwh[0] == '/' &&
+                        !(z2p_vcwd[0] && streq(cwh, z2p_vcwd_host)) && !(z2p_cwdn[0] && streq(cwh, z2p_cwdn_host))) {
                         cwp = cwh;
                         long kfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)r[0], 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
                         if (kfd >= 0) {
@@ -5713,7 +5760,7 @@ static void install_filter(const char *trap_spec) {
     if (g_z2p.root_len) {  // §cg の置き場を指す fd の fstatfs を cgroup2 に見せる・§selx (handle_path)。⚠ 上の表は 96 個の上限ちょうどなので別のフィルタで
         // dup・dup3: 覚えたゲストのパス (g_fdg) を新しい番号へ継ぐ (1.1.32。fcntl の F_DUPFD は下の rlimit のフィルタ)
         // fsetxattr・fremovexattr: xattr_host_name の fd 版 (1.2.108)
-        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr, SYS_fsetxattr, SYS_fremovexattr, SYS_dup, SYS_dup3 };  // §cg・§selx・g_fdg
+        static const int fsn[] = { SYS_fstatfs, SYS_fgetxattr, SYS_flistxattr, SYS_fsetxattr, SYS_fremovexattr, SYS_dup, SYS_dup3, SYS_fchdir };  // §cg・§selx・g_fdg・入れないフォルダへの fchdir
         if (z2trap_install_filter(fsn, (int)(sizeof(fsn) / sizeof(fsn[0])), Z2K_TAG) != 0) die("fstatfs のフィルタを入れられない", 0, 0);
     }
     // 名前空間 (§ns): CLONE_NEWUTS・CLONE_NEWIPC・CLONE_NEWNS・CLONE_NEWPID・CLONE_NEWUSER・CLONE_NEWCGROUP を付けた clone・unshare だけ
