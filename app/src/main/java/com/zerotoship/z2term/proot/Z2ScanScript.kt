@@ -196,7 +196,9 @@ fun z2scanScript(lang: String = "ja"): String {
         |  case "${d}PM" in
         |    apk)    apk add --no-cache "${d}1" ;;
         |    apt)    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y "${d}1" ;;
-        |    pacman) pacman -Sy --noconfirm --needed "${d}1" ;;
+        |    # pacman は -Syu (一覧を新しくして全体も更新) で入れる。-Sy だけだと入れたものだけ新しくなり、
+        |    # 古いままのライブラリと食い違って動かなくなる (Arch が禁じる部分的な更新。1.2.118)。
+        |    pacman) pacman -Syu --noconfirm --needed "${d}1" ;;
         |  esac
         |  if has "${d}1"; then return 0; else echo "$mInstallFail ${d}1" >&2; return 1; fi
         |}

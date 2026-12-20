@@ -272,7 +272,10 @@ fun z2guiScript(
         |  case "${d}PM" in
         |    apk)    apk update && apk add --no-cache ${d}SRV_PKGS ;;
         |    apt)    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ${d}SRV_PKGS ;;
-        |    pacman) pacman -Sy --noconfirm ${d}SRV_PKGS ;;
+        |    # pacman は -Syu (一覧を新しくして全体も更新) で入れる。-Sy だけだと入れたものだけ新しくなり、
+        |    # 古いままのライブラリと食い違って動かなくなる (Arch が禁じる部分的な更新。1.2.118)。
+        |    # --needed: 入っている X サーバーなどを入れ直さない (足りないものだけ足す)。
+        |    pacman) pacman -Syu --noconfirm --needed ${d}SRV_PKGS ;;
         |    *) echo "${strings.noPackageManager}"; return 1 ;;
         |  esac
         |}
@@ -297,7 +300,8 @@ fun z2guiScript(
         |      apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall ${d}PKGS ;;
         |    pacman)
         |      rm -rf /var/cache/pacman/pkg/* 2>/dev/null
-        |      pacman -Syy --noconfirm && pacman -S --noconfirm ${d}PKGS ;;
+        |      # 一覧を取り直したら全体も更新してから入れ直す (-Syy の後の -S だけでは部分的な更新になる。1.2.118)。
+        |      pacman -Syyu --noconfirm && pacman -S --noconfirm ${d}PKGS ;;
         |    *) echo "${strings.noPackageManager}"; return 1 ;;
         |  esac
         |}
@@ -456,7 +460,9 @@ fun z2guiScript(
         |    case "${d}PM" in
         |      apk)    apk add --no-cache pulseaudio pulseaudio-utils ;;
         |      apt)    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y pulseaudio pulseaudio-utils ;;
-        |      pacman) pacman -Sy --noconfirm --needed pulseaudio ;;
+        |      # pacman は -Syu (一覧を新しくして全体も更新) で入れる。-Sy だけだと入れたものだけ新しくなり、
+        |      # 古いままのライブラリと食い違って動かなくなる (Arch が禁じる部分的な更新。1.2.118)。
+        |      pacman) pacman -Syu --noconfirm --needed pulseaudio ;;
         |      *) echo "${strings.noPackageManager}"; return 0 ;;
         |    esac
         |  fi

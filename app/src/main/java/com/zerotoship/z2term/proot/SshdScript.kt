@@ -180,7 +180,9 @@ fun dropbearBootstrapScript(
         |if ! command -v dropbear >/dev/null 2>&1; then
         |  echo "${strings.installingDropbear}"
         |  if command -v pacman >/dev/null 2>&1; then
-        |    pacman -Sy --noconfirm dropbear
+        |    # pacman は -Syu (一覧を新しくして全体も更新) で入れる。-Sy だけだと入れたものだけ新しくなり、
+        |    # 古いままのライブラリと食い違って動かなくなる (Arch が禁じる部分的な更新。1.2.118)。
+        |    pacman -Syu --noconfirm --needed dropbear
         |  elif command -v apt-get >/dev/null 2>&1; then
         |    apt-get update && { apt-get install -y dropbear-bin || apt-get install -y dropbear; }
         |  elif command -v apk >/dev/null 2>&1; then
