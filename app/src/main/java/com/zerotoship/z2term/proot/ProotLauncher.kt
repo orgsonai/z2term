@@ -1529,7 +1529,7 @@ class ProotLauncher(private val context: Context) {
      *
      * タブは `launch()` の env でこの順になっているが、常駐の SSH サーバー (OS のパッケージの dropbear) は
      * root に組み込みの `/usr/sbin:/usr/bin:/sbin:/bin` を渡し、Arch の `/etc/profile` は足りない
-     * `/usr/local/*` を**末尾**に足すだけ。そのため SSH では z2term が `/usr/local/bin` に置いた同名の入口
+     * `/usr/local/sbin`・`/usr/local/bin` を**末尾**に足すだけ。そのため SSH では z2term が `/usr/local/bin` に置いた同名の入口
      * (yay など) より OS の本体が先に見つかり、入口を通らない (yay は root から systemd-run に進んで失敗する)。
      * dropbear の既定値はアプリから変えられないので、シェルの設定で並べ直す。
      *
