@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.115 (versionCode 1288)** Shells opened through the built-in SSH server now search `/usr/local/bin` before `/usr/bin`. Before, they skipped the `yay` launcher z2term installs and ran yay itself, so `yay -S` over SSH from a PC failed to fetch the PKGBUILD with “System has not been booted with systemd”. Tabs already worked.
+
 **1.2.114 (versionCode 1287)** `yay` on Arch can now build AUR packages without the regular user alarm. It uses another regular user if one exists. Otherwise, the first run creates z2aur, an account without login used only for builds.
 
 **1.2.113 (versionCode 1286)** AUR packages whose sources carry PGP signatures no longer fail signature checks when built with `yay` on Arch. Keys were imported for one user and checked as another. Builds now also use alarm's home directory instead of a temporary one.

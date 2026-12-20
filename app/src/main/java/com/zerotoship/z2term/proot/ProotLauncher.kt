@@ -521,6 +521,7 @@ class ProotLauncher(private val context: Context) {
         // マクロ置き場を PATH に入れる設定を rootfs 側にも置く (env だけでは足りない経路がある)。
         ensureMacroPathConfig(rootfs)
         ensureUserBinPathConfig(rootfs)
+        ensureSystemPathConfig(rootfs)
         // セッション復元の cwd 用に、プロンプト毎 OSC 7 (cwd 通知) を出すフックを仕込む。
         ensureOsc7CwdConfig(rootfs)
         removeOsc133PromptConfig(rootfs)
@@ -793,6 +794,7 @@ class ProotLauncher(private val context: Context) {
         ensureShellHistoryConfig(rootfs)
         ensureMacroPathConfig(rootfs)
         ensureUserBinPathConfig(rootfs)
+        ensureSystemPathConfig(rootfs)
         ensureOsc7CwdConfig(rootfs)
         removeOsc133PromptConfig(rootfs)
         ensureSshdWrapper(rootfs)
@@ -1520,6 +1522,64 @@ class ProotLauncher(private val context: Context) {
 
         appendOnceWithMarker(File(rootfs, "etc/bash.bashrc"), marker, block)
         appendOnceWithMarker(File(rootfs, "etc/zsh/zshrc"), marker, block)
+    }
+
+    /**
+     * `/usr/local/sbin`・`/usr/local/bin` を **OS の `/usr/sbin` 等より前**に置く (1.2.115)。
+     *
+     * タブは `launch()` の env でこの順になっているが、常駐の SSH サーバー (OS のパッケージの dropbear) は
+     * root に組み込みの `/usr/sbin:/usr/bin:/sbin:/bin` を渡し、Arch の `/etc/profile` は足りない
+     * `/usr/local/*` を**末尾**に足すだけ。そのため SSH では z2term が `/usr/local/bin` に置いた同名の入口
+     * (yay など) より OS の本体が先に見つかり、入口を通らない (yay は root から systemd-run に進んで失敗する)。
+     * dropbear の既定値はアプリから変えられないので、シェルの設定で並べ直す。
+     *
+     *  - `/usr/local/sbin`・`/usr/local/bin` をいったん外し、最初の `/usr/sbin`・`/usr/bin`・`/sbin`・`/bin` の
+     *    直前に入れ直す (どれも無ければ末尾)。ほかの並びは変えない。タブの PATH はすでにこの形なので変わらない
+     *  - 何度読んでも同じ結果 (PATH は伸びない)
+     *  - `/etc/profile.d/z2term-syspath.sh` (ログインシェル)・`/etc/bash.bashrc`・`/etc/zsh/zshrc` に加え、
+     *    `ssh <スマホ> <コマンド>` の zsh (対話でもログインでもない) も読む `/etc/zsh/zshenv` に置く
+     */
+    private fun ensureSystemPathConfig(rootfs: File) {
+        val marker = "# >>> z2term system path >>>"
+        val block = """
+            |$marker
+            |if [ -n "${'$'}PATH" ]; then
+            |  __z2term_old="${'$'}PATH:"
+            |  __z2term_new=
+            |  __z2term_put=
+            |  while [ -n "${'$'}__z2term_old" ]; do
+            |    __z2term_dir=${'$'}{__z2term_old%%:*}
+            |    __z2term_old=${'$'}{__z2term_old#*:}
+            |    case ${'$'}__z2term_dir in
+            |      /usr/local/sbin|/usr/local/bin) continue ;;
+            |      /usr/sbin|/usr/bin|/sbin|/bin)
+            |        if [ -z "${'$'}__z2term_put" ]; then
+            |          __z2term_new="${'$'}__z2term_new:/usr/local/sbin:/usr/local/bin"
+            |          __z2term_put=1
+            |        fi ;;
+            |    esac
+            |    __z2term_new="${'$'}__z2term_new:${'$'}__z2term_dir"
+            |  done
+            |  [ -n "${'$'}__z2term_put" ] || __z2term_new="${'$'}__z2term_new:/usr/local/sbin:/usr/local/bin"
+            |  PATH=${'$'}{__z2term_new#:}
+            |  unset __z2term_old __z2term_new __z2term_put __z2term_dir
+            |  export PATH
+            |fi
+            |# <<< z2term system path <<<
+        """.trimMargin()
+
+        runCatching {
+            val profileD = File(rootfs, "etc/profile.d").apply { mkdirs() }
+            File(profileD, "z2term-syspath.sh").apply {
+                writeText("#!/bin/sh\n$block\n")
+                setReadable(true, false)
+                setExecutable(true, false)
+            }
+        }.onFailure { Log.w(TAG, "system PATH profile.d 配置失敗", it) }
+
+        appendOnceWithMarker(File(rootfs, "etc/bash.bashrc"), marker, block)
+        appendOnceWithMarker(File(rootfs, "etc/zsh/zshrc"), marker, block)
+        appendOnceWithMarker(File(rootfs, "etc/zsh/zshenv"), marker, block)
     }
 
     /**
