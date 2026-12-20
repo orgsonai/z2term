@@ -5085,7 +5085,11 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
             char host[Z2P_MAX], guest[Z2P_MAX];
             long e = r[0] ? z2p_resolve_at2(AT_FDCWD, (const char *)r[0], 1, host, guest) : -EFAULT;
             if (e == 0) {
-                long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+                // 行き先がフォルダかだけを確かめる。本物の chroot は中へ入れればよく、中身を読める必要は無いので O_PATH
+                // (1.2.122)。O_RDONLY だと Android がアプリに中身を読ませない /dev/pts で EACCES になり、runc 1.6.1 が
+                // devpts をつないだ後に「上に載った mount を開き直す」代わりの手順 (unshare(CLONE_FS) → fchdir →
+                // chroot(".") → open("/..")) が「chroot: permission denied」で止まって、どのコンテナも起きなかった
+                long dfd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)host, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
                 if (dfd < 0) e = dfd; else z2_raw_svc(SYS_close, dfd, 0, 0, 0, 0, 0);
             }
             if (e == 0) {
