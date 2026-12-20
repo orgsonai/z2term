@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.2.123（versionCode 1296）**　z2k で、端末つきのコンテナ（`docker run -t` / `-it`）が「reopen ptmx to get new pty pair: … Permission denied」で起動しなかったのを直しました。runc は端末の入口（`/dev/pts/ptmx`）を場所だけで開いてから読み書きできる形に開き直します。Android の `/dev/pts/ptmx` はアプリが読み書きできないので、開き直しのときは同じ働きの `/dev/ptmx` を開くようにしました。
+
 **1.2.122（versionCode 1295）**　z2k で、runc 1.6.1 に上がってから Docker などのコンテナがどれも起動しなかった（「error mounting "devpts" … chroot: permission denied」）のを直しました。新しい runc は、つないだ `/dev/pts` を開き直すのに `chroot` を使う手順を通ります。z2k は `chroot` の行き先を「中身を読める」かで確かめていて、Android がアプリに中身を読ませない `/dev/pts` で断っていました。本物と同じく「入れるフォルダか」だけを確かめるようにしました。
 
 **1.2.121（versionCode 1294）**　更新のあとの GUI の確認を、いくつもの OS で同時に流したときに、確認どうしがぶつかって誤った結果を出すことがあったのを直しました。確認は OS をまたいで 1 つずつ順番に行います。

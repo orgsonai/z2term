@@ -791,6 +791,38 @@ static int oom_adj_path(long dfd, const char *p) {
     t[l] = 0;
     return streq(t, "/proc") || startswith(t, "/proc/");
 }
+// fd の開き直し (/proc/<pid>[/task/<tid>]/fd/<N>・/proc/self/fd/<N>、または そのフォルダの fd と "<N>") なら N、違えば -1 (1.2.122)。
+// 開き直しは自分の fd を指す (libpathrs の Reopen・runc の端末) ので、呼んだ側は /proc/self/fd/<N> を見る
+static long proc_fd_reopen_num(long dfd, const char *p) {
+    char dir[96];
+    const char *name = p;
+    if (!p || !*p) return -1;
+    if (p[0] == '/') {
+        size_t n = strlen(p), i = n;
+        while (i > 0 && p[i - 1] >= '0' && p[i - 1] <= '9') i--;
+        if (i == n || i < 2 || p[i - 1] != '/' || i - 1 >= sizeof(dir)) return -1;
+        memcpy(dir, p, i - 1);
+        dir[i - 1] = 0;
+        name = p + i;
+    } else {
+        if (dfd == AT_FDCWD) return -1;
+        char lk[40];
+        size_t o = put_str_raw(lk, "/proc/self/fd/");
+        o += put_dec(lk + o, (unsigned long)dfd);
+        lk[o] = 0;
+        long l = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)dir, sizeof(dir) - 1, 0, 0);
+        if (l <= 0) return -1;
+        dir[l] = 0;
+    }
+    long v = 0;
+    for (const char *q = name; *q; q++) {
+        if (*q < '0' || *q > '9' || v > 1 << 20) return -1;
+        v = v * 10 + (*q - '0');
+    }
+    size_t dl = strlen(dir);
+    if (!startswith(dir, "/proc/") || dl < 9 || !streq(dir + dl - 3, "/fd")) return -1;
+    return v;
+}
 static void cmdline_reopen_fds(void);  // 下の cmdline_open
 static void pid_thread_view_reset(int i);  // §ns の /proc の見え方
 // ---- スレッドごとの fs の情報 (chroot・1.0.314) ---- (z2path.h の g_z2pov)
@@ -3723,6 +3755,24 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
         if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1 && streq(h1, "/dev/pts/ptmx"))
             // アプリは /dev/pts/ptmx を開けない (コンテナの /dev/ptmx は pts/ptmx へのリンク)。同じ働きの /dev/ptmx で
             *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/ptmx", (long)a[2], (long)a[3], 0, 0);
+        if ((nr == SYS_openat || nr == 437) && *ret == -EACCES) {
+            // 同じ /dev/pts/ptmx を、O_PATH で開いた fd から /proc/…/fd/<N> 経由で開き直す形 (runc 1.6 の端末。O_PATH なら
+            // pts/ptmx も開けるので上の読み替えを通らず、読み書きの開き直しで断られていた・1.2.122)。これも /dev/ptmx で
+            long fdn = proc_fd_reopen_num((long)(int)a[0], (const char *)a[1]);
+            if (fdn >= 0) {
+                char lk[40], t[24];
+                size_t o = put_str_raw(lk, "/proc/self/fd/");
+                o += put_dec(lk + o, (unsigned long)fdn);
+                lk[o] = 0;
+                long l = z2_raw_svc(SYS_readlinkat, AT_FDCWD, (long)lk, (long)t, sizeof(t) - 1, 0, 0);
+                if (l > 0) {
+                    t[l] = 0;
+                    long fl = nr == SYS_openat ? (long)a[2] : (a[2] ? (long)((const unsigned long long *)a[2])[0] : 0);
+                    if (streq(t, "/dev/pts/ptmx") && !(fl & 010000000 /* O_PATH */))
+                        *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/ptmx", fl, 0, 0, 0);
+                }
+            }
+        }
         if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1 && streq(h1, "/dev/full"))
             // アプリは /dev/full を開けない。/dev/zero で代わりにする (読むと 0 が続くのは同じ。書き込みは ENOSPC にならず成功する)
             *ret = z2_raw_svc(SYS_openat, AT_FDCWD, (long)"/dev/zero", (long)a[2], (long)a[3], 0, 0);

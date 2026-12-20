@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.123 (versionCode 1296)** With z2k, containers with a terminal (`docker run -t` / `-it`) failed with “reopen ptmx to get new pty pair: … Permission denied”. runc opens the terminal entry `/dev/pts/ptmx` as a path only and then reopens it for reading and writing. Android does not let apps read or write `/dev/pts/ptmx`, so the reopen now opens `/dev/ptmx`, which works the same.
+
 **1.2.122 (versionCode 1295)** With z2k, Docker and other containers failed to start after runc moved to 1.6.1 (“error mounting "devpts" … chroot: permission denied”). The new runc reopens the mounted `/dev/pts` through `chroot`. z2k checked a `chroot` target by opening it for reading, which Android refuses for `/dev/pts`; it now checks only that the target is a directory you can enter, as the kernel does.
 
 **1.2.121 (versionCode 1294)** The GUI check after an update could give wrong results when several OSes ran it at the same time, because the checks interfered with each other. Checks now run one at a time across all OSes.
