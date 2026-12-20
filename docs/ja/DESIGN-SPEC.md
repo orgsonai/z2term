@@ -1,8 +1,8 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-21 / 対象バージョン: 1.2.115 (versionCode 1288)
+最終更新: 2026-12-21 / 対象バージョン: 1.2.116 (versionCode 1289)
 
-Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。
+Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
 z2k の `Z2K_OWNERS=1` は rootfs 内のファイル・ディレクトリの仮想 UID/GID を `user.z2k.owner.v1` に記録する。openat の O_CREAT は O_EXCL で新規作成を確認し、既存なら元の指定を使う。mkdirat、root の chown 系、stat・statx・fstat も対象。外部バインドやユーザー名前空間は対象外。属性を扱えない場合は従来の表示になる。所有者を表示する互換機能で、Android の権限やアクセス制御は変えない。
 
@@ -412,6 +412,7 @@ emulator の状態更新は**専用シングルスレッド**（`z2term-emu-*`�
 - proot/z2root では全プロセスが 1 本のエンジンプロセスの子になる
 - そこで **supervisor スクリプト 1 本**をエンジン上で headless 起動し（`ProotLauncher.launch(command=/usr/local/bin/z2term-server-supervisor)`）、生かし続ける
 - supervisor は各サーバーを **auto-restart ループ**付きで起動し、稼働状態を rootfs 内 `var/lib/z2term-servers/<id>.status` に書き出す（アプリが読んで一覧に反映）
+- **落ち続けるサーバーの扱い（1.2.116）**: 1.2.115 までは落ちるたびに 3 秒後に上限なく起こし直していて、起動に失敗し続けるサーバーは 1 時間に約 1,200 回起動していた。いまは待ちを `BACKOFF_FIRST_SECONDS`（3 秒）から倍にして `BACKOFF_MAX_SECONDS`（300 秒）で止め、`STABLE_SECONDS`（60 秒）以上動いてから落ちたら最初に戻す。一度も続かないまま `GIVE_UP_SECONDS`（3600 秒）たったら `state=failed` にして起こさない（その 1 時間で起動は 20 回ほど）。`.want` は 1 のまま残し、起こし直すのはアプリが置く `<id>.retry`（`setWant(…, true)`＝トグル・`z2-server start`・通知の「再開」）、停止→起動、コマンドの編集。動いている間に置かれた `.retry` は落ちたときに捨てる。待つ間も `POLL` 秒ごとにこれらを見る。時刻は起こしたときと落ちたときだけ `date` で読む。`.status` には次に起こすまでの秒 `wait=` が付く。アプリは通知の見直し（落ち着いた後は 30 秒ごと）で `failed` を見つけたら、`IMPORTANCE_DEFAULT` の別チャンネル `z2term_server_failed` に、サーバーごとの tag `server-failed:<id>` で通知を出す（常駐の通知は MIN で畳まれて気付けないため）。「再開」は `ACTION_RETRY`（`getForegroundService`）で、枠が動いていればその 1 本の `setWant`、止まっていれば枠ごと起こす。`failed` でなくなった・全部止めたときは通知を消す。サーバー画面の `[failed]` は赤
 
 **ジョブファイル方式（0.8.198・無停止リロード）**
 
@@ -465,7 +466,7 @@ supervisor は**エンジン（proot/z2root）の中**で動く。エンジン�
 0.8.267 までは 1 秒周期で `cat` を 2 回起こしており（`.want` と `.job`）、`sleep` 自身も外部コマンドなので**サーバー 1 本あたり毎秒 3 プロセス**、しかも**停止中のサーバーも同じ頻度**で回っていた。実機で常駐しているだけでエンジンが CPU を 5〜7% 使い続け、端末が常時温かい状態になっていた（実機で計測。`/proc/<pid>/stat` の utime+stime 差分）。
 
 対策は 3 つ:
-- 見張りの間隔を `ServerSupervisorScript.POLL_SECONDS`（5 秒）へ広げ、**スクリプト内の `sleep` は必ず `$POLL` 経由**にする（再起動前の `sleep 3` を除く）
+- 見張りの間隔を `ServerSupervisorScript.POLL_SECONDS`（5 秒）へ広げ、**スクリプト内の `sleep` は必ず `$POLL` 経由**にする（起動時に前回の置き去りを待つ `sleep 1` と、再起動前の待ちを `POLL` 以下に刻む `sleep "$z2step"` を除く）
 - `<id>.want` は 1 行しかないので**シェル組み込みの `read`** で読む（プロセスを起こさない）。`.job` は複数行になりうるので `cat` のまま
 - **停止中のサーバーは `.status` を毎周期書き直さない**（中身が変わったときだけ書く）
 

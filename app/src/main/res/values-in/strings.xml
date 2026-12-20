@@ -699,6 +699,10 @@
         <item quantity="other">%1$d server berjalan</item>
     </plurals>
     <string name="server_action_stop">Hentikan server</string>
+    <string name="server_failed_channel_name">Server yang dihentikan</string>
+    <string name="server_failed_title">%1$s dihentikan</string>
+    <string name="server_failed_text">Gagal dimulai terus selama satu jam, jadi z2term berhenti mencoba ulang. Periksa log-nya, lalu lanjutkan.</string>
+    <string name="server_action_resume">Lanjutkan</string>
     <string name="resident_dialog_title">Server residen sedang berjalan</string>
     <string name="resident_dialog_message">Selama server residen berjalan, aplikasi tetap di latar belakang. Mengusapnya dari daftar terbaru tidak mengakhiri sesi. Anda bisa mengakhirinya di sini.</string>
     <string name="resident_dialog_reset_session">Akhiri sesi saja</string>

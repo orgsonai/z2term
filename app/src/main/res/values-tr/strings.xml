@@ -701,6 +701,10 @@
         <item quantity="other">%1$d sunucu çalışıyor</item>
     </plurals>
     <string name="server_action_stop">Sunucuları durdur</string>
+    <string name="server_failed_channel_name">Durdurulan sunucular</string>
+    <string name="server_failed_title">%1$s durduruldu</string>
+    <string name="server_failed_text">Bir saat boyunca başlatılamadığı için z2term yeniden denemeyi bıraktı. Günlüğünü kontrol edip devam ettirin.</string>
+    <string name="server_action_resume">Devam ettir</string>
     <string name="resident_dialog_title">Kalıcı sunucular çalışıyor</string>
     <string name="resident_dialog_message">Kalıcı sunucular çalışırken uygulama arka planda kalır. Son uygulamalardan kaydırarak kaldırmak oturumu bitirmez. Buradan bitirebilirsiniz.</string>
     <string name="resident_dialog_reset_session">Yalnızca oturumu bitir</string>

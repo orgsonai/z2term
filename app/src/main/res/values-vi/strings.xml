@@ -698,6 +698,10 @@
         <item quantity="other">%1$d máy chủ đang chạy</item>
     </plurals>
     <string name="server_action_stop">Dừng máy chủ</string>
+    <string name="server_failed_channel_name">Máy chủ đã dừng</string>
+    <string name="server_failed_title">Đã dừng %1$s</string>
+    <string name="server_failed_text">Khởi động thất bại liên tục trong một giờ nên z2term đã ngừng thử lại. Hãy xem nhật ký rồi tiếp tục.</string>
+    <string name="server_action_resume">Tiếp tục</string>
     <string name="resident_dialog_title">Máy chủ thường trú đang chạy</string>
     <string name="resident_dialog_message">Khi máy chủ thường trú đang chạy, ứng dụng ở lại chạy nền. Vuốt bỏ khỏi danh sách gần đây không kết thúc phiên. Bạn có thể kết thúc tại đây.</string>
     <string name="resident_dialog_reset_session">Chỉ kết thúc phiên</string>

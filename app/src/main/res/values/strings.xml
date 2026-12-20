@@ -754,6 +754,10 @@
         <item quantity="other">%1$d servers running</item>
     </plurals>
     <string name="server_action_stop">Stop servers</string>
+    <string name="server_failed_channel_name">Servers that stopped</string>
+    <string name="server_failed_title">%1$s stopped</string>
+    <string name="server_failed_text">It kept failing to start for an hour, so z2term stopped retrying. Check its log, then resume.</string>
+    <string name="server_action_resume">Resume</string>
     <!-- Dialog shown when tapping the locked 🔒 while resident servers are running (replaces the keep-alive toggle) -->
     <string name="resident_dialog_title">Resident servers are running</string>
     <string name="resident_dialog_message">While resident servers run, the app stays in the background. Swiping it away from recents will not end the session. You can end it here.</string>

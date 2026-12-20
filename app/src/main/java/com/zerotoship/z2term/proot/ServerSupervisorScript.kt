@@ -16,7 +16,8 @@ package com.zerotoship.z2term.proot
  * |---|---|---|
  * | `<id>.job`    | アプリ | 実行するコマンド本文。**これが在ることがサーバーの定義**。消すと止まって片付く |
  * | `<id>.want`   | アプリ | `1` = 起動 / それ以外 = 停止 (個別 ON/OFF) |
- * | `<id>.status` | supervisor | `state=` / `pid=` / `restarts=` / `last_exit=` / `cmd=` |
+ * | `<id>.retry`  | アプリ | 止まった (`failed`) サーバーを起こし直す合図。起動のたびに supervisor が消す (1.2.116) |
+ * | `<id>.status` | supervisor | `state=` / `pid=` / `restarts=` / `last_exit=` / `cmd=` / `wait=` (次に起こすまでの秒) |
  * | `<id>.log`    | supervisor | そのサーバーの標準出力・標準エラー |
  * | `<id>.exits`  | supervisor | 終了の履歴 (`<epoch> <rc>` を直近 [EXIT_KEEP] 行) |
  * | `<id>.pid`    | supervisor | 動かしているサーバーの `<pid> <開始時刻> <boot_id>`。次の supervisor が置き去りを止めるのに使う (1.2.7) |
@@ -82,6 +83,16 @@ package com.zerotoship.z2term.proot
  * 中身が残り、再起動のたびに増えていた。本体が先に終わってまとまりに子が残ったときも、起こし直す前に止める。
  * 代償として、端末を閉じたときの SIGHUP はサーバーに届かなくなる (止めるのは上の trap と起動時の片付け)。
  * `setsid` が無い rootfs では今までどおり (本体だけを止める)。
+ *
+ * ## 落ち続けるサーバーを止める (1.2.116)
+ *
+ * 落ちたサーバーは [BACKOFF_FIRST_SECONDS] 秒後に起こし直し、落ちるたびに待ちを倍にして
+ * [BACKOFF_MAX_SECONDS] 秒で止める。[STABLE_SECONDS] 秒以上動いてから落ちたときは成功とみなし、
+ * 待ちを最初に戻す。一度も続かないまま [GIVE_UP_SECONDS] 秒失敗し続けたら起こすのをやめ、
+ * `state=failed` にする (アプリが通知する)。`<id>.want` は 1 のまま残すので、利用者の「動かしたい」は
+ * 消さない。起こし直すのはアプリが置く `<id>.retry`・停止→起動・コマンドの編集のどれか。
+ * 待っている間も [POLL_SECONDS] 秒ごとにこれらを見るので、最大 5 分の待ちでも操作はすぐ効く。
+ * 時刻は落ちたときと起こしたときだけ `date` で読む (見張りの周期では外部コマンドを起こさない方針のまま)。
  */
 object ServerSupervisorScript {
 
@@ -123,6 +134,25 @@ object ServerSupervisorScript {
     const val RECHECK_CYCLES = 12
 
     /**
+     * 落ちたサーバーを起こし直すまでの最初の待ち (秒)。落ちるたびに倍にし、[BACKOFF_MAX_SECONDS] で止める (1.2.116)。
+     *
+     * 1.2.115 までは 3 秒ごとに上限なく起こし直していたので、設定の誤りなどで起動に失敗し続けるサーバーは
+     * 1 時間に約 1,200 回起動し、電池と発熱の原因になっていた。一時的な失敗 (Wi-Fi がつながる前・
+     * 前のプロセスがまだポートを持っている など) は最初の数回で戻るので、そこは今までどおり早く試す。
+     */
+    const val BACKOFF_FIRST_SECONDS = 3
+    /** 起こし直すまでの待ちの上限 (秒)。 */
+    const val BACKOFF_MAX_SECONDS = 300
+    /** これだけ動き続けたら成功とみなし、待ちと打ち切りの時計を最初に戻す (秒)。 */
+    const val STABLE_SECONDS = 60
+    /**
+     * 一度も [STABLE_SECONDS] 続かないまま、これだけ失敗し続けたら止める (秒)。状態は `failed` になり、
+     * アプリが通知する。起こし直すのは利用者 (通知の「再開」・トグル・`z2-server start` が `<id>.retry` を置く)。
+     * この 1 時間で起動を試すのは 20 回ほど。
+     */
+    const val GIVE_UP_SECONDS = 3600
+
+    /**
      * supervisor スクリプト本文を返す。**エントリには依存しない** (ジョブは実行時にファイルで渡す)。
      *
      * 注意: 生成シェルスクリプトでは `trimMargin` を使わない。行頭に `|` が残ると POSIX sh では
@@ -141,6 +171,12 @@ object ServerSupervisorScript {
         POLL=$POLL_SECONDS
         # <id>.job を無条件で読み直す周期 (KDoc「1 周期あたりのプロセス生成をゼロにする」参照)。
         RECHECK=$RECHECK_CYCLES
+        # 落ちたサーバーを起こし直す間隔 (1.2.116)。3 秒から倍にして最大 BACKOFF_MAX 秒。
+        # STABLE 秒動き続けたら戻し、一度も続かないまま GIVE_UP 秒たったら止めて state=failed にする。
+        BACKOFF_FIRST=$BACKOFF_FIRST_SECONDS
+        BACKOFF_MAX=$BACKOFF_MAX_SECONDS
+        STABLE=$STABLE_SECONDS
+        GIVE_UP=$GIVE_UP_SECONDS
 
         # ⭐ sleep をシェル組み込みへ差し替える。
         # 見張りは POLL 秒ごとに永久に回るので、ここで外部コマンドを起こすと **常駐している
@@ -243,7 +279,7 @@ object ServerSupervisorScript {
 
         # 前回の残骸を掃除する。.claimed が残っていると、その id の run ループが二度と
         # 起こされない (= サーバーが黙って起動しない) ので必ず消す。
-        rm -f "${'$'}STATUS_DIR"/*.status "${'$'}STATUS_DIR"/*.claimed "${'$'}STATUS_DIR"/*.jobstamp 2>/dev/null || true
+        rm -f "${'$'}STATUS_DIR"/*.status "${'$'}STATUS_DIR"/*.claimed "${'$'}STATUS_DIR"/*.jobstamp "${'$'}STATUS_DIR"/*.retry 2>/dev/null || true
 
         # ログが大きくなり過ぎていたら後半だけ残す。
         # **そのサーバーが動いていない瞬間にだけ呼ぶこと** — 実行中に差し替えると、走っている
@@ -285,6 +321,8 @@ object ServerSupervisorScript {
           statf="${'$'}STATUS_DIR/${'$'}name.status"
           stampf="${'$'}STATUS_DIR/${'$'}name.jobstamp"
           pidf="${'$'}STATUS_DIR/${'$'}name.pid"
+          # アプリが置く「止まったものを起こし直して」の合図 (1.2.116)。
+          retryf="${'$'}STATUS_DIR/${'$'}name.retry"
           spid=''
           # supervisor が止められる (端末が閉じて SIGHUP が来る) ときは、動かしているサーバーにも
           # TERM を送ってから抜ける。SIGHUP で終わらないサーバーを置き去りにしないため (1.2.7)。
@@ -293,6 +331,10 @@ object ServerSupervisorScript {
           trap 'stop_server "${'$'}spid"; exit 0' HUP TERM
           restarts=0
           laststop=''
+          # 起こし直す間隔と、失敗が続き始めた時刻 (1.2.116)。lastcmd が変わったら (編集) 最初から。
+          delay="${'$'}BACKOFF_FIRST"
+          failsince=''
+          lastcmd=''
           # read_job() が使う状態 (run_server はサーバーごとに部分シェルで動くので、
           # ここで初期化すれば取り違えは起きない)。jobread が空の間は必ず読みに行く。
           jobcmd=''
@@ -305,6 +347,9 @@ object ServerSupervisorScript {
             want=''
             read want < "${'$'}wantf" 2>/dev/null
             if [ -z "${'$'}cmd" ] || [ "${'$'}want" != "1" ]; then
+              # 止めた (または消した・空にした) ら、待ちと打ち切りの時計を最初に戻す。
+              delay="${'$'}BACKOFF_FIRST"
+              failsince=''
               # 停止中は中身が変わったときだけ書く。毎周期書き直すと、動いてすらいない
               # サーバーの分までエンジンとディスクが回り続ける。
               if [ "${'$'}laststop" != "${'$'}restarts:${'$'}cmd" ]; then
@@ -315,6 +360,13 @@ object ServerSupervisorScript {
               continue
             fi
             laststop=''
+            if [ "${'$'}cmd" != "${'$'}lastcmd" ]; then
+              delay="${'$'}BACKOFF_FIRST"
+              failsince=''
+              lastcmd="${'$'}cmd"
+            fi
+            rm -f "${'$'}retryf"
+            started=`date +%s 2>/dev/null || echo 0`
             trim_log "${'$'}logf"
             printf 'state=starting\nrestarts=%s\ncmd=%s\n' "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
             ${'$'}Z2SID sh -c "${'$'}cmd" >> "${'$'}logf" 2>&1 &
@@ -359,9 +411,53 @@ object ServerSupervisorScript {
               printf 'state=stopped\nlast_exit=%s\nrestarts=%s\ncmd=%s\n' "${'$'}rc" "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
               continue
             fi
+            # 動いている間に置かれた「再開」は意味が無いので捨てる (待ちを縮めてしまうため)。
+            rm -f "${'$'}retryf"
             restarts=`expr ${'$'}restarts + 1`
-            printf 'state=restarting\nlast_exit=%s\nrestarts=%s\ncmd=%s\n' "${'$'}rc" "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
-            sleep 3
+            # STABLE 秒以上動いていたら成功とみなし、ここから新しく数える。
+            if [ ${'$'}(( stamp - started )) -ge "${'$'}STABLE" ] || [ -z "${'$'}failsince" ]; then
+              delay="${'$'}BACKOFF_FIRST"
+              failsince="${'$'}stamp"
+            fi
+            # ⭐ 一度も続かないまま GIVE_UP 秒たったら止める (1.2.116)。want は 1 のまま残し、
+            # 利用者が「再開」(<id>.retry)・停止・編集するまで何も起こさない。
+            if [ ${'$'}(( stamp - failsince )) -ge "${'$'}GIVE_UP" ]; then
+              printf 'state=failed\nlast_exit=%s\nrestarts=%s\ncmd=%s\n' "${'$'}rc" "${'$'}restarts" "${'$'}cmd" > "${'$'}statf"
+              while [ -f "${'$'}jobf" ]; do
+                want=''
+                read want < "${'$'}wantf" 2>/dev/null
+                [ "${'$'}want" = "1" ] || break
+                [ -f "${'$'}retryf" ] && break
+                read_job
+                [ "${'$'}jobcmd" = "${'$'}cmd" ] || break
+                sleep "${'$'}POLL"
+              done
+              delay="${'$'}BACKOFF_FIRST"
+              failsince=''
+              continue
+            fi
+            printf 'state=restarting\nlast_exit=%s\nrestarts=%s\ncmd=%s\nwait=%s\n' "${'$'}rc" "${'$'}restarts" "${'$'}cmd" "${'$'}delay" > "${'$'}statf"
+            # 待つ間も POLL 秒ごとに停止・削除・編集・「再開」を見る (最大 5 分待たせないため)。
+            z2wait="${'$'}delay"
+            delay=${'$'}(( delay * 2 ))
+            [ "${'$'}delay" -gt "${'$'}BACKOFF_MAX" ] && delay="${'$'}BACKOFF_MAX"
+            z2waited=0
+            while [ "${'$'}z2waited" -lt "${'$'}z2wait" ]; do
+              z2step="${'$'}POLL"
+              [ ${'$'}(( z2wait - z2waited )) -lt "${'$'}z2step" ] && z2step=${'$'}(( z2wait - z2waited ))
+              sleep "${'$'}z2step"
+              z2waited=${'$'}(( z2waited + z2step ))
+              want=''
+              read want < "${'$'}wantf" 2>/dev/null
+              [ "${'$'}want" = "1" ] && [ -f "${'$'}jobf" ] || break
+              if [ -f "${'$'}retryf" ]; then
+                delay="${'$'}BACKOFF_FIRST"
+                failsince=''
+                break
+              fi
+              read_job
+              [ "${'$'}jobcmd" = "${'$'}cmd" ] || break
+            done
           done
           rm -f "${'$'}statf" "${'$'}STATUS_DIR/${'$'}name.claimed" 2>/dev/null
         }

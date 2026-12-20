@@ -395,7 +395,12 @@ private fun ServerRow(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "[$stateLabel]",
-                            color = if (stateLabel == "running") ZtsGreen else ZtsTextSecondary,
+                            // failed = 落ち続けて止まった (1.2.116)。トグルを切って入れ直すか、通知の「再開」で起こし直す。
+                            color = when (stateLabel) {
+                                "running" -> ZtsGreen
+                                "failed" -> ZtsError
+                                else -> ZtsTextSecondary
+                            },
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace
                         )

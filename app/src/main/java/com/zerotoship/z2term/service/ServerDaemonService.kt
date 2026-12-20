@@ -17,6 +17,7 @@ import com.zerotoship.z2term.MainActivity
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.icon.setZ2SmallIcon
 import com.zerotoship.z2term.settings.AppSettings
+import com.zerotoship.z2term.settings.ServerEntry
 import com.zerotoship.z2term.widget.StatusWidgetProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,7 @@ import kotlinx.coroutines.runBlocking
  * - [ACTION_START]: [ServerDaemonManager.start] で supervisor を起動し前面化。対象サーバーが
  *   無ければ即 stopSelf。
  * - [ACTION_STOP]: [ServerDaemonManager.stop] で全サーバー停止 → 前面解除 → stopSelf。
+ * - [ACTION_RETRY]: 落ち続けて止まった (`failed`) 1 本を起こし直す (1.2.116。止まったときの通知の「再開」)。
  * - 画面消灯中でも CPU を止められないよう WakeLock を保持 (sshd 等と同じ理由)。
  *
  * ⚠⚠ **画面消灯中の「LAN から到達できる」は、このサービスのロックでは保証できない (0.8.367 に
@@ -63,39 +65,60 @@ class ServerDaemonService : Service() {
                 // 常駐トンネル (A2) も同じ枠にぶら下がっているので一緒に畳む。
                 TunnelManager.stopAll()
                 releaseLocks()
+                cancelFailedNotifications(emptySet())
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
-            else -> {
-                // startForeground は startForegroundService から 5 秒以内に呼ぶ必要があるため、
-                // 先に前面化してから重い起動処理 (DataStore 読取 + エンジン起動) を別スレッドで行う。
+            ACTION_RETRY -> {
+                val id = intent.getStringExtra(EXTRA_SERVER_ID)
+                if (id != null) {
+                    getSystemService(NotificationManager::class.java)?.cancel(failedTag(id), FAILED_NOTIFICATION_ID)
+                    failedShown -= id
+                }
+                // 通知から getForegroundService で来るので、どちらの道でも先に前面化する。
                 startForegroundInternal()
-                Thread {
-                    val started = ServerDaemonManager.start(this)
-                    // 常駐トンネル (A2) を張る。サーバーが 1 つも無くてもトンネルだけで常駐する。
-                    runCatching { TunnelManager.reload(this) }
-                    // 動いている間は「入れ替えたら起こし直す」印を立てておく (1.0.204)。
-                    setWanted(this, started || TunnelManager.isRunning)
-                    if (!started && !TunnelManager.isRunning) {
-                        Log.i(TAG, "No servers to run; stopping service")
-                        stopForeground(STOP_FOREGROUND_REMOVE)
-                        stopSelf()
-                    } else {
-                        // 省電力モードでなければ WakeLock/WifiLock を握って画面消灯中も LAN 到達性を保つ。
-                        // 省電力 ON のときは握らず Doze を許す (電池優先・着信は遅延/取りこぼしうる)。
-                        val lowPower = runCatching {
-                            runBlocking { AppSettings(this@ServerDaemonService).flow.first().serversLowPower }
-                        }.getOrDefault(false)
-                        if (!lowPower) acquireLocks()
-                        // supervisor が status を書くまでラグがある。1回きりの通知だと稼働数が 0 のまま
-                        // 固まるため、状態が反映されるまで定期的に通知を更新する (再起動/クラッシュも追従)。
-                        startNotificationRefresher()
-                    }
-                }.apply { isDaemon = true; name = "server-daemon-start"; start() }
+                // 枠が動いていればその 1 本だけ。止まっていれば (アプリを入れ替えた後など) 枠ごと起こす。
+                if (id != null && ServerDaemonManager.isRunning) {
+                    ServerDaemonManager.setWant(this, id, true)
+                } else {
+                    startAll()
+                }
+            }
+            else -> {
+                startForegroundInternal()
+                startAll()
             }
         }
         return START_STICKY
+    }
+
+    /** supervisor を起こし、常駐の枠を整える ([ACTION_START] の本体)。前面化は呼ぶ側で済ませておく。 */
+    private fun startAll() {
+        // startForeground は startForegroundService から 5 秒以内に呼ぶ必要があるため、
+        // 先に前面化してから重い起動処理 (DataStore 読取 + エンジン起動) を別スレッドで行う。
+        Thread {
+            val started = ServerDaemonManager.start(this)
+            // 常駐トンネル (A2) を張る。サーバーが 1 つも無くてもトンネルだけで常駐する。
+            runCatching { TunnelManager.reload(this) }
+            // 動いている間は「入れ替えたら起こし直す」印を立てておく (1.0.204)。
+            setWanted(this, started || TunnelManager.isRunning)
+            if (!started && !TunnelManager.isRunning) {
+                Log.i(TAG, "No servers to run; stopping service")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            } else {
+                // 省電力モードでなければ WakeLock/WifiLock を握って画面消灯中も LAN 到達性を保つ。
+                // 省電力 ON のときは握らず Doze を許す (電池優先・着信は遅延/取りこぼしうる)。
+                val lowPower = runCatching {
+                    runBlocking { AppSettings(this@ServerDaemonService).flow.first().serversLowPower }
+                }.getOrDefault(false)
+                if (!lowPower) acquireLocks()
+                // supervisor が status を書くまでラグがある。1回きりの通知だと稼働数が 0 のまま
+                // 固まるため、状態が反映されるまで定期的に通知を更新する (再起動/クラッシュも追従)。
+                startNotificationRefresher()
+            }
+        }.apply { isDaemon = true; name = "server-daemon-start"; start() }
     }
 
     private fun startForegroundInternal() {
@@ -125,6 +148,72 @@ class ServerDaemonService : Service() {
                     setShowBadge(false)
                 }
             )
+        }
+        // 止まったサーバーの知らせ (1.2.116)。常駐の通知は MIN で畳まれて気付けないので、別のチャンネルにする。
+        if (nm.getNotificationChannel(FAILED_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    FAILED_CHANNEL_ID,
+                    getString(R.string.server_failed_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+    }
+
+    /** いま通知に出している、止まったサーバーの id ([startNotificationRefresher] と [ACTION_RETRY] が触る)。 */
+    private val failedShown = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private fun failedTag(id: String) = "server-failed:$id"
+
+    /**
+     * 落ち続けて止まった (`failed`) サーバーを通知する (1.2.116)。新しく止まったものだけ出し、
+     * 止まっていなくなったもの (再開・停止・削除) は消す。名前は登録から引く (見つからなければ id)。
+     */
+    private fun showFailedNotifications(failed: Set<String>) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        cancelFailedNotifications(failed)
+        val added = failed - synchronized(failedShown) { failedShown.toSet() }
+        if (added.isEmpty()) return
+        val names = runCatching {
+            val entries = runBlocking { AppSettings(this@ServerDaemonService).flow.first() }.serverEntries
+            ServerEntry.decode(entries).associate { it.id to it.name }
+        }.getOrDefault(emptyMap())
+        val tapPending = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        for (id in added) {
+            val retry = Intent(this, ServerDaemonService::class.java)
+                .setAction(ACTION_RETRY)
+                .putExtra(EXTRA_SERVER_ID, id)
+            val retryPending = PendingIntent.getForegroundService(
+                this, id.hashCode(), retry, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(this, FAILED_CHANNEL_ID)
+                .setContentTitle(getString(R.string.server_failed_title, names[id] ?: id))
+                .setContentText(getString(R.string.server_failed_text))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.server_failed_text)))
+                .setZ2SmallIcon(this)
+                .setContentIntent(tapPending)
+                .setAutoCancel(true)
+                .addAction(0, getString(R.string.server_action_resume), retryPending)
+                .build()
+            runCatching { nm.notify(failedTag(id), FAILED_NOTIFICATION_ID, n) }
+            failedShown += id
+        }
+    }
+
+    /** [keep] に無い、止まったサーバーの通知を消す。 */
+    private fun cancelFailedNotifications(keep: Set<String>) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        val gone = synchronized(failedShown) { failedShown.filter { it !in keep } }
+        for (id in gone) {
+            runCatching { nm.cancel(failedTag(id), FAILED_NOTIFICATION_ID) }
+            failedShown -= id
         }
     }
 
@@ -176,9 +265,12 @@ class ServerDaemonService : Service() {
             var elapsed = 0L
             try {
                 while (ServerDaemonManager.isRunning && !Thread.currentThread().isInterrupted) {
-                    val running = runCatching {
-                        ServerDaemonManager.readStatus(this).count { it.state == "running" }
-                    }.getOrDefault(-1)
+                    val statuses = runCatching { ServerDaemonManager.readStatus(this) }.getOrNull()
+                    val running = statuses?.count { it.state == "running" } ?: -1
+                    // 落ち続けて止まったサーバー (1.2.116)。読めなかった周期は触らない。
+                    statuses?.let { list ->
+                        showFailedNotifications(list.filter { it.state == "failed" }.map { it.id }.toSet())
+                    }
                     // 同じ数のまま通知を出し直しても見た目は 1 ドットも変わらないので出さない。
                     // ホーム画面ウィジェットも同じ理由で変化時だけ描き直す。
                     if (running != lastRunning) {
@@ -252,6 +344,9 @@ class ServerDaemonService : Service() {
         // よう新 ID にする (旧 z2term_servers チャンネルは未使用のまま残るだけ)。
         private const val CHANNEL_ID = "z2term_servers_v2"
         private const val NOTIFICATION_ID = 1002
+        /** 止まったサーバーの通知 (1.2.116)。サーバーごとに tag (`server-failed:<id>`) で分ける。 */
+        private const val FAILED_CHANNEL_ID = "z2term_server_failed"
+        private const val FAILED_NOTIFICATION_ID = 1003
 
         /** 起動直後、status の書き込みラグに追従するため短い周期で見る時間。 */
         private const val SETTLE_MILLIS = 60_000L
@@ -261,6 +356,8 @@ class ServerDaemonService : Service() {
         private const val STEADY_POLL_MILLIS = 30_000L
         const val ACTION_START = "com.zerotoship.z2term.SERVERS_START"
         const val ACTION_STOP = "com.zerotoship.z2term.SERVERS_STOP"
+        const val ACTION_RETRY = "com.zerotoship.z2term.SERVERS_RETRY"
+        const val EXTRA_SERVER_ID = "server_id"
 
         /**
          * 常駐が動いていたか (1.0.204)。アプリを入れ替えると Android がプロセスごと終わらせるので、

@@ -701,6 +701,10 @@
         <item quantity="other">%1$d 个服务器正在运行</item>
     </plurals>
     <string name="server_action_stop">停止服务器</string>
+    <string name="server_failed_channel_name">已停止的服务器</string>
+    <string name="server_failed_title">已停止 %1$s</string>
+    <string name="server_failed_text">一小时内一直启动失败，z2term 已停止重试。请先查看日志，再恢复。</string>
+    <string name="server_action_resume">恢复</string>
     <string name="resident_dialog_title">常驻服务正在运行</string>
     <string name="resident_dialog_message">只要常驻服务还在跑，应用就会一直留在后台。从最近任务里划掉也不会结束会话。可以在这里结束它。</string>
     <string name="resident_dialog_reset_session">只结束会话</string>

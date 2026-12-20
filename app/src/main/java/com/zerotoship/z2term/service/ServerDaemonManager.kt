@@ -159,6 +159,9 @@ object ServerDaemonManager {
      * 稼働中の supervisor に対し、id で指定した 1 サーバーだけを起動/停止する。`<id>.want` フラグを
      * 書き換えるだけで、supervisor 本体や他サーバーは止めない (~1 秒で反映)。supervisor 未起動なら
      * false (この場合は設定 [ServerEntry.enabled] の永続化のみで、次回起動時に反映される)。
+     *
+     * 起動するときは `<id>.retry` も置く (1.2.116)。落ち続けて止まった (`failed`) サーバーは `.want` が 1 のままなので、
+     * `.want` だけでは「もう一度」が伝わらない。動いているサーバーに置いても、supervisor は落ちたときに捨てる。
      */
     fun setWant(context: Context, id: String, enabled: Boolean): Boolean = synchronized(this) {
         if (pty?.isAlive != true) return false
@@ -166,6 +169,7 @@ object ServerDaemonManager {
         val dir = File(context.filesDir, "distros/$distroId/${ServerSupervisorScript.STATUS_REL}")
         return runCatching {
             dir.mkdirs()
+            if (enabled) File(dir, "$id.retry").writeText("")
             File(dir, "$id.want").writeText(if (enabled) "1" else "0")
             Log.i(TAG, "setWant id=$id enabled=$enabled")
             true
@@ -312,11 +316,11 @@ object ServerDaemonManager {
      * ⚠ `.pid` はここに入れない — 新しい supervisor が前回の置き去りを止めるのに読むため
      * (読んだら supervisor 自身が消す。[ServerSupervisorScript] 参照)。
      */
-    private val STALE_SUFFIXES = listOf(".status", ".want", ".claimed", ".job", ".jobstamp")
+    private val STALE_SUFFIXES = listOf(".status", ".want", ".claimed", ".job", ".jobstamp", ".retry")
 
     /** サーバーが一覧から消えたときに片付ける対象。`.pid` は上と同じ理由で supervisor に任せる。 */
     private val ORPHAN_SUFFIXES =
-        listOf(".job", ".want", ".status", ".claimed", ".log", ".exits", ".jobstamp")
+        listOf(".job", ".want", ".status", ".claimed", ".log", ".exits", ".jobstamp", ".retry")
 
     /** UI に出すログの末尾サイズ。 */
     private const val LOG_TAIL_BYTES = 64 * 1024

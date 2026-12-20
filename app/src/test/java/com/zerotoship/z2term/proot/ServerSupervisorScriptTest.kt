@@ -115,9 +115,13 @@ class ServerSupervisorScriptTest {
     fun pollsThroughASingleInterval() {
         assertTrue("POLL が定義されていない", script.contains("POLL=${ServerSupervisorScript.POLL_SECONDS}"))
         val hardcoded = script.lines().map { it.trim() }.filter { it.startsWith("sleep ") && it != "sleep \"\$POLL\"" }
-        // 起動時に前回の置き去りが止まるのを待つ (sleep 1・1.2.7) と、再起動前の待ち (sleep 3) は
+        // 起動時に前回の置き去りが止まるのを待つ (sleep 1・1.2.7) と、再起動前の待ち (POLL 以下に刻む・1.2.116) は
         // 見張りの周期ではないので許す。
-        assertEquals("見張りの sleep が POLL を経由していない: $hardcoded", listOf("sleep 1", "sleep 3"), hardcoded)
+        assertEquals(
+            "見張りの sleep が POLL を経由していない: $hardcoded",
+            listOf("sleep 1", "sleep \"\$z2step\""),
+            hardcoded
+        )
     }
 
     /**
@@ -238,6 +242,24 @@ class ServerSupervisorScriptTest {
      * 起動時に `.jobstamp` を掃除すること。前回の印が `.job` より新しいまま残ると、
      * 変更を「無かったこと」にしてしまう。
      */
+    /**
+     * 落ち続けるサーバーを上限なく起こし直さないこと (1.2.116)。1.2.115 までは 3 秒ごとに起こし直していて、
+     * 起動に失敗し続けるサーバーが 1 時間に約 1,200 回起動していた。
+     */
+    @Test
+    fun backsOffAndGivesUpOnCrashLoops() {
+        assertTrue(script.contains("BACKOFF_FIRST=${ServerSupervisorScript.BACKOFF_FIRST_SECONDS}"))
+        assertTrue(script.contains("BACKOFF_MAX=${ServerSupervisorScript.BACKOFF_MAX_SECONDS}"))
+        assertTrue(script.contains("STABLE=${ServerSupervisorScript.STABLE_SECONDS}"))
+        assertTrue(script.contains("GIVE_UP=${ServerSupervisorScript.GIVE_UP_SECONDS}"))
+        assertTrue("待ちを倍にしていない", script.contains("delay=\$(( delay * 2 ))"))
+        assertTrue("打ち切りの判定が無い", script.contains("[ \$(( stamp - failsince )) -ge \"\$GIVE_UP\" ]"))
+        assertTrue("failed を書いていない", script.contains("state=failed"))
+        assertTrue("再開の合図を見ていない", script.contains("[ -f \"\$retryf\" ]"))
+        assertTrue("起動時に .retry を掃除していない", script.contains("\"\$STATUS_DIR\"/*.retry"))
+        assertFalse("固定の sleep 3 が残っている", script.lines().any { it.trim() == "sleep 3" })
+    }
+
     @Test
     fun clearsStaleJobStamps() {
         assertTrue("起動時に .jobstamp を掃除していない", script.contains("*.jobstamp"))

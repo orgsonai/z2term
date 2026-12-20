@@ -57,6 +57,80 @@ with tempfile.NamedTemporaryFile(dir="/tmp") as f:
     if has pacman && [ -e /var/lib/pacman/db.lck ]; then echo '-- pacman: /var/lib/pacman/db.lck'; fi
     if has apk && [ ! -d /run/openrc ]; then echo '-- OpenRC: /run/openrc'; fi
 }
+# 常駐サーバー (アプリの 📜 › サーバー) の操作。ssh では PATH に /usr/local/bin が無いことがあるのでフルパス。
+Z2SERVER=/usr/local/bin/z2-server
+# 常駐サーバーとしての状態 (running / restarting / failed / stopped / -)。登録が無ければ空。
+server_state() {
+    "$Z2SERVER" status "$1" 2>/dev/null | tr '\t' '\n' | sed -n 's/^state=//p' | head -n 1
+}
+server_command() {
+    "$Z2SERVER" status "$1" 2>/dev/null | tr '\t' '\n' | sed -n 's/^command=//p' | head -n 1
+}
+# 名前がそのまま登録されているか (z2-server の名前は前方一致でも当たるので、一覧の 5 列目で比べる)。
+server_has() {
+    "$Z2SERVER" list 2>/dev/null | awk -F '\t' -v n="$1" '$5 == n { found = 1 } END { exit !found }'
+}
+# シェルで 1 語として読める形にする。
+quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+unit_name() {
+    case $1 in ''|-*|*[!a-zA-Z0-9_.@:\\-]*) echo "Invalid name: $1" >&2; exit 2;; esac
+    printf '%s\n' "${1%.service}"
+}
+# 常駐サーバーは アプリで選んでいる OS で動く。別の OS のタブから登録すると、違う OS のコマンドになる。
+check_server_os() {
+    os=$(/usr/local/bin/z2api 1 doctor 2>/dev/null | sed -n 's/.*"distro":"\([^"]*\)".*/\1/p')
+    [ -n "$os" ] || { msg 'z2term アプリに問い合わせられませんでした。' 'Could not reach the z2term app.' >&2; exit 1; }
+    if [ -n "${Z2_DISTRO_ID:-}" ] && [ "$os" != "$Z2_DISTRO_ID" ]; then
+        msg "常駐サーバーは $os で動きます。この OS ($Z2_DISTRO_ID) では登録できません。設定 › Linux 環境で OS を切り替えるか、$os のタブで実行してください。" \
+            "Resident servers run on $os, not on this OS ($Z2_DISTRO_ID). Switch the OS in Settings › Linux environment, or run this in a $os tab." >&2
+        exit 1
+    fi
+}
+enable_service() {
+    name=$(unit_name "$1") || exit 2
+    shift
+    check_server_os
+    if [ "$#" -gt 0 ]; then
+        command -v "$1" >/dev/null 2>&1 || { echo "command not found: $1" >&2; exit 1; }
+        cmd=exec
+        for arg do cmd="$cmd $(quote "$arg")"; done
+        cmd=": z2compat $(quote "$name"); $cmd"
+    else
+        if ! cmd=$(service unit "$name"); then
+            msg 'コマンドを自分で書くなら: z2compat enable 名前 コマンド 引数...' 'To give the command yourself: z2compat enable NAME COMMAND ARGS...' >&2
+            exit 1
+        fi
+    fi
+    # z2compat start で動かしているものは止めてから渡す (同じサービスを二重に動かさない)。
+    if has python3 && service status "$name" >/dev/null 2>&1; then
+        service stop "$name" || exit 1
+    fi
+    if server_has "$name"; then
+        msg "$name は常駐サーバーに登録済みです。コマンドは変えずに起動します (変えるなら z2compat disable $name の後で)。" \
+            "$name is already a resident server. Starting it unchanged (run z2compat disable $name first to change it)."
+    else
+        "$Z2SERVER" add "$name" "$cmd" >/dev/null || exit 1
+    fi
+    "$Z2SERVER" start "$name" >/dev/null || exit 1
+    printf '%s\n' "$cmd"
+    msg "$name を常駐サーバーとして起動しました。端末の起動時に自動で常駐させるには、📜 › サーバーの「起動時に自動で常駐」を ON にします。状態は z2compat status $name、ログは 📜 › サーバーの ▤ で見られます。" \
+        "$name now runs as a resident server. To start it at boot, turn on Auto-start on boot in 📜 › Servers. Check it with z2compat status $name; its log is under ▤ in 📜 › Servers."
+}
+disable_service() {
+    name=$(unit_name "$1") || exit 2
+    server_has "$name" || { msg "$name は常駐サーバーに登録されていません。" "$name is not a resident server." >&2; exit 1; }
+    command=$(server_command "$name")
+    "$Z2SERVER" stop "$name" >/dev/null || exit 1
+    case $command in
+        ': z2compat '*)
+            "$Z2SERVER" remove "$name" >/dev/null || exit 1
+            msg "$name を止めて、常駐サーバーから外しました。" "Stopped $name and removed it from the resident servers." ;;
+        *)
+            # 自分で登録したサーバーは消さない (z2compat が作ったものだけを外す)。
+            msg "$name を止めました。z2compat で登録したものではないので、一覧には残しています。" \
+                "Stopped $name. It was not added by z2compat, so it stays in the list." ;;
+    esac
+}
 service() {
     if ! has python3; then msg 'サービス管理には Python 3 が必要です。' 'Service control requires Python 3.' >&2; return 1; fi
     [ "$(head -n 1 /usr/local/lib/z2term-service.py)" = '# z2term-compat' ] || exit 1
@@ -88,7 +162,34 @@ case ${1:-check} in
             exit 1
         fi
         echo 'OK D-Bus (system)' ;;
-    start|status|stop|restart|log) service "$@" ;;
+    enable)
+        shift
+        [ "$#" -gt 0 ] || exit 2
+        enable_service "$@" ;;
+    disable)
+        [ "$#" = 2 ] || exit 2
+        disable_service "$2" ;;
+    start|restart)
+        # 常駐サーバーとして動いているものを、もう 1 本起こさない。
+        [ "$#" -ge 2 ] || exit 2
+        case $(server_state "$2") in
+            running|starting|restarting)
+                msg "$2 は常駐サーバーとして動いています。止めるなら z2compat disable $2 か 📜 › サーバー。" \
+                    "$2 is running as a resident server. Stop it with z2compat disable $2 or in 📜 › Servers." >&2
+                exit 1 ;;
+        esac
+        service "$@" ;;
+    status)
+        # 常駐サーバーに登録されていればその状態 (enable したもの)。無ければ z2compat start で起こしたもの。
+        [ "$#" = 2 ] || exit 2
+        if server_has "$2"; then
+            state=$(server_state "$2")
+            printf '%s resident-server state=%s\n' "$2" "$state"
+            [ "$state" = running ] && exit 0
+            exit 3
+        fi
+        service status "$2" ;;
+    stop|log) service "$@" ;;
     plan|install)
         action=$1; shift
         [ "$#" -gt 0 ] || exit 2
@@ -111,6 +212,8 @@ case ${1:-check} in
     *)
         echo 'z2compat check | plan PKG... | install PKG... | session COMMAND... | bus-start | owners COMMAND...'
         echo 'z2compat start|restart NAME COMMAND... | status|stop|log NAME'
+        echo 'z2compat enable UNIT | enable NAME COMMAND... | disable NAME'
+        msg 'enable は常駐サーバーに登録して起動します (落ちたら起こし直し、端末の起動時にも常駐できます)。' 'enable registers and starts a resident server (restarted when it dies, can start at boot).'
         msg '常駐するコマンドをフォアグラウンドモードで指定します。restart でもコマンドを指定してください。' 'Use foreground mode. Supply the command again for restart.'
         case $1 in help|--help|-h) exit 0;; *) exit 2;; esac ;;
 esac

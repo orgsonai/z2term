@@ -707,6 +707,10 @@
         <item quantity="other">Работает серверов: %1$d</item>
     </plurals>
     <string name="server_action_stop">Остановить серверы</string>
+    <string name="server_failed_channel_name">Остановленные серверы</string>
+    <string name="server_failed_title">%1$s остановлен</string>
+    <string name="server_failed_text">Запуск не удавался в течение часа, поэтому z2term перестал повторять попытки. Проверьте журнал и возобновите.</string>
+    <string name="server_action_resume">Возобновить</string>
     <string name="resident_dialog_title">Фоновые серверы работают</string>
     <string name="resident_dialog_message">Пока работают фоновые серверы, приложение остаётся в фоне. Смахивание из недавних не завершит сеанс. Завершить его можно здесь.</string>
     <string name="resident_dialog_reset_session">Завершить только сеанс</string>

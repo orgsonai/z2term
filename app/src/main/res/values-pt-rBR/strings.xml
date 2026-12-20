@@ -705,6 +705,10 @@
         <item quantity="many">%1$d servidores em execução</item>
     </plurals>
     <string name="server_action_stop">Parar os servidores</string>
+    <string name="server_failed_channel_name">Servidores parados</string>
+    <string name="server_failed_title">%1$s parado</string>
+    <string name="server_failed_text">Falhou ao iniciar durante uma hora, então o z2term parou de tentar. Verifique o registro e depois retome.</string>
+    <string name="server_action_resume">Retomar</string>
     <string name="resident_dialog_title">Há servidores residentes em execução</string>
     <string name="resident_dialog_message">Enquanto os servidores residentes rodam, o app fica em segundo plano. Deslizá-lo para fora dos recentes não encerra a sessão. Você pode encerrá-la aqui.</string>
     <string name="resident_dialog_reset_session">Encerrar só a sessão</string>
