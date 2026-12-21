@@ -1564,17 +1564,17 @@ object EdgeRuntime {
     private fun addSettingsItem(rows: LinearLayout, panelId: String, item: EdgeStore.Item, lines: List<List<String>>) {
         val row = LinearLayout(ui()).apply { orientation = LinearLayout.VERTICAL }
         rows.addView(EdgeSettingsUi.hairline(ui()))
-        val heading = LinearLayout(ui()).apply {
-            gravity = Gravity.CENTER_VERTICAL
+        // The name keeps at least this much beside the buttons; with less, the buttons go under it.
+        val heading = EdgeItemHeading(ui(), nameRoom = dp(144)).apply {
             minimumHeight = dp(60)
             setPadding(dp(EdgeSettingsUi.GUTTER), dp(6), dp(6), dp(6))
             background = EdgeSettingsUi.ripple(ui(), null)
         }
-        addIcon(heading, item.fields["icon"] ?: AppLaunchCommand.iconFrom(item.command) ?: "≡", 32)
+        addIcon(heading.lead, item.fields["icon"] ?: AppLaunchCommand.iconFrom(item.command) ?: "≡", 32)
         val name = item.fields["label"]?.takeIf { it.isNotBlank() }
             ?: app!!.getString(EdgeComponentLabels.component(EdgeItemComponent.from(item).component))
         // Name over kind: two items called the same still read apart.
-        heading.addView(LinearLayout(ui()).apply {
+        heading.lead.addView(LinearLayout(ui()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
             addView(EdgeSettingsUi.body(ui(), name).apply {
@@ -1599,7 +1599,7 @@ object EdgeRuntime {
         rows.addView(row)
     }
 
-    private fun addItemEditControls(row: LinearLayout, heading: LinearLayout, panelId: String, item: EdgeStore.Item,
+    private fun addItemEditControls(row: LinearLayout, heading: EdgeItemHeading, panelId: String, item: EdgeStore.Item,
         lines: List<List<String>>) {
         fun removeItem() {
             val scrollY = panelView?.findViewWithTag<ScrollView>("edge-items-scroll")?.scrollY ?: 0
@@ -1652,7 +1652,7 @@ object EdgeRuntime {
             minWidth = paddingLeft + paddingRight +
                 maxOf(paint.measureText(editLabel), paint.measureText(closeLabel)).toInt() + 1
         }
-        heading.addView(editButton)
+        heading.controls.addView(editButton)
         val confirmDelete = LinearLayout(ui()).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -1668,7 +1668,7 @@ object EdgeRuntime {
             confirmDelete.visibility = View.GONE
         }.apply { tag = "edge-delete-cancel:${item.id}" }, LinearLayout.LayoutParams(0, -2, 1f))
         confirmDelete.addView(choices)
-        heading.addView(EdgeSettingsUi.button(ui(), app!!.getString(R.string.edge_delete), EdgeSettingsUi.Kind.DANGER) {
+        heading.controls.addView(EdgeSettingsUi.button(ui(), app!!.getString(R.string.edge_delete), EdgeSettingsUi.Kind.DANGER) {
             confirmDelete.visibility = if (confirmDelete.isVisible) View.GONE else View.VISIBLE
         }.apply {
             tag = "edge-delete:${item.id}"
@@ -1678,7 +1678,7 @@ object EdgeRuntime {
         // Order inside the row reads left to right, so the arrows point that way. Changing rows is
         // one choice from the row menu (or a drag on the preview), not a walk through every row.
         listOf(-1 to R.string.edge_move_left, 1 to R.string.edge_move_right).forEach { (delta, label) ->
-            heading.addView(EdgeSettingsUi.iconButton(ui(), if (delta < 0) "←" else "→") {
+            heading.controls.addView(EdgeSettingsUi.iconButton(ui(), if (delta < 0) "←" else "→") {
                 editRows { rearrange(panelId) { EdgeRows.shift(it, item.id, delta) } }
             }.apply {
                 contentDescription = app!!.getString(label, itemName)
@@ -1687,7 +1687,7 @@ object EdgeRuntime {
             }, LinearLayout.LayoutParams(dp(36), dp(40)))
         }
         val rowIndex = lines.indexOfFirst { item.id in it }
-        heading.addView(EdgeSettingsUi.button(ui(), app!!.getString(R.string.edge_row_pick, rowIndex + 1)) {}.apply {
+        heading.controls.addView(EdgeSettingsUi.button(ui(), app!!.getString(R.string.edge_row_pick, rowIndex + 1)) {}.apply {
             contentDescription = app!!.getString(R.string.edge_row_pick_for, itemName)
             textSize = 13f; minHeight = dp(36); minimumHeight = dp(36); setPadding(dp(8), 0, dp(8), 0)
             setOnClickListener { anchor ->
