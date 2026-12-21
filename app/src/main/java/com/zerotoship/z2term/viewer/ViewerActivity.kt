@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 /** Standalone host for the same local reading surface used by edge panels. */
 class ViewerActivity : ComponentActivity() {
     private var pane: ViewerPane? = null
-    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyLocale(newBase)) }
+    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyScreen(newBase)) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actionBar?.hide()

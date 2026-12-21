@@ -5,6 +5,11 @@
     <string name="settings_header">Impostazioni di Z2Term</string>
     <string name="settings_language_system">Sistema</string>
     <string name="settings_section_language_desc">Cambia la lingua di visualizzazione nell’app. Il predefinito (Sistema) segue la lingua del telefono; sceglierne una la fissa indipendentemente dal telefono. Vale anche per il terminale: l’aiuto e i messaggi dei comandi z2-* seguono la stessa impostazione. Ciò che non è ancora tradotto appare in inglese. La tastiera flick giapponese è mostrata solo in 日本語.</string>
+    <string name="settings_section_ui_scale">Dimensioni di visualizzazione</string>
+    <string name="settings_ui_scale_small">Piccola</string>
+    <string name="settings_ui_scale_medium">Media</string>
+    <string name="settings_ui_scale_large">Grande</string>
+    <string name="settings_section_ui_scale_desc">Rimpicciolisce o ingrandisce le schermate dell\'app (testo, pulsanti e spaziature insieme). Media è la dimensione usata finora. Il testo del terminale e la tastiera restano invariati, perché ognuno ha la propria impostazione di dimensione. Anche le finestre fluttuanti (pannello laterale e finestre delle schede) e i widget della schermata Home non cambiano.</string>
     <string name="settings_group_display">Visualizzazione / Lingua</string>
     <string name="settings_group_display_desc">Lingua dell’app, colori, testo, barra degli strumenti e cronologia del terminale</string>
     <string name="settings_group_keyboard">Tastiera, inserimento</string>

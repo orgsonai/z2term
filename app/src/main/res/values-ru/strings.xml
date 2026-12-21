@@ -5,6 +5,11 @@
     <string name="settings_header">Настройки Z2Term</string>
     <string name="settings_language_system">Системный</string>
     <string name="settings_section_language_desc">Переключает язык интерфейса приложения. По умолчанию («Системный») используется язык телефона; если выбрать язык, он закрепляется независимо от телефона. Это касается и терминала: справка и сообщения команд z2-* следуют той же настройке. Всё, что ещё не переведено, показывается на английском. Японская флик-клавиатура показывается только в 日本語.</string>
+    <string name="settings_section_ui_scale">Размер интерфейса</string>
+    <string name="settings_ui_scale_small">Мелкий</string>
+    <string name="settings_ui_scale_medium">Средний</string>
+    <string name="settings_ui_scale_large">Крупный</string>
+    <string name="settings_section_ui_scale_desc">Уменьшает или увеличивает экраны приложения (текст, кнопки и отступы вместе). Средний — прежний размер. Текст терминала и клавиатура не меняются: у каждого из них своя настройка размера. Плавающие окна (боковая панель и всплывающие вкладки) и виджеты на главном экране тоже не меняются.</string>
     <string name="settings_group_display">Экран / Language</string>
     <string name="settings_group_display_desc">Язык приложения, цвета, текст, панель инструментов и история терминала</string>
     <string name="settings_group_keyboard">Клавиатура, ввод</string>

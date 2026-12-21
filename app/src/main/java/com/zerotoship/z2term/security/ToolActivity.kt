@@ -24,7 +24,7 @@ import com.zerotoship.z2term.settings.LocaleHelper
 import com.zerotoship.z2term.ui.settings.PillButton
 
 internal abstract class ToolActivity : ComponentActivity() {
-    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyLocale(newBase)) }
+    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyScreen(newBase)) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

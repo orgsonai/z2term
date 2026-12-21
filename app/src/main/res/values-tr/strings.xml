@@ -5,6 +5,11 @@
     <string name="settings_header">Z2Term Ayarları</string>
     <string name="settings_language_system">Sistem</string>
     <string name="settings_section_language_desc">Uygulama içi görüntüleme dilini değiştirir. Varsayılan (Sistem) telefonun dil ayarını izler; bir dil seçmek telefondan bağımsız olarak onu sabitler. Bu terminali de kapsar — z2-* komutlarının yardımı ve mesajları aynı ayarı izler. Henüz çevrilmemiş her şey İngilizce görünür. Japonca kaydırmalı klavye yalnızca 日本語 dilinde gösterilir.</string>
+    <string name="settings_section_ui_scale">Görüntü boyutu</string>
+    <string name="settings_ui_scale_small">Küçük</string>
+    <string name="settings_ui_scale_medium">Orta</string>
+    <string name="settings_ui_scale_large">Büyük</string>
+    <string name="settings_section_ui_scale_desc">Uygulama ekranlarını (metin, düğmeler ve boşluklar birlikte) küçültür veya büyütür. Orta, şimdiye kadarki boyuttur. Terminal metni ve klavye değişmez; her birinin kendi boyut ayarı vardır. Yüzen pencereler (kenar paneli ve sekme pencereleri) ile ana ekran widget\'ları da değişmez.</string>
     <string name="settings_group_display">Görünüm / Language</string>
     <string name="settings_group_display_desc">Uygulama dili, renkler, metin, araç çubuğu ve terminal geçmişi</string>
     <string name="settings_group_keyboard">Klavye, giriş</string>

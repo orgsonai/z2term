@@ -94,14 +94,26 @@ object LocaleHelper {
      */
     fun applyLocale(base: Context): Context = wrap(base, language(base))
 
-    private fun wrap(base: Context, lang: String): Context {
+    /**
+     * アプリの画面 (Activity) 用: 言語に加えて表示の大きさ ([UiScale]・1.2.135) も当てる。
+     * ⚠ Application やサービスには [applyLocale] を使う — 大きさは画面だけに当てる ([UiScale] の注意)。
+     */
+    fun applyScreen(base: Context): Context {
+        val factor = UiScale.factor(base)
+        val wrapped = wrap(base, language(base), UiScale.densityDpi(base, factor))
+        return if (factor == 1f) wrapped else UiScale.Scaled(wrapped, factor)
+    }
+
+    private fun wrap(base: Context, lang: String, densityDpi: Int? = null): Context {
         val locale = Locale.forLanguageTag(lang)
         Locale.setDefault(locale)
         // ⚠ **空の Configuration に言語だけを入れる** (1.2.41)。渡したものは「上書き」としてずっと残り、後から
         // 窓が変わっても直らない。今の構成を丸ごと写していたため、フリーフォームで作られた画面が全画面に戻っても
         // 窓の大きさとメーカー独自の縮小の倍率 (mWindowingScale) が古いままになり、2 本目以降の指の位置がずれた。
+        // 表示の大きさ (1.2.135) の density だけは足す。density は向きや窓の大きさでは変わらないので残ってよい。
         val config = Configuration()
         config.setLocales(android.os.LocaleList(locale))
+        if (densityDpi != null) config.densityDpi = densityDpi
         return base.createConfigurationContext(config)
     }
 }

@@ -55,7 +55,7 @@ class TailConfigActivity : ComponentActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.applyLocale(newBase))
+        super.attachBaseContext(LocaleHelper.applyScreen(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

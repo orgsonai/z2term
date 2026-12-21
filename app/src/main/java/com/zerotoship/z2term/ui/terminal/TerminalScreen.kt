@@ -170,6 +170,8 @@ import com.zerotoship.z2term.ui.terminal.input.KeyModifiers
 import com.zerotoship.z2term.ui.terminal.input.rememberPhysicalKeyboardConnected
 import com.zerotoship.z2term.ui.terminal.keyboard.ComposingState
 import com.zerotoship.z2term.settings.LocaleHelper
+import com.zerotoship.z2term.settings.PhoneScale
+import com.zerotoship.z2term.settings.UiScale
 import com.zerotoship.z2term.ui.terminal.keyboard.ImeHistoryStore
 import com.zerotoship.z2term.ui.terminal.keyboard.KanaKanjiConverter
 import com.zerotoship.z2term.ui.terminal.keyboard.KkcConverter
@@ -656,7 +658,8 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
         val baseStyle = KeyboardStyle.SPACIOUS
         // キーボード高さは縦/横で別々の設定値を使う (向きが変わると自動で切り替わる)。
         // 画面に収まる高さを超えないようにする ([keyboardHeightCapDp]・1.0.81)。
-        val kbHeightCapDp = keyboardHeightCapDp(contentHeight)
+        // キーボードはアプリの表示の大きさに連れて変えない (PhoneScale)。上限も端末そのものの dp へ直す (1.2.135)。
+        val kbHeightCapDp = keyboardHeightCapDp(contentHeight) * UiScale.of(context)
         val kbStyle = scaledKeyboardStyle(
             baseStyle,
             minOf(
@@ -977,6 +980,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     onMoved = { x, y -> active.setFloatingKeyboardPosition(isLandscape, x, y) },
                     composing = composing,
                 ) {
+                    PhoneScale {
                     Box(modifier = Modifier.fillMaxWidth().height(kbStyle.naturalHeight)) {
                         key(active.id) {
                             TerminalKeyboard(
@@ -988,6 +992,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                                 faceEntries = faceEntries,
                             )
                         }
+                    }
                     }
                 }
             }
@@ -1027,6 +1032,8 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                         // 高さはスタイルの naturalHeight 固定。これでキーサイズと領域高さが
                         // 常に一致する (旧: 高さ可変でキーサイズが追従せずズレていた)。
                         // 幅は設定の % で中央寄せ (0.8.431。100% なら従来どおり画面いっぱい)。
+                        // 表示の大きさ (1.2.135) に連れて変えないので、入れ物ごと PhoneScale で包む。
+                        PhoneScale {
                         Box(modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .bottomKeyboardWidth(
@@ -1048,6 +1055,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                                     faceEntries = faceEntries,
                                 )
                             }
+                        }
                         }
                     }
                 }
@@ -1567,7 +1575,7 @@ private fun GuiTabScreen(
             && keyboardMode == KeyboardMode.CUSTOM
         val baseStyleGui = KeyboardStyle.SPACIOUS
         // 画面に収まる高さを超えないようにする ([keyboardHeightCapDp]・1.0.81)。
-        val kbHeightCapDpGui = keyboardHeightCapDp(contentHeight)
+        val kbHeightCapDpGui = keyboardHeightCapDp(contentHeight) * UiScale.of(context)
         val kbStyleGui = scaledKeyboardStyle(
             baseStyleGui,
             minOf(
@@ -1901,7 +1909,7 @@ private fun GuiKeyboardPanel(
         }
         if (!keyboardCollapsed) {
             when (keyboardMode) {
-                KeyboardMode.CUSTOM -> if (!isSideKeyboard) {
+                KeyboardMode.CUSTOM -> if (!isSideKeyboard) PhoneScale {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
@@ -4317,7 +4325,7 @@ private fun SideKeyboardColumn(
     onKey: (NamedKey, KeyModifiers) -> Unit,
     onNamedKey: ((NamedKey) -> Unit)? = null,
     onVoiceInput: (() -> Unit)? = null,
-) {
+) = PhoneScale {  // 幅も高さもキーボードの設定どおり。表示の大きさ (1.2.135) では変えない。
     Column(
         modifier = Modifier
             .width(widthDp.dp)

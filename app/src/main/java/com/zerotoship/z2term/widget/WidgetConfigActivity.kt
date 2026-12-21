@@ -54,7 +54,7 @@ class WidgetConfigActivity : ComponentActivity() {
     private var maxMacros = WidgetStore.MAX_MACROS
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.applyLocale(newBase))
+        super.attachBaseContext(LocaleHelper.applyScreen(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

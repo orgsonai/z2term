@@ -46,7 +46,7 @@ class EditorActivity : ComponentActivity() {
     private var savedText = ""
     private var textSizeSp = DEFAULT_TEXT_SP
 
-    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyLocale(newBase)) }
+    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyScreen(newBase)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -5,6 +5,11 @@
     <string name="settings_header">Z2Term 設定</string>
     <string name="settings_language_system">跟隨系統</string>
     <string name="settings_section_language_desc">切換應用程式內的顯示語言。預設為“跟隨系統”，即跟隨手機的語言設定；選定某個語言後，無論手機怎麼設定都固定用它。終端機一側也會跟著變 — z2-* 指令的說明和提示訊息使用同一設定。尚未翻譯的部分會顯示英文。日文假名滑動鍵盤只在選擇日文時出現。</string>
+    <string name="settings_section_ui_scale">顯示大小</string>
+    <string name="settings_ui_scale_small">小</string>
+    <string name="settings_ui_scale_medium">中</string>
+    <string name="settings_ui_scale_large">大</string>
+    <string name="settings_section_ui_scale_desc">把應用程式畫面的文字、按鈕和間距一起縮小或放大。「中」是以往的大小。終端機文字和鍵盤保持不變 (它們各有專屬的大小設定)。浮動視窗 (邊緣面板、分頁小窗) 和主畫面小工具也不變。</string>
     <string name="settings_group_display">顯示 / Language</string>
     <string name="settings_group_display_desc">顯示語言、配色、文字、頂部工具列、終端機保留行數</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

@@ -116,7 +116,9 @@ fun TerminalRenderer(
         TerminalFontOptions.loadTypeface(context, fontOption) ?: Typeface.MONOSPACE
     }
 
-    val fontSizePx = with(density) { settings.fontSizeSp.sp.toPx() }
+    // 端末の文字はアプリの表示の大きさ (UiScale・1.2.135) に連れて変えない (専用の大きさを持つため・利用者の判断)。
+    val uiScale = com.zerotoship.z2term.settings.UiScale.of(context)
+    val fontSizePx = with(density) { settings.fontSizeSp.sp.toPx() } / uiScale
     val textPaint = remember(typeface, fontSizePx) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.typeface = typeface
@@ -152,7 +154,7 @@ fun TerminalRenderer(
                 var high = com.zerotoship.z2term.settings.AppSettings.MAX_FONT_SIZE_SP
                 repeat(12) {
                     val mid = (low + high) / 2
-                    probe.textSize = with(density) { mid.sp.toPx() }
+                    probe.textSize = with(density) { mid.sp.toPx() } / uiScale
                     val fm = probe.fontMetrics
                     if (probe.measureText("M") * recorded.cols <= canvasWPx - 2 * hPadPx &&
                         (fm.descent - fm.ascent + fm.leading) * recorded.rows <= canvasHPx) low = mid

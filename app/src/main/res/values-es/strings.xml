@@ -5,6 +5,11 @@
     <string name="settings_header">Ajustes de Z2Term</string>
     <string name="settings_language_system">Sistema</string>
     <string name="settings_section_language_desc">Cambia el idioma de la aplicación. La opción predeterminada (Sistema) sigue el idioma del teléfono; si eliges uno, queda fijado sin importar el teléfono. Esto también alcanza a la terminal: la ayuda y los mensajes de los comandos z2-* siguen el mismo ajuste. Lo que aún no está traducido se muestra en inglés. El teclado japonés de deslizamiento solo aparece en 日本語.</string>
+    <string name="settings_section_ui_scale">Tamaño de visualización</string>
+    <string name="settings_ui_scale_small">Pequeño</string>
+    <string name="settings_ui_scale_medium">Mediano</string>
+    <string name="settings_ui_scale_large">Grande</string>
+    <string name="settings_section_ui_scale_desc">Reduce o amplía las pantallas de la app (texto, botones y espacios a la vez). Mediano es el tamaño usado hasta ahora. El texto del terminal y el teclado no cambian, porque cada uno tiene su propio ajuste de tamaño. Las ventanas flotantes (el panel lateral y las ventanas de pestañas) y los widgets de la pantalla de inicio tampoco cambian.</string>
     <string name="settings_group_display">Pantalla / Language</string>
     <string name="settings_group_display_desc">Idioma de la aplicación, colores, texto, barra de herramientas e historial de la terminal</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

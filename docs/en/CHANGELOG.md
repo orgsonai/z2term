@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.135 (versionCode 1308)** Added "Display size" (Small, Medium, Large) right under Language in ⚙ Settings › Display. It makes the app screens' text, buttons and spacing smaller or larger together. Medium is the size used so far and the default. The terminal text and the keyboard stay as they are, since each has its own size setting. The edge panel, tab pop-ups and home-screen widgets do not change either.
+
 **1.2.134 (versionCode 1307)** Fixed the tabs at the top of the edge panel settings (Layout, Panel, Gestures, Manage) breaking a long name in the middle of the word, such as Russian "Управление". The tabs are no longer four equal quarters; each gets room for its name.
 
 **1.2.133 (versionCode 1306)** Fixed the edge panel's Layout page in languages with long button labels (such as Russian): the item names in the list disappeared and each item stretched to several screens tall. When the buttons do not fit beside the name, they now go on a line under it.

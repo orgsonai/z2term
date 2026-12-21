@@ -5,6 +5,11 @@
     <string name="settings_header">Paramètres de Z2Term</string>
     <string name="settings_language_system">Système</string>
     <string name="settings_section_language_desc">Change la langue d’affichage de l’appli. Par défaut (Système), elle suit la langue du téléphone ; en choisir une la fixe, quelle que soit celle du téléphone. Cela vaut aussi pour le terminal — l’aide et les messages des commandes z2-* suivent le même réglage. Ce qui n’est pas encore traduit s’affiche en anglais. Le clavier japonais à balayage n’apparaît qu’en 日本語.</string>
+    <string name="settings_section_ui_scale">Taille d\'affichage</string>
+    <string name="settings_ui_scale_small">Petite</string>
+    <string name="settings_ui_scale_medium">Moyenne</string>
+    <string name="settings_ui_scale_large">Grande</string>
+    <string name="settings_section_ui_scale_desc">Réduit ou agrandit les écrans de l\'app (texte, boutons et espacements ensemble). Moyenne correspond à la taille utilisée jusqu\'ici. Le texte du terminal et le clavier ne changent pas, car chacun a son propre réglage de taille. Les fenêtres flottantes (panneau latéral et fenêtres d\'onglets) et les widgets de l\'écran d\'accueil ne changent pas non plus.</string>
     <string name="settings_group_display">Affichage / Langue</string>
     <string name="settings_group_display_desc">Langue de l’appli, couleurs, texte, barre d’outils et historique du terminal</string>
     <string name="settings_group_keyboard">Clavier, saisie</string>

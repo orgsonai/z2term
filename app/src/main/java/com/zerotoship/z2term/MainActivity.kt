@@ -77,7 +77,22 @@ class MainActivity : ComponentActivity() {
      * Activity の `recreate()` で再呼出され、英語/日本語切替が即時反映される。
      */
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.applyLocale(newBase))
+        // 表示の大きさ (1.2.135) も一緒に当てる ([com.zerotoship.z2term.settings.UiScale])。
+        attachedSystemDensity = com.zerotoship.z2term.settings.UiScale.systemDensityDpi()
+        super.attachBaseContext(LocaleHelper.applyScreen(newBase))
+    }
+
+    /** 表示の大きさを当てたときの、端末全体の density。 */
+    private var attachedSystemDensity = 0
+
+    /**
+     * この画面は density の変化を自分で受ける (manifest の configChanges)。表示の大きさを当てていると、
+     * 上書きした density は当てたときの値のまま残るので、端末の「表示サイズ」を変えたら作り直して当て直す。
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (com.zerotoship.z2term.settings.UiScale.of(this) != 1f &&
+            com.zerotoship.z2term.settings.UiScale.systemDensityDpi() != attachedSystemDensity) recreate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

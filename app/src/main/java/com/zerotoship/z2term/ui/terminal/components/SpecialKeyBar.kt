@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.zerotoship.z2term.settings.PhoneScale
 import com.zerotoship.z2term.ui.terminal.input.KeyModifiers
 import com.zerotoship.z2term.ui.terminal.keyboard.ComposingState
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardFaceEntry
@@ -25,7 +26,8 @@ fun SpecialKeyBar(
     modifier: Modifier = Modifier,
 ) {
     val layout = remember(layoutJson) { specialKeyLayoutFromJson(layoutJson) }
-    TerminalKeyboard(
+    // キーボードの一部なので、アプリの表示の大きさ (1.2.135) に連れて変えない。
+    PhoneScale { TerminalKeyboard(
         onBytes = onBytes,
         onKey = onKey,
         onNamedKey = onNamedKey,
@@ -36,5 +38,5 @@ fun SpecialKeyBar(
         ctrlState = ctrlState,
         onVoiceInput = onVoiceInput,
         modifier = modifier,
-    )
+    ) }
 }

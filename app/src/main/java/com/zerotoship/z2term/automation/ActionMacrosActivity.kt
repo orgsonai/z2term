@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 class ActionMacrosActivity : ComponentActivity() {
     private lateinit var editor: ActionMacrosEditor
 
-    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyLocale(newBase)) }
+    override fun attachBaseContext(newBase: Context) { super.attachBaseContext(LocaleHelper.applyScreen(newBase)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

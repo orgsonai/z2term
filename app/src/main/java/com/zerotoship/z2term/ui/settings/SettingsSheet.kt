@@ -113,6 +113,7 @@ import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.settings.BatteryGuard
 import com.zerotoship.z2term.settings.CustomThemeStore
 import com.zerotoship.z2term.settings.LocaleHelper
+import com.zerotoship.z2term.settings.UiScale
 import com.zerotoship.z2term.settings.RootfsCacheCleaner
 import com.zerotoship.z2term.settings.SettingsGroup
 import com.zerotoship.z2term.settings.SettingsGroupStore
@@ -438,6 +439,35 @@ fun SettingsSheet(
                     )
                     Text(
                         text = stringResource(R.string.settings_section_language_desc),
+                        color = ZtsTextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                // 表示の大きさ (1.2.135)。言語のすぐ下 (アプリ全体の設定なので。利用者の指定)。
+                // 中が 1.2.134 までの見た目。端末の文字とキーボードは変えない ([UiScale])。
+                // 言語と同じく、反映には Activity の再生成が要る。
+                Section(title = stringResource(R.string.settings_section_ui_scale)) {
+                    val currentScale = remember { mutableStateOf(UiScale.setting(context)) }
+                    ChipRow(
+                        options = UiScale.OPTIONS,
+                        labels = mapOf(
+                            UiScale.SMALL to stringResource(R.string.settings_ui_scale_small),
+                            UiScale.MEDIUM to stringResource(R.string.settings_ui_scale_medium),
+                            UiScale.LARGE to stringResource(R.string.settings_ui_scale_large),
+                        ),
+                        selected = currentScale.value,
+                        onSelect = { scale ->
+                            if (scale != currentScale.value) {
+                                UiScale.set(context, scale)
+                                currentScale.value = scale
+                                (context as? android.app.Activity)?.recreate()
+                            }
+                        }
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_ui_scale_desc),
                         color = ZtsTextSecondary,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace

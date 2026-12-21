@@ -5,6 +5,11 @@
     <string name="settings_header">Z2Term-Einstellungen</string>
     <string name="settings_language_system">System</string>
     <string name="settings_section_language_desc">Wechselt die Anzeigesprache der App. Der Standard (System) folgt der Spracheinstellung des Smartphones; eine gewählte Sprache bleibt unabhängig vom Smartphone. Das gilt auch für das Terminal — Hilfe und Meldungen der z2-*-Befehle folgen derselben Einstellung. Noch nicht Übersetztes erscheint auf Englisch. Die japanische Wischtastatur gibt es nur bei 日本語.</string>
+    <string name="settings_section_ui_scale">Anzeigegröße</string>
+    <string name="settings_ui_scale_small">Klein</string>
+    <string name="settings_ui_scale_medium">Mittel</string>
+    <string name="settings_ui_scale_large">Groß</string>
+    <string name="settings_section_ui_scale_desc">Verkleinert oder vergrößert die Bildschirme der App (Text, Schaltflächen und Abstände gemeinsam). Mittel ist die bisherige Größe. Terminaltext und Tastatur bleiben, wie sie sind, da beide eine eigene Größeneinstellung haben. Schwebende Fenster (Seitenleiste und Tab-Pop-ups) und Widgets auf dem Startbildschirm ändern sich ebenfalls nicht.</string>
     <string name="settings_group_display">Anzeige / Sprache</string>
     <string name="settings_group_display_desc">App-Sprache, Farben, Text, Symbolleiste und Terminalverlauf</string>
     <string name="settings_group_keyboard">Tastatur, Eingabe</string>
