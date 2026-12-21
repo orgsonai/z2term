@@ -286,6 +286,7 @@ prerequisite → 3-A).
 | `z2-toast` | `z2-toast "message"` | Short on-screen message | — |
 | `z2-say` | `z2-say "text to speak"` (stdin if no arg) | Speak via TTS | — |
 | `z2-torch` | `z2-torch on\|off\|toggle` (default toggle) | Flashlight | `on`/`off` |
+| `z2-rec` | `z2-rec start [-a none\|internal\|mic] [-t SECONDS]` / `stop [-o FILE]` / `status` | Record the screen (Android asks for permission every time) | `stop`: saved path / `status`: JSON |
 | `z2-vibrate` | `z2-vibrate [ms]` (default 200) | Vibrate | — |
 | `z2-media` | `z2-media playpause\|play\|pause\|next\|previous\|stop` (default playpause) | Send a media key | — |
 | `z2-volume` | `z2-volume up\|down\|mute\|unmute\|N\|N%` | Media volume | `current/max` |

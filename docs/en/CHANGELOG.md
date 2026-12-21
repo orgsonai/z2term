@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.131 (versionCode 1304)** New `z2-rec` command records the screen. `z2-rec start` begins, and `z2-rec stop` saves an MP4 in `Movies/z2term` and prints its path. `-a internal` adds the phone's own sound, `-a mic` the microphone, and `-t SECONDS` stops by itself. `stop -o FILE` moves the video where you want it. Android asks for permission every time you start (an app cannot skip this). A notification stays up while recording, and you can stop from there too.
+
 **1.2.127 (versionCode 1300)** With z2k, fixed the cause of containers (Docker and others) taking more than 10 seconds to start since runc 1.6.1. During setup the new runc applies `chroot` to a single thread. Once such a thread had existed, z2k asked the kernel which thread it was on for every entry of the mount list, each time it translated a path. It no longer asks when the answer is already known.
 
 **1.2.126 (versionCode 1299)** With z2k, since 1.2.124 Podman and Docker commands sometimes crashed with “Segmentation fault” or a Go “fatal error”. The working memory z2k uses while handling a syscall on a program's behalf became too small after a change in 1.2.124, and it overwrote the program's memory next to it. That working memory is now used as it was in 1.2.123 and is twice as large, with a guard at its end so that running out can no longer damage other memory.

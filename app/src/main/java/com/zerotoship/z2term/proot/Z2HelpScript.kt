@@ -47,6 +47,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-vibrate [ms]                Vibrate (default 200ms)
         |  z2-say "text"                  Speak via device TTS (stdin if no arg)
         |  z2-torch [on|off|toggle|status]       Flashlight (default toggle)
+        |  z2-rec start|stop|status       Record the screen to a video (z2-rec --help)
         |  z2-media [play|pause|next]     Media keys (also previous/stop)
         |  z2-volume up|down|N|N%         Media volume (returns current/max)
         |  z2-audio run COMMAND ...      Run a Linux command with Android audio
@@ -112,6 +113,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-vibrate [ミリ秒]            バイブ(既定 200ms)
         |  z2-say "テキスト"              端末標準 TTS で読み上げ(引数なしで標準入力)
         |  z2-torch [on|off|toggle|status]       フラッシュライト(既定 toggle)
+        |  z2-rec start|stop|status       画面を録画して動画にする(z2-rec --help)
         |  z2-media [play|pause|next]     メディアキー送出(previous/stop も)
         |  z2-volume up|down|N|N%         メディア音量(結果の current/max を出力)
         |  z2-audio run COMMAND ...      Linuxコマンドの音をAndroidで再生

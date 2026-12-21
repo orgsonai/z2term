@@ -445,6 +445,43 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |exec /usr/local/bin/z2api 1 shot "${d}{1:-free}"
     """.trimMargin() + "\n"
 
+    // 保存したファイルを -o の場所へ移す共通の部分。アプリには保存先を渡さない (任意のパスへ書かせない)。
+    // ⚠ 移せなかったときも録ったものは失わず、元の場所を出して終了コード 1 にする。
+    val deliver = """
+        |deliver() {
+        |  if [ -z "${d}out" ]; then printf '%s\n' "${d}1"; return 0; fi
+        |  [ ! -d "${d}out" ] || out="${d}{out%/}/${d}{1##*/}"
+        |  if cp -- "${d}1" "${d}out"; then rm -f -- "${d}1"; printf '%s\n' "${d}out"; return 0; fi
+        |  printf '%s\n' "${d}1"; return 1
+        |}
+    """.trimMargin() + "\n"
+
+    // z2-rec (1.2.131): 画面の録画。始めるときの待ちは、アプリ側の許可待ち (120 秒) より長く取る。
+    val rec = "#!/bin/sh\n" + m.recHelp + "\n" + helpCase + deliver + """
+        |usage() { echo "${m.recUsage}" >&2; exit 1; }
+        |op="${d}{1:-status}"
+        |[ ${d}# -eq 0 ] || shift
+        |out=""; audio=none; secs=""
+        |while [ ${d}# -gt 0 ]; do
+        |  [ ${d}# -ge 2 ] || usage
+        |  case "${d}op ${d}1" in
+        |    "start -a") audio="${d}2" ;;
+        |    "start -t") secs="${d}2" ;;
+        |    "stop -o") out="${d}2" ;;
+        |    *) usage ;;
+        |  esac
+        |  shift 2
+        |done
+        |case "${d}op" in
+        |  start) Z2API_WAIT=1350 /usr/local/bin/z2api 1 rec start "${d}audio" "${d}secs" >/dev/null ;;
+        |  stop)
+        |    p=${d}(Z2API_WAIT=350 /usr/local/bin/z2api 1 rec stop) || exit 1
+        |    deliver "${d}p" ;;
+        |  status) exec /usr/local/bin/z2api 1 rec status ;;
+        |  *) usage ;;
+        |esac
+    """.trimMargin() + "\n"
+
     val media = "#!/bin/sh\n" + m.mediaHelp + "\n" + helpCase + """
         |exec /usr/local/bin/z2api 0 media "${d}{1:-playpause}"
     """.trimMargin() + "\n"
@@ -1402,6 +1439,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-say" to say,
         "z2-torch" to torch,
         "z2-shot" to shot,
+        "z2-rec" to rec,
         "z2-media" to media,
         "z2-volume" to volume,
         "z2-intent" to intent,

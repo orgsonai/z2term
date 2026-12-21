@@ -502,6 +502,7 @@ internal object CliId : CliLanguage {
         |  z2-vibrate [ms]                Bergetar (bawaan 200ms)
         |  z2-say "teks"                  Berbicara lewat TTS perangkat (stdin tanpa argumen)
         |  z2-torch [on|off|toggle|status]       Senter (bawaan toggle)
+        |  z2-rec start|stop|status       Rekam layar menjadi video (z2-rec --help)
         |  z2-media [play|pause|next]     Tombol media (juga previous/stop)
         |  z2-volume up|down|N|N%         Volume media (mencetak saat ini/maks)
         |  z2-audio run COMMAND ...      Menjalankan perintah Linux dengan audio Android
@@ -1375,6 +1376,22 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (bawaan toggle). status membaca keadaan Android, termasuk perubahan dari luar (on/off)."
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … menangkap hanya bagian yang dilingkari (bawaan free). Memerlukan Android 11 dan z2term Android actions."
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t DETIK]
+        |# z2-rec stop [-o FILE]
+        |# z2-rec status
+        |#   Merekam layar ke MP4 di Movies/z2term. Android meminta izin setiap kali memulai;
+        |#   start kembali setelah rekaman berjalan (keluar 1 jika ditolak).
+        |#   -a internal  sertakan suara ponsel (aplikasi yang melarang perekaman tetap senyap)
+        |#   -a mic       sertakan mikrofon (default: none, tanpa suara)
+        |#   -t DETIK  berhenti dan simpan sendiri setelah waktu ini
+        |#   stop mencetak path yang disimpan. -o memindahkan video ke FILE (atau ke dalam folder).
+        |#   Tombol Hentikan di notifikasi juga menyimpan. status mencetak JSON; "last" adalah file terakhir.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "pemakaian: z2-rec start [-a none|internal|mic] [-t DETIK]  |  stop [-o FILE]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (bawaan playpause)"
 

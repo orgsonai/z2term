@@ -502,6 +502,7 @@ internal object CliTr : CliLanguage {
         |  z2-vibrate [ms]                Titreşim (varsayılan 200ms)
         |  z2-say "metin"                 Cihazın TTS’siyle konuşur (bağımsız değişken yoksa stdin)
         |  z2-torch [on|off|toggle|status]       El feneri (varsayılan toggle)
+        |  z2-rec start|stop|status       Ekranı video olarak kaydet (z2-rec --help)
         |  z2-media [play|pause|next]     Medya tuşları (previous/stop da)
         |  z2-volume up|down|N|N%         Medya ses düzeyi (geçerli/en yüksek değeri yazdırır)
         |  z2-audio run COMMAND ...      Bir Linux komutunu Android sesiyle çalıştırır
@@ -1375,6 +1376,22 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (varsayılan toggle). status, dış değişiklikler dahil Android’in durumunu okur (on/off)."
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … yalnızca çizilen bölümü yakalar (varsayılan free). Android 11 ve z2term Android actions gerekir."
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t SANİYE]
+        |# z2-rec stop [-o DOSYA]
+        |# z2-rec status
+        |#   Ekranı Movies/z2term içine MP4 olarak kaydeder. Android her başlatışta izin ister;
+        |#   start, kayıt başladıktan sonra döner (reddederseniz çıkış 1).
+        |#   -a internal  telefonun kendi sesini de ekle (yakalamayı yasaklayan uygulamalar sessiz kalır)
+        |#   -a mic       mikrofonu da ekle (varsayılan: none, sessiz)
+        |#   -t SANİYE  bu süre dolunca kendiliğinden durup kaydet
+        |#   stop kaydedilen yolu yazar. -o videoyu DOSYA konumuna (veya bir klasöre) taşır.
+        |#   Bildirimdeki Durdur düğmesi de kaydeder. status JSON yazar; "last" son kaydedilen dosyadır.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "kullanım: z2-rec start [-a none|internal|mic] [-t SANİYE]  |  stop [-o DOSYA]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (varsayılan playpause)"
 

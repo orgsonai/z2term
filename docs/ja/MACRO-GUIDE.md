@@ -282,6 +282,7 @@ z2-when time:every=30m if=!screen between=22:00-07:00 days=mon-fri run ~/.z2term
 | `z2-toast` | `z2-toast "メッセージ"` | 画面下に短いメッセージ | — |
 | `z2-say` | `z2-say "読み上げる文"`（引数なしで標準入力） | TTS で読み上げ | — |
 | `z2-torch` | `z2-torch on\|off\|toggle`（既定 toggle） | フラッシュライト | `on`/`off` |
+| `z2-rec` | `z2-rec start [-a none\|internal\|mic] [-t 秒]` / `stop [-o ファイル]` / `status` | 画面の録画（始めるたびに Android が許可を尋ねる） | `stop` は保存したパス / `status` は JSON |
 | `z2-vibrate` | `z2-vibrate [ミリ秒]`（既定 200） | バイブ | — |
 | `z2-media` | `z2-media playpause\|play\|pause\|next\|previous\|stop`（既定 playpause） | メディア再生キー送出 | — |
 | `z2-volume` | `z2-volume up\|down\|mute\|unmute\|N\|N%` | メディア音量 | `current/max` |

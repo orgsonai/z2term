@@ -497,6 +497,7 @@ internal object CliKo : CliLanguage {
         |  z2-vibrate [ms]               진동 (기본값 200ms)
         |  z2-say "텍스트"               TTS로 소리 내어 읽습니다 (인수가 없으면 stdin)
         |  z2-torch [on|off|toggle|status]      손전등 (기본값 toggle)
+        |  z2-rec start|stop|status       화면을 동영상으로 녹화 (z2-rec --help)
         |  z2-media [play|pause|next]    미디어 키 (previous/stop도 됩니다)
         |  z2-volume up|down|N|N%        미디어 음량 (current/max를 돌려줍니다)
         |  z2-audio run COMMAND ...      Linux 명령의 소리를 Android에서 재생
@@ -1409,6 +1410,22 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (기본값 toggle). status로 외부 변경을 포함한 실제 상태(on/off)를 조회합니다."
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … 둘러싼 부분만 캡처합니다 (기본값 free). Android 11과 z2term Android 동작이 필요합니다."
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t 초]
+        |# z2-rec stop [-o 파일]
+        |# z2-rec status
+        |#   화면을 녹화해 Movies/z2term에 MP4로 저장합니다. 시작할 때마다 Android가 허용 여부를 묻습니다.
+        |#   start는 녹화가 시작된 뒤에 돌아옵니다 (거부하면 종료 코드 1).
+        |#   -a internal  휴대폰 내부 소리도 넣음 (캡처를 금지한 앱의 소리는 들어가지 않음)
+        |#   -a mic       마이크 소리도 넣음 (기본값: none, 소리 없음)
+        |#   -t 초  이 시간이 지나면 스스로 멈추고 저장
+        |#   stop은 저장한 경로를 출력합니다. -o는 영상을 파일(또는 폴더)로 옮깁니다.
+        |#   알림의 중지 버튼으로도 저장됩니다. status는 JSON이며 "last"는 마지막으로 저장한 파일입니다.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "사용법: z2-rec start [-a none|internal|mic] [-t 초]  |  stop [-o 파일]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (기본값 playpause)"
 

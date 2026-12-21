@@ -434,6 +434,42 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
             ja = "# z2-shot [free|rect|oval]  … 囲んだところだけを撮る (既定 free)。Android 11 以降と「z2term Android 操作」が必要。"
         )
 
+    // --- z2-rec (1.2.131) ---
+
+    open val recHelp: String get() = t(
+        en = """
+        |# z2-rec start [-a none|internal|mic] [-t SECONDS]
+        |# z2-rec stop [-o FILE]
+        |# z2-rec status
+        |#   Record the screen to an MP4 file in Movies/z2term. Android asks for permission every time
+        |#   you start; start returns once recording has begun (exit 1 if you decline).
+        |#   -a internal  include the phone's own sound (apps that forbid capture stay silent)
+        |#   -a mic       include the microphone (default: none, no sound)
+        |#   -t SECONDS   stop and save by itself after this long
+        |#   stop prints the saved path. -o moves the video to FILE (or into a folder).
+        |#   The notification's Stop button also saves. status prints JSON; "last" is the last saved file.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin(),
+        ja = """
+        |# z2-rec start [-a none|internal|mic] [-t 秒]
+        |# z2-rec stop [-o ファイル]
+        |# z2-rec status
+        |#   画面を録画して Movies/z2term に MP4 で保存する。始めるたびに Android が許可を尋ねる。
+        |#   start は録画が始まってから戻る (断ると終了コード 1)。
+        |#   -a internal  スマホの中の音も入れる (録音を禁じているアプリの音は入らない)
+        |#   -a mic       マイクの音も入れる (既定は none = 音なし)
+        |#   -t 秒        この時間がたったら自分で止めて保存する
+        |#   stop は保存したパスを出す。-o を付けると動画をその場所 (フォルダも可) へ移す。
+        |#   通知の「停止」でも保存する。status は JSON で、last が最後に保存したファイル。
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+    )
+
+    open val recUsage: String get() = t(
+            en = "usage: z2-rec start [-a none|internal|mic] [-t SECONDS]  |  stop [-o FILE]  |  status",
+            ja = "使い方: z2-rec start [-a none|internal|mic] [-t 秒]  |  stop [-o ファイル]  |  status"
+        )
+
     open val mediaHelp: String get() = t(
             en = "# z2-media play|pause|playpause|next|previous|stop  (default playpause)",
             ja = "# z2-media play|pause|playpause|next|previous|stop  (既定 playpause)"

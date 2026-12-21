@@ -25,7 +25,7 @@
 
     <!-- z2-listen (1.0.59): 話した内容を文字にするため。実行時許可で、初めて z2-listen を
          実行したときに尋ねる。認識は端末の中だけで行い、声をネットへ出さない (SpeechListen)。
-         z2term が画面に出ている間しか聞かないので、マイク用の常駐サービスの権限は要らない。
+         z2term が画面に出ている間しか聞かないので、z2-listen はマイク用の常駐サービスを使わない。
          マイクの無い端末へも入るよう、機能は必須にしない。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature
@@ -42,6 +42,9 @@
     <!-- Foreground Service（M3 で本格利用、M1 では宣言のみ） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- z2-rec (1.2.131): 画面の録画の間だけ動く常駐サービス。録画そのものの許可は毎回 Android が尋ねる。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Android 13+ で永続通知に必須 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -212,6 +215,13 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-requested Android action macro with completion tracking and an explicit stop notification" />
         </service>
+        <!-- z2-rec: 許可を尋ねて始める間だけ前に出る透明な画面と、録画の間だけ動くサービス。 -->
+        <activity android:name=".capture.CaptureActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.capture"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|fontScale|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name=".capture.CaptureService"
+            android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <service android:name=".edge.EdgeService"
             android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

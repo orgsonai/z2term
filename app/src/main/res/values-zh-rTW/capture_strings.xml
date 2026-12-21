@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_channel">錄製</string>
+    <string name="capture_screen_running">正在錄製螢幕</string>
+    <string name="capture_stop">停止</string>
+    <string name="capture_saved">已儲存到 %1$s</string>
+    <string name="capture_failed">無法儲存錄製內容</string>
+</resources>

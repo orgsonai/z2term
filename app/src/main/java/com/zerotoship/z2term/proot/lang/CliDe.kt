@@ -501,6 +501,7 @@ internal object CliDe : CliLanguage {
         |  z2-vibrate [ms]                Vibrieren (Standard 200ms)
         |  z2-say "text"                  Spricht über das TTS des Geräts (stdin ohne Argument)
         |  z2-torch [on|off|toggle|status]       Taschenlampe (Standard toggle)
+        |  z2-rec start|stop|status       Bildschirm als Video aufnehmen (z2-rec --help)
         |  z2-media [play|pause|next]     Medientasten (auch previous/stop)
         |  z2-volume up|down|N|N%         Medienlautstärke (gibt aktuell/max zurück)
         |  z2-audio run COMMAND ...      Führt einen Linux-Befehl mit Android-Ton aus
@@ -1374,6 +1375,22 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (Standard toggle). status liest den Android-Zustand, auch Änderungen von außen (on/off)."
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … nur den umfahrenen Teil aufnehmen (Standard free). Braucht Android 11 und z2term Android actions."
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t SEKUNDEN]
+        |# z2-rec stop [-o DATEI]
+        |# z2-rec status
+        |#   Nimmt den Bildschirm als MP4 in Movies/z2term auf. Android fragt bei jedem Start um Erlaubnis;
+        |#   start kehrt zurück, sobald die Aufnahme läuft (Exit 1 bei Ablehnung).
+        |#   -a internal  auch den Ton des Telefons aufnehmen (Apps, die das verbieten, bleiben stumm)
+        |#   -a mic       auch das Mikrofon aufnehmen (Standard: none, ohne Ton)
+        |#   -t SEKUNDEN  nach dieser Zeit von selbst stoppen und speichern
+        |#   stop gibt den gespeicherten Pfad aus. -o verschiebt das Video nach DATEI (oder in einen Ordner).
+        |#   Auch „Stopp“ in der Benachrichtigung speichert. status gibt JSON aus; "last" ist die letzte Datei.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "Nutzung: z2-rec start [-a none|internal|mic] [-t SEKUNDEN]  |  stop [-o DATEI]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (Standard playpause)"
 

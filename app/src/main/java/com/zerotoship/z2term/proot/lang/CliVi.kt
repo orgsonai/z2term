@@ -502,6 +502,7 @@ internal object CliVi : CliLanguage {
         |  z2-vibrate [ms]                Rung (mặc định 200ms)
         |  z2-say "văn bản"               Đọc bằng TTS của thiết bị (stdin nếu không có đối số)
         |  z2-torch [on|off|toggle|status]       Đèn pin (mặc định toggle)
+        |  z2-rec start|stop|status       Quay màn hình thành video (z2-rec --help)
         |  z2-media [play|pause|next]     Phím đa phương tiện (cả previous/stop)
         |  z2-volume up|down|N|N%         Âm lượng phương tiện (in hiện tại/tối đa)
         |  z2-audio run COMMAND ...      Chạy lệnh Linux với âm thanh Android
@@ -1375,6 +1376,22 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (mặc định toggle). status đọc trạng thái của Android, kể cả thay đổi bên ngoài (on/off)."
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … chỉ chụp phần đã khoanh (mặc định free). Cần Android 11 và z2term Android actions."
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t GIÂY]
+        |# z2-rec stop [-o TỆP]
+        |# z2-rec status
+        |#   Quay màn hình thành MP4 trong Movies/z2term. Android hỏi quyền mỗi lần bắt đầu;
+        |#   start trả về khi đã bắt đầu quay (mã 1 nếu bạn từ chối).
+        |#   -a internal  thu cả âm thanh của điện thoại (ứng dụng cấm thu sẽ không có tiếng)
+        |#   -a mic       thu cả micro (mặc định: none, không có tiếng)
+        |#   -t GIÂY  tự dừng và lưu sau khoảng thời gian này
+        |#   stop in ra đường dẫn đã lưu. -o chuyển video đến TỆP (hoặc vào một thư mục).
+        |#   Nút Dừng trên thông báo cũng lưu. status in JSON; "last" là tệp được lưu gần nhất.
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "cách dùng: z2-rec start [-a none|internal|mic] [-t GIÂY]  |  stop [-o TỆP]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (mặc định playpause)"
 

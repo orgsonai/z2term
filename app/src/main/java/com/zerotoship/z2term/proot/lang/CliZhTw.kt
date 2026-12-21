@@ -497,6 +497,7 @@ internal object CliZhTw : CliLanguage {
         |  z2-vibrate [毫秒]              震動(預設 200ms)
         |  z2-say "文字"                  用裝置自帶 TTS 朗讀(不帶參數則讀標準輸入)
         |  z2-torch [on|off|toggle|status]       手電筒(預設 toggle)
+        |  z2-rec start|stop|status       把螢幕錄製成影片 (z2-rec --help)
         |  z2-media [play|pause|next]     發送媒體鍵(也支援 previous/stop)
         |  z2-volume up|down|N|N%         媒體音量(輸出結果的 current/max)
         |  z2-audio run COMMAND ...      在Android播放Linux命令的聲音
@@ -1359,6 +1360,22 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
     override val torchHelp: String get() = "# z2-torch on|off|toggle|status  (預設 toggle)。status查詢實際狀態(on/off)，包括外部變更。"
 
     override val shotHelp: String get() = "# z2-shot [free|rect|oval]  … 只擷取圈出的部分 (預設 free)。需要 Android 11 與 z2term Android 操作。"
+
+    override val recHelp: String get() = """
+        |# z2-rec start [-a none|internal|mic] [-t 秒]
+        |# z2-rec stop [-o 檔案]
+        |# z2-rec status
+        |#   錄製螢幕，以 MP4 儲存到 Movies/z2term。每次開始時 Android 都會詢問是否允許；
+        |#   start 在錄製開始後返回（拒絕時結束碼為 1）。
+        |#   -a internal  同時錄入手機內部的聲音（禁止錄音的應用程式不會有聲音）
+        |#   -a mic       同時錄入麥克風（預設 none，無聲音）
+        |#   -t 秒  到達此時間後自動停止並儲存
+        |#   stop 輸出儲存的路徑。-o 把影片移到該檔案（或資料夾）。
+        |#   通知上的「停止」也會儲存。status 輸出 JSON，"last" 是最後儲存的檔案。
+        |#   z2-rec start && my-demo.sh; z2-rec stop -o ~/demo.mp4
+    """.trimMargin()
+
+    override val recUsage: String get() = "用法: z2-rec start [-a none|internal|mic] [-t 秒]  |  stop [-o 檔案]  |  status"
 
     override val mediaHelp: String get() = "# z2-media play|pause|playpause|next|previous|stop  (預設 playpause)"
 

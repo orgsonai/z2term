@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_channel">Gravação</string>
+    <string name="capture_screen_running">Gravando a tela</string>
+    <string name="capture_stop">Parar</string>
+    <string name="capture_saved">%1$s salvo</string>
+    <string name="capture_failed">Não foi possível salvar a gravação</string>
+</resources>
