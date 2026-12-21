@@ -56,23 +56,9 @@ internal class CaptureEngine(
         @Suppress("DEPRECATION") // 端末の画面全体の大きさ。Android 10 でも同じ呼び方で取れるもの。
         context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(metrics)
         if (hasAudio) openAudio()
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also { video = it }
-        val limits = codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
-        val (width, height) = videoSize(metrics.widthPixels, metrics.heightPixels) { w, h ->
-            limits?.isSizeSupported(w, h) != false
-        }
-        codec.configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, (width * height * 3).coerceIn(2_000_000, 12_000_000))
-            setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
-            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, FPS.toFloat())
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
-            // 動かない画面では新しい絵が来ない。間を空けすぎると再生側が止まって見える。
-            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 500_000L)
-        }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        surface = codec.createInputSurface()
+        val (width, height) = openVideo(metrics.widthPixels, metrics.heightPixels)
+        val codec = checkNotNull(video)
         startedUs = nowUs()
-        codec.start()
         audio?.start()
         record?.startRecording()
         check(record?.recordingState != AudioRecord.RECORDSTATE_STOPPED) { "The microphone is in use" }
@@ -80,6 +66,33 @@ internal class CaptureEngine(
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
         run("z2-rec-video") { drainVideo(codec) }
         if (hasAudio) run("z2-rec-audio") { pumpAudio(checkNotNull(audio), checkNotNull(record)) }
+    }
+
+    /** 使える一番大きなサイズで符号化を始める。申告では使えるはずでも断る端末があるので、実際に始めて確かめる。 */
+    private fun openVideo(screenWidth: Int, screenHeight: Int): Pair<Int, Int> {
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also { video = it }
+        val limits = codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
+        for ((width, height) in videoSizes(screenWidth, screenHeight) { w, h -> limits?.isSizeSupported(w, h) != false }) {
+            try {
+                codec.configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+                    setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                    setInteger(MediaFormat.KEY_BIT_RATE, (width * height * 3).coerceIn(2_000_000, 12_000_000))
+                    setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+                    setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, FPS.toFloat())
+                    setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+                    // 動かない画面では新しい絵が来ない。間を空けすぎると再生側が止まって見える。
+                    setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 500_000L)
+                }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                surface = codec.createInputSurface()
+                codec.start()
+                return width to height
+            } catch (e: Exception) {
+                Log.w(TAG, "the encoder refused ${width}x$height", e)
+                surface?.release(); surface = null
+                codec.reset()
+            }
+        }
+        error("This device cannot encode the screen")
     }
 
     /** 止めてファイルを閉じる。1 枚も書けていなければ false。main からは呼ばない (符号化の終わりを待つ)。 */
@@ -261,17 +274,17 @@ internal class CaptureEngine(
         private const val EOS_GIVE_UP_US = 3_000_000L
         private const val JOIN_MS = 6_000L
 
-        /** 符号化器が受け付ける大きさまで縮める。縦横比は保ち、偶数 (だめなら 16 の倍数) に丸める。 */
-        fun videoSize(width: Int, height: Int, supported: (Int, Int) -> Boolean): Pair<Int, Int> {
+        /**
+         * 試す大きさ (大きい順)。縦横比は保ち、偶数か 16 の倍数に丸める。
+         *
+         * ⚠ 対応サイズを横長でだけ申告する端末がある (実機: 2560x1440 まで。縦長の 1080x2400 は「対応外」
+         * と返り、1.2.131 では半分の 540x1200 になった)。縦横を入れ替えて収まるなら候補に入れる。
+         */
+        fun videoSizes(width: Int, height: Int, supported: (Int, Int) -> Boolean): List<Pair<Int, Int>> {
             fun round(value: Int, percent: Int, step: Int) = (value * percent / 100 / step * step).coerceAtLeast(step)
-            for (percent in intArrayOf(100, 75, 66, 50, 33)) {
-                for (step in intArrayOf(2, 16)) {
-                    val w = round(width, percent, step)
-                    val h = round(height, percent, step)
-                    if (supported(w, h)) return w to h
-                }
-            }
-            error("This device cannot encode the screen")
+            return intArrayOf(100, 75, 66, 60, 50, 33).flatMap { percent ->
+                listOf(2, 16).map { step -> round(width, percent, step) to round(height, percent, step) }
+            }.distinct().filter { (w, h) -> supported(w, h) || supported(h, w) }
         }
     }
 }

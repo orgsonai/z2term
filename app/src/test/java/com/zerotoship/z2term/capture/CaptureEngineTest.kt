@@ -5,20 +5,28 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class CaptureEngineTest {
+    private fun best(w: Int, h: Int, supported: (Int, Int) -> Boolean) = CaptureEngine.videoSizes(w, h, supported).firstOrNull()
+
     @Test fun `video keeps the screen size when the encoder takes it`() =
-        assertEquals(1080 to 2400, CaptureEngine.videoSize(1080, 2400) { _, _ -> true })
+        assertEquals(1080 to 2400, best(1080, 2400) { _, _ -> true })
+
+    @Test fun `limits given for landscape only also cover portrait`() =
+        assertEquals(1080 to 2400, best(1080, 2400) { w, h -> w <= 2560 && h <= 1440 })
 
     @Test fun `odd sizes are rounded down to even`() =
-        assertEquals(1078 to 2398, CaptureEngine.videoSize(1079, 2399) { _, _ -> true })
+        assertEquals(1078 to 2398, best(1079, 2399) { _, _ -> true })
 
     @Test fun `video shrinks until the encoder takes it`() =
-        assertEquals(810 to 1800, CaptureEngine.videoSize(1080, 2400) { _, h -> h <= 1920 })
+        assertEquals(810 to 1800, best(1080, 2400) { w, h -> maxOf(w, h) <= 1920 })
 
     @Test fun `falls back to multiples of 16`() =
-        assertEquals(1072 to 2400, CaptureEngine.videoSize(1080, 2400) { w, h -> w % 16 == 0 && h % 16 == 0 })
+        assertEquals(1072 to 2400, best(1080, 2400) { w, h -> w % 16 == 0 && h % 16 == 0 })
 
-    @Test fun `reports a screen no encoder size fits`() {
-        assertThrows(IllegalStateException::class.java) { CaptureEngine.videoSize(1080, 2400) { _, _ -> false } }
+    @Test fun `smaller sizes stay available if the encoder refuses at the start`() {
+        val sizes = CaptureEngine.videoSizes(1080, 2400) { _, _ -> true }
+        assertEquals(1080 to 2400, sizes.first())
+        assertEquals(sizes.sortedByDescending { it.first * it.second }, sizes)
+        assertEquals(emptyList<Pair<Int, Int>>(), CaptureEngine.videoSizes(1080, 2400) { _, _ -> false })
     }
 
     @Test fun `audio time follows the sample count, not the read time`() {

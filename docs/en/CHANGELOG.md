@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.132 (versionCode 1305)** Fixed `z2-rec` saving the video at half the screen size (such as 540×1200) on some phones. They state the sizes they support in landscape only, so a portrait screen was taken as unsupported and scaled down. It now tries the full size first and scales down only if the phone refuses.
+
 **1.2.131 (versionCode 1304)** New `z2-rec` command records the screen. `z2-rec start` begins, and `z2-rec stop` saves an MP4 in `Movies/z2term` and prints its path. `-a internal` adds the phone's own sound, `-a mic` the microphone, and `-t SECONDS` stops by itself. `stop -o FILE` moves the video where you want it. Android asks for permission every time you start (an app cannot skip this). A notification stays up while recording, and you can stop from there too.
 
 **1.2.127 (versionCode 1300)** With z2k, fixed the cause of containers (Docker and others) taking more than 10 seconds to start since runc 1.6.1. During setup the new runc applies `chroot` to a single thread. Once such a thread had existed, z2k asked the kernel which thread it was on for every entry of the mount list, each time it translated a path. It no longer asks when the answer is already known.
