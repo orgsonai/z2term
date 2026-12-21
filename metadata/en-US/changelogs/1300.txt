@@ -1,0 +1,7 @@
+1.2.127
+
+- Fixed GUI tabs showing nothing after Arch moved to X server 26.
+- z2k: Docker and Podman containers start again with the new runc and crun, in seconds rather than 10+; docker run -it works.
+- After Linux updates, checks that the GUI still connects and notifies you if not.
+- Resident servers that keep failing stop after an hour with a notice; z2compat enable adds systemd services.
+- Fixed yay failing in shells opened over built-in SSH.
