@@ -944,9 +944,11 @@ object EdgeRuntime {
                 val navigation = LinearLayout(ui())
                 listOf(R.string.edge_page_layout, R.string.edge_page_panel, R.string.edge_page_actions,
                     R.string.edge_page_manage).forEachIndexed { index, label ->
+                    // Each tab keeps its label's width and the spare room is shared out: equal quarters
+                    // broke a long label (such as Russian) in the middle of the word.
                     navigation.addView(EdgeSettingsUi.pageTab(ui(), app!!.getString(label), page == index) {
                         if (page != index) session.leave { open(root.id, tabId = panel.id, settings = true, page = index) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    }, LinearLayout.LayoutParams(-2, -2, 1f))
                 }
                 body.addView(FrameLayout(ui()).apply {
                     addView(EdgeSettingsUi.hairline(ui()),

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.134 (versionCode 1307)** Fixed the tabs at the top of the edge panel settings (Layout, Panel, Gestures, Manage) breaking a long name in the middle of the word, such as Russian "Управление". The tabs are no longer four equal quarters; each gets room for its name.
+
 **1.2.133 (versionCode 1306)** Fixed the edge panel's Layout page in languages with long button labels (such as Russian): the item names in the list disappeared and each item stretched to several screens tall. When the buttons do not fit beside the name, they now go on a line under it.
 
 **1.2.132 (versionCode 1305)** Fixed `z2-rec` saving the video at half the screen size (such as 540×1200) on some phones. They state the sizes they support in landscape only, so a portrait screen was taken as unsupported and scaled down. It now tries the full size first and scales down only if the phone refuses.

@@ -434,6 +434,8 @@ internal object EdgeSettingsUi {
             background = ripple(context, null)
             addView(TextView(context).apply {
                 text = label; textSize = 15f; gravity = Gravity.CENTER
+                // One line: when even the labels' own widths do not fit, a label is cut, not split.
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(if (active) accent(context) else muted(context))
                 setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
                 setPadding(dp(context, 6), dp(context, 13), dp(context, 6), dp(context, 11))
