@@ -1120,7 +1120,8 @@ static long ovl_prepare(int op, const char *guest, char *host, long oflags, stru
 // exist_ok: 作る操作 (mkdir・mknod・symlink・読むだけの O_CREAT) で、もうあるなら本物に任せる (EEXIST・普通に開ける)
 // ⚠ fd で書く操作 (write・fchmod・ftruncate など) は見ない (読み専用にする前に書くために開いたもの)
 static int z2p_any_ro(void) {
-    for (int i = 0; i < g_z2p.nbinds; i++) if (g_z2p.binds[i].ro) return 1;
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
+    for (int i = 0; i < z->nbinds; i++) if (z->binds[i].ro) return 1;
     return 0;
 }
 static long ro_check(long dirfd, const char *p, int follow, int exist_ok) {

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.127 (versionCode 1300)** With z2k, fixed the cause of containers (Docker and others) taking more than 10 seconds to start since runc 1.6.1. During setup the new runc applies `chroot` to a single thread. Once such a thread had existed, z2k asked the kernel which thread it was on for every entry of the mount list, each time it translated a path. It no longer asks when the answer is already known.
+
 **1.2.126 (versionCode 1299)** With z2k, since 1.2.124 Podman and Docker commands sometimes crashed with “Segmentation fault” or a Go “fatal error”. The working memory z2k uses while handling a syscall on a program's behalf became too small after a change in 1.2.124, and it overwrote the program's memory next to it. That working memory is now used as it was in 1.2.123 and is twice as large, with a guard at its end so that running out can no longer damage other memory.
 
 **1.2.125 (versionCode 1298)** With z2k, Podman containers on Arch (default runtime crun) still failed to start in 1.2.124, with errors such as “fchdir `proc/asound`: Permission denied”. crun 1.32 briefly enters the `/proc` places it makes read-only or hides inside the container, to check them. Android does not let apps enter them, but the real root can, so under z2k entering now succeeds and setup continues (reading inside is still refused as before).

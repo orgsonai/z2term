@@ -89,9 +89,21 @@ static int z2p_view_slot(int tid) {
         z2_raw_svc(SYS_tgkill, g_z2pov[inherited].pid, inh_owner, 0, 0, 0, 0) == 0) return inherited;
     return -1;
 }
+// このスレッドのものかもしれない写しがあるか。TLS の番地だけで見る (syscall を呼ばない。z2p_view_slot と同じ条件なので、
+// ここで 0 なら z2p_view_slot も必ず -1)
+static int z2p_view_maybe(void) {
+    unsigned long tp = z2p_tp();
+    for (int i = 0; i < Z2P_OV_MAX; i++)
+        if (__atomic_load_n(&g_z2pov[i].tid, __ATOMIC_ACQUIRE) && g_z2pov[i].c && g_z2pov[i].tp == tp) return 1;
+    return 0;
+}
+// ⚠ g_z2p と書くたびに呼ばれる。1.2.126 までは、スレッドの 1 本でも chroot した写しを持つと (そのスレッドが終わった後も)、
+//   関係の無いスレッドまで参照のたびに gettid を呼んだ。表を順に見る処理は 1 件に 2 回参照するので、openat 1 回で数百回以上になり、
+//   スレッドだけ chroot する runc 1.6.1 の init が約 8 秒 (ほぼ全部 sys) かかっていた (1.2.127)。
+//   表を何度も見る処理は、最初に 1 回だけ呼んで使い回す
 static struct z2p_ctx *z2p_cur(void) {
     int w = __atomic_load_n(&g_z2p_wtid, __ATOMIC_ACQUIRE);
-    if (!w && !__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE)) return z2p_pub();
+    if (!w && (!__atomic_load_n(&g_z2pov_n, __ATOMIC_ACQUIRE) || !z2p_view_maybe())) return z2p_pub();
     int tid = (int)z2_raw_svc(SYS_gettid, 0, 0, 0, 0, 0, 0);
     if (w == tid) return g_z2p_wbuf;
     int i = z2p_view_slot(tid);
@@ -173,15 +185,17 @@ static int ovl_is_host(const char *h);
 static long ovl_map(const struct z2p_bind *b, const char *tail, char *host);
 static int ovl_unmap(const char *host, char *g, int layers);
 static int ovl_any(void) {
-    for (int i = 0; i < g_z2p.nbinds; i++) if (!g_z2p.binds[i].raw && ovl_is_host(g_z2p.binds[i].host)) return 1;
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
+    for (int i = 0; i < z->nbinds; i++) if (!z->binds[i].raw && ovl_is_host(z->binds[i].host)) return 1;
     return 0;
 }
 
 // ゲストの絶対パス g に一番長く一致するバインド (無ければ NULL)
 static const struct z2p_bind *z2p_find_bind(const char *g) {
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
     const struct z2p_bind *best = 0;
-    for (int i = 0; i < g_z2p.nbinds; i++) {
-        const struct z2p_bind *b = &g_z2p.binds[i];
+    for (int i = 0; i < z->nbinds; i++) {
+        const struct z2p_bind *b = &z->binds[i];
         if (prefix_of(g, b->guest, b->glen) && (!best || b->glen >= best->glen)) best = b;  // 同じ場所に積んだら後のもの
     }
     return best;
@@ -195,10 +209,11 @@ static int z2p_in_bind(const char *g) {
 
 // ゲストの絶対パス (正規化済み) → ホストのパス。成功 0 / 長すぎる -ENAMETOOLONG
 static long z2p_map(const char *g, char *host) {
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
     size_t gl = strlen(g);
     const struct z2p_bind *b = z2p_find_bind(g);
-    const char *pre = g_z2p.root;
-    size_t pl = g_z2p.root_len, skip = 0;
+    const char *pre = z->root;
+    size_t pl = z->root_len, skip = 0;
     if (b) { pre = b->host; pl = b->hlen; skip = b->glen == 1 ? 0 : b->glen; }  // "/" に重ねたバインド (pivot_root . .) は区切りを残す
     if (b && !b->raw && ovl_is_host(b->host)) return ovl_map(b, gl == 1 ? "" : g + skip, host);  // overlay の層から探す
     const char *tail = g + skip;          // バインドの下の残り ("" か "/..." )
@@ -215,20 +230,21 @@ static long z2p_map(const char *g, char *host) {
 // ホストのパス → ゲストのパス。バインドと rootfs のうち、ホスト側が一番長く一致するもので戻す。
 // どれにも当たらない場所は "/" とみなす。
 static void z2p_unmap(const char *host, char *g) {
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
     int ov = ovl_any();
     if (ov && ovl_unmap(host, g, 0)) return;  // overlay の見せ用フォルダの中 (z2ovl.h)
     size_t hl = strlen(host), best = 0;
     const char *gpre = 0;
     size_t gpl = 0;
     int found = 0;
-    for (int i = 0; i < g_z2p.nbinds; i++) {
-        const struct z2p_bind *b = &g_z2p.binds[i];
+    for (int i = 0; i < z->nbinds; i++) {
+        const struct z2p_bind *b = &z->binds[i];
         if (hl >= b->hlen && prefix_of(host, b->host, b->hlen) && (!found || b->hlen > best)) {
             best = b->hlen; gpre = b->guest; gpl = b->glen; found = 1;
         }
     }
-    size_t rl = g_z2p.root_len;
-    if (rl && hl >= rl && prefix_of(host, g_z2p.root, rl) && (!found || rl > best)) {
+    size_t rl = z->root_len;
+    if (rl && hl >= rl && prefix_of(host, z->root, rl) && (!found || rl > best)) {
         best = rl; gpre = ""; gpl = 0; found = 1;
     }
     // ほかに当たらない層のパス (pivot_root で / を overlay にした後の下の層) だけ overlay の中に戻す。
@@ -248,11 +264,12 @@ static void z2p_unmap(const char *host, char *g) {
 static struct { int fd; char host[1024]; char guest[512]; } g_fdg[Z2P_FDG_N];
 static int g_fdg_n;
 static int z2p_host_ambiguous(const char *host) {  // host に一番長く一致するバインドが 2 つ以上 (ゲストが違う)
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
     size_t hl = strlen(host), best = 0;
     int n = 0;
     const char *g0 = 0;
-    for (int i = 0; i < g_z2p.nbinds; i++) {
-        const struct z2p_bind *b = &g_z2p.binds[i];
+    for (int i = 0; i < z->nbinds; i++) {
+        const struct z2p_bind *b = &z->binds[i];
         if (hl < b->hlen || !prefix_of(host, b->host, b->hlen)) continue;
         if (b->hlen > best) { best = b->hlen; n = 1; g0 = b->guest; }
         else if (b->hlen == best && g0 && !streq(g0, b->guest)) n++;
@@ -349,21 +366,22 @@ static long z2p_guest_fd_path(long fd, char *g) { return z2p_guest_fd_path2(fd, 
 // file or directory」で止まった)。host は fd のホストのパス、g はそれを戻したゲストのパス。
 // *ub には fd の属するバインド (0 = rootfs)。overlay の見せ用フォルダ・層なら、g を含む一番長い overlay のバインド
 static int z2p_fd_shadowed(const char *host, const char *g, const struct z2p_bind **ub) {
+    const struct z2p_ctx *z = z2p_cur();  // 1 回だけ調べる (z2p_cur の ⚠)
     const struct z2p_bind *B = z2p_find_bind(g), *U = 0;
     if (!B) return 0;  // 今の読み替えも rootfs のまま
     size_t hl = strlen(host), best = 0;
-    for (int i = 0; i < g_z2p.nbinds; i++) {
-        const struct z2p_bind *b = &g_z2p.binds[i];
+    for (int i = 0; i < z->nbinds; i++) {
+        const struct z2p_bind *b = &z->binds[i];
         if (hl >= b->hlen && prefix_of(host, b->host, b->hlen) && (!U || b->hlen > best)) { U = b; best = b->hlen; }
     }
-    size_t rl = g_z2p.root_len;
-    if (rl && hl >= rl && prefix_of(host, g_z2p.root, rl) && (!U || rl > best)) U = 0;  // rootfs の中 (z2p_unmap と同じ選び方)
+    size_t rl = z->root_len;
+    if (rl && hl >= rl && prefix_of(host, z->root, rl) && (!U || rl > best)) U = 0;  // rootfs の中 (z2p_unmap と同じ選び方)
     if (ovl_any()) {
         char t[Z2P_MAX];
         if (ovl_unmap(host, t, 0) || (!U && ovl_unmap(host, t, 1))) {  // overlay の中 (z2p_unmap と同じ順)
             const struct z2p_bind *o = 0;
-            for (int i = 0; i < g_z2p.nbinds; i++) {
-                const struct z2p_bind *b = &g_z2p.binds[i];
+            for (int i = 0; i < z->nbinds; i++) {
+                const struct z2p_bind *b = &z->binds[i];
                 if (!b->raw && ovl_is_host(b->host) && prefix_of(g, b->guest, b->glen) && (!o || b->glen >= o->glen)) o = b;
             }
             if (o) U = o;
