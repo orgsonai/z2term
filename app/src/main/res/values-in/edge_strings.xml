@@ -157,8 +157,6 @@
     <string name="edge_action_choose_app">Pilih aplikasi</string>
     <string name="edge_pick_macro">Pilih makro</string>
     <string name="edge_pick_icon">Pilih dari z2-icon</string>
-    <string name="tip_edge_edit_title">Sunting bilah z2-edge</string>
-    <string name="tip_edge_edit_body">Ketuk bilah untuk membuka menunya, lalu tekan lama di luar menu untuk membuka editor bilah.</string>
     <string name="edge_note_lines">Garis</string>
     <string name="edge_note_smaller">Perkecil teks catatan</string>
     <string name="edge_note_larger">Perbesar teks catatan</string>

@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">터미널의 글자를 두 번 누르면 단어 단위로 선택됩니다</string>
-    <string name="tip_word_select_body">경로, 호스트 이름, IP 주소는 한 덩어리로 선택되며, 다음 줄로 넘어가 있어도 이어서 선택됩니다. 그 뒤에는 양 끝의 손잡이를 끌어 범위를 바꿀 수 있습니다. 마우스 입력을 받는 앱 화면에서는 두 번 누르기가 그 앱으로 전달됩니다.</string>
-    <string name="tip_macro_bar_title">매크로 막대의 이름을 길게 누르면 목록과 기록이 열립니다</string>
-    <string name="tip_macro_bar_body">매크로를 골라 실행하는 막대나 정지 막대가 보일 때 매크로 이름을 길게 누르면 동작 매크로 목록이 열립니다. 실행 기록도 거기서 볼 수 있습니다. 실행 중이면 먼저 일시 정지합니다. ～ 를 길게 누르면 사람 같은 조작의 흔들림 세기를 바꿀 수 있습니다.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">도구 모음</string>
+    <string name="tip_toolbar_paste">📋 두 번 탭 → 붙여넣기 기록</string>
+    <string name="tip_toolbar_brightness">🔅 두 번 탭 → 밝기 조절</string>
+    <string name="tip_toolbar_log">⚪ 두 번 탭 → 터미널 로그 상세 설정</string>
+    <string name="tip_toolbar_kb_hide">⌨ 두 번 탭 → 키보드 숨기기·보이기</string>
+    <string name="tip_toolbar_kb_size">⌨ 세 번 탭 → 키보드 크기 조절</string>
+    <string name="tip_group_tabs">탭</string>
+    <string name="tip_tab_close">두 번 탭 → 닫기 (실행 중일 때만 확인)</string>
+    <string name="tip_tab_rename">길게 눌렀다 떼기 → 이름 바꾸기</string>
+    <string name="tip_tab_reorder">길게 누른 채 좌우로 → 순서 바꾸기</string>
+    <string name="tip_tab_pinch">탭 막대를 핀치 → 모든 탭의 너비 변경</string>
+    <string name="tip_tab_os">+ 길게 누르기 → 다른 OS로 열기 (그룹 편집의 “새 탭”도 같음)</string>
+    <string name="tip_group_split">분할과 브로드캐스트</string>
+    <string name="tip_split_gui">🖥 길게 누르기 → GUI와 터미널을 나란히</string>
+    <string name="tip_split_broadcast">+ / 🖥 를 왼쪽으로 밀기 → 📡 가 나와 여러 탭에 한꺼번에 입력</string>
+    <string name="tip_split_broadcast_note">다시 밀면 브로드캐스트를 해제할 수 있습니다.</string>
+    <string name="tip_group_keyboard">내장 키보드</string>
+    <string name="tip_key_esc">ESC 를 위 / 아래로 튕기기 → 붙여넣기 / 이모지</string>
+    <string name="tip_key_backspace">⌫ 를 왼쪽 / 오른쪽으로 튕기기 → 단어 / 줄 처음까지 삭제</string>
+    <string name="tip_key_voice">⏎ 를 왼쪽으로 튕기기 → 음성 입력</string>
+    <string name="tip_key_voice_note">Android 12 이상의 터미널 탭에서, 보조 키 막대에서도 쓸 수 있습니다. 처음에 마이크 권한을 묻습니다. Enter는 누르지 않으며, “send”라고만 말하면 누릅니다.</string>
+    <string name="tip_group_macro">동작 매크로와 엣지 패널</string>
+    <string name="tip_macro_bar">매크로 막대의 이름 길게 누르기 → 목록과 실행 기록</string>
+    <string name="tip_macro_human">매크로 막대의 ～ 길게 누르기 → 사람 같은 조작의 흔들림 세기</string>
+    <string name="tip_edge_settings">열린 패널 바깥을 길게 누르기 → 패널 설정</string>
+    <string name="tip_group_terminal">터미널과 명령</string>
+    <string name="tip_term_select">글자 두 번 탭 → 단어·경로·주소 단위로 선택</string>
+    <string name="tip_term_commands">z2term 입력 → 전용 명령 목록</string>
+    <string name="tip_term_gui_clean">z2gui clean 입력 → 시작되지 않는 GUI 다시 설치 (파일은 그대로)</string>
+    <string name="tip_term_ai">AI에게 부탁 → 알림이나 RSS 확인 같은 매크로를 만들어 줍니다</string>
 </resources>

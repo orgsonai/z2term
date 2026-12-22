@@ -24,8 +24,6 @@
     <string name="workspace_display_failed">Layar ini tidak bisa dipakai. Sesi tetap berjalan.</string>
     <string name="settings_gui_direct">Tampilan GUI lokal langsung</string>
     <string name="settings_gui_direct_desc">Membaca framebuffer lokal secara langsung. Memakai Xvfb untuk tampilan; paket diunduh saat pertama dipakai. Berlaku untuk tab GUI yang dibuka setelahnya. Resolusi awal tetap; tanpa akselerasi GPU.</string>
-    <string name="tip_gui_split_title">Tekan lama GUI untuk membagi GUI dan terminal</string>
-    <string name="tip_gui_split_body">Tekan lama tombol GUI (🖥) di samping + untuk membuka tata letak sesi. Pilih atas/bawah atau kiri/kanan dan tab lain untuk memakai GUI dan terminal (CUI) bersama. Menu yang sama mengembalikan ke satu panel atau memilih layar eksternal. Ketuk singkat membuka GUI seperti biasa.</string>
     <string name="group_default_name">Grup %1$d</string>
     <string name="group_full">Satu grup memuat hingga %1$d tab.</string>
     <string name="group_apply_direction">Susun ulang ke arah ini</string>
@@ -52,8 +50,6 @@
     <string name="group_name_title_group">Nama grup</string>
     <string name="settings_group_max_tabs">Tab per grup</string>
     <string name="settings_group_max_tabs_desc">Jumlah tab yang dapat dimuat satu grup. Layar ini mengizinkan hingga %1$d (setiap panel tetap menampilkan minimal 4 baris saat keyboard terbuka).</string>
-    <string name="tip_tab_menu_title">Tekan lama tab lalu lepas untuk mengganti namanya</string>
-    <string name="tip_tab_menu_body">Nama yang Anda beri tetap ada walau shell mengubah judul. Untuk menata tab berdampingan, gunakan Edit grup… (tekan lama tombol GUI, atau geser + / 🖥 ke kiri).</string>
     <string name="broadcast_paste_targets">ke %1$d tab</string>
     <string name="broadcast_include">Kirim ke %1$s</string>
     <string name="broadcast_editor_hint">Atur grup lalu tutup, atau tekan 📡 Mulai siaran. Saat dimulai, semua tab terminal di semua grup dicentang, dan masukan dikirim ke semua tab yang dicentang, di grup mana pun.</string>
@@ -62,10 +58,6 @@
     <string name="broadcast_toggle">Nyalakan atau matikan siaran</string>
     <string name="broadcast_stop">📡 Hentikan</string>
     <string name="broadcast_entry">📡 Siarkan</string>
-    <string name="tip_broadcast_title">Geser + / 🖥 ke kiri untuk menyiarkan</string>
-    <string name="tip_broadcast_body">Tombol 📡 bergeser keluar dan membuka editor grup. Tekan 📡 Mulai siaran di sana: yang Anda ketik di tab yang dicentang dikirim ke semua tab yang dicentang di semua grup. Sakelar 📡 tetap di bilah tab selama siaran; ketuk untuk ON / OFF. Panel penerima berbingkai warna peringatan (kuning tema). Geser lagi, atau tekan lama tombol GUI, untuk berhenti.</string>
-    <string name="tip_tab_pinch_title">Cubit bilah tab untuk melebarkan atau menyempitkan semua tab</string>
-    <string name="tip_tab_pinch_body">Renggangkan dua jari di bilah tab untuk menampilkan nama tab dan grup yang lebih panjang, rapatkan agar lebih banyak tab muat. Semua tab berubah bersama, dan lebarnya disimpan untuk berikutnya.</string>
     <string name="broadcast_start_button">📡 Mulai siaran</string>
     <string name="pane_log_record">Rekam log tab ini</string>
     <string name="pane_log_pause">Jeda log tab ini</string>

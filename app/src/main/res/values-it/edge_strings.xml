@@ -157,8 +157,6 @@
     <string name="edge_action_choose_app">Scegli un’app</string>
     <string name="edge_pick_macro">Scegli una macro</string>
     <string name="edge_pick_icon">Scegli da z2-icon</string>
-    <string name="tip_edge_edit_title">Modifica la barra di z2-edge</string>
-    <string name="tip_edge_edit_body">Tocca la barra per aprire il suo menu, poi tieni premuto fuori dal menu per aprire l’editor della barra.</string>
     <string name="edge_note_lines">Righe</string>
     <string name="edge_note_smaller">Rimpicciolisci il testo della nota</string>
     <string name="edge_note_larger">Ingrandisci il testo della nota</string>

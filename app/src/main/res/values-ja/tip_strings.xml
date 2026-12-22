@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">端末の文字は、ダブルタップで単語ごと選べます</string>
-    <string name="tip_word_select_body">パスやホスト名、IP アドレスはひとまとまりで選ばれます。折り返して次の行に続いていても、繋げて選びます。選んだあとは、両端のつまみを動かして範囲を変えられます。マウスの操作を受け取るアプリの画面では、ダブルタップはそのアプリへ渡ります。</string>
-    <string name="tip_macro_bar_title">操作マクロの帯は、名前の長押しで一覧と履歴へ</string>
-    <string name="tip_macro_bar_body">「選んで実行」の帯や停止ボタンの帯が出ているとき、マクロの名前を長押しすると、操作マクロの一覧が開きます。実行履歴もそこから見られます。実行中なら、先に一時停止します。～ を長押しすると、人らしい操作の揺れの強さを変えられます。</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">ツールバー</string>
+    <string name="tip_toolbar_paste">📋 をダブルタップ → 貼り付け履歴</string>
+    <string name="tip_toolbar_brightness">🔅 をダブルタップ → 明るさの調整</string>
+    <string name="tip_toolbar_log">⚪ をダブルタップ → 端末ログの詳細設定</string>
+    <string name="tip_toolbar_kb_hide">⌨ をダブルタップ → キーボードを隠す・出す</string>
+    <string name="tip_toolbar_kb_size">⌨ をトリプルタップ → キーボードの大きさ調整</string>
+    <string name="tip_group_tabs">タブ</string>
+    <string name="tip_tab_close">ダブルタップ → 閉じる（動いているときだけ確認）</string>
+    <string name="tip_tab_rename">長押しして離す → 名前を変える</string>
+    <string name="tip_tab_reorder">長押ししたまま左右へ → 並べ替え</string>
+    <string name="tip_tab_pinch">タブ欄をピンチ → すべてのタブの幅を変える</string>
+    <string name="tip_tab_os">＋ を長押し → 別の OS で開く（グループ編集の「新しいタブ」も同じ）</string>
+    <string name="tip_group_split">分割とブロードキャスト</string>
+    <string name="tip_split_gui">🖥 を長押し → GUI と端末を並べる</string>
+    <string name="tip_split_broadcast">＋ / 🖥 を左へ滑らせる → 📡 が出て、複数のタブへまとめて入力できる</string>
+    <string name="tip_split_broadcast_note">もう一度滑らせると、ブロードキャストを解除できます。</string>
+    <string name="tip_group_keyboard">内蔵キーボード</string>
+    <string name="tip_key_esc">ESC を上へ / 下へはらう → 貼り付け / 絵文字</string>
+    <string name="tip_key_backspace">⌫ を左へ / 右へはらう → 単語 / 行の先頭まで消す</string>
+    <string name="tip_key_voice">⏎ を左へはらう → 声で入力</string>
+    <string name="tip_key_voice_note">Android 12 以降の端末タブで、補助キーバーでも使えます。初回にマイクの許可を聞かれます。Enter は押しません。「送信」とだけ言うと押します。</string>
+    <string name="tip_group_macro">操作マクロとエッジパネル</string>
+    <string name="tip_macro_bar">マクロの帯の名前を長押し → 一覧と実行履歴</string>
+    <string name="tip_macro_human">マクロの帯の ～ を長押し → 人らしい操作の揺れの強さ</string>
+    <string name="tip_edge_settings">開いたパネルの外側を長押し → パネルの設定</string>
+    <string name="tip_group_terminal">端末とコマンド</string>
+    <string name="tip_term_select">文字をダブルタップ → 単語・パス・アドレスごと選ぶ</string>
+    <string name="tip_term_commands">z2term と打つ → 独自コマンドの一覧</string>
+    <string name="tip_term_gui_clean">z2gui clean と打つ → 起動しない GUI を入れ直す（ファイルは残る）</string>
+    <string name="tip_term_ai">AI に頼む → リマインダーや RSS の巡回などのマクロを作ってもらえる</string>
 </resources>

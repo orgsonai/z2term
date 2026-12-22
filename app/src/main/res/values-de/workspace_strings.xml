@@ -24,8 +24,6 @@
     <string name="workspace_display_failed">Dieses Display kann nicht genutzt werden. Die Sitzung läuft weiter.</string>
     <string name="settings_gui_direct">Direkte lokale GUI-Anzeige</string>
     <string name="settings_gui_direct_desc">Liest den lokalen Framebuffer direkt. Nutzt Xvfb zur Anzeige; das Paket wird beim ersten Mal heruntergeladen. Gilt für neu geöffnete GUI-Tabs. Feste Startauflösung; keine GPU-Beschleunigung.</string>
-    <string name="tip_gui_split_title">Drücke lange auf GUI, um GUI und Terminal zu teilen</string>
-    <string name="tip_gui_split_body">Drücke lange auf die Schaltfläche GUI (🖥) neben +, um die Sitzungsanordnung zu öffnen. Wähle oben/unten oder links/rechts und einen weiteren Tab, um GUI und Terminal (CUI) zusammen zu nutzen. Dasselbe Menü stellt einen Bereich wieder her oder wählt ein externes Display. Kurzes Tippen öffnet die GUI wie bisher.</string>
     <string name="group_default_name">Gruppe %1$d</string>
     <string name="group_full">Eine Gruppe fasst bis zu %1$d Tabs.</string>
     <string name="group_apply_direction">In dieser Richtung neu anordnen</string>
@@ -52,8 +50,6 @@
     <string name="group_name_title_group">Gruppenname</string>
     <string name="settings_group_max_tabs">Tabs pro Gruppe</string>
     <string name="settings_group_max_tabs_desc">Wie viele Tabs eine Gruppe fassen kann. Dieser Bildschirm erlaubt bis zu %1$d (jeder Bereich behält mit geöffneter Tastatur mindestens 4 Zeilen).</string>
-    <string name="tip_tab_menu_title">Tab lange drücken und loslassen, um ihn umzubenennen</string>
-    <string name="tip_tab_menu_body">Der vergebene Name bleibt, auch wenn die Shell den Titel ändert. Um Tabs nebeneinander anzuordnen, nutze Gruppen bearbeiten… (GUI-Taste lange drücken oder + / 🖥 nach links wischen).</string>
     <string name="broadcast_paste_targets">an %1$d Tabs</string>
     <string name="broadcast_include">An %1$s senden</string>
     <string name="broadcast_editor_hint">Ordne die Gruppen und schließe, oder drücke 📡 Broadcast starten. Beim Start werden alle Terminal-Tabs aller Gruppen angehakt, und die Eingabe geht an alle angehakten Tabs, egal in welcher Gruppe.</string>
@@ -62,10 +58,6 @@
     <string name="broadcast_toggle">Broadcast ein- oder ausschalten</string>
     <string name="broadcast_stop">📡 Beenden</string>
     <string name="broadcast_entry">📡 Broadcast</string>
-    <string name="tip_broadcast_title">+ / 🖥 nach links wischen für Broadcast</string>
-    <string name="tip_broadcast_body">Eine 📡-Schaltfläche gleitet heraus und öffnet den Gruppeneditor. Drücke dort 📡 Broadcast starten: Was du in einem angehakten Tab tippst, geht an alle angehakten Tabs aller Gruppen. Der 📡-Schalter bleibt während des Broadcasts in der Tableiste; tippen für AN / AUS. Empfangende Bereiche haben einen Rahmen in der Warnfarbe (Gelb des Themas). Erneut wischen oder die GUI-Taste lange drücken beendet.</string>
-    <string name="tip_tab_pinch_title">Tableiste zusammenziehen, um alle Tabs breiter oder schmaler zu machen</string>
-    <string name="tip_tab_pinch_body">Zwei Finger auf der Tableiste spreizen zeigt längere Tab- und Gruppennamen, zusammenziehen bringt mehr Tabs unter. Alle Tabs ändern sich gemeinsam, und die Breite bleibt für das nächste Mal erhalten.</string>
     <string name="broadcast_start_button">📡 Broadcast starten</string>
     <string name="pane_log_record">Protokoll dieses Tabs aufzeichnen</string>
     <string name="pane_log_pause">Protokoll dieses Tabs pausieren</string>

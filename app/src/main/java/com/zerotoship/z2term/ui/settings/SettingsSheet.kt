@@ -3514,40 +3514,82 @@ private fun appLockGraceLabel(sec: Int): Int = when (sec) {
 
 @Composable
 private fun TipsSection() {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TipItem(R.string.tip_word_select_title, R.string.tip_word_select_body)
-        TipItem(R.string.tip_toolbar_title, R.string.tip_toolbar_body)
-        TipItem(R.string.tip_kb_resize_title, R.string.tip_kb_resize_body)
-        TipItem(R.string.tip_tab_close_title, R.string.tip_tab_close_body)
-        TipItem(R.string.tip_tab_reorder_title, R.string.tip_tab_reorder_body)
-        TipItem(R.string.tip_tab_menu_title, R.string.tip_tab_menu_body)
-        TipItem(R.string.tip_broadcast_title, R.string.tip_broadcast_body)
-        TipItem(R.string.tip_tab_pinch_title, R.string.tip_tab_pinch_body)
-        TipItem(R.string.tip_tab_new_os_title, R.string.tip_tab_new_os_body)
-        TipItem(R.string.tip_esc_flick_title, R.string.tip_esc_flick_body)
-        TipItem(R.string.tip_backspace_flick_title, R.string.tip_backspace_flick_body)
-        TipItem(R.string.tip_enter_voice_title, R.string.tip_enter_voice_body)
-        TipItem(R.string.tip_gui_split_title, R.string.tip_gui_split_body)
-        TipItem(R.string.tip_gui_clean_title, R.string.tip_gui_clean_body)
-        TipItem(R.string.tip_z2_commands_title, R.string.tip_z2_commands_body)
-        TipItem(R.string.tip_macro_title, R.string.tip_macro_body)
-        TipItem(R.string.tip_macro_bar_title, R.string.tip_macro_bar_body)
-        TipItem(R.string.tip_edge_edit_title, R.string.tip_edge_edit_body)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TipGroup(R.string.tip_group_toolbar) {
+            TipLine(R.string.tip_toolbar_paste)
+            TipLine(R.string.tip_toolbar_brightness)
+            TipLine(R.string.tip_toolbar_log)
+            TipLine(R.string.tip_toolbar_kb_hide)
+            TipLine(R.string.tip_toolbar_kb_size)
+        }
+        TipGroup(R.string.tip_group_tabs) {
+            TipLine(R.string.tip_tab_close)
+            TipLine(R.string.tip_tab_rename)
+            TipLine(R.string.tip_tab_reorder)
+            TipLine(R.string.tip_tab_pinch)
+            TipLine(R.string.tip_tab_os)
+        }
+        TipGroup(R.string.tip_group_split) {
+            TipLine(R.string.tip_split_gui)
+            TipLine(R.string.tip_split_broadcast)
+            TipNote(R.string.tip_split_broadcast_note)
+        }
+        TipGroup(R.string.tip_group_keyboard) {
+            TipLine(R.string.tip_key_esc)
+            TipLine(R.string.tip_key_backspace)
+            TipLine(R.string.tip_key_voice)
+            TipNote(R.string.tip_key_voice_note)
+        }
+        TipGroup(R.string.tip_group_macro) {
+            TipLine(R.string.tip_macro_bar)
+            TipLine(R.string.tip_macro_human)
+            TipLine(R.string.tip_edge_settings)
+        }
+        TipGroup(R.string.tip_group_terminal) {
+            TipLine(R.string.tip_term_select)
+            TipLine(R.string.tip_term_commands)
+            TipLine(R.string.tip_term_gui_clean)
+            TipLine(R.string.tip_term_ai)
+        }
     }
 }
 
-/** Tips 1 件 = 「操作」の見出し + 「何が起きるか」の本文。 */
+/** 小技のまとまり (1.2.144)。項目が増えて 1 件ずつの見出しでは探しにくくなったので、場所ごとにまとめる。 */
 @Composable
-private fun TipItem(@StringRes titleRes: Int, @StringRes bodyRes: Int) {
+private fun TipGroup(@StringRes titleRes: Int, lines: @Composable () -> Unit) {
     Section(title = stringResource(titleRes)) {
-        Text(
-            text = stringResource(bodyRes),
-            color = ZtsTextSecondary,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            fontFamily = FontFamily.Monospace
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { lines() }
     }
+}
+
+/** 小技 1 行 = 「操作 → 起きること」。操作の側だけ明るくして、目で探せるようにする。 */
+@Composable
+private fun TipLine(@StringRes textRes: Int) {
+    val text = stringResource(textRes)
+    val gesture = text.substringBefore('→', "")
+    Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            append(text)
+            addStyle(androidx.compose.ui.text.SpanStyle(color = ZtsTextPrimary), 0, gesture.length)
+        },
+        color = ZtsTextSecondary,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontFamily = FontFamily.Monospace
+    )
+}
+
+/** すぐ上の行の注意。 */
+@Composable
+private fun TipNote(@StringRes textRes: Int) {
+    Text(
+        text = stringResource(textRes),
+        color = ZtsTextSecondary,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        fontFamily = FontFamily.Monospace,
+        modifier = Modifier.padding(start = 12.dp)
+    )
 }
 
 /**

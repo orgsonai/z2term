@@ -24,8 +24,6 @@
     <string name="workspace_display_failed">無法使用此螢幕。工作階段仍在執行。</string>
     <string name="settings_gui_direct">直接顯示本機 GUI</string>
     <string name="settings_gui_direct_desc">直接讀取本機幀緩衝。首次使用時安裝用於顯示的 Xvfb。適用於新建 GUI 分頁。解析度在啟動時固定，無 GPU 加速。</string>
-    <string name="tip_gui_split_title">長按 GUI 按鈕分割 GUI/CUI</string>
-    <string name="tip_gui_split_body">長按 + 旁的 GUI（🖥）按鈕開啟工作階段配置。選擇上下或左右排列，再選擇另一個分頁，即可同時使用 GUI 和終端機（CUI）。同一選單也可恢復單一畫面或選擇外部顯示器。短按仍會開啟 GUI。</string>
     <string name="group_default_name">群組 %1$d</string>
     <string name="group_full">一個群組最多可容納 %1$d 個分頁。</string>
     <string name="group_apply_direction">依此方向重新排列</string>
@@ -52,8 +50,6 @@
     <string name="group_name_title_group">群組名稱</string>
     <string name="settings_group_max_tabs">每個群組的分頁上限</string>
     <string name="settings_group_max_tabs_desc">一個群組可容納的分頁數量。此螢幕最多可選 %1$d 個（鍵盤開啟時每個窗格至少保留 4 行）。</string>
-    <string name="tip_tab_menu_title">長按分頁後放開即可重新命名</string>
-    <string name="tip_tab_menu_body">你取的名稱即使 shell 改了標題也會保留。要並排擺放分頁，請用「編輯群組…」（長按 GUI 按鈕，或把 ＋ / 🖥 向左滑）。</string>
     <string name="broadcast_paste_targets">傳送到 %1$d 個分頁</string>
     <string name="broadcast_include">傳送到 %1$s</string>
     <string name="broadcast_editor_hint">整理好群組後關閉，或輕觸「📡 開始廣播」。開始後，所有群組中的終端分頁都會被勾選，不論在哪個群組，輸入都會傳送到所有已勾選的分頁。</string>
@@ -62,10 +58,6 @@
     <string name="broadcast_toggle">開啟或關閉廣播</string>
     <string name="broadcast_stop">📡 結束</string>
     <string name="broadcast_entry">📡 廣播</string>
-    <string name="tip_broadcast_title">將 ＋ / 🖥 向左滑動即可廣播</string>
-    <string name="tip_broadcast_body">📡 按鈕會滑出，輕觸後開啟群組編輯畫面。在那裡輕觸「📡 開始廣播」後，在已勾選的分頁中輸入的內容會傳送到所有群組中已勾選的分頁。廣播期間分頁列會一直顯示 📡 開關，輕觸切換開 / 關。接收輸入的窗格有警告色（主題的黃色）外框。再次滑動或長按 GUI 按鈕即可結束。</string>
-    <string name="tip_tab_pinch_title">在分頁列上雙指縮放，一次調整所有分頁的寬度</string>
-    <string name="tip_tab_pinch_body">在分頁列上張開兩指可顯示較長的分頁與群組名稱，捏合則能放下更多分頁。所有分頁一起變化，寬度下次開啟時仍會保留。</string>
     <string name="broadcast_start_button">📡 開始廣播</string>
     <string name="pane_log_record">記錄此分頁的日誌</string>
     <string name="pane_log_pause">暫停此分頁的日誌</string>

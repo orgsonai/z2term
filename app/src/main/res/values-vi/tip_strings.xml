@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">Chạm hai lần vào văn bản trong terminal để chọn một từ</string>
-    <string name="tip_word_select_body">Đường dẫn, tên máy chủ hoặc địa chỉ IP được chọn thành một khối, kể cả khi xuống dòng tiếp theo. Sau đó kéo hai tay cầm ở hai đầu để thay đổi phạm vi. Trên màn hình mà ứng dụng đọc chuột, lần chạm hai lần sẽ được chuyển cho ứng dụng đó.</string>
-    <string name="tip_macro_bar_title">Nhấn giữ thanh macro để mở danh sách và lịch sử</string>
-    <string name="tip_macro_bar_body">Khi thanh chọn macro hoặc thanh dừng đang hiện, nhấn giữ tên macro để mở danh sách macro thao tác, lịch sử cũng nằm ở đó. Nếu macro đang chạy, nó sẽ tạm dừng trước. Nhấn giữ ～ để đổi mức độ biến thiên giống người.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Thanh công cụ</string>
+    <string name="tip_toolbar_paste">Chạm hai lần 📋 → lịch sử dán</string>
+    <string name="tip_toolbar_brightness">Chạm hai lần 🔅 → độ sáng</string>
+    <string name="tip_toolbar_log">Chạm hai lần ⚪ → cài đặt nhật ký terminal</string>
+    <string name="tip_toolbar_kb_hide">Chạm hai lần ⌨ → ẩn hoặc hiện bàn phím</string>
+    <string name="tip_toolbar_kb_size">Chạm ba lần ⌨ → chỉnh cỡ bàn phím</string>
+    <string name="tip_group_tabs">Thẻ</string>
+    <string name="tip_tab_close">Chạm hai lần → đóng (chỉ hỏi khi còn thứ đang chạy)</string>
+    <string name="tip_tab_rename">Nhấn giữ rồi thả → đổi tên</string>
+    <string name="tip_tab_reorder">Nhấn giữ rồi kéo ngang → sắp xếp lại</string>
+    <string name="tip_tab_pinch">Chụm trên thanh thẻ → đổi độ rộng mọi thẻ</string>
+    <string name="tip_tab_os">Nhấn giữ + → mở trong OS khác (cả “Thẻ mới” trong trình sửa nhóm)</string>
+    <string name="tip_group_split">Chia đôi và phát đồng loạt</string>
+    <string name="tip_split_gui">Nhấn giữ 🖥 → GUI và terminal cạnh nhau</string>
+    <string name="tip_split_broadcast">Trượt + / 🖥 sang trái → hiện 📡, để gõ vào nhiều thẻ cùng lúc</string>
+    <string name="tip_split_broadcast_note">Trượt lần nữa để dừng phát.</string>
+    <string name="tip_group_keyboard">Bàn phím tích hợp</string>
+    <string name="tip_key_esc">Vuốt ESC lên / xuống → dán / emoji</string>
+    <string name="tip_key_backspace">Vuốt ⌫ sang trái / phải → xóa một từ / đến đầu dòng</string>
+    <string name="tip_key_voice">Vuốt ⏎ sang trái → nhập bằng giọng nói</string>
+    <string name="tip_key_voice_note">Android 12 trở lên, trong thẻ terminal; dùng được cả trên thanh phím phụ. Lần đầu sẽ hỏi quyền micrô. Enter không được nhấn; chỉ nói “send” để nhấn.</string>
+    <string name="tip_group_macro">Macro thao tác và bảng cạnh</string>
+    <string name="tip_macro_bar">Nhấn giữ tên trên thanh macro → danh sách và lịch sử</string>
+    <string name="tip_macro_human">Nhấn giữ ～ trên thanh macro → mức biến thiên giống người</string>
+    <string name="tip_edge_settings">Nhấn giữ bên ngoài bảng đang mở → cài đặt bảng</string>
+    <string name="tip_group_terminal">Terminal và lệnh</string>
+    <string name="tip_term_select">Chạm hai lần vào chữ → chọn cả từ, đường dẫn hoặc địa chỉ</string>
+    <string name="tip_term_commands">Gõ z2term → danh sách lệnh riêng</string>
+    <string name="tip_term_gui_clean">Gõ z2gui clean → cài lại GUI không khởi động được (tệp của bạn vẫn còn)</string>
+    <string name="tip_term_ai">Nhờ AI → AI có thể viết macro như nhắc việc hay kiểm tra RSS</string>
 </resources>

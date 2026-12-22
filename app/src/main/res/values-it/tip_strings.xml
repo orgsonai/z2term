@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tip_word_select_title">Tocca due volte il testo nel terminale per selezionare una parola</string>
-    <string name="tip_word_select_body">Un percorso, un nome host o un indirizzo IP viene selezionato come un unico pezzo, anche quando va a capo sulla riga successiva. Poi trascina le maniglie alle due estremità per cambiare l’intervallo. Su una schermata in cui un’app legge il mouse, il doppio tocco va invece a quell’app.</string>
-    <string name="tip_macro_bar_title">Tieni premuta la barra delle macro per aprire elenco e cronologia</string>
-    <string name="tip_macro_bar_body">Quando è visibile la barra per scegliere una macro o la barra di arresto, tieni premuto il nome della macro per aprire l’elenco delle macro di azioni, dove trovi anche la cronologia. Se una macro è in esecuzione, prima viene messa in pausa. Tieni premuto ～ per cambiare l’intensità delle variazioni umane.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Barra degli strumenti</string>
+    <string name="tip_toolbar_paste">Doppio tocco su 📋 → cronologia degli incolla</string>
+    <string name="tip_toolbar_brightness">Doppio tocco su 🔅 → luminosità</string>
+    <string name="tip_toolbar_log">Doppio tocco su ⚪ → impostazioni del registro del terminale</string>
+    <string name="tip_toolbar_kb_hide">Doppio tocco su ⌨ → nascondi o mostra la tastiera</string>
+    <string name="tip_toolbar_kb_size">Triplo tocco su ⌨ → dimensione della tastiera</string>
+    <string name="tip_group_tabs">Schede</string>
+    <string name="tip_tab_close">Doppio tocco → chiudi (chiede conferma solo se qualcosa è in esecuzione)</string>
+    <string name="tip_tab_rename">Tieni premuto e rilascia → rinomina</string>
+    <string name="tip_tab_reorder">Tieni premuto e trascina di lato → riordina</string>
+    <string name="tip_tab_pinch">Pizzica la barra delle schede → cambia la larghezza di tutte</string>
+    <string name="tip_tab_os">Tieni premuto + → apri in un altro OS (anche su “Nuova scheda” nell’editor dei gruppi)</string>
+    <string name="tip_group_split">Divisione e trasmissione</string>
+    <string name="tip_split_gui">Tieni premuto 🖥 → GUI e terminale affiancati</string>
+    <string name="tip_split_broadcast">Trascina + / 🖥 a sinistra → compare 📡, per scrivere in più schede insieme</string>
+    <string name="tip_split_broadcast_note">Trascina di nuovo per fermare la trasmissione.</string>
+    <string name="tip_group_keyboard">Tastiera integrata</string>
+    <string name="tip_key_esc">Scorri ESC in su / giù → incolla / emoji</string>
+    <string name="tip_key_backspace">Scorri ⌫ a sinistra / destra → cancella una parola / fino a inizio riga</string>
+    <string name="tip_key_voice">Scorri ⏎ a sinistra → scrivi con la voce</string>
+    <string name="tip_key_voice_note">Android 12 o successivo, nelle schede del terminale; anche sulla barra ausiliaria. La prima volta viene chiesto l’accesso al microfono. Invio non viene premuto; di’ solo “send” per premerlo.</string>
+    <string name="tip_group_macro">Macro di azioni e pannello laterale</string>
+    <string name="tip_macro_bar">Tieni premuto il nome sulla barra delle macro → elenco e cronologia</string>
+    <string name="tip_macro_human">Tieni premuto ～ sulla barra delle macro → intensità delle variazioni umane</string>
+    <string name="tip_edge_settings">Tieni premuto fuori da un pannello aperto → impostazioni del pannello</string>
+    <string name="tip_group_terminal">Terminale e comandi</string>
+    <string name="tip_term_select">Doppio tocco sul testo → seleziona una parola, un percorso o un indirizzo</string>
+    <string name="tip_term_commands">Scrivi z2term → elenco dei comandi integrati</string>
+    <string name="tip_term_gui_clean">Scrivi z2gui clean → reinstalla una GUI che non parte (i tuoi file restano)</string>
+    <string name="tip_term_ai">Chiedi a un’IA → può scrivere macro come promemoria o controlli RSS</string>
 </resources>

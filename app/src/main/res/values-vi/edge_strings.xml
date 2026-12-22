@@ -157,8 +157,6 @@
     <string name="edge_action_choose_app">Chọn ứng dụng</string>
     <string name="edge_pick_macro">Chọn một macro</string>
     <string name="edge_pick_icon">Chọn từ z2-icon</string>
-    <string name="tip_edge_edit_title">Sửa một thanh z2-edge</string>
-    <string name="tip_edge_edit_body">Chạm vào thanh để mở menu, rồi nhấn giữ bên ngoài menu để mở trình chỉnh sửa thanh.</string>
     <string name="edge_note_lines">Kẻ dòng</string>
     <string name="edge_note_smaller">Giảm cỡ chữ ghi chú</string>
     <string name="edge_note_larger">Tăng cỡ chữ ghi chú</string>

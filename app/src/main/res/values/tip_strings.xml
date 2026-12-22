@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">Double-tap text in the terminal to select a word</string>
-    <string name="tip_word_select_body">A path, a host name or an IP address is selected as one piece, even when it wraps onto the next line. After that, drag the handles at both ends to change the range. On a screen where an app reads the mouse, the double tap goes to that app instead.</string>
-    <string name="tip_macro_bar_title">Long-press the macro bar to open the list and history</string>
-    <string name="tip_macro_bar_body">While the bar for choosing a macro or the stop bar is showing, long-press the macro name to open the list of action macros, where you will find the run history. During a run, the macro pauses first. Long-press ～ to change how strongly human-like input varies.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Toolbar</string>
+    <string name="tip_toolbar_paste">Double-tap 📋 → paste history</string>
+    <string name="tip_toolbar_brightness">Double-tap 🔅 → brightness</string>
+    <string name="tip_toolbar_log">Double-tap ⚪ → terminal log settings</string>
+    <string name="tip_toolbar_kb_hide">Double-tap ⌨ → hide or show the keyboard</string>
+    <string name="tip_toolbar_kb_size">Triple-tap ⌨ → resize the keyboard</string>
+    <string name="tip_group_tabs">Tabs</string>
+    <string name="tip_tab_close">Double-tap → close (asks first only if something is running)</string>
+    <string name="tip_tab_rename">Long-press and let go → rename</string>
+    <string name="tip_tab_reorder">Long-press and slide sideways → reorder</string>
+    <string name="tip_tab_pinch">Pinch the tab bar → change the width of every tab</string>
+    <string name="tip_tab_os">Long-press + → open in another OS (also on “New tab” in the group editor)</string>
+    <string name="tip_group_split">Split and broadcast</string>
+    <string name="tip_split_gui">Long-press 🖥 → show GUI and terminal side by side</string>
+    <string name="tip_split_broadcast">Slide + / 🖥 to the left → 📡 appears, to type into several tabs at once</string>
+    <string name="tip_split_broadcast_note">Slide again to stop broadcasting.</string>
+    <string name="tip_group_keyboard">Built-in keyboard</string>
+    <string name="tip_key_esc">Flick ESC up / down → paste / emoji</string>
+    <string name="tip_key_backspace">Flick ⌫ left / right → delete a word / back to the start of the line</string>
+    <string name="tip_key_voice">Flick ⏎ left → type by voice</string>
+    <string name="tip_key_voice_note">Android 12 or later, in terminal tabs; works on the accessory bar too. You are asked for microphone access the first time. Enter is not pressed; say just “send” to press it.</string>
+    <string name="tip_group_macro">Action macros and edge panel</string>
+    <string name="tip_macro_bar">Long-press the name on the macro bar → list and run history</string>
+    <string name="tip_macro_human">Long-press ～ on the macro bar → strength of human-like input</string>
+    <string name="tip_edge_settings">Long-press outside an open panel → panel settings</string>
+    <string name="tip_group_terminal">Terminal and commands</string>
+    <string name="tip_term_select">Double-tap text → select a word, path or address</string>
+    <string name="tip_term_commands">Type z2term → list of built-in commands</string>
+    <string name="tip_term_gui_clean">Type z2gui clean → reinstall a GUI that will not start (your files stay)</string>
+    <string name="tip_term_ai">Ask an AI → it can write macros such as reminders or RSS checks</string>
 </resources>

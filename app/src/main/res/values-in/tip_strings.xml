@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tip_word_select_title">Ketuk dua kali teks di terminal untuk memilih satu kata</string>
-    <string name="tip_word_select_body">Path, nama host, atau alamat IP dipilih sebagai satu kesatuan, meskipun berlanjut ke baris berikutnya. Setelah itu, seret pegangan di kedua ujung untuk mengubah rentangnya. Di layar yang aplikasinya membaca mouse, ketuk dua kali diteruskan ke aplikasi itu.</string>
-    <string name="tip_macro_bar_title">Tekan lama bilah makro untuk membuka daftar dan riwayat</string>
-    <string name="tip_macro_bar_body">Saat bilah pemilih makro atau bilah berhenti tampil, tekan lama nama makro untuk membuka daftar makro tindakan. Riwayatnya juga ada di sana. Jika makro sedang berjalan, makro dijeda dulu. Tekan lama ～ untuk mengubah kuatnya variasi mirip manusia.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Bilah alat</string>
+    <string name="tip_toolbar_paste">Ketuk dua kali 📋 → riwayat tempel</string>
+    <string name="tip_toolbar_brightness">Ketuk dua kali 🔅 → kecerahan</string>
+    <string name="tip_toolbar_log">Ketuk dua kali ⚪ → setelan log terminal</string>
+    <string name="tip_toolbar_kb_hide">Ketuk dua kali ⌨ → sembunyikan atau tampilkan keyboard</string>
+    <string name="tip_toolbar_kb_size">Ketuk tiga kali ⌨ → ubah ukuran keyboard</string>
+    <string name="tip_group_tabs">Tab</string>
+    <string name="tip_tab_close">Ketuk dua kali → tutup (konfirmasi hanya jika ada yang berjalan)</string>
+    <string name="tip_tab_rename">Tekan lama lalu lepas → ganti nama</string>
+    <string name="tip_tab_reorder">Tekan lama lalu geser ke samping → ubah urutan</string>
+    <string name="tip_tab_pinch">Cubit bilah tab → ubah lebar semua tab</string>
+    <string name="tip_tab_os">Tekan lama + → buka di OS lain (juga pada “Tab baru” di editor grup)</string>
+    <string name="tip_group_split">Pisah layar dan siaran</string>
+    <string name="tip_split_gui">Tekan lama 🖥 → GUI dan terminal berdampingan</string>
+    <string name="tip_split_broadcast">Geser + / 🖥 ke kiri → 📡 muncul, untuk mengetik ke beberapa tab sekaligus</string>
+    <string name="tip_split_broadcast_note">Geser lagi untuk menghentikan siaran.</string>
+    <string name="tip_group_keyboard">Keyboard bawaan</string>
+    <string name="tip_key_esc">Jentik ESC ke atas / bawah → tempel / emoji</string>
+    <string name="tip_key_backspace">Jentik ⌫ ke kiri / kanan → hapus satu kata / sampai awal baris</string>
+    <string name="tip_key_voice">Jentik ⏎ ke kiri → ketik dengan suara</string>
+    <string name="tip_key_voice_note">Android 12 atau lebih baru, di tab terminal; juga di bilah tombol tambahan. Izin mikrofon diminta saat pertama kali. Enter tidak ditekan; ucapkan “send” saja untuk menekannya.</string>
+    <string name="tip_group_macro">Makro tindakan dan panel tepi</string>
+    <string name="tip_macro_bar">Tekan lama nama di bilah makro → daftar dan riwayat</string>
+    <string name="tip_macro_human">Tekan lama ～ di bilah makro → kuatnya variasi mirip manusia</string>
+    <string name="tip_edge_settings">Tekan lama di luar panel yang terbuka → setelan panel</string>
+    <string name="tip_group_terminal">Terminal dan perintah</string>
+    <string name="tip_term_select">Ketuk dua kali teks → pilih kata, path, atau alamat</string>
+    <string name="tip_term_commands">Ketik z2term → daftar perintah bawaan</string>
+    <string name="tip_term_gui_clean">Ketik z2gui clean → pasang ulang GUI yang tidak mau jalan (file Anda tetap ada)</string>
+    <string name="tip_term_ai">Minta AI → AI bisa menulis makro seperti pengingat atau pengecekan RSS</string>
 </resources>

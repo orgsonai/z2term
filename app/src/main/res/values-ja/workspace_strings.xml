@@ -24,8 +24,6 @@
     <string name="workspace_display_failed">この画面には表示できません。セッションは継続しています。</string>
     <string name="settings_gui_direct">ローカル GUI を直接表示</string>
     <string name="settings_gui_direct_desc">画面データを直接読み取ります。表示に使う Xvfb を初回起動時に導入します。新しく開いた GUI タブに適用。解像度は起動時に固定され、GPU 高速化は行いません。</string>
-    <string name="tip_gui_split_title">GUIボタンの長押しでGUI／CUIを分割</string>
-    <string name="tip_gui_split_body">＋の隣にあるGUI（🖥）ボタンを長押しすると、セッションの配置を開きます。「上下」または「左右」と並べるタブを選ぶと、GUIと端末（CUI）を同時に使えます。同じ画面から1画面に戻す操作や外部画面の選択もできます。短く押すと従来どおりGUIを開きます。</string>
     <string name="group_default_name">グループ %1$d</string>
     <string name="group_full">1 つのグループに入るのは %1$d 枚までです。</string>
     <string name="group_apply_direction">この向きに並べ直す</string>
@@ -52,8 +50,6 @@
     <string name="group_name_title_group">グループの名前</string>
     <string name="settings_group_max_tabs">グループ内の最大タブ数</string>
     <string name="settings_group_max_tabs_desc">1 つのグループに入れるタブの数です。この画面で選べるのは %1$d 枚までです（キーボードを開いた状態で各枠に 4 行以上入る数）。</string>
-    <string name="tip_tab_menu_title">タブを長押しして離すと名前を変えられる</string>
-    <string name="tip_tab_menu_body">付けた名前は、シェルがタイトルを変えても残ります。タブを並べるときは「グループを編集…」（GUIボタンの長押し、または ＋ / 🖥 を左へ滑らせる）を使います。</string>
     <string name="broadcast_paste_targets">%1$d タブへ</string>
     <string name="broadcast_include">%1$s に送る</string>
     <string name="broadcast_editor_hint">グループを組んで閉じるか、「📡 ブロードキャスト開始」を押します。始めると、すべてのグループの端末タブにチェックが入り、どのグループにあってもチェックの入ったタブすべてへ送ります。</string>
@@ -62,10 +58,6 @@
     <string name="broadcast_toggle">ブロードキャストの ON / OFF</string>
     <string name="broadcast_stop">📡 解除</string>
     <string name="broadcast_entry">📡 ブロードキャスト</string>
-    <string name="tip_broadcast_title">＋ / 🖥 を左へ滑らせるとブロードキャスト</string>
-    <string name="tip_broadcast_body">📡 ボタンが滑り出て、押すとグループの編集画面が開きます。そこで「📡 ブロードキャスト開始」を押すと、チェックの入ったタブで打った内容が、すべてのグループのチェックの入ったタブへ送られます。ブロードキャスト中はタブ欄に 📡 の切り替えが出たままになり、タップで ON / OFF を切り替えます。送り先の枠は警告色（テーマの黄色）になります。もう一度滑らせるか、GUIボタンの長押しで解除できます。</string>
-    <string name="tip_tab_pinch_title">タブ欄をピンチしてタブの幅をまとめて変える</string>
-    <string name="tip_tab_pinch_body">タブ欄の上で 2 本指を広げると、タブとグループの名前を長く表示します。狭めると、たくさんのタブが並びます。すべてのタブが一緒に変わり、幅は次に開いたときも残ります。</string>
     <string name="broadcast_start_button">📡 ブロードキャスト開始</string>
     <string name="pane_log_record">このタブのログを記録する</string>
     <string name="pane_log_pause">このタブのログを一時停止する</string>

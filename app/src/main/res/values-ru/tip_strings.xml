@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">Дважды нажмите на текст в терминале, чтобы выделить слово</string>
-    <string name="tip_word_select_body">Путь, имя хоста или IP-адрес выделяются целиком, даже если они переносятся на следующую строку. Затем потяните маркеры на обоих концах, чтобы изменить диапазон. На экране, где приложение читает мышь, двойное нажатие передаётся этому приложению.</string>
-    <string name="tip_macro_bar_title">Долгое нажатие на панель макроса открывает список и историю</string>
-    <string name="tip_macro_bar_body">Когда видна панель выбора макроса или панель остановки, нажмите и удерживайте имя макроса — откроется список макросов действий, там же находится история. Если макрос выполняется, он сначала приостановится. Удерживайте ～, чтобы изменить силу «человеческих» отклонений.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Панель инструментов</string>
+    <string name="tip_toolbar_paste">Двойное нажатие 📋 → история вставок</string>
+    <string name="tip_toolbar_brightness">Двойное нажатие 🔅 → яркость</string>
+    <string name="tip_toolbar_log">Двойное нажатие ⚪ → настройки журнала терминала</string>
+    <string name="tip_toolbar_kb_hide">Двойное нажатие ⌨ → скрыть или показать клавиатуру</string>
+    <string name="tip_toolbar_kb_size">Тройное нажатие ⌨ → размер клавиатуры</string>
+    <string name="tip_group_tabs">Вкладки</string>
+    <string name="tip_tab_close">Двойное нажатие → закрыть (спросит, только если что-то выполняется)</string>
+    <string name="tip_tab_rename">Удержать и отпустить → переименовать</string>
+    <string name="tip_tab_reorder">Удержать и сдвинуть вбок → изменить порядок</string>
+    <string name="tip_tab_pinch">Щипок на панели вкладок → ширина всех вкладок</string>
+    <string name="tip_tab_os">Удержать + → открыть в другой ОС (также «Новая вкладка» в редакторе групп)</string>
+    <string name="tip_group_split">Разделение и трансляция ввода</string>
+    <string name="tip_split_gui">Удержать 🖥 → GUI и терминал рядом</string>
+    <string name="tip_split_broadcast">Сдвинуть + / 🖥 влево → появится 📡 для ввода сразу в несколько вкладок</string>
+    <string name="tip_split_broadcast_note">Сдвиньте ещё раз, чтобы остановить трансляцию.</string>
+    <string name="tip_group_keyboard">Встроенная клавиатура</string>
+    <string name="tip_key_esc">Смахнуть ESC вверх / вниз → вставка / эмодзи</string>
+    <string name="tip_key_backspace">Смахнуть ⌫ влево / вправо → удалить слово / до начала строки</string>
+    <string name="tip_key_voice">Смахнуть ⏎ влево → голосовой ввод</string>
+    <string name="tip_key_voice_note">Android 12 и новее, во вкладках терминала; работает и на дополнительной панели клавиш. В первый раз появится запрос доступа к микрофону. Enter не нажимается; чтобы нажать его, скажите только «send».</string>
+    <string name="tip_group_macro">Макросы действий и боковая панель</string>
+    <string name="tip_macro_bar">Удержать имя на панели макроса → список и история</string>
+    <string name="tip_macro_human">Удержать ～ на панели макроса → сила «человеческих» отклонений</string>
+    <string name="tip_edge_settings">Удержать место вне открытой панели → настройки панели</string>
+    <string name="tip_group_terminal">Терминал и команды</string>
+    <string name="tip_term_select">Двойное нажатие на текст → выделить слово, путь или адрес</string>
+    <string name="tip_term_commands">Ввести z2term → список встроенных команд</string>
+    <string name="tip_term_gui_clean">Ввести z2gui clean → переустановить GUI, который не запускается (файлы останутся)</string>
+    <string name="tip_term_ai">Попросить ИИ → он может написать макрос, например напоминание или проверку RSS</string>
 </resources>

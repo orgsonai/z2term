@@ -157,8 +157,6 @@
     <string name="edge_action_choose_app">Uygulama seç</string>
     <string name="edge_pick_macro">Bir makro seçin</string>
     <string name="edge_pick_icon">z2-icon’dan seç</string>
-    <string name="tip_edge_edit_title">Bir z2-edge çubuğunu düzenleyin</string>
-    <string name="tip_edge_edit_body">Menüsünü açmak için çubuğa dokunun, sonra çubuk düzenleyicisini açmak için menünün dışına uzun basın.</string>
     <string name="edge_note_lines">Çizgili satırlar</string>
     <string name="edge_note_smaller">Not yazısını küçült</string>
     <string name="edge_note_larger">Not yazısını büyüt</string>

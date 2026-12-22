@@ -24,8 +24,6 @@
     <string name="workspace_display_failed">Không dùng được màn hình này. Phiên vẫn đang chạy.</string>
     <string name="settings_gui_direct">Hiển thị GUI cục bộ trực tiếp</string>
     <string name="settings_gui_direct_desc">Đọc trực tiếp bộ đệm khung cục bộ. Dùng Xvfb để hiển thị; gói được tải về khi dùng lần đầu. Áp dụng cho các thẻ GUI mới mở. Độ phân giải ban đầu cố định; không tăng tốc GPU.</string>
-    <string name="tip_gui_split_title">Nhấn giữ GUI để chia màn hình GUI và terminal</string>
-    <string name="tip_gui_split_body">Nhấn giữ nút GUI (🖥) cạnh + để mở bố cục phiên. Chọn trên/dưới hoặc trái/phải và một thẻ khác để dùng GUI và terminal (CUI) cùng lúc. Cùng menu đó khôi phục một khung hoặc chọn màn hình ngoài. Chạm nhanh vẫn mở GUI như trước.</string>
     <string name="group_default_name">Nhóm %1$d</string>
     <string name="group_full">Một nhóm chứa tối đa %1$d thẻ.</string>
     <string name="group_apply_direction">Sắp xếp lại theo hướng này</string>
@@ -52,8 +50,6 @@
     <string name="group_name_title_group">Tên nhóm</string>
     <string name="settings_group_max_tabs">Số thẻ mỗi nhóm</string>
     <string name="settings_group_max_tabs_desc">Số thẻ một nhóm có thể chứa. Màn hình này cho phép tối đa %1$d (mỗi khung giữ ít nhất 4 dòng khi bàn phím mở).</string>
-    <string name="tip_tab_menu_title">Nhấn giữ một thẻ rồi thả ra để đổi tên</string>
-    <string name="tip_tab_menu_body">Tên bạn đặt vẫn giữ dù shell đổi tiêu đề. Để xếp các thẻ cạnh nhau, dùng Sửa nhóm… (nhấn giữ nút GUI hoặc vuốt + / 🖥 sang trái).</string>
     <string name="broadcast_paste_targets">tới %1$d thẻ</string>
     <string name="broadcast_include">Gửi tới %1$s</string>
     <string name="broadcast_editor_hint">Sắp xếp các nhóm rồi đóng, hoặc nhấn 📡 Bắt đầu phát. Khi bắt đầu, mọi thẻ terminal của mọi nhóm đều được đánh dấu, và nội dung gõ được gửi tới mọi thẻ được đánh dấu, ở bất kỳ nhóm nào.</string>
@@ -62,10 +58,6 @@
     <string name="broadcast_toggle">Bật hoặc tắt phát</string>
     <string name="broadcast_stop">📡 Dừng</string>
     <string name="broadcast_entry">📡 Phát</string>
-    <string name="tip_broadcast_title">Vuốt + / 🖥 sang trái để phát</string>
-    <string name="tip_broadcast_body">Nút 📡 trượt ra và mở trình sửa nhóm. Nhấn 📡 Bắt đầu phát ở đó: nội dung bạn gõ ở thẻ được đánh dấu sẽ gửi tới mọi thẻ được đánh dấu của mọi nhóm. Công tắc 📡 vẫn ở thanh thẻ trong khi phát; chạm để BẬT / TẮT. Khung nhận có viền màu cảnh báo (màu vàng của giao diện). Vuốt lại, hoặc nhấn giữ nút GUI, để dừng.</string>
-    <string name="tip_tab_pinch_title">Chụm thanh thẻ để nới rộng hoặc thu hẹp mọi thẻ</string>
-    <string name="tip_tab_pinch_body">Tách hai ngón tay trên thanh thẻ để hiện tên thẻ và nhóm dài hơn, chụm lại để chứa nhiều thẻ hơn. Mọi thẻ thay đổi cùng lúc và độ rộng được giữ cho lần sau.</string>
     <string name="broadcast_start_button">📡 Bắt đầu phát</string>
     <string name="pane_log_record">Ghi nhật ký thẻ này</string>
     <string name="pane_log_pause">Tạm dừng nhật ký thẻ này</string>

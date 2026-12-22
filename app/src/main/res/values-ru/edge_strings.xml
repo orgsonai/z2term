@@ -157,8 +157,6 @@
     <string name="edge_action_choose_app">Выбрать приложение</string>
     <string name="edge_pick_macro">Выберите макрос</string>
     <string name="edge_pick_icon">Выбрать из z2-icon</string>
-    <string name="tip_edge_edit_title">Изменить полоску z2-edge</string>
-    <string name="tip_edge_edit_body">Нажмите на полоску, чтобы открыть её меню, затем нажмите и удерживайте за пределами меню, чтобы открыть редактор полоски.</string>
     <string name="edge_note_lines">Линовка</string>
     <string name="edge_note_smaller">Уменьшить текст заметки</string>
     <string name="edge_note_larger">Увеличить текст заметки</string>

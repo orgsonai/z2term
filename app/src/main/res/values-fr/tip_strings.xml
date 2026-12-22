@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tip_word_select_title">Appuyez deux fois sur un texte du terminal pour sélectionner un mot</string>
-    <string name="tip_word_select_body">Un chemin, un nom d’hôte ou une adresse IP est sélectionné d’un seul bloc, même s’il passe à la ligne suivante. Ensuite, faites glisser les poignées aux deux bouts pour changer la sélection. Sur un écran où une application lit la souris, le double appui va à cette application.</string>
-    <string name="tip_macro_bar_title">Appui long sur la barre de macros : liste et historique</string>
-    <string name="tip_macro_bar_body">Quand la barre de choix d’une macro ou la barre d’arrêt est affichée, appuyez longuement sur le nom de la macro pour ouvrir la liste des macros d’actions, où se trouve aussi l’historique. Si une macro est en cours, elle est d’abord mise en pause. Appuyez longuement sur ～ pour changer l’intensité des variations humaines.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Barre d’outils</string>
+    <string name="tip_toolbar_paste">Double appui sur 📋 → historique de collage</string>
+    <string name="tip_toolbar_brightness">Double appui sur 🔅 → luminosité</string>
+    <string name="tip_toolbar_log">Double appui sur ⚪ → réglages du journal du terminal</string>
+    <string name="tip_toolbar_kb_hide">Double appui sur ⌨ → masquer ou afficher le clavier</string>
+    <string name="tip_toolbar_kb_size">Triple appui sur ⌨ → taille du clavier</string>
+    <string name="tip_group_tabs">Onglets</string>
+    <string name="tip_tab_close">Double appui → fermer (confirmation seulement si quelque chose tourne)</string>
+    <string name="tip_tab_rename">Appui long puis relâcher → renommer</string>
+    <string name="tip_tab_reorder">Appui long puis glisser de côté → réordonner</string>
+    <string name="tip_tab_pinch">Pincer la barre d’onglets → changer la largeur de tous les onglets</string>
+    <string name="tip_tab_os">Appui long sur + → ouvrir dans un autre OS (aussi sur « Nouvel onglet » dans l’éditeur de groupes)</string>
+    <string name="tip_group_split">Division et diffusion</string>
+    <string name="tip_split_gui">Appui long sur 🖥 → GUI et terminal côte à côte</string>
+    <string name="tip_split_broadcast">Glisser + / 🖥 vers la gauche → 📡 apparaît, pour écrire dans plusieurs onglets à la fois</string>
+    <string name="tip_split_broadcast_note">Glissez de nouveau pour arrêter la diffusion.</string>
+    <string name="tip_group_keyboard">Clavier intégré</string>
+    <string name="tip_key_esc">Balayer ESC vers le haut / bas → coller / emoji</string>
+    <string name="tip_key_backspace">Balayer ⌫ vers la gauche / droite → effacer un mot / jusqu’au début de la ligne</string>
+    <string name="tip_key_voice">Balayer ⏎ vers la gauche → saisie vocale</string>
+    <string name="tip_key_voice_note">Android 12 ou plus, dans les onglets de terminal ; aussi sur la barre auxiliaire. L’accès au micro est demandé la première fois. Entrée n’est pas pressée ; dites seulement « send » pour la presser.</string>
+    <string name="tip_group_macro">Macros d’actions et panneau latéral</string>
+    <string name="tip_macro_bar">Appui long sur le nom dans la barre de macros → liste et historique</string>
+    <string name="tip_macro_human">Appui long sur ～ dans la barre de macros → intensité des variations humaines</string>
+    <string name="tip_edge_settings">Appui long hors d’un panneau ouvert → réglages du panneau</string>
+    <string name="tip_group_terminal">Terminal et commandes</string>
+    <string name="tip_term_select">Double appui sur du texte → sélectionner un mot, un chemin ou une adresse</string>
+    <string name="tip_term_commands">Taper z2term → liste des commandes intégrées</string>
+    <string name="tip_term_gui_clean">Taper z2gui clean → réinstaller une GUI qui ne démarre pas (vos fichiers restent)</string>
+    <string name="tip_term_ai">Demander à une IA → elle peut écrire des macros, comme des rappels ou un suivi RSS</string>
 </resources>

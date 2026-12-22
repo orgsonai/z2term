@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tip_word_select_title">Tippe im Terminal doppelt auf Text, um ein Wort auszuwählen</string>
-    <string name="tip_word_select_body">Ein Pfad, ein Hostname oder eine IP-Adresse wird als ein Stück ausgewählt, auch wenn er in die nächste Zeile umbricht. Danach ziehst du die Griffe an beiden Enden, um den Bereich zu ändern. Auf einem Bildschirm, auf dem eine App die Maus liest, geht das doppelte Tippen stattdessen an diese App.</string>
-    <string name="tip_macro_bar_title">Makroleiste lang drücken: Liste und Verlauf öffnen</string>
-    <string name="tip_macro_bar_body">Wenn die Leiste zur Makroauswahl oder die Stoppleiste zu sehen ist, drücke lange auf den Makronamen, um die Liste der Aktionsmakros zu öffnen. Dort findest du auch den Verlauf. Läuft ein Makro, wird es zuerst pausiert. Drücke lange auf ～, um die Stärke der menschenähnlichen Bedienung zu ändern.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Werkzeugleiste</string>
+    <string name="tip_toolbar_paste">📋 doppelt tippen → Einfügeverlauf</string>
+    <string name="tip_toolbar_brightness">🔅 doppelt tippen → Helligkeit</string>
+    <string name="tip_toolbar_log">⚪ doppelt tippen → Einstellungen des Terminalprotokolls</string>
+    <string name="tip_toolbar_kb_hide">⌨ doppelt tippen → Tastatur aus- oder einblenden</string>
+    <string name="tip_toolbar_kb_size">⌨ dreimal tippen → Tastaturgröße ändern</string>
+    <string name="tip_group_tabs">Tabs</string>
+    <string name="tip_tab_close">Doppelt tippen → schließen (Rückfrage nur, wenn noch etwas läuft)</string>
+    <string name="tip_tab_rename">Lang drücken und loslassen → umbenennen</string>
+    <string name="tip_tab_reorder">Lang drücken und seitlich ziehen → umsortieren</string>
+    <string name="tip_tab_pinch">Tableiste mit zwei Fingern auf- oder zuziehen → Breite aller Tabs ändern</string>
+    <string name="tip_tab_os">+ lang drücken → in einem anderen OS öffnen (auch bei „Neuer Tab“ im Gruppeneditor)</string>
+    <string name="tip_group_split">Teilen und Broadcast</string>
+    <string name="tip_split_gui">🖥 lang drücken → GUI und Terminal nebeneinander</string>
+    <string name="tip_split_broadcast">+ / 🖥 nach links schieben → 📡 erscheint, um in mehrere Tabs zugleich zu tippen</string>
+    <string name="tip_split_broadcast_note">Noch einmal schieben beendet den Broadcast.</string>
+    <string name="tip_group_keyboard">Eingebaute Tastatur</string>
+    <string name="tip_key_esc">ESC nach oben / unten wischen → Einfügen / Emoji</string>
+    <string name="tip_key_backspace">⌫ nach links / rechts wischen → Wort / bis zum Zeilenanfang löschen</string>
+    <string name="tip_key_voice">⏎ nach links wischen → per Sprache eingeben</string>
+    <string name="tip_key_voice_note">Ab Android 12, in Terminal-Tabs, auch auf der Zusatzleiste. Beim ersten Mal wird nach dem Mikrofon gefragt. Enter wird nicht gedrückt; sage nur „send“, um es zu drücken.</string>
+    <string name="tip_group_macro">Aktionsmakros und Randleiste</string>
+    <string name="tip_macro_bar">Namen auf der Makroleiste lang drücken → Liste und Verlauf</string>
+    <string name="tip_macro_human">～ auf der Makroleiste lang drücken → Stärke der menschenähnlichen Bedienung</string>
+    <string name="tip_edge_settings">Außerhalb eines offenen Panels lang drücken → Panel-Einstellungen</string>
+    <string name="tip_group_terminal">Terminal und Befehle</string>
+    <string name="tip_term_select">Text doppelt tippen → Wort, Pfad oder Adresse auswählen</string>
+    <string name="tip_term_commands">z2term eingeben → Liste der eigenen Befehle</string>
+    <string name="tip_term_gui_clean">z2gui clean eingeben → GUI neu installieren, die nicht startet (deine Dateien bleiben)</string>
+    <string name="tip_term_ai">Eine KI fragen → sie schreibt Makros wie Erinnerungen oder RSS-Abfragen</string>
 </resources>

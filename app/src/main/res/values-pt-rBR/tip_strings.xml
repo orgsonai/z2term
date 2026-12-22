@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tip_word_select_title">Toque duas vezes num texto do terminal para selecionar uma palavra</string>
-    <string name="tip_word_select_body">Um caminho, um nome de host ou um endereço IP é selecionado como uma peça só, mesmo quando continua na linha seguinte. Depois, arraste as alças das duas pontas para mudar o trecho. Numa tela em que um app lê o mouse, o toque duplo vai para esse app.</string>
-    <string name="tip_macro_bar_title">Toque e segure a barra de macros para abrir a lista e o histórico</string>
-    <string name="tip_macro_bar_body">Quando a barra de escolha de macro ou a barra de parada estiver visível, toque e segure o nome da macro para abrir a lista de macros de ações, onde também fica o histórico. Se houver uma em execução, ela é pausada primeiro. Toque e segure ～ para mudar a intensidade da variação humana.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Barra de ferramentas</string>
+    <string name="tip_toolbar_paste">Toque duas vezes em 📋 → histórico de colagem</string>
+    <string name="tip_toolbar_brightness">Toque duas vezes em 🔅 → brilho</string>
+    <string name="tip_toolbar_log">Toque duas vezes em ⚪ → configurações do log do terminal</string>
+    <string name="tip_toolbar_kb_hide">Toque duas vezes em ⌨ → ocultar ou mostrar o teclado</string>
+    <string name="tip_toolbar_kb_size">Toque três vezes em ⌨ → tamanho do teclado</string>
+    <string name="tip_group_tabs">Abas</string>
+    <string name="tip_tab_close">Toque duas vezes → fechar (só pergunta se algo estiver em execução)</string>
+    <string name="tip_tab_rename">Toque e segure, depois solte → renomear</string>
+    <string name="tip_tab_reorder">Toque e segure, depois arraste para o lado → reordenar</string>
+    <string name="tip_tab_pinch">Pince a barra de abas → mudar a largura de todas</string>
+    <string name="tip_tab_os">Toque e segure + → abrir em outro SO (também em “Nova aba” no editor de grupos)</string>
+    <string name="tip_group_split">Divisão e transmissão</string>
+    <string name="tip_split_gui">Toque e segure 🖥 → GUI e terminal lado a lado</string>
+    <string name="tip_split_broadcast">Deslize + / 🖥 para a esquerda → 📡 aparece, para digitar em várias abas de uma vez</string>
+    <string name="tip_split_broadcast_note">Deslize de novo para parar a transmissão.</string>
+    <string name="tip_group_keyboard">Teclado integrado</string>
+    <string name="tip_key_esc">Deslize ESC para cima / baixo → colar / emoji</string>
+    <string name="tip_key_backspace">Deslize ⌫ para a esquerda / direita → apagar uma palavra / até o início da linha</string>
+    <string name="tip_key_voice">Deslize ⏎ para a esquerda → digitar por voz</string>
+    <string name="tip_key_voice_note">Android 12 ou mais recente, em abas de terminal; também na barra auxiliar. O acesso ao microfone é pedido na primeira vez. Enter não é pressionado; diga só “send” para pressioná-lo.</string>
+    <string name="tip_group_macro">Macros de ações e painel lateral</string>
+    <string name="tip_macro_bar">Toque e segure o nome na barra de macros → lista e histórico</string>
+    <string name="tip_macro_human">Toque e segure ～ na barra de macros → intensidade da variação humana</string>
+    <string name="tip_edge_settings">Toque e segure fora de um painel aberto → configurações do painel</string>
+    <string name="tip_group_terminal">Terminal e comandos</string>
+    <string name="tip_term_select">Toque duas vezes no texto → selecionar uma palavra, caminho ou endereço</string>
+    <string name="tip_term_commands">Digite z2term → lista de comandos próprios</string>
+    <string name="tip_term_gui_clean">Digite z2gui clean → reinstalar uma GUI que não inicia (seus arquivos ficam)</string>
+    <string name="tip_term_ai">Peça a uma IA → ela pode escrever macros como lembretes ou leitura de RSS</string>
 </resources>

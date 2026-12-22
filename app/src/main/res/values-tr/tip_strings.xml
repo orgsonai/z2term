@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">Bir kelimeyi seçmek için terminaldeki metne iki kez dokunun</string>
-    <string name="tip_word_select_body">Bir yol, ana bilgisayar adı veya IP adresi, sonraki satıra taşsa bile tek parça olarak seçilir. Ardından aralığı değiştirmek için iki uçtaki tutamaçları sürükleyin. Bir uygulamanın fareyi okuduğu ekranda iki kez dokunma o uygulamaya gider.</string>
-    <string name="tip_macro_bar_title">Listeyi ve geçmişi açmak için makro çubuğuna uzun basın</string>
-    <string name="tip_macro_bar_body">Makro seçme çubuğu veya durdurma çubuğu görünürken makro adına uzun basınca eylem makroları listesi açılır; geçmiş de oradadır. Makro çalışıyorsa önce duraklatılır. İnsan benzeri kullanımın değişkenliğini ayarlamak için ～ simgesine uzun basın.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Araç çubuğu</string>
+    <string name="tip_toolbar_paste">📋 iki kez dokunma → yapıştırma geçmişi</string>
+    <string name="tip_toolbar_brightness">🔅 iki kez dokunma → parlaklık</string>
+    <string name="tip_toolbar_log">⚪ iki kez dokunma → terminal günlüğü ayarları</string>
+    <string name="tip_toolbar_kb_hide">⌨ iki kez dokunma → klavyeyi gizle veya göster</string>
+    <string name="tip_toolbar_kb_size">⌨ üç kez dokunma → klavye boyutu</string>
+    <string name="tip_group_tabs">Sekmeler</string>
+    <string name="tip_tab_close">İki kez dokunma → kapat (yalnızca çalışan bir şey varsa sorar)</string>
+    <string name="tip_tab_rename">Uzun basıp bırakma → yeniden adlandır</string>
+    <string name="tip_tab_reorder">Uzun basıp yana kaydırma → sırayı değiştir</string>
+    <string name="tip_tab_pinch">Sekme çubuğunda kıstırma → tüm sekmelerin genişliğini değiştir</string>
+    <string name="tip_tab_os">+ üzerine uzun basma → başka bir OS’ta aç (grup düzenleyicideki “Yeni sekme” için de geçerli)</string>
+    <string name="tip_group_split">Bölme ve yayın</string>
+    <string name="tip_split_gui">🖥 üzerine uzun basma → GUI ve terminal yan yana</string>
+    <string name="tip_split_broadcast">+ / 🖥 simgesini sola kaydırma → 📡 çıkar, birden çok sekmeye aynı anda yazılır</string>
+    <string name="tip_split_broadcast_note">Yayını durdurmak için yeniden kaydırın.</string>
+    <string name="tip_group_keyboard">Yerleşik klavye</string>
+    <string name="tip_key_esc">ESC tuşunu yukarı / aşağı kaydırma → yapıştır / emoji</string>
+    <string name="tip_key_backspace">⌫ tuşunu sola / sağa kaydırma → sözcüğü / satır başına kadar sil</string>
+    <string name="tip_key_voice">⏎ tuşunu sola kaydırma → sesle yazma</string>
+    <string name="tip_key_voice_note">Android 12 ve üzeri, terminal sekmelerinde; yardımcı tuş çubuğunda da çalışır. İlk seferde mikrofon izni istenir. Enter’a basılmaz; basmak için yalnızca “send” deyin.</string>
+    <string name="tip_group_macro">Eylem makroları ve kenar paneli</string>
+    <string name="tip_macro_bar">Makro çubuğundaki ada uzun basma → liste ve geçmiş</string>
+    <string name="tip_macro_human">Makro çubuğundaki ～ simgesine uzun basma → insan benzeri değişkenliğin gücü</string>
+    <string name="tip_edge_settings">Açık panelin dışına uzun basma → panel ayarları</string>
+    <string name="tip_group_terminal">Terminal ve komutlar</string>
+    <string name="tip_term_select">Metne iki kez dokunma → sözcük, yol veya adres seç</string>
+    <string name="tip_term_commands">z2term yazma → yerleşik komutların listesi</string>
+    <string name="tip_term_gui_clean">z2gui clean yazma → açılmayan GUI’yi yeniden kur (dosyalarınız kalır)</string>
+    <string name="tip_term_ai">Bir yapay zekâdan isteme → hatırlatıcı veya RSS denetimi gibi makrolar yazabilir</string>
 </resources>

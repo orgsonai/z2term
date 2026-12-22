@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">點兩下終端裡的文字，可以按單詞選取</string>
-    <string name="tip_word_select_body">路徑、主機名稱、IP 位址會作為一個整體被選取，即使折到下一行也會連起來選。選取之後，可以拖動兩端的控點來改變範圍。在讀取滑鼠操作的應用程式畫面裡，點兩下會交給那個應用程式。</string>
-    <string name="tip_macro_bar_title">長按巨集浮動列的名稱可開啟清單和記錄</string>
-    <string name="tip_macro_bar_body">顯示「選擇並執行」列或停止列時，長按巨集的名稱會開啟操作巨集清單，執行記錄也在那裡。如果巨集正在執行，會先暫停。長按 ～ 可以變更擬人操作的波動強度。</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">工具列</string>
+    <string name="tip_toolbar_paste">點兩下 📋 → 貼上記錄</string>
+    <string name="tip_toolbar_brightness">點兩下 🔅 → 調整亮度</string>
+    <string name="tip_toolbar_log">點兩下 ⚪ → 終端機記錄的詳細設定</string>
+    <string name="tip_toolbar_kb_hide">點兩下 ⌨ → 隱藏或顯示鍵盤</string>
+    <string name="tip_toolbar_kb_size">點三下 ⌨ → 調整鍵盤大小</string>
+    <string name="tip_group_tabs">分頁</string>
+    <string name="tip_tab_close">點兩下 → 關閉 (僅在有程式執行時確認)</string>
+    <string name="tip_tab_rename">長按後放開 → 重新命名</string>
+    <string name="tip_tab_reorder">長按並左右拖曳 → 調整順序</string>
+    <string name="tip_tab_pinch">在分頁列上雙指開合 → 改變所有分頁的寬度</string>
+    <string name="tip_tab_os">長按 + → 用另一個系統開啟 (群組編輯裡的「新增分頁」也一樣)</string>
+    <string name="tip_group_split">分割與廣播</string>
+    <string name="tip_split_gui">長按 🖥 → 圖形介面和終端機並排</string>
+    <string name="tip_split_broadcast">向左滑動 + / 🖥 → 出現 📡, 可同時向多個分頁輸入</string>
+    <string name="tip_split_broadcast_note">再滑一次即可停止廣播。</string>
+    <string name="tip_group_keyboard">內建鍵盤</string>
+    <string name="tip_key_esc">向上 / 向下撥 ESC → 貼上 / 表情符號</string>
+    <string name="tip_key_backspace">向左 / 向右撥 ⌫ → 刪除一個詞 / 刪到行首</string>
+    <string name="tip_key_voice">向左撥 ⏎ → 語音輸入</string>
+    <string name="tip_key_voice_note">需要 Android 12 以上, 在終端機分頁中使用, 輔助按鍵列也可以。首次使用會要求麥克風權限。不會按下 Enter; 只說「send」才會按下。</string>
+    <string name="tip_group_macro">操作巨集與側邊面板</string>
+    <string name="tip_macro_bar">長按巨集浮動列上的名稱 → 清單和執行記錄</string>
+    <string name="tip_macro_human">長按巨集浮動列上的 ～ → 擬人操作的波動強度</string>
+    <string name="tip_edge_settings">長按已開啟面板的外側 → 面板設定</string>
+    <string name="tip_group_terminal">終端機與命令</string>
+    <string name="tip_term_select">點兩下文字 → 依單字、路徑或位址選取</string>
+    <string name="tip_term_commands">輸入 z2term → 自訂命令一覽</string>
+    <string name="tip_term_gui_clean">輸入 z2gui clean → 重新安裝無法啟動的圖形介面 (檔案會保留)</string>
+    <string name="tip_term_ai">交給 AI → 可以撰寫提醒、RSS 檢查之類的巨集</string>
 </resources>

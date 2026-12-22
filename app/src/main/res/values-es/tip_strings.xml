@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小技 (Tips): 端末のダブルタップ選択 (1.0.6)。TipsSection -->
-    <string name="tip_word_select_title">Toca dos veces un texto del terminal para seleccionar una palabra</string>
-    <string name="tip_word_select_body">Una ruta, un nombre de host o una dirección IP se seleccionan de una pieza, aunque continúen en la línea siguiente. Después, arrastra los tiradores de los extremos para cambiar el rango. En una pantalla donde una app lee el ratón, el doble toque va a esa app.</string>
-    <string name="tip_macro_bar_title">Mantén pulsada la barra de macros para abrir la lista y el historial</string>
-    <string name="tip_macro_bar_body">Cuando se ve la barra para elegir una macro o la barra de parada, mantén pulsado el nombre de la macro para abrir la lista de macros de acciones, donde también está el historial. Si hay una en marcha, primero se pausa. Mantén pulsado ～ para cambiar la intensidad de la variación humana.</string>
+    <!-- 小技 (Tips)。1 行 = 「操作 → 起きること」(1.2.144)。並びは SettingsSheet の TipsSection -->
+    <string name="tip_group_toolbar">Barra de herramientas</string>
+    <string name="tip_toolbar_paste">Toca dos veces 📋 → historial de pegado</string>
+    <string name="tip_toolbar_brightness">Toca dos veces 🔅 → brillo</string>
+    <string name="tip_toolbar_log">Toca dos veces ⚪ → ajustes del registro del terminal</string>
+    <string name="tip_toolbar_kb_hide">Toca dos veces ⌨ → ocultar o mostrar el teclado</string>
+    <string name="tip_toolbar_kb_size">Toca tres veces ⌨ → cambiar el tamaño del teclado</string>
+    <string name="tip_group_tabs">Pestañas</string>
+    <string name="tip_tab_close">Toca dos veces → cerrar (solo pregunta si hay algo en marcha)</string>
+    <string name="tip_tab_rename">Mantén pulsado y suelta → cambiar el nombre</string>
+    <string name="tip_tab_reorder">Mantén pulsado y desliza a un lado → reordenar</string>
+    <string name="tip_tab_pinch">Pellizca la barra de pestañas → cambiar el ancho de todas</string>
+    <string name="tip_tab_os">Mantén pulsado + → abrir en otro sistema (también en «Nueva pestaña» del editor de grupos)</string>
+    <string name="tip_group_split">División y difusión</string>
+    <string name="tip_split_gui">Mantén pulsado 🖥 → GUI y terminal a la vez</string>
+    <string name="tip_split_broadcast">Desliza + / 🖥 a la izquierda → aparece 📡 para escribir en varias pestañas a la vez</string>
+    <string name="tip_split_broadcast_note">Desliza otra vez para detener la difusión.</string>
+    <string name="tip_group_keyboard">Teclado integrado</string>
+    <string name="tip_key_esc">Desliza ESC arriba / abajo → pegar / emojis</string>
+    <string name="tip_key_backspace">Desliza ⌫ a la izquierda / derecha → borrar una palabra / hasta el inicio de la línea</string>
+    <string name="tip_key_voice">Desliza ⏎ a la izquierda → escribir con la voz</string>
+    <string name="tip_key_voice_note">Android 12 o posterior, en pestañas de terminal; también en la barra auxiliar. La primera vez se pide permiso para el micrófono. No pulsa Intro; di solo «send» para pulsarlo.</string>
+    <string name="tip_group_macro">Macros de acciones y panel lateral</string>
+    <string name="tip_macro_bar">Mantén pulsado el nombre en la barra de macros → lista e historial</string>
+    <string name="tip_macro_human">Mantén pulsado ～ en la barra de macros → intensidad de la variación humana</string>
+    <string name="tip_edge_settings">Mantén pulsado fuera de un panel abierto → ajustes del panel</string>
+    <string name="tip_group_terminal">Terminal y comandos</string>
+    <string name="tip_term_select">Toca dos veces el texto → seleccionar una palabra, ruta o dirección</string>
+    <string name="tip_term_commands">Escribe z2term → lista de comandos propios</string>
+    <string name="tip_term_gui_clean">Escribe z2gui clean → reinstalar una GUI que no arranca (tus archivos se conservan)</string>
+    <string name="tip_term_ai">Pídeselo a una IA → puede escribir macros como recordatorios o lectura de RSS</string>
 </resources>
