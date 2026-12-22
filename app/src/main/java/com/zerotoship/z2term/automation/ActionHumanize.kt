@@ -26,6 +26,7 @@ import kotlin.random.Random
  * - **線** (`path`): スワイプとなぞるの道筋の膨らみ (定点の間のチェックポイントのずれ)・角の丸め・ふらつきと震え、
  *   払いの離す向き、記録した軌跡の震え。
  * - **到達点** (`aim`): 押す点・始点・終点・なぞるの通過点を 1 つずつ、画面の短辺の 0.3% (強さ 2) の円の中でずらす。
+ *   なぞるの通過点のずれは道のりに沿ってゆっくり変わる (1.2.138、[traceOffsets])。離れた点はほぼ別々にずれる。
  *   止まる終点では、ときどきその円の中で少し行き過ぎて戻る。記録した軌跡は形を保ったまま全体をずらす。
  *   手順の行末の `exact` はその手順だけ到達点を揺らさない。
  *
@@ -100,6 +101,16 @@ internal object ActionHumanize {
     private const val SHARP_TURN_DEG = 100.0
     /** 曲がりで速さを落とす下限 (巡航の速さに対する割合)。鋭い角でも止まりきらない。 */
     private const val MIN_CURVE_SPEED = 0.15
+    /**
+     * なぞるの通過点のずれが、道のりに沿ってどれくらいの幅でつながっているか (短辺の割合。1080 px なら約 65 px)。
+     * これより十分離れた点どうしは、ほぼ別々にずれる (1.2.138)。
+     */
+    private const val AIM_CORRELATION = 0.06
+    /**
+     * 区間の膨らみ (チェックポイント) を入れる最短の区間 (短辺の割合。1080 px なら約 43 px)。膨らみは離れた 2 点の間を
+     * 指が弧を描いて動くこと。図形を細かい点で書いたときの短い区間ごとに入れると、点の間隔ごとの波になる (1.2.138)。
+     */
+    private const val MIN_BULGE_SEGMENT = 0.04
 
     /** 強さ 2 を 1 とした倍率。 */
     private fun scale(level: Int) = level.coerceIn(0, MAX_LEVEL) / 2.0
@@ -201,20 +212,19 @@ internal object ActionHumanize {
                 x2 = path.last().x, y2 = path.last().y, ms = path.last().ms)
         }
         if (step.waypoints && step.secondPath.isEmpty() && step.path.size >= 2) {
-            // なぞるの通過点は 1 つずつ別々にずらす (形ごとずらすと、各点へはぴったり届いてしまう)。
+            // なぞるの通過点はそれぞれずらす (形ごとずらすと、各点へはぴったり届いてしまう)。ずれは道のりに沿って
+            // つながっていて、近い点どうしは同じ向きにずれる ([traceOffsets])。
             // 同じ点が続くのは、そこで止まっている時間 (z2-ui の --hold など)。続く点は同じだけずらす。
             val written = ActionGesture.convert(step.path, step.unit, "px", screen)
-            val aimed = mutableListOf<ActionGesture.Point>()
+            val distinct = mutableListOf<ActionGesture.Point>()
             val dwell = mutableListOf<Long>()
             written.forEachIndexed { i, p ->
                 val previous = written.getOrNull(i - 1)
-                if (previous != null && previous.x == p.x && previous.y == p.y) {
-                    dwell[dwell.lastIndex] += p.ms - previous.ms
-                } else {
-                    val (ox, oy) = offset()
-                    aimed += p.copy(x = clampX(p.x + ox), y = clampY(p.y + oy)); dwell += 0L
-                }
+                if (previous != null && previous.x == p.x && previous.y == p.y) dwell[dwell.lastIndex] += p.ms - previous.ms
+                else { distinct += p; dwell += 0L }
             }
+            val offsets = if (aim) traceOffsets(distinct, radius, short, random) else distinct.map { 0f to 0f }
+            val aimed = distinct.mapIndexed { i, p -> p.copy(x = clampX(p.x + offsets[i].first), y = clampY(p.y + offsets[i].second)) }
             val start = written.first().ms
             val total = written.last().ms - start
             if (aimed.size < 2) return step.copy(unit = "px", path = listOf(aimed[0].copy(ms = start), aimed[0].copy(ms = start + total)),
@@ -256,6 +266,36 @@ internal object ActionHumanize {
         val d = most * (0.3f + 0.4f * random.nextFloat())   // 震えの分の余白を残す
         if (d < 1.5f) return null
         return ActionGesture.Point(end.x + ux * d, end.y + uy * d, end.ms)
+    }
+
+    /**
+     * なぞるの通過点 [points] (px) のずれ (1.2.138)。点ごとに正規分布 (σ = 半径の 0.45) の乱数を引き、道のりで
+     * [AIM_CORRELATION] × 短辺の幅の正規分布の重みでならす。重みの二乗和の平方根で割るので、1 点のずれの大きさの分布は
+     * ならす前と同じ。離れた点 (盤面のマスなど) はほぼ別々にずれ、細かい点で書いた図形では隣どうしが同じ向きにずれて、
+     * 線はなめらかなまま少しずつふくらんだり戻ったりする。点ごとに別々にずらしていた頃は、隣どうしが逆に振れて
+     * 線がぎざぎざになっていた。ずれは半径 [radius] の円の中に収める。
+     */
+    private fun traceOffsets(points: List<ActionGesture.Point>, radius: Float, short: Int, random: Random): List<Pair<Float, Float>> {
+        val n = points.size
+        val sigma = 0.45 * radius
+        val gx = DoubleArray(n) { gaussian(random) }
+        val gy = DoubleArray(n) { gaussian(random) }
+        val arc = DoubleArray(n)
+        for (i in 1 until n) arc[i] = arc[i - 1] + hypot((points[i].x - points[i - 1].x).toDouble(), (points[i].y - points[i - 1].y).toDouble())
+        val width = AIM_CORRELATION * short
+        return (0 until n).map { i ->
+            var sx = 0.0; var sy = 0.0; var sw = 0.0
+            for (j in 0 until n) {
+                val d = (arc[j] - arc[i]) / width
+                if (abs(d) > 3) continue
+                val w = exp(-d * d / 2)
+                sx += w * gx[j]; sy += w * gy[j]; sw += w * w
+            }
+            var dx = sigma * sx / sqrt(sw); var dy = sigma * sy / sqrt(sw)
+            val r = hypot(dx, dy)
+            if (r > radius) { dx *= radius / r; dy *= radius / r }
+            dx.toFloat() to dy.toFloat()
+        }
     }
 
     /** 道のりに沿ってなめらかにつながった揺れ (-1..1 ほど)。2 つの正弦の和。 */
@@ -313,7 +353,7 @@ internal object ActionHumanize {
             if (i == n - 1) break
             val len = chord[i]
             val last = i == n - 2
-            if (parts.path && len > 8) {
+            if (parts.path && len > maxOf(8.0, MIN_BULGE_SEGMENT * short)) {
                 val ux = (fixed[i + 1].x - fixed[i].x) / len; val uy = (fixed[i + 1].y - fixed[i].y) / len
                 val amp = (minOf(0.05 * f, 0.6) * len).coerceAtMost(24 * f)
                 val k = (len / 160).toInt().coerceIn(1, 3)

@@ -343,4 +343,31 @@ class ActionHumanizeTest {
         }.average()
         assertTrue("roughness $rough", rough < 0.15)
     }
+
+    /** 円を細かい点で書いた drag (256 点、点の間は約 7 px)。 */
+    private fun denseCircle() = steps("drag px 20 " + (0 until 256).joinToString(" ") { i ->
+        val a = 2 * Math.PI * i / 255
+        "${(540 + 300 * kotlin.math.cos(a)).toInt()},${(1200 + 300 * kotlin.math.sin(a)).toInt()}"
+    }).single()
+
+    /** 円からのずれ (半径の差) の、隣どうしで行ったり来たりする分の平均 (px)。なめらかなずれなら小さい。 */
+    private fun zigzag(path: List<ActionGesture.Point>): Double {
+        val d = path.map { hypot(it.x - 540.0, it.y - 1200.0) - 300 }
+        return (1 until d.size - 1).sumOf { abs(d[it] - (d[it - 1] + d[it + 1]) / 2) } / (d.size - 2)
+    }
+
+    /**
+     * 細かい点で書いた図形は、揺らしても線がぎざぎざにならず、全体としてはふくらんだり戻ったりする (1.2.138)。
+     * 通過点を 1 つずつ別々にずらしていた頃は、強さ 5 で 1.16 px、20 で 4.74 px だった (揺らさなければ 0.30 px)。
+     */
+    @Test fun denseDragsStaySmoothButStillWander() {
+        val drag = denseCircle()
+        for ((level, least) in listOf(5 to 3.0, 10 to 6.0, 20 to 12.0)) {
+            val paths = (1..10).map { ActionHumanize.stroke(drag, screen, area, Random(it), level = level).path }
+            val rough = paths.map(::zigzag).average()
+            assertTrue("level $level zigzag $rough", rough < 0.4)
+            val wander = paths.map { path -> path.maxOf { abs(hypot(it.x - 540.0, it.y - 1200.0) - 300) } }.average()
+            assertTrue("level $level wander $wander", wander > least)
+        }
+    }
 }
