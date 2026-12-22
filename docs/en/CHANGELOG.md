@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.139 (versionCode 1312)** Added `calc NAME = EXPRESSION` to action macros. It works out addition, subtraction, multiplication, division and parentheses and stores the result in a variable. Expressions take numbers (decimals too) and `$NAME`. It counts in exact decimals (0.1 + 0.2 is 0.3), and division and the result are rounded to 6 decimal places. Division by 0 and the like stops the macro at that step.
+
 **1.2.138 (versionCode 1311)** In action macros, a `drag` that draws a shape with many close points turned jagged with human-like input on. Each drag point was moved its own random way, so neighbouring points swung opposite ways. The offset now changes gradually along the way, and nearby points move the same way: the line stays smooth and drifts out and back a little, like a hand. Points far apart, such as the cells of a board, still move almost independently.
 
 **1.2.137 (versionCode 1310)** Action macros can now take numbers such as tap positions, waits and repeat counts from variables. Write `$NAME`, as in `tap px $x 2227`, and the variable's value when the step runs goes there. Together with `add x -172` this taps a row of buttons one after another. Also added `repeat $COUNT`, `add NAME $OTHER` (adds another variable's value), the condition `var NAME<$OTHER` (compares two variables) and `type-var NAME` (types a variable's value into the input field). A name that was never set or a value that is not a number stops the macro at that step. `$` in `type` text and shell text stays as it is. Note that the condition `var NAME=$OTHER`, which used to compare with the text `$OTHER`, now compares with the other variable's value.

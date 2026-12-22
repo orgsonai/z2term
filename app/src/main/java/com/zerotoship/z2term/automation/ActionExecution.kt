@@ -353,6 +353,15 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                         variables[action.name] = value
                         cancelNext = schedule(0) { advance() }
                     }
+                    is ActionDefinition.Step.Calc -> {
+                        // `calc 名前 = 式` (1.2.139): 今の値で計算して入れる。失敗 (0 で割るなど) は手順の失敗。
+                        val value = ActionCalc.evaluate(ActionCalc.parse(action.expression), variables)
+                        check(action.name in variables || variables.size < ActionDefinition.MAX_VARIABLES) {
+                            "At most ${ActionDefinition.MAX_VARIABLES} variables"
+                        }
+                        variables[action.name] = value
+                        cancelNext = schedule(0) { advance() }
+                    }
                     is ActionDefinition.Step.Try -> {
                         push(Frame(action.body, macro, "$path.try.", recover = action.recover, args = frame.args))
                         cancelNext = schedule(CONTROL_DELAY_MS) { advance() }

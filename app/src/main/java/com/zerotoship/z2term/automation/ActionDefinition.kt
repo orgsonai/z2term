@@ -50,6 +50,8 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
          * 今の値 (まだ無ければ 0) に足す。`add 名前 $別の名前` (1.2.137) は別の変数の値を足す。
          */
         data class Set(val name: String, val value: String, val add: Boolean = false) : Step
+        /** `calc 名前 = 式` (1.2.139): [expression] を [ActionCalc] で計算して変数 [name] に入れる。式は保存の時に検査済み。 */
+        data class Calc(val name: String, val expression: String) : Step
         /**
          * `read-colors 名前 X,Y ...` (1.0.200): 1 回の撮影で [points] の色を読み、`RRGGBB` を空白で区切って
          * 変数 [name] に入れる。色の条件は 1 項ごとに 1 枚撮るので、盤面のように点が多いと 1 点 1 秒近くかかる。
@@ -476,6 +478,14 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                                 variableReference(value) != null) { "add takes a whole number or \$NAME" }
                         }
                         steps += Step.Set(words[1], value, add = words[0] == "add")
+                    }
+                    "calc" -> {
+                        require(headers["version"] == "2") { "calc requires version=2" }
+                        val match = Regex("calc\\s+([A-Za-z_][A-Za-z0-9_]{0,31})\\s*=\\s*(.*)").matchEntire(line)
+                        require(match != null) { "Use calc NAME = EXPRESSION (+ - * / and parentheses; names: letters, digits, _; up to 32)" }
+                        val expression = match.groupValues[2].trim()
+                        ActionCalc.parse(expression)
+                        steps += Step.Calc(match.groupValues[1], expression)
                     }
                     "read-colors" -> {
                         require(headers["version"] == "2") { "read-colors requires version=2" }

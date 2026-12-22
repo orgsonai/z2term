@@ -210,6 +210,30 @@ end
 - `$` in `type` text, `set` values, element selectors (`click text=…` and so on) and shell text stays as it is. Call values `$1` to `$9` work as before (variable names never start with a digit, so they do not clash).
 - The step editor opens lines with `$NAME` as text, since the number fields cannot take `$`.
 
+### Calculate (calc, 1.2.139)
+
+`calc NAME = EXPRESSION` stores the result in a variable. This splits the screen width into three columns and taps the middle of each in turn:
+
+```text
+version=2
+screen=current
+set w 1080
+set i 0
+repeat 3
+  calc x = $w / 6 + $i * $w / 3    # 180, 540, 900
+  tap px $x 1200
+  wait 400
+  add i 1
+end
+```
+
+- An expression may use `+` `-` `*` `/`, parentheses, numbers (decimals such as `3.5` too) and `$NAME`. Signs work too, as in `-$step`. Multiplication and division come first; operations of the same rank go from left to right.
+- It counts in exact decimals (`0.1 + 0.2` is `0.3`). Division and the result are rounded to 6 decimal places (`10 / 3` is `3.333333`). The result is stored in the usual form, such as `3`, `2.5` or `-0.25`.
+- Division by 0, a variable that was never set, a value that is not a number and a result that is too large (10^15 or more) fail at that step (`try` can catch it). The shape of the expression (matching parentheses and so on) is checked when saved.
+- `add` only adds to whole numbers. To step a variable that holds a decimal, write `calc x = $x + 0.5`.
+- There is no sin, cos, random number or text handling. Beyond this, use the shell (`run-output`; shell steps see variables as `$Z2_VAR_NAME`).
+- `calc` counts as an instruction.
+
 ### Read many screen colours at once (1.0.200)
 
 When you need the colours of many points, such as a game board, read them from one capture with `read-colors` and decide in the shell.

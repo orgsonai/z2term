@@ -235,6 +235,7 @@ internal object ActionRuntime {
                 is ActionDefinition.Step.Break -> "break"
                 is ActionDefinition.Step.Try -> "try"
                 is ActionDefinition.Step.Set -> if (step.add) "add" else "set"
+                is ActionDefinition.Step.Calc -> "calc"
                 is ActionDefinition.Step.ReadColors -> "read-colors"
                 is ActionDefinition.Step.Input -> if (step.variable != null) "type-var" else if (step.text == null) "enter" else "type"
                 is ActionDefinition.Step.UiTap -> "tap-ui"
@@ -417,7 +418,8 @@ internal object ActionRuntime {
         when (step) {
             is ActionDefinition.Step.Repeat, is ActionDefinition.Step.Branch, is ActionDefinition.Step.Call,
             is ActionDefinition.Step.Watch, is ActionDefinition.Step.RunOutput, is ActionDefinition.Step.Break,
-            is ActionDefinition.Step.Try, is ActionDefinition.Step.Set, is ActionDefinition.Step.Deferred ->
+            is ActionDefinition.Step.Try, is ActionDefinition.Step.Set, is ActionDefinition.Step.Deferred,
+            is ActionDefinition.Step.Calc ->
                 error("Control flow must be handled by the execution engine")
             is ActionDefinition.Step.Ui -> {
                 val resolved = step.copy(target = target(step.target))
