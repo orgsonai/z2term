@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.140 (versionCode 1313)** The right side of a condition in action macros can now be a calculation, as in `if var foo>$bar - 40` or `repeat until var foo>$hoge / 2`. It takes the same four operations and parentheses as `calc`. With `=`, only an expression that contains a `$NAME` is worked out; text such as `2026-12-22` is still compared as text.
+
 **1.2.139 (versionCode 1312)** Added `calc NAME = EXPRESSION` to action macros. It works out addition, subtraction, multiplication, division and parentheses and stores the result in a variable. Expressions take numbers (decimals too) and `$NAME`. It counts in exact decimals (0.1 + 0.2 is 0.3), and division and the result are rounded to 6 decimal places. Division by 0 and the like stops the macro at that step.
 
 **1.2.138 (versionCode 1311)** In action macros, a `drag` that draws a shape with many close points turned jagged with human-like input on. Each drag point was moved its own random way, so neighbouring points swung opposite ways. The offset now changes gradually along the way, and nearby points move the same way: the line stays smooth and drifts out and back a little, like a hand. Points far apart, such as the cells of a board, still move almost independently.

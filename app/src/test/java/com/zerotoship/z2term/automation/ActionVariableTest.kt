@@ -138,6 +138,34 @@ class ActionVariableTest {
         assertTrue(matches("var a=\$b", mapOf("a" to "4", "b" to "4.0")))
     }
 
+    /** 条件の右側の計算 (1.2.140、issue #11)。 */
+    @Test fun compareWithCalculation() {
+        fun matches(spec: String, vars: Map<String, String>) =
+            ActionCondition.variableMatches(ActionCondition.parse(spec).terms.single() as ActionCondition.Term.Var, vars)
+        assertTrue(matches("var foo>\$bar - 40", mapOf("foo" to "61", "bar" to "100")))
+        assertFalse(matches("var foo>\$bar - 40", mapOf("foo" to "60", "bar" to "100")))
+        assertTrue(matches("var foo<(\$a + \$b) * 2", mapOf("foo" to "9", "a" to "2", "b" to "3")))
+        assertTrue(matches("var foo>100 / 2", mapOf("foo" to "51")))
+        assertTrue(matches("var foo=\$a + 0.2", mapOf("foo" to "0.3", "a" to "0.1")))
+        // `=` は $名前 の無いもの・式の形でないものを文字のまま比べる。
+        assertTrue(matches("var day=2026-12-22", mapOf("day" to "2026-12-22")))
+        assertFalse(matches("var n=4-1", mapOf("n" to "3")))
+        assertTrue(matches("var path=\$HOME/tmp", mapOf("path" to "\$HOME/tmp")))
+        // 書き間違いは保存の時、値の間違いは動かす時に失敗する。
+        for (spec in listOf("var a>\$b -", "var a<(\$b", "var a>b - 1", "var a>=\$b")) {
+            assertThrows(spec, IllegalArgumentException::class.java) { ActionCondition.parse(spec) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { matches("var a>\$nope - 1", mapOf("a" to "1")) }
+        assertThrows(IllegalArgumentException::class.java) { matches("var a>1 / \$b", mapOf("a" to "1", "b" to "0")) }
+        // ほかの条件と並べられる。
+        assertEquals(3, ActionCondition.parse("var a>\$b - 40,charging|var a<\$b / 2").terms.size)
+        // 繰り返しの中では毎回計算し直す。
+        val (result, sent) = runAll("version=2\ntimeout=0\nset hoge 10\nrepeat until var foo>\$hoge / 2\n" +
+            "  wait 1\n  add foo 1\n  add hoge -1\nend")
+        assertEquals("completed", result?.state)
+        assertEquals(4, sent.count { it == ActionDefinition.Step.Wait(1) })
+    }
+
     @Test fun typeVarTypesTheValue() {
         val (result, sent) = runAll("version=2\ntimeout=0\nset word 残り \$x 円\ntype-var word")
         assertEquals("completed", result?.state)

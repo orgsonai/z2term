@@ -41,8 +41,8 @@ fun z2ActionScript(lang: String): String {
         ja = "${d}名前 で、数を書く所に変数のその時の値を入れられます: tap・long-press・swipe・double-tap・pinch-in/pinch-out・swipe-two・drag・scroll の座標と時間、wait ミリ秒、repeat ${d}名前（0〜10000）、add 名前 ${d}別の名前、var 名前<${d}別の名前。値はその手順を動かす時に読み、入れていない名前や数でない値はそこで失敗します。type-var 名前 は変数の値をフォーカスのある入力欄に打ちます。type の文字・set の値・対象の指定・シェルの文の ${d} はそのままです。"
     )
     val calcHelp = t("action.calcHelp",
-        en = "calc NAME = EXPRESSION works out + - * /, parentheses, numbers (decimals too) and ${d}NAME and stores the result in variable NAME. Multiplication and division come before addition and subtraction. It counts in exact decimals (0.1 + 0.2 is 0.3); division and the result are rounded to 6 decimal places. Division by 0, a variable that was never set or a value that is not a number fails the step. For more (sin, random numbers …) use run-output.",
-        ja = "calc 名前 = 式 は + - * /・かっこ・数（小数も）・${d}名前 で計算し、答えを変数 名前 に入れます。かけ算と割り算を先にします。10進数のまま正確に計算し（0.1 + 0.2 は 0.3）、割り算と答えは小数第6位で丸めます。0で割る・入れていない変数・数でない値はその手順の失敗です。それより先（sin・乱数など）は run-output を使います。"
+        en = "calc NAME = EXPRESSION works out + - * /, parentheses, numbers (decimals too) and ${d}NAME and stores the result in variable NAME. Multiplication and division come before addition and subtraction. It counts in exact decimals (0.1 + 0.2 is 0.3); division and the result are rounded to 6 decimal places. Division by 0, a variable that was never set or a value that is not a number fails the step. The right side of a var condition takes an expression too: if var foo>${d}bar - 40 (with =, only an expression that has a ${d}NAME; anything else is text). For more (sin, random numbers …) use run-output.",
+        ja = "calc 名前 = 式 は + - * /・かっこ・数（小数も）・${d}名前 で計算し、答えを変数 名前 に入れます。かけ算と割り算を先にします。10進数のまま正確に計算し（0.1 + 0.2 は 0.3）、割り算と答えは小数第6位で丸めます。0で割る・入れていない変数・数でない値はその手順の失敗です。条件の var の右側にも式を書けます: if var foo>${d}bar - 40（= では ${d}名前 を含む式だけを計算し、ほかは文字として比べます）。それより先（sin・乱数など）は run-output を使います。"
     )
     val readColorsHelp = t("action.readColorsHelp",
         en = "read-colors NAME X,Y ... reads up to 32 points (px; needs screen=) from one capture and stores them in variable NAME as RRGGBB separated by spaces, in the order written. Colour conditions take one capture per term (about a second each), so use this when you need many points. Shell steps read it as ${d}Z2_VAR_NAME.",
@@ -92,7 +92,7 @@ fun z2ActionScript(lang: String): String {
         |# call NAME [VALUE...] / ${d}1..${d}9 ${d}# in the called macro (version=2)
         |# set NAME VALUE / add NAME NUMBER / condition var NAME=|<|>VALUE (version=2)
         |# ${d}NAME in numbers: tap px ${d}x 2227 / wait ${d}ms / repeat ${d}n / add x ${d}step / var x<${d}end / type-var NAME (version=2)
-        |# calc NAME = EXPRESSION (+ - * / and parentheses, decimals, ${d}NAME; version=2)
+        |# calc NAME = EXPRESSION (+ - * / and parentheses, decimals, ${d}NAME; version=2) / if var foo>${d}bar - 40
         |# read-colors NAME X,Y ... (version=2; screen=; up to 32 points from one capture -> ${d}Z2_VAR_NAME)
         |# wait-until MILLISECONDS CONDITION / wait-while MILLISECONDS CONDITION (version=2; 0 = no own limit)
         |# watch CONDITION call NAME / run-output SHELL_TEXT (version=2)

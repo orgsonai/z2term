@@ -31,7 +31,10 @@ internal object ActionCondition {
         }
         /** The shell [text] exits with status 0. */
         data class Shell(override val negate: Boolean, val text: String) : Term
-        /** `var 名前=値` / `<` / `>` (1.0.192): a macro variable; one not set yet is 0. */
+        /**
+         * `var 名前=値` / `<` / `>` (1.0.192): a macro variable; one not set yet is 0.
+         * [value] may be a calculation such as `$bar - 40` (1.2.140, see [calculation]).
+         */
         data class Var(override val negate: Boolean, val name: String, val operator: String, val value: String) : Term
     }
     /** OR of AND groups. */
@@ -109,9 +112,13 @@ internal object ActionCondition {
                 val match = Regex("([A-Za-z_][A-Za-z0-9_]{0,31})\\s*([=<>])\\s*(.+)").matchEntire(argument)
                     ?: throw IllegalArgumentException("Use var NAME=VALUE, var NAME<NUMBER or var NAME>NUMBER")
                 val (name, operator, value) = match.destructured
-                // 右側は `$名前` (1.2.137) なら、その時の別の変数の値と比べる。
-                if (operator != "=") require(value.trim().toDoubleOrNull()?.isFinite() == true ||
-                    ActionDefinition.variableReference(value) != null) { "var < and > compare numbers" }
+                // 右側は `$名前` (1.2.137) なら、その時の別の変数の値と比べる。式 (1.2.140) なら計算した答えと比べる。
+                if (operator != "=" && value.trim().toDoubleOrNull()?.isFinite() != true &&
+                    ActionDefinition.variableReference(value) == null) {
+                    try { ActionCalc.parse(value) } catch (e: IllegalArgumentException) {
+                        throw IllegalArgumentException("var < and > compare numbers (${e.message})")
+                    }
+                }
                 return Term.Var(negate, name, operator, value.trim())
             }
         }
@@ -137,14 +144,32 @@ internal object ActionCondition {
     fun validate(spec: String) { parse(spec) }
 
     /**
+     * The calculation on the right side of [term] (1.2.140), or null when it is a plain value or a lone `$NAME`.
+     * `=` also compares text, so there only a well-formed expression with a `$NAME` in it is worked out:
+     * `var day=2026-12-22` stays text.
+     */
+    private fun calculation(term: Term.Var): ActionCalc.Expr? {
+        if (term.value.toDoubleOrNull() != null || ActionDefinition.variableReference(term.value) != null) return null
+        if (term.operator != "=") return ActionCalc.parse(term.value)
+        val expression = try { ActionCalc.parse(term.value) } catch (_: IllegalArgumentException) { return null }
+        return expression.takeIf { ActionCalc.variables(it).isNotEmpty() }
+    }
+
+    /**
      * Before negation. Numbers compare as numbers; `=` falls back to exact text.
      * A right side of `$NAME` (1.2.137) is that variable's current value; it must have been set.
+     * A right side that is a [calculation] is worked out with the current values.
      */
     fun variableMatches(term: Term.Var, variables: Map<String, String>): Boolean {
         val have = variables[term.name] ?: "0"
         val actual = have.toDoubleOrNull()
         val other = ActionDefinition.variableReference(term.value)
-        val wanted = if (other == null) term.value else checkNotNull(variables[other]) { "Variable $other is not set" }
+        val expression = calculation(term)
+        val wanted = when {
+            expression != null -> ActionCalc.evaluate(expression, variables)
+            other != null -> checkNotNull(variables[other]) { "Variable $other is not set" }
+            else -> term.value
+        }
         val expected = wanted.toDoubleOrNull()
         return when (term.operator) {
             "=" -> if (actual != null && expected != null) actual == expected else have == wanted

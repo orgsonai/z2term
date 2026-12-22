@@ -231,6 +231,7 @@ end
 - It counts in exact decimals (`0.1 + 0.2` is `0.3`). Division and the result are rounded to 6 decimal places (`10 / 3` is `3.333333`). The result is stored in the usual form, such as `3`, `2.5` or `-0.25`.
 - Division by 0, a variable that was never set, a value that is not a number and a result that is too large (10^15 or more) fail at that step (`try` can catch it). The shape of the expression (matching parentheses and so on) is checked when saved.
 - `add` only adds to whole numbers. To step a variable that holds a decimal, write `calc x = $x + 0.5`.
+- The right side of a `var` condition takes the same expressions (1.2.140): `if var foo>$bar - 40`, `repeat until var foo>$hoge / 2`. It is worked out again with the current values each time the condition is checked. With `=`, only an expression that contains a `$NAME` is worked out; anything else (such as `2026-12-22`) is compared as text. The left side is a variable name only.
 - There is no sin, cos, random number or text handling. Beyond this, use the shell (`run-output`; shell steps see variables as `$Z2_VAR_NAME`).
 - `calc` counts as an instruction.
 
