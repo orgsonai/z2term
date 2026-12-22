@@ -1,0 +1,6 @@
+1.2.136
+
+- New "Display size" (Small, Medium, Large) in Settings › Display: resizes the app screens and edge panel settings; terminal text and keyboard keep their size.
+- New z2-rec records the screen (MP4, internal audio or mic).
+- Fixed edge panel settings items stretching to several screens and tabs breaking mid-word in long languages (e.g. Russian) or large display sizes.
+- Fixed a connection's service choices and the automation "+ New" button being untappable at a large size.
