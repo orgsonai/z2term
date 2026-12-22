@@ -1,0 +1,4 @@
+1.2.138
+
+- Action macros can take tap positions, waits and repeat counts from variables (write tap px $x 2227). Also added repeat $COUNT, add NAME $OTHER, var NAME<$OTHER and type-var NAME.
+- Fixed a drag through many close points turning jagged with human-like input on. The line now stays smooth and drifts out and back a little.
