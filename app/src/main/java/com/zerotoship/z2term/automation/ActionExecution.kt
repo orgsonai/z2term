@@ -76,7 +76,7 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
     /** The step being sent (null between steps). Decides whether a watch may cut it short. */
     private var inFlight: ActionDefinition.Step? = null
     /** A `watch` stays registered until the block it was written in ([owner]) ends. */
-    private class Watching(val owner: Frame, val step: ActionDefinition.Step.Watch)
+    private class Watching(val owner: Frame, val step: ActionDefinition.Step.Watch, val path: String)
     private val watches = mutableListOf<Watching>()
     /** The handler frame a watch started; no watch fires again until it ends. */
     private var handling: Frame? = null
@@ -243,12 +243,14 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
             val until = frame.until
             if (frame.loop && until != null && frame.index == 0 && !frame.checked) {
                 frame.checked = true
+                // 条件の失敗は、直前に動いた手順ではなく repeat の行の失敗として知らせる。
+                fun failUntil(error: String) { macro = frame.macro; path = frame.prefix.removeSuffix("."); fail(error) }
                 fun leave(matched: Boolean) {
                     if (matched) { frame.exit = true; frame.index = frame.steps.size }
                     cancelNext = schedule(CONTROL_DELAY_MS) { advance() }
                 }
                 if (test == null) {
-                    try { leave(condition(until)) } catch (e: Exception) { fail(e.message ?: "Condition failed") }
+                    try { leave(condition(until)) } catch (e: Exception) { failUntil(e.message ?: "Condition failed") }
                     return
                 }
                 val tried = attempt
@@ -258,10 +260,10 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                     test(until, frame.untilTarget) answer@{ matched, error ->
                         if (answered || !running || token != generation || tried != attempt) return@answer
                         answered = true; cancelStep = null; stepInFlight = false; untilInFlight = false
-                        if (error != null || matched == null) { fail(error ?: "Condition failed"); return@answer }
+                        if (error != null || matched == null) { failUntil(error ?: "Condition failed"); return@answer }
                         leave(matched)
                     }
-                } catch (e: Exception) { fail(e.message ?: "Condition failed"); return }
+                } catch (e: Exception) { failUntil(e.message ?: "Condition failed"); return }
                 if (!answered && running && token == generation && tried == attempt) cancelStep = cancel
                 else if (!answered) runCatching { cancel?.invoke() }
                 return
@@ -373,7 +375,7 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                     }
                     is ActionDefinition.Step.Watch -> {
                         checkNotNull(test) { "watch requires a condition evaluator" }
-                        if (watches.none { it.owner === frame && it.step === action }) watches += Watching(frame, action)
+                        if (watches.none { it.owner === frame && it.step === action }) watches += Watching(frame, action, path)
                         startPolling?.invoke()
                         cancelNext = schedule(CONTROL_DELAY_MS) { advance() }
                     }
@@ -435,18 +437,20 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                 if (position == list.size) { cancelPoll = schedule(WATCH_INTERVAL_MS) { poll() }; return }
                 val watch = list[position]
                 if (watches.none { it === watch }) { check(position + 1); return }
+                // 見張りの条件の失敗は、動いていた手順ではなく watch の行の失敗として知らせる。
+                fun failWatch(error: String) { macro = watch.owner.macro; path = watch.path; finish("failed", error) }
                 var answered = false
                 val stop = try {
                     evaluate(watch.step.condition, watch.step.target) answer@{ matched, error ->
                         if (answered || !running || token != generation || round != pollRound) return@answer
                         answered = true; pollTest = null
                         when {
-                            error != null || matched == null -> finish("failed", error ?: "Condition failed")
+                            error != null || matched == null -> failWatch(error ?: "Condition failed")
                             matched -> { fire(watch.step); cancelPoll = schedule(WATCH_INTERVAL_MS) { poll() } }
                             else -> check(position + 1)
                         }
                     }
-                } catch (e: Exception) { finish("failed", e.message ?: "Condition failed"); return }
+                } catch (e: Exception) { failWatch(e.message ?: "Condition failed"); return }
                 if (!answered && running && round == pollRound) pollTest = stop
                 else if (!answered) runCatching { stop?.invoke() }
             }

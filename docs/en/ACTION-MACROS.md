@@ -276,6 +276,16 @@ The caller writes the values after the name, separated by spaces: `call tap-at 5
 - `watch` handlers take no values.
 - The form for "Call saved macro" has a Values field.
 
+### Find out why a macro stopped (1.2.142)
+
+When a macro stops partway, a notification tells you why and where.
+
+- It appears when a step fails, on a time-out or the instruction limit, and when the screen turning off, a lock, a rotation or a lost accessibility connection stops the run. It does not appear when the macro finishes, when you stop it yourself, or when `try` caught the failure.
+- The place is the line number in the macro text and the line itself, with the pass inside a loop and the name of a called macro. Text for `type`, shell text, `set` values and values passed by `call` are left out.
+- Common reasons are in the app language; others stay in English or as the command's error output.
+- It makes no sound or vibration. Each macro keeps only its latest notification, and starting the macro again clears it. Tap it to open the run history.
+- Turn it off with "Notify when a macro stops partway" in the screen actions tab (on by default).
+
 ### A way out when something fails (try, 1.0.190)
 
 Keeps one missing element in a long loop from ending the whole macro.

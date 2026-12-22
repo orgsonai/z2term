@@ -122,12 +122,19 @@ internal class ActionMacrosEditor(
                 AppLock.state.collect { state ->
                     render()
                     if (!embedded && state == AppLock.State.LOCKED && !unlockFailed) promptUnlock()
-                    if (state == AppLock.State.UNLOCKED) restoreStep()
+                    if (state == AppLock.State.UNLOCKED) {
+                        restoreStep()
+                        if (historyRequested) { historyRequested = false; showHistory() }
+                    }
                 }
             }
         }
         io({ AppCatalog.launchableApps(this) }) { apps = it }
     }
+
+    /** 実行履歴を、画面が前に出てロックが外れたところで開く (止まったときの通知から、1.2.142)。 */
+    fun openHistory() { historyRequested = true }
+    private var historyRequested = false
 
     private fun promptUnlock() {
         if (unlockPromptShowing) return
@@ -412,6 +419,23 @@ internal class ActionMacrosEditor(
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(keepSwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        })
+        // 途中で止まったときに理由を通知で知らせるか (1.2.142、既定はオン)。
+        val failureSwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.failureNoticeEnabled(this)).apply {
+            contentDescription = getString(R.string.action_fail_setting)
+            setOnCheckedChangeListener { _, value -> ActionRunOverlay.setFailureNoticeEnabled(this@ActionMacrosEditor, value) }
+        }
+        add(ActionUi.card(this, vertical = false).apply {
+            foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
+            isClickable = true
+            setOnClickListener { failureSwitch.toggle() }
+            addView(column().apply {
+                addView(ActionUi.label(this@ActionMacrosEditor, getString(R.string.action_fail_setting), 13f))
+                addView(ActionUi.caption(this@ActionMacrosEditor, getString(R.string.action_fail_setting_desc)).apply {
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(failureSwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         })
         // AI 操作の「操作の軌跡を表示」と同じ描き方で、マクロの指を見せる (1.0.185)。
         val trailSwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.trailEnabled(this)).apply {
@@ -923,7 +947,7 @@ internal class ActionMacrosEditor(
             else if (status.has("detail") && !status.isNull("detail") && status.optString("state") !in listOf("step", "branch")) status.optString("detail") else ""
         val location = if (status.optString("path").isNotEmpty()) "\n" + getString(R.string.action_edit_location,
             status.optString("action_macro"), status.optString("path"), status.optInt("iteration", 1)) else ""
-        return result + location + if (error.isNotEmpty()) "\n$error" else ""
+        return result + location + if (error.isNotEmpty()) "\n" + ActionFailure.describe(this, error) else ""
     }
     private fun showHistory() {
         val history = runCatching { JSONArray(ActionRuntime.history(this)) }.getOrElse { message(it.message.orEmpty()); return }

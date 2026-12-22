@@ -63,6 +63,7 @@ internal object ActionRunOverlay {
     private const val KEY_Y = "y"
     private const val KEY_PICKED = "picked"
     private const val KEY_KEEP = "keep"
+    private const val KEY_FAILURE = "failure_notice"
     /** 触れない窓へ変えてから入力に反映されるまで (60 Hz で数フレーム分)。 */
     const val SETTLE_MS = 100L
     /** 帯を隠した操作が終わってから戻すまで。 */
@@ -86,6 +87,10 @@ internal object ActionRunOverlay {
     /** 終わったあとも帯を残すか (1.0.196、既定 OFF = 閉じる)。残すときは「選んで実行」の帯に替える。 */
     fun keepEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KEEP, false)
     fun setKeepEnabled(context: Context, value: Boolean) { prefs(context).edit().putBoolean(KEY_KEEP, value).apply() }
+
+    /** 途中で止まったときに理由を通知で知らせるか (1.2.142、既定 ON)。出すのは [ActionFailure]。 */
+    fun failureNoticeEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_FAILURE, true)
+    fun setFailureNoticeEnabled(context: Context, value: Boolean) { prefs(context).edit().putBoolean(KEY_FAILURE, value).apply() }
 
     private var service: AccessibilityService? = null
     private var root: View? = null

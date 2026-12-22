@@ -1,6 +1,7 @@
 package com.zerotoship.z2term.automation
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -37,7 +38,13 @@ class ActionMacrosActivity : ComponentActivity() {
         lifecycleScope.launch {
             AppSettings(applicationContext).flow.collect { AppLock.applyPolicy(it.appLockEnabled, it.appLockGraceSec) }
         }
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_HISTORY, false)) editor.openHistory()
         editor.start()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_HISTORY, false)) editor.openHistory()
     }
 
     override fun onStart() { super.onStart(); AppLock.onEnterForeground() }
@@ -58,4 +65,8 @@ class ActionMacrosActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
     override fun onDestroy() { editor.dispose(); super.onDestroy() }
+    companion object {
+        /** 開いたら実行履歴を出す (止まったときの通知から、1.2.142)。 */
+        const val EXTRA_HISTORY = "open_history"
+    }
 }

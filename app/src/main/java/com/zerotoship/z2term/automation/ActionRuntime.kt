@@ -40,7 +40,9 @@ internal object ActionRuntime {
         val awaitBackground: Boolean = false, val allowOwnForeground: Boolean = false, var cancelStart: (() -> Unit)? = null,
         var target: String? = null, var service: ActionService? = null, var watchdog: Runnable? = null,
         /** Started from the macro chooser: show the stop bar even when its setting is off. */
-        val bar: Boolean = false) {
+        val bar: Boolean = false,
+        /** 始めた時のマクロの本文 (名前 → 本文)。止まった場所の行を知らせるのに使う (途中で編集されてもずれない)。 */
+        val sources: Map<String, String> = emptyMap()) {
         val definition get() = program.root
         /** 人らしい操作の強さ (0 はなし)。最初のマクロの `human=` で始まり、停止の帯の ～ で入り切りできる。 */
         var humanLevel: Int = program.root.humanLevel
@@ -133,6 +135,8 @@ internal object ActionRuntime {
     fun start(context: Context, name: String, background: (() -> Unit)? = null, waitForForeground: Boolean = false,
         bar: Boolean = false, args: List<String> = emptyList(), human: Boolean? = null): String {
         val program = store(context).snapshot(name, args)
+        val sources = program.definitions.keys.map { it.substringBefore('\u0000') }.distinct()
+            .mapNotNull { macro -> runCatching { macro to store(context).readText(macro) }.getOrNull() }.toMap()
         return EdgeRuntime.onMain {
             check(!ActionCoordinatePicker.active) { context.getString(com.zerotoship.z2term.R.string.action_pick_busy) }
             check(current == null) { "An action macro is already running; use z2-action status or stop" }
@@ -149,7 +153,7 @@ internal object ActionRuntime {
             val app = context.applicationContext
             val run = Run(UUID.randomUUID().toString(), name, program, app, geometry, ActionExecution(::schedule), EdgeRunner(app),
                 awaitBackground = waitForForeground || (program.usesCurrentTarget && background != null), allowOwnForeground = waitForForeground,
-                bar = bar)
+                bar = bar, sources = sources)
             // 選ぶ帯の ～ (1.0.196): 入れるならマクロの強さ (書いていなければ既定)、切るなら 0。この実行だけ。
             human?.let { run.humanLevel = if (it) run.humanRestore else 0 }
             checkDevice(run)
@@ -157,6 +161,7 @@ internal object ActionRuntime {
             try {
                 EdgeRuntime.suspendForActions(true)
                 log(run, "queued")
+                runCatching { ActionFailure.clear(app, name) }
                 val watchdog = object : Runnable {
                     override fun run() {
                         if (current !== run) return
@@ -704,6 +709,11 @@ internal object ActionRuntime {
         run.resumeWaiters.toList().forEach { waiter -> runCatching { waiter(response) } }
         run.resumeWaiters.clear()
         runCatching { log(run, result.state, result.error) }
+        if (ActionFailure.shouldNotify(result.state, result.error)) runCatching {
+            val macro = run.engine.macro.ifBlank { run.name }
+            ActionFailure.notify(run.context, run.name, result.error ?: "Action failed", macro, run.sources[macro], run.engine.path,
+                run.engine.iteration.takeIf { run.engine.loops.isNotEmpty() })
+        }
         retiringService = run.service
         runCatching { run.service?.stopSelf() }
         runCatching { EdgeRuntime.suspendForActions(false) }
