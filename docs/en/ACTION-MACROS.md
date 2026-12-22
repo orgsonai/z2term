@@ -182,7 +182,7 @@ end
 - `set NAME VALUE`: the value is the rest of the line (spaces allowed, up to 256 characters). `add NAME NUMBER` adds a whole number (negative subtracts); it fails when the current value is not a whole number (`try` can catch that).
 - Names use letters, digits and `_` (not starting with a digit), up to 32 characters; at most 32 variables per run.
 - Variables start **empty on every run** and are shared with called macros (`call` and `watch` handlers). An unset variable counts as `0`.
-- Condition terms `var NAME=VALUE` / `var NAME<NUMBER` / `var NAME>NUMBER` (`!` negates). `=` compares as numbers when both sides are numbers (`4` equals `4.0`), otherwise as exact, case-sensitive text. `<` and `>` fail when the variable is not a number. They work in `if`, `repeat until`, `wait-until` and `watch`.
+- Condition terms `var NAME=VALUE` / `var NAME<NUMBER` / `var NAME>NUMBER` (`!` negates); `>=`, `<=` and `!=` work too (1.2.141), `==` does not. `=` and `!=` compare as numbers when both sides are numbers (`4` equals `4.0`), otherwise as exact, case-sensitive text. `<`, `>`, `<=` and `>=` fail when the variable is not a number. They work in `if`, `repeat until`, `wait-until` and `watch`.
 - Shell steps (`command`, `run-output`, `command` conditions) see them as environment variables `Z2_VAR_NAME`. `run-output` may print `set` / `add` to bring a program's result back into a variable.
 - `set` and `add` count as instructions.
 
@@ -231,7 +231,8 @@ end
 - It counts in exact decimals (`0.1 + 0.2` is `0.3`). Division and the result are rounded to 6 decimal places (`10 / 3` is `3.333333`). The result is stored in the usual form, such as `3`, `2.5` or `-0.25`.
 - Division by 0, a variable that was never set, a value that is not a number and a result that is too large (10^15 or more) fail at that step (`try` can catch it). The shape of the expression (matching parentheses and so on) is checked when saved.
 - `add` only adds to whole numbers. To step a variable that holds a decimal, write `calc x = $x + 0.5`.
-- The right side of a `var` condition takes the same expressions (1.2.140): `if var foo>$bar - 40`, `repeat until var foo>$hoge / 2`. It is worked out again with the current values each time the condition is checked. With `=`, only an expression that contains a `$NAME` is worked out; anything else (such as `2026-12-22`) is compared as text. The left side is a variable name only.
+- The right side of a `var` condition takes the same expressions (1.2.140): `if var foo>$bar - 40`, `repeat until var foo>$hoge / 2`. It is worked out again with the current values each time the condition is checked. With `=`, only an expression that contains a `$NAME` is worked out; anything else (such as `2026-12-22`) is compared as text. With `calc` in front, as in `var foo=calc 100 / 2`, it is always worked out (1.2.141; allowed with `<`, `>` and the others too). The left side is a variable name only.
+- Division is rounded to 6 decimal places, so `calc x = 10 / 3 * 3` gives 9.999999 and `var x=10` does not match. After a division, compare with `<` or `>`.
 - There is no sin, cos, random number or text handling. Beyond this, use the shell (`run-output`; shell steps see variables as `$Z2_VAR_NAME`).
 - `calc` counts as an instruction.
 
@@ -309,7 +310,7 @@ Commas mean AND, `|` means OR and a leading `!` negates a term. AND binds tighte
 | Text | `ssid ringer plug foreground` | `ringer=silent`, `foreground=org.example.app`; operator = |
 | Screen element | `ui` | `ui text=OK`, `ui desc=Menu`, `ui id=…`, partial `ui text~=left`; same selectors as `click` / `wait-ui`; any number of matches counts as present |
 | Screen colour | `color` | `color 540,1200=green`, `color 540,1200=#33aa55`; screen px. Names are the 12 of z2-ui `colors` (black gray white red orange brown yellow green cyan blue purple pink); `#RRGGBB` matches when red, green and blue are each within 24. Needs `screen=` |
-| Variable | `var` | `var count>3`, `var name=OK`. A macro variable (1.0.192); unset counts as 0 |
+| Variable | `var` | `var count>3`, `var name=OK`, `var x>=$y - 40`. A macro variable (1.0.192); comparisons are = / != / < / > / <= / >=; unset counts as 0 |
 | Shell | `command` | `command test -f /root/flag`; true on exit status 0. It reads the rest as shell, so it is always the last term (`,` `|` `#` go to the shell) |
 
 State uses the existing `z2-state` snapshot. `foreground` is the focused window's package metadata. Text comparisons ignore case except for package names. An evaluated value that is missing, blank or the numeric unavailable sentinel `-1` fails the run instead of choosing else. Terms are evaluated left to right and skipped once the answer is known (a false term moves on to the next OR group; a true group ends it).

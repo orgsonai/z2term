@@ -13,6 +13,8 @@ internal object ActionCondition {
     private val strings = setOf("ssid", "ringer", "plug", "foreground")
     private val truth = setOf("true", "on", "yes", "1")
     private val falsity = setOf("false", "off", "no", "0")
+    /** Operators of `var` that also compare text; the others compare numbers only. */
+    private val textOperators = setOf("=", "!=")
     const val MAX_TERMS = 16
     /** `#RRGGBB` matches when red, green and blue each differ by at most this much. */
     const val COLOR_TOLERANCE = 24
@@ -32,8 +34,8 @@ internal object ActionCondition {
         /** The shell [text] exits with status 0. */
         data class Shell(override val negate: Boolean, val text: String) : Term
         /**
-         * `var 名前=値` / `<` / `>` (1.0.192): a macro variable; one not set yet is 0.
-         * [value] may be a calculation such as `$bar - 40` (1.2.140, see [calculation]).
+         * `var 名前=値` / `<` / `>` (1.0.192) / `>=` / `<=` / `!=` (1.2.141): a macro variable; one not set yet is 0.
+         * [value] may be a calculation such as `$bar - 40` (1.2.140) or `calc $bar - 40` (1.2.141, see [calculation]).
          */
         data class Var(override val negate: Boolean, val name: String, val operator: String, val value: String) : Term
     }
@@ -109,14 +111,18 @@ internal object ActionCondition {
                 return Term.Shell(negate, argument)
             }
             "var" -> {
-                val match = Regex("([A-Za-z_][A-Za-z0-9_]{0,31})\\s*([=<>])\\s*(.+)").matchEntire(argument)
-                    ?: throw IllegalArgumentException("Use var NAME=VALUE, var NAME<NUMBER or var NAME>NUMBER")
+                val match = Regex("([A-Za-z_][A-Za-z0-9_]{0,31})\\s*(>=|<=|!=|==|[=<>])\\s*(.+)").matchEntire(argument)
+                    ?: throw IllegalArgumentException("Use var NAME=VALUE or var NAME<NUMBER (operators: = != < > <= >=)")
                 val (name, operator, value) = match.destructured
+                // `==` を通すと「=5」という文字との比較になり、黙って成立しなくなる。
+                require(operator != "==") { "Use a single = (var NAME=VALUE)" }
                 // 右側は `$名前` (1.2.137) なら、その時の別の変数の値と比べる。式 (1.2.140) なら計算した答えと比べる。
-                if (operator != "=" && value.trim().toDoubleOrNull()?.isFinite() != true &&
+                val explicit = explicitCalculation(value.trim())
+                if (explicit != null) ActionCalc.parse(explicit)
+                else if (operator !in textOperators && value.trim().toDoubleOrNull()?.isFinite() != true &&
                     ActionDefinition.variableReference(value) == null) {
                     try { ActionCalc.parse(value) } catch (e: IllegalArgumentException) {
-                        throw IllegalArgumentException("var < and > compare numbers (${e.message})")
+                        throw IllegalArgumentException("var $operator compares numbers (${e.message})")
                     }
                 }
                 return Term.Var(negate, name, operator, value.trim())
@@ -143,20 +149,25 @@ internal object ActionCondition {
 
     fun validate(spec: String) { parse(spec) }
 
+    /** The expression after a leading `calc` (1.2.141), or null. With it the right side is always worked out. */
+    private fun explicitCalculation(value: String): String? =
+        if (value.startsWith("calc") && value.length > 4 && value[4].isWhitespace()) value.substring(5).trim() else null
+
     /**
      * The calculation on the right side of [term] (1.2.140), or null when it is a plain value or a lone `$NAME`.
-     * `=` also compares text, so there only a well-formed expression with a `$NAME` in it is worked out:
-     * `var day=2026-12-22` stays text.
+     * `=` and `!=` also compare text, so there only a well-formed expression with a `$NAME` in it is worked out:
+     * `var day=2026-12-22` stays text. A leading `calc` always makes it a calculation.
      */
     private fun calculation(term: Term.Var): ActionCalc.Expr? {
+        explicitCalculation(term.value)?.let { return ActionCalc.parse(it) }
         if (term.value.toDoubleOrNull() != null || ActionDefinition.variableReference(term.value) != null) return null
-        if (term.operator != "=") return ActionCalc.parse(term.value)
+        if (term.operator !in textOperators) return ActionCalc.parse(term.value)
         val expression = try { ActionCalc.parse(term.value) } catch (_: IllegalArgumentException) { return null }
         return expression.takeIf { ActionCalc.variables(it).isNotEmpty() }
     }
 
     /**
-     * Before negation. Numbers compare as numbers; `=` falls back to exact text.
+     * Before negation. Numbers compare as numbers; `=` and `!=` fall back to exact text.
      * A right side of `$NAME` (1.2.137) is that variable's current value; it must have been set.
      * A right side that is a [calculation] is worked out with the current values.
      */
@@ -172,11 +183,19 @@ internal object ActionCondition {
         }
         val expected = wanted.toDoubleOrNull()
         return when (term.operator) {
-            "=" -> if (actual != null && expected != null) actual == expected else have == wanted
+            "=", "!=" -> {
+                val same = if (actual != null && expected != null) actual == expected else have == wanted
+                same == (term.operator == "=")
+            }
             else -> {
                 check(actual != null && actual.isFinite()) { "Variable ${term.name} is not a number: $have" }
                 check(expected != null && expected.isFinite()) { "Variable $other is not a number: $wanted" }
-                if (term.operator == "<") actual < expected else actual > expected
+                when (term.operator) {
+                    "<" -> actual < expected
+                    "<=" -> actual <= expected
+                    ">=" -> actual >= expected
+                    else -> actual > expected
+                }
             }
         }
     }

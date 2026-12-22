@@ -152,7 +152,7 @@ class ActionVariableTest {
         assertFalse(matches("var n=4-1", mapOf("n" to "3")))
         assertTrue(matches("var path=\$HOME/tmp", mapOf("path" to "\$HOME/tmp")))
         // 書き間違いは保存の時、値の間違いは動かす時に失敗する。
-        for (spec in listOf("var a>\$b -", "var a<(\$b", "var a>b - 1", "var a>=\$b")) {
+        for (spec in listOf("var a>\$b -", "var a<(\$b", "var a>b - 1", "var a>==\$b")) {
             assertThrows(spec, IllegalArgumentException::class.java) { ActionCondition.parse(spec) }
         }
         assertThrows(IllegalArgumentException::class.java) { matches("var a>\$nope - 1", mapOf("a" to "1")) }
@@ -164,6 +164,29 @@ class ActionVariableTest {
             "  wait 1\n  add foo 1\n  add hoge -1\nend")
         assertEquals("completed", result?.state)
         assertEquals(4, sent.count { it == ActionDefinition.Step.Wait(1) })
+    }
+
+    /** `>=` `<=` `!=` と、頭に付けた calc (1.2.141)。 */
+    @Test fun moreOperatorsAndExplicitCalc() {
+        fun matches(spec: String, vars: Map<String, String>) =
+            ActionCondition.variableMatches(ActionCondition.parse(spec).terms.single() as ActionCondition.Term.Var, vars)
+        val five = mapOf("x" to "5", "b" to "45")
+        assertTrue(matches("var x>=5", five)); assertTrue(matches("var x<=5", five))
+        assertFalse(matches("var x>=6", five)); assertFalse(matches("var x<=4", five))
+        assertTrue(matches("var x >= \$b - 40", five))
+        assertFalse(matches("var x!=5.0", five)); assertTrue(matches("var x!=6", five))
+        assertTrue(matches("var name!=OK", mapOf("name" to "NG")))
+        assertFalse(matches("var x!=\$b - 40", five))
+        assertEquals(ActionCondition.Term.Var(true, "x", "!=", "5"), ActionCondition.parse("!var x!=5").terms.single())
+        // calc を付けると = でも必ず計算する。付けなければ $名前 の無いものは文字。
+        assertTrue(matches("var x=calc \$b - 40", five)); assertTrue(matches("var x<calc \$b - 39", five))
+        assertTrue(matches("var x=calc 10 / 2", five)); assertFalse(matches("var x=10 / 2", five))
+        assertTrue(matches("var word=calc", mapOf("word" to "calc")))
+        assertTrue(matches("var word=calculator", mapOf("word" to "calculator")))
+        for (spec in listOf("var x==5", "var x == \$b", "var x=calc \$b -", "var x>calc", "var x>=", "var x>=abc", "var x<=calc a")) {
+            assertThrows(spec, IllegalArgumentException::class.java) { ActionCondition.parse(spec) }
+        }
+        assertThrows(IllegalStateException::class.java) { matches("var x>=1", mapOf("x" to "abc")) }
     }
 
     @Test fun typeVarTypesTheValue() {

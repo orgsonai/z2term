@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.141 (versionCode 1314)** `var` conditions in action macros now also take `>=`, `<=` and `!=`. A calculation on the right side may be written with `calc` in front, as in `var foo>calc $bar - 40`; with `=`, that makes it a calculation even without a `$NAME`. `var x==5` used to compare with the text "=5" and never match, so it is now refused when you save.
+
 **1.2.140 (versionCode 1313)** The right side of a condition in action macros can now be a calculation, as in `if var foo>$bar - 40` or `repeat until var foo>$hoge / 2`. It takes the same four operations and parentheses as `calc`. With `=`, only an expression that contains a `$NAME` is worked out; text such as `2026-12-22` is still compared as text.
 
 **1.2.139 (versionCode 1312)** Added `calc NAME = EXPRESSION` to action macros. It works out addition, subtraction, multiplication, division and parentheses and stores the result in a variable. Expressions take numbers (decimals too) and `$NAME`. It counts in exact decimals (0.1 + 0.2 is 0.3), and division and the result are rounded to 6 decimal places. Division by 0 and the like stops the macro at that step.
