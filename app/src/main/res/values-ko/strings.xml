@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">작게</string>
     <string name="settings_ui_scale_medium">보통</string>
     <string name="settings_ui_scale_large">크게</string>
-    <string name="settings_section_ui_scale_desc">앱 화면의 글자·버튼·여백을 한꺼번에 작게 / 크게 합니다. 보통이 지금까지의 크기입니다. 터미널 글자와 키보드는 바뀌지 않습니다 (각각 전용 크기 설정이 있습니다). 떠 있는 창 (엣지 패널·탭 팝업)과 홈 화면 위젯도 바뀌지 않습니다.</string>
+    <string name="settings_section_ui_scale_desc">앱 화면의 글자·버튼·여백을 한꺼번에 작게 / 크게 합니다. 엣지 패널 설정 화면도 바뀝니다. 보통이 지금까지의 크기입니다. 터미널 글자와 키보드는 바뀌지 않습니다 (각각 전용 크기 설정이 있습니다). 엣지 패널 자체 (크기는 패널 설정에서 정합니다)·탭 팝업·홈 화면 위젯도 바뀌지 않습니다.</string>
     <string name="settings_group_display">화면 / Language</string>
     <string name="settings_group_display_desc">앱 언어, 색, 글자, 툴바, 터미널 기록</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

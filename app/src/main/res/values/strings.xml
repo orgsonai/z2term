@@ -13,7 +13,7 @@
     <string name="settings_ui_scale_small">Small</string>
     <string name="settings_ui_scale_medium">Medium</string>
     <string name="settings_ui_scale_large">Large</string>
-    <string name="settings_section_ui_scale_desc">Makes the app screens (text, buttons and spacing together) smaller or larger. Medium is the size used so far. The terminal text and the keyboard stay as they are, since each has its own size setting. Floating windows (the edge panel and tab pop-ups) and home-screen widgets do not change either.</string>
+    <string name="settings_section_ui_scale_desc">Makes the app screens (text, buttons and spacing together) smaller or larger, including the edge panel settings. Medium is the size used so far. The terminal text and the keyboard stay as they are, since each has its own size setting. The edge panel itself (you set its size there), tab pop-ups and home-screen widgets do not change either.</string>
     <string name="settings_group_display">Display / Language</string>
     <string name="settings_group_display_desc">App language, colors, text, toolbar and terminal history</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

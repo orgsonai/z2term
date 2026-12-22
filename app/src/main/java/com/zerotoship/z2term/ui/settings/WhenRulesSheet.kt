@@ -264,21 +264,23 @@ fun WhenRulesBody() {
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.when_title),
-                color = ZtsGreen,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace
-            )
-            Box(modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.when_count, rules.count { it.enabled }, rules.size),
-                color = ZtsTextSecondary,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            // 題名と件数は縦に重ね、残りの幅だけを使う (1.2.136)。1 行に並べていたので、表示を大きくすると
+            // ボタンが押し出され、「＋新規」が画面の外に消えてルールを足せなかった。ボタンは先に幅を取る。
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.when_title),
+                    color = ZtsGreen,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = stringResource(R.string.when_count, rules.count { it.enabled }, rules.size),
+                    color = ZtsTextSecondary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
             // 「編集」の間だけ、行を掴んで並べ替え・✕ で外せる (常に掴めると、スクロールの指で順番が変わる)。
             if (rules.isNotEmpty() || reorder.arranging) {
                 PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_edit),

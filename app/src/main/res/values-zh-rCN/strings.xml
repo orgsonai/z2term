@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">小</string>
     <string name="settings_ui_scale_medium">中</string>
     <string name="settings_ui_scale_large">大</string>
-    <string name="settings_section_ui_scale_desc">把应用界面的文字、按钮和间距一起缩小或放大。“中”是以往的大小。终端文字和键盘保持不变 (它们各有专门的大小设置)。浮动窗口 (边缘面板、标签小窗) 和主屏幕小部件也不变。</string>
+    <string name="settings_section_ui_scale_desc">把应用界面的文字、按钮和间距一起缩小或放大，边缘面板的设置界面也包括在内。“中”是以往的大小。终端文字和键盘保持不变 (它们各有专门的大小设置)。边缘面板本身 (大小在面板设置里定)、标签小窗和主屏幕小部件也不变。</string>
     <string name="settings_group_display">显示 / Language</string>
     <string name="settings_group_display_desc">显示语言、配色、文字、顶部工具栏、终端保留行数</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

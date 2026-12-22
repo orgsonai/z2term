@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">Küçük</string>
     <string name="settings_ui_scale_medium">Orta</string>
     <string name="settings_ui_scale_large">Büyük</string>
-    <string name="settings_section_ui_scale_desc">Uygulama ekranlarını (metin, düğmeler ve boşluklar birlikte) küçültür veya büyütür. Orta, şimdiye kadarki boyuttur. Terminal metni ve klavye değişmez; her birinin kendi boyut ayarı vardır. Yüzen pencereler (kenar paneli ve sekme pencereleri) ile ana ekran widget\'ları da değişmez.</string>
+    <string name="settings_section_ui_scale_desc">Uygulama ekranlarını (metin, düğmeler ve boşluklar birlikte) küçültür veya büyütür; kenar paneli ayarları da buna dahildir. Orta, şimdiye kadarki boyuttur. Terminal metni ve klavye değişmez; her birinin kendi boyut ayarı vardır. Kenar panelinin kendisi (boyutu orada ayarlanır), sekme pencereleri ve ana ekran widget\'ları da değişmez.</string>
     <string name="settings_group_display">Görünüm / Language</string>
     <string name="settings_group_display_desc">Uygulama dili, renkler, metin, araç çubuğu ve terminal geçmişi</string>
     <string name="settings_group_keyboard">Klavye, giriş</string>

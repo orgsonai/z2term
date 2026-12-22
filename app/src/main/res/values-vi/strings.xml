@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">Nhỏ</string>
     <string name="settings_ui_scale_medium">Vừa</string>
     <string name="settings_ui_scale_large">Lớn</string>
-    <string name="settings_section_ui_scale_desc">Thu nhỏ hoặc phóng to các màn hình của ứng dụng (chữ, nút và khoảng cách cùng lúc). Vừa là kích thước dùng từ trước đến nay. Chữ trong terminal và bàn phím giữ nguyên, vì mỗi thứ có cài đặt kích thước riêng. Cửa sổ nổi (bảng cạnh và cửa sổ tab) và tiện ích trên màn hình chính cũng không đổi.</string>
+    <string name="settings_section_ui_scale_desc">Thu nhỏ hoặc phóng to các màn hình của ứng dụng (chữ, nút và khoảng cách cùng lúc), kể cả phần cài đặt bảng cạnh. Vừa là kích thước dùng từ trước đến nay. Chữ trong terminal và bàn phím giữ nguyên, vì mỗi thứ có cài đặt kích thước riêng. Bản thân bảng cạnh (kích thước đặt trong cài đặt của nó), cửa sổ tab và tiện ích trên màn hình chính cũng không đổi.</string>
     <string name="settings_group_display">Hiển thị / Language</string>
     <string name="settings_group_display_desc">Ngôn ngữ ứng dụng, màu sắc, chữ, thanh công cụ và lịch sử terminal</string>
     <string name="settings_group_keyboard">Bàn phím, nhập liệu</string>

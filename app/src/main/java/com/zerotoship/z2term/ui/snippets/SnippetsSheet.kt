@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.zerotoship.z2term.ui.components.LabelFirstRow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.zerotoship.z2term.R
@@ -201,7 +202,8 @@ fun SnippetsSheet(
                 }
             )
             if (tab == ToolsTab.WHEN) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 名前の幅を先に取り、余りを分ける (1.2.136)。等分だと「自動化ルール」が語の途中で折れていた。
+                LabelFirstRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), gap = 8.dp) {
                     listOf(AutomationTab.RULES, AutomationTab.ACTIONS, AutomationTab.AI).forEach { option ->
                         AutomationTabChip(
                             label = stringResource(when (option) {
@@ -209,7 +211,7 @@ fun SnippetsSheet(
                                 AutomationTab.RULES -> R.string.tools_automation_rules
                                 AutomationTab.AI -> R.string.tools_automation_ai
                             }),
-                            selected = automationTab == option, modifier = Modifier.weight(1f),
+                            selected = automationTab == option,
                             onSelect = {
                                 if (option != automationTab) actionMacros.requestLeave {
                                     automationTab = option; scope.launch { scrollState.scrollTo(0) }
@@ -258,29 +260,27 @@ private fun ToolsTabBar(
     showServers: Boolean,
     onSelect: (ToolsTab) -> Unit
 ) {
-    Row(
+    // 名前の幅を先に取り、余りを分ける (1.2.136)。等分だと長い名前だけが「…」で切れていた。
+    LabelFirstRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        gap = 8.dp
     ) {
         TabChip(
             label = stringResource(R.string.tools_tab_snippets),
             selected = selected == ToolsTab.SNIPPETS,
-            modifier = Modifier.weight(1f),
             onSelect = { onSelect(ToolsTab.SNIPPETS) }
         )
         TabChip(
             label = stringResource(R.string.tools_tab_history),
             selected = selected == ToolsTab.HISTORY,
-            modifier = Modifier.weight(1f),
             onSelect = { onSelect(ToolsTab.HISTORY) }
         )
         if (showSsh) {
             TabChip(
                 label = stringResource(R.string.tools_tab_ssh),
                 selected = selected == ToolsTab.SSH,
-                modifier = Modifier.weight(1f),
                 onSelect = { onSelect(ToolsTab.SSH) }
             )
         }
@@ -288,7 +288,6 @@ private fun ToolsTabBar(
             TabChip(
                 label = stringResource(R.string.tools_tab_servers),
                 selected = selected == ToolsTab.SERVERS,
-                modifier = Modifier.weight(1f),
                 onSelect = { onSelect(ToolsTab.SERVERS) }
             )
         }
@@ -296,7 +295,6 @@ private fun ToolsTabBar(
         TabChip(
             label = stringResource(R.string.tools_tab_when),
             selected = selected == ToolsTab.WHEN,
-            modifier = Modifier.weight(1f),
             onSelect = { onSelect(ToolsTab.WHEN) }
         )
     }
@@ -313,7 +311,7 @@ private fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modif
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(8.dp))
             .selectable(selected = selected, role = Role.Tab, onClick = onSelect)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -336,7 +334,8 @@ private fun AutomationTabChip(label: String, selected: Boolean, modifier: Modifi
     ) {
         Text(label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             color = if (selected) ZtsGreen else ZtsTextPrimary, fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontFamily = FontFamily.Monospace)
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontFamily = FontFamily.Monospace,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) ZtsGreen else ZtsBorder))
     }
 }

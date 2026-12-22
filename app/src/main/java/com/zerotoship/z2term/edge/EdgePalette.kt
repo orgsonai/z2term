@@ -60,7 +60,7 @@ internal data class EdgePalette(
 }
 
 /** View context of a panel window. Stock widgets take a light or dark base to match the palette. */
-internal class EdgePaletteContext(base: Context, val palette: EdgePalette?) : ContextThemeWrapper(
+internal class EdgePaletteContext(base: Context, val palette: EdgePalette?, scale: Float = 1f) : ContextThemeWrapper(
     base,
     when {
         palette == null -> android.R.style.Theme_DeviceDefault_DayNight
@@ -75,6 +75,10 @@ internal class EdgePaletteContext(base: Context, val palette: EdgePalette?) : Co
         // パネルとその編集画面だけ端末の言語 (日本語など) で出ていた。言語だけを上書きし、
         // 大きさや向きは窓のものを使う。システムのサービス (WindowManager) は base の窓の Context のまま。
         val locale = java.util.Locale.forLanguageTag(com.zerotoship.z2term.settings.LocaleHelper.language(base))
-        applyOverrideConfiguration(android.content.res.Configuration().apply { setLocales(android.os.LocaleList(locale)) })
+        // 設定の画面だけ、アプリの表示の大きさ (1.2.136) の density も当てる ([EdgeRuntime] の panelUiScale)。
+        applyOverrideConfiguration(android.content.res.Configuration().apply {
+            setLocales(android.os.LocaleList(locale))
+            com.zerotoship.z2term.settings.UiScale.densityDpi(base, scale)?.let { densityDpi = it }
+        })
     }
 }

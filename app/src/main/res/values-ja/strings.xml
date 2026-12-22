@@ -11,7 +11,7 @@
     <string name="settings_ui_scale_small">小</string>
     <string name="settings_ui_scale_medium">中</string>
     <string name="settings_ui_scale_large">大</string>
-    <string name="settings_section_ui_scale_desc">アプリの画面の文字・ボタン・余白をまとめて小さく / 大きくします。中がこれまでの大きさです。端末の文字とキーボードは変わりません (それぞれ専用の大きさの設定があります)。浮かせて出す窓 (エッジパネル・タブの小窓) とホーム画面のウィジェットも変わりません。</string>
+    <string name="settings_section_ui_scale_desc">アプリの画面の文字・ボタン・余白をまとめて小さく / 大きくします。エッジパネルの設定の画面も変わります。中がこれまでの大きさです。端末の文字とキーボードは変わりません (それぞれ専用の大きさの設定があります)。エッジパネルそのもの (大きさはパネルの設定で決めます)・タブの小窓・ホーム画面のウィジェットも変わりません。</string>
     <string name="settings_group_display">表示 / Language</string>
     <string name="settings_group_display_desc">表示言語・配色・文字・上部ツールバー・画面に残す行数</string>
     <!-- Keep "Language" in English so this group can be found after a language change. -->

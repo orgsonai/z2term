@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-22 / 対象バージョン: 1.2.135 (versionCode 1308)
+最終更新: 2026-12-22 / 対象バージョン: 1.2.136 (versionCode 1309)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -4190,8 +4190,11 @@ OS が描く)。確定は `ComposingState.onCommit` から `commitText`。⚠ `c
 - **表示の大きさ (小 0.85 倍・中 1 倍・大 1.15 倍、既定は中)** (`UiScale`・1.2.135・利用者の要望。⚙設定 › 表示 の言語のすぐ下)。
   端末の「表示サイズ」と同じく、アプリの画面の density だけを倍率どおりに上書きする (`LocaleHelper.applyScreen`)。
   画面ごとに手を入れずに、文字・ボタン・余白がそろって変わる。中は 1.2.134 までと同じ見た目。
-  ⚠ **当てるのは Activity だけ**。Application・サービス・浮かせた窓 (エッジパネル・タブの小窓)・ウィジェット・
-  入力メソッドには当てない (通知やウィジェット、窓の寸法まで変わるため)。
+  ⚠ **当てるのは Activity と、エッジパネルの設定の画面だけ**。Application・サービス・浮かせた窓 (エッジパネルそのもの・
+  タブの小窓)・ウィジェット・入力メソッドには当てない (通知やウィジェット、窓の寸法まで変わるため)。
+  エッジパネルの設定の画面 (1.2.136) は `EdgeRuntime` が設定を開くときだけ `panelUiScale` を立て、`EdgePaletteContext` が
+  言語と一緒に density を上書きする。⚠ `EdgeRuntime.dp` は当てない — 窓の寸法と、見取り図 (`rowHeights`) が実物のパネルの
+  大きさを測るのに使う。そのため設定の画面の外側の余白とアイコンの一部は元の大きさのまま。
   ⚠ **端末の文字とキーボードは変えない** (利用者の判断。それぞれ専用の大きさを持つ)。端末の文字は
   `TerminalRenderer` で倍率を割り戻し、キーボード (下・横・浮かせた・GUI・補助キーの帯) は入れ物ごと `PhoneScale` で包み、
   端末そのものの density で描く。高さの上限 (`keyboardHeightCapDp`) も端末の dp に直す。

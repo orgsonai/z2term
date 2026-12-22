@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.zerotoship.z2term.ui.ssh
 
 import androidx.compose.foundation.background
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -510,7 +513,7 @@ private fun EditForm(
 
     Field(label = stringResource(R.string.ssh_field_name), value = name, onChange = { name = it }, placeholder = "my-server")
     if (isNew && (protocol == ConnectionProtocol.SSH || protocol == ConnectionProtocol.SERIAL)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AuthChip(
                 label = "SSH",
                 selected = protocol == ConnectionProtocol.SSH,
@@ -586,7 +589,7 @@ private fun EditForm(
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AuthChip(
                     label = stringResource(R.string.ssh_auth_password),
                     selected = auth == SshProfile.AuthType.PASSWORD,
@@ -849,7 +852,7 @@ private fun RemoteServicesSection(
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             RemoteServiceProtocol.entries.forEach { protocol ->
                 val exists = services.any { it.protocol == protocol }
                 AuthChip(
@@ -1075,7 +1078,7 @@ private fun RemoteServiceEditor(
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AuthChip("HTTPS", service.webDavHttps) {
                         onChange(service.copy(webDavHttps = true))
                     }
@@ -1430,7 +1433,7 @@ private fun JumpHostRow(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AuthChip(
                 label = stringResource(R.string.ssh_auth_password),
                 selected = hop.authType == SshProfile.AuthType.PASSWORD,
@@ -1934,7 +1937,7 @@ private fun SerialSection(
     var detailsOpen by remember { mutableStateOf(customized) }
 
     // つなぎ方 (1.0.209)。ネットワーク越しでは速さ・機器の欄を出さない (中継器の側で決まる)。
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AuthChip(
             label = "USB",
             selected = !config.isTcp,

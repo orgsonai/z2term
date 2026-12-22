@@ -139,7 +139,13 @@ object EdgeRuntime {
 
     /** Colours of the open panel when it has its own scheme; null follows the app palette. */
     private var panelPalette: EdgePalette? = null
-    private fun ui(): Context = EdgePaletteContext(windowContext!!, panelPalette)
+    /**
+     * アプリの表示の大きさ ([com.zerotoship.z2term.settings.UiScale]・1.2.136) を、開いているのが設定の画面のときだけ当てる。
+     * パネルそのものは使う人が幅・高さ・アイコンの大きさを決めているので変えない。
+     * ⚠ [dp] は当てない — 窓の寸法と、見取り図 ([rowHeights]) が実物のパネルの大きさを測るのに使う。
+     */
+    private var panelUiScale = 1f
+    private fun ui(): Context = EdgePaletteContext(windowContext!!, panelPalette, panelUiScale)
     private fun wm() = windowContext!!.getSystemService(WindowManager::class.java)
     private fun dp(n: Int) = (n * windowContext!!.resources.displayMetrics.density).toInt()
     private fun unlocked(): Boolean = app?.let {
@@ -869,6 +875,7 @@ object EdgeRuntime {
         // The editor keeps the app palette, so a scheme with poor contrast can always be changed back.
         panelPalette = if (settings) null
             else EdgePalette.named(panel.fields["scheme"]) ?: EdgePalette.named(root.fields["scheme"])
+        panelUiScale = if (settings) com.zerotoship.z2term.settings.UiScale.factor(app!!) else 1f
         val session = EdgeEditorSession(ui())
         editorSession = session
         editingItems = settings
@@ -1434,6 +1441,7 @@ object EdgeRuntime {
         }
         openId = null; openRootId = null; editingItems = false; renderers.clear()
         panelPalette = null
+        panelUiScale = 1f
     }
 
     /** Grid columns the legacy renderer would use, so derived rows match what the panel showed. */

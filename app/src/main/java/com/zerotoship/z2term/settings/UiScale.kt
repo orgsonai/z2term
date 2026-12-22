@@ -18,8 +18,8 @@ import kotlin.math.roundToInt
  * ボタン・文字・余白がまとめて同じ比率で変わり、画面ごとに手を入れなくてよい。
  * 言語 ([LocaleHelper]) と同じく `attachBaseContext` で差し込むので、保存は同期で読める SharedPreferences。
  *
- * ⚠ **当てるのはアプリの画面 (Activity) だけ。** Application には当てない — 常駐サービスの通知・
- * ウィジェット・浮かせた窓 (エッジパネル・タブの小窓) の寸法まで変わる。
+ * ⚠ **当てるのはアプリの画面 (Activity) と、エッジパネルの設定の画面 (1.2.136・EdgeRuntime の panelUiScale) だけ。**
+ * Application には当てない — 常駐サービスの通知・ウィジェット・浮かせた窓 (エッジパネルそのもの・タブの小窓) の寸法まで変わる。
  *
  * ⚠ **端末の文字とキーボードは変えない** (利用者の判断)。それぞれ専用の大きさ (ピンチ・キーボードの高さ) を持つ。
  * 端末の文字は描画 ([com.zerotoship.z2term.ui.terminal.TerminalRenderer]) で [of] を割り戻し、

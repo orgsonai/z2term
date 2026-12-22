@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-22 / Target version: 1.2.135 (versionCode 1308)
+Last updated: 2026-12-22 / Target version: 1.2.136 (versionCode 1309)
 
 Linux tab startup installs `z2compat` and a service helper, preserving user files. `z2doctor --linux` runs the same diagnostics. The checks query the systemd manager version and D-Bus ListNames. Each managed name and UID has a lock. The helper tracks a single foreground process by session ID and start time and sends SIGTERM via pidfd. A five-second timeout preserves state and returns failure. Command arguments are not saved. `z2compat enable` (1.2.116) registers a resident server and leaves supervision to the resident-server supervisor (z2compat gets no second watcher). Given only a name, `z2term-service.py unit` turns the [Service] section of a systemd unit (searched in `/etc/systemd/system`, `/run/systemd/system`, `/usr/local/lib/systemd/system`, `/usr/lib/systemd/system`, `/lib/systemd/system`, with `<name>.service.d/*.conf` drop-ins) into one shell command. It handles Type=simple, exec, notify, notify-reload, idle and dbus (the foreground kinds), plus ExecStart (exactly one; an empty assignment clears it), ExecStartPre (`-` ignores failure, `+` and `!` skip the user switch), Environment, EnvironmentFile (`-` makes it optional), User/Group (`runuser -u`), WorkingDirectory (`-`, `~`), the five *Directory= keys (created and handed to User), and `%n %N %p %P %i %I %t %S %C %L %E %T %h %%`. `$VAR` splits into words on whitespace and `${VAR}` substitutes inside a word, as in systemd. forking, oneshot, Exec lines with `@`, DynamicUser and other `%` specifiers are refused with a reason and a pointer to writing the command by hand. Sandbox and limit settings are counted; other unapplied keys are named. If a `.socket` of the same name exists, it warns that a command expecting a socket from systemd (`fd://` and similar) will not work. The command starts with `: z2compat <unit>;`, and `disable` removes only servers with that marker (servers you added yourself are only stopped). Resident servers run on the OS selected in the app, so it refuses when the tab's `Z2_DISTRO_ID` differs from `distro` in `z2api 1 doctor` (SSH shells lack `Z2_DISTRO_ID`, but the built-in sshd is itself a resident server on that OS). A same-named service started with `z2compat start` is stopped first, and `start` is refused for a name running as a resident server, so nothing runs twice.
 
@@ -4285,8 +4285,12 @@ The terminal does not expose its current line as editable field text, so word/li
 - **Display size (Small 0.85×, Medium 1×, Large 1.15×; default Medium)** (`UiScale`, 1.2.135, user request; ⚙ Settings › Display, right under Language).
   Like the phone's own "Display size", it overrides only the density of the app's screens (`LocaleHelper.applyScreen`),
   so text, buttons and spacing change together without touching each screen. Medium looks the same as 1.2.134.
-  ⚠ **Applied to Activities only.** Not to the Application, services, floating windows (edge panel, tab pop-ups),
-  widgets or the input method — notifications, widgets and window sizes would change too.
+  ⚠ **Applied to Activities and the edge panel settings only.** Not to the Application, services, floating windows (the
+  edge panel itself, tab pop-ups), widgets or the input method — notifications, widgets and window sizes would change too.
+  For the edge panel settings (1.2.136) `EdgeRuntime` raises `panelUiScale` only while settings are open, and
+  `EdgePaletteContext` overrides the density along with the language. ⚠ `EdgeRuntime.dp` is left unscaled: it sizes the
+  window and lets the preview (`rowHeights`) measure the real panel, so the outer margins and some icons of the settings
+  screen keep their size.
   ⚠ **The terminal text and the keyboard do not change** (the user's call; each has its own size). The terminal text
   divides the factor back out in `TerminalRenderer`; the keyboard (bottom, side, floating, GUI, special-key bar) is wrapped,
   container included, in `PhoneScale` and drawn at the phone's own density. The height cap (`keyboardHeightCapDp`) is

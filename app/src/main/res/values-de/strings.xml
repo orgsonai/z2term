@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">Klein</string>
     <string name="settings_ui_scale_medium">Mittel</string>
     <string name="settings_ui_scale_large">Groß</string>
-    <string name="settings_section_ui_scale_desc">Verkleinert oder vergrößert die Bildschirme der App (Text, Schaltflächen und Abstände gemeinsam). Mittel ist die bisherige Größe. Terminaltext und Tastatur bleiben, wie sie sind, da beide eine eigene Größeneinstellung haben. Schwebende Fenster (Seitenleiste und Tab-Pop-ups) und Widgets auf dem Startbildschirm ändern sich ebenfalls nicht.</string>
+    <string name="settings_section_ui_scale_desc">Verkleinert oder vergrößert die Bildschirme der App (Text, Schaltflächen und Abstände gemeinsam), auch die Einstellungen der Seitenleiste. Mittel ist die bisherige Größe. Terminaltext und Tastatur bleiben, wie sie sind, da beide eine eigene Größeneinstellung haben. Die Seitenleiste selbst (ihre Größe legen Sie dort fest), Tab-Pop-ups und Widgets auf dem Startbildschirm ändern sich ebenfalls nicht.</string>
     <string name="settings_group_display">Anzeige / Sprache</string>
     <string name="settings_group_display_desc">App-Sprache, Farben, Text, Symbolleiste und Terminalverlauf</string>
     <string name="settings_group_keyboard">Tastatur, Eingabe</string>

@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">Piccola</string>
     <string name="settings_ui_scale_medium">Media</string>
     <string name="settings_ui_scale_large">Grande</string>
-    <string name="settings_section_ui_scale_desc">Rimpicciolisce o ingrandisce le schermate dell\'app (testo, pulsanti e spaziature insieme). Media è la dimensione usata finora. Il testo del terminale e la tastiera restano invariati, perché ognuno ha la propria impostazione di dimensione. Anche le finestre fluttuanti (pannello laterale e finestre delle schede) e i widget della schermata Home non cambiano.</string>
+    <string name="settings_section_ui_scale_desc">Rimpicciolisce o ingrandisce le schermate dell\'app (testo, pulsanti e spaziature insieme), comprese le impostazioni del pannello laterale. Media è la dimensione usata finora. Il testo del terminale e la tastiera restano invariati, perché ognuno ha la propria impostazione di dimensione. Anche il pannello laterale stesso (la sua dimensione si imposta lì), le finestre delle schede e i widget della schermata Home non cambiano.</string>
     <string name="settings_group_display">Visualizzazione / Lingua</string>
     <string name="settings_group_display_desc">Lingua dell’app, colori, testo, barra degli strumenti e cronologia del terminale</string>
     <string name="settings_group_keyboard">Tastiera, inserimento</string>

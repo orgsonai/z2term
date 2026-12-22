@@ -9,7 +9,7 @@
     <string name="settings_ui_scale_small">Kecil</string>
     <string name="settings_ui_scale_medium">Sedang</string>
     <string name="settings_ui_scale_large">Besar</string>
-    <string name="settings_section_ui_scale_desc">Memperkecil atau memperbesar layar aplikasi (teks, tombol, dan jarak sekaligus). Sedang adalah ukuran yang dipakai selama ini. Teks terminal dan keyboard tetap seperti semula, karena masing-masing punya pengaturan ukuran sendiri. Jendela mengambang (panel tepi dan jendela tab) serta widget layar utama juga tidak berubah.</string>
+    <string name="settings_section_ui_scale_desc">Memperkecil atau memperbesar layar aplikasi (teks, tombol, dan jarak sekaligus), termasuk pengaturan panel tepi. Sedang adalah ukuran yang dipakai selama ini. Teks terminal dan keyboard tetap seperti semula, karena masing-masing punya pengaturan ukuran sendiri. Panel tepi itu sendiri (ukurannya diatur di sana), jendela tab, serta widget layar utama juga tidak berubah.</string>
     <string name="settings_group_display">Tampilan / Bahasa</string>
     <string name="settings_group_display_desc">Bahasa aplikasi, warna, teks, bilah alat, dan riwayat terminal</string>
     <string name="settings_group_keyboard">Keyboard, input</string>

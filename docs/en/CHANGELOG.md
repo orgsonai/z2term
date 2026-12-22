@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.136 (versionCode 1309)** "Display size" now also applies to the edge panel settings (the panel itself is still sized in its own settings). Also fixed controls that could not be tapped at a larger size. In a connection's "Services over this SSH", the fourth choice (VNC) was squeezed to nothing; the choices now wrap to the next line when they do not fit (the same for the other choices, such as the sign-in method). In the automation rules header, "+ New" was pushed off the screen; the count now sits under the title and the buttons take their room first. The tool tabs at the top and the "Rules / Screen actions / AI" tabs under Automation now give each tab room for its name first and share out the rest, so names no longer break mid-word or get cut with "…" as easily.
+
 **1.2.135 (versionCode 1308)** Added "Display size" (Small, Medium, Large) right under Language in ⚙ Settings › Display. It makes the app screens' text, buttons and spacing smaller or larger together. Medium is the size used so far and the default. The terminal text and the keyboard stay as they are, since each has its own size setting. The edge panel, tab pop-ups and home-screen widgets do not change either.
 
 **1.2.134 (versionCode 1307)** Fixed the tabs at the top of the edge panel settings (Layout, Panel, Gestures, Manage) breaking a long name in the middle of the word, such as Russian "Управление". The tabs are no longer four equal quarters; each gets room for its name.
