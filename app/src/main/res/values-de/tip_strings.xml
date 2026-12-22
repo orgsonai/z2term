@@ -2,4 +2,6 @@
 <resources>
     <string name="tip_word_select_title">Tippe im Terminal doppelt auf Text, um ein Wort auszuwählen</string>
     <string name="tip_word_select_body">Ein Pfad, ein Hostname oder eine IP-Adresse wird als ein Stück ausgewählt, auch wenn er in die nächste Zeile umbricht. Danach ziehst du die Griffe an beiden Enden, um den Bereich zu ändern. Auf einem Bildschirm, auf dem eine App die Maus liest, geht das doppelte Tippen stattdessen an diese App.</string>
+    <string name="tip_macro_bar_title">Makroleiste lang drücken: Liste und Verlauf öffnen</string>
+    <string name="tip_macro_bar_body">Wenn die Leiste zur Makroauswahl oder die Stoppleiste zu sehen ist, drücke lange auf den Makronamen, um die Liste der Aktionsmakros zu öffnen. Dort findest du auch den Verlauf. Läuft ein Makro, wird es zuerst pausiert. Drücke lange auf ～, um die Stärke der menschenähnlichen Bedienung zu ändern.</string>
 </resources>

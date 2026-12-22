@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.143 (versionCode 1316)** The Tips in the settings now cover long-pressing the action macro bar: the name opens the list and run history, and ～ opens the strength of human-like input. The tip about three-finger scrolling in the GUI is gone, since GUI finger gestures can now be changed in the settings.
+
 **1.2.142 (versionCode 1315)** When an action macro stops partway, a notification now tells you why and where: a reason such as "Variable x has no value", the line it stopped at (`Line 8: tap px $x 10`) and the pass of the loop. It appears for failures, time-outs, and stops caused by the screen turning off, rotating and the like, but not when you stop the macro yourself. Tap it to open the run history. "Notify when a macro stops partway" in the screen actions tab turns it off. Common reasons in the run history are shown in the app language too.
 
 **1.2.141 (versionCode 1314)** `var` conditions in action macros now also take `>=`, `<=` and `!=`. A calculation on the right side may be written with `calc` in front, as in `var foo>calc $bar - 40`; with `=`, that makes it a calculation even without a `$NAME`. `var x==5` used to compare with the text "=5" and never match, so it is now refused when you save.

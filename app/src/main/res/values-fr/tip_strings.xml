@@ -2,4 +2,6 @@
 <resources>
     <string name="tip_word_select_title">Appuyez deux fois sur un texte du terminal pour sélectionner un mot</string>
     <string name="tip_word_select_body">Un chemin, un nom d’hôte ou une adresse IP est sélectionné d’un seul bloc, même s’il passe à la ligne suivante. Ensuite, faites glisser les poignées aux deux bouts pour changer la sélection. Sur un écran où une application lit la souris, le double appui va à cette application.</string>
+    <string name="tip_macro_bar_title">Appui long sur la barre de macros : liste et historique</string>
+    <string name="tip_macro_bar_body">Quand la barre de choix d’une macro ou la barre d’arrêt est affichée, appuyez longuement sur le nom de la macro pour ouvrir la liste des macros d’actions, où se trouve aussi l’historique. Si une macro est en cours, elle est d’abord mise en pause. Appuyez longuement sur ～ pour changer l’intensité des variations humaines.</string>
 </resources>

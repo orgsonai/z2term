@@ -47,8 +47,6 @@
     <string name="tip_backspace_flick_body">Vuốt trái để xóa một từ, vuốt phải để xóa về đầu dòng. Nhanh hơn nhiều so với giữ phím xóa.</string>
     <string name="tip_enter_voice_title">Vuốt ⏎ sang trái để gõ bằng giọng nói</string>
     <string name="tip_enter_voice_body">Hãy nói, những gì bạn nói được gõ vào thẻ. Enter không được nhấn, nên bạn có thể kiểm tra trước. Chỉ nói \"send\" hoặc \"enter\" sẽ nhấn Enter; \"control c\" gửi Ctrl+C. Việc nhận dạng ở lại trên điện thoại (Android 12 trở lên). Hoạt động trong thẻ terminal với bàn phím tích hợp và thanh phụ.</string>
-    <string name="tip_gui_scroll_title">Cuộn trong ứng dụng GUI bằng ba ngón</string>
-    <string name="tip_gui_scroll_body">Kéo ba ngón lên hoặc xuống để cuộn. Hai ngón thu phóng và di chuyển khung nhìn, kể cả thu về vừa màn hình.</string>
     <string name="tip_gui_clean_title">Gõ z2gui clean để cài lại GUI</string>
     <string name="tip_gui_clean_body">Nếu màn hình nền không lên nữa — thường do cài đặt dở dang — hãy chạy z2gui clean trong terminal. Lệnh xóa bộ đệm gói và đặt lại toàn bộ bộ GUI, không đụng đến tệp của bạn. Dùng z2gui start clean để cài lại và mở luôn.</string>
     <string name="tip_z2_commands_title">Gõ z2term để xem danh sách lệnh tích hợp</string>

@@ -48,8 +48,6 @@
     <string name="tip_enter_voice_title">Wische 
  nach links, um per Sprache zu tippen</string>
     <string name="tip_enter_voice_body">Sprich, und was du gesagt hast, wird in den Tab getippt. Enter wird nicht gedrückt, du kannst also erst prüfen. Sagst du nur \"send\" oder \"enter\", wird Enter gedrückt; \"control c\" sendet Strg+C. Die Erkennung bleibt auf dem Smartphone (Android 12 oder neuer). Funktioniert in Terminal-Tabs auf der integrierten Tastatur und der Zusatztastenleiste.</string>
-    <string name="tip_gui_scroll_title">Scrolle in einer GUI-App mit drei Fingern</string>
-    <string name="tip_gui_scroll_body">Ziehe drei Finger nach oben oder unten, um zu scrollen. Zwei Finger zoomen und verschieben die Ansicht, auch zurück auf Einpassen.</string>
     <string name="tip_gui_clean_title">Tippe z2gui clean, um die GUI neu zu installieren</string>
     <string name="tip_gui_clean_body">Kommt der Desktop nicht mehr hoch — meist nach einer halb fehlgeschlagenen Installation —, führe z2gui clean im Terminal aus. Es leert den Paket-Cache und setzt den ganzen GUI-Stapel neu auf, deine Dateien bleiben unberührt. Mit z2gui start clean installierst du neu und öffnest in einem Zug.</string>
     <string name="tip_z2_commands_title">Tippe z2term für die Liste der eingebauten Befehle</string>

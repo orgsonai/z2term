@@ -3528,10 +3528,10 @@ private fun TipsSection() {
         TipItem(R.string.tip_backspace_flick_title, R.string.tip_backspace_flick_body)
         TipItem(R.string.tip_enter_voice_title, R.string.tip_enter_voice_body)
         TipItem(R.string.tip_gui_split_title, R.string.tip_gui_split_body)
-        TipItem(R.string.tip_gui_scroll_title, R.string.tip_gui_scroll_body)
         TipItem(R.string.tip_gui_clean_title, R.string.tip_gui_clean_body)
         TipItem(R.string.tip_z2_commands_title, R.string.tip_z2_commands_body)
         TipItem(R.string.tip_macro_title, R.string.tip_macro_body)
+        TipItem(R.string.tip_macro_bar_title, R.string.tip_macro_bar_body)
         TipItem(R.string.tip_edge_edit_title, R.string.tip_edge_edit_body)
     }
 }

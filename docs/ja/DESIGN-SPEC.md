@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.142 (versionCode 1315)
+最終更新: 2026-12-23 / 対象バージョン: 1.2.143 (versionCode 1316)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2297,6 +2297,7 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
   タブの並べ替え / ESC の上下フリック / ⌫ の左右フリック / GUI 内のスクロール (3 本指。2 本指はズームとパン) / `z2term` でコマンド一覧と `--help` (0.8.401。当初は「`z2` + Tab で補完」と書いていたが、⚠ **補完はシェルと補完設定に依存する**ので、確実に一覧が出る既存コマンドへ変えた。`z2term` は `z2help` の薄いエイリアスとして `ProotLauncher.ensureZ2HelpScript` が launch 毎に配置している) /
   マクロは AI に書いてもらえる (リマインダー・RSS・知らない番号の記録など、**アプリの機能では
   なくマクロとして作るもの**の例を添える)。
+- **1.2.143**: GUI 内のスクロールの項目を外した（GUI の指の操作は設定で割り当てを変えられるので、固定の案内は実際と食い違い得る）。操作マクロの帯の長押し（名前 = 一覧と履歴、～ = 揺れの強さ）を足した。
 - ⭐ **0.8.519 で「`z2gui clean` で GUI を入れ直せる」を足した。** 0.8.507 で設定から
   クリーンインストールのスイッチを外した (破壊的な再導入を設定に常設しない) ので、復旧手段は
   **端末コマンドだけ**になった。⚠ **コマンドは画面のどこにも出ない**ため、他の Tips と同じ理由

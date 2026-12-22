@@ -48,8 +48,6 @@
     <string name="tip_backspace_flick_body">向左滑動刪掉一個詞，向右滑動一直刪到行首。比一直按著退格鍵快得多。</string>
     <string name="tip_enter_voice_title">向左滑動 ⏎ 用語音輸入</string>
     <string name="tip_enter_voice_body">說的話會輸入到分頁裡。不會按 Enter，可以先確認再送出。只說「send」或「enter」會按 Enter，說「control c」送出 Ctrl+C。辨識只在手機上進行（Android 12 以上）。可在終端分頁的內建鍵盤和輔助鍵列中使用。</string>
-    <string name="tip_gui_scroll_title">圖形應用程式裡用三指上下捲動</string>
-    <string name="tip_gui_scroll_body">用三根手指上下拖曳來捲動。兩根手指用於縮放和平移畫面，縮小到適合螢幕時也不會變成捲動。</string>
     <string name="tip_gui_clean_title">輸入 z2gui clean 可以重裝圖形環境</string>
     <string name="tip_gui_clean_body">桌面起不來的時候（多半是套件裝到一半失敗了），在終端機裡輸入 z2gui clean。它會清掉套件快取，把圖形環境整套重新裝一遍，你的檔案不會動。想裝完直接啟動就輸入 z2gui start clean。</string>
     <string name="tip_z2_commands_title">輸入 z2term 可以列出內建指令</string>

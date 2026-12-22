@@ -2,4 +2,6 @@
 <resources>
     <string name="tip_word_select_title">Tocca due volte il testo nel terminale per selezionare una parola</string>
     <string name="tip_word_select_body">Un percorso, un nome host o un indirizzo IP viene selezionato come un unico pezzo, anche quando va a capo sulla riga successiva. Poi trascina le maniglie alle due estremità per cambiare l’intervallo. Su una schermata in cui un’app legge il mouse, il doppio tocco va invece a quell’app.</string>
+    <string name="tip_macro_bar_title">Tieni premuta la barra delle macro per aprire elenco e cronologia</string>
+    <string name="tip_macro_bar_body">Quando è visibile la barra per scegliere una macro o la barra di arresto, tieni premuto il nome della macro per aprire l’elenco delle macro di azioni, dove trovi anche la cronologia. Se una macro è in esecuzione, prima viene messa in pausa. Tieni premuto ～ per cambiare l’intensità delle variazioni umane.</string>
 </resources>

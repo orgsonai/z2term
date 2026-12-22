@@ -48,8 +48,6 @@
     <string name="tip_enter_voice_title">Fai scorrere 
  a sinistra per scrivere con la voce</string>
     <string name="tip_enter_voice_body">Parla, e ciò che dici viene scritto nella scheda. Invio non viene premuto, così puoi controllare prima. Dire solo \"send\" o \"enter\" preme Invio; \"control c\" invia Ctrl+C. Il riconoscimento resta sul telefono (Android 12 o successivi). Funziona nelle schede del terminale con la tastiera integrata e con la barra accessoria.</string>
-    <string name="tip_gui_scroll_title">Scorri dentro un’app GUI con tre dita</string>
-    <string name="tip_gui_scroll_body">Trascina tre dita in su o in giù per scorrere. Due dita ingrandiscono e spostano la vista, anche quando torni ad adattare.</string>
     <string name="tip_gui_clean_title">Scrivi z2gui clean per reinstallare la GUI</string>
     <string name="tip_gui_clean_body">Se il desktop non si apre più, di solito per un’installazione fallita a metà, esegui z2gui clean nel terminale. Svuota la cache dei pacchetti e rimette l’intera pila GUI, senza toccare i tuoi file. Usa z2gui start clean per reinstallarla e aprirla in un colpo solo.</string>
     <string name="tip_z2_commands_title">Scrivi z2term per l’elenco dei comandi integrati</string>

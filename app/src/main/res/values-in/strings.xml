@@ -48,8 +48,6 @@
     <string name="tip_enter_voice_title">Usap 
  ke kiri untuk mengetik dengan suara</string>
     <string name="tip_enter_voice_body">Bicaralah, dan ucapan Anda diketik ke tab. Enter tidak ditekan, jadi Anda bisa memeriksanya dulu. Mengucapkan \"send\" atau \"enter\" saja menekan Enter; \"control c\" mengirim Ctrl+C. Pengenalan tetap di ponsel (Android 12 atau lebih baru). Berfungsi di tab terminal pada keyboard bawaan dan bilah aksesori.</string>
-    <string name="tip_gui_scroll_title">Gulir di dalam aplikasi GUI dengan tiga jari</string>
-    <string name="tip_gui_scroll_body">Seret tiga jari ke atas atau bawah untuk menggulir. Dua jari memperbesar dan menggeser tampilan, termasuk saat diperkecil kembali agar pas.</string>
     <string name="tip_gui_clean_title">Ketik z2gui clean untuk memasang ulang GUI</string>
     <string name="tip_gui_clean_body">Jika desktop tidak lagi muncul — biasanya karena pemasangan gagal di tengah jalan — jalankan z2gui clean di terminal. Perintah ini membersihkan cache paket dan memasang kembali seluruh tumpukan GUI tanpa menyentuh file Anda. Pakai z2gui start clean untuk memasang ulang dan membukanya sekaligus.</string>
     <string name="tip_z2_commands_title">Ketik z2term untuk melihat daftar perintah bawaan</string>

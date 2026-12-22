@@ -48,8 +48,6 @@
     <string name="tip_enter_voice_title">Deslize 
  para a esquerda para digitar por voz</string>
     <string name="tip_enter_voice_body">Fale, e o que você disse é digitado na aba. O Enter não é pressionado, então você pode conferir antes. Dizer só \"send\" ou \"enter\" pressiona Enter; \"control c\" envia Ctrl+C. O reconhecimento fica no celular (Android 12 ou mais recente). Funciona nas abas de terminal, no teclado integrado e na barra de teclas extras.</string>
-    <string name="tip_gui_scroll_title">Role dentro de um app de GUI com três dedos</string>
-    <string name="tip_gui_scroll_body">Arraste três dedos para cima ou para baixo para rolar. Dois dedos ampliam e movem a visualização, incluindo ao voltar ao ajuste da tela.</string>
     <string name="tip_gui_clean_title">Digite z2gui clean para reinstalar a GUI</string>
     <string name="tip_gui_clean_body">Se a área de trabalho deixar de aparecer — normalmente por uma instalação que falhou no meio —, execute z2gui clean no terminal. Ele limpa o cache de pacotes e recoloca todo o conjunto da GUI, sem mexer nos seus arquivos. Use z2gui start clean para reinstalar e abrir de uma vez.</string>
     <string name="tip_z2_commands_title">Digite z2term para ver a lista de comandos integrados</string>

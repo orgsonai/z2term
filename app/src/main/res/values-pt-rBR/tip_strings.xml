@@ -2,4 +2,6 @@
 <resources>
     <string name="tip_word_select_title">Toque duas vezes num texto do terminal para selecionar uma palavra</string>
     <string name="tip_word_select_body">Um caminho, um nome de host ou um endereço IP é selecionado como uma peça só, mesmo quando continua na linha seguinte. Depois, arraste as alças das duas pontas para mudar o trecho. Numa tela em que um app lê o mouse, o toque duplo vai para esse app.</string>
+    <string name="tip_macro_bar_title">Toque e segure a barra de macros para abrir a lista e o histórico</string>
+    <string name="tip_macro_bar_body">Quando a barra de escolha de macro ou a barra de parada estiver visível, toque e segure o nome da macro para abrir a lista de macros de ações, onde também fica o histórico. Se houver uma em execução, ela é pausada primeiro. Toque e segure ～ para mudar a intensidade da variação humana.</string>
 </resources>

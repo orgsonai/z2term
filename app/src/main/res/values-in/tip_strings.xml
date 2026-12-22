@@ -2,4 +2,6 @@
 <resources>
     <string name="tip_word_select_title">Ketuk dua kali teks di terminal untuk memilih satu kata</string>
     <string name="tip_word_select_body">Path, nama host, atau alamat IP dipilih sebagai satu kesatuan, meskipun berlanjut ke baris berikutnya. Setelah itu, seret pegangan di kedua ujung untuk mengubah rentangnya. Di layar yang aplikasinya membaca mouse, ketuk dua kali diteruskan ke aplikasi itu.</string>
+    <string name="tip_macro_bar_title">Tekan lama bilah makro untuk membuka daftar dan riwayat</string>
+    <string name="tip_macro_bar_body">Saat bilah pemilih makro atau bilah berhenti tampil, tekan lama nama makro untuk membuka daftar makro tindakan. Riwayatnya juga ada di sana. Jika makro sedang berjalan, makro dijeda dulu. Tekan lama ～ untuk mengubah kuatnya variasi mirip manusia.</string>
 </resources>
