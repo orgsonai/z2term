@@ -28,6 +28,7 @@ internal data class ActionProgram(val name: String, val definitions: Map<String,
                     step.until?.let { ActionCondition.parse(it).readsScreen } == true
                 // 出力される手順は前面の画面を相手にするかもしれない。
                 is ActionDefinition.Step.RunOutput -> step.target == ActionDefinition.CURRENT_TARGET
+                is ActionDefinition.Step.Deferred -> step.target == ActionDefinition.CURRENT_TARGET && step.verb != "wait"
                 else -> false
             }
         }

@@ -61,6 +61,9 @@ internal object ActionStepEditor {
     fun supports(line: String): Boolean {
         val words = ActionDefinition.splitExact(line.trim().split(Regex("\\s+"))).first
         val kind = kinds.firstOrNull { it.verb == verbOf(line) } ?: return false
+        // 数の欄の `$名前` (1.2.137) は数字の入力欄では打てないので、文字の編集で開く。
+        if ((kind.verb in ActionDefinition.VARIABLE_VERBS || kind.verb == "add") &&
+            ActionDefinition.VARIABLE_REFERENCE.containsMatchIn(line)) return false
         return kind.verb in listOf("set", "read-colors", "call", "command", "run-output", "type", "tap ui", "if", "repeat", "click", "long-click", "wait-ui", "wait-until", "wait-while", "touch", "swipe-path", "swipe-two-path", "drag") ||
             words.size == kind.fields.size + 1 || (kind.fields.lastOrNull() == R.string.action_edit_easing && words.size == kind.fields.size)
     }

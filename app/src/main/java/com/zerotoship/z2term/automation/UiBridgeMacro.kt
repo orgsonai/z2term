@@ -45,6 +45,11 @@ internal object UiBridgeMacro {
                 is Step.Watch -> target(step.target)
                 is Step.ReadColors -> target(step.target)
                 is Step.RunOutput -> { target(step.target); unverifiable += "run-output" }
+                // 位置を変数で決める行 (1.2.137)。押す手順なら、どこを押すかは動かすまで分からない。
+                is Step.Deferred -> if (step.verb != "wait") {
+                    target(step.target)
+                    if (step.verb in setOf("tap", "long-press", "double-tap")) unverifiable += step.line
+                }
                 else -> Unit
             }
         }

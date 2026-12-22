@@ -186,6 +186,30 @@ end
 - Shell steps (`command`, `run-output`, `command` conditions) see them as environment variables `Z2_VAR_NAME`. `run-output` may print `set` / `add` to bring a program's result back into a variable.
 - `set` and `add` count as instructions.
 
+### Numbers from variables (1.2.137)
+
+Positions, waits, repeat counts and other numbers can come from a variable with `$NAME`. This taps a row of buttons from right to left:
+
+```text
+version=2
+screen=current
+set x 692
+repeat until var x<4      # stop once x is below 4
+  tap px $x 2227          # moves left: 692, 520, 348, 176, 4
+  wait 400
+  add x -172
+end
+```
+
+- `$NAME` goes where a number goes: the coordinates and times of `tap` / `long-press` / `swipe` / `double-tap` / `pinch-in` / `pinch-out` / `swipe-two` / `drag` (also in points, such as `$x,$y`) / `scroll`, and the milliseconds of `wait`.
+- `repeat $NAME`: repeats as many times as the value when that `repeat` starts (0..10000; 0 runs nothing). `repeat $n until CONDITION` works too.
+- `add NAME $OTHER`: adds another variable's value.
+- Condition `var NAME<$OTHER` (also `>` and `=`): compares with the other variable's current value.
+- `type-var NAME`: types the variable's value into the focused input field (replacing its content, like `type`).
+- The value is read **just before the step runs**, so when it changes inside a loop the position changes each time. A name that was never set (a typo included), a value that is not a number and a value outside the range or the screen fail when that step runs (nothing is tapped; `try` can catch it). Lines with `$NAME` are range-checked when they run, not when saved.
+- `$` in `type` text, `set` values, element selectors (`click text=…` and so on) and shell text stays as it is. Call values `$1` to `$9` work as before (variable names never start with a digit, so they do not clash).
+- The step editor opens lines with `$NAME` as text, since the number fields cannot take `$`.
+
 ### Read many screen colours at once (1.0.200)
 
 When you need the colours of many points, such as a game board, read them from one capture with `read-colors` and decide in the shell.

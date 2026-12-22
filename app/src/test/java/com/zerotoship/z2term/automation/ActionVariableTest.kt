@@ -68,4 +68,83 @@ class ActionVariableTest {
         assertEquals("completed", result?.state)
         assertEquals("1", engine.variables["a"])
     }
+
+    /** Runs [text] to the end; returns the result and every step that was sent (after `$NAME` was filled in). */
+    private fun runAll(text: String): Pair<ActionExecution.Result?, List<ActionDefinition.Step>> {
+        val tasks = mutableListOf<() -> Unit>()
+        val engine = ActionExecution({ _, block -> tasks += block; val cancel: () -> Unit = {}; cancel })
+        val sent = mutableListOf<ActionDefinition.Step>()
+        var result: ActionExecution.Result? = null
+        val definition = ActionDefinition.parse(text)
+        engine.start(definition, { step, done -> sent += step; done(null); null }, { _, _ -> }, { result = it },
+            condition = { spec ->
+                val term = ActionCondition.parse(spec).terms.single() as ActionCondition.Term.Var
+                ActionCondition.variableMatches(term, engine.variables)
+            },
+            realize = { ActionDefinition.realize(it, engine.variables, definition.screen) })
+        while (tasks.isNotEmpty()) tasks.removeAt(0)()
+        return result to sent
+    }
+
+    /** `$NAME` in coordinates and waits (1.2.137, issue #11): filled in when the step runs. */
+    @Test fun coordinatesTakeVariables() {
+        val (result, sent) = runAll("version=2\ntimeout=0\nscreen=1080x2400@0\nset x 692\nrepeat until var x<4\n" +
+            "  tap px \$x 2227\n  set ms 50\n  wait \$ms\n  add x -172\nend")
+        assertEquals("completed", result?.state)
+        val taps = sent.filterIsInstance<ActionDefinition.Step.Stroke>()
+        assertEquals(listOf(692f, 520f, 348f, 176f, 4f), taps.map { it.x1 })
+        assertTrue(taps.all { it.y1 == 2227f && it.x1 == it.x2 })
+        assertEquals(5, sent.count { it == ActionDefinition.Step.Wait(50) })
+        // 書いた行はそのまま残る (実行する時に読む)。
+        val steps = ActionDefinition.parse("version=2\nscreen=1080x2400@0\ndrag px 50 \$x,\$y 10,10 exact\ntap ui text=\$x").steps
+        assertEquals(ActionDefinition.Step.Deferred("current", "drag px 50 \$x,\$y 10,10 exact"), steps[0])
+        assertTrue(steps[1] is ActionDefinition.Step.UiTap)  // 選択子の $ は文字のまま
+    }
+
+    @Test fun badVariablesFailWhenTheStepRuns() {
+        for (body in listOf("tap px \$nope 10", "set x abc\ntap px \$x 10", "set x 5000\ntap px \$x 10")) {
+            val (result, sent) = runAll("version=2\ntimeout=0\nscreen=1080x2400@0\n$body")
+            assertEquals(body, "failed", result?.state)
+            assertTrue(body, sent.none { it is ActionDefinition.Step.Stroke })
+        }
+        val error = runAll("version=2\ntimeout=0\nscreen=1080x2400@0\ntap px \$nope 10").first?.error
+        assertTrue(error, error!!.contains("nope"))
+        // version=2 と、座標なら screen= が要る。
+        assertThrows(IllegalArgumentException::class.java) { ActionDefinition.parse("version=1\nscreen=1080x2400@0\ntap px \$x 1") }
+        assertThrows(IllegalArgumentException::class.java) { ActionDefinition.parse("version=2\ntap px \$x 1") }
+        ActionDefinition.parse("version=2\nwait \$ms")  // 待つだけなら画面は要らない
+    }
+
+    @Test fun repeatCountAddAndCompareTakeVariables() {
+        val (result, sent) = runAll("version=2\ntimeout=0\nset n 3\nset step 5\nset limit 12\nrepeat \$n\n  add total \$step\n" +
+            "  wait 1\nend\nrepeat until var total>\$limit\n  add total 1\nend\nset zero 0\nrepeat \$zero\n  wait 2\nend")
+        assertEquals("completed", result?.state)
+        assertEquals(3, sent.count { it == ActionDefinition.Step.Wait(1) })
+        assertTrue(sent.none { it == ActionDefinition.Step.Wait(2) })
+        assertEquals(ActionDefinition.Step.Repeat(null, listOf(ActionDefinition.Step.Wait(1)), countVariable = "n"),
+            ActionDefinition.parse("version=2\nrepeat \$n\n  wait 1\nend").steps.single())
+        assertEquals("failed", runAll("version=2\ntimeout=0\nset n 10001\nrepeat \$n\n  wait 1\nend").first?.state)
+        assertEquals("failed", runAll("version=2\ntimeout=0\nadd x \$nope").first?.state)
+        assertEquals("failed", runAll("version=2\ntimeout=0\nif var x<\$nope\n  wait 1\nend").first?.state)
+        assertThrows(IllegalArgumentException::class.java) { ActionDefinition.parse("version=2\nadd x x\$y") }
+    }
+
+    @Test fun compareWithAnotherVariable() {
+        fun matches(spec: String, vars: Map<String, String>) =
+            ActionCondition.variableMatches(ActionCondition.parse(spec).terms.single() as ActionCondition.Term.Var, vars)
+        assertTrue(matches("var a<\$b", mapOf("a" to "3", "b" to "4")))
+        assertFalse(matches("var a>\$b", mapOf("a" to "3", "b" to "4")))
+        assertTrue(matches("var a=\$b", mapOf("a" to "OK", "b" to "OK")))
+        assertTrue(matches("var a=\$b", mapOf("a" to "4", "b" to "4.0")))
+    }
+
+    @Test fun typeVarTypesTheValue() {
+        val (result, sent) = runAll("version=2\ntimeout=0\nset word 残り \$x 円\ntype-var word")
+        assertEquals("completed", result?.state)
+        assertEquals(ActionDefinition.Step.Input("current", "残り \$x 円"), sent.single())
+        assertEquals("failed", runAll("version=2\ntimeout=0\ntype-var nope").first?.state)
+        assertThrows(IllegalArgumentException::class.java) { ActionDefinition.parse("version=2\ntype-var a b") }
+        // type の $ はこれまでどおり文字のまま。
+        assertEquals(ActionDefinition.Step.Input("current", "\$x"), ActionDefinition.parse("version=2\ntype \$x").steps.single())
+    }
 }

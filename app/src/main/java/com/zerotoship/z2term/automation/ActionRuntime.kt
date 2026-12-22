@@ -236,7 +236,7 @@ internal object ActionRuntime {
                 is ActionDefinition.Step.Try -> "try"
                 is ActionDefinition.Step.Set -> if (step.add) "add" else "set"
                 is ActionDefinition.Step.ReadColors -> "read-colors"
-                is ActionDefinition.Step.Input -> if (step.text == null) "enter" else "type"
+                is ActionDefinition.Step.Input -> if (step.variable != null) "type-var" else if (step.text == null) "enter" else "type"
                 is ActionDefinition.Step.UiTap -> "tap-ui"
                 is ActionDefinition.Step.RunOutput -> "run-output"
                 is ActionDefinition.Step.Ui -> step.operation
@@ -247,6 +247,7 @@ internal object ActionRuntime {
                 is ActionDefinition.Step.Command -> "command"
                 is ActionDefinition.Step.Stroke -> "stroke"
                 is ActionDefinition.Step.Scroll -> "scroll"
+                is ActionDefinition.Step.Deferred -> step.verb
             })
         }, { result -> finish(run, result) },
             resolve = { run.program.definitions.getValue(it) },
@@ -257,7 +258,9 @@ internal object ActionRuntime {
             // 割り込みは手順の 1 つとして記録する (履歴の一覧では手順と同じく畳まれる)。
             watched = { log(run, "step", "watch " + it.name) },
             catchable = ::catchable,
-            caught = { error -> log(run, "caught", error) })
+            caught = { error -> log(run, "caught", error) },
+            // `$名前` の行 (1.2.137) は、始めた時の画面の寸法で読み直す (run-output の出力と同じ)。
+            realize = { ActionDefinition.realize(it, run.engine.variables, run.screen, run.engine.args) })
     }
     /**
      * `try` で受け止めない失敗 (1.0.190)。画面が消えた・回転した・ユーザー補助が切れた・AI 操作の一時停止で
@@ -414,7 +417,7 @@ internal object ActionRuntime {
         when (step) {
             is ActionDefinition.Step.Repeat, is ActionDefinition.Step.Branch, is ActionDefinition.Step.Call,
             is ActionDefinition.Step.Watch, is ActionDefinition.Step.RunOutput, is ActionDefinition.Step.Break,
-            is ActionDefinition.Step.Try, is ActionDefinition.Step.Set ->
+            is ActionDefinition.Step.Try, is ActionDefinition.Step.Set, is ActionDefinition.Step.Deferred ->
                 error("Control flow must be handled by the execution engine")
             is ActionDefinition.Step.Ui -> {
                 val resolved = step.copy(target = target(step.target))

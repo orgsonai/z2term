@@ -163,7 +163,10 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
         /** Whether a failure may be caught by `try` (false for a locked screen and the like). */
         catchable: (String) -> Boolean = { true },
         /** A failure a `try` caught, before its `else` runs. */
-        caught: (String) -> Unit = {}) {
+        caught: (String) -> Unit = {},
+        /** A line with `$NAME` in a number (1.2.137), read again with the current values (the runtime adds the screen). */
+        realize: (ActionDefinition.Step.Deferred) -> ActionDefinition.Step =
+            { ActionDefinition.realize(it, variables, null, args) }) {
         check(!running) { "An action macro is already running" }
         running = true; step = 0; completed = done
         variables.clear()
@@ -284,7 +287,14 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                 if (!running || token != generation) return
                 when (action) {
                     is ActionDefinition.Step.Repeat -> {
-                        push(Frame(action.body, macro, "$path.", action.count, loop = true,
+                        // `repeat $名前` (1.2.137): 回数は始める時の値で決める。0 なら 1 回も動かさない。
+                        val repeats = action.countVariable?.let { name ->
+                            val value = checkNotNull(variables[name]) { "Variable $name is not set" }
+                            checkNotNull(value.toIntOrNull()?.takeIf { it in 0..10000 }) {
+                                "repeat \$$name needs a whole number 0..10000: $value"
+                            }
+                        } ?: action.count
+                        if (repeats != 0) push(Frame(action.body, macro, "$path.", repeats, loop = true,
                             until = action.until, untilTarget = action.target, args = frame.args))
                         cancelNext = schedule(CONTROL_DELAY_MS) { advance() }
                     }
@@ -329,7 +339,13 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                         val value = if (!action.add) action.value else {
                             val have = variables[action.name] ?: "0"
                             val number = checkNotNull(have.toLongOrNull()) { "Variable ${action.name} is not a whole number: $have" }
-                            (number + action.value.toLong()).toString()
+                            // `add 名前 $別の名前` (1.2.137) は、その時の別の変数の値を足す。
+                            val other = ActionDefinition.variableReference(action.value)
+                            val amount = if (other == null) action.value.toLong() else {
+                                val value = checkNotNull(variables[other]) { "Variable $other is not set" }
+                                checkNotNull(value.toLongOrNull()) { "Variable $other is not a whole number: $value" }
+                            }
+                            Math.addExact(number, amount).toString()
                         }
                         check(action.name in variables || variables.size < ActionDefinition.MAX_VARIABLES) {
                             "At most ${ActionDefinition.MAX_VARIABLES} variables"
@@ -370,8 +386,16 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                         else if (!answered) runCatching { cancel?.invoke() }
                     }
                     else -> {
-                        stepInFlight = true; inFlight = action
-                        val cancel = execute(action, next)
+                        // 変数を使う行 (1.2.137) は、送る直前に今の値を入れる。読み直した手順を送る。
+                        val sent = when {
+                            action is ActionDefinition.Step.Deferred -> realize(action)
+                            action is ActionDefinition.Step.Input && action.variable != null -> action.copy(
+                                text = checkNotNull(variables[action.variable]) { "Variable ${action.variable} is not set" },
+                                variable = null)
+                            else -> action
+                        }
+                        stepInFlight = true; inFlight = sent
+                        val cancel = execute(sent, next)
                         if (!delivered && running && token == generation && index == step && tried == attempt) cancelStep = cancel
                         else if (!delivered) runCatching { cancel?.invoke() }
                     }

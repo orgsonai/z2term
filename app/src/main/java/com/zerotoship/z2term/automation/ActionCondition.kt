@@ -109,7 +109,9 @@ internal object ActionCondition {
                 val match = Regex("([A-Za-z_][A-Za-z0-9_]{0,31})\\s*([=<>])\\s*(.+)").matchEntire(argument)
                     ?: throw IllegalArgumentException("Use var NAME=VALUE, var NAME<NUMBER or var NAME>NUMBER")
                 val (name, operator, value) = match.destructured
-                if (operator != "=") require(value.trim().toDoubleOrNull()?.isFinite() == true) { "var < and > compare numbers" }
+                // 右側は `$名前` (1.2.137) なら、その時の別の変数の値と比べる。
+                if (operator != "=") require(value.trim().toDoubleOrNull()?.isFinite() == true ||
+                    ActionDefinition.variableReference(value) != null) { "var < and > compare numbers" }
                 return Term.Var(negate, name, operator, value.trim())
             }
         }
@@ -134,16 +136,22 @@ internal object ActionCondition {
 
     fun validate(spec: String) { parse(spec) }
 
-    /** Before negation. Numbers compare as numbers; `=` falls back to exact text. */
+    /**
+     * Before negation. Numbers compare as numbers; `=` falls back to exact text.
+     * A right side of `$NAME` (1.2.137) is that variable's current value; it must have been set.
+     */
     fun variableMatches(term: Term.Var, variables: Map<String, String>): Boolean {
         val have = variables[term.name] ?: "0"
         val actual = have.toDoubleOrNull()
-        val expected = term.value.toDoubleOrNull()
+        val other = ActionDefinition.variableReference(term.value)
+        val wanted = if (other == null) term.value else checkNotNull(variables[other]) { "Variable $other is not set" }
+        val expected = wanted.toDoubleOrNull()
         return when (term.operator) {
-            "=" -> if (actual != null && expected != null) actual == expected else have == term.value
+            "=" -> if (actual != null && expected != null) actual == expected else have == wanted
             else -> {
                 check(actual != null && actual.isFinite()) { "Variable ${term.name} is not a number: $have" }
-                if (term.operator == "<") actual < expected!! else actual > expected!!
+                check(expected != null && expected.isFinite()) { "Variable $other is not a number: $wanted" }
+                if (term.operator == "<") actual < expected else actual > expected
             }
         }
     }

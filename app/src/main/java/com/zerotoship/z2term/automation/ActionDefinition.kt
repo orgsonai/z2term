@@ -42,10 +42,12 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
          * [target] is the app whose screen `ui` / `color` terms in [until] read.
          */
         data class Repeat(val count: Int?, val body: List<Step>, val until: String? = null,
-            val target: String = CURRENT_TARGET) : Step
+            val target: String = CURRENT_TARGET,
+            /** `repeat $名前` (1.2.137): 回数を始める時の変数の値で決める (0〜10000。0 は 1 回も動かさない)。 */
+            val countVariable: String? = null) : Step
         /**
          * `set 名前 値` / `add 名前 数` (1.0.192): 実行ごとの変数 (呼び先とも共有)。[add] なら [value] は整数で、
-         * 今の値 (まだ無ければ 0) に足す。
+         * 今の値 (まだ無ければ 0) に足す。`add 名前 $別の名前` (1.2.137) は別の変数の値を足す。
          */
         data class Set(val name: String, val value: String, val add: Boolean = false) : Step
         /**
@@ -64,8 +66,9 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         /**
          * `type 文字` / `enter` (1.0.189): the input field that has focus in [target]. [text] replaces its content
          * (empty clears it); null presses the keyboard's enter key. Password fields are refused.
+         * `type-var 名前` (1.2.137) は [variable] に名前を持ち、打つ時にその変数の値を [text] に入れる。
          */
-        data class Input(val target: String, val text: String?) : Step
+        data class Input(val target: String, val text: String?, val variable: String? = null) : Step
         /** `tap ui 対象` (1.0.189): a finger tap at the centre of the element (works where `click` cannot). */
         data class UiTap(val target: String, val selector: ActionSelector) : Step
         /** [target] is the app whose screen `ui` / `color` terms read (as for the steps around it). */
@@ -140,6 +143,13 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             }
         }
         data class Scroll(val target: String, val speed: Float, val ms: Long, val x: Float, val y: Float) : Step
+        /**
+         * 数の欄に `$名前` がある座標・待ちの行 (1.2.137)。値はループの途中でも変わるので、保存の時には読まず、
+         * 実行する時に変数の値を入れてから普通の行として読み直す ([realize])。
+         */
+        data class Deferred(val target: String, val line: String) : Step {
+            val verb get() = line.trim().split(Regex("\\s+")).first()
+        }
     }
     companion object {
         const val CURRENT_TARGET = "current"
@@ -159,6 +169,32 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         const val MAX_ARG_CHARS = 256
         /** シェル以外の行で置き換える `$1`…`$9` と `$#`。 */
         private val placeholder = Regex("\\$([1-9#])")
+        /**
+         * 数の欄に書ける変数 `$名前` (1.2.137)。名前は [VARIABLE_NAME] と同じで、先頭が数字の `$1` は呼び出しの値。
+         * 置き換えるのは [VARIABLE_VERBS] の行と、`repeat` の回数・`add` の数・条件の `var` の右側だけ。
+         * `type` の文字・`set` の値・要素の選択子・シェルの文の `$` はこれまでどおりそのまま。
+         */
+        val VARIABLE_REFERENCE = Regex("\\$([A-Za-z_][A-Za-z0-9_]{0,31})")
+        /** 数の欄に `$名前` を書ける手順 (1.2.137)。`tap ui` は選択子なので含めない。 */
+        val VARIABLE_VERBS = setOf("tap", "long-press", "swipe", "double-tap", "pinch-in", "pinch-out", "swipe-two", "drag",
+            "wait", "scroll")
+        private val PLAIN_NUMBER = Regex("-?[0-9]+(\\.[0-9]+)?")
+        /** [text] 全体が `$名前` ならその名前。 */
+        fun variableReference(text: String): String? = VARIABLE_REFERENCE.matchEntire(text.trim())?.groupValues?.get(1)
+        /** 数の欄に入れる変数の値。入れていない変数と数でない値は失敗 (書き間違いを 0 として押さない)。 */
+        fun variableNumber(name: String, variables: Map<String, String>): String {
+            val value = variables[name] ?: throw IllegalArgumentException("Variable $name is not set")
+            require(PLAIN_NUMBER.matches(value)) { "Variable $name is not a number: $value" }
+            return value
+        }
+        /** [step] の `$名前` に今の値を入れて、普通の 1 手順として読み直す。範囲や画面の外はここで失敗する。 */
+        fun realize(step: Step.Deferred, variables: Map<String, String>, screen: Screen?, args: List<String> = emptyList()): Step {
+            val line = VARIABLE_REFERENCE.replace(step.line) { variableNumber(it.groupValues[1], variables) }
+            val head = "version=2\ntimeout=0\n" + (screen?.let { "screen=$it\n" } ?: "") + "target ${step.target}\n"
+            return try { parse(head + line, screen, args).steps.single() } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("$line: " + e.message, e)
+            }
+        }
         fun callKey(name: String, args: List<String>) = if (args.isEmpty()) name else name + "\u0000" + args.joinToString("\u0000")
         fun checkArgs(values: List<String>) {
             require(values.size <= MAX_ARGS) { "At most $MAX_ARGS values" }
@@ -339,14 +375,15 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                             var times = "forever"
                             if (words[0] == "repeat") {
                                 // repeat N / repeat forever / repeat [N|forever] until 条件 (1.0.188)
-                                val loop = Regex("repeat\\s+(?:(forever|[0-9]+)\\s+)?until\\s+(.+)").matchEntire(line)
+                                val loop = Regex("repeat\\s+(?:(forever|[0-9]+|\\$[A-Za-z_][A-Za-z0-9_]{0,31})\\s+)?until\\s+(.+)").matchEntire(line)
                                 if (loop != null) {
                                     until = loop.groupValues[2].trim()
                                     ActionCondition.validate(until)
                                     times = loop.groupValues[1].ifEmpty { "forever" }
                                 } else { count(2); times = words[1] }
-                                require(times == "forever" || times.toIntOrNull()?.let { it in 1..10000 } == true) {
-                                    "repeat requires 1..10000 or forever (optionally followed by until CONDITION)"
+                                require(times == "forever" || times.toIntOrNull()?.let { it in 1..10000 } == true ||
+                                    variableReference(times) != null) {
+                                    "repeat requires 1..10000, \$NAME or forever (optionally followed by until CONDITION)"
                                 }
                             } else ActionCondition.validate(line.dropWhile { !it.isWhitespace() }.trim())
                             require(blocks.size < MAX_NESTING) { "At most $MAX_NESTING nested blocks" }
@@ -374,9 +411,10 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                             require(blocks.isNotEmpty()) { "Unexpected end" }
                             require(steps.isNotEmpty()) { "Empty control-flow block" }
                             val block = blocks.removeAt(blocks.lastIndex)
-                            val closed = if (block.kind == "repeat") Step.Repeat(
-                                block.argument.takeUnless { it == "forever" }?.toInt(), steps.toList(), block.until,
-                                block.target ?: CURRENT_TARGET)
+                            val closed = if (block.kind == "repeat") variableReference(block.argument).let { variable ->
+                                Step.Repeat(block.argument.takeUnless { it == "forever" || variable != null }?.toInt(), steps.toList(),
+                                    block.until, block.target ?: CURRENT_TARGET, countVariable = variable)
+                            }
                             else if (block.kind == "try") Step.Try(block.yes ?: steps.toList(),
                                 if (block.yes != null) steps.toList() else emptyList())
                             else Step.Branch(block.argument, block.yes ?: steps.toList(),
@@ -396,12 +434,26 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                     require(size <= MAX_STEPS) { "At most $MAX_STEPS steps including control flow" }
                     return@map original
                 }
+                // 数の欄に `$名前` がある行は、実行する時に値を入れてから読む (1.2.137)。
+                if (words[0] in VARIABLE_VERBS && !(words[0] == "tap" && words.getOrNull(1) == "ui") &&
+                    VARIABLE_REFERENCE.containsMatchIn(line)) {
+                    require(headers["version"] == "2") { "Variables (\$NAME) require version=2" }
+                    steps += Step.Deferred(destination(), line)
+                    size++
+                    require(size <= MAX_STEPS) { "At most $MAX_STEPS steps" }
+                    return@map original
+                }
                 val before = steps.size
                 val targetBefore = target
                 // `$n` を仮の値で検査して通らない行は、呼ばれたときに本当の値で検査する (保存はできる)。
                 try {
                 // `tap ui 対象` は座標の tap と別の手順 (1.0.189)。
                 when (if (words[0] == "tap" && words.getOrNull(1) == "ui") "tap ui" else words[0]) {
+                    "type-var" -> {
+                        require(headers["version"] == "2") { "type-var requires version=2" }
+                        require(words.size == 2 && words[1].matches(VARIABLE_NAME)) { "Use type-var NAME (names: letters, digits, _; up to 32)" }
+                        steps += Step.Input(destination(), "", variable = words[1])
+                    }
                     "type", "enter" -> {
                         require(headers["version"] == "2") { "${words[0]} requires version=2" }
                         if (words[0] == "enter") { count(1); steps += Step.Input(destination(), null) }
@@ -420,7 +472,8 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                         require(value.length <= MAX_VARIABLE_CHARS) { "Variable values take at most $MAX_VARIABLE_CHARS characters" }
                         if (words[0] == "add") {
                             count(3)
-                            require(value.toLongOrNull()?.let { it in -1_000_000_000L..1_000_000_000L } == true) { "add takes a whole number" }
+                            require(value.toLongOrNull()?.let { it in -1_000_000_000L..1_000_000_000L } == true ||
+                                variableReference(value) != null) { "add takes a whole number or \$NAME" }
                         }
                         steps += Step.Set(words[1], value, add = words[0] == "add")
                     }
@@ -605,7 +658,8 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                 Screen(match.groupValues[1].toInt(), match.groupValues[2].toInt(), match.groupValues[3].toInt())
             }
             val flat = allSteps(steps)
-            if (flat.any { it is Step.Stroke || it is Step.Scroll }) require(screen != null) { "Coordinates/scroll require screen=current or saved geometry" }
+            if (flat.any { it is Step.Stroke || it is Step.Scroll || it is Step.Deferred && it.verb != "wait" })
+                require(screen != null) { "Coordinates/scroll require screen=current or saved geometry" }
             val colors = flat.mapNotNull { when (it) { is Step.Branch -> it.condition; is Step.WaitFor -> it.condition
                 is Step.Watch -> it.condition; is Step.Repeat -> it.until; else -> null } }
                 .flatMap { ActionCondition.parse(it).terms }.filterIsInstance<ActionCondition.Term.Color>()
