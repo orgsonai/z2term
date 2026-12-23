@@ -109,6 +109,13 @@ class InteractiveViewer : ComponentActivity() {
         }, LinearLayout.LayoutParams(-1, -2))
         val browser = WebView(this)
         web = browser
+        // Every touch position reaches the page (1.2.162). Android otherwise batches a touch's moves into one event
+        // per frame, and WebView hands the page only the newest position (getCoalescedEvents stays empty), so a
+        // drawing page loses every corner a finger passes within a frame, and all of them when a frame runs late.
+        browser.setOnTouchListener { view, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) view.requestUnbufferedDispatch(event)
+            false
+        }
         browser.settings.apply {
             allowFileAccess = false
             allowContentAccess = false

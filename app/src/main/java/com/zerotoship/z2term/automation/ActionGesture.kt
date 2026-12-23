@@ -107,22 +107,55 @@ internal object ActionGesture {
             val from = out.last()
             val to = points[b].copy(ms = from.ms + interval)
             val flingEnd = keepBeforeLast && index == kept.lastIndex - 1
+            val next = kept.getOrNull(index + 2)
+            val corner = !stillFrom[b] && !flingEnd && (next == null || (!stillFrom[a] && sharp(px[a], px[b], px[next])))
             if (!stillFrom[a] && !flingEnd && (from.x != to.x || from.y != to.y)) {
+                // Into every kept point, the last EASE_STEP_MS moves one screen pixel (1.2.162):
+                // Android predicts up to 8 ms ahead from the last two touches, so a faster last step overshoots.
+                // Touches are sent in whole pixels (ActionGesturePlan), so the step is taken between whole pixels:
+                // a step under a pixel rounds onto the corner, is dropped as standing still, and the fast step
+                // before it becomes the last one again.
+                val fromPx = px[a]; val toPx = px[b]
+                val length = hypot((toPx.x - fromPx.x).toDouble(), (toPx.y - fromPx.y).toDouble())
+                val tail = !stillFrom[b] && interval >= 2 * EASE_STEP_MS && length >= APPROACH_MIN_PX
+                val end = if (!tail) to else {
+                    val ux = (toPx.x - fromPx.x) / length; val uy = (toPx.y - fromPx.y) / length
+                    val near = Point((toPx.x.roundToInt() - ux.roundToInt()).toFloat(),
+                        (toPx.y.roundToInt() - uy.roundToInt()).toFloat(), to.ms - EASE_STEP_MS)
+                    convert(listOf(near), "px", unit, screen).single()
+                }
+                val span = end.ms - from.ms
                 var t = EASE_STEP_MS
-                while (t < interval) {
-                    val u = t.toFloat() / interval
+                while (t < span) {
+                    val u = t.toFloat() / span
                     val eased = u * u * (3 - 2 * u)
-                    out += Point(from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased, from.ms + t)
+                    out += Point(from.x + (end.x - from.x) * eased, from.y + (end.y - from.y) * eased, from.ms + t)
                     t += EASE_STEP_MS
                 }
+                if (tail) out += end
             }
             out += to
+            // A sharp corner (1.2.162): stay on it for a frame. Android predicts the next position from the last
+            // two touches; arriving at speed, the prediction runs past the corner (a spike) or the samples around
+            // it cut it off. Standing still makes the corner itself the last position the app reads.
+            if (corner && next != null) out += to.copy(ms = to.ms + CORNER_HOLD_MS)
         }
         return out
+    }
+    /** Whether the path turns by more than [CORNER_DEGREES] at [b]. */
+    private fun sharp(a: Point, b: Point, c: Point): Boolean {
+        val ux = (b.x - a.x).toDouble(); val uy = (b.y - a.y).toDouble()
+        val vx = (c.x - b.x).toDouble(); val vy = (c.y - b.y).toDouble()
+        val lengths = hypot(ux, uy) * hypot(vx, vy)
+        return lengths > 0 && (ux * vx + uy * vy) / lengths < Math.cos(Math.toRadians(CORNER_DEGREES))
     }
     const val FAST_TOLERANCE_PX = 1.0
     const val FRAME_MS = 24L
     const val EASE_STEP_MS = 8L
+    const val CORNER_HOLD_MS = 24L
+    /** A stretch shorter than this (screen px) gets no one-pixel approach before a sharp corner or the end. */
+    const val APPROACH_MIN_PX = 4.0
+    const val CORNER_DEGREES = 45.0
     const val STILL_PX = 1.5
     /** Android treats a pointer that has not moved for this long as stopped (no fling velocity). */
     const val STILL_MS = 40L

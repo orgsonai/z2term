@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.162 (versionCode 1335)** Interactive HTML pages (such as Painter) now receive every finger position instead of one per frame, so fast strokes keep their corners. Sped-up drags in screen macros slow into each point and pause briefly on sharp corners.
+
 **1.2.161 (versionCode 1334)** Opening the app after opening several interactive HTML pages (such as Painter) no longer adds app tasks with extra copies of the main screen.
 
 **1.2.160 (versionCode 1333)** The bundled Painter gains a command for macros that sets the brush colour, width and tool, and its status now tells where the canvas is on screen, for screen macros that draw with the finger.

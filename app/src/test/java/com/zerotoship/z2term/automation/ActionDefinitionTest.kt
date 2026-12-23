@@ -9,10 +9,18 @@ class ActionDefinitionTest {
     private fun rejects(block: () -> Unit) {
         try { block(); fail("Invalid macro was accepted") } catch (_: IllegalArgumentException) { }
     }
-    /** Points of [fast] that are original points (corners), in order. Eased points lie between them. */
+    /** Points of [fast] that are original points (corners), in order, first arrival only (a sharp corner is held). */
     private fun corners(fast: List<ActionGesture.Point>, original: List<ActionGesture.Point>) =
         fast.filter { p -> original.any { it.x == p.x && it.y == p.y } }
-    /** Every eased point lies on the straight line between the corners around it, moving forward. */
+            .fold(mutableListOf<ActionGesture.Point>()) { list, p -> if (list.lastOrNull()?.let { it.x == p.x && it.y == p.y } != true) list += p; list }
+    /** [a] to [b] is one whole-pixel step once both are rounded as they are sent (ActionGesturePlan): it neither
+     * vanishes into [b] nor jumps more than a pixel on either axis. */
+    private fun pixelStep(a: ActionGesture.Point, b: ActionGesture.Point): Boolean {
+        val dx = Math.abs(Math.round(b.x) - Math.round(a.x)); val dy = Math.abs(Math.round(b.y) - Math.round(a.y))
+        return dx <= 1 && dy <= 1 && dx + dy > 0
+    }
+    /** Every eased point lies on the straight line between the corners around it (within the pixel the approach
+     * before a corner is moved to), moving forward. */
     private fun assertOnSegments(fast: List<ActionGesture.Point>, original: List<ActionGesture.Point>) {
         val marks = fast.indices.filter { i -> original.any { it.x == fast[i].x && it.y == fast[i].y } }
         marks.zipWithNext().forEach { (i, j) ->
@@ -21,7 +29,7 @@ class ActionDefinitionTest {
             for (k in i + 1 until j) {
                 val p = fast[k]
                 val cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-                assertEquals(0.0, cross.toDouble() / maxOf(1.0, Math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())), 0.01)
+                assertEquals(0.0, cross.toDouble() / maxOf(1.0, Math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())), 1.0)
                 val along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)).toDouble()
                 assertTrue(along >= last); last = along
             }
@@ -42,8 +50,10 @@ class ActionDefinitionTest {
             assertTrue(fast.exact)
             val kept = corners(fast.path, drag.path)
             assertEquals(drag.path.map { it.x to it.y }, kept.map { it.x to it.y })
-            // Corners never closer than a frame, never slower than 1× (these points are 20 ms apart at 1×).
-            assertEquals(List(4) { if (speed == 1) 20L else minOf(20L, ActionGesture.FRAME_MS) },
+            // Corners never closer than a frame, never slower than 1× (these points are 20 ms apart at 1×), and every
+            // sharp corner is held for CORNER_HOLD_MS before leaving it.
+            val hold = if (speed == 1) 0L else ActionGesture.CORNER_HOLD_MS
+            assertEquals(List(4) { (if (speed == 1) 20L else minOf(20L, ActionGesture.FRAME_MS)) + if (it == 0) 0L else hold },
                 kept.zipWithNext().map { (a, b) -> b.ms - a.ms })
             assertOnSegments(fast.path, drag.path)
             assertEquals(fast.ms, fast.path.last().ms)
@@ -62,7 +72,15 @@ class ActionDefinitionTest {
         assertEquals(line.last().x to 50f, fastLine.last().let { it.x to it.y })
         assertEquals(150L, fastLine.last().ms)
         assertTrue(fastLine.all { it.y == 50f })
-        assertTrue(fastLine.drop(1).all { it.ms % ActionGesture.EASE_STEP_MS == 0L || it === fastLine.last() })
+        assertTrue(fastLine.dropLast(2).drop(1).all { it.ms % ActionGesture.EASE_STEP_MS == 0L })
+        // Into the end, the last EASE_STEP_MS moves one whole pixel, so Android's prediction cannot overshoot.
+        val (beforeEnd, end) = fastLine.takeLast(2)
+        assertEquals(ActionGesture.EASE_STEP_MS, end.ms - beforeEnd.ms)
+        assertEquals(309f to 50f, beforeEnd.let { it.x to it.y })
+        // On a slant with fractional corners the step is still one pixel on each axis after rounding, not zero.
+        val slant = listOf(ActionGesture.Point(10.3f, 10.4f, 0), ActionGesture.Point(210.4f, 210.3f, 400))
+        val fastSlant = ActionGesture.faster(slant, 8, "px", unit)
+        assertTrue(pixelStep(fastSlant[fastSlant.lastIndex - 1], fastSlant.last()))
         val steps = fastLine.zipWithNext().map { (a, b) -> b.x - a.x }
         assertTrue(steps.first() < steps[steps.size / 2] && steps.last() < steps[steps.size / 2])
         assertOnSegments(fastLine, listOf(line.first(), line.last()))
@@ -91,8 +109,17 @@ class ActionDefinitionTest {
         val fastZigzag = ActionGesture.faster(zigzag, 8, "px", unit)
         val zigzagCorners = corners(fastZigzag, zigzag)
         assertEquals(zigzag.map { it.x to it.y }, zigzagCorners.map { it.x to it.y })
-        assertTrue(zigzagCorners.zipWithNext().all { (a, b) -> b.ms - a.ms == ActionGesture.FRAME_MS })
+        assertEquals(List(zigzagCorners.size - 1) { ActionGesture.FRAME_MS + if (it == 0) 0L else ActionGesture.CORNER_HOLD_MS },
+            zigzagCorners.zipWithNext().map { (a, b) -> b.ms - a.ms })
+        // A smooth curve gets no holds: no two points share a position.
+        val circle = (0..64).map { ActionGesture.Point(500 + 200 * Math.cos(it * Math.PI / 32).toFloat(), 500 + 200 * Math.sin(it * Math.PI / 32).toFloat(), it * 20L) }
+        val fastCircle = ActionGesture.faster(circle, 8, "px", unit)
+        assertTrue(fastCircle.zipWithNext().none { (a, b) -> a.x == b.x && a.y == b.y })
         assertOnSegments(fastZigzag, zigzag)
+        // Every corner is reached by a one-pixel step.
+        val arrivals = fastZigzag.indices.filter { i -> i > 0 && zigzag.any { it.x == fastZigzag[i].x && it.y == fastZigzag[i].y } &&
+            (fastZigzag[i - 1].x != fastZigzag[i].x || fastZigzag[i - 1].y != fastZigzag[i].y) }
+        assertTrue(arrivals.isNotEmpty() && arrivals.all { i -> pixelStep(fastZigzag[i - 1], fastZigzag[i]) })
     }
     @Test fun generatedDragUsesRunSpeedWhileOtherStrokesKeepTheirTiming() {
         val strokes = ActionDefinition.fragment("drag px 20 1,2 3,4\nswipe px 1 2 3 4 300\ntap px 4 5",
