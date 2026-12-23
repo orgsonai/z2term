@@ -1,0 +1,5 @@
+1.2.144
+
+- Action macros can calculate (calc x = $x + 0.5), also inside conditions (if var foo>$bar - 40). >=, <= and != work too.
+- When an action macro stops partway, a notification tells you why and at which line. Tap it for the run history. You can turn it off.
+- The Tips in the settings are sorted into six groups with one line each.
