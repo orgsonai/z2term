@@ -36,7 +36,10 @@ class InteractiveViewer : ComponentActivity() {
     private val id by lazy { requireNotNull(intent.getStringExtra("session")) }
     private var web: WebView? = null
     private var port: WebMessagePort? = null
+    private var draftBusy = false
+    private var draftResult: Pair<String, String>? = null
     private var fileBusy = false
+    private var stream: SaveBuffer? = null
     private var pending: ByteArray? = null
     private var visible = false
     private var awaitingApproval = true
@@ -88,6 +91,7 @@ class InteractiveViewer : ComponentActivity() {
                     if (AppLock.state.value == AppLock.State.UNLOCKED) showPage(initialPage) else finish()
                 }.show()
         }
+        draftResult?.let { draftResult = null; post(it.first, it.second) }
         fileResult?.let { fileResult = null; post(it.first, it.second) }
         drain()
     }
@@ -156,18 +160,70 @@ class InteractiveViewer : ComponentActivity() {
     }
 
     private fun handle(request: JSONObject) {
+        if (!fileBusy && request.optString("type") == "saveAbort") { discardStream(); return }
+        if (request.optString("type") == "draft") {
+            if (!visible || AppLock.state.value != AppLock.State.UNLOCKED || draftBusy) {
+                post("draftError", "Viewer inactive or busy")
+                return
+            }
+            draftBusy = true
+            lifecycleScope.launch {
+                draftResult = try {
+                    "draftResult" to withContext(Dispatchers.IO) {
+                        ViewerDrafts.access(noBackupFilesDir, request.getString("key"), request.getString("action"),
+                            request.optInt("slot", 0), request.optString("revision"), request.optString("data"))
+                    }
+                } catch (e: Exception) {
+                    "draftError" to (if (e is java.io.IOException) "Draft I/O error" else e.message.orEmpty().take(120))
+                }
+                draftBusy = false
+                checkLock()
+            }
+            return
+        }
         check(visible && AppLock.state.value == AppLock.State.UNLOCKED) { "Viewer is inactive" }
         if (request.getString("type") == "reply") { messages.reply(request.getString("data")); return }
         check(!fileBusy) { "File picker busy" }
-        when (request.getString("type")) {
+        val type = request.getString("type")
+        check(stream == null || type in listOf("saveChunk", "saveEnd")) { "Export busy" }
+        when (type) {
+            "saveChunk" -> {
+                val target = checkNotNull(stream)
+                fileBusy = true
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val data = request.getString("data")
+                            require(data.length <= SaveBuffer.CHUNK / 3 * 4)
+                            target.append(Base64.decode(data, Base64.NO_WRAP))
+                        }
+                        fileResult = "saveReady" to ""
+                    } catch (e: Exception) {
+                        discardStream()
+                        fileResult = "error" to (e.message ?: "Export failed").take(240)
+                    } finally {
+                        fileBusy = false
+                        checkLock()
+                    }
+                }
+            }
+            "saveEnd" -> {
+                save.launch(checkNotNull(stream).name)
+                fileBusy = true
+            }
             "open" -> {
                 pick.launch(arrayOf("*/*"))
                 fileBusy = true
             }
-            "save" -> {
+            "save", "saveBegin" -> {
                 val name = request.getString("name")
                 require(name.length in 1..100 && !name.startsWith('.') &&
                     name.none { it == '/' || it == '\\' || it.isISOControl() })
+                if (type == "saveBegin") {
+                    stream = SaveBuffer(cacheDir, name)
+                    post("saveReady")
+                    return
+                }
                 val data = request.getString("data")
                 require(data.length <= 4 * ((LIMIT + 2) / 3))
                 val bytes = Base64.decode(data, Base64.NO_WRAP)
@@ -184,16 +240,32 @@ class InteractiveViewer : ComponentActivity() {
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val bytes = pending
         pending = null
-        if (bytes != null) transfer(uri, bytes) else fileBusy = false
+        if (stream != null) {
+            if (uri == null) {
+                discardStream()
+                fileBusy = false
+                fileResult = "cancel" to ""
+                checkLock()
+            } else transfer(uri, null, stream)
+        } else if (bytes != null) transfer(uri, bytes) else fileBusy = false
     }
 
-    private fun transfer(uri: Uri?, bytes: ByteArray?) {
+    private fun discardStream() {
+        val old = stream
+        stream = null
+        runCatching { old?.close() }
+    }
+
+    private fun transfer(uri: Uri?, bytes: ByteArray?, export: SaveBuffer? = null) {
         if (uri == null) { fileBusy = false; fileResult = "cancel" to ""; checkLock(); return }
         lifecycleScope.launch {
             try {
                 val data = withContext(Dispatchers.IO) {
                     require(uri.scheme == "content")
-                    if (bytes == null) {
+                    if (export != null) {
+                        checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { export.copyTo(it) }
+                        ""
+                    } else if (bytes == null) {
                         val input = checkNotNull(contentResolver.openInputStream(uri))
                         val out = java.io.ByteArrayOutputStream()
                         input.use {
@@ -211,10 +283,13 @@ class InteractiveViewer : ComponentActivity() {
                         ""
                     }
                 }
-                fileResult = (if (bytes == null) "file" else "saved") to data
+                fileResult = (if (bytes == null && export == null) "file" else "saved") to data
                 checkLock()
             } catch (e: Exception) { report(e.message ?: "File error") }
-            finally { fileBusy = false }
+            finally {
+                if (export != null) discardStream()
+                fileBusy = false
+            }
         }
     }
 
@@ -226,6 +301,7 @@ class InteractiveViewer : ComponentActivity() {
         super.onStop()
     }
     override fun onDestroy() {
+        discardStream()
         messages.detach(id)
         port?.close(); port = null
         web?.let { (it.parent as? LinearLayout)?.removeView(it); it.stopLoading(); it.destroy() }

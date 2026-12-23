@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.147 (versionCode 1320)** Interactive pages using chunked saves in `z2-view --interactive` can export files up to 256 MiB. Supported pages can keep five local drafts that survive cache clearing.
+
 **1.2.146 (versionCode 1319)** Open trusted HTML with `z2-view --interactive`. Confirm before running scripts, use touch controls, exchange text with the terminal and choose files. JavaScript stays disabled in ordinary views.
 
 **1.2.145 (versionCode 1318)** Choose 1×, 2×, 4× or 8× drag speed in a screen macro. Long-press ～ on the running bar to switch speeds during playback.

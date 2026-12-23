@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.146 (versionCode 1319)
+最終更新: 2026-12-23 / 対象バージョン: 1.2.147 (versionCode 1320)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2898,7 +2898,11 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
 
 **対話型 HTML（1.2.146）**　`z2-view --interactive FILE [TITLE]` は単独の全画面用。標準入力は `-`。UTF-8 の HTML は 4 MiB まで。起動時にランダムなセッション ID を返し、利用者が実行を選ぶまでページを動かさない。通常の ViewerPane、パネル、フォームとは別の WebView を使う。インラインの JavaScript と CSS を許し、画像は data または blob で渡す。ネットワーク読み込み、URL 遷移、ファイル・content URI への直接アクセス、DOM ストレージを無効化。信頼できるページ専用。選んだファイルの中身はページから端末に送れる。
 
-ページは読み込み中に下記のように受信を登録する。メッセージは JSON 文字列。`--send ID TEXT` は `message` として届き、`reply` の data は `--receive ID` で取り出す。空文字と NUL は不可、各 64 KiB まで、各方向 16 件の待ち行列。ページを閉じると破棄。シェル命令は解釈しない。ファイル操作は同時に 1 件、各 8 MiB まで。`{"type":"open"}` は選択後に `file` の data に Base64 を返す。`{"type":"save","name":"sample.txt","data":"SGk="}` は保存先を選んで `saved` を返す。中止は `cancel`、失敗は `error`。
+ページは読み込み中に下記のように受信を登録する。メッセージは JSON 文字列。`--send ID TEXT` は `message` として届き、`reply` の data は `--receive ID` で取り出す。空文字と NUL は不可、各 64 KiB まで、各方向 16 件の待ち行列。ページを閉じると破棄。シェル命令は解釈しない。ファイル操作は同時に 1 件、読み込みと一括保存は各 8 MiB まで。`{"type":"open"}` は選択後に `file` の data に Base64 を返す。`{"type":"save","name":"sample.txt","data":"SGk="}` は保存先を選んで `saved` を返す。中止は `cancel`、失敗は `error`。
+
+分割保存（1.2.147）は合計 256 MiB まで。`{"type":"saveBegin","name":"image.png"}` を送り、`saveReady` を受け取るたびに `{"type":"saveChunk","data":"..."}` で次の部分（1 バイト〜192 KiB ごとに Base64 化）を送る。最後の応答後に `saveEnd` を送ると保存先を選べる。`saved`、`cancel`、`error` で終了。選択前に中止するときやエラー時は `saveAbort` を送る。一時データはアプリ内で開いたままファイル名を削除し、終了時に閉じる。
+
+下書き（1.2.147）は起動元が生成・保管する秘密の乱数（32 バイト、小文字の16進表記）で分離する。信頼するページだけに渡す。`{"type":"draft","key":"…","action":"list"}` の応答は `draftResult` の data に 5 件の `revision:更新時刻（ミリ秒）` をカンマ区切りで返す。空きは `:0`。ほかの action は `slot`（0〜4）と現在の `revision`（空きは空文字）を指定する。`write` は非空の data（UTF-8 で 12 MiB まで）を保存し新しい revision を返す。`read` は本文、`delete` は空文字を返す。応答を待って次を送る。競合などの失敗は `draftError`。全体で 96 MiB まで。キャッシュと自動バックアップの対象外。
 
 ```html
 <script>
