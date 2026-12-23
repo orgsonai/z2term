@@ -43,6 +43,13 @@ class ActionWatchRunOutputTest {
         assertEquals("org.example.app", (steps[0] as ActionDefinition.Step.Stroke).target)
         assertEquals(3, steps.size)
         assertTrue(ActionDefinition.fragment("\n# 何もしない\n", screen, ActionDefinition.CURRENT_TARGET).isEmpty())
+        // Output may hold many more steps than a hand-written macro (1.2.156); its size is bounded by 64 KiB.
+        val many = (1..1000).joinToString("\n") { "wait 1" }
+        assertEquals(1000, ActionDefinition.fragment(many, screen, ActionDefinition.CURRENT_TARGET).size)
+        assertThrows(IllegalArgumentException::class.java) { ActionDefinition.parse("version=2\n" + (1..65).joinToString("\n") { "wait 1" }) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionDefinition.fragment((1..ActionDefinition.MAX_OUTPUT_STEPS + 1).joinToString("\n") { "wait 1" }, screen, ActionDefinition.CURRENT_TARGET)
+        }
         for (output in listOf("call other", "watch ui text=A call other", "run-output echo", "timeout=5\nwait 1",
             "tap px 2000 10", "bogus")) {
             assertThrows(output, IllegalArgumentException::class.java) { ActionDefinition.fragment(output, screen, ActionDefinition.CURRENT_TARGET) }

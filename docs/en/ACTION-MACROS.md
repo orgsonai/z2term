@@ -461,7 +461,7 @@ run-output python3 /root/plan.py   # read the board and print the moves
 
 - `run-output SHELL`: runs the command where `command` steps run, checks the lines it prints on standard output as steps and executes them in place, then moves on to the next line.
 - The output inherits this macro's screen (`screen=`) and the target app of that line. It cannot contain headers (`version=` and so on) and `call` / `run-output` / `watch` are refused (called macros are frozen before the run). Comments and blank lines are fine; empty output does nothing.
-- Output is limited to 64 KiB and 64 instructions. A non-zero exit status fails the run without using the output. After a pause, the command runs again on resume.
+- Output is limited to 64 KiB and 4096 instructions (1.2.156; 64 before, so long outputs had to be split across many runs; hand-written macros keep 64). A non-zero exit status fails the run without using the output. After a pause, the command runs again on resume.
 - A trailing `#` is part of the command and goes to the shell.
 
 ### GUI, limits and progress

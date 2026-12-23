@@ -171,6 +171,12 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         const val CURRENT_TARGET = "current"
         const val MAX_BYTES = 65536
         const val MAX_STEPS = 64
+        /**
+         * run-output の出力の手順の上限 (1.2.156)。大きさは出力の 64 KiB で決まるので、手順の数はそれを超えない
+         * 程度に広げる。64 のままだと、絵のように手順の多い出力を何十回にも分けてシェルを起こし直すことになり、
+         * そのたびに止まって見えた。手で書くマクロは [MAX_STEPS] のまま。
+         */
+        const val MAX_OUTPUT_STEPS = 4096
         const val MAX_NESTING = 8
         /** `drag` の点の数の上限。z2-ui の drag と揃える。 */
         const val MAX_DRAG_POINTS = 256
@@ -326,7 +332,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             if (output.lines().all { code(it).isEmpty() }) return emptyList()
             val head = "version=2\ntimeout=0\n" + (screen?.let { "screen=$it\n" } ?: "") + "target $target\n"
             // 出力に `$1` があれば、その場の値で置き換える (仮の値で通してしまわない)。
-            val steps = try { parse(head + output, screen, args).steps } catch (e: IllegalArgumentException) {
+            val steps = try { parse(head + output, screen, args, MAX_OUTPUT_STEPS).steps } catch (e: IllegalArgumentException) {
                 throw IllegalArgumentException("run-output: " + e.message, e)
             }
             require(allSteps(steps).none { it is Step.Call || it is Step.RunOutput || it is Step.Watch }) {
@@ -345,7 +351,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
          * [args] が null (保存・単独の検査) なら、`$n` を含む行は仮の値で検査し、通らなくても保存できる
          * (呼ばれたときに本当の値で検査する)。null でなければ `$n` をその値で置き換えて厳密に検査する。
          */
-        fun parse(raw: String, current: Screen? = null, args: List<String>? = null): ActionDefinition {
+        fun parse(raw: String, current: Screen? = null, args: List<String>? = null, maxSteps: Int = MAX_STEPS): ActionDefinition {
             require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BYTES && '\u0000' !in raw) { "Definition exceeds 64 KiB or contains NUL" }
             val headers = linkedMapOf<String, String>()
             var steps = mutableListOf<Step>()
@@ -448,7 +454,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                             steps += Step.Break; size++
                         }
                     }
-                    require(size <= MAX_STEPS) { "At most $MAX_STEPS steps including control flow" }
+                    require(size <= maxSteps) { "At most $maxSteps steps including control flow" }
                     return@map original
                 }
                 // 数の欄に `$名前` がある行は、実行する時に値を入れてから読む (1.2.137)。
@@ -457,7 +463,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                     require(headers["version"] == "2") { "Variables (\$NAME) require version=2" }
                     steps += Step.Deferred(destination(), line)
                     size++
-                    require(size <= MAX_STEPS) { "At most $MAX_STEPS steps" }
+                    require(size <= maxSteps) { "At most $maxSteps steps" }
                     return@map original
                 }
                 val before = steps.size
@@ -675,7 +681,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                     steps += Step.Wait(0)
                 }
                 size += steps.size - before
-                require(size <= MAX_STEPS) { "At most $MAX_STEPS steps" }
+                require(size <= maxSteps) { "At most $maxSteps steps" }
                 original
             }
             require(blocks.isEmpty()) { "Missing end for control-flow block" }
