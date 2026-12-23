@@ -35,7 +35,7 @@ internal sealed interface QrAction {
         private val BLOCKED = setOf("javascript", "vbscript", "file", "content", "data", "about", "blob",
             "intent", "android-app", "jar", "z2term", "ssh")
         /** Link schemes normally written without `//`. Other `word:value` text stays plain text. */
-        private val OPAQUE = setOf("geo", "bitcoin", "ethereum", "litecoin", "magnet", "sip", "sips", "skype",
+        private val OPAQUE = setOf("geo", "bitcoin", "ethereum", "litecoin", "nano", "magnet", "sip", "sips", "skype",
             "spotify", "callto", "maps", "xmpp")
         private val SCHEME = Regex("([A-Za-z][A-Za-z0-9+.-]*):(.*)", RegexOption.DOT_MATCHES_ALL)
         private val PHONE = Regex("[0-9+*#(),;. /pPwW-]{1,64}")

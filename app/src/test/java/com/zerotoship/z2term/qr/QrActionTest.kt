@@ -12,6 +12,8 @@ class QrActionTest {
         assertEquals(QrAction.Web("https://line.me/R/au/q/abc", "line.me"), QrAction.parse("https://line.me/R/au/q/abc"))
         assertEquals(QrAction.Link("line://ti/p/@example", "line"), QrAction.parse("line://ti/p/@example"))
         assertEquals("geo", (QrAction.parse("geo:35.68,139.76") as QrAction.Link).scheme)
+        val nano = "nano:nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3?amount=1000000000000000000000000000000"
+        assertEquals(QrAction.Link(nano, "nano"), QrAction.parse(nano))
         for (value in listOf("javascript:alert(1)", "intent://x#Intent;end", "file:///sdcard/a", "content://a/b",
             "https://user:pass@example.org", "z2term://command?text=ls", "ssh://host.example", "Order:123",
             "普通のテキスト", "https://exa mple.org", "tel:0312345678;rm -rf")) {
