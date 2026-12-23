@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.163 (versionCode 1336)** The bundled Painter gains layers (up to 8, with visibility, order, opacity and merging), transparency, selections (box, freehand, or connected areas of a similar colour; invert, move, duplicate, flip), mosaic, stroke opacity and a fill tolerance. Hide the white paper to save a PNG with a transparent background. The selection, layer and settings menus float over the picture and can be moved or folded. Earlier drafts still open.
+
 **1.2.162 (versionCode 1335)** Interactive HTML pages (such as Painter) now receive every finger position instead of one per frame, so fast strokes keep their corners. Sped-up drags in screen macros slow into each point and pause briefly on sharp corners.
 
 **1.2.161 (versionCode 1334)** Opening the app after opening several interactive HTML pages (such as Painter) no longer adds app tasks with extra copies of the main screen.

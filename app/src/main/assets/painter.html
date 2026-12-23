@@ -8,28 +8,54 @@ body{margin:0;height:100vh;background:#16191e;color:#eef0f4;display:flex;flex-di
 header,nav,footer,section{display:flex;align-items:center;gap:4px;padding:4px 6px;flex-shrink:0}
 button,input,select{font:inherit;color:inherit;background:none;border:0;min-width:0;min-height:42px;padding:0 8px;touch-action:manipulation}
 button:disabled{opacity:.32}button:active{background:#424a57}
+header button{padding:0 5px;white-space:nowrap}
 header button:first-child,header button:nth-child(2){font-size:23px}
-header{border-bottom:1px solid #343b44}
+header{gap:3px;border-bottom:1px solid #343b44}
 select{background:#293039;border-radius:4px}
 #save{color:#69f9e1;font-weight:bold}
 main{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;background:#303640}
-main canvas{position:absolute;transform-origin:0 0;touch-action:none}
+main canvas,#ants{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none}
+main canvas,#mapView{background:repeating-conic-gradient(#c9cdd3 0 25%,#f4f5f7 0 50%) 0 0/40px 40px}
+#mapView{background-size:12px 12px}
+#ants{pointer-events:none;overflow:visible}
+#ants path{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#ants path+path{stroke:#10141a;stroke-dasharray:5 5}
 aside{position:absolute;left:0;bottom:0;font-size:12px;background:#121417d9;color:white;padding:4px 8px;pointer-events:none}
 nav{border-top:1px solid #394049;justify-content:space-evenly}
-nav button{padding:2px 5px;flex:1;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}
+nav button{padding:2px;flex:1 1 auto;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}
 nav b{display:block;font:21px sans-serif;height:25px}
 [aria-pressed=true]{color:#69f9e1;border-color:currentColor}
-section{padding:0 12px;gap:8px}
+section{padding:0 12px;gap:8px;height:44px}
 input[type=range]{flex:1;accent-color:#69f9e1;padding:0}
-output{min-width:47px;font-variant-numeric:tabular-nums;text-align:right}
-footer{padding:0 8px 6px;gap:0}
+output{min-width:62px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+footer{padding:0 8px 6px;gap:0;height:48px}
+.float{display:none;position:fixed;left:3vw;bottom:190px;width:min(94vw,350px);max-height:62vh;overflow:auto;z-index:2;background:#232931;border:1px solid #9aa3ab;border-radius:4px;padding:0 8px 8px}
+.float.on{display:block}
+.float.folded>:not(.grip){display:none}
+.float.folded{padding-bottom:0}
+.grip{display:flex;align-items:center;margin:0 -8px;padding-left:10px;background:#323a45;touch-action:none;cursor:move}
+.grip span{flex:1}
+.grip button{min-height:36px;font-size:12px}
+#selBar .row button,#layers .row button{flex:1 1 auto;min-height:40px;padding:0 3px;white-space:nowrap}
+#selBar .row{gap:4px;flex-wrap:nowrap}#selBar .row button{font-size:13px}
+.float [aria-pressed=true]{background:#33404a}
+#options label{display:flex;align-items:center;gap:10px}
+#options label span{width:98px;font-size:13px}
+#layers label{display:flex;align-items:center;gap:10px}
+.layer{display:flex;align-items:center;border-bottom:1px solid #3b434d}
+.layer[aria-current=true]{background:#33404a}
+.layer .eye{width:64px;font-size:12px;padding:0 4px}
+.layer .eye[aria-pressed=false]{color:#8d959f}
+.layer .name{flex:1;display:flex;align-items:center;gap:10px;text-align:left}
+.layer canvas{height:36px;max-width:60px;background:#fff}
+.layer .pct{font-size:12px;color:#c5cbd3;margin-left:auto}
 footer button{flex:1;padding:0}
 footer i{display:block;width:clamp(21px,7vw,33px);height:clamp(21px,7vw,33px);border-radius:50%;margin:auto;outline:1px solid #717780}
 #ink{width:36px;border:1px solid #9099a4;min-height:32px;border-radius:4px}
 #custom{display:none;padding:4px 12px;background:#232931}
 #custom label{display:flex;align-items:center;gap:12px}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
-@media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
+@media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
 #works,#tile{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
@@ -54,21 +80,37 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <button id="undo" aria-label="元に戻す">↶</button><button id="redo" aria-label="やり直す">↷</button>
 <button id="works">作品</button>
 <button id="tile" aria-label="描くマスを選ぶ">マス</button>
+<button id="layer">レイヤー</button>
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
 </header>
-<main><canvas width="1080" height="1320"></canvas><aside>準備中</aside></main>
+<main><canvas width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><aside>準備中</aside></main>
 <nav></nav>
-<section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><output>12 px</output></section>
+<section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><output>12 px</output><button id="option">設定</button></section>
 <div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button></div>
 <footer></footer>
+<div id="selBar" class="float" data-title="選択">
+<div class="row"><button value="box">四角</button><button value="lasso">投げ縄</button><button value="wand">自動選択</button><button value="move">移動</button><button value="copy">複製</button></div>
+<div class="row"><button id="selAll">全体</button><button id="selInvert">内外反転</button><button id="selFlip">左右反転</button><button id="selMosaic">モザイク</button><button id="selNone">解除</button></div>
+</div>
+<div id="options" class="float" data-title="設定">
+<label><span>不透明度</span><input id="alpha" type="range" min="1" max="100" value="100"><output id="alphaOut">100%</output></label>
+<label><span>色の許容範囲</span><input id="spread" type="range"><output id="spreadOut"></output></label>
+<label><span>モザイクの粗さ</span><input id="block" type="range"><output id="blockOut"></output></label>
+<p style="margin:4px 0;font-size:12px;color:#c5cbd3">色の許容範囲は「塗る」と「自動選択」で使います。0 は同じ色だけ。</p>
+</div>
+<div id="layers" class="float" data-title="レイヤー">
+<div id="layerList"></div>
+<label>不透明度<input id="layerAlpha" type="range" min="0" max="100"><output id="layerOut"></output></label>
+<div class="row"><button id="layerAdd">追加</button><button id="layerUp">上へ</button><button id="layerDown">下へ</button><button id="layerMerge">下と結合</button><button id="layerDel" class="danger">削除</button></div>
+</div>
 <dialog id="discard"><form method="dialog">下書きを更新できません。最後に保存できた後の変更を破棄しますか？<p>残す場合は戻って PNG を保存してください。</p><div class="end"><button value="no">戻る</button><button value="yes" class="danger">変更を破棄</button></div></form></dialog>
 <dialog id="gallery"><form method="dialog">
 <div class="row"><button type="button" id="newBlank">白紙から新規</button><button type="button" id="newImage">画像から新規</button></div>
 <div id="cards"></div>
 <p></p>
 <div class="end"><button type="button" id="saveDraft">今すぐ保存</button><button value="close">閉じる</button></div></form></dialog>
-<dialog id="remove"><form method="dialog"><p id="removeText"></p><div class="end"><button value="no">戻る</button><button value="yes" class="danger">削除する</button></div></form></dialog>
+<dialog id="remove"><form method="dialog"><p id="removeText"></p><div class="end"><button value="no">戻る</button><button value="yes" class="danger" id="removeGo">削除する</button></div></form></dialog>
 <dialog id="size"><form method="dialog">
 <p>描きたい絵の大きさ（px）を決めます。画面 1 枚ぶん（1080 × 1320）ずつのマスに分かれ、マスを 1 つずつ描いて大きな 1 枚にします。下のボタンはマスの数（横×縦）です。</p>
 <div class="row" id="presets"></div>
@@ -96,13 +138,56 @@ let scale=1,base=1,x=0,y=0,queue=[],loading=false,lastTouch=null
 let CW=TW,CH=TH,background=null,tx=0,ty=0,clipped=false
 /** Redo per tile: undo and redo act on the strokes started in the tile being drawn. */
 let futures=new Map()
+// Layers, bottom first. A stroke carries the id of its layer in `l`. Merging keeps the strokes: the merged layers
+// become `parts` of a new one, drawn first with their own opacity, and new strokes go on top of them.
+// Strokes from before layers have no `l`: they belong to layer 1, and their eraser is white paint.
+const MAX_LAYERS=8,newLayer=(id,name)=>({id,name,opacity:1,visible:true,parts:[]})
+let layers=[newLayer(1,'レイヤー 1')],active=1,sheet=true
+const lid=o=>o.l??1,layerIds=n=>[n.id,...n.parts.flatMap(layerIds)],here=()=>layers.find(n=>n.id===active)
+// Selections used by strokes (id → {p: outline or r: runs, v: inverted}); `sel` is the one on screen.
+let sels=new Map(),sel=null,selMode='box',alpha=1
+const bitmaps=new WeakMap()
+const surface=()=>{const c=document.createElement('canvas');c.width=TW;c.height=TH;return c.getContext('2d',{willReadFrequently:true})}
+// The tile on screen: what is under the layer being drawn, that layer, what is over it, the stroke in progress, a mix.
+const under=surface(),sheetOf=surface(),over=surface(),wet=surface(),mix=surface()
 const cols=()=>Math.ceil(CW/TW),rows=()=>Math.ceil(CH/TH),tileIndex=()=>ty*cols()+tx
 const ox=()=>tx*TW,oy=()=>ty*TH
-const tools={pen:['✎','ペン'],erase:['▱','消す'],fill:['◩','塗る'],pick:['⌖','採色'],line:['╱','直線'],rect:['□','四角'],oval:['○','楕円']}
+const tools={pen:['✎','ペン'],erase:['▱','消す'],fill:['◩','塗る'],pick:['⌖','採色'],line:['╱','直線'],rect:['□','四角'],oval:['○','楕円'],select:['⬚','選択'],mosaic:['▦','モザイク']}
+// The slider under the tools: width, or how different a colour the fill still covers, or the mosaic's block size.
+const knobs={width:{min:1,max:160,value:12,text:v=>v+' px'},spread:{min:0,max:100,value:0,text:v=>'許容 '+v,id:'spread'},block:{min:8,max:160,value:24,text:v=>'粗さ '+v,id:'block'}}
+const knob=()=>knobs[tool==='fill'||tool==='select'&&selMode==='wand'?'spread':['mosaic','select'].includes(tool)?'block':'width']
+function slider(){const k=knob(),e=$('#width');e.min=k.min;e.max=k.max;e.value=k.value;e.ariaLabel=k===knobs.width?'太さ':k.text('').trim();$('section output').value=k.text(k.value)
+ for(const v of [knobs.spread,knobs.block]){const i=$('#'+v.id);i.min=v.min;i.max=v.max;i.value=v.value;$('#'+v.id+'Out').value=v.value}
+}
+for(const v of [knobs.spread,knobs.block])$('#'+v.id).oninput=e=>{v.value=+e.target.value;slider()}
+$('#alpha').oninput=e=>setAlpha(e.target.value/100)
+// Menus that float over the picture: drag the title to move, fold them away, or close.
+function keepFloat(e,x,y){
+ e.style.left=Math.max(0,Math.min(innerWidth-e.offsetWidth,x))+'px';e.style.top=Math.max(0,Math.min(innerHeight-36,y))+'px';e.style.bottom='auto'
+}
+function toggleFloat(e,on=!e.classList.contains('on')){
+ e.classList.toggle('on',on)
+ if(e.id==='layers')layerPanel()
+ if(e.id==='options')$('#option').setAttribute('aria-pressed',on)
+}
+for(const e of document.querySelectorAll('.float')){
+ const grip=document.createElement('div'),title=document.createElement('span'),fold=document.createElement('button'),close=document.createElement('button')
+ grip.className='grip';title.textContent=e.dataset.title;fold.textContent='たたむ';close.textContent='閉じる'
+ grip.append(title,fold,close);e.prepend(grip)
+ fold.onclick=()=>fold.textContent=e.classList.toggle('folded')?'開く':'たたむ'
+ close.onclick=()=>e.id==='selBar'?choose('pen'):toggleFloat(e,false)
+ let from=null
+ grip.onpointerdown=v=>{if(v.target.tagName==='BUTTON')return;const b=e.getBoundingClientRect();from=[v.clientX-b.left,v.clientY-b.top];grip.setPointerCapture(v.pointerId)}
+ grip.onpointermove=v=>{if(from)keepFloat(e,v.clientX-from[0],v.clientY-from[1])}
+ grip.onpointerup=grip.onpointercancel=()=>from=null
+}
+addEventListener('resize',()=>{for(const e of document.querySelectorAll('.float.on'))if(e.style.top)keepFloat(e,e.offsetLeft,e.offsetTop)})
+$('#option').onclick=()=>toggleFloat($('#options'))
 function choose(k){
  tool=k
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.value===tool)
- say(tools[k][1]+'　'+color.toUpperCase())
+ $('#selBar').classList.toggle('on',tool==='select');slider();selButtons()
+ say(tools[k][1]+(['select','mosaic','erase'].includes(k)?'':'　'+color.toUpperCase()+(alpha<1?' '+Math.round(alpha*100)+'%':'')))
 }
 for(const [k,[symbol,label]] of Object.entries(tools)){
  const b=document.createElement('button')
@@ -110,26 +195,27 @@ for(const [k,[symbol,label]] of Object.entries(tools)){
 }
 function ink(c){
  color=c;$('#ink').style.background=c;$('#hex').value=c
- document.querySelectorAll('#custom input[type=range]').forEach((e,i)=>e.value=parseInt(c.slice(i*2+1,i*2+3),16))
- if(tool==='erase'||tool==='pick')choose('pen')
+ document.querySelectorAll('#custom input[max="255"]').forEach((e,i)=>e.value=parseInt(c.slice(i*2+1,i*2+3),16))
+ if(['erase','pick','select','mosaic'].includes(tool))choose('pen')
  say(c.toUpperCase())
 }
 for(const c of ['151731','302b5b','22547f','008da4','09cbc5','69f9e1','ff3269','ff8b50','ffd76a','fff2e6','ffffff']){
  const b=document.createElement('button');b.innerHTML='<i style="background:#'+c+'"></i>';b.ariaLabel='#'+c;b.onclick=()=>ink('#'+c);$('footer').append(b)
 }
 $('#ink').onclick=()=>$('#custom').style.display=$('#custom').style.display==='block'?'none':'block'
+function setAlpha(v){alpha=v;$('#alpha').value=Math.round(v*100);$('#alphaOut').value=Math.round(v*100)+'%'}
 $('#custom').oninput=e=>{
- if(e.target.type==='range')ink('#'+Array.from(document.querySelectorAll('#custom input[type=range]'),a=>(+a.value).toString(16).padStart(2,'0')).join(''))
+ if(e.target.type==='range')ink('#'+Array.from(document.querySelectorAll('#custom input[max="255"]'),a=>(+a.value).toString(16).padStart(2,'0')).join(''))
 }
 $('#ok').onclick=()=>{
  const v=$('#hex').value.replace(/^#/,'')
  if(!/^[0-9a-f]{6}$/i.test(v))return say('RGB を6桁で入力')
  ink('#'+v);$('#custom').style.display='none'
 }
-$('#width').oninput=e=>$('output').value=e.target.value+' px'
+$('#width').oninput=e=>{knob().value=+e.target.value;slider()}
 function position(){
  x=Math.min(area.clientWidth-40,Math.max(40-TW*scale,x));y=Math.min(area.clientHeight-40,Math.max(40-TH*scale,y))
- paper.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
+ $('#ants').style.transform=paper.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
  $('#fit').textContent=Math.round(100*scale/base)+'%'
 }
 function fit(){
@@ -146,22 +232,30 @@ function segment(g,o,a,b){
 }
 // Scanline flood fill on the tile on screen (x, y in tile pixels). Runs are stored in picture coordinates,
 // so a fill stops at the tile edge and replays the same at any size.
-function flood(x,y){
+function flood(x,y,spread=0){
  const data=ctx.getImageData(0,0,TW,TH),pixels=new Uint32Array(data.data.buffer)
- const target=pixels[y*TW+x],todo=[y*TW+x],runs=[],dx=ox(),dy0=oy()
+ const target=pixels[y*TW+x],todo=[y*TW+x],runs=[],dx=ox(),dy0=oy(),seen=new Uint8Array(TW*TH),limit=spread*2.55
+ const same=i=>{
+  if(seen[i])return false
+  const v=pixels[i]
+  if(v===target)return true
+  if(!limit)return false
+  for(let k=0;k<32;k+=8)if(Math.abs((v>>>k&255)-(target>>>k&255))>limit)return false
+  return true
+ }
  while(todo.length){
   const i=todo.pop()
-  if(pixels[i]!==target)continue
+  if(!same(i))continue
   const row=Math.floor(i/TW),start=row*TW
   let l=i,r=i
-  while(l>start&&pixels[l-1]===target)l--
-  while(r<start+TW-1&&pixels[r+1]===target)r++
-  pixels.fill(0,l,r+1)
+  while(l>start&&same(l-1))l--
+  while(r<start+TW-1&&same(r+1))r++
+  seen.fill(1,l,r+1)
   runs.push(l-start+dx,row+dy0,r-l+1)
   for(const dy of [-TW,TW]){
    let on=false
    for(let j=l;j<=r;j++){
-    const yes=j+dy>=0&&j+dy<pixels.length&&pixels[j+dy]===target
+    const yes=j+dy>=0&&j+dy<pixels.length&&same(j+dy)
     if(yes&&!on)todo.push(j+dy)
     on=yes
    }
@@ -169,14 +263,62 @@ function flood(x,y){
  }
  return runs
 }
-function paint(g,o){
+/** Outline of a selection; {p: corners} or, from the wand, {r: runs of pixels};
+ * inverted ones get a frame far outside, so use it with the evenodd rule. */
+const outlines=new WeakMap()
+function outline(s){
+ let path=outlines.get(s);if(path)return path
+ path=new Path2D()
+ if(s.v)path.rect(-1e5,-1e5,3e5,3e5)
+ if(s.r)for(let i=0;i<s.r.length;i+=3)path.rect(s.r[i],s.r[i+1],s.r[i+2],1)
+ else{s.p.forEach((v,i)=>i?path.lineTo(...v):path.moveTo(...v));path.closePath()}
+ outlines.set(s,path);return path
+}
+function paint(g,o,w=work()){
+ g.save()
+ if(o.c)g.clip(outline(w.sels.get(o.c)),'evenodd')
+ g.globalAlpha=o.a??1
  g.lineWidth=o.width;g.lineJoin=g.lineCap='round';g.strokeStyle=g.fillStyle=o.color
+ if(o.kind==='erase'&&o.l!==undefined)g.globalCompositeOperation='destination-out'
+ shape(g,o,w)
+ g.restore()
+}
+function shape(g,o,w){
+ if(o.kind==='image'){
+  const im=w.background;if(!im)return
+  const f=Math.min(w.w/im.width,w.h/im.height),iw=im.width*f,ih=im.height*f
+  return g.drawImage(im,(w.w-iw)/2,(w.h-ih)/2,iw,ih)
+ }
  if(o.kind==='fill'){
   const r=o.runs;for(let i=0;i<r.length;i+=3)g.fillRect(r[i],r[i+1],r[i+2],1)
   return
  }
+ if(o.kind==='mosaic'||o.kind==='paste'){
+  const [x0,y0,x1,y1]=o.q
+  // Both stay inside the tile they were made in: q is the area they read.
+  g.save();g.beginPath();g.rect(x0,y0,x1-x0,y1-y0);g.clip()
+  if(o.kind==='mosaic'){
+   const s=o.size,b=o.blocks
+   for(let i=0;i<b.length;i+=3){
+    const v=b[i+2]
+    g.clearRect(b[i]*s,b[i+1]*s,s,s)
+    g.fillStyle='rgba('+(v&255)+','+(v>>>8&255)+','+(v>>>16&255)+','+(v>>>24)/255+')';g.fillRect(b[i]*s,b[i+1]*s,s,s)
+   }
+  }else if(o.cut){
+   g.globalCompositeOperation='destination-out';g.fillStyle='#000';g.fill(outline(w.sels.get(o.cut)),'evenodd')
+  }
+  g.restore()
+  if(o.kind==='paste'&&bitmaps.has(o))g.drawImage(bitmaps.get(o),o.x,o.y)
+  return
+ }
  const p=o.points,[a,b]=p[0],[c,d]=p[p.length-1]
  if(o.kind==='pen'||o.kind==='erase'){
+  // One path when see-through or cut by a selection, so that the joints do not add up.
+  if((o.a??1)<1||o.c){
+   if(p.length===1){g.beginPath();g.arc(a,b,o.width/2,0,2*Math.PI);g.fill()}
+   else{g.beginPath();g.moveTo(a,b);for(const v of p.slice(1))g.lineTo(...v);g.stroke()}
+   return
+  }
   segment(g,o,p[0]);for(let i=1;i<p.length;i++)segment(g,o,p[i-1],p[i])
   return
  }
@@ -192,19 +334,43 @@ const boxes=new WeakMap()
 function box(o){
  let b=boxes.get(o);if(b)return b
  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
- if(o.kind==='fill'){const r=o.runs;for(let i=0;i<r.length;i+=3){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]+r[i+2]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1]+1)}}
+ if(o.kind==='image')x0=y0=-(x1=y1=1e9)
+ else if(o.kind==='mosaic')[x0,y0,x1,y1]=o.q
+ else if(o.kind==='paste'){const q=o.q;x0=Math.min(q[0],o.x);y0=Math.min(q[1],o.y);x1=Math.max(q[2],o.x+q[2]-q[0]);y1=Math.max(q[3],o.y+q[3]-q[1])}
+ else if(o.kind==='fill'){const r=o.runs;for(let i=0;i<r.length;i+=3){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]+r[i+2]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1]+1)}}
  else{const w=(o.width||1)/2+2;for(const [a,c] of o.points){x0=Math.min(x0,a-w);x1=Math.max(x1,a+w);y0=Math.min(y0,c-w);y1=Math.max(y1,c+w)}}
  b=[x0,y0,x1,y1];boxes.set(o,b);return b
 }
-const work=()=>({w:CW,h:CH,background,ops})
-/** Draws the area [x0, y0, x1, y1] of a picture; [g] already maps picture coordinates. */
+const work=()=>({w:CW,h:CH,background,ops,layers,sheet,sels})
+const touches=(o,r)=>{const b=box(o);return b[2]>r[0]&&b[0]<r[2]&&b[3]>r[1]&&b[1]<r[3]}
+function strokesOf(w,id){
+ if(!w.by){w.by=new Map();for(const o of w.ops){const k=lid(o),v=w.by.get(k);v?v.push(o):w.by.set(k,[o])}}
+ return w.by.get(id)||[]
+}
+/** Spare canvases of the size of [g], one per nesting level, for layers that cannot be painted straight on it. */
+const spare=[]
+function scratch(g,depth){
+ const c=spare[depth]??=document.createElement('canvas'),s=c.getContext('2d',{willReadFrequently:true})
+ if(c.width!==g.canvas.width||c.height!==g.canvas.height){c.width=g.canvas.width;c.height=g.canvas.height}
+ s.setTransform(1,0,0,1,0,0);s.clearRect(0,0,c.width,c.height);s.setTransform(g.getTransform());return s
+}
+/** The strokes of a layer on an empty canvas. */
+function content(g,n,rect,w,depth){
+ n.parts.forEach((p,i)=>i===0&&p.opacity===1?content(g,p,rect,w,depth):stamp(g,p,rect,w,depth))
+ for(const o of strokesOf(w,n.id))if(touches(o,rect))paint(g,o,w)
+}
+const digs=o=>o.kind==='erase'&&o.l!==undefined||o.kind==='mosaic'||o.kind==='paste'&&!!o.cut
+/** A layer over what [g] already shows. */
+function stamp(g,n,rect,w,depth=0){
+ if(!n.opacity)return
+ if(n.opacity===1&&!n.parts.length&&!strokesOf(w,n.id).some(o=>digs(o)&&touches(o,rect)))return content(g,n,rect,w,depth)
+ const s=scratch(g,depth);content(s,n,rect,w,depth+1)
+ g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=n.opacity;g.drawImage(s.canvas,0,0);g.restore()
+}
+/** Draws the area [x0, y0, x1, y1] of a picture; [g] already maps picture coordinates and is empty. */
 function replay(g,rect,w=work()){
- g.fillStyle='#ffffff';g.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1])
- if(w.background){
-  const im=w.background,f=Math.min(w.w/im.width,w.h/im.height),iw=im.width*f,ih=im.height*f
-  g.drawImage(im,(w.w-iw)/2,(w.h-ih)/2,iw,ih)
- }
- for(const o of w.ops){const b=box(o);if(b[2]>rect[0]&&b[0]<rect[2]&&b[3]>rect[1]&&b[1]<rect[3])paint(g,o)}
+ if(w.sheet){g.fillStyle='#ffffff';g.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1])}
+ for(const n of w.layers)if(n.visible)stamp(g,n,rect,w)
 }
 /** Shows the current tile. Outside the picture (the last row or column) stays grey. */
 function view(){
@@ -212,14 +378,47 @@ function view(){
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
  ctx.save();clipped=true
  ctx.beginPath();ctx.rect(0,0,Math.min(TW,CW-ox()),Math.min(TH,CH-oy()));ctx.clip()
- ctx.setTransform(1,0,0,1,-ox(),-oy())
- replay(ctx,[ox(),oy(),ox()+TW,oy()+TH])
- tileLabel()
+ for(const g of [under,sheetOf,over,wet]){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,TW,TH);g.setTransform(1,0,0,1,-ox(),-oy())}
+ const rect=[ox(),oy(),ox()+TW,oy()+TH],w=work(),at=layers.indexOf(here())
+ if(sheet){under.fillStyle='#ffffff';under.fillRect(rect[0],rect[1],TW,TH)}
+ layers.forEach((n,i)=>{
+  if(!n.visible)return
+  if(i===at)content(sheetOf,n,rect,w,0)
+  else stamp(i<at?under:over,n,rect,w)
+ })
+ compose();tileLabel()
+}
+/** Puts the tile together again in the picture area [b], with the stroke in progress on the layer being drawn. */
+function compose(b=[ox(),oy(),ox()+TW,oy()+TH]){
+ const l=Math.max(0,Math.floor(b[0]-ox())-1),t=Math.max(0,Math.floor(b[1]-oy())-1)
+ const w=Math.min(TW,Math.ceil(b[2]-ox())+1)-l,h=Math.min(TH,Math.ceil(b[3]-oy())+1)-t
+ if(w<=0||h<=0)return
+ const put=(g,c)=>g.drawImage(c.canvas,l,t,w,h,l,t,w,h),n=here()
+ mix.setTransform(1,0,0,1,0,0);mix.clearRect(l,t,w,h);put(mix,sheetOf)
+ if(draft&&!['pick','fill','mark','wand'].includes(draft.kind)){
+  mix.save();mix.beginPath();mix.rect(l,t,w,h);mix.clip()
+  mix.translate(-ox(),-oy())
+  if(['pen','erase'].includes(draft.kind)){
+   if(draft.c)mix.clip(outline(sels.get(draft.c)),'evenodd')
+   mix.setTransform(1,0,0,1,0,0);mix.globalAlpha=draft.a??1
+   if(draft.kind==='erase')mix.globalCompositeOperation='destination-out'
+   put(mix,wet)
+  }else paint(mix,draft)
+  mix.restore()
+ }
+ ctx.clearRect(l,t,w,h);put(ctx,under)
+ if(n.visible){ctx.globalAlpha=n.opacity;put(ctx,mix);ctx.globalAlpha=1}
+ put(ctx,over)
+}
+function dropDraft(){
+ const o=draft;draft=null
+ wet.save();wet.setTransform(1,0,0,1,0,0);wet.clearRect(0,0,TW,TH);wet.restore()
+ return o
 }
 function tileLabel(){$('#tile').textContent=cols()*rows()>1?'マス '+(tx+1)+'-'+(ty+1):'マス'}
 function goTile(nx,ny){
  if(draft||points.size||nx<0||ny<0||nx>=cols()||ny>=rows())return
- tx=nx;ty=ny;view();buttons()
+ tx=nx;ty=ny;select(null);view();buttons()
  say('マス '+(tx+1)+'-'+(ty+1)+'（全 '+cols()+' × '+rows()+'）')
 }
 const mine=o=>o.t===tileIndex()
@@ -227,23 +426,25 @@ function buttons(){
  $('#undo').disabled=loading||!ops.some(mine)
  $('#redo').disabled=loading||!(futures.get(tileIndex())||[]).length
 }
-function commit(o,paintNow=true){
+/** Adds a finished stroke to the layer being drawn. */
+function commit(o){
  if(o.t===undefined)o.t=tileIndex()
- if(paintNow)paint(ctx,o)
- ops.push(o);futures.set(o.t,[]);buttons();changed(ops.length-1)
+ paint(sheetOf,o);ops.push(o);compose(box(o))
+ futures.set(o.t,[]);buttons();changed(ops.length-1)
 }
+const layerName=o=>layers.find(n=>layerIds(n).includes(lid(o)))?.name||''
 $('#undo').onclick=()=>{
  if(draft)return
  let i=ops.length-1;while(i>=0&&!mine(ops[i]))i--
  if(i<0)return
  const [o]=ops.splice(i,1)
  const f=futures.get(o.t)||[];f.push(o);futures.set(o.t,f)
- view();buttons();changed(i)
+ view();buttons();changed(i);say('元に戻しました　'+layerName(o))
 }
 $('#redo').onclick=()=>{
  const f=futures.get(tileIndex())||[]
  if(draft||!f.length)return
- const o=f.pop();ops.push(o);paint(ctx,o);buttons();changed(ops.length-1)
+ const o=f.pop();ops.push(o);view();buttons();changed(ops.length-1);say('やり直しました　'+layerName(o))
 }
 function local(e){const r=area.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 /** Tile pixels under the finger, and the same point in picture coordinates. */
@@ -256,13 +457,26 @@ area.onpointerdown=e=>{
  lastTouch=[e.clientX,e.clientY]
  if(!ready||loading||points.size>=2)return
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
- if(points.size===2){if(draft){draft=null;view()}gesture=pinch();return}
+ if(points.size===2){if(draft){dropDraft();compose();ants()}gesture=pinch();return}
  if(gesture)return
  const {tile:[u,v],at}=point(e)
  if(u<0||v<0||u>=TW||v>=TH||at[0]>=CW||at[1]>=CH)return
- draft={kind:tool,color,width:+$('#width').value,points:[at],tile:[u,v]}
- if(['pen','erase'].includes(tool))segment(ctx,draft,at)
+ if(tool!=='pick'&&!(tool==='select'&&!['move','copy'].includes(selMode))&&!here().visible)return say(here().name+' は非表示です')
+ if(tool==='select')return startSelect(at)
+ draft={kind:tool,color,width:knobs.width.value,points:[at],tile:[u,v],...style()}
+ if(tool==='erase')delete draft.a
+ if(tool==='mosaic'){draft=startMosaic();smudge(at)}
+ if(['pen','erase'].includes(tool)){segment(wet,draft,at);compose(around(draft,at,at))}
 }
+/** What every new stroke carries: its layer, and the opacity and the selection when there is one. */
+function style(a=alpha){
+ const o={l:active}
+ if(a<1)o.a=a
+ if(sel)o.c=useSel()
+ return o
+}
+const around=(o,a,b)=>{const w=o.width/2+2;return [Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w]}
+const join=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]
 function move(e){
  if(!points.has(e.pointerId))return
  points.set(e.pointerId,local(e))
@@ -277,9 +491,14 @@ function move(e){
  if(!draft)return
  const p=point(e).at,ps=draft.points
  if(['pen','erase'].includes(draft.kind)){
-  segment(ctx,draft,ps[ps.length-1],p);ps.push(p)
- }else if(!['pick','fill'].includes(draft.kind)){
-  ps[1]=p;view();paint(ctx,draft)
+  const q=ps[ps.length-1]
+  segment(wet,draft,q,p);ps.push(p);compose(around(draft,q,p))
+ }else if(draft.kind==='mark')mark(p)
+ else if(draft.kind==='paste')drag(p)
+ else if(draft.kind==='mosaic')smudge(p)
+ else if(!['pick','fill','wand'].includes(draft.kind)){
+  const was=around(draft,ps[0],ps[ps.length-1])
+  ps[1]=p;compose(join(was,around(draft,ps[0],p)))
  }
 }
 area.onpointermove=e=>{const events=e.getCoalescedEvents?.();for(const v of events?.length?events:[e])move(v)}
@@ -288,20 +507,242 @@ function end(e,cancel){
  if(!cancel)move(e)
  points.delete(e.pointerId)
  if(draft){
-  const o=draft;draft=null
-  const [a,b]=o.tile.map(Math.floor);delete o.tile
-  if(cancel)view()
-  else if(o.kind==='pick')ink('#'+Array.from(ctx.getImageData(a,b,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''))
-  else if(o.kind==='fill'){o.runs=flood(a,b);commit(o)}
-  else commit(o,false)
+  const o=dropDraft()
+  if(cancel){compose();ants()}
+  else if(o.kind==='mark')endMark(o)
+  else if(o.kind==='wand')endWand(o)
+  else if(o.kind==='paste')endDrag(o)
+  else if(o.kind==='mosaic'){delete o.seen;if(o.blocks.length)commit(o)}
+  else{
+   const [a,b]=o.tile.map(Math.floor);delete o.tile
+   if(o.kind==='pick'){
+    const v=ctx.getImageData(a,b,1,1).data
+    if(v[3])ink('#'+Array.from(v.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));else say('そこは透明です')
+   }else{
+    if(o.kind==='fill')o.runs=flood(a,b,knobs.spread.value)
+    commit(o)
+   }
+  }
  }
  if(!points.size){gesture=null;flush()}
 }
 area.onpointerup=e=>end(e,false);area.onpointercancel=area.onlostpointercapture=e=>end(e,true)
+// ---- Selection: a box or a freehand loop on the tile. Strokes made while it is there stay inside it.
+function select(s){sel=s;ants();selButtons()}
+/** The id of the selection on screen, kept with the picture once a stroke needs it. */
+function useSel(){
+ if(!sel.id){sel.id=1+Math.max(0,...sels.keys());sels.set(sel.id,sel)}
+ return sel.id
+}
+/** The border of a set of runs, as an SVG path in tile pixels. */
+const borders=new WeakMap()
+function edges(runs){
+ let d=borders.get(runs);if(d)return d
+ const W=TW+2,on=new Uint8Array(W*(TH+2)),out=[]
+ for(let i=0;i<runs.length;i+=3){
+  // Runs may hang out of the tile after a move.
+  const y=runs[i+1]-oy(),a=Math.max(0,runs[i]-ox()),b=Math.min(TW,runs[i]-ox()+runs[i+2])
+  if(y>=0&&y<TH&&b>a)on.fill(1,(y+1)*W+a+1,(y+1)*W+b+1)
+ }
+ for(let y=1;y<TH+2;y++)for(let x=1,s=0;x<W;x++){const v=on[y*W+x]!==on[(y-1)*W+x];if(v&&!s)s=x;if(!v&&s){out.push('M',s-1,' ',y-1,'H',x-1);s=0}}
+ for(let x=1;x<W;x++)for(let y=1,s=0;y<TH+2;y++){const v=on[y*W+x]!==on[y*W+x-1];if(v&&!s)s=y;if(!v&&s){out.push('M',x-1,' ',s-1,'V',y-1);s=0}}
+ d=out.join('');borders.set(runs,d);return d
+}
+function ants(s=sel){
+ let d=''
+ if(s){
+  d=s.r?edges(s.r):'M'+s.p.map(([a,b])=>(a-ox())+' '+(b-oy())).join('L')+'Z'
+  if(s.v)d+='M0 0H'+Math.min(TW,CW-ox())+'V'+Math.min(TH,CH-oy())+'H0Z'
+ }
+ for(const e of document.querySelectorAll('#ants path'))e.setAttribute('d',d)
+}
+function selButtons(){
+ for(const b of document.querySelectorAll('#selBar button[value]'))b.setAttribute('aria-pressed',b.value===selMode)
+ $('#selInvert').disabled=$('#selNone').disabled=!sel
+}
+for(const b of document.querySelectorAll('#selBar button[value]'))b.onclick=()=>{selMode=b.value;selButtons();slider();say(b.textContent)}
+const boxOf=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]]
+const tileArea=()=>[ox(),oy(),Math.min(CW,ox()+TW),Math.min(CH,oy()+TH)]
+function extent(s){
+ const b=[Infinity,Infinity,-Infinity,-Infinity],add=(x,y)=>{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}
+ if(s.r)for(let i=0;i<s.r.length;i+=3){add(s.r[i],s.r[i+1]);add(s.r[i]+s.r[i+2],s.r[i+1]+1)}
+ else for(const v of s.p)add(...v)
+ return b
+}
+const flag=s=>s.v?{v:true}:{}
+/** The part of this tile that is selected (all of it without a selection), in whole pixels. */
+function reach(){
+ const t=tileArea()
+ if(!sel||sel.v)return t
+ const [x0,y0,x1,y1]=extent(sel)
+ const q=[Math.max(t[0],Math.floor(x0)),Math.max(t[1],Math.floor(y0)),Math.min(t[2],Math.ceil(x1)),Math.min(t[3],Math.ceil(y1))]
+ return q[2]>q[0]&&q[3]>q[1]?q:null
+}
+function inside([a,b]){const t=tileArea();return [Math.min(t[2],Math.max(t[0],Math.round(a))),Math.min(t[3],Math.max(t[1],Math.round(b)))]}
+function startSelect(at){
+ if(selMode==='box'||selMode==='lasso'){draft={kind:'mark',points:[inside(at)]};return}
+ if(selMode==='wand'){draft={kind:'wand',points:[at]};return}
+ if(!sel)return say('先に範囲を選んでください')
+ const o=lift(selMode==='move');if(!o)return say('選んだ範囲がこのマスにありません')
+ draft=o;draft.from=at
+}
+function mark(p){
+ const ps=draft.points,q=inside(p)
+ if(selMode==='box')ps[1]=q
+ else if(Math.hypot(q[0]-ps[ps.length-1][0],q[1]-ps[ps.length-1][1])>=3)ps.push(q)
+ ants({p:selMode==='box'&&ps[1]?boxOf(...ps[0],...ps[1]):ps})
+}
+/** Magic wand: the connected area of about the same colour as seen on screen. */
+function endWand(o){
+ const [a,b]=o.points[0],runs=flood(Math.floor(a-ox()),Math.floor(b-oy()),knobs.spread.value)
+ select({r:runs});say('自動選択　許容 '+knobs.spread.value+'（下のつまみで変えて押し直せます）')
+}
+function endMark(o){
+ const ps=o.points,p=selMode==='box'&&ps[1]?boxOf(...ps[0],...ps[1]):ps
+ const xs=p.map(v=>v[0]),ys=p.map(v=>v[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)
+ if(p.length<3||w<4||h<4){select(null);return say('選択なし')}
+ select({p});say('選択 '+w+' × '+h+' px　この中だけに描けます')
+}
+/** Takes the selected pixels of the layer. The stroke keeps them as a PNG, so it redraws the same anywhere. */
+function lift(cutOut,flip=false){
+ const q=reach();if(!q)return null
+ const c=document.createElement('canvas');c.width=q[2]-q[0];c.height=q[3]-q[1]
+ const g=c.getContext('2d',{willReadFrequently:true})
+ if(flip){g.translate(c.width,0);g.scale(-1,1)}
+ g.translate(-q[0],-q[1]);if(sel)g.clip(outline(sel),'evenodd')
+ g.drawImage(sheetOf.canvas,ox(),oy())
+ const o={kind:'paste',l:active,x:q[0],y:q[1],q}
+ if(cutOut)o.cut=sel?useSel():wholeTile()
+ bitmaps.set(o,c);return o
+}
+function wholeTile(){const id=1+Math.max(0,...sels.keys()),t=tileArea();sels.set(id,{id,p:boxOf(...t)});return id}
+function moved(s,dx,dy){return {...s.r?{r:s.r.map((v,i)=>i%3===0?v+dx:i%3===1?v+dy:v)}:{p:s.p.map(([a,b])=>[a+dx,b+dy])},...flag(s)}}
+function drag(p){
+ const o=draft,was=box(o)
+ o.x=o.q[0]+Math.round(p[0]-o.from[0]);o.y=o.q[1]+Math.round(p[1]-o.from[1])
+ boxes.delete(o);compose(join(was,box(o)));ants(moved(sel,o.x-o.q[0],o.y-o.q[1]))
+}
+function endDrag(o){
+ const dx=o.x-o.q[0],dy=o.y-o.q[1]
+ if(!dx&&!dy){compose();return ants()}
+ finishPaste(o);select(moved(sel,dx,dy))
+}
+function finishPaste(o){delete o.from;o.src=bitmaps.get(o).toDataURL('image/png');commit(o)}
+const canEdit=()=>ready&&!loading&&!draft&&!points.size&&(here().visible||(say(here().name+' は非表示です'),false))
+$('#selAll').onclick=()=>{if(!draft)select({p:boxOf(...tileArea())})}
+$('#selNone').onclick=()=>{if(!draft)select(null)}
+$('#selInvert').onclick=()=>{if(sel&&!draft)select({...sel.r?{r:sel.r}:{p:sel.p},...flag({v:!sel.v})})}
+$('#selFlip').onclick=()=>{
+ if(!canEdit())return
+ const o=lift(true,true);if(!o)return say('選んだ範囲がこのマスにありません')
+ finishPaste(o)
+ const w=o.q[0]+o.q[2]
+ if(sel)select({...sel.r?{r:sel.r.map((v,i)=>i%3?v:w-v-sel.r[i+2])}:{p:sel.p.map(([a,b])=>[w-a,b])},...flag(sel)})
+ say('左右反転')
+}
+// ---- Mosaic: blocks of the average colour of the layer, on a grid fixed to the picture.
+let source=null
+function startMosaic(){
+ source=sheetOf.getImageData(0,0,TW,TH).data
+ return {kind:'mosaic',size:knobs.block.value,blocks:[],seen:new Set(),q:tileArea(),...style(1)}
+}
+function block(o,bx,by){
+ const key=bx+','+by;if(o.seen.has(key))return
+ o.seen.add(key)
+ const s=o.size,x0=Math.max(o.q[0],bx*s)-ox(),y0=Math.max(o.q[1],by*s)-oy(),x1=Math.min(o.q[2],bx*s+s)-ox(),y1=Math.min(o.q[3],by*s+s)-oy()
+ if(x1<=x0||y1<=y0)return
+ let r=0,g=0,b=0,a=0
+ for(let j=y0;j<y1;j++)for(let i=(j*TW+x0)*4,e=(j*TW+x1)*4;i<e;i+=4){const v=source[i+3];r+=source[i]*v;g+=source[i+1]*v;b+=source[i+2]*v;a+=v}
+ if(!a)return
+ const n=Math.round
+ o.blocks.push(bx,by,(n(r/a)|n(g/a)<<8|n(b/a)<<16|n(a/((x1-x0)*(y1-y0)))<<24)>>>0)
+}
+/** Blocks under the finger, which is as wide as two blocks (at least 40 px). */
+function smudge(p){
+ const o=draft,s=o.size,w=Math.max(s,20),from=o.last||p,n=Math.max(1,Math.ceil(Math.hypot(p[0]-from[0],p[1]-from[1])/(w/2)))
+ for(let i=1;i<=n;i++){
+  const a=from[0]+(p[0]-from[0])*i/n,b=from[1]+(p[1]-from[1])*i/n
+  for(let by=Math.floor((b-w)/s);by<=Math.floor((b+w)/s);by++)for(let bx=Math.floor((a-w)/s);bx<=Math.floor((a+w)/s);bx++){
+   const dx=Math.max(bx*s-a,0,a-bx*s-s),dy=Math.max(by*s-b,0,b-by*s-s)
+   if(dx*dx+dy*dy<=w*w)block(o,bx,by)
+  }
+ }
+ Object.defineProperty(o,'last',{value:p,configurable:true})
+ compose([Math.min(from[0],p[0])-w-s,Math.min(from[1],p[1])-w-s,Math.max(from[0],p[0])+w+s,Math.max(from[1],p[1])+w+s])
+}
+$('#selMosaic').onclick=()=>{
+ if(!canEdit())return
+ const q=reach();if(!q)return say('選んだ範囲がこのマスにありません')
+ const o=startMosaic(),s=o.size
+ for(let by=Math.floor(q[1]/s);by*s<q[3];by++)for(let bx=Math.floor(q[0]/s);bx*s<q[2];bx++)block(o,bx,by)
+ delete o.seen
+ if(!o.blocks.length)return say('このレイヤーのここには何もありません')
+ commit(o);say('モザイク　粗さ '+s+'（道具の「モザイク」で変えられます）')
+}
+// ---- Layers panel. It leaves the picture in sight, so changes show at once.
+function addLayer(){
+ if(layers.length>=MAX_LAYERS)throw Error('レイヤーは'+MAX_LAYERS+'枚までです')
+ const id=1+Math.max(...layers.flatMap(layerIds)),used=layers.map(n=>n.name)
+ let k=1;while(used.includes('レイヤー '+k))k++
+ layers.splice(layers.indexOf(here())+1,0,newLayer(id,'レイヤー '+k));active=id
+}
+function layersChanged(from=ops.length){view();buttons();layerPanel();changed(from)}
+function layerPanel(){
+ $('#layer').setAttribute('aria-pressed',$('#layers').classList.contains('on'))
+ if(!$('#layers').classList.contains('on'))return
+ const row=(name,on,toggle)=>{
+  const e=document.createElement('div'),eye=document.createElement('button'),b=document.createElement('button')
+  e.className='layer';eye.className='eye';b.className='name'
+  eye.textContent=on?'表示':'非表示';eye.setAttribute('aria-pressed',on);eye.ariaLabel=name+' の表示';eye.onclick=toggle
+  e.append(eye,b);return [e,b]
+ }
+ const w=work(),f=Math.min(60/CW,36/CH)*devicePixelRatio
+ const list=layers.map(n=>{
+  const [e,b]=row(n.name,n.visible,()=>{if(draft)return;n.visible=!n.visible;layersChanged()})
+  const c=document.createElement('canvas'),label=document.createElement('span'),pct=document.createElement('span')
+  c.width=Math.max(1,Math.round(CW*f));c.height=Math.max(1,Math.round(CH*f));c.style.width=c.width/devicePixelRatio+'px';c.style.height=c.height/devicePixelRatio+'px'
+  const g=c.getContext('2d');g.setTransform(f,0,0,f,0,0);stamp(g,{...n,opacity:1},[0,0,CW,CH],w)
+  label.textContent=n.name;pct.className='pct';pct.textContent=Math.round(n.opacity*100)+'%'
+  b.append(c,label,pct);e.setAttribute('aria-current',n.id===active)
+  b.onclick=()=>{if(draft)return;active=n.id;view();layerPanel();changed(ops.length);say(n.name+' に描きます')}
+  return e
+ }).reverse()
+ const [e,b]=row('紙（白）',sheet,()=>{if(draft)return;sheet=!sheet;layersChanged();say(sheet?'白い紙':'背景は透明で保存されます')})
+ b.textContent='紙（白）';b.disabled=true;b.style.opacity=1
+ $('#layerList').replaceChildren(...list,e)
+ const i=layers.indexOf(here()),n=here()
+ $('#layerAlpha').value=Math.round(n.opacity*100);$('#layerOut').value=Math.round(n.opacity*100)+'%'
+ $('#layerAdd').disabled=layers.length>=MAX_LAYERS
+ $('#layerUp').disabled=i===layers.length-1;$('#layerDown').disabled=i===0;$('#layerDel').disabled=layers.length===1
+ $('#layerMerge').disabled=i===0||!n.visible||!layers[i-1].visible
+}
+$('#layer').onclick=()=>{if(!ready||loading||draft)return;toggleFloat($('#layers'))}
+$('#layerAdd').onclick=()=>{if(!draft){addLayer();layersChanged();say(here().name+' に描きます')}}
+function shift(d){const i=layers.indexOf(here());if(draft||!layers[i+d])return;layers.splice(i+d,0,...layers.splice(i,1));layersChanged()}
+$('#layerUp').onclick=()=>shift(1)
+$('#layerDown').onclick=()=>shift(-1)
+$('#layerAlpha').oninput=e=>{if(draft)return;here().opacity=e.target.value/100;$('#layerOut').value=e.target.value+'%';compose()}
+$('#layerAlpha').onchange=()=>layersChanged()
+$('#layerMerge').onclick=async()=>{
+ const i=layers.indexOf(here()),a=layers[i-1],b=layers[i]
+ if(draft||!a||!await ask(b.name+' を '+a.name+' と 1 枚に結合します。結合は元に戻せません。','結合する'))return
+ const n=newLayer(1+Math.max(...layers.flatMap(layerIds)),a.name)
+ n.parts=[a,b];layers.splice(i-1,2,n);active=n.id
+ layersChanged();say('結合しました')
+}
+$('#layerDel').onclick=async()=>{
+ const n=here()
+ if(draft||layers.length===1||!await ask(n.name+' を、描いた絵ごと削除します。元に戻せません。','削除する'))return
+ const gone=new Set(layerIds(n)),i=layers.indexOf(n),keep=o=>!gone.has(lid(o))
+ ops=ops.filter(keep);for(const [t,f] of futures)futures.set(t,f.filter(keep))
+ layers.splice(i,1);active=layers[Math.max(0,i-1)].id
+ layersChanged(0);say(n.name+' を削除しました')
+}
 function send(type,data,name){
  if(!port)return say('対話モードで開いてください')
  port.postMessage(JSON.stringify({type,data,name}))
 }
+const percent=(v,min)=>{if(!Number.isInteger(v)||v<min||v>100)throw Error('alpha は '+min+'〜100 です');return v}
 /** Commands from a macro (`painter.sh send`). Points are picture coordinates. */
 function remote(text){
  const o=JSON.parse(text),p=o.points
@@ -311,14 +752,29 @@ function remote(text){
   const r=paper.getBoundingClientRect()
   return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],steps:ops.length,
    view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch},
-   brush:{color,width:+$('#width').value,tool}}
+   brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100)},
+   layers:layers.map(n=>({name:n.name,visible:n.visible,alpha:Math.round(n.opacity*100)})),layer:layers.indexOf(here())+1,paper:sheet}
  }
  // The colour, width and tool used by the finger (1.2.160), as chosen with the buttons below the picture.
  if(o.kind==='brush'){
   if(o.color!==undefined){if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('色は #RRGGBB です');ink(o.color.toLowerCase())}
-  if(o.width!==undefined){if(!Number.isInteger(o.width)||o.width<1||o.width>160)throw Error('太さは 1〜160 です');$('#width').value=o.width;$('output').value=o.width+' px'}
+  if(o.width!==undefined){if(!Number.isInteger(o.width)||o.width<1||o.width>160)throw Error('太さは 1〜160 です');knobs.width.value=o.width;slider()}
+  if(o.alpha!==undefined)setAlpha(percent(o.alpha,1)/100)
   if(o.tool!==undefined){if(!(o.tool in tools))throw Error('道具は '+Object.keys(tools).join(' ')+' です');choose(o.tool)}
-  return {color,width:+$('#width').value,tool}
+  return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100)}
+ }
+ // Layers, counted from 1 at the bottom: add one over the current, choose one, or change the chosen one.
+ if(o.kind==='layer'){
+  if(o.select!==undefined&&!layers[o.select-1])throw Error('レイヤーは 1〜'+layers.length+' です')
+  if(o.alpha!==undefined)percent(o.alpha,0)
+  for(const k of ['visible','paper'])if(o[k]!==undefined&&typeof o[k]!=='boolean')throw Error(k+' は true か false です')
+  if(o.add)addLayer()
+  else if(o.select!==undefined)active=layers[o.select-1].id
+  if(o.alpha!==undefined)here().opacity=o.alpha/100
+  if(o.visible!==undefined)here().visible=o.visible
+  if(o.paper!==undefined)sheet=o.paper
+  layersChanged()
+  return {layer:layers.indexOf(here())+1,layers:layers.length}
  }
  // A new work of the given size (1.2.159), after saving the current one. Same as 白紙から新規.
  if(o.kind==='new'){
@@ -344,11 +800,12 @@ function remote(text){
  if(typeof o.kind!=='string'||!Array.isArray(n)||!Array.isArray(p)||p.length<n[0]||p.length>n[1]||
  !p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<CW&&v[1]>=0&&v[1]<CH)||
  typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('描画命令を確認してください')
- const op={kind:o.kind,color:o.color,points:p,width:o.width??8}
+ const op={kind:o.kind,color:o.color,points:p,width:o.width??8,...style(o.alpha===undefined?1:percent(o.alpha,1)/100)}
+ if(!here().visible)throw Error(here().name+' は非表示です')
  if(!Number.isFinite(op.width)||op.width<1||op.width>160)throw Error('線幅は1〜160です')
  if(o.kind==='fill'){
   if(!inTile(...p[0]))throw Error('塗りは表示中のマスの中だけです（tile で移ってください）')
-  op.runs=flood(Math.floor(p[0][0]-ox()),Math.floor(p[0][1]-oy()))
+  op.runs=flood(Math.floor(p[0][0]-ox()),Math.floor(p[0][1]-oy()),o.tolerance===undefined?0:percent(o.tolerance,0))
  }
  op.t=Math.floor(p[0][1]/TH)*cols()+Math.floor(p[0][0]/TW)
  commit(op);say('マクロから追加　'+ops.length+' 手順')
@@ -436,7 +893,7 @@ function menu(){$('#works').textContent=(current<0?'作品':'作品 '+(current+1
 function overview(maxW,maxH,w=work()){
  const f=Math.min(maxW/w.w,maxH/w.h),c=document.createElement('canvas')
  c.width=Math.max(1,Math.round(w.w*f));c.height=Math.max(1,Math.round(w.h*f))
- const g=c.getContext('2d');g.setTransform(f,0,0,f,0,0);replay(g,[0,0,w.w,w.h],w)
+ const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,c.width,c.height);g.setTransform(f,0,0,f,0,0);replay(g,[0,0,w.w,w.h],w)
  return c
 }
 function thumbnail(w=work()){
@@ -480,7 +937,8 @@ async function persist(){
  if(!dirty||current<0)return
  const id=current,from=dirtyFrom,withImage=imageDirty
  const {first,chunks,next}=plan(from)
- const meta=JSON.stringify({v:2,w:CW,h:CH,image:!!background,chunks:next.length})
+ const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
+ const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,sels:[...sels].filter(([id])=>used.has(id))})
  const image=withImage&&background?background.src:null
  dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
  writing=(async()=>{
@@ -508,13 +966,15 @@ function changed(index){
 }
 function show(w){
  CW=w.w;CH=w.h;background=w.background;ops=w.ops;futures=new Map();tx=0;ty=0
- view();fit();buttons();menu()
+ layers=w.layers||[newLayer(1,'レイヤー 1')];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
+ sheet=w.sheet??true;sels=w.sels||new Map();select(null)
+ view();fit();buttons();menu();layerPanel()
 }
 function startWork(w,h,img){
  const id=slots.findIndex(v=>!v.revision)
  if(id<0)throw Error('5作品までです。不要な下書きを削除してください')
  current=id;bounds=[];imageDirty=!!img
- show({w,h,background:img||null,ops:[]})
+ show({w,h,background:img||null,ops:img?[{kind:'image',l:1,t:-1}]:[]})
  changed(0)
  say('作品 '+(id+1)+'　'+w+' × '+h+' px（マス '+cols()+' × '+rows()+'）')
 }
@@ -527,14 +987,18 @@ async function loadWork(id,keep=false){
   const img=head?.kind==='image'?await imageFrom(head.src):null
   const list=meta.slice(head&&['blank','image'].includes(head.kind)?first+1:0)
   list.forEach(o=>o.t=0)
+  if(img)list.unshift({kind:'image',t:-1})
   if(keep){bounds=[];dirtyFrom=0;imageDirty=!!img}
-  return {w:TW,h:TH,background:img,ops:list}
+  return {w:TW,h:TH,background:img,ops:list,layers:[newLayer(1,'レイヤー 1')],sheet:true,sels:new Map()}
  }
  const list=[],starts=[]
  for(let c=0;c<meta.chunks;c++){starts.push(list.length);list.push(...JSON.parse(await storage('read',id,undefined,chunkKey(c))))}
  const img=meta.image?await imageFrom(await storage('read',id,undefined,IMAGE_KEY)):null
  if(keep)bounds=starts
- return {w:meta.w,h:meta.h,background:img,ops:list}
+ // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
+ if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
+ await Promise.all(list.filter(o=>o.kind==='paste').map(async o=>bitmaps.set(o,await imageFrom(o.src))))
+ return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,'レイヤー 1')],active:meta.active,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
  const w=await loadWork(id,true)
@@ -557,12 +1021,13 @@ async function boot(){
   buttons();menu();flush()
  }catch(e){say('下書きを開けません　'+e.message);booted=false}
 }
-function confirmRemove(id){
+function ask(text,go){
  const dialog=$('#remove')
- $('#removeText').textContent='作品 '+(id+1)+'（'+new Date(slots[id].time).toLocaleString('ja-JP')+'）の下書きを削除します。元に戻せません。'
+ $('#removeText').textContent=text;$('#removeGo').textContent=go
  dialog.returnValue='';dialog.showModal()
  return new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue==='yes'))
 }
+const confirmRemove=id=>ask('作品 '+(id+1)+'（'+new Date(slots[id].time).toLocaleString('ja-JP')+'）の下書きを削除します。元に戻せません。','削除する')
 function cards(){
  const box=$('#cards');box.replaceChildren()
  slots.forEach((v,i)=>{
@@ -625,7 +1090,7 @@ async function act(kind){
    rev.set(KEY,parseList(await storage('list')));slots=rev.get(KEY)
    dirty=false;dirtyFrom=Infinity;imageDirty=false
    if(slots[current]?.revision)await restore(current)
-   else show({w:CW,h:CH,background,ops:[]})
+   else show({w:CW,h:CH,background:null,ops:[]})
    return say('変更を破棄しました')
   }
   if(kind.startsWith('delete:')){
@@ -713,12 +1178,12 @@ function chunk(type,bytes){
 }
 // region: picture pixels (x, y, w, h). Rendered in bands; only strokes touching each band are drawn.
 async function tiled(sink,region){
- const w=region.w,h=region.h,tw=1440,th=320,pad=16,stride=1+w*3
+ const w=region.w,h=region.h,tw=1440,th=320,pad=16,all=work(),px=all.sheet?3:4,stride=1+w*px
  const canvas=document.createElement('canvas')
  canvas.width=tw+2*pad;canvas.height=th+2*pad
  const g=canvas.getContext('2d',{willReadFrequently:true})
  const header=new Uint8Array(13),v=new DataView(header.buffer)
- v.setUint32(0,w);v.setUint32(4,h);header.set([8,2],8)
+ v.setUint32(0,w);v.setUint32(4,h);header.set([8,px===3?2:6],8)
  await sink.write(new Uint8Array([137,80,78,71,13,10,26,10]))
  await sink.write(chunk('IHDR',header))
  const zip=new CompressionStream('deflate'),writer=zip.writable.getWriter()
@@ -731,21 +1196,23 @@ async function tiled(sink,region){
    const rows=Math.min(th,h-top),band=new Uint8Array(rows*stride)
    for(let left=0;left<w;left+=tw){
     const cols=Math.min(tw,w-left),gx=region.x+left,gy=region.y+top
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height)
     g.setTransform(1,0,0,1,pad-gx,pad-gy)
-    replay(g,[gx-pad,gy-pad,gx+tw+pad,gy+th+pad])
+    replay(g,[gx-pad,gy-pad,gx+tw+pad,gy+th+pad],all)
     const pixels=g.getImageData(pad,pad,cols,rows).data
     let i=0
     for(let y=0;y<rows;y++){
-     let k=y*stride+1+left*3
+     let k=y*stride+1+left*px
      for(let x=0;x<cols;x++){
-      band[k++]=pixels[i++];band[k++]=pixels[i++];band[k++]=pixels[i++];i++
+      band[k++]=pixels[i++];band[k++]=pixels[i++];band[k++]=pixels[i++]
+      if(px===4)band[k++]=pixels[i];i++
      }
     }
    }
-   // Sub filter spans block boundaries. The paper is always opaque.
+   // Sub filter spans block boundaries.
    for(let k=0;k<band.length;k+=stride){
     band[k]=1
-    for(let j=k+stride-1;j>=k+4;j--)band[j]-=band[j-3]
+    for(let j=k+stride-1;j>k+px;j--)band[j]-=band[j-px]
    }
    await writer.write(band)
    say('保存中 '+Math.round(100*(top+rows)/h)+'%　'+w+' × '+h)
@@ -753,14 +1220,14 @@ async function tiled(sink,region){
   }
   await writer.close();await done
  }catch(e){await writer.abort(e).catch(()=>{});throw e}
- finally{canvas.width=canvas.height=0}
+ finally{canvas.width=canvas.height=0;for(const c of spare)c.width=c.height=0}
  await sink.write(chunk('IEND',[]))
 }
 $('#save').onclick=()=>{
  if(points.size||loading||!ready)return
  if(!port)return say('対話モードで開いてください')
  const one=cols()*rows()===1
- $('#exportInfo').textContent='全体 '+CW+' × '+CH+' px（マス '+cols()+' × '+rows()+'）を 1 枚の PNG にします。'+
+ $('#exportInfo').textContent='全体 '+CW+' × '+CH+' px（マス '+cols()+' × '+rows()+'）を 1 枚の PNG にします。'+(sheet?'':'紙が非表示なので、描いていない所は透明になります。')+
   (one?'':'表示中のマス '+(tx+1)+'-'+(ty+1)+' だけを保存することもできます。')
  $('#exportTile').disabled=one
  $('#export').showModal()
