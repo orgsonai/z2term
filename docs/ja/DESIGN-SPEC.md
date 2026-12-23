@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.149 (versionCode 1322)
+最終更新: 2026-12-23 / 対象バージョン: 1.2.150 (versionCode 1323)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2918,6 +2918,8 @@ window.addEventListener("message", event => {
 })
 </script>
 ```
+
+**対話型 HTML の履歴（1.2.150）**　開くたびに `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK` で専用のタスクを作る。1.2.149 までは閉じても（戻る・キャンセル・ロック解除の失敗）タスクが「最近使ったアプリ」に残り、そこから開くと `page-<ID>` が消えているので `onCreate` がすぐ `finish()` するだけの項目になっていた。マニフェストで `autoRemoveFromRecents="true"` とし、根の画面が終わったらタスクごと履歴から消す。閉じ方ごとに `finishAndRemoveTask()` を書き分けず、どの道で終わっても同じにする。
 
 **ピンチで頁ごと拡大する選択肢と、文字の大きさの指定（1.0.18）**: 1.0.16 でピンチを文字の大きさに割り当てたが、折り返すと崩れる頁（絵・幅の広い表）は頁ごと拡大したい（利用者の要望）。⇒ `ViewerOptions.pagePinch` を足し、ON なら `builtInZoomControls` / `setSupportZoom` を戻して WebView にピンチを任せる（自前の `ScaleGestureDetector` は通さない。意味は 1 つのまま）。`textZoom` はどちらでも効く。⭐ **選ぶ場所は 2 つ**: パネル項目は `view-pinch=text|page` と既存の `view-text-size`（編集画面の「表示」に「ピンチの動き」と「文字の大きさ（%）」を出した）。端末から開く全画面は `z2-view --pinch text|page --text-size N` で開くたびに決める（`z2api view` の 5・6 番目の引数 → `ViewerStore.publish` → `ViewerActivity` の Intent）。`--text-size` はその頁だけで、覚えている大きさ（SharedPreferences `viewer` / `text-zoom`）は書き換えない。パネルへ送る頁（`--edge`・パネルの中の実行）では両方とも無視し、項目の設定に従う。「拡大」は項目の `view-pinch` を全画面へ渡す。値の範囲は sh 側とアプリ側（`ViewerOptions.textZoom` / `pagePinch`、項目の検査と共用）の両方で確かめる。⚠ **パネルの横スワイプ**: ビューの上の左右の動きはタブ切り替えに取られるので、拡大した頁を横に動かせない。`EdgePanelWindow` は押した位置の WebView を控え、その方向へ `canScrollHorizontally` が真のあいだは頁へ渡す。端まで来ればこれまでどおりタブが切り替わる（幅の広い頁は文字の大きさのモードでも同じ扱いになる）。頁の拡大率は覚えない。
 
