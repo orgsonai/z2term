@@ -563,7 +563,7 @@ internal object ActionRuntime {
     /** 座標の指を送る。停止の帯をよけ、人らしい操作 (human=) と軌跡の表示 (設定) を掛ける。 */
     private fun send(run: Run, original: ActionDefinition.Step.Stroke, done: (String?) -> Unit): (() -> Unit)? {
         // Only where a finger lands decides which window receives it; avoid the stop bar along the whole path.
-        val stroke = original.atDragSpeed(run.dragSpeed)
+        val stroke = original.atDragSpeed(run.dragSpeed, run.screen)
         val points = stroke.tracks(run.screen).flatten()
         return ActionRunOverlay.clear({ box -> points.any { box.contains(it.x.toInt(), it.y.toInt()) } }, ::schedule, done) { finished ->
             check(current === run) { "Stopped" }

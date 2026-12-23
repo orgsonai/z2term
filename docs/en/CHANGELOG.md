@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.151 (versionCode 1324)** A faster drag speed in screen macros now keeps the drawn shape. Points never come closer than one screen frame, speed comes from skipping points on nearly straight stretches, and the finger slows into each corner. Time with the finger held still, such as a long press, is not shortened.
+
 **1.2.150 (versionCode 1323)** Closing an interactive HTML page (such as Painter) no longer leaves an unusable entry in Recents.
 
 **1.2.149 (versionCode 1322)** Run the bundled Painter directly with `z2-macro run painter`. Confirm execution and use the work menu (作品) to start with a blank page or an image, or reopen a draft. Fixed blocked initial page loads in interactive HTML.

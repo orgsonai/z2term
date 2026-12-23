@@ -44,6 +44,96 @@ internal object ActionGesture {
         }
     }
 
+    /**
+     * なぞる速度 (1.2.151). Apps commonly read only the newest position once per frame, so points
+     * closer together than a frame are lost and corners are cut. Speed therefore never comes from
+     * crowding points: a kept point stays at least [FRAME_MS] after the previous one (a 16.7 ms
+     * frame at 60 Hz plus margin, so two points never share a frame; at 16 ms they beat against the
+     * frames and dense scribbles lost corners), and never later than at 1×. It comes from shortening longer intervals and from
+     * dropping points that the straight line between their neighbours already passes within
+     * [FAST_TOLERANCE_PX]. A finger held still for [STILL_MS] or longer keeps its time (long press,
+     * hovering, stopping before release), since moving nowhere faster gains nothing.
+     * Each sped-up stretch eases in and out (smoothstep, a point every [EASE_STEP_MS]) in the same
+     * time: Android hands apps a position predicted up to 8 ms ahead, so a corner passed
+     * at full speed is overshot (scribbled fills poked out past their edge); slowing into every kept
+     * point, as a hand does, keeps the prediction on the corner while the straight middle runs fast.
+     * [keepBeforeLast]: `fling` accelerates from the second-to-last point, so it must stay and its
+     * last stretch is not eased.
+     */
+    fun faster(points: List<Point>, speed: Int, unit: String, screen: ActionDefinition.Screen,
+               keepBeforeLast: Boolean = false): List<Point> {
+        if (speed == 1 || points.size < 2) return points
+        val px = convert(points, unit, "px", screen)
+        fun distance(a: Point, b: Point) = hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())
+        val keep = BooleanArray(points.size)
+        keep[0] = true; keep[points.lastIndex] = true
+        if (keepBeforeLast) keep[points.lastIndex - 1] = true
+        // Still runs: every point within STILL_PX of the run's first point, lasting STILL_MS or more.
+        val stillFrom = BooleanArray(points.size)
+        var i = 0
+        while (i < px.lastIndex) {
+            var j = i
+            while (j < px.lastIndex && distance(px[i], px[j + 1]) <= STILL_PX) j++
+            if (j > i && px[j].ms - px[i].ms >= STILL_MS) {
+                keep[i] = true; keep[j] = true
+                stillFrom[i] = true
+                i = j
+            } else i++
+        }
+        // Between fixed points, keep only what a straight line would miss (Ramer–Douglas–Peucker).
+        val anchors = keep.indices.filter { keep[it] }
+        val stack = ArrayDeque<Pair<Int, Int>>()
+        anchors.zipWithNext().forEach { (a, b) -> if (!stillFrom[a]) stack.addLast(a to b) }
+        while (stack.isNotEmpty()) {
+            val (a, b) = stack.removeLast()
+            if (b - a < 2) continue
+            var far = -1
+            var farthest = FAST_TOLERANCE_PX
+            for (k in a + 1 until b) {
+                val d = segmentDistance(px[k], px[a], px[b])
+                if (d > farthest) { farthest = d; far = k }
+            }
+            if (far < 0) continue
+            keep[far] = true
+            stack.addLast(a to far); stack.addLast(far to b)
+        }
+        val kept = keep.indices.filter { keep[it] }
+        val out = ArrayList<Point>(kept.size)
+        out += points[kept.first()].copy(ms = 0)
+        kept.zipWithNext().forEachIndexed { index, (a, b) ->
+            val original = points[b].ms - points[a].ms
+            val interval = if (stillFrom[a]) original
+                else minOf(original, maxOf(FRAME_MS, (original + speed / 2) / speed))
+            val from = out.last()
+            val to = points[b].copy(ms = from.ms + interval)
+            val flingEnd = keepBeforeLast && index == kept.lastIndex - 1
+            if (!stillFrom[a] && !flingEnd && (from.x != to.x || from.y != to.y)) {
+                var t = EASE_STEP_MS
+                while (t < interval) {
+                    val u = t.toFloat() / interval
+                    val eased = u * u * (3 - 2 * u)
+                    out += Point(from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased, from.ms + t)
+                    t += EASE_STEP_MS
+                }
+            }
+            out += to
+        }
+        return out
+    }
+    const val FAST_TOLERANCE_PX = 1.0
+    const val FRAME_MS = 24L
+    const val EASE_STEP_MS = 8L
+    const val STILL_PX = 1.5
+    /** Android treats a pointer that has not moved for this long as stopped (no fling velocity). */
+    const val STILL_MS = 40L
+
+    private fun segmentDistance(p: Point, a: Point, b: Point): Double {
+        val dx = (b.x - a.x).toDouble(); val dy = (b.y - a.y).toDouble()
+        val length = dx * dx + dy * dy
+        val t = if (length == 0.0) 0.0 else (((p.x - a.x) * dx + (p.y - a.y) * dy) / length).coerceIn(0.0, 1.0)
+        return hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+    }
+
     fun coordinate(value: Float): String = BigDecimal(value.toString()).setScale(3, RoundingMode.HALF_UP)
         .stripTrailingZeros().toPlainString()
     fun encode(points: List<Point>) = points.joinToString(" ") { "${coordinate(it.x)},${coordinate(it.y)},${it.ms}" }

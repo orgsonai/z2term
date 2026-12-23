@@ -107,12 +107,12 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
              * `swipe … accelerate`。人らしい操作を入れても払いのまま。`drag` は最後の区間を加速にする。
              */
             val fling: Boolean = false) : Step {
-            // Scale absolute timestamps so fractional intervals do not accumulate rounding errors.
-            fun atDragSpeed(speed: Int): Stroke {
+            /** なぞる速度 (1.2.145)。形を保つ速め方は [ActionGesture.faster] (1.2.151)。 */
+            fun atDragSpeed(speed: Int, screen: Screen): Stroke {
                 if (!waypoints || speed == 1) return this
                 require(speed in DRAG_SPEEDS)
-                val scaled = path.map { it.copy(ms = (it.ms + speed / 2) / speed) }
-                return copy(path = scaled, ms = scaled.last().ms)
+                val faster = ActionGesture.faster(path, speed, unit, screen, keepBeforeLast = fling)
+                return copy(path = faster, ms = faster.last().ms)
             }
             val durationMs get() = ms * taps + gapMs * (taps - 1)
             fun tracks(screen: Screen): List<List<ActionGesture.Point>> {

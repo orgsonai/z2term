@@ -9,30 +9,96 @@ class ActionDefinitionTest {
     private fun rejects(block: () -> Unit) {
         try { block(); fail("Invalid macro was accepted") } catch (_: IllegalArgumentException) { }
     }
-    @Test fun dragSpeedPreservesEveryWaypointAndScalesAbsoluteTimes() {
-        val body = "version=2\nscreen=current\ntarget org.example.app\ndrag px 20 1,2 3,4 5,6 7,8 9,10 exact"
+    /** Points of [fast] that are original points (corners), in order. Eased points lie between them. */
+    private fun corners(fast: List<ActionGesture.Point>, original: List<ActionGesture.Point>) =
+        fast.filter { p -> original.any { it.x == p.x && it.y == p.y } }
+    /** Every eased point lies on the straight line between the corners around it, moving forward. */
+    private fun assertOnSegments(fast: List<ActionGesture.Point>, original: List<ActionGesture.Point>) {
+        val marks = fast.indices.filter { i -> original.any { it.x == fast[i].x && it.y == fast[i].y } }
+        marks.zipWithNext().forEach { (i, j) ->
+            val a = fast[i]; val b = fast[j]
+            var last = 0.0
+            for (k in i + 1 until j) {
+                val p = fast[k]
+                val cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+                assertEquals(0.0, cross.toDouble() / maxOf(1.0, Math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble())), 0.01)
+                val along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)).toDouble()
+                assertTrue(along >= last); last = along
+            }
+        }
+        assertTrue(fast.zipWithNext().all { (a, b) -> a.ms < b.ms })
+    }
+
+    @Test fun dragSpeedKeepsTheShapeAndNeverCrowdsCornersWithinAFrame() {
+        // A zigzag drawn at 20 ms per point: every corner must survive at every speed.
+        val body = "version=2\nscreen=current\ntarget org.example.app\ndrag px 20 10,10 110,10 110,110 10,110 10,210 exact"
         val original = ActionDefinition.parse(body, screen)
         val drag = original.steps.single() as ActionDefinition.Step.Stroke
-        assertSame(drag, drag.atDragSpeed(original.dragSpeed))
+        assertSame(drag, drag.atDragSpeed(original.dragSpeed, screen))
         for (speed in listOf(1, 2, 4, 8)) {
             val saved = ActionDefinition.parse("dragspeed=$speed\n$body", screen)
             assertEquals(speed, ActionDefinition.parse(saved.text).dragSpeed)
-            val fast = drag.atDragSpeed(saved.dragSpeed)
-            assertEquals(80L / speed, fast.durationMs)
+            val fast = drag.atDragSpeed(saved.dragSpeed, screen)
             assertTrue(fast.exact)
-            assertEquals(drag.path.map { it.x to it.y }, fast.path.map { it.x to it.y })
-            assertTrue(fast.path.zipWithNext().all { (a, b) -> a.ms < b.ms })
+            val kept = corners(fast.path, drag.path)
+            assertEquals(drag.path.map { it.x to it.y }, kept.map { it.x to it.y })
+            // Corners never closer than a frame, never slower than 1× (these points are 20 ms apart at 1×).
+            assertEquals(List(4) { if (speed == 1) 20L else minOf(20L, ActionGesture.FRAME_MS) },
+                kept.zipWithNext().map { (a, b) -> b.ms - a.ms })
+            assertOnSegments(fast.path, drag.path)
             assertEquals(fast.ms, fast.path.last().ms)
         }
         for (bad in listOf("0", "-1", "3", "9", "x", "2\ndragspeed=4")) {
             rejects { ActionDefinition.parse("dragspeed=$bad\n$body", screen) }
         }
     }
+    @Test fun dragSpeedDropsOnlyPointsOnTheLineAndKeepsStillTime() {
+        val unit = ActionDefinition.Screen(1080, 2400, 0)
+        // 61 points along a straight line over 1.2 s: only the ends are needed, so 8× is really 8×,
+        // easing in and out between them (slow at both ends, fast in the middle).
+        val line = (0..60).map { ActionGesture.Point(10f + it * 5, 50f, it * 20L) }
+        val fastLine = ActionGesture.faster(line, 8, "px", unit)
+        assertEquals(line.first().x to 50f, fastLine.first().let { it.x to it.y })
+        assertEquals(line.last().x to 50f, fastLine.last().let { it.x to it.y })
+        assertEquals(150L, fastLine.last().ms)
+        assertTrue(fastLine.all { it.y == 50f })
+        assertTrue(fastLine.drop(1).all { it.ms % ActionGesture.EASE_STEP_MS == 0L || it === fastLine.last() })
+        val steps = fastLine.zipWithNext().map { (a, b) -> b.x - a.x }
+        assertTrue(steps.first() < steps[steps.size / 2] && steps.last() < steps[steps.size / 2])
+        assertOnSegments(fastLine, listOf(line.first(), line.last()))
+        // A point 3 px off the line is a real bend and stays; 0.5 px is noise and goes.
+        val bent = listOf(ActionGesture.Point(0f, 0f, 0), ActionGesture.Point(100f, 3f, 200), ActionGesture.Point(200f, 0f, 400))
+        assertTrue(ActionGesture.faster(bent, 8, "px", unit).any { it.x == 100f && it.y == 3f })
+        val flat = bent.map { it.copy(y = if (it.ms == 200L) 0.5f else 0f) }
+        assertTrue(ActionGesture.faster(flat, 8, "px", unit).none { it.y == 0.5f })
+        // A 600 ms hold before moving (long press) keeps its 600 ms with no movement; the move afterwards is faster.
+        val press = listOf(ActionGesture.Point(300f, 300f, 0), ActionGesture.Point(301f, 300f, 300),
+            ActionGesture.Point(300f, 301f, 600), ActionGesture.Point(700f, 300f, 1400))
+        val fastPress = ActionGesture.faster(press, 8, "px", unit)
+        assertEquals(listOf(0L, 600L), fastPress.take(2).map { it.ms })
+        assertEquals(300f to 301f, fastPress[1].let { it.x to it.y })
+        assertEquals(700L, fastPress.last().ms)
+        // Percent coordinates are judged in pixels and returned unchanged.
+        val percent = listOf(ActionGesture.Point(0f, 0f, 0), ActionGesture.Point(50f, 0.02f, 200), ActionGesture.Point(100f, 0f, 400))
+        val fastPercent = ActionGesture.faster(percent, 2, "percent", unit)
+        assertTrue(fastPercent.none { it.y == 0.02f })
+        assertEquals(100f to 0f, fastPercent.last().let { it.x to it.y })
+        // fling accelerates from the second-to-last point: it is kept, and its last stretch is not eased.
+        val fastFling = ActionGesture.faster(line.take(3), 8, "px", unit, keepBeforeLast = true)
+        assertEquals(line[1].x to line[1].y, fastFling[fastFling.lastIndex - 1].let { it.x to it.y })
+        // A dense zigzag (a scribbled fill) keeps every corner at least a frame apart.
+        val zigzag = (0..40).map { ActionGesture.Point(if (it % 2 == 0) 100f else 160f, 100f + it * 4, it * 60L) }
+        val fastZigzag = ActionGesture.faster(zigzag, 8, "px", unit)
+        val zigzagCorners = corners(fastZigzag, zigzag)
+        assertEquals(zigzag.map { it.x to it.y }, zigzagCorners.map { it.x to it.y })
+        assertTrue(zigzagCorners.zipWithNext().all { (a, b) -> b.ms - a.ms == ActionGesture.FRAME_MS })
+        assertOnSegments(fastZigzag, zigzag)
+    }
     @Test fun generatedDragUsesRunSpeedWhileOtherStrokesKeepTheirTiming() {
         val strokes = ActionDefinition.fragment("drag px 20 1,2 3,4\nswipe px 1 2 3 4 300\ntap px 4 5",
             screen, "org.example.app").filterIsInstance<ActionDefinition.Step.Stroke>()
-        assertEquals(3L, strokes.first().atDragSpeed(8).ms)
-        strokes.drop(1).forEach { assertSame(it, it.atDragSpeed(8)) }
+        assertEquals(20L, strokes.first().atDragSpeed(8, screen).ms)
+        strokes.drop(1).forEach { assertSame(it, it.atDragSpeed(8, screen)) }
     }
     @Test fun coordinatesAndTargetRoundTripWithoutDependingOnCurrentDisplay() {
         val definition = parse("tap percent 50 50\nlong-press px 100 200 600\nswipe percent 50 80 50 20 400")
