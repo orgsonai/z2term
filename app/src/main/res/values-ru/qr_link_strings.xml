@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Открыть в подходящем приложении</string>
     <string name="qr_links_remove">Удалить</string>
     <string name="qr_links_invalid">Схема начинается со строчной латинской буквы и содержит только буквы, цифры, + . и -, не длиннее 32 символов. http, https, tel, mailto, sms и другие встроенные формы зарегистрировать нельзя.</string>
+    <string name="qr_links_pick_app">Выбрать приложение</string>
+    <string name="qr_links_opens_in">Открывается в %1$s</string>
 </resources>

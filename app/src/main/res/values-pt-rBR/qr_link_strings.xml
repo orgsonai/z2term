@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Abrir no app que aceita</string>
     <string name="qr_links_remove">Remover</string>
     <string name="qr_links_invalid">Um esquema começa com letra minúscula e usa letras, dígitos, + . e -, até 32 caracteres. http, https, tel, mailto, sms e outros formatos embutidos não podem ser registrados.</string>
+    <string name="qr_links_pick_app">Escolher app</string>
+    <string name="qr_links_opens_in">Abre em %1$s</string>
 </resources>

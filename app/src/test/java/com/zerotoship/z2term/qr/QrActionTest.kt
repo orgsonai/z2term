@@ -35,6 +35,14 @@ class QrActionTest {
         assertEquals("", QrLinks.suggestion("example:value", links))
         assertEquals("", QrLinks.suggestion("example:", emptyMap()))
         assertEquals(QrLinks.MAX, QrLinks.parse((0..QrLinks.MAX).joinToString("\n") { "s$it" }).size)
+        // "Choose app" writes a command that the list shows as the app's name, and that survives saving.
+        val app = QrLinks.appCommand("com.example.files")
+        assertEquals("z2-intent -a android.intent.action.VIEW -d \"\$Z2_QR_TEXT\" -p com.example.files", app)
+        assertEquals("com.example.files", QrLinks.appOf(app))
+        assertEquals(app, QrLinks.parse(QrLinks.format(mapOf("otpauth" to app)))["otpauth"])
+        for (other in listOf(null, "cat", "$app; rm -rf ~", "z2-intent -p com.example.files"))
+            assertNull(other, QrLinks.appOf(other))
+        assertThrows(IllegalArgumentException::class.java) { QrLinks.appCommand("x; rm") }
     }
 
     @Test fun phoneMailAndSmsBecomeComposeForms() {

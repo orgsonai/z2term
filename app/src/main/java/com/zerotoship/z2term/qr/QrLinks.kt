@@ -53,6 +53,16 @@ internal object QrLinks {
         "#   scheme command   pass the scanned text to the command as Z2_QR_TEXT\n" +
         "# Nothing runs on scanning; only the button on the review screen does.\n"
 
+    /** The command that opens the scanned link in one chosen app (the "choose app" button, 1.2.157). */
+    fun appCommand(packageName: String): String {
+        require(packageName.matches(PACKAGE)) { "Invalid package name" }
+        return "z2-intent -a android.intent.action.VIEW -d \"\$Z2_QR_TEXT\" -p $packageName"
+    }
+    /** The package of a command made by [appCommand], or null for any other command. */
+    fun appOf(command: String?): String? = command?.let { APP_COMMAND.matchEntire(it)?.groupValues?.get(1) }
+    private val PACKAGE = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
+    private val APP_COMMAND = Regex("z2-intent -a android\\.intent\\.action\\.VIEW -d \"\\\$Z2_QR_TEXT\" -p ([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)")
+
     fun file(context: Context) = File(context.applicationContext.filesDir, "shared_home/.z2term/qr-links")
     fun log(context: Context) = File(context.applicationContext.filesDir, "shared_home/.z2term/qr-links.log")
 

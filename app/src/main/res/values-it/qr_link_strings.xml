@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Apri nell’app che lo accetta</string>
     <string name="qr_links_remove">Rimuovi</string>
     <string name="qr_links_invalid">Uno schema inizia con una lettera minuscola e usa lettere, cifre, + . e -, fino a 32 caratteri. http, https, tel, mailto, sms e le altre forme integrate non si possono registrare.</string>
+    <string name="qr_links_pick_app">Scegli app</string>
+    <string name="qr_links_opens_in">Si apre in %1$s</string>
 </resources>

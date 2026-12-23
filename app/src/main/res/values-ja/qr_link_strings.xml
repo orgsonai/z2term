@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">対応するアプリで開く</string>
     <string name="qr_links_remove">削除</string>
     <string name="qr_links_invalid">種類は英小文字で始まり、英数字と + . - だけの 32 文字までです。http・https・tel・mailto・sms など、元から扱う形式は登録できません。</string>
+    <string name="qr_links_pick_app">アプリを選ぶ</string>
+    <string name="qr_links_opens_in">%1$s で開く</string>
 </resources>

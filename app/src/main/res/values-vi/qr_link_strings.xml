@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Mở bằng ứng dụng nhận nó</string>
     <string name="qr_links_remove">Xóa</string>
     <string name="qr_links_invalid">Loại bắt đầu bằng chữ thường và chỉ gồm chữ, số, + . và -, tối đa 32 ký tự. Không thể đăng ký http, https, tel, mailto, sms và các dạng có sẵn khác.</string>
+    <string name="qr_links_pick_app">Chọn ứng dụng</string>
+    <string name="qr_links_opens_in">Mở bằng %1$s</string>
 </resources>

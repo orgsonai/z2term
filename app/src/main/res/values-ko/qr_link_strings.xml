@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">처리할 수 있는 앱에서 열기</string>
     <string name="qr_links_remove">삭제</string>
     <string name="qr_links_invalid">종류는 영문 소문자로 시작하고 영문자, 숫자, + . - 만 쓸 수 있으며 32자까지입니다. http, https, tel, mailto, sms 등 기본 형식은 등록할 수 없습니다.</string>
+    <string name="qr_links_pick_app">앱 선택</string>
+    <string name="qr_links_opens_in">%1$s에서 열기</string>
 </resources>

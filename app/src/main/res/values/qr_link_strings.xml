@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Open in the app that accepts it</string>
     <string name="qr_links_remove">Remove</string>
     <string name="qr_links_invalid">A scheme starts with a lowercase letter and uses letters, digits, + . and -, up to 32 characters. http, https, tel, mailto, sms and other built-in forms cannot be registered.</string>
+    <string name="qr_links_pick_app">Choose app</string>
+    <string name="qr_links_opens_in">Opens in %1$s</string>
 </resources>

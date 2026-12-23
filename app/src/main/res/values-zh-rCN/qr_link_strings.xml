@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">用能处理它的应用打开</string>
     <string name="qr_links_remove">删除</string>
     <string name="qr_links_invalid">类型以小写字母开头，只能包含字母、数字和 + . -，最多 32 个字符。http、https、tel、mailto、sms 等内置格式不能登记。</string>
+    <string name="qr_links_pick_app">选择应用</string>
+    <string name="qr_links_opens_in">用 %1$s 打开</string>
 </resources>

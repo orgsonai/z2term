@@ -40,7 +40,8 @@ Review content before choosing an action. Scanning alone never executes commands
 You decide which link schemes are handled and how; z2term names no particular service or app. Under Link handling at the bottom of the QR tools screen, enter a scheme (the word before `://` or `:`, for example `otpauth`) and a command, then press Register. The scheme of the content you just scanned is filled in for you.
 
 - **Leave the command empty**: Open hands links of that scheme to the app that accepts them. Register a form without `//`, such as `geo:`, this way to make it open.
-- **Write a command**: the button becomes Pass to command, which passes the scanned text in the environment variable `Z2_QR_TEXT` (the scheme in `Z2_QR_SCHEME`) to your command instead of opening an app. It runs in the selected Linux environment, and its output is kept in `~/.z2term/qr-links.log`.
+- **Write a command**: the button becomes Pass to command, which passes the scanned text in the environment variable `Z2_QR_TEXT` (the scheme in `Z2_QR_SCHEME`) to your command instead of opening an app.
+- **Choose app** (1.2.157): press Choose app and pick from the list to fill in the command that opens the link in that app (`z2-intent -a android.intent.action.VIEW -d "$Z2_QR_TEXT" -p PACKAGE`), with no package name or command to write. The list then shows "Opens in …" instead of the command. If the chosen app does not accept links of that scheme, nothing opens. It runs in the selected Linux environment, and its output is kept in `~/.z2term/qr-links.log`.
 
 Either way nothing happens on scanning, only when you press the button. Built-in forms such as `http`, `https`, `tel`, `mailto` and `sms`, and schemes that never open, cannot be registered.
 

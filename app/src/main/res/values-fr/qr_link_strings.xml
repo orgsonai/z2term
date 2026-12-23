@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Ouvrir dans l’app qui l’accepte</string>
     <string name="qr_links_remove">Retirer</string>
     <string name="qr_links_invalid">Un schéma commence par une lettre minuscule et ne contient que des lettres, chiffres, + . et -, 32 caractères au plus. http, https, tel, mailto, sms et les autres formes intégrées ne peuvent pas être enregistrés.</string>
+    <string name="qr_links_pick_app">Choisir l’app</string>
+    <string name="qr_links_opens_in">S’ouvre dans %1$s</string>
 </resources>

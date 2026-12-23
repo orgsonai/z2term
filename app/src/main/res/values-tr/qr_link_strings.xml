@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Kabul eden uygulamada aç</string>
     <string name="qr_links_remove">Kaldır</string>
     <string name="qr_links_invalid">Şema küçük bir harfle başlar; harf, rakam, + . ve - içerir, en fazla 32 karakterdir. http, https, tel, mailto, sms ve diğer yerleşik biçimler kaydedilemez.</string>
+    <string name="qr_links_pick_app">Uygulama seç</string>
+    <string name="qr_links_opens_in">%1$s ile açılır</string>
 </resources>

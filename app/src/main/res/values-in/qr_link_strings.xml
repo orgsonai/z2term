@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">Buka di aplikasi yang menerimanya</string>
     <string name="qr_links_remove">Hapus</string>
     <string name="qr_links_invalid">Skema diawali huruf kecil dan hanya berisi huruf, angka, + . dan -, maksimal 32 karakter. http, https, tel, mailto, sms, dan bentuk bawaan lain tidak bisa didaftarkan.</string>
+    <string name="qr_links_pick_app">Pilih aplikasi</string>
+    <string name="qr_links_opens_in">Dibuka di %1$s</string>
 </resources>

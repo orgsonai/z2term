@@ -12,4 +12,6 @@
     <string name="qr_links_open_app">In der passenden App öffnen</string>
     <string name="qr_links_remove">Entfernen</string>
     <string name="qr_links_invalid">Ein Schema beginnt mit einem Kleinbuchstaben und besteht aus Buchstaben, Ziffern, + . und -, höchstens 32 Zeichen. http, https, tel, mailto, sms und andere eingebaute Formen können nicht eingetragen werden.</string>
+    <string name="qr_links_pick_app">App wählen</string>
+    <string name="qr_links_opens_in">Öffnet in %1$s</string>
 </resources>

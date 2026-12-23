@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.157 (versionCode 1330)** Link handling in QR tools gains Choose app: pick an app from the list to open links of that scheme in it.
+
 **1.2.156 (versionCode 1329)** `run-output` in screen macros can now produce up to 4096 steps instead of 64 (output is still limited to 64 KiB). Long outputs no longer need splitting into many runs, which paused at every switch. Hand-written macros keep the limit of 64.
 
 **1.2.155 (versionCode 1328)** In screen macros, a line such as `dragspeed 4` changes the speed of Drag through points from there on (`dragspeed default` goes back). It works in `run-output` output too and is stronger than the multiplier changed on the stop bar.
