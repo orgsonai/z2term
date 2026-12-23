@@ -304,7 +304,7 @@ z2-when time:every=30m if=!screen between=22:00-07:00 days=mon-fri run ~/.z2term
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | **常駐サーバー**を登録・削除し、起こす / 落とす（下記） | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | **接続先**を登録・削除し、SSH・SFTP・サービスを開く（1.1.95。`z2-conn --help`） | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | 同梱サンプルの管理（`list` に `未導入` / `同じ` / `更新あり` / `書き換え済` / `差分あり` / `固定` が出ます。`update` は書き換えていないものだけを新しくする・1.0.198） | — |
-| `painter.sh` | `z2-macro run painter` | 同梱のペインターは `z2-macro run painter` で直接開けます。実行を確認し、「作品」で白紙・画像からの新規作成や下書きの再開を選びます。 下書きは 5 件まで。エッジパネルの実行項目にも同じコマンドを指定できます。保存倍率は 1・2・4・8 倍で、最大 8640 × 10560 の PNG に分割描画します。 |
+| `painter.sh` | `z2-macro run painter` | 同梱の見本のペインター（対話型 HTML）。実行を確認したあと、「作品」でサムネイルの一覧から下書き（5 件まで）を選ぶか、白紙・画像から始めます。下書きは描く手が 5 秒止まると自動で保存します。「保存」では倍率（1・2・4・8 倍）を選び、絵の上のマス（1 マス 1080 × 1320 px）を選ぶと、その範囲を 1 枚の PNG にします。 |
 
 ### `z2-notify -b`（返事を受け取る＝対話型マクロ）
 

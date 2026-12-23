@@ -309,7 +309,7 @@ prerequisite → 3-A).
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | Register / delete **a resident server** and start / stop it (see below) | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | Register / delete **connections** and open SSH, SFTP or a service (1.1.95; `z2-conn --help`) | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `update` replaces only unedited copies, 1.0.198) | — |
-| `painter.sh` | `z2-macro run painter` | Run the bundled Painter directly with `z2-macro run painter`. Confirm execution and use the work menu (作品) to start with a blank page or an image, or reopen a draft. Keep up to five drafts. Use the same command for a run item on an edge panel. Export PNG at 1×, 2×, 4× or 8×, with tiled rendering up to 8640 × 10560. |
+| `painter.sh` | `z2-macro run painter` | Bundled sample Painter (interactive HTML). After confirming, the work button (作品) lists drafts (up to five) as thumbnails, or starts from a blank page or an image. Drafts save themselves once drawing pauses for 5 seconds. Save asks for a scale (1×, 2×, 4× or 8×) and shows tiles over the picture (each 1080 × 1320 px); the chosen area becomes one PNG. |
 
 ### `z2-notify -b` (get an answer back = interactive macros)
 

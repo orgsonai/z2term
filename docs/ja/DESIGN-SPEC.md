@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.152 (versionCode 1325)
+最終更新: 2026-12-23 / 対象バージョン: 1.2.153 (versionCode 1326)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2896,8 +2896,6 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
 
 **ビューのピンチは文字の大きさ（1.0.16）**: 端末から開いた画面でピンチが効かなかった。WebView の頁拡大（`builtInZoomControls`）に任せていたが、頁拡大はうまくいっても幅からはみ出して横に動かす必要があり、パネルでは横の動きがタブ切り替えに取られる。⭐ **ピンチは `WebSettings.textZoom`（文字の大きさ、50〜300%）に割り当て、WebView 自身の拡大は切った**（意味を 1 つにする）。文字が大きくなっても頁は幅で折り返し直す。2 本目の指が触れた時点で頁へ CANCEL を送ってから扱う（簡易ターミナルの `EdgeResultScrollView` と同じ作法。1 本目の指で始まったタップ・選択・スクロールを残さない）。⚠ **覚える単位が画面で違う**: 端末から開く頁は毎回新しい鍵（`page-<UUID>`）なので、通常画面は SharedPreferences `viewer` の `text-zoom` に 1 つだけ。パネルは項目の `view-text-size` に保存し（`terminal-size` と同じく、作り直しのコマンドにも出る）、編集画面は見えない値を残して保存するので消えない。
 
-同梱のペインターは `z2-macro run painter` で直接開けます。実行を確認し、「作品」で白紙・画像からの新規作成や下書きの再開を選びます。 下書きは 5 件まで。エッジパネルの実行項目にも同じコマンドを指定できます。保存倍率は 1・2・4・8 倍で、最大 8640 × 10560 の PNG に分割描画します。 初期 HTML は外部 URL を使わず WebView に渡します。通信とページ遷移は引き続き遮断します。
-
 **対話型 HTML（1.2.146）**　`z2-view --interactive FILE [TITLE]` は単独の全画面用。標準入力は `-`。UTF-8 の HTML は 4 MiB まで。起動時にランダムなセッション ID を返し、利用者が実行を選ぶまでページを動かさない。通常の ViewerPane、パネル、フォームとは別の WebView を使う。インラインの JavaScript と CSS を許し、画像は data または blob で渡す。ネットワーク読み込み、URL 遷移、ファイル・content URI への直接アクセス、DOM ストレージを無効化。信頼できるページ専用。選んだファイルの中身はページから端末に送れる。
 
 ページは読み込み中に下記のように受信を登録する。メッセージは JSON 文字列。`--send ID TEXT` は `message` として届き、`reply` の data は `--receive ID` で取り出す。空文字と NUL は不可、各 64 KiB まで、各方向 16 件の待ち行列。ページを閉じると破棄。シェル命令は解釈しない。ファイル操作は同時に 1 件、読み込みと一括保存は各 8 MiB まで。`{"type":"open"}` は選択後に `file` の data に Base64 を返す。`{"type":"save","name":"sample.txt","data":"SGk="}` は保存先を選んで `saved` を返す。中止は `cancel`、失敗は `error`。
@@ -2920,6 +2918,10 @@ window.addEventListener("message", event => {
 ```
 
 **対話型 HTML の履歴（1.2.150）**　開くたびに `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK` で専用のタスクを作る。1.2.149 までは閉じても（戻る・キャンセル・ロック解除の失敗）タスクが「最近使ったアプリ」に残り、そこから開くと `page-<ID>` が消えているので `onCreate` がすぐ `finish()` するだけの項目になっていた。マニフェストで `autoRemoveFromRecents="true"` とし、根の画面が終わったらタスクごと履歴から消す。閉じ方ごとに `finishAndRemoveTask()` を書き分けず、どの道で終わっても同じにする。
+
+**初期ページの読み込み（1.2.149）**　Base64 の `data:` URL を `loadData` で渡すと、WebView によってはこの主フレームの読み込みも `shouldInterceptRequest` を通り、すべてを 403 で断る処理にページ自体が遮断されて白紙になった。`loadDataWithBaseURL(null, …)` で渡し、主フレームの `data:`・`about:` の要求には同じ文書を返す。⚠ この分岐は外さない（常用機の WebView では `loadDataWithBaseURL` でも主フレームがここを通り、外すと「ウェブページにアクセスできません」になる）。遷移は `shouldOverrideUrlLoading` が止める。
+
+**同梱のペインター（1.2.149・1.2.153）**　同梱のマクロの見本 `painter.sh`（`z2-macro run painter`）。アプリの機能ではなく、`z2-view --interactive` の上で動く見本で、アプリは `assets/painter.html` を `/usr/local/share/z2term/painter.html` に置くだけ。`painter.sh` は `~/.z2term/painter/key` の乱数（下書きの鍵）を HTML の `__KEY__` に入れて開き、`painter.sh send|receive` は最後に開いたセッションとやり取りする。保存は倍率 n を選ぶと n × n のマス（1 マス = 出力の 1080 × 1320 px）を絵に重ね、選んだマスを囲む長方形を 1 枚の PNG にする（大域座標のまま範囲の左上だけずらして帯ごとに描き、256 MiB の分割保存で送る）。作品はサムネイル（216 × 264 の JPEG）の一覧で選ぶ。サムネイルは下書きの鍵を逆順にした鍵の 5 枠に `{for: 下書きの版, url}` で置き、版が合わなければ描き直す。下書きは描く手が 5 秒止まったときに黙って保存し、作品の切り替え・一覧を開くときは即保存、未保存は * で示す（一筆ごとに全体を書き直さない）。下書きの読み書きは 1 件ずつ順に送る。
 
 **ピンチで頁ごと拡大する選択肢と、文字の大きさの指定（1.0.18）**: 1.0.16 でピンチを文字の大きさに割り当てたが、折り返すと崩れる頁（絵・幅の広い表）は頁ごと拡大したい（利用者の要望）。⇒ `ViewerOptions.pagePinch` を足し、ON なら `builtInZoomControls` / `setSupportZoom` を戻して WebView にピンチを任せる（自前の `ScaleGestureDetector` は通さない。意味は 1 つのまま）。`textZoom` はどちらでも効く。⭐ **選ぶ場所は 2 つ**: パネル項目は `view-pinch=text|page` と既存の `view-text-size`（編集画面の「表示」に「ピンチの動き」と「文字の大きさ（%）」を出した）。端末から開く全画面は `z2-view --pinch text|page --text-size N` で開くたびに決める（`z2api view` の 5・6 番目の引数 → `ViewerStore.publish` → `ViewerActivity` の Intent）。`--text-size` はその頁だけで、覚えている大きさ（SharedPreferences `viewer` / `text-zoom`）は書き換えない。パネルへ送る頁（`--edge`・パネルの中の実行）では両方とも無視し、項目の設定に従う。「拡大」は項目の `view-pinch` を全画面へ渡す。値の範囲は sh 側とアプリ側（`ViewerOptions.textZoom` / `pagePinch`、項目の検査と共用）の両方で確かめる。⚠ **パネルの横スワイプ**: ビューの上の左右の動きはタブ切り替えに取られるので、拡大した頁を横に動かせない。`EdgePanelWindow` は押した位置の WebView を控え、その方向へ `canScrollHorizontally` が真のあいだは頁へ渡す。端まで来ればこれまでどおりタブが切り替わる（幅の広い頁は文字の大きさのモードでも同じ扱いになる）。頁の拡大率は覚えない。
 

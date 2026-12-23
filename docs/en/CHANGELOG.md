@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.153 (versionCode 1326)** In Painter, Save now shows tiles over the picture for the chosen scale; tap or drag across tiles to save that area as one PNG. The work button lists drafts as thumbnails. Drafts no longer save after every stroke; they save quietly once drawing pauses for 5 seconds (* marks unsaved changes).
+
 **1.2.152 (versionCode 1325)** QR Open no longer carries a fixed list of currency and service names. Decide which link schemes open, and whether one goes to your own command instead of an app, under Link handling in QR tools or with `z2-qr link`. Forms without `//` that the list used to open, such as `geo:`, open once you register them. Either way it acts only when you press the button.
 
 **1.2.151 (versionCode 1324)** A faster drag speed in screen macros now keeps the drawn shape. Points never come closer than one screen frame, speed comes from skipping points on nearly straight stretches, and the finger slows into each corner. Time with the finger held still, such as a long press, is not shortened.
