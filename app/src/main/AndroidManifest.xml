@@ -170,8 +170,11 @@
         </activity>
         <!-- z2-view: 端末が書いた 1 枚を読むだけ。外から開かせない (exported=false)。
              開くたびに専用のタスクを作るので、閉じたらタスクごと履歴から消す (autoRemoveFromRecents)。
-             残すと履歴から開き直したときにページが無く、すぐ閉じるだけの項目になる。 -->
+             残すと履歴から開き直したときにページが無く、すぐ閉じるだけの項目になる。
+             タスクの所属 (taskAffinity) は本体と分ける。同じだと本体の画面 (singleTask の MainActivity など) が
+             このタスクに積まれ、ページを複数開いてから本体を開くたびにアプリのタスクが増える。 -->
         <activity android:name=".viewer.InteractiveViewer" android:exported="false"
+            android:taskAffinity="${applicationId}.interactive"
             android:autoRemoveFromRecents="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|fontScale|uiMode" />

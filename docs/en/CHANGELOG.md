@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.161 (versionCode 1334)** Opening the app after opening several interactive HTML pages (such as Painter) no longer adds app tasks with extra copies of the main screen.
+
 **1.2.160 (versionCode 1333)** The bundled Painter gains a command for macros that sets the brush colour, width and tool, and its status now tells where the canvas is on screen, for screen macros that draw with the finger.
 
 **1.2.159 (versionCode 1332)** The bundled Painter gains a command for macros that starts a new work (`{"kind":"new","width":1920,"height":1080}`), after saving the current one.

@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.160 (versionCode 1333)
+最終更新: 2026-12-24 / 対象バージョン: 1.2.161 (versionCode 1334)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2918,6 +2918,8 @@ window.addEventListener("message", event => {
 ```
 
 **対話型 HTML の履歴（1.2.150）**　開くたびに `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK` で専用のタスクを作る。1.2.149 までは閉じても（戻る・キャンセル・ロック解除の失敗）タスクが「最近使ったアプリ」に残り、そこから開くと `page-<ID>` が消えているので `onCreate` がすぐ `finish()` するだけの項目になっていた。マニフェストで `autoRemoveFromRecents="true"` とし、根の画面が終わったらタスクごと履歴から消す。閉じ方ごとに `finishAndRemoveTask()` を書き分けず、どの道で終わっても同じにする。
+
+**対話型 HTML のタスクの所属（1.2.161）**　1.2.160 までは `taskAffinity` が本体と同じ（パッケージ名）だった。`MainActivity` は `singleTask` なので、ランチャーなどから開くと同じ所属のタスク、つまり対話型 HTML のタスクの上に積まれ、ページを複数開いたあとに本体を開くたびにタスクが増えて、`MainActivity` が複数同時に動いていた（実機で 5 つのタスクのうち 4 つに `MainActivity` が載っていた）。マニフェストで `InteractiveViewer` に `taskAffinity="${applicationId}.interactive"` を与え、本体の画面が対話型 HTML のタスクに入らないようにする。ページごとに別のタスクを作るのは `FLAG_ACTIVITY_MULTIPLE_TASK` のまま。
 
 **初期ページの読み込み（1.2.149）**　Base64 の `data:` URL を `loadData` で渡すと、WebView によってはこの主フレームの読み込みも `shouldInterceptRequest` を通り、すべてを 403 で断る処理にページ自体が遮断されて白紙になった。`loadDataWithBaseURL(null, …)` で渡し、主フレームの `data:`・`about:` の要求には同じ文書を返す。⚠ この分岐は外さない（常用機の WebView では `loadDataWithBaseURL` でも主フレームがここを通り、外すと「ウェブページにアクセスできません」になる）。遷移は `shouldOverrideUrlLoading` が止める。
 
