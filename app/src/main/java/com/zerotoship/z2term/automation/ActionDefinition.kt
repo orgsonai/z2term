@@ -55,6 +55,11 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         /** `calc 名前 = 式` (1.2.139): [expression] を [ActionCalc] で計算して変数 [name] に入れる。式は保存の時に検査済み。 */
         data class Calc(val name: String, val expression: String) : Step
         /**
+         * `dragspeed 1|2|4|8|default` (1.2.155): この行から、そのマクロ (または run-output の出力) の終わりまで
+         * `drag` の倍率を決める。[speed] null (`default`) はそのマクロの規定値に戻す。停止の帯より強い。
+         */
+        data class DragSpeed(val speed: Int?) : Step
+        /**
          * `read-colors 名前 X,Y ...` (1.0.200): 1 回の撮影で [points] の色を読み、`RRGGBB` を空白で区切って
          * 変数 [name] に入れる。色の条件は 1 項ごとに 1 枚撮るので、盤面のように点が多いと 1 点 1 秒近くかかる。
          * 読み方は色の条件と同じ (点のまわりの中央値)。[target] はその画面を読むアプリ。
@@ -488,6 +493,12 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                                 variableReference(value) != null) { "add takes a whole number or \$NAME" }
                         }
                         steps += Step.Set(words[1], value, add = words[0] == "add")
+                    }
+                    "dragspeed" -> {
+                        require(headers["version"] == "2") { "dragspeed requires version=2" }
+                        count(2)
+                        steps += Step.DragSpeed(if (words[1] == "default") null else DRAG_SPEEDS.firstOrNull { it.toString() == words[1] }
+                            ?: throw IllegalArgumentException("Use dragspeed 1, 2, 4, 8 or default"))
                     }
                     "calc" -> {
                         require(headers["version"] == "2") { "calc requires version=2" }

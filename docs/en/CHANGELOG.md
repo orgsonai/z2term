@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.155 (versionCode 1328)** In screen macros, a line such as `dragspeed 4` changes the speed of Drag through points from there on (`dragspeed default` goes back). It works in `run-output` output too and is stronger than the multiplier changed on the stop bar.
+
 **1.2.154 (versionCode 1327)** In screen macros, a macro called with `call` now uses its own drag speed (or its caller's when it has none). The multiplier changed on the stop bar replaces each macro's setting for that run only.
 
 **1.2.153 (versionCode 1326)** In Painter, Save now shows tiles over the picture for the chosen scale; tap or drag across tiles to save that area as one PNG. The work button lists drafts as thumbnails. Drafts no longer save after every stroke; they save quietly once drawing pauses for 5 seconds (* marks unsaved changes).

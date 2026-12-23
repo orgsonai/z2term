@@ -30,9 +30,9 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
         val args: List<String> = emptyList(),
         /**
          * なぞる速度の範囲 (1.2.154): 最初のマクロ・呼び出し・run-output の出力。[headerSpeed] はそのマクロの
-         * 見出し `dragspeed=`。
+         * 見出し `dragspeed=`、[speed] はその中の `dragspeed` の行で決めた倍率 (1.2.155)。
          */
-        val scope: Boolean = false, val headerSpeed: Int? = null)
+        val scope: Boolean = false, val headerSpeed: Int? = null, var speed: Int? = null)
     private val frames = mutableListOf<Frame>()
     var running = false
         private set
@@ -65,11 +65,13 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
     val calls: List<String> get() = frames.map { it.macro }
         .fold(mutableListOf<String>()) { list, name -> if (list.lastOrNull() != name) list += name; list }.drop(1)
     /**
-     * 今の `drag` の倍率 (1.2.154)。内側の範囲から順に見出し `dragspeed=` を探し、見出しが無い範囲は
-     * 外側 (呼び元) を引き継ぐ。[override] (停止の帯でこの回だけ変えた値) は見出しと何も無いときの 1 倍を置き換える。
+     * 今の `drag` の倍率 (1.2.154)。内側の範囲から順に、`dragspeed` の行 → 見出し `dragspeed=` を探し、
+     * 見出しが無い範囲は外側 (呼び元) を引き継ぐ。[override] (停止の帯でこの回だけ変えた値) は見出しと
+     * 何も無いときの 1 倍だけを置き換え、`dragspeed` の行には効かない。
      */
     fun dragSpeed(override: Int?): Int {
         for (frame in frames.asReversed()) {
+            frame.speed?.let { return it }
             if (frame.scope && frame.headerSpeed != null) return override ?: frame.headerSpeed
         }
         return override ?: 1
@@ -370,6 +372,10 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                             "At most ${ActionDefinition.MAX_VARIABLES} variables"
                         }
                         variables[action.name] = value
+                        cancelNext = schedule(0) { advance() }
+                    }
+                    is ActionDefinition.Step.DragSpeed -> {
+                        frames.last { it.scope }.speed = action.speed
                         cancelNext = schedule(0) { advance() }
                     }
                     is ActionDefinition.Step.Calc -> {
