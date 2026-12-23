@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.159 (versionCode 1332)** The bundled Painter gains a command for macros that starts a new work (`{"kind":"new","width":1920,"height":1080}`), after saving the current one.
+
 **1.2.158 (versionCode 1331)** The bundled Painter sample now draws one large picture tile by tile. Choose any picture size when creating it; it is split into screen-sized tiles (1080 × 1320 px). Pick the tile to draw with the tile button; strokes crossing an edge continue in the next tile. Save writes the whole picture as one PNG. Earlier drafts still open.
 
 **1.2.157 (versionCode 1330)** Link handling in QR tools gains Choose app: pick an app from the list to open links of that scheme in it.
