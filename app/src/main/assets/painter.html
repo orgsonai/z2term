@@ -92,7 +92,7 @@ const $=s=>document.querySelector(s),paper=$('main canvas'),area=$('main'),TW=10
 const ctx=paper.getContext('2d',{willReadFrequently:true})
 const say=t=>$('aside').textContent=t
 let color='#151731',tool='pen',port=null,ready=false,ops=[],draft=null,points=new Map(),gesture=null
-let scale=1,base=1,x=0,y=0,queue=[],loading=false
+let scale=1,base=1,x=0,y=0,queue=[],loading=false,lastTouch=null
 let CW=TW,CH=TH,background=null,tx=0,ty=0,clipped=false
 /** Redo per tile: undo and redo act on the strokes started in the tile being drawn. */
 let futures=new Map()
@@ -253,6 +253,7 @@ function pinch(){
  return {cx:(a+c)/2,cy:(b+d)/2,len:Math.max(1,Math.hypot(c-a,d-b)),x,y,scale}
 }
 area.onpointerdown=e=>{
+ lastTouch=[e.clientX,e.clientY]
  if(!ready||loading||points.size>=2)return
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
  if(points.size===2){if(draft){draft=null;view()}gesture=pinch();return}
@@ -304,7 +305,21 @@ function send(type,data,name){
 /** Commands from a macro (`painter.sh send`). Points are picture coordinates. */
 function remote(text){
  const o=JSON.parse(text),p=o.points
- if(o.kind==='status')return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],steps:ops.length}
+ if(o.kind==='status'){
+  // Where the tile is on screen (CSS px of the page, device pixels per CSS px, the last touch in CSS px), so a
+  // macro that draws with its finger can turn picture coordinates into screen coordinates (1.2.160).
+  const r=paper.getBoundingClientRect()
+  return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],steps:ops.length,
+   view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch},
+   brush:{color,width:+$('#width').value,tool}}
+ }
+ // The colour, width and tool used by the finger (1.2.160), as chosen with the buttons below the picture.
+ if(o.kind==='brush'){
+  if(o.color!==undefined){if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('色は #RRGGBB です');ink(o.color.toLowerCase())}
+  if(o.width!==undefined){if(!Number.isInteger(o.width)||o.width<1||o.width>160)throw Error('太さは 1〜160 です');$('#width').value=o.width;$('output').value=o.width+' px'}
+  if(o.tool!==undefined){if(!(o.tool in tools))throw Error('道具は '+Object.keys(tools).join(' ')+' です');choose(o.tool)}
+  return {color,width:+$('#width').value,tool}
+ }
  // A new work of the given size (1.2.159), after saving the current one. Same as 白紙から新規.
  if(o.kind==='new'){
   const w=o.width,h=o.height

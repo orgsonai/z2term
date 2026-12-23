@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.160 (versionCode 1333)** The bundled Painter gains a command for macros that sets the brush colour, width and tool, and its status now tells where the canvas is on screen, for screen macros that draw with the finger.
+
 **1.2.159 (versionCode 1332)** The bundled Painter gains a command for macros that starts a new work (`{"kind":"new","width":1920,"height":1080}`), after saving the current one.
 
 **1.2.158 (versionCode 1331)** The bundled Painter sample now draws one large picture tile by tile. Choose any picture size when creating it; it is split into screen-sized tiles (1080 × 1320 px). Pick the tile to draw with the tile button; strokes crossing an edge continue in the next tile. Save writes the whole picture as one PNG. Earlier drafts still open.
