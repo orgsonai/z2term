@@ -334,7 +334,46 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
     // 入れ直しになる。⚠ 受け渡しは z2-view と同じ /storage/app/z2api の下で、アプリへ渡すのは
     // 置き場の名前だけ (パスを受けると任意のファイルを読み書きさせる口になる)。
     // ⚠ 文字は**ファイルで渡す** — 改行や引用符を含む長い文字列を引数で運ぶと sh のクォートで事故る。
-    val qr = "#!/bin/sh\n" + m.qrHelp + "\n" + helpCase + """
+    val qr = "#!/bin/sh\n" + m.qrHelp + "\n" +
+        "# link [list]                  schemes linked by you (QR tools > Link handling)\n" +
+        "# link add SCHEME [COMMAND]    open in an app, or pass the text to COMMAND as Z2_QR_TEXT\n" +
+        "# link remove SCHEME\n" + helpCase + """
+        |# リンクの紐づけ (1.2.152)。QR ツールの画面と同じファイル。アプリは特定のサービスの名前を持たない。
+        |if [ "${d}{1:-}" = link ]; then
+        |  f=${d}HOME/.z2term/qr-links
+        |  bad() { echo 'z2-qr link add SCHEME [COMMAND] | remove SCHEME | list' >&2; exit 2; }
+        |  scheme() {
+        |    s=${d}(printf '%s' "${d}1" | tr 'A-Z' 'a-z')
+        |    case ${d}s in [a-z]*) ;; *) bad ;; esac
+        |    case ${d}s in *[!a-z0-9+.-]*) bad ;; esac
+        |    [ ${d}{#s} -le 32 ] || bad
+        |    case ${d}s in http|https|tel|mailto|sms|smsto|mms|mmsto|wifi|matmsg|mecard|begin|javascript|vbscript|file|content|data|about|blob|intent|android-app|jar|z2term|ssh)
+        |      echo "z2-qr: ${d}s is handled by z2term itself" >&2; exit 2 ;;
+        |    esac
+        |  }
+        |  keep() { [ -f "${d}f" ] && awk -v s="${d}1" 'tolower(${d}1) != s' "${d}f"; return 0; }
+        |  case ${d}{2:-list} in
+        |    list) [ ${d}# -le 2 ] || bad; [ -f "${d}f" ] && grep -v '^[[:space:]]*#' "${d}f" | grep -v '^[[:space:]]*${d}'; exit 0 ;;
+        |    add)
+        |      [ ${d}# -ge 3 ] || bad
+        |      scheme "${d}3"; shift 3; cmd=${d}*
+        |      case ${d}cmd in *'
+        |'*) bad ;; esac
+        |      mkdir -p "${d}HOME/.z2term" || exit 1
+        |      tmp=${d}f.tmp.${d}${d}
+        |      { [ -f "${d}f" ] || echo '# z2term QR links (z2-qr link --help)'; keep "${d}s"
+        |        if [ -n "${d}cmd" ]; then printf '%s %s\n' "${d}s" "${d}cmd"; else printf '%s\n' "${d}s"; fi; } > "${d}tmp" &&
+        |        mv "${d}tmp" "${d}f" ;;
+        |    remove)
+        |      [ ${d}# = 3 ] || bad
+        |      scheme "${d}3"
+        |      [ -f "${d}f" ] || exit 0
+        |      tmp=${d}f.tmp.${d}${d}
+        |      keep "${d}s" > "${d}tmp" && mv "${d}tmp" "${d}f" ;;
+        |    *) bad ;;
+        |  esac
+        |  exit
+        |fi
         |if [ "${d}{1:-}" = encode ]; then
         |  shift
         |  out=""; target=600; margin=4; blocks=0

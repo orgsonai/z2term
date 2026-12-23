@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">An Befehl übergeben</string>
+    <string name="qr_action_passed">An den Befehl übergeben. Die Ausgabe steht in ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Der Befehl konnte nicht laufen. Prüfen Sie die Linux-Umgebung.</string>
+    <string name="qr_links_title">Link-Zuordnung</string>
+    <string name="qr_links_note">Links der Form „Schema://…“ öffnen ohne Eintrag in der App, die sie annimmt. Links der Form „Schema:Wert“ öffnen nur für hier eingetragene Schemata. Mit einem Befehl übergibt die Schaltfläche den gescannten Text in der Umgebungsvariable Z2_QR_TEXT an den Befehl, statt eine App zu öffnen. In beiden Fällen geschieht nur etwas, wenn Sie die Schaltfläche drücken. Im Terminal ändert z2-qr link dieselbe Liste.</string>
+    <string name="qr_links_scheme">Schema (z. B. otpauth)</string>
+    <string name="qr_links_command">Befehl (leer: in der passenden App öffnen)</string>
+    <string name="qr_links_add">Eintragen</string>
+    <string name="qr_links_open_app">In der passenden App öffnen</string>
+    <string name="qr_links_remove">Entfernen</string>
+    <string name="qr_links_invalid">Ein Schema beginnt mit einem Kleinbuchstaben und besteht aus Buchstaben, Ziffern, + . und -, höchstens 32 Zeichen. http, https, tel, mailto, sms und andere eingebaute Formen können nicht eingetragen werden.</string>
+</resources>

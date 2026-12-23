@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Передать команде</string>
+    <string name="qr_action_passed">Передано команде. Вывод сохраняется в ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Не удалось запустить команду. Проверьте среду Linux.</string>
+    <string name="qr_links_title">Привязка ссылок</string>
+    <string name="qr_links_note">Ссылки вида «схема://…» открываются без регистрации в приложении, которое их принимает. Ссылки вида «схема:значение» открываются только для схем, зарегистрированных здесь. Если указана команда, кнопка вместо открытия приложения передаёт ей считанный текст в переменной окружения Z2_QR_TEXT. В обоих случаях действие выполняется только по нажатию кнопки. В терминале тот же список меняет z2-qr link.</string>
+    <string name="qr_links_scheme">Схема (напр. otpauth)</string>
+    <string name="qr_links_command">Команда (пусто: открыть в подходящем приложении)</string>
+    <string name="qr_links_add">Зарегистрировать</string>
+    <string name="qr_links_open_app">Открыть в подходящем приложении</string>
+    <string name="qr_links_remove">Удалить</string>
+    <string name="qr_links_invalid">Схема начинается со строчной латинской буквы и содержит только буквы, цифры, + . и -, не длиннее 32 символов. http, https, tel, mailto, sms и другие встроенные формы зарегистрировать нельзя.</string>
+</resources>

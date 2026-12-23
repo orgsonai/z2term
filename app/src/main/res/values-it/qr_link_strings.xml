@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Passa al comando</string>
+    <string name="qr_action_passed">Passato al comando. L’output resta in ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Impossibile eseguire il comando. Controlla l’ambiente Linux.</string>
+    <string name="qr_links_title">Associazione dei link</string>
+    <string name="qr_links_note">I link nella forma «schema://…» si aprono senza registrazione nell’app che li accetta. I link nella forma «schema:valore» si aprono solo per gli schemi registrati qui. Con un comando, il pulsante gli passa il testo scansionato nella variabile d’ambiente Z2_QR_TEXT invece di aprire un’app. In entrambi i casi agisce solo quando premi il pulsante. In un terminale, z2-qr link modifica lo stesso elenco.</string>
+    <string name="qr_links_scheme">Schema (es. otpauth)</string>
+    <string name="qr_links_command">Comando (vuoto: apri nell’app che lo accetta)</string>
+    <string name="qr_links_add">Registra</string>
+    <string name="qr_links_open_app">Apri nell’app che lo accetta</string>
+    <string name="qr_links_remove">Rimuovi</string>
+    <string name="qr_links_invalid">Uno schema inizia con una lettera minuscola e usa lettere, cifre, + . e -, fino a 32 caratteri. http, https, tel, mailto, sms e le altre forme integrate non si possono registrare.</string>
+</resources>

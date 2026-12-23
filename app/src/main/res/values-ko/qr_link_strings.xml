@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">명령에 전달</string>
+    <string name="qr_action_passed">명령에 전달했습니다. 출력은 ~/.z2term/qr-links.log에 남습니다.</string>
+    <string name="qr_action_pass_failed">명령을 실행하지 못했습니다. Linux 환경을 확인하세요.</string>
+    <string name="qr_links_title">링크 연결</string>
+    <string name="qr_links_note">“종류://…” 형식의 링크는 등록하지 않아도 처리할 수 있는 앱에서 열립니다. “종류:내용” 형식은 여기에 등록한 종류만 엽니다. 명령을 적으면 앱으로 여는 대신 읽은 내용을 환경 변수 Z2_QR_TEXT로 그 명령에 전달합니다. 어느 쪽이든 버튼을 눌렀을 때만 동작합니다. 터미널에서는 z2-qr link로 같은 목록을 바꿀 수 있습니다.</string>
+    <string name="qr_links_scheme">종류 (예: otpauth)</string>
+    <string name="qr_links_command">명령 (비우면 처리할 수 있는 앱에서 열기)</string>
+    <string name="qr_links_add">등록</string>
+    <string name="qr_links_open_app">처리할 수 있는 앱에서 열기</string>
+    <string name="qr_links_remove">삭제</string>
+    <string name="qr_links_invalid">종류는 영문 소문자로 시작하고 영문자, 숫자, + . - 만 쓸 수 있으며 32자까지입니다. http, https, tel, mailto, sms 등 기본 형식은 등록할 수 없습니다.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Passar ao comando</string>
+    <string name="qr_action_passed">Passado ao comando. A saída fica em ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Não foi possível executar o comando. Verifique o ambiente Linux.</string>
+    <string name="qr_links_title">Vínculo de links</string>
+    <string name="qr_links_note">Links no formato “esquema://…” abrem sem registro no app que os aceita. Links no formato “esquema:valor” só abrem para esquemas registrados aqui. Com um comando, o botão passa o texto lido para ele na variável de ambiente Z2_QR_TEXT em vez de abrir um app. Em ambos os casos, nada acontece até você tocar no botão. No terminal, z2-qr link altera a mesma lista.</string>
+    <string name="qr_links_scheme">Esquema (ex.: otpauth)</string>
+    <string name="qr_links_command">Comando (vazio: abrir no app que aceita)</string>
+    <string name="qr_links_add">Registrar</string>
+    <string name="qr_links_open_app">Abrir no app que aceita</string>
+    <string name="qr_links_remove">Remover</string>
+    <string name="qr_links_invalid">Um esquema começa com letra minúscula e usa letras, dígitos, + . e -, até 32 caracteres. http, https, tel, mailto, sms e outros formatos embutidos não podem ser registrados.</string>
+</resources>

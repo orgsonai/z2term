@@ -102,7 +102,9 @@ internal open class QrToolsActivity : QrActivityBase() {
         var choices by rememberSaveable { mutableStateOf(emptyList<String>()) }
         var qrText by rememberSaveable { mutableStateOf(if (!receivesExternalContent && intent.getBooleanExtra("show", false)) text else "") }
         val content = remember(text) { runCatching { QrContent.parse(text) }.getOrNull() }
-        val qrAction = remember(text) { QrAction.parse(text) }
+        // 利用者の紐づけ (1.2.152)。端末の `z2-qr link` でも変わるので、画面を開くたびに読み直す。
+        var links by remember { mutableStateOf(QrLinks.read(applicationContext)) }
+        val qrAction = remember(text, links) { QrAction.parse(text, links = links) }
         var notice by remember { mutableStateOf<Int?>(null) }
         var cameraRequested by rememberSaveable { mutableStateOf(false) }
         // 保存の前の確認 (1.0.50)。"command" = コマンド一覧、"edge" = エッジボタン。
@@ -204,10 +206,20 @@ internal open class QrToolsActivity : QrActivityBase() {
             if (incomingFailed) ToolError(stringResource(R.string.qr_tools_incoming_failed))
             if (error) ToolError(stringResource(R.string.qr_tools_failed))
             // 中身に合った「開く」を 1 つだけ出す。読み取っただけでは開かない (0.8.602・利用者の判断)。
-            // LINE のログイン URL などは、押すとそのアプリの確認画面が開く。
+            // 紐づけたコマンドも同じ (1.2.152): ボタンを押したときだけ動く。
             qrAction?.let { found ->
                 actionDetail(found).takeIf { it.isNotBlank() }?.let { ToolLabel(it) }
+                if (found is QrAction.Pass) CommandBox(found.command)
                 PillButton(label = stringResource(actionLabel(found)), accent = true, fill = true, enabled = !busy) {
+                    if (found is QrAction.Pass) {
+                        scope.launch {
+                            busy = true
+                            val ok = withContext(Dispatchers.IO) { runCatching { QrActionLauncher.pass(applicationContext, found) }.getOrDefault(false) }
+                            busy = false
+                            notice = if (ok) R.string.qr_action_passed else R.string.qr_action_pass_failed
+                        }
+                        return@PillButton
+                    }
                     notice = when (QrActionLauncher.open(this@QrToolsActivity, found)) {
                         QrActionLauncher.Outcome.OPENED -> null
                         QrActionLauncher.Outcome.NO_APP -> R.string.qr_action_no_app
@@ -282,6 +294,14 @@ internal open class QrToolsActivity : QrActivityBase() {
                 ToolNote(stringResource(R.string.qr_tools_multiline))
             }
             if (qrText.isNotEmpty()) QrDisplay(qrText)
+            QrLinksSection(links = links, suggestion = QrLinks.suggestion(text, links), enabled = !busy) { changed ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { QrLinks.write(applicationContext, changed) }
+                        links = changed
+                    } catch (_: Exception) { error = true }
+                }
+            }
             if (historyEntries.isNotEmpty()) {
                 QrHistorySection(
                     entries = QrHistory.ordered(historyEntries),
@@ -398,6 +418,7 @@ internal open class QrToolsActivity : QrActivityBase() {
 
 private fun actionLabel(action: QrAction): Int = when (action) {
     is QrAction.Web, is QrAction.Link -> R.string.qr_action_open
+    is QrAction.Pass -> R.string.qr_action_pass
     is QrAction.Dial -> R.string.qr_action_dial
     is QrAction.Email -> R.string.qr_action_email
     is QrAction.Sms -> R.string.qr_action_sms
@@ -410,6 +431,7 @@ private fun actionLabel(action: QrAction): Int = when (action) {
 private fun actionDetail(action: QrAction): String = when (action) {
     is QrAction.Web -> action.host
     is QrAction.Link -> action.uri.take(80)
+    is QrAction.Pass -> action.uri.take(80)
     is QrAction.Dial -> action.number
     is QrAction.Email -> action.to
     is QrAction.Sms -> action.number

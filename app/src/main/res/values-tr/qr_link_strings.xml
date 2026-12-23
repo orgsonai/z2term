@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Komuta aktar</string>
+    <string name="qr_action_passed">Komuta aktarıldı. Çıktısı ~/.z2term/qr-links.log dosyasında kalır.</string>
+    <string name="qr_action_pass_failed">Komut çalıştırılamadı. Linux ortamını kontrol edin.</string>
+    <string name="qr_links_title">Bağlantı eşleme</string>
+    <string name="qr_links_note">“şema://…” biçimindeki bağlantılar kayıt gerekmeden onları kabul eden uygulamada açılır. “şema:değer” biçimindekiler yalnızca burada kayıtlı şemalar için açılır. Komut yazılırsa düğme bir uygulama açmak yerine okunan metni Z2_QR_TEXT ortam değişkeniyle o komuta aktarır. Her iki durumda da yalnızca düğmeye bastığınızda çalışır. Terminalde z2-qr link aynı listeyi değiştirir.</string>
+    <string name="qr_links_scheme">Şema (ör. otpauth)</string>
+    <string name="qr_links_command">Komut (boş: kabul eden uygulamada aç)</string>
+    <string name="qr_links_add">Kaydet</string>
+    <string name="qr_links_open_app">Kabul eden uygulamada aç</string>
+    <string name="qr_links_remove">Kaldır</string>
+    <string name="qr_links_invalid">Şema küçük bir harfle başlar; harf, rakam, + . ve - içerir, en fazla 32 karakterdir. http, https, tel, mailto, sms ve diğer yerleşik biçimler kaydedilemez.</string>
+</resources>

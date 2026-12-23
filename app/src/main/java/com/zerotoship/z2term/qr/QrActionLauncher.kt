@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiNetworkSuggestion
@@ -16,6 +17,7 @@ import android.provider.ContactsContract.RawContacts
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import com.zerotoship.z2term.service.HeadlessRun
 
 /** Opens a [QrAction] in the app that owns it. Called only from the review screen's button. */
 internal object QrActionLauncher {
@@ -32,7 +34,7 @@ internal object QrActionLauncher {
     }
 
     private fun intent(action: QrAction): Intent = when (action) {
-        // App links, such as a LINE login URL, open in their app; other URLs fall back to a browser.
+        // A URL that an installed app claims opens in that app; other URLs fall back to a browser.
         is QrAction.Web -> Intent(Intent.ACTION_VIEW, action.uri.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
         // BROWSABLE keeps other schemes to activities that accept links from web pages.
         is QrAction.Link -> Intent(Intent.ACTION_VIEW, action.uri.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -66,6 +68,20 @@ internal object QrActionLauncher {
             if (action.allDay) putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
         }
         is QrAction.Wifi -> error("Wi-Fi uses the settings flow")
+        is QrAction.Pass -> error("Linked commands run through pass()")
+    }
+
+    /**
+     * Runs the user's command for a linked scheme (1.2.152), in the background like `z2-when` rules.
+     * The scanned text travels only as an environment variable, never as part of the command line.
+     * Blocking (reads settings): call off the main thread.
+     */
+    fun pass(context: Context, action: QrAction.Pass): Boolean {
+        val q = HeadlessRun::shSingleQuote
+        val script = "export Z2_QR_TEXT=${q(action.uri)} Z2_QR_SCHEME=${q(action.scheme)}; " +
+            "cd \"\$HOME\" 2>/dev/null; ${action.command}"
+        return HeadlessRun.launch(context.applicationContext, script, QrLinks.log(context), "qr-link",
+            header = HeadlessRun.logHeader("qr ${action.scheme}"))
     }
 
     private fun wifi(activity: Activity, wifi: QrAction.Wifi): Outcome {

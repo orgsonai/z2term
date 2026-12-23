@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">交给命令</string>
+    <string name="qr_action_passed">已交给命令。输出保存在 ~/.z2term/qr-links.log。</string>
+    <string name="qr_action_pass_failed">无法运行命令。请检查 Linux 环境。</string>
+    <string name="qr_links_title">链接关联</string>
+    <string name="qr_links_note">“类型://…”形式的链接无需登记，会用能处理它的应用打开。“类型:内容”形式只会打开在这里登记过的类型。填写命令后，按钮不再用应用打开，而是通过环境变量 Z2_QR_TEXT 把扫描到的内容交给该命令。两种方式都只在按下按钮时执行。在终端中可用 z2-qr link 修改同一列表。</string>
+    <string name="qr_links_scheme">类型（例：otpauth）</string>
+    <string name="qr_links_command">命令（留空则用能处理它的应用打开）</string>
+    <string name="qr_links_add">登记</string>
+    <string name="qr_links_open_app">用能处理它的应用打开</string>
+    <string name="qr_links_remove">删除</string>
+    <string name="qr_links_invalid">类型以小写字母开头，只能包含字母、数字和 + . -，最多 32 个字符。http、https、tel、mailto、sms 等内置格式不能登记。</string>
+</resources>

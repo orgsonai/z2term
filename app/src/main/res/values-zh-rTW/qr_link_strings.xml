@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">交給指令</string>
+    <string name="qr_action_passed">已交給指令。輸出保存在 ~/.z2term/qr-links.log。</string>
+    <string name="qr_action_pass_failed">無法執行指令。請確認 Linux 環境。</string>
+    <string name="qr_links_title">連結關聯</string>
+    <string name="qr_links_note">「類型://…」形式的連結不需登記，會以能處理它的應用程式開啟。「類型:內容」形式只會開啟在這裡登記過的類型。填寫指令後，按鈕不再以應用程式開啟，而是透過環境變數 Z2_QR_TEXT 把掃描到的內容交給該指令。兩種方式都只在按下按鈕時執行。在終端機中可用 z2-qr link 修改同一清單。</string>
+    <string name="qr_links_scheme">類型（例：otpauth）</string>
+    <string name="qr_links_command">指令（留空則以能處理它的應用程式開啟）</string>
+    <string name="qr_links_add">登記</string>
+    <string name="qr_links_open_app">以能處理它的應用程式開啟</string>
+    <string name="qr_links_remove">刪除</string>
+    <string name="qr_links_invalid">類型以小寫字母開頭，只能包含字母、數字和 + . -，最多 32 個字元。http、https、tel、mailto、sms 等內建格式不能登記。</string>
+</resources>

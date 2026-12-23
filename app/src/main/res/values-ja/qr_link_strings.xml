@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">コマンドに渡す</string>
+    <string name="qr_action_passed">コマンドに渡しました。出力は ~/.z2term/qr-links.log に残ります。</string>
+    <string name="qr_action_pass_failed">コマンドを動かせませんでした。Linux 環境を確かめてください。</string>
+    <string name="qr_links_title">リンクの紐づけ</string>
+    <string name="qr_links_note">「種類://…」の形のリンクは、登録しなくても対応するアプリで開きます。「種類:中身」の形は、ここに登録した種類だけ開きます。コマンドを書くと、アプリで開く代わりに、読み取った中身を環境変数 Z2_QR_TEXT でそのコマンドに渡します。どちらもボタンを押したときだけ動きます。端末では z2-qr link で同じ一覧を変えられます。</string>
+    <string name="qr_links_scheme">種類（例: otpauth）</string>
+    <string name="qr_links_command">コマンド（空なら対応するアプリで開く）</string>
+    <string name="qr_links_add">登録</string>
+    <string name="qr_links_open_app">対応するアプリで開く</string>
+    <string name="qr_links_remove">削除</string>
+    <string name="qr_links_invalid">種類は英小文字で始まり、英数字と + . - だけの 32 文字までです。http・https・tel・mailto・sms など、元から扱う形式は登録できません。</string>
+</resources>

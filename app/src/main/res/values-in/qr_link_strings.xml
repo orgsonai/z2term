@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Teruskan ke perintah</string>
+    <string name="qr_action_passed">Sudah diteruskan ke perintah. Keluarannya disimpan di ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Perintah tidak bisa dijalankan. Periksa lingkungan Linux.</string>
+    <string name="qr_links_title">Pengaitan tautan</string>
+    <string name="qr_links_note">Tautan berbentuk “skema://…” terbuka tanpa didaftarkan di aplikasi yang menerimanya. Tautan berbentuk “skema:nilai” hanya terbuka untuk skema yang didaftarkan di sini. Jika ada perintah, tombol meneruskan teks hasil pindaian ke perintah itu lewat variabel lingkungan Z2_QR_TEXT, bukan membuka aplikasi. Keduanya hanya berjalan saat Anda menekan tombol. Di terminal, z2-qr link mengubah daftar yang sama.</string>
+    <string name="qr_links_scheme">Skema (mis. otpauth)</string>
+    <string name="qr_links_command">Perintah (kosong: buka di aplikasi yang menerimanya)</string>
+    <string name="qr_links_add">Daftarkan</string>
+    <string name="qr_links_open_app">Buka di aplikasi yang menerimanya</string>
+    <string name="qr_links_remove">Hapus</string>
+    <string name="qr_links_invalid">Skema diawali huruf kecil dan hanya berisi huruf, angka, + . dan -, maksimal 32 karakter. http, https, tel, mailto, sms, dan bentuk bawaan lain tidak bisa didaftarkan.</string>
+</resources>

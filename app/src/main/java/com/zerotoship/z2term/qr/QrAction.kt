@@ -14,10 +14,13 @@ import java.util.Locale
  *
  * Nothing opens by itself: the review screen shows one button for the parsed action (user decision).
  * z2term commands and SSH endpoints are not actions; they keep their in-app review ([QrContent]).
+ * Which other link schemes open, and how, is the user's choice ([QrLinks]); no service is named here.
  */
 internal sealed interface QrAction {
     data class Web(val uri: String, val host: String) : QrAction
     data class Link(val uri: String, val scheme: String) : QrAction
+    /** A scheme the user linked to a command: the button passes [uri] to [command] (1.2.152). */
+    data class Pass(val uri: String, val scheme: String, val command: String) : QrAction
     data class Dial(val number: String) : QrAction
     data class Email(val to: String, val subject: String = "", val body: String = "") : QrAction
     data class Sms(val number: String, val body: String = "") : QrAction
@@ -32,20 +35,18 @@ internal sealed interface QrAction {
     ) : QrAction
 
     companion object {
-        private val BLOCKED = setOf("javascript", "vbscript", "file", "content", "data", "about", "blob",
+        internal val BLOCKED = setOf("javascript", "vbscript", "file", "content", "data", "about", "blob",
             "intent", "android-app", "jar", "z2term", "ssh")
-        /** Link schemes normally written without `//`. Other `word:value` text stays plain text. */
-        private val OPAQUE = setOf("geo", "bitcoin", "ethereum", "litecoin", "magnet", "sip", "sips", "skype",
-            "spotify", "callto", "maps", "xmpp")
         private val SCHEME = Regex("([A-Za-z][A-Za-z0-9+.-]*):(.*)", RegexOption.DOT_MATCHES_ALL)
         private val PHONE = Regex("[0-9+*#(),;. /pPwW-]{1,64}")
         private val BASIC_DATE = DateTimeFormatter.ofPattern("yyyyMMdd")
         private val BASIC_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
 
-        fun parse(raw: String, zone: ZoneId = ZoneId.systemDefault()): QrAction? =
-            runCatching { parseOrNull(raw.trim(), zone) }.getOrNull()
+        /** [links]: the user's schemes ([QrLinks.parse]); scheme → command, or null to open in an app. */
+        fun parse(raw: String, zone: ZoneId = ZoneId.systemDefault(), links: Map<String, String?> = emptyMap()): QrAction? =
+            runCatching { parseOrNull(raw.trim(), zone, links) }.getOrNull()
 
-        private fun parseOrNull(raw: String, zone: ZoneId): QrAction? {
+        private fun parseOrNull(raw: String, zone: ZoneId, links: Map<String, String?>): QrAction? {
             if (raw.isEmpty() || raw.length > QrContent.MAX_TEXT) return null
             val head = raw.take(16).uppercase(Locale.ROOT)
             if (head.startsWith("WIFI:")) return wifi(fields(raw.substring(5)))
@@ -84,7 +85,11 @@ internal sealed interface QrAction {
                     Sms(decode(parts[0]), query(parts.getOrElse(1) { "" })["body"].orEmpty())
                         .takeIf { PHONE.matches(it.number) }
                 }
-                else -> if (rest.startsWith("//") || scheme in OPAQUE) { URI(raw); Link(raw, scheme) } else null
+                // `scheme://…` is a link by its form. `word:value` is plain text unless the user linked the scheme.
+                else -> if (rest.startsWith("//") || scheme in links) {
+                    URI(raw)
+                    links[scheme]?.let { Pass(raw, scheme, it) } ?: Link(raw, scheme)
+                } else null
             }
         }
 

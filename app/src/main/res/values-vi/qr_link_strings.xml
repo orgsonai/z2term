@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Chuyển cho lệnh</string>
+    <string name="qr_action_passed">Đã chuyển cho lệnh. Kết quả được lưu ở ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">Không chạy được lệnh. Hãy kiểm tra môi trường Linux.</string>
+    <string name="qr_links_title">Liên kết theo loại</string>
+    <string name="qr_links_note">Liên kết dạng “loại://…” mở bằng ứng dụng nhận nó mà không cần đăng ký. Liên kết dạng “loại:nội dung” chỉ mở với các loại đã đăng ký ở đây. Nếu có lệnh, nút sẽ chuyển nội dung đã quét cho lệnh qua biến môi trường Z2_QR_TEXT thay vì mở ứng dụng. Cả hai chỉ chạy khi bạn nhấn nút. Trong terminal, z2-qr link thay đổi cùng danh sách này.</string>
+    <string name="qr_links_scheme">Loại (ví dụ: otpauth)</string>
+    <string name="qr_links_command">Lệnh (để trống: mở bằng ứng dụng nhận nó)</string>
+    <string name="qr_links_add">Đăng ký</string>
+    <string name="qr_links_open_app">Mở bằng ứng dụng nhận nó</string>
+    <string name="qr_links_remove">Xóa</string>
+    <string name="qr_links_invalid">Loại bắt đầu bằng chữ thường và chỉ gồm chữ, số, + . và -, tối đa 32 ký tự. Không thể đăng ký http, https, tel, mailto, sms và các dạng có sẵn khác.</string>
+</resources>

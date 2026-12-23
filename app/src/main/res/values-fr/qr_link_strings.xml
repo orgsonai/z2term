@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR のリンクの紐づけ (1.2.152)。QrLinks / QrLinksSection -->
+    <string name="qr_action_pass">Passer à la commande</string>
+    <string name="qr_action_passed">Passé à la commande. Sa sortie est conservée dans ~/.z2term/qr-links.log.</string>
+    <string name="qr_action_pass_failed">La commande n’a pas pu s’exécuter. Vérifiez l’environnement Linux.</string>
+    <string name="qr_links_title">Association des liens</string>
+    <string name="qr_links_note">Les liens de la forme « schéma://… » s’ouvrent sans enregistrement dans l’app qui les accepte. Les liens de la forme « schéma:valeur » ne s’ouvrent que pour les schémas enregistrés ici. Avec une commande, le bouton lui passe le texte scanné dans la variable d’environnement Z2_QR_TEXT au lieu d’ouvrir une app. Dans les deux cas, rien ne se passe avant d’appuyer sur le bouton. Dans un terminal, z2-qr link modifie la même liste.</string>
+    <string name="qr_links_scheme">Schéma (ex. otpauth)</string>
+    <string name="qr_links_command">Commande (vide : ouvrir dans l’app qui l’accepte)</string>
+    <string name="qr_links_add">Enregistrer</string>
+    <string name="qr_links_open_app">Ouvrir dans l’app qui l’accepte</string>
+    <string name="qr_links_remove">Retirer</string>
+    <string name="qr_links_invalid">Un schéma commence par une lettre minuscule et ne contient que des lettres, chiffres, + . et -, 32 caractères au plus. http, https, tel, mailto, sms et les autres formes intégrées ne peuvent pas être enregistrés.</string>
+</resources>

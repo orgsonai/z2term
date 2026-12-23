@@ -9,14 +9,32 @@ import java.time.ZonedDateTime
 
 class QrActionTest {
     @Test fun linksOpenInTheirAppsAndUnsafeOrPlainTextDoesNot() {
-        assertEquals(QrAction.Web("https://line.me/R/au/q/abc", "line.me"), QrAction.parse("https://line.me/R/au/q/abc"))
-        assertEquals(QrAction.Link("line://ti/p/@example", "line"), QrAction.parse("line://ti/p/@example"))
-        assertEquals("geo", (QrAction.parse("geo:35.68,139.76") as QrAction.Link).scheme)
-        for (value in listOf("javascript:alert(1)", "intent://x#Intent;end", "file:///sdcard/a", "content://a/b",
-            "https://user:pass@example.org", "z2term://command?text=ls", "ssh://host.example", "Order:123",
-            "普通のテキスト", "https://exa mple.org", "tel:0312345678;rm -rf")) {
+        assertEquals(QrAction.Web("https://example.org/a?b=1", "example.org"), QrAction.parse("https://example.org/a?b=1"))
+        assertEquals(QrAction.Link("example://open/item", "example"), QrAction.parse("example://open/item"))
+        // No scheme without `//` opens by name any more; that is the user's choice (QrLinks).
+        for (value in listOf("geo:35.68,139.76", "example:value", "javascript:alert(1)", "intent://x#Intent;end",
+            "file:///sdcard/a", "content://a/b", "https://user:pass@example.org", "z2term://command?text=ls",
+            "ssh://host.example", "Order:123", "普通のテキスト", "https://exa mple.org", "tel:0312345678;rm -rf")) {
             assertNull(value, QrAction.parse(value))
         }
+    }
+
+    @Test fun linkedSchemesOpenOrPassOnlyAsTheUserChose() {
+        val links = QrLinks.parse("# comment\nexample\nOTPAUTH ~/bin/add.sh --quiet\nhttps ~/x.sh\nbad_name x\n")
+        assertEquals(mapOf("example" to null, "otpauth" to "~/bin/add.sh --quiet"), links)
+        assertEquals(QrAction.Link("example:value", "example"), QrAction.parse("example:value", links = links))
+        val otp = "otpauth://totp/Example:me@example.org?secret=JBSWY3DPEHPK3PXP&issuer=Example"
+        assertEquals(QrAction.Link(otp, "otpauth"), QrAction.parse(otp))
+        assertEquals(QrAction.Pass(otp, "otpauth", "~/bin/add.sh --quiet"), QrAction.parse(otp, links = links))
+        // Built-in forms and blocked schemes cannot be taken over.
+        assertEquals(QrAction.Web("https://example.org", "example.org"), QrAction.parse("https://example.org", links = links))
+        for (scheme in listOf("https", "tel", "mailto", "sms", "wifi", "javascript", "intent", "z2term", "ssh", "Example", "1abc", ""))
+            assertFalse(scheme, QrLinks.valid(scheme))
+        assertEquals(links, QrLinks.parse(QrLinks.format(links)))
+        assertEquals("example", QrLinks.suggestion("Example:value", emptyMap()))
+        assertEquals("", QrLinks.suggestion("example:value", links))
+        assertEquals("", QrLinks.suggestion("example:", emptyMap()))
+        assertEquals(QrLinks.MAX, QrLinks.parse((0..QrLinks.MAX).joinToString("\n") { "s$it" }).size)
     }
 
     @Test fun phoneMailAndSmsBecomeComposeForms() {

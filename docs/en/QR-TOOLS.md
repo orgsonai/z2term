@@ -20,8 +20,9 @@ Review content before choosing an action. Scanning alone never executes commands
 
 | Content | Actions |
 |---|---|
-| HTTP / HTTPS URL | Open (in an app that accepts it, such as a LINE login URL; otherwise a browser), copy, show QR |
-| App links (`//` schemes such as `line://`, or `geo:` and similar) | Open in an app that accepts the link, copy, show QR |
+| HTTP / HTTPS URL | Open (in an app that accepts it; otherwise a browser), copy, show QR |
+| App links (the `scheme://…` form) | Open in an app that accepts the link, copy, show QR |
+| Links of a scheme you linked (below) | Open, or pass to a command, copy, show QR |
 | Phone number (`tel:`) | Open the dialer (does not call) |
 | Email (`mailto:`, MATMSG) | Compose email |
 | SMS (`sms:`, `smsto:`, SMSTO) | Compose SMS |
@@ -32,7 +33,18 @@ Review content before choosing an action. Scanning alone never executes commands
 | Short single-line command | Insert into terminal, save snippet, add to edge, generate named command QR |
 | Other text | Copy, show QR. Multiline/control-character content cannot be inserted |
 
-`javascript:`, `file:`, `content:`, `data:`, `intent:` and similar links never open. `word:value` text without `//` (for example `Order:123`) stays text. The screen reports when no app can open the content.
+`javascript:`, `file:`, `content:`, `data:`, `intent:` and similar links never open. `word:value` text without `//` (for example `Order:123`) stays text unless you linked its scheme. The screen reports when no app can open the content.
+
+### Link handling (1.2.152)
+
+You decide which link schemes are handled and how; z2term names no particular service or app. Under Link handling at the bottom of the QR tools screen, enter a scheme (the word before `://` or `:`, for example `otpauth`) and a command, then press Register. The scheme of the content you just scanned is filled in for you.
+
+- **Leave the command empty**: Open hands links of that scheme to the app that accepts them. Register a form without `//`, such as `geo:`, this way to make it open.
+- **Write a command**: the button becomes Pass to command, which passes the scanned text in the environment variable `Z2_QR_TEXT` (the scheme in `Z2_QR_SCHEME`) to your command instead of opening an app. It runs in the selected Linux environment, and its output is kept in `~/.z2term/qr-links.log`.
+
+Either way nothing happens on scanning, only when you press the button. Built-in forms such as `http`, `https`, `tel`, `mailto` and `sms`, and schemes that never open, cannot be registered.
+
+In a terminal, `z2-qr link` changes the same list (`z2-qr link add SCHEME [COMMAND]`, `z2-qr link remove SCHEME`, `z2-qr link`). The list is `~/.z2term/qr-links`, one `scheme` or `scheme command` per line.
 
 Insertion does not send Enter. Review before executing. Edge imports create a new hidden panel; enable its handle in panel management. Existing settings are not overwritten. Referenced scripts, images, note contents and entire panels are not bundled.
 
