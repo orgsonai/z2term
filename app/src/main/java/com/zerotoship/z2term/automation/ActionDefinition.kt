@@ -20,7 +20,9 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
      * `cleanup=シェル` (1.0.205): 止めた・失敗した・時間切れのときに流すシェルの命令 (最後まで終わったときは流さない)。
      * 手順ではなくシェルなのは、画面が消えて止まったときにも動くようにするため (手順は画面が点いていないと動けない)。
      */
-    val cleanup: String? = null, val dragSpeed: Int = 1) {
+    val cleanup: String? = null, val dragSpeed: Int = 1,
+    /** 見出しに `dragspeed=` が書いてあるときだけその値 (1.2.154)。呼び先では見出しの無いマクロが呼び元の速さを引き継ぐ。 */
+    val dragSpeedHeader: Int? = null) {
     val human get() = humanLevel > 0
     /**
      * [values] を入れた、この呼び出し用の定義。`$n` を含む行はここで初めて本当の値で検査する。
@@ -694,7 +696,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             val dragSpeed = headers["dragspeed"]?.let { raw ->
                 DRAG_SPEEDS.firstOrNull { it.toString() == raw }
                     ?: throw IllegalArgumentException("dragspeed must be 1, 2, 4 or 8")
-            } ?: 1
+            }
             val human = when (val value = headers["human"]) {
                 null, "off" -> 0
                 "on" -> ActionHumanize.DEFAULT_LEVEL
@@ -709,7 +711,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             }
             val cleanup = headers["cleanup"]?.trim()?.takeIf { it.isNotEmpty() }
             return ActionDefinition(lines.joinToString("\n").trimEnd() + "\n", timeout * 1000, screen, steps.toList(), human,
-                args.orEmpty(), templated, jitter, routine, cleanup, dragSpeed)
+                args.orEmpty(), templated, jitter, routine, cleanup, dragSpeed ?: 1, dragSpeed)
         }
     }
 }

@@ -27,7 +27,12 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
         /** Non-null for the body of `try` (1.0.190): the steps that run when something inside fails. */
         val recover: List<ActionDefinition.Step>? = null,
         /** Values of the macro this frame belongs to (1.0.191); blocks inherit them from their macro. */
-        val args: List<String> = emptyList())
+        val args: List<String> = emptyList(),
+        /**
+         * なぞる速度の範囲 (1.2.154): 最初のマクロ・呼び出し・run-output の出力。[headerSpeed] はそのマクロの
+         * 見出し `dragspeed=`。
+         */
+        val scope: Boolean = false, val headerSpeed: Int? = null)
     private val frames = mutableListOf<Frame>()
     var running = false
         private set
@@ -59,6 +64,16 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
      */
     val calls: List<String> get() = frames.map { it.macro }
         .fold(mutableListOf<String>()) { list, name -> if (list.lastOrNull() != name) list += name; list }.drop(1)
+    /**
+     * 今の `drag` の倍率 (1.2.154)。内側の範囲から順に見出し `dragspeed=` を探し、見出しが無い範囲は
+     * 外側 (呼び元) を引き継ぐ。[override] (停止の帯でこの回だけ変えた値) は見出しと何も無いときの 1 倍を置き換える。
+     */
+    fun dragSpeed(override: Int?): Int {
+        for (frame in frames.asReversed()) {
+            if (frame.scope && frame.headerSpeed != null) return override ?: frame.headerSpeed
+        }
+        return override ?: 1
+    }
     /** Values of the macro whose step is running (shell steps receive them as `$1`…). */
     val args: List<String> get() = frames.lastOrNull()?.args.orEmpty()
     private var generation = 0
@@ -173,7 +188,7 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
         limitSteps = !definition.unlimited
         macro = name; path = ""; iteration = 1; callDepth = 1
         loops = emptyList(); blockStep = 0; blockSize = 0
-        frames += Frame(definition.steps, name, args = definition.args)
+        frames += Frame(definition.steps, name, args = definition.args, scope = true, headerSpeed = definition.dragSpeedHeader)
         val token = ++generation
         deadline = if (definition.unlimited) null else
             Deadline(definition.timeoutMs) { if (token == generation) finish("timeout", "Macro timed out") }.also { it.start() }
@@ -218,7 +233,8 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                     check(frames.none { it.macro == fired.name }) { "Recursive macro call: " + fired.name }
                     check(1 + frames.count { it.call } < ActionProgram.MAX_CALL_DEPTH) { "Macro call depth exceeded" }
                     val called = resolve(fired.name)
-                    val child = Frame(called.steps, fired.name, call = true, args = called.args)
+                    val child = Frame(called.steps, fired.name, call = true, args = called.args, scope = true,
+                        headerSpeed = called.dragSpeedHeader)
                     push(child)
                     handling = child
                     child.timeout = if (called.unlimited) null else Deadline(called.timeoutMs) {
@@ -330,7 +346,8 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                         check(frames.none { it.macro == action.name }) { "Recursive macro call: " + action.name }
                         check(callDepth < ActionProgram.MAX_CALL_DEPTH) { "Macro call depth exceeded" }
                         val called = resolve(action.key)
-                        val child = Frame(called.steps, action.name, call = true, args = called.args)
+                        val child = Frame(called.steps, action.name, call = true, args = called.args, scope = true,
+                            headerSpeed = called.dragSpeedHeader)
                         push(child)
                         child.timeout = if (called.unlimited) null else Deadline(called.timeoutMs) {
                             if (token == generation) finish("timeout", "Called macro timed out: " + action.name)
@@ -389,7 +406,7 @@ internal class ActionExecution(private val schedule: (Long, () -> Unit) -> (() -
                             answered = true; cancelStep = null; stepInFlight = false; inFlight = null
                             if (error != null || steps == null) { fail(error ?: "run-output failed"); return@produced }
                             try {
-                                if (steps.isNotEmpty()) push(Frame(steps, macro, "$here.", args = frame.args))
+                                if (steps.isNotEmpty()) push(Frame(steps, macro, "$here.", args = frame.args, scope = true))
                                 cancelNext = schedule(CONTROL_DELAY_MS) { advance() }
                             } catch (e: Exception) { fail(e.message ?: "run-output failed") }
                         }
