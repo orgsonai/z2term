@@ -106,6 +106,8 @@ internal object ActionRuntime {
         ActionRunOverlay.showPicker(host, names, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) },
             level = { name -> runCatching { store(app).read(name).humanLevel }.getOrDefault(0).takeIf { it > 0 } ?: ActionHumanize.DEFAULT_LEVEL },
             setLevel = { name, level -> saveHumanLevel(app, name, level) },
+            dragSpeed = { name -> runCatching { store(app).read(name).dragSpeed }.getOrDefault(1) },
+            setDragSpeed = { name, speed -> saveHeader(app, name, "dragspeed", speed) },
             openList = { openList(app) }) { name, human ->
             try { start(app, name, waitForForeground = true, bar = true, human = human); true } catch (e: Exception) {
                 android.widget.Toast.makeText(app, e.message, android.widget.Toast.LENGTH_LONG).show()
@@ -124,8 +126,13 @@ internal object ActionRuntime {
      * 帯の ～ の長押しで変えた揺れの強さを、マクロの見出し `human=` に書く (1.1.58)。設定画面で変えたのと同じ。
      * 書けなければ理由を短く知らせて false。
      */
-    private fun saveHumanLevel(app: Context, name: String, level: Int): Boolean = try {
-        val text = ActionEditorDocument(store(app).readText(name)).withHeader("human", level.toString())
+    private fun saveHumanLevel(app: Context, name: String, level: Int): Boolean =
+        saveHeader(app, name, "human", level)
+
+    private fun saveHeader(app: Context, name: String, key: String, value: Int): Boolean = try {
+        val document = ActionEditorDocument(store(app).readText(name))
+        val text = if (key == "dragspeed" && value == 1) document.withoutHeader(key)
+            else document.withHeader(key, value.toString())
         store(app).save(name, text, screen(app))
         true
     } catch (e: Exception) {

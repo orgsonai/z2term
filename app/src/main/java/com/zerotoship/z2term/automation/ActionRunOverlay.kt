@@ -260,6 +260,7 @@ internal object ActionRunOverlay {
      */
     fun showPicker(host: AccessibilityService, names: List<String>, first: String? = null, human: (String) -> Boolean = { false },
         level: ((String) -> Int)? = null, setLevel: ((String, Int) -> Boolean)? = null,
+        dragSpeed: (String) -> Int, setDragSpeed: (String, Int) -> Boolean,
         openList: (() -> Unit)? = null, run: (String, Boolean) -> Boolean) {
         dismiss()
         require(names.isNotEmpty())
@@ -292,7 +293,8 @@ internal object ActionRunOverlay {
         humanText = control(host, "～", ActionUi.faintColor, "") { humanOn = !humanOn; paintHuman() }
         paintHuman()
         // ～ の長押しで、選んでいるマクロの揺れの強さを変える (1.1.58)。書けたら ～ も入れる。
-        val levelRow = if (level != null && setLevel != null) LevelRow(host) {
+        val levelRow = if (level != null && setLevel != null) LevelRow(host,
+            dragSpeed = { dragSpeed(picked) }, setDragSpeed = { setDragSpeed(picked, it) }) {
             if (setLevel(picked, it)) { humanOn = true; paintHuman() }
         } else null
         val runText = control(host, "▶", ActionUi.accentColor, host.getString(R.string.action_chooser_run)) {
@@ -365,6 +367,7 @@ internal object ActionRunOverlay {
      */
     private class LevelRow(host: Context, dragSpeed: (() -> Int)? = null, setDragSpeed: ((Int) -> Unit)? = null,
         private val change: (Int) -> Unit) {
+        private var refreshSpeed: () -> Unit = {}
         private var level = ActionHumanize.DEFAULT_LEVEL
         private val value = ActionUi.label(host, "", 15f, ActionUi.textColor, ActionUi.medium).apply {
             gravity = Gravity.CENTER; minWidth = ActionUi.dp(host, 32)
@@ -386,7 +389,7 @@ internal object ActionRunOverlay {
             if (dragSpeed != null && setDragSpeed != null) {
                 val speeds = ActionDefinition.DRAG_SPEEDS
                 lateinit var button: TextView
-                fun refreshSpeed() {
+                refreshSpeed = {
                     button.text = "×${dragSpeed()}"
                     button.contentDescription = host.getString(R.string.action_drag_speed) + " " + button.text
                 }
@@ -394,7 +397,6 @@ internal object ActionRunOverlay {
                     setDragSpeed(speeds[(speeds.indexOf(dragSpeed()) + 1) % speeds.size])
                     refreshSpeed()
                 }
-                refreshSpeed()
                 genuineTaps(button)
                 addView(button)
             }
@@ -413,10 +415,12 @@ internal object ActionRunOverlay {
         }
         /** 開いていれば閉じ、閉じていれば [current] を出して開く。 */
         fun toggle(current: Int) {
-            if (view.visibility == View.VISIBLE) view.visibility = View.GONE else { paint(current); view.visibility = View.VISIBLE }
+            if (view.visibility == View.VISIBLE) view.visibility = View.GONE else { paint(current); refreshSpeed(); view.visibility = View.VISIBLE }
         }
         /** 開いているときだけ数を出し直す (選ぶ帯でマクロを選び直したとき)。 */
-        fun show(current: Int) { if (view.visibility == View.VISIBLE) paint(current) }
+        fun show(current: Int) {
+            if (view.visibility == View.VISIBLE) { paint(current); refreshSpeed() }
+        }
     }
 
     /** 押すのは指 (帯の onTouch) で判定する。読み上げからは各ボタンを直接押せる。 */
