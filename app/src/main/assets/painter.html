@@ -56,7 +56,7 @@ footer i{display:block;width:clamp(21px,7vw,33px);height:clamp(21px,7vw,33px);bo
 #custom label{display:flex;align-items:center;gap:12px}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
-#works,#tile{background:#293039;border-radius:4px}
+#works,#tile,#whole{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
@@ -80,6 +80,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <button id="undo" aria-label="元に戻す">↶</button><button id="redo" aria-label="やり直す">↷</button>
 <button id="works">作品</button>
 <button id="tile" aria-label="描くマスを選ぶ">マス</button>
+<button id="whole" aria-pressed="false" hidden>全体</button>
 <button id="layer">レイヤー</button>
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
@@ -136,6 +137,8 @@ const say=t=>$('aside').textContent=t
 let color='#151731',tool='pen',port=null,ready=false,ops=[],draft=null,points=new Map(),gesture=null
 let scale=1,base=1,x=0,y=0,queue=[],loading=false,lastTouch=null
 let CW=TW,CH=TH,background=null,tx=0,ty=0,clipped=false
+/** The whole picture on the screen instead of one tile (only to look at), and the finger that may pick a tile there. */
+let whole=false,peek=null,redraw=0
 /** Redo per tile: undo and redo act on the strokes started in the tile being drawn. */
 let futures=new Map()
 // Layers, bottom first. A stroke carries the id of its layer in `l`. Merging keeps the strokes: the merged layers
@@ -290,7 +293,10 @@ function shape(g,o,w){
   return g.drawImage(im,(w.w-iw)/2,(w.h-ih)/2,iw,ih)
  }
  if(o.kind==='fill'){
-  const r=o.runs;for(let i=0;i<r.length;i+=3)g.fillRect(r[i],r[i+1],r[i+2],1)
+  // Shrunk rows are thinner than a pixel; filled one by one, their soft edges would let the paper through.
+  const r=o.runs,small=g.getTransform().a<1;if(small)g.beginPath()
+  for(let i=0;i<r.length;i+=3)small?g.rect(r[i],r[i+1],r[i+2],1):g.fillRect(r[i],r[i+1],r[i+2],1)
+  if(small)g.fill()
   return
  }
  if(o.kind==='mosaic'||o.kind==='paste'){
@@ -372,8 +378,26 @@ function replay(g,rect,w=work()){
  if(w.sheet){g.fillStyle='#ffffff';g.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1])}
  for(const n of w.layers)if(n.visible)stamp(g,n,rect,w)
 }
+/** Where the picture lies on the screen canvas when all of it is shown. */
+const placed=()=>{const f=Math.min(TW/CW,TH/CH);return {f,dx:(TW-CW*f)/2,dy:(TH-CH*f)/2}}
+function viewWhole(){
+ const {f,dx,dy}=placed()
+ cancelAnimationFrame(redraw);redraw=0
+ if(clipped)ctx.restore()
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
+ ctx.save();clipped=true
+ ctx.setTransform(f,0,0,f,dx,dy);ctx.beginPath();ctx.rect(0,0,CW,CH);ctx.clip()
+ ctx.clearRect(0,0,CW,CH);replay(ctx,[0,0,CW,CH]);tileLabel()
+}
+function setWhole(on){
+ if(draft||points.size||on===whole||on&&cols()*rows()===1)return
+ whole=on;select(null);view();fit();buttons()
+ say(on?'全体を表示しています　描くマスを押してください':'マス '+(tx+1)+'-'+(ty+1))
+}
+$('#whole').onclick=()=>{if(ready&&!loading)setWhole(!whole)}
 /** Shows the current tile. Outside the picture (the last row or column) stays grey. */
 function view(){
+ if(whole)return viewWhole()
  if(clipped)ctx.restore()
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
  ctx.save();clipped=true
@@ -390,6 +414,7 @@ function view(){
 }
 /** Puts the tile together again in the picture area [b], with the stroke in progress on the layer being drawn. */
 function compose(b=[ox(),oy(),ox()+TW,oy()+TH]){
+ if(whole){redraw||=requestAnimationFrame(()=>{redraw=0;view()});return}
  const l=Math.max(0,Math.floor(b[0]-ox())-1),t=Math.max(0,Math.floor(b[1]-oy())-1)
  const w=Math.min(TW,Math.ceil(b[2]-ox())+1)-l,h=Math.min(TH,Math.ceil(b[3]-oy())+1)-t
  if(w<=0||h<=0)return
@@ -415,21 +440,29 @@ function dropDraft(){
  wet.save();wet.setTransform(1,0,0,1,0,0);wet.clearRect(0,0,TW,TH);wet.restore()
  return o
 }
-function tileLabel(){$('#tile').textContent=cols()*rows()>1?'マス '+(tx+1)+'-'+(ty+1):'マス'}
+function tileLabel(){
+ const many=cols()*rows()>1
+ $('#tile').textContent=many&&!whole?'マス '+(tx+1)+'-'+(ty+1):'マス'
+ $('#whole').hidden=!many;$('#whole').setAttribute('aria-pressed',whole)
+}
 function goTile(nx,ny){
  if(draft||points.size||nx<0||ny<0||nx>=cols()||ny>=rows())return
- tx=nx;ty=ny;select(null);view();buttons()
+ const was=whole
+ tx=nx;ty=ny;whole=false;select(null);view();buttons();if(was)fit()
  say('マス '+(tx+1)+'-'+(ty+1)+'（全 '+cols()+' × '+rows()+'）')
 }
 const mine=o=>o.t===tileIndex()
 function buttons(){
- $('#undo').disabled=loading||!ops.some(mine)
- $('#redo').disabled=loading||!(futures.get(tileIndex())||[]).length
+ $('#undo').disabled=loading||whole||!ops.some(mine)
+ $('#redo').disabled=loading||whole||!(futures.get(tileIndex())||[]).length
 }
 /** Adds a finished stroke to the layer being drawn. */
 function commit(o){
  if(o.t===undefined)o.t=tileIndex()
- paint(sheetOf,o);ops.push(o);compose(box(o))
+ ops.push(o)
+ // On the whole picture a stroke on top of everything can be added as it is; anything else redraws the picture.
+ if(whole&&!redraw&&here()===layers.filter(n=>n.visible).pop()&&here().opacity===1&&!digs(o))paint(ctx,o)
+ else{if(!whole)paint(sheetOf,o);compose(box(o))}
  futures.set(o.t,[]);buttons();changed(ops.length-1)
 }
 const layerName=o=>layers.find(n=>layerIds(n).includes(lid(o)))?.name||''
@@ -457,8 +490,9 @@ area.onpointerdown=e=>{
  lastTouch=[e.clientX,e.clientY]
  if(!ready||loading||points.size>=2)return
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
- if(points.size===2){if(draft){dropDraft();compose();ants()}gesture=pinch();return}
+ if(points.size===2){peek=null;if(draft){dropDraft();compose();ants()}gesture=pinch();return}
  if(gesture)return
+ if(whole){peek={from:local(e),x,y,moved:false};return}
  const {tile:[u,v],at}=point(e)
  if(u<0||v<0||u>=TW||v>=TH||at[0]>=CW||at[1]>=CH)return
  if(tool!=='pick'&&!(tool==='select'&&!['move','copy'].includes(selMode))&&!here().visible)return say(here().name+' は非表示です')
@@ -486,6 +520,12 @@ function move(e){
    scale=Math.max(base,Math.min(base*16,s.scale*now.len/s.len))
    x=now.cx-(s.cx-s.x)*scale/s.scale;y=now.cy-(s.cy-s.y)*scale/s.scale;position()
   }
+  return
+ }
+ if(peek){
+  const [a,b]=local(e),[c,d]=peek.from
+  if(Math.hypot(a-c,b-d)>8)peek.moved=true
+  if(peek.moved){x=peek.x+a-c;y=peek.y+b-d;position()}
   return
  }
  if(!draft)return
@@ -524,7 +564,14 @@ function end(e,cancel){
    }
   }
  }
- if(!points.size){gesture=null;flush()}
+ if(!points.size){
+  const p=peek;gesture=peek=null
+  if(p&&!cancel&&!p.moved&&!loading){
+   const [u,v]=point(e).tile,{f,dx,dy}=placed(),a=(u-dx)/f,b=(v-dy)/f
+   if(a>=0&&b>=0&&a<CW&&b<CH)goTile(Math.floor(a/TW),Math.floor(b/TH))
+  }
+  flush()
+ }
 }
 area.onpointerup=e=>end(e,false);area.onpointercancel=area.onlostpointercapture=e=>end(e,true)
 // ---- Selection: a box or a freehand loop on the tile. Strokes made while it is there stay inside it.
@@ -628,8 +675,9 @@ function endDrag(o){
  finishPaste(o);select(moved(sel,dx,dy))
 }
 function finishPaste(o){delete o.from;o.src=bitmaps.get(o).toDataURL('image/png');commit(o)}
-const canEdit=()=>ready&&!loading&&!draft&&!points.size&&(here().visible||(say(here().name+' は非表示です'),false))
-$('#selAll').onclick=()=>{if(!draft)select({p:boxOf(...tileArea())})}
+const lookOnly=()=>whole&&(say('全体を表示しています　描くマスを押してください'),true)
+const canEdit=()=>ready&&!loading&&!draft&&!points.size&&!lookOnly()&&(here().visible||(say(here().name+' は非表示です'),false))
+$('#selAll').onclick=()=>{if(!draft&&!lookOnly())select({p:boxOf(...tileArea())})}
 $('#selNone').onclick=()=>{if(!draft)select(null)}
 $('#selInvert').onclick=()=>{if(sel&&!draft)select({...sel.r?{r:sel.r}:{p:sel.p},...flag({v:!sel.v})})}
 $('#selFlip').onclick=()=>{
@@ -750,7 +798,7 @@ function remote(text){
   // Where the tile is on screen (CSS px of the page, device pixels per CSS px, the last touch in CSS px), so a
   // macro that draws with its finger can turn picture coordinates into screen coordinates (1.2.160).
   const r=paper.getBoundingClientRect()
-  return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],steps:ops.length,
+  return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],whole,steps:ops.length,
    view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch},
    brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100)},
    layers:layers.map(n=>({name:n.name,visible:n.visible,alpha:Math.round(n.opacity*100)})),layer:layers.indexOf(here())+1,paper:sheet}
@@ -789,7 +837,12 @@ function remote(text){
   if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.y<0||o.x>=cols()||o.y>=rows())throw Error('マスが範囲外です')
   goTile(o.x,o.y);return {tile:[tx,ty]}
  }
- const inTile=(a,b)=>a>=ox()&&a<ox()+TW&&b>=oy()&&b<oy()+TH
+ // The whole picture on the screen, or back to the tile (1.2.164). `tile` also goes back.
+ if(o.kind==='whole'){
+  if(typeof o.on!=='boolean')throw Error('on は true か false です')
+  setWhole(o.on);return {whole}
+ }
+ const inTile=(a,b)=>!whole&&a>=ox()&&a<ox()+TW&&b>=oy()&&b<oy()+TH
  if(o.kind==='sample'){
   if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.x>=CW||o.y<0||o.y>=CH)throw Error('座標が範囲外です')
   if(!inTile(o.x,o.y))throw Error('表示中のマスの外です（tile で移ってください）')
@@ -965,7 +1018,7 @@ function changed(index){
  timer=setTimeout(()=>persist().catch(e=>say('下書き未保存　'+e.message)),IDLE_SAVE_MS)
 }
 function show(w){
- CW=w.w;CH=w.h;background=w.background;ops=w.ops;futures=new Map();tx=0;ty=0
+ whole=false;CW=w.w;CH=w.h;background=w.background;ops=w.ops;futures=new Map();tx=0;ty=0
  layers=w.layers||[newLayer(1,'レイヤー 1')];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
@@ -1124,7 +1177,7 @@ function drawMap(){
  g.stroke()
  g.strokeStyle='#69f9e1';g.lineWidth=3
  g.strokeRect(tx*TW*f+1.5,ty*TH*f+1.5,Math.min(TW,CW-ox())*f-3,Math.min(TH,CH-oy())*f-3)
- $('#mapInfo').textContent='全体 '+CW+' × '+CH+' px　マス '+cols()+' × '+rows()+'。描くマスを押してください（枠は表示中のマス）。'
+ $('#mapInfo').textContent='全体 '+CW+' × '+CH+' px　マス '+cols()+' × '+rows()+'。描くマスを押してください（枠は'+(whole?'前に描いていた':'表示中の')+'マス）。'
 }
 $('#tile').onclick=()=>{
  if(!ready||points.size||loading||draft)return
@@ -1228,8 +1281,8 @@ $('#save').onclick=()=>{
  if(!port)return say('対話モードで開いてください')
  const one=cols()*rows()===1
  $('#exportInfo').textContent='全体 '+CW+' × '+CH+' px（マス '+cols()+' × '+rows()+'）を 1 枚の PNG にします。'+(sheet?'':'紙が非表示なので、描いていない所は透明になります。')+
-  (one?'':'表示中のマス '+(tx+1)+'-'+(ty+1)+' だけを保存することもできます。')
- $('#exportTile').disabled=one
+  (one||whole?'':'表示中のマス '+(tx+1)+'-'+(ty+1)+' だけを保存することもできます。')
+ $('#exportTile').disabled=one||whole
  $('#export').showModal()
 }
 $('#exportAll').onclick=()=>{$('#export').close();exportPng({x:0,y:0,w:CW,h:CH},'')}
