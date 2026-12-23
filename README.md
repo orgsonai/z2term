@@ -27,6 +27,7 @@ z2term
 │   ├── Triggers ......... run scripts on charging, time, Wi-Fi, SMS, notifications ...
 │   ├── Screen macros .... record taps and swipes, adjust drag speed
 │   ├── Interactive HTML . run trusted local pages with touch input and macro messages
+│   ├── Painter .......... draw with touch, reopen drafts and export high-resolution PNGs
 │   └── AI ............... let an AI operate other apps and serial devices (MCP)
 ├── Android, handier
 │   ├── Edge panels ...... commands and apps from the edge of the screen

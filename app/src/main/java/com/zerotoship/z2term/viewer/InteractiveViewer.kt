@@ -118,10 +118,16 @@ class InteractiveViewer : ComponentActivity() {
             javaScriptCanOpenWindowsAutomatically = false
             javaScriptEnabled = true
         }
+        val html = POLICY + page.html
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), null)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                // Some WebView versions intercept the initial inline document as well.
+                if (request.isForMainFrame && request.url.scheme in setOf("data", "about")) {
+                    return WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
+                }
+                return WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), null)
+            }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (port != null || web !== view) return
@@ -146,8 +152,7 @@ class InteractiveViewer : ComponentActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
-        val html = POLICY + page.html
-        browser.loadData(Base64.encodeToString(html.toByteArray(), Base64.NO_WRAP), "text/html", "base64")
+        browser.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun post(type: String, data: String = "") {

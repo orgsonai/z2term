@@ -64,7 +64,7 @@ minute). **Do not write in style B what style A can express.**
    your script's start command; it then runs without opening the app and after reboot (also turn on
    "auto-start on boot").
 4. Handy tool: install `jq` (JSON parsing). e.g. Alpine `apk add jq` / Debian-family `apt install jq`.
-5. **If you would rather not start from a blank file**: `z2-macro list` shows the 11 bundled samples and
+5. **If you would rather not start from a blank file**: `z2-macro list` shows the bundled samples and
    `z2-macro install <name>` copies one into `~/.z2term/macros/` (`z2-macro install all` for every one).
    ⚠ To keep your edits, **`install` never overwrites**. **Since 1.0.198**, when a copy you have not edited has
    a newer bundled version, one notification after the app update says so. Paste `z2-macro update` from its Copy
@@ -309,6 +309,7 @@ prerequisite → 3-A).
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | Register / delete **a resident server** and start / stop it (see below) | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | Register / delete **connections** and open SSH, SFTP or a service (1.1.95; `z2-conn --help`) | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `update` replaces only unedited copies, 1.0.198) | — |
+| `painter.sh` | `z2-macro run painter` | Run the bundled Painter directly with `z2-macro run painter`. Confirm execution and use the work menu (作品) to start with a blank page or an image, or reopen a draft. Keep up to five drafts. Use the same command for a run item on an edge panel. Export PNG at 1×, 2×, 4× or 8×, with tiled rendering up to 8640 × 10560. |
 
 ### `z2-notify -b` (get an answer back = interactive macros)
 

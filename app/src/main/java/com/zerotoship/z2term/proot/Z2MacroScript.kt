@@ -309,7 +309,36 @@ fun z2MacroSamples(lang: String): Map<String, String> {
         append(mdBody(d, t))
     }
 
+    val painter = buildString {
+        appendLine("#!/bin/sh")
+        appendLine(if (lang == "ja") "# painter.sh — ペインター。指で描き、下書きを開き直し、PNG に保存。"
+            else "# painter.sh — Painter. Draw by touch, reopen drafts and export PNG.")
+        appendLine("""set -eu
+umask 077
+state="${d}HOME/.z2term/painter"
+mkdir -p "${d}state"
+case ${d}{1:-} in
+  send) exec z2-view --send "${d}(cat "${d}state/session")" "${d}2" ;;
+  receive) exec z2-view --receive "${d}(cat "${d}state/session")" ;;
+esac
+cd /tmp
+page=${d}(mktemp /tmp/painter-XXXXXXXX)
+trap 'rm -f "${d}page"' EXIT
+if [ ! -f "${d}state/key" ]; then
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "${d}page"
+  (set -C; cat "${d}page" > "${d}state/key") || exit 1
+fi
+key=${d}(cat "${d}state/key")
+case "${d}key" in *[!0-9a-f]*) exit 1;; esac
+[ "${d}{#key}" = 64 ] || exit 1
+sed "s/__KEY__/${d}key/g" /usr/local/share/z2term/painter.html > "${d}page"
+session=${d}(z2-view --interactive "${d}page" 'Painter')
+printf '%s\n' "${d}session" > "${d}state/session"
+""")
+    }
+
     return linkedMapOf(
+        "painter.sh" to painter,
         "watch-basic.sh" to watchBasic,
         "battery-alert.sh" to batteryAlert,
         "daily-report.sh" to dailyReport,

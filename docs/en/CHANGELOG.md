@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.149 (versionCode 1322)** Run the bundled Painter directly with `z2-macro run painter`. Confirm execution and use the work menu (作品) to start with a blank page or an image, or reopen a draft. Fixed blocked initial page loads in interactive HTML.
+
 **1.2.148 (versionCode 1321)** Before playback, long-press ～ on the picker bar and tap the multiplier beside the jitter controls to save the drag speed for the selected macro.
 
 **1.2.147 (versionCode 1320)** Interactive pages using chunked saves in `z2-view --interactive` can export files up to 256 MiB. Supported pages can keep five local drafts that survive cache clearing.

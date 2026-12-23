@@ -1224,6 +1224,18 @@ object IconSamples {
             ................................................................
             ................................................................
         """.trimIndent(),
+        "palette" to (0..63).joinToString("\n") { y ->
+            buildString {
+                for (x in 0..63) {
+                    fun inside(cx: Int, cy: Int, radius: Int) =
+                        (x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius
+                    val cutout = inside(48, 49, 15) || (x >= 46 && y >= 34)
+                    val paint = inside(13, 31, 5) || inside(24, 15, 5) ||
+                        inside(43, 16, 5) || inside(20, 47, 5)
+                    append(if (inside(32, 32, 31) && !cutout && !paint) '#' else '.')
+                }
+            }
+        },
     )
 
     /** [name] の絵。無ければ null。 */
@@ -1282,6 +1294,7 @@ object IconSamples {
      */
     private val KEYWORDS: List<Pair<List<String>, String>> = listOf(
         // ⚠ 選んで実行する帯だけ。`z2-action start NAME` はマクロの名前の語 (backup など) で当てる。
+        listOf("painter") to "palette",
         listOf("z2-action pick") to "macro",
         listOf("remind", "alarm", "timer", "schedule", "cron") to "clock",
         listOf("translate") to "sync",

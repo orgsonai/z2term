@@ -61,7 +61,7 @@ B は「A で表現できないとき」の逃げ道です（5-5 のように、
 3. **常駐させたいとき**（1 章 B の書き方をするとき）: コマンド一覧 → 「**サーバー**」に起動コマンドを登録すると、
    アプリを開かなくても・端末再起動後も動きます（「起動時に自動で常駐」も ON に）。
 4. 便利ツール: `jq`（JSON 解析）を入れておくと楽。例: Alpine `apk add jq` / Debian系 `apt install jq`。
-5. **白紙から書きたくないとき**: `z2-macro list` で同梱サンプル 11 本を見て、`z2-macro install <名前>` で
+5. **白紙から書きたくないとき**: `z2-macro list` で同梱サンプルを見て、`z2-macro install <名前>` で
    `~/.z2term/macros/` に置けます（`z2-macro install all` で全部）。中身は自由に書き換えて構いません。
    ⚠ 書き換えを守るため **`install` は既存を上書きしません**。**1.0.198 から**、自分で書き換えていない
    コピーに新しい同梱版があると、アプリの更新のあとに 1 回だけ通知でお知らせします。通知の「コピー」で
@@ -304,6 +304,7 @@ z2-when time:every=30m if=!screen between=22:00-07:00 days=mon-fri run ~/.z2term
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | **常駐サーバー**を登録・削除し、起こす / 落とす（下記） | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | **接続先**を登録・削除し、SSH・SFTP・サービスを開く（1.1.95。`z2-conn --help`） | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | 同梱サンプルの管理（`list` に `未導入` / `同じ` / `更新あり` / `書き換え済` / `差分あり` / `固定` が出ます。`update` は書き換えていないものだけを新しくする・1.0.198） | — |
+| `painter.sh` | `z2-macro run painter` | 同梱のペインターは `z2-macro run painter` で直接開けます。実行を確認し、「作品」で白紙・画像からの新規作成や下書きの再開を選びます。 下書きは 5 件まで。エッジパネルの実行項目にも同じコマンドを指定できます。保存倍率は 1・2・4・8 倍で、最大 8640 × 10560 の PNG に分割描画します。 |
 
 ### `z2-notify -b`（返事を受け取る＝対話型マクロ）
 

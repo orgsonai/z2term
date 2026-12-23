@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;background:#16191e;color:#eef0f4;display:flex;flex-direction:column;font:14px sans-serif;user-select:none;-webkit-user-select:none}
+header,nav,footer,section{display:flex;align-items:center;gap:4px;padding:4px 6px;flex-shrink:0}
+button,input,select{font:inherit;color:inherit;background:none;border:0;min-width:0;min-height:42px;padding:0 8px;touch-action:manipulation}
+button:disabled{opacity:.32}button:active{background:#424a57}
+header button:first-child,header button:nth-child(2){font-size:23px}
+header{border-bottom:1px solid #343b44}
+select{background:#293039;border-radius:4px}
+#save{color:#69f9e1;font-weight:bold}
+main{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;background:#303640}
+canvas{position:absolute;transform-origin:0 0;touch-action:none}
+aside{position:absolute;left:0;bottom:0;font-size:12px;background:#121417d9;color:white;padding:4px 8px;pointer-events:none}
+nav{border-top:1px solid #394049;justify-content:space-evenly}
+nav button{padding:2px 5px;flex:1;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}
+nav b{display:block;font:21px sans-serif;height:25px}
+[aria-pressed=true]{color:#69f9e1;border-color:currentColor}
+section{padding:0 12px;gap:8px}
+input[type=range]{flex:1;accent-color:#69f9e1;padding:0}
+output{min-width:47px;font-variant-numeric:tabular-nums;text-align:right}
+footer{padding:0 8px 6px;gap:0}
+footer button{flex:1;padding:0}
+footer i{display:block;width:clamp(21px,7vw,33px);height:clamp(21px,7vw,33px);border-radius:50%;margin:auto;outline:1px solid #717780}
+#ink{width:36px;border:1px solid #9099a4;min-height:32px;border-radius:4px}
+#custom{display:none;padding:4px 12px;background:#232931}
+#custom label{display:flex;align-items:center;gap:12px}
+#hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
+@media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
+#menu{max-width:24vw}
+dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(84vw,340px)}
+dialog select{width:100%}
+dialog button:last-child{color:#ff9999;float:right}
+</style>
+<header>
+<button id="undo" aria-label="元に戻す">↶</button><button id="redo" aria-label="やり直す">↷</button>
+<select id="menu" aria-label="作品"><option value="">作品</option><option value="blank">白紙に戻す</option><option value="open">画像を開く</option></select>
+<button style="margin-right:auto" id="fit">100%</button>
+<select id="res" aria-label="保存倍率"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option><option value="8">8倍</option></select><button id="save">保存</button>
+</header>
+<main><canvas width="1080" height="1320"></canvas><aside>準備中</aside></main>
+<nav></nav>
+<section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><output>12 px</output></section>
+<div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button></div>
+<footer></footer>
+<dialog id="discard"><form method="dialog">下書きを更新できません。最後に保存できた後の変更を破棄しますか？<p>残す場合は戻って PNG を保存してください。</p><button value="no">戻る</button><button value="yes">変更を破棄</button></form></dialog>
+<dialog id="remove"><form method="dialog">削除する下書きを選んでください。元に戻せません。<p><select aria-label="削除する作品"></select></p><button value="no">戻る</button><button value="yes">削除する</button></form></dialog>
+<script>
+'use strict'
+const $=s=>document.querySelector(s),paper=$('canvas'),area=$('main'),W=1080,H=1320
+const ctx=paper.getContext('2d',{willReadFrequently:true})
+const say=t=>$('aside').textContent=t
+let color='#151731',tool='pen',port=null,ready=false,ops=[],future=[],draft=null,points=new Map(),gesture=null
+let scale=1,base=1,x=0,y=0,queue=[],loading=false
+const tools={pen:['✎','ペン'],erase:['▱','消す'],fill:['◩','塗る'],pick:['⌖','採色'],line:['╱','直線'],rect:['□','四角'],oval:['○','楕円']}
+function choose(k){
+ tool=k
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.value===tool)
+ say(tools[k][1]+'　'+color.toUpperCase())
+}
+for(const [k,[symbol,label]] of Object.entries(tools)){
+ const b=document.createElement('button')
+ b.innerHTML='<b>'+symbol+'</b>'+label;b.value=k;b.onclick=()=>choose(k);$('nav').append(b)
+}
+function ink(c){
+ color=c;$('#ink').style.background=c;$('#hex').value=c
+ document.querySelectorAll('#custom input[type=range]').forEach((e,i)=>e.value=parseInt(c.slice(i*2+1,i*2+3),16))
+ if(tool==='erase'||tool==='pick')choose('pen')
+ say(c.toUpperCase())
+}
+for(const c of ['151731','302b5b','22547f','008da4','09cbc5','69f9e1','ff3269','ff8b50','ffd76a','fff2e6','ffffff']){
+ const b=document.createElement('button');b.innerHTML='<i style="background:#'+c+'"></i>';b.ariaLabel='#'+c;b.onclick=()=>ink('#'+c);$('footer').append(b)
+}
+$('#ink').onclick=()=>$('#custom').style.display=$('#custom').style.display==='block'?'none':'block'
+$('#custom').oninput=e=>{
+ if(e.target.type==='range')ink('#'+Array.from(document.querySelectorAll('#custom input[type=range]'),a=>(+a.value).toString(16).padStart(2,'0')).join(''))
+}
+$('#ok').onclick=()=>{
+ const v=$('#hex').value.replace(/^#/,'')
+ if(!/^[0-9a-f]{6}$/i.test(v))return say('RGB を6桁で入力')
+ ink('#'+v);$('#custom').style.display='none'
+}
+$('#width').oninput=e=>$('output').value=e.target.value+' px'
+function position(){
+ x=Math.min(area.clientWidth-40,Math.max(40-W*scale,x));y=Math.min(area.clientHeight-40,Math.max(40-H*scale,y))
+ paper.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
+ $('#fit').textContent=Math.round(100*scale/base)+'%'
+}
+function fit(){
+ base=scale=Math.min((area.clientWidth-12)/W,(area.clientHeight-12)/H)
+ x=(area.clientWidth-W*scale)/2;y=(area.clientHeight-H*scale)/2;position()
+}
+$('#fit').onclick=fit;new ResizeObserver(fit).observe(area)
+function blank(g){g.fillStyle='#ffffff';g.fillRect(0,0,W,H)}
+function segment(g,o,a,b){
+ g.lineWidth=o.width;g.lineJoin=g.lineCap='round'
+ g.strokeStyle=g.fillStyle=o.kind==='erase'?'#ffffff':o.color
+ g.beginPath()
+ if(!b){g.arc(...a,o.width/2,0,2*Math.PI);g.fill()}
+ else{g.moveTo(...a);g.lineTo(...b);g.stroke()}
+}
+// Scanline flood fill. Store horizontal runs for deterministic replay at any export size.
+function flood(x,y){
+ const data=ctx.getImageData(0,0,W,H),pixels=new Uint32Array(data.data.buffer)
+ const target=pixels[y*W+x],todo=[y*W+x],runs=[]
+ while(todo.length){
+  const i=todo.pop()
+  if(pixels[i]!==target)continue
+  const row=Math.floor(i/W),start=row*W
+  let l=i,r=i
+  while(l>start&&pixels[l-1]===target)l--
+  while(r<start+W-1&&pixels[r+1]===target)r++
+  pixels.fill(0,l,r+1)
+  runs.push(l-start,row,r-l+1)
+  for(const dy of [-W,W]){
+   let on=false
+   for(let j=l;j<=r;j++){
+    const yes=pixels[j+dy]===target
+    if(yes&&!on)todo.push(j+dy)
+    on=yes
+   }
+  }
+ }
+ return runs
+}
+function paint(g,o){
+ if(o.kind==='blank')return blank(g)
+ if(o.kind==='image'){
+  blank(g);const f=Math.min(W/o.img.width,H/o.img.height),w=o.img.width*f,h=o.img.height*f
+  return g.drawImage(o.img,(W-w)/2,(H-h)/2,w,h)
+ }
+ g.lineWidth=o.width;g.lineJoin=g.lineCap='round';g.strokeStyle=g.fillStyle=o.color
+ if(o.kind==='fill'){
+  const r=o.runs;for(let i=0;i<r.length;i+=3)g.fillRect(r[i],r[i+1],r[i+2],1)
+  return
+ }
+ const p=o.points,[a,b]=p[0],[c,d]=p[p.length-1]
+ if(o.kind==='pen'||o.kind==='erase'){
+  segment(g,o,p[0]);for(let i=1;i<p.length;i++)segment(g,o,p[i-1],p[i])
+  return
+ }
+ g.beginPath();g.moveTo(a,b)
+ if(o.kind==='curve')g.bezierCurveTo(...p[1],...p[2],...p[3])
+ else if(o.kind==='rect')g.rect(a,b,c-a,d-b)
+ else if(o.kind==='oval'){g.beginPath();g.ellipse((a+c)/2,(b+d)/2,Math.abs(c-a)/2,Math.abs(d-b)/2,0,0,2*Math.PI)}
+ else for(const pt of p.slice(1))g.lineTo(...pt)
+ if(o.kind==='polygon'){g.closePath();g.fill()}else g.stroke()
+}
+function replay(g=ctx){
+ let first=ops.length-1
+ while(first>0&&!['blank','image'].includes(ops[first].kind))first--
+ blank(g);for(let i=Math.max(0,first);i<ops.length;i++)paint(g,ops[i])
+}
+function buttons(){$('#undo').disabled=loading||!ops.length;$('#redo').disabled=loading||!future.length}
+function commit(o,paintNow=true){
+ if(paintNow)paint(ctx,o)
+ ops.push(o);future=[];buttons();changed()
+}
+$('#undo').onclick=()=>{if(!draft&&ops.length){future.push(ops.pop());replay();buttons();changed()}}
+$('#redo').onclick=()=>{if(!draft&&future.length){const o=future.pop();ops.push(o);paint(ctx,o);buttons();changed()}}
+function local(e){const r=area.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function point(e){const [a,b]=local(e);return [(a-x)/scale,(b-y)/scale]}
+function pinch(){
+ const [[a,b],[c,d]]=Array.from(points.values())
+ return {cx:(a+c)/2,cy:(b+d)/2,len:Math.max(1,Math.hypot(c-a,d-b)),x,y,scale}
+}
+area.onpointerdown=e=>{
+ if(!ready||loading||points.size>=2)return
+ area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
+ if(points.size===2){if(draft){draft=null;replay()}gesture=pinch();return}
+ if(gesture)return
+ const p=point(e),[a,b]=p
+ if(a<0||b<0||a>=W||b>=H)return
+ draft={kind:tool,color,width:+$('#width').value,points:[p]}
+ if(['pen','erase'].includes(tool))segment(ctx,draft,p)
+}
+function move(e){
+ if(!points.has(e.pointerId))return
+ points.set(e.pointerId,local(e))
+ if(gesture){
+  if(points.size===2){
+   const now=pinch(),s=gesture
+   scale=Math.max(base,Math.min(base*16,s.scale*now.len/s.len))
+   x=now.cx-(s.cx-s.x)*scale/s.scale;y=now.cy-(s.cy-s.y)*scale/s.scale;position()
+  }
+  return
+ }
+ if(!draft)return
+ const p=point(e),ps=draft.points
+ if(['pen','erase'].includes(draft.kind)){
+  segment(ctx,draft,ps[ps.length-1],p);ps.push(p)
+ }else if(!['pick','fill'].includes(draft.kind)){
+  ps[1]=p;replay();paint(ctx,draft)
+ }
+}
+area.onpointermove=e=>{const events=e.getCoalescedEvents?.();for(const v of events?.length?events:[e])move(v)}
+function end(e,cancel){
+ if(!points.has(e.pointerId))return
+ if(!cancel)move(e)
+ points.delete(e.pointerId)
+ if(draft){
+  const o=draft;draft=null
+  const [a,b]=o.points[0].map(Math.floor)
+  if(cancel)replay()
+  else if(o.kind==='pick')ink('#'+Array.from(ctx.getImageData(a,b,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''))
+  else if(o.kind==='fill'){o.runs=flood(a,b);commit(o)}
+  else commit(o,false)
+ }
+ if(!points.size){gesture=null;flush()}
+}
+area.onpointerup=e=>end(e,false);area.onpointercancel=area.onlostpointercapture=e=>end(e,true)
+function send(type,data,name){
+ if(!port)return say('対話モードで開いてください')
+ port.postMessage(JSON.stringify({type,data,name}))
+}
+function remote(text){
+ const o=JSON.parse(text),p=o.points
+ if(o.kind==='status')return {width:W,height:H,steps:ops.length}
+ if(o.kind==='sample'){
+  if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.x>=W||o.y<0||o.y>=H)throw Error('座標が範囲外です')
+  return {rgba:Array.from(ctx.getImageData(o.x,o.y,1,1).data)}
+ }
+ const counts={pen:[1,2048],line:[2,2],curve:[4,4],rect:[2,2],oval:[2,2],polygon:[3,2048],fill:[1,1]}
+ const n=counts[o.kind]
+ if(typeof o.kind!=='string'||!Array.isArray(n)||!Array.isArray(p)||p.length<n[0]||p.length>n[1]||
+ !p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<W&&v[1]>=0&&v[1]<H)||
+ typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('描画命令を確認してください')
+ const op={kind:o.kind,color:o.color,points:p,width:o.width??8}
+ if(!Number.isFinite(op.width)||op.width<1||op.width>160)throw Error('線幅は1〜160です')
+ if(o.kind==='fill')op.runs=flood(...p[0].map(Math.floor))
+ commit(op);say('マクロから追加　'+ops.length+' 手順')
+ return {steps:ops.length}
+}
+function flush(){
+ while(queue.length&&ready&&!points.size&&!loading){
+  const text=queue.shift()
+  try{send('reply',JSON.stringify({ok:true,...remote(text)}))}
+  catch(err){send('reply',JSON.stringify({ok:false,error:err.message}))}
+ }
+}
+function imported(data){
+ loading=true
+ const img=new Image()
+ img.onload=()=>{
+  if(img.width*img.height>32000000)say('画像が大きすぎます')
+  else{startWork('image',img)}
+  loading=false;flush()
+ }
+ img.onerror=()=>{loading=false;say('読み込めない画像です');flush()}
+ const mime=data.startsWith('iVBOR')?'png':data.startsWith('/9j/')?'jpeg':data.startsWith('UklGR')?'webp':''
+ if(mime)img.src='data:image/'+mime+';base64,'+data
+ else img.onerror()
+}
+window.addEventListener('message',e=>{
+ if(e.data!=='z2-view'||!e.ports.length||port)return
+ port=e.ports[0]
+ port.onmessage=event=>{
+  const {type,data}=JSON.parse(event.data)
+  if(waiting&&(type==='draftResult'||type==='draftError')){
+   const req=waiting;waiting=null
+   if(type==='draftError')req.reject(Error(data))
+   else req.resolve(data)
+   return
+  }
+  if(ack&&['saveReady','saved','cancel','error'].includes(type)){
+   const pending=ack;ack=null
+   if(type==='error')pending.reject(Error(data))
+   else pending.resolve(type)
+   return
+  }
+  if(type==='message'){
+   if(queue.length>=16)return send('reply','{"ok":false,"error":"busy"}')
+   queue.push(data);flush()
+  }else if(type==='file')imported(data)
+  else if(type==='saved')say('保存しました')
+  else if(type==='cancel')say('キャンセルしました')
+  else if(type==='error')say(data)
+ }
+ boot()
+})
+let slots=[],current=-1,dirty=false,writing=null,timer,waiting=null,booted=false
+function storage(action,slot=0,data){
+ return new Promise((resolve,reject)=>{
+  if(waiting)return reject(Error('下書き処理中'))
+  waiting={resolve,reject}
+  port.postMessage(JSON.stringify({type:'draft',key:'__KEY__',action,slot,data,revision:slots[slot]?.revision||''}))
+ })
+}
+function menu(){
+ const select=$('#menu')
+ select.replaceChildren(new Option(current<0?'作品':'作品 '+(current+1),''),
+  new Option('新規作成（白紙）','blank'),new Option('画像から新規作成','open'))
+ slots.forEach(({revision,time},i)=>{
+  if(revision)select.add(new Option('開く '+(i+1)+'　'+new Date(time).toLocaleString('ja-JP'),String(i)))
+ })
+ if(slots.some(v=>v.revision))select.add(new Option('下書きを削除…','delete'))
+}
+async function persist(){
+ clearTimeout(timer)
+ if(writing)await writing
+ if(!dirty||current<0)return
+ const id=current
+ const data=JSON.stringify(ops.map(o=>o.kind==='image'?{kind:'image',src:o.img.src}:o))
+ if(data.length>12*1024*1024)throw Error('下書き上限12 MiB。PNGで保存してください')
+ dirty=false
+ writing=storage('write',id,data).then(revision=>{
+  slots[id]={revision,time:Date.now()};menu()
+  if(!dirty&&!loading)say('作品 '+(id+1)+'　下書き保存済み')
+ }).catch(e=>{dirty=true;throw e}).finally(()=>{writing=null})
+ await writing
+}
+function changed(){
+ if(!ready||current<0)return
+ dirty=true;clearTimeout(timer)
+ say('下書き保存中…')
+ timer=setTimeout(()=>persist().catch(e=>say('下書き未保存　'+e.message)),300)
+}
+function startWork(kind,img){
+ const id=slots.findIndex(v=>!v.revision)
+ if(id<0)throw Error('5作品までです。不要な下書きを削除してください')
+ current=id;ops=[];future=[];commit(img?{kind,img}:{kind});fit();menu()
+}
+async function restore(id){
+ const list=JSON.parse(await storage('read',id))
+ for(const o of list)if(o.kind==='image'){
+  const img=new Image();img.src=o.src;await img.decode();o.img=img;delete o.src
+ }
+ current=id;ops=list;future=[];replay();fit();menu()
+ say('作品 '+(id+1)+' を開きました')
+}
+async function boot(){
+ if(!port||booted)return
+ booted=true
+ try{
+  slots=(await storage('list')).split(',').map(v=>{
+   const [revision,time]=v.split(':');return {revision,time:+time}
+  })
+  const last=slots.reduce((best,v,i)=>v.revision&&v.time>(slots[best]?.time||0)?i:best,-1)
+  if(last>=0)await restore(last)
+  else startWork('blank')
+  ready=true;buttons();menu();flush()
+  if(last<0)say('作品から新規作成　描くと自動保存')
+ }catch(e){say('下書きを開けません　'+e.message);booted=false}
+}
+function chooseDelete(){
+ const dialog=$('#remove'),select=$('#remove select')
+ select.replaceChildren()
+ slots.forEach((v,i)=>{if(v.revision)select.add(new Option('作品 '+(i+1)+'　'+new Date(v.time).toLocaleString('ja-JP'),String(i)))})
+ dialog.returnValue='';dialog.showModal()
+ return new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue==='yes'?+select.value:-1))
+}
+$('#menu').onchange=async e=>{
+ const kind=e.target.value;e.target.value=''
+ if(!ready||points.size||loading||!kind)return
+ loading=true;buttons()
+ try{
+  try{await persist()}catch(e){
+   const dialog=$('#discard')
+   dialog.returnValue='';dialog.showModal()
+   await new Promise(resolve=>dialog.onclose=resolve)
+   if(dialog.returnValue!=='yes')return say('下書き未保存　'+e.message)
+   const list=await storage('list')
+   slots=list.split(',').map(v=>{
+    const [revision,time]=v.split(':');return {revision,time:+time}
+   })
+   if(slots[current]?.revision)await restore(current)
+   else{ops=[];future=[];replay();menu()}
+   dirty=false
+   return say('変更を破棄しました')
+  }
+  if(kind==='delete'){
+   const id=await chooseDelete()
+   if(id<0)return
+   await storage('delete',id);slots[id]={revision:'',time:0}
+   if(id===current){
+    current=-1;ops=[];future=[];startWork('blank')
+    clearTimeout(timer);dirty=false
+   }
+   menu();say('作品 '+(id+1)+' を削除しました')
+  }else if(/^\d$/.test(kind))await restore(+kind)
+  else if(!slots.some(v=>!v.revision))throw Error('5作品までです。不要な下書きを削除してください')
+  else if(kind==='open')send('open')
+  else startWork(kind)
+ }catch(e){say(e.message)}
+ finally{loading=false;buttons();flush()}
+}
+let ack=null
+function requestSave(type,data,name){
+ return new Promise((resolve,reject)=>{
+  ack={resolve,reject}
+  send(type,data,name)
+ })
+}
+function pngSink(){
+ const block=new Uint8Array(192*1024)
+ let used=0
+ async function flushBlock(){
+  if(!used)return
+  let text=''
+  for(let i=0;i<used;i+=8192)text+=String.fromCharCode(...block.subarray(i,Math.min(i+8192,used)))
+  await requestSave('saveChunk',btoa(text))
+  used=0
+ }
+ async function write(bytes){
+  for(let i=0;i<bytes.length;){
+   const n=Math.min(bytes.length-i,block.length-used)
+   block.set(bytes.subarray(i,i+n),used)
+   i+=n;used+=n
+   if(used===block.length)await flushBlock()
+  }
+ }
+ return {write,flushBlock}
+}
+// PNG chunks use big-endian lengths and CRC32 over type + payload.
+function chunk(type,bytes){
+ const out=new Uint8Array(bytes.length+12),v=new DataView(out.buffer)
+ v.setUint32(0,bytes.length)
+ out.set(new TextEncoder().encode(type),4);out.set(bytes,8)
+ let crc=-1
+ for(let i=4;i<out.length-4;i++){
+  crc^=out[i]
+  for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+ }
+ v.setUint32(out.length-4,~crc)
+ return out
+}
+async function tiled(s,sink){
+ const w=W*s,h=H*s,tw=1440,th=320,pad=16,stride=1+w*3
+ const canvas=document.createElement('canvas')
+ canvas.width=tw+2*pad;canvas.height=th+2*pad
+ const g=canvas.getContext('2d',{willReadFrequently:true})
+ const header=new Uint8Array(13),v=new DataView(header.buffer)
+ v.setUint32(0,w);v.setUint32(4,h);header.set([8,2],8)
+ await sink.write(new Uint8Array([137,80,78,71,13,10,26,10]))
+ await sink.write(chunk('IHDR',header))
+ const zip=new CompressionStream('deflate'),writer=zip.writable.getWriter()
+ const done=zip.readable.pipeTo(new WritableStream({
+  write(bytes){return sink.write(chunk('IDAT',bytes))}
+ }))
+ done.catch(()=>{})
+ try{
+  for(let top=0;top<h;top+=th){
+   const rows=Math.min(th,h-top),band=new Uint8Array(rows*stride)
+   for(let left=0;left<w;left+=tw){
+    const cols=Math.min(tw,w-left)
+    // Keep the same global coordinates and discard the overlap after rasterizing.
+    g.setTransform(s,0,0,s,pad-left,pad-top)
+    replay(g)
+    const pixels=g.getImageData(pad,pad,cols,rows).data
+    let i=0
+    for(let y=0;y<rows;y++){
+     let k=y*stride+1+left*3
+     for(let x=0;x<cols;x++){
+      band[k++]=pixels[i++];band[k++]=pixels[i++];band[k++]=pixels[i++];i++
+     }
+    }
+   }
+   // Sub filter spans tile boundaries. The paper is always opaque.
+   for(let k=0;k<band.length;k+=stride){
+    band[k]=1
+    for(let j=k+stride-1;j>=k+4;j--)band[j]-=band[j-3]
+   }
+   await writer.write(band)
+   say('分割保存 '+Math.round(100*(top+rows)/h)+'%　'+w+' × '+h)
+   await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  await writer.close();await done
+ }catch(e){await writer.abort(e).catch(()=>{});throw e}
+ finally{canvas.width=canvas.height=0}
+ await sink.write(chunk('IEND',[]))
+}
+$('#save').onclick=async()=>{
+ if(points.size||loading||!ready)return
+ const s=+$('#res').value
+ loading=true
+ $('#save').disabled=$('#undo').disabled=$('#redo').disabled=true
+ try{
+  if(!port)throw Error('対話モードで開いてください')
+  await requestSave('saveBegin',undefined,'Paint-'+Date.now()+'.png')
+  const sink=pngSink()
+  if(s===1){
+   const blob=await new Promise(resolve=>paper.toBlob(resolve,'image/png'))
+   await blob.stream().pipeTo(new WritableStream({write:sink.write}))
+  }else await tiled(s,sink)
+  await sink.flushBlock()
+  say('保存先を選択してください')
+  const result=await requestSave('saveEnd')
+  say(result==='saved'?'保存しました':'キャンセルしました')
+ }catch(e){
+  ack=null
+  if(port)send('saveAbort')
+  say('保存できません（上限256 MiB） '+e.message)
+ }
+ finally{loading=false;$('#save').disabled=false;buttons();flush()}
+}
+ink(color);choose('pen');buttons();blank(ctx)
+</script></html>

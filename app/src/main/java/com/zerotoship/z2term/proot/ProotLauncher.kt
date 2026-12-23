@@ -1819,6 +1819,12 @@ class ProotLauncher(private val context: Context) {
                 setExecutable(true, false)
             }
             val samples = File(rootfs, "usr/local/share/z2term/macros").apply { mkdirs() }
+            val painter = File(samples.parentFile, "painter.html")
+            val template = context.assets.open("painter.html").bufferedReader().use { it.readText() }
+            if (!painter.isFile || painter.readText() != template) {
+                painter.writeText(template)
+                painter.setReadable(true, false)
+            }
             val bodies = z2MacroSamples(lang = lang)
             // 書き出す前の同梱版 (= 前回の起動の版)。昔入れたコピーが書き換え前かを見分ける (1.0.198)。
             val before = bodies.keys.mapNotNull { name ->
