@@ -619,6 +619,15 @@ internal class ActionMacrosEditor(
             add(setting(R.string.action_edit_screen, document.header("screen") ?: "—") {
                 editHeader("screen", R.string.action_edit_screen, document.header("screen") ?: "current")
             })
+            val speed = document.header("dragspeed") ?: "1"
+            add(setting(R.string.action_drag_speed, "×$speed") {
+                val speeds = ActionDefinition.DRAG_SPEEDS
+                showManaged(ActionUi.choices(this, getString(R.string.action_drag_speed), speeds.map { "×$it" }) { index ->
+                    raw = if (speeds[index] == 1) document.withoutHeader("dragspeed")
+                        else document.withHeader("dragspeed", speeds[index].toString())
+                    render()
+                })
+            })
             // 強さを 0〜20 で入れる (0 はなし、on は 5)。
             val human = document.header("human") ?: "off"
             add(setting(R.string.action_edit_human, human) {

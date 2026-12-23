@@ -99,6 +99,7 @@
     <string name="action_edit_human_hint">0 sampai 20 (0 = nonaktif, on = 5; makin besar makin goyang)</string>
     <string name="action_macro_human_on">Masukan alami: aktif</string>
     <string name="action_macro_human_off">Masukan alami: nonaktif</string>
+    <string name="action_drag_speed">Kecepatan seret</string>
     <string name="action_overlay_human_level">Goyangan</string>
     <string name="action_overlay_human_less">Kurangi goyangan</string>
     <string name="action_overlay_human_more">Tambah goyangan</string>

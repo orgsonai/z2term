@@ -99,6 +99,7 @@
     <string name="action_edit_human_hint">0〜20（0 はなし、on は 5。大きいほど揺れる）</string>
     <string name="action_macro_human_on">人らしい操作: オン</string>
     <string name="action_macro_human_off">人らしい操作: オフ</string>
+    <string name="action_drag_speed">なぞる速度</string>
     <string name="action_overlay_human_level">揺れ</string>
     <string name="action_overlay_human_less">揺れを弱く</string>
     <string name="action_overlay_human_more">揺れを強く</string>

@@ -9,6 +9,31 @@ class ActionDefinitionTest {
     private fun rejects(block: () -> Unit) {
         try { block(); fail("Invalid macro was accepted") } catch (_: IllegalArgumentException) { }
     }
+    @Test fun dragSpeedPreservesEveryWaypointAndScalesAbsoluteTimes() {
+        val body = "version=2\nscreen=current\ntarget org.example.app\ndrag px 20 1,2 3,4 5,6 7,8 9,10 exact"
+        val original = ActionDefinition.parse(body, screen)
+        val drag = original.steps.single() as ActionDefinition.Step.Stroke
+        assertSame(drag, drag.atDragSpeed(original.dragSpeed))
+        for (speed in listOf(1, 2, 4, 8)) {
+            val saved = ActionDefinition.parse("dragspeed=$speed\n$body", screen)
+            assertEquals(speed, ActionDefinition.parse(saved.text).dragSpeed)
+            val fast = drag.atDragSpeed(saved.dragSpeed)
+            assertEquals(80L / speed, fast.durationMs)
+            assertTrue(fast.exact)
+            assertEquals(drag.path.map { it.x to it.y }, fast.path.map { it.x to it.y })
+            assertTrue(fast.path.zipWithNext().all { (a, b) -> a.ms < b.ms })
+            assertEquals(fast.ms, fast.path.last().ms)
+        }
+        for (bad in listOf("0", "-1", "3", "9", "x", "2\ndragspeed=4")) {
+            rejects { ActionDefinition.parse("dragspeed=$bad\n$body", screen) }
+        }
+    }
+    @Test fun generatedDragUsesRunSpeedWhileOtherStrokesKeepTheirTiming() {
+        val strokes = ActionDefinition.fragment("drag px 20 1,2 3,4\nswipe px 1 2 3 4 300\ntap px 4 5",
+            screen, "org.example.app").filterIsInstance<ActionDefinition.Step.Stroke>()
+        assertEquals(3L, strokes.first().atDragSpeed(8).ms)
+        strokes.drop(1).forEach { assertSame(it, it.atDragSpeed(8)) }
+    }
     @Test fun coordinatesAndTargetRoundTripWithoutDependingOnCurrentDisplay() {
         val definition = parse("tap percent 50 50\nlong-press px 100 200 600\nswipe percent 50 80 50 20 400")
         assertEquals(definition, ActionDefinition.parse(definition.text))

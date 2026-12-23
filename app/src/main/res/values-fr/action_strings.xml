@@ -99,6 +99,7 @@
     <string name="action_edit_human_hint">0 à 20 (0 = désactivé, on = 5 ; plus grand bouge davantage)</string>
     <string name="action_macro_human_on">Saisie naturelle : activée</string>
     <string name="action_macro_human_off">Saisie naturelle : désactivée</string>
+    <string name="action_drag_speed">Vitesse de glissement</string>
     <string name="action_overlay_human_level">Tremblement</string>
     <string name="action_overlay_human_less">Moins de tremblement</string>
     <string name="action_overlay_human_more">Plus de tremblement</string>

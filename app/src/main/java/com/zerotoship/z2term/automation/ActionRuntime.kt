@@ -44,6 +44,7 @@ internal object ActionRuntime {
         /** 始めた時のマクロの本文 (名前 → 本文)。止まった場所の行を知らせるのに使う (途中で編集されてもずれない)。 */
         val sources: Map<String, String> = emptyMap()) {
         val definition get() = program.root
+        var dragSpeed = program.root.dragSpeed
         /** 人らしい操作の強さ (0 はなし)。最初のマクロの `human=` で始まり、停止の帯の ～ で入り切りできる。 */
         var humanLevel: Int = program.root.humanLevel
         /** ～ で切ったあと入れ直すときの強さ。 */
@@ -195,6 +196,7 @@ internal object ActionRuntime {
                 }
                 run.human
             }, humanOn = run.human,
+            dragSpeed = { run.dragSpeed }, setDragSpeed = { if (current === run) run.dragSpeed = it },
             // ～ の長押し (1.1.58): 変えた強さはこの実行に次の手順から効かせ、最初のマクロの human= にも書く。
             level = { if (run.human) run.humanLevel else run.humanRestore },
             setLevel = { level ->
@@ -552,8 +554,9 @@ internal object ActionRuntime {
         return null
     }
     /** 座標の指を送る。停止の帯をよけ、人らしい操作 (human=) と軌跡の表示 (設定) を掛ける。 */
-    private fun send(run: Run, stroke: ActionDefinition.Step.Stroke, done: (String?) -> Unit): (() -> Unit)? {
+    private fun send(run: Run, original: ActionDefinition.Step.Stroke, done: (String?) -> Unit): (() -> Unit)? {
         // Only where a finger lands decides which window receives it; avoid the stop bar along the whole path.
+        val stroke = original.atDragSpeed(run.dragSpeed)
         val points = stroke.tracks(run.screen).flatten()
         return ActionRunOverlay.clear({ box -> points.any { box.contains(it.x.toInt(), it.y.toInt()) } }, ::schedule, done) { finished ->
             check(current === run) { "Stopped" }

@@ -25,7 +25,7 @@ z2term
 │   └── Devices .......... USB serial, serial over Wi-Fi
 ├── Automate
 │   ├── Triggers ......... run scripts on charging, time, Wi-Fi, SMS, notifications ...
-│   ├── Screen macros .... record taps and swipes, play them back
+│   ├── Screen macros .... record taps and swipes, adjust drag speed
 │   └── AI ............... let an AI operate other apps and serial devices (MCP)
 ├── Android, handier
 │   ├── Edge panels ...... commands and apps from the edge of the screen

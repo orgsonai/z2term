@@ -99,6 +99,7 @@
     <string name="action_edit_human_hint">0～20（0 为关闭，on 为 5；越大抖动越明显）</string>
     <string name="action_macro_human_on">拟人操作：开</string>
     <string name="action_macro_human_off">拟人操作：关</string>
+    <string name="action_drag_speed">拖动速度</string>
     <string name="action_overlay_human_level">抖动</string>
     <string name="action_overlay_human_less">减弱抖动</string>
     <string name="action_overlay_human_more">增强抖动</string>

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.145 (versionCode 1318)** Choose 1×, 2×, 4× or 8× drag speed in a screen macro. Long-press ～ on the running bar to switch speeds during playback.
+
 **1.2.144 (versionCode 1317)** The Tips in the settings are now sorted into six groups (toolbar, tabs, split and broadcast, built-in keyboard, action macros and edge panel, terminal and commands), with one "gesture → result" line each. Added double-tapping 🔅 (brightness), ⚪ (terminal log settings) and ⌨ (hide or show), and long-pressing "New tab" in the group editor.
 
 **1.2.143 (versionCode 1316)** The Tips in the settings now cover long-pressing the action macro bar: the name opens the list and run history, and ～ opens the strength of human-like input. The tip about three-finger scrolling in the GUI is gone, since GUI finger gestures can now be changed in the settings.

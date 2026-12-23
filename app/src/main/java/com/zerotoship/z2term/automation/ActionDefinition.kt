@@ -20,7 +20,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
      * `cleanup=シェル` (1.0.205): 止めた・失敗した・時間切れのときに流すシェルの命令 (最後まで終わったときは流さない)。
      * 手順ではなくシェルなのは、画面が消えて止まったときにも動くようにするため (手順は画面が点いていないと動けない)。
      */
-    val cleanup: String? = null) {
+    val cleanup: String? = null, val dragSpeed: Int = 1) {
     val human get() = humanLevel > 0
     /**
      * [values] を入れた、この呼び出し用の定義。`$n` を含む行はここで初めて本当の値で検査する。
@@ -107,6 +107,13 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
              * `swipe … accelerate`。人らしい操作を入れても払いのまま。`drag` は最後の区間を加速にする。
              */
             val fling: Boolean = false) : Step {
+            // Scale absolute timestamps so fractional intervals do not accumulate rounding errors.
+            fun atDragSpeed(speed: Int): Stroke {
+                if (!waypoints || speed == 1) return this
+                require(speed in DRAG_SPEEDS)
+                val scaled = path.map { it.copy(ms = (it.ms + speed / 2) / speed) }
+                return copy(path = scaled, ms = scaled.last().ms)
+            }
             val durationMs get() = ms * taps + gapMs * (taps - 1)
             fun tracks(screen: Screen): List<List<ActionGesture.Point>> {
                 val tracks = listOf(timedPoints(screen)) + if (secondPath.isEmpty()) emptyList()
@@ -257,7 +264,8 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             val shell = shellStart(line)
             return if (shell != null && found > shell) null else found
         }
-        val HEADERS = setOf("version", "timeout", "screen", "human", "jitter", "routine", "cleanup")
+        val DRAG_SPEEDS = listOf(1, 2, 4, 8)
+        val HEADERS = setOf("dragspeed", "version", "timeout", "screen", "human", "jitter", "routine", "cleanup")
         /** 行末に `exact` を付けられる座標の手順 (1.0.203)。 */
         val EXACT_VERBS = setOf("tap", "long-press", "swipe", "double-tap", "pinch-in", "pinch-out", "swipe-two", "drag",
             "touch", "swipe-path", "swipe-two-path")
@@ -683,6 +691,10 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                 require(reads.all { (x, y) -> x < screen.width && y < screen.height }) { "read-colors points are outside the saved screen" }
             }
             flat.filterIsInstance<Step.Stroke>().forEach { it.tracks(screen!!) }
+            val dragSpeed = headers["dragspeed"]?.let { raw ->
+                DRAG_SPEEDS.firstOrNull { it.toString() == raw }
+                    ?: throw IllegalArgumentException("dragspeed must be 1, 2, 4 or 8")
+            } ?: 1
             val human = when (val value = headers["human"]) {
                 null, "off" -> 0
                 "on" -> ActionHumanize.DEFAULT_LEVEL
@@ -697,7 +709,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             }
             val cleanup = headers["cleanup"]?.trim()?.takeIf { it.isNotEmpty() }
             return ActionDefinition(lines.joinToString("\n").trimEnd() + "\n", timeout * 1000, screen, steps.toList(), human,
-                args.orEmpty(), templated, jitter, routine, cleanup)
+                args.orEmpty(), templated, jitter, routine, cleanup, dragSpeed)
         }
     }
 }

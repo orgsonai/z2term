@@ -130,6 +130,7 @@ internal object ActionRunOverlay {
         force: Boolean = false, owner: Owner = Owner.MACRO, stopLabel: String? = null,
         human: (() -> Boolean)? = null, humanOn: Boolean = false,
         level: (() -> Int)? = null, setLevel: ((Int) -> Boolean)? = null, openList: (() -> Unit)? = null,
+        dragSpeed: (() -> Int)? = null, setDragSpeed: ((Int) -> Unit)? = null,
         tapText: (() -> Unit)? = null): Boolean {
         dismiss()
         if (host == null || !(force || enabled(host))) return false
@@ -158,7 +159,7 @@ internal object ActionRunOverlay {
             paintHuman(humanOn)
         }
         // ～ の長押しで揺れの強さの行を開く (1.1.58)。変えるとこの実行にすぐ効き、マクロの human= にも書く。
-        val levelRow = if (human != null && level != null && setLevel != null) LevelRow(host) { paintHuman(setLevel(it)) } else null
+        val levelRow = if (human != null && level != null && setLevel != null) LevelRow(host, dragSpeed, setDragSpeed) { paintHuman(setLevel(it)) } else null
         val stopText = control(host, "■", ActionUi.dangerColor, stopLabel ?: host.getString(R.string.action_macro_stop), stop)
         val bar = handle(host).apply {
             setPadding(dp(12), dp(4), dp(4), dp(4))
@@ -362,7 +363,8 @@ internal object ActionRunOverlay {
      * ～ の長押しで出す揺れの強さの行 (1.1.58)。「揺れ − 5 +」。− と + で 1〜[ActionHumanize.MAX_LEVEL]、
      * 押すたびに [change] へ渡す。押せるのは本物の指だけ ([genuineTaps])。
      */
-    private class LevelRow(host: Context, private val change: (Int) -> Unit) {
+    private class LevelRow(host: Context, dragSpeed: (() -> Int)? = null, setDragSpeed: ((Int) -> Unit)? = null,
+        private val change: (Int) -> Unit) {
         private var level = ActionHumanize.DEFAULT_LEVEL
         private val value = ActionUi.label(host, "", 15f, ActionUi.textColor, ActionUi.medium).apply {
             gravity = Gravity.CENTER; minWidth = ActionUi.dp(host, 32)
@@ -381,6 +383,21 @@ internal object ActionRunOverlay {
             addView(ActionUi.label(host, host.getString(R.string.action_overlay_human_level), 11f, ActionUi.mutedColor))
             addView(minus, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ActionUi.dp(host, 4) })
             addView(value); addView(plus)
+            if (dragSpeed != null && setDragSpeed != null) {
+                val speeds = ActionDefinition.DRAG_SPEEDS
+                lateinit var button: TextView
+                fun refreshSpeed() {
+                    button.text = "×${dragSpeed()}"
+                    button.contentDescription = host.getString(R.string.action_drag_speed) + " " + button.text
+                }
+                button = control(host, "", ActionUi.accentColor, "") {
+                    setDragSpeed(speeds[(speeds.indexOf(dragSpeed()) + 1) % speeds.size])
+                    refreshSpeed()
+                }
+                refreshSpeed()
+                genuineTaps(button)
+                addView(button)
+            }
         }
         init { genuineTaps(minus); genuineTaps(plus) }
         private fun step(delta: Int) {

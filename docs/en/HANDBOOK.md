@@ -1366,6 +1366,8 @@ when a `z2-when` rule fired **without opening the app**.
 
 **Bar to choose and run a macro (1.0.102)**: put `z2-action pick` on an edge panel or a tile ("Action macro: choose and run" in the item editor's macro list). Pressing it shows a bar over the current app: choose with "name ▾", run with ▶, close with ×. Once the run starts the bar turns into the stop bar and closes when the macro ends, so one icon covers every macro. That icon gets its own drawing (▶ with three lines) automatically (1.0.104).
 
+**Drag speed (1.2.145)** Choose Drag speed in the screen macro editor and save 1×, 2×, 4× or 8×. During playback, long-press ～ on the stop bar and tap the multiplier to cycle speeds. The change starts with the next Drag through points step and lasts for this run. Waits keep their original duration. Reduce the speed if strokes are missing.
+
 **Drag through points (1.0.35)**: screen-action macros have a new step, Drag through points. Tap the points in order with Pick coordinates and choose the time per segment; on replay the finger moves through all of them without lifting. Made for screens such as board puzzles where lifting the finger ends the move. Details: [Android action macros](ACTION-MACROS.md).
 
 **Named Android action macros (0.8.571)**: Save text definitions through the CLI and run coordinate taps, holds, swipes, waits, app launches, shell commands and timed scrolling through one runtime. Execution provides one active run, completion tracking, cancellation, deadlines and history. Panels, tiles, existing macros and z2-when call the same definitions. See [Android action macros](ACTION-MACROS.md) for syntax, limits and examples. Build and device behavior not yet verified.

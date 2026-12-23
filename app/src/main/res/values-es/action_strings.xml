@@ -99,6 +99,7 @@
     <string name="action_edit_human_hint">0 a 20 (0 = desactivado, on = 5; más alto se mueve más)</string>
     <string name="action_macro_human_on">Entrada humana: activada</string>
     <string name="action_macro_human_off">Entrada humana: desactivada</string>
+    <string name="action_drag_speed">Velocidad de arrastre</string>
     <string name="action_overlay_human_level">Temblor</string>
     <string name="action_overlay_human_less">Menos temblor</string>
     <string name="action_overlay_human_more">Más temblor</string>
