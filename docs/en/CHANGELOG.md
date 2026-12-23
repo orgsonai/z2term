@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.158 (versionCode 1331)** The bundled Painter sample now draws one large picture tile by tile. Choose any picture size when creating it; it is split into screen-sized tiles (1080 × 1320 px). Pick the tile to draw with the tile button; strokes crossing an edge continue in the next tile. Save writes the whole picture as one PNG. Earlier drafts still open.
+
 **1.2.157 (versionCode 1330)** Link handling in QR tools gains Choose app: pick an app from the list to open links of that scheme in it.
 
 **1.2.156 (versionCode 1329)** `run-output` in screen macros can now produce up to 4096 steps instead of 64 (output is still limited to 64 KiB). Long outputs no longer need splitting into many runs, which paused at every switch. Hand-written macros keep the limit of 64.

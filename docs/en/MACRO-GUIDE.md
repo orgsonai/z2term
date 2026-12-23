@@ -309,7 +309,7 @@ prerequisite → 3-A).
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | Register / delete **a resident server** and start / stop it (see below) | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | Register / delete **connections** and open SSH, SFTP or a service (1.1.95; `z2-conn --help`) | TSV |
 | `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `update` replaces only unedited copies, 1.0.198) | — |
-| `painter.sh` | `z2-macro run painter` | Bundled sample Painter (interactive HTML). After confirming, the work button (作品) lists drafts (up to five) as thumbnails, or starts from a blank page or an image. Drafts save themselves once drawing pauses for 5 seconds. Save asks for a scale (1×, 2×, 4× or 8×) and shows tiles over the picture (each 1080 × 1320 px); the chosen area becomes one PNG. |
+| `painter.sh` | `z2-macro run painter` | Bundled sample Painter (interactive HTML) for one picture larger than the screen. Choose the picture size when creating it (64 to 16384 px wide and high); it is split into screen-sized tiles (1080 × 1320 px). Pick a tile from the map of the whole picture with the tile button and draw tile by tile; strokes crossing a tile edge continue in the next tile. Save writes the whole picture as one PNG (or only the tile on screen). The work button lists drafts as thumbnails; drafts save themselves once drawing pauses for 5 seconds. |
 
 ### `z2-notify -b` (get an answer back = interactive macros)
 

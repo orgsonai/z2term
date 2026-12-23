@@ -30,10 +30,10 @@ footer i{display:block;width:clamp(21px,7vw,33px);height:clamp(21px,7vw,33px);bo
 #custom label{display:flex;align-items:center;gap:12px}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
-#works{background:#293039;border-radius:4px}
+#works,#tile{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
-.row{display:flex;gap:6px;flex-wrap:wrap}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .row button{flex:1;border:1px solid #4a525c;border-radius:4px}
 .end{display:flex;justify-content:space-between;gap:6px;margin-top:8px}
 .danger{color:#ff9999}
@@ -45,11 +45,15 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 .card .none{background:#3a414b}
 .card span{padding:0 6px}
 .card .del{min-height:34px;font-size:12px;color:#ff9999;border-top:1px solid #4a525c}
-#tiles{display:block;margin:8px auto;width:min(100%,calc(50vh*1080/1320));aspect-ratio:1080/1320;touch-action:none}
+#presets button{white-space:nowrap;padding:0 4px}
+#size label{flex:1;display:flex;align-items:center;gap:6px;font-size:13px}
+#size input{flex:1;background:#11151b;border:1px solid #4a525c;border-radius:4px;user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
+#mapView{display:block;margin:6px auto;max-width:100%;max-height:60vh;touch-action:manipulation}
 </style>
 <header>
 <button id="undo" aria-label="元に戻す">↶</button><button id="redo" aria-label="やり直す">↷</button>
 <button id="works">作品</button>
+<button id="tile" aria-label="描くマスを選ぶ">マス</button>
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
 </header>
@@ -65,19 +69,35 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p></p>
 <div class="end"><button type="button" id="saveDraft">今すぐ保存</button><button value="close">閉じる</button></div></form></dialog>
 <dialog id="remove"><form method="dialog"><p id="removeText"></p><div class="end"><button value="no">戻る</button><button value="yes" class="danger">削除する</button></div></form></dialog>
+<dialog id="size"><form method="dialog">
+<p>描きたい絵の大きさ（px）を決めます。画面 1 枚ぶん（1080 × 1320）ずつのマスに分かれ、マスを 1 つずつ描いて大きな 1 枚にします。下のボタンはマスの数（横×縦）です。</p>
+<div class="row" id="presets"></div>
+<div class="row"><label>幅<input id="cw" inputmode="numeric" maxlength="5"></label><label>高さ<input id="ch" inputmode="numeric" maxlength="5"></label></div>
+<p id="sizeInfo"></p>
+<div class="end"><button value="no">戻る</button><button value="yes" id="sizeGo">作る</button></div></form></dialog>
+<dialog id="map"><form method="dialog">
+<p id="mapInfo"></p>
+<canvas id="mapView"></canvas>
+<div class="end"><span></span><button value="no">閉じる</button></div></form></dialog>
 <dialog id="export"><form method="dialog">
-<div class="row" id="scales"></div>
-<canvas id="tiles"></canvas>
-<div class="row"><button type="button" id="pickAll">全部</button><button type="button" id="pickNone">選択を解除</button></div>
 <p id="exportInfo"></p>
-<div class="end"><button value="no">戻る</button><button value="yes" id="exportGo">保存</button></div></form></dialog>
+<div class="row"><button type="button" id="exportAll">全体を 1 枚で保存</button><button type="button" id="exportTile">このマスだけ保存</button></div>
+<div class="end"><span></span><button value="no">戻る</button></div></form></dialog>
 <script>
 'use strict'
-const $=s=>document.querySelector(s),paper=$('canvas'),area=$('main'),W=1080,H=1320
+// One large picture (CW × CH px) drawn tile by tile. A tile is always 1080 × 1320 picture pixels, whatever
+// the phone's screen or zoom: the screen only shows the tile scaled. Strokes are kept in picture coordinates,
+// so a stroke that crosses a tile edge continues in the next tile, and saving writes the whole picture at once.
+const $=s=>document.querySelector(s),paper=$('main canvas'),area=$('main'),TW=1080,TH=1320,MAX_SIDE=16384
 const ctx=paper.getContext('2d',{willReadFrequently:true})
 const say=t=>$('aside').textContent=t
-let color='#151731',tool='pen',port=null,ready=false,ops=[],future=[],draft=null,points=new Map(),gesture=null
+let color='#151731',tool='pen',port=null,ready=false,ops=[],draft=null,points=new Map(),gesture=null
 let scale=1,base=1,x=0,y=0,queue=[],loading=false
+let CW=TW,CH=TH,background=null,tx=0,ty=0,clipped=false
+/** Redo per tile: undo and redo act on the strokes started in the tile being drawn. */
+let futures=new Map()
+const cols=()=>Math.ceil(CW/TW),rows=()=>Math.ceil(CH/TH),tileIndex=()=>ty*cols()+tx
+const ox=()=>tx*TW,oy=()=>ty*TH
 const tools={pen:['✎','ペン'],erase:['▱','消す'],fill:['◩','塗る'],pick:['⌖','採色'],line:['╱','直線'],rect:['□','四角'],oval:['○','楕円']}
 function choose(k){
  tool=k
@@ -108,16 +128,15 @@ $('#ok').onclick=()=>{
 }
 $('#width').oninput=e=>$('output').value=e.target.value+' px'
 function position(){
- x=Math.min(area.clientWidth-40,Math.max(40-W*scale,x));y=Math.min(area.clientHeight-40,Math.max(40-H*scale,y))
+ x=Math.min(area.clientWidth-40,Math.max(40-TW*scale,x));y=Math.min(area.clientHeight-40,Math.max(40-TH*scale,y))
  paper.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
  $('#fit').textContent=Math.round(100*scale/base)+'%'
 }
 function fit(){
- base=scale=Math.min((area.clientWidth-12)/W,(area.clientHeight-12)/H)
- x=(area.clientWidth-W*scale)/2;y=(area.clientHeight-H*scale)/2;position()
+ base=scale=Math.min((area.clientWidth-12)/TW,(area.clientHeight-12)/TH)
+ x=(area.clientWidth-TW*scale)/2;y=(area.clientHeight-TH*scale)/2;position()
 }
 $('#fit').onclick=fit;new ResizeObserver(fit).observe(area)
-function blank(g){g.fillStyle='#ffffff';g.fillRect(0,0,W,H)}
 function segment(g,o,a,b){
  g.lineWidth=o.width;g.lineJoin=g.lineCap='round'
  g.strokeStyle=g.fillStyle=o.kind==='erase'?'#ffffff':o.color
@@ -125,23 +144,24 @@ function segment(g,o,a,b){
  if(!b){g.arc(...a,o.width/2,0,2*Math.PI);g.fill()}
  else{g.moveTo(...a);g.lineTo(...b);g.stroke()}
 }
-// Scanline flood fill. Store horizontal runs for deterministic replay at any export size.
+// Scanline flood fill on the tile on screen (x, y in tile pixels). Runs are stored in picture coordinates,
+// so a fill stops at the tile edge and replays the same at any size.
 function flood(x,y){
- const data=ctx.getImageData(0,0,W,H),pixels=new Uint32Array(data.data.buffer)
- const target=pixels[y*W+x],todo=[y*W+x],runs=[]
+ const data=ctx.getImageData(0,0,TW,TH),pixels=new Uint32Array(data.data.buffer)
+ const target=pixels[y*TW+x],todo=[y*TW+x],runs=[],dx=ox(),dy0=oy()
  while(todo.length){
   const i=todo.pop()
   if(pixels[i]!==target)continue
-  const row=Math.floor(i/W),start=row*W
+  const row=Math.floor(i/TW),start=row*TW
   let l=i,r=i
   while(l>start&&pixels[l-1]===target)l--
-  while(r<start+W-1&&pixels[r+1]===target)r++
+  while(r<start+TW-1&&pixels[r+1]===target)r++
   pixels.fill(0,l,r+1)
-  runs.push(l-start,row,r-l+1)
-  for(const dy of [-W,W]){
+  runs.push(l-start+dx,row+dy0,r-l+1)
+  for(const dy of [-TW,TW]){
    let on=false
    for(let j=l;j<=r;j++){
-    const yes=pixels[j+dy]===target
+    const yes=j+dy>=0&&j+dy<pixels.length&&pixels[j+dy]===target
     if(yes&&!on)todo.push(j+dy)
     on=yes
    }
@@ -150,11 +170,6 @@ function flood(x,y){
  return runs
 }
 function paint(g,o){
- if(o.kind==='blank')return blank(g)
- if(o.kind==='image'){
-  blank(g);const f=Math.min(W/o.img.width,H/o.img.height),w=o.img.width*f,h=o.img.height*f
-  return g.drawImage(o.img,(W-w)/2,(H-h)/2,w,h)
- }
  g.lineWidth=o.width;g.lineJoin=g.lineCap='round';g.strokeStyle=g.fillStyle=o.color
  if(o.kind==='fill'){
   const r=o.runs;for(let i=0;i<r.length;i+=3)g.fillRect(r[i],r[i+1],r[i+2],1)
@@ -172,20 +187,67 @@ function paint(g,o){
  else for(const pt of p.slice(1))g.lineTo(...pt)
  if(o.kind==='polygon'){g.closePath();g.fill()}else g.stroke()
 }
-function replay(g=ctx,list=ops){
- let first=list.length-1
- while(first>0&&!['blank','image'].includes(list[first].kind))first--
- blank(g);for(let i=Math.max(0,first);i<list.length;i++)paint(g,list[i])
+/** Bounding box of a stroke in picture coordinates, to draw only what touches the area being drawn. */
+const boxes=new WeakMap()
+function box(o){
+ let b=boxes.get(o);if(b)return b
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+ if(o.kind==='fill'){const r=o.runs;for(let i=0;i<r.length;i+=3){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]+r[i+2]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1]+1)}}
+ else{const w=(o.width||1)/2+2;for(const [a,c] of o.points){x0=Math.min(x0,a-w);x1=Math.max(x1,a+w);y0=Math.min(y0,c-w);y1=Math.max(y1,c+w)}}
+ b=[x0,y0,x1,y1];boxes.set(o,b);return b
 }
-function buttons(){$('#undo').disabled=loading||!ops.length;$('#redo').disabled=loading||!future.length}
+const work=()=>({w:CW,h:CH,background,ops})
+/** Draws the area [x0, y0, x1, y1] of a picture; [g] already maps picture coordinates. */
+function replay(g,rect,w=work()){
+ g.fillStyle='#ffffff';g.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1])
+ if(w.background){
+  const im=w.background,f=Math.min(w.w/im.width,w.h/im.height),iw=im.width*f,ih=im.height*f
+  g.drawImage(im,(w.w-iw)/2,(w.h-ih)/2,iw,ih)
+ }
+ for(const o of w.ops){const b=box(o);if(b[2]>rect[0]&&b[0]<rect[2]&&b[3]>rect[1]&&b[1]<rect[3])paint(g,o)}
+}
+/** Shows the current tile. Outside the picture (the last row or column) stays grey. */
+function view(){
+ if(clipped)ctx.restore()
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
+ ctx.save();clipped=true
+ ctx.beginPath();ctx.rect(0,0,Math.min(TW,CW-ox()),Math.min(TH,CH-oy()));ctx.clip()
+ ctx.setTransform(1,0,0,1,-ox(),-oy())
+ replay(ctx,[ox(),oy(),ox()+TW,oy()+TH])
+ tileLabel()
+}
+function tileLabel(){$('#tile').textContent=cols()*rows()>1?'マス '+(tx+1)+'-'+(ty+1):'マス'}
+function goTile(nx,ny){
+ if(draft||points.size||nx<0||ny<0||nx>=cols()||ny>=rows())return
+ tx=nx;ty=ny;view();buttons()
+ say('マス '+(tx+1)+'-'+(ty+1)+'（全 '+cols()+' × '+rows()+'）')
+}
+const mine=o=>o.t===tileIndex()
+function buttons(){
+ $('#undo').disabled=loading||!ops.some(mine)
+ $('#redo').disabled=loading||!(futures.get(tileIndex())||[]).length
+}
 function commit(o,paintNow=true){
+ if(o.t===undefined)o.t=tileIndex()
  if(paintNow)paint(ctx,o)
- ops.push(o);future=[];buttons();changed()
+ ops.push(o);futures.set(o.t,[]);buttons();changed(ops.length-1)
 }
-$('#undo').onclick=()=>{if(!draft&&ops.length){future.push(ops.pop());replay();buttons();changed()}}
-$('#redo').onclick=()=>{if(!draft&&future.length){const o=future.pop();ops.push(o);paint(ctx,o);buttons();changed()}}
+$('#undo').onclick=()=>{
+ if(draft)return
+ let i=ops.length-1;while(i>=0&&!mine(ops[i]))i--
+ if(i<0)return
+ const [o]=ops.splice(i,1)
+ const f=futures.get(o.t)||[];f.push(o);futures.set(o.t,f)
+ view();buttons();changed(i)
+}
+$('#redo').onclick=()=>{
+ const f=futures.get(tileIndex())||[]
+ if(draft||!f.length)return
+ const o=f.pop();ops.push(o);paint(ctx,o);buttons();changed(ops.length-1)
+}
 function local(e){const r=area.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
-function point(e){const [a,b]=local(e);return [(a-x)/scale,(b-y)/scale]}
+/** Tile pixels under the finger, and the same point in picture coordinates. */
+function point(e){const [a,b]=local(e),u=(a-x)/scale,v=(b-y)/scale;return {tile:[u,v],at:[u+ox(),v+oy()]}}
 function pinch(){
  const [[a,b],[c,d]]=Array.from(points.values())
  return {cx:(a+c)/2,cy:(b+d)/2,len:Math.max(1,Math.hypot(c-a,d-b)),x,y,scale}
@@ -193,12 +255,12 @@ function pinch(){
 area.onpointerdown=e=>{
  if(!ready||loading||points.size>=2)return
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
- if(points.size===2){if(draft){draft=null;replay()}gesture=pinch();return}
+ if(points.size===2){if(draft){draft=null;view()}gesture=pinch();return}
  if(gesture)return
- const p=point(e),[a,b]=p
- if(a<0||b<0||a>=W||b>=H)return
- draft={kind:tool,color,width:+$('#width').value,points:[p]}
- if(['pen','erase'].includes(tool))segment(ctx,draft,p)
+ const {tile:[u,v],at}=point(e)
+ if(u<0||v<0||u>=TW||v>=TH||at[0]>=CW||at[1]>=CH)return
+ draft={kind:tool,color,width:+$('#width').value,points:[at],tile:[u,v]}
+ if(['pen','erase'].includes(tool))segment(ctx,draft,at)
 }
 function move(e){
  if(!points.has(e.pointerId))return
@@ -212,11 +274,11 @@ function move(e){
   return
  }
  if(!draft)return
- const p=point(e),ps=draft.points
+ const p=point(e).at,ps=draft.points
  if(['pen','erase'].includes(draft.kind)){
   segment(ctx,draft,ps[ps.length-1],p);ps.push(p)
  }else if(!['pick','fill'].includes(draft.kind)){
-  ps[1]=p;replay();paint(ctx,draft)
+  ps[1]=p;view();paint(ctx,draft)
  }
 }
 area.onpointermove=e=>{const events=e.getCoalescedEvents?.();for(const v of events?.length?events:[e])move(v)}
@@ -226,8 +288,8 @@ function end(e,cancel){
  points.delete(e.pointerId)
  if(draft){
   const o=draft;draft=null
-  const [a,b]=o.points[0].map(Math.floor)
-  if(cancel)replay()
+  const [a,b]=o.tile.map(Math.floor);delete o.tile
+  if(cancel)view()
   else if(o.kind==='pick')ink('#'+Array.from(ctx.getImageData(a,b,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''))
   else if(o.kind==='fill'){o.runs=flood(a,b);commit(o)}
   else commit(o,false)
@@ -239,21 +301,32 @@ function send(type,data,name){
  if(!port)return say('対話モードで開いてください')
  port.postMessage(JSON.stringify({type,data,name}))
 }
+/** Commands from a macro (`painter.sh send`). Points are picture coordinates. */
 function remote(text){
  const o=JSON.parse(text),p=o.points
- if(o.kind==='status')return {width:W,height:H,steps:ops.length}
+ if(o.kind==='status')return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],steps:ops.length}
+ if(o.kind==='tile'){
+  if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.y<0||o.x>=cols()||o.y>=rows())throw Error('マスが範囲外です')
+  goTile(o.x,o.y);return {tile:[tx,ty]}
+ }
+ const inTile=(a,b)=>a>=ox()&&a<ox()+TW&&b>=oy()&&b<oy()+TH
  if(o.kind==='sample'){
-  if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.x>=W||o.y<0||o.y>=H)throw Error('座標が範囲外です')
-  return {rgba:Array.from(ctx.getImageData(o.x,o.y,1,1).data)}
+  if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.x>=CW||o.y<0||o.y>=CH)throw Error('座標が範囲外です')
+  if(!inTile(o.x,o.y))throw Error('表示中のマスの外です（tile で移ってください）')
+  return {rgba:Array.from(ctx.getImageData(o.x-ox(),o.y-oy(),1,1).data)}
  }
  const counts={pen:[1,2048],line:[2,2],curve:[4,4],rect:[2,2],oval:[2,2],polygon:[3,2048],fill:[1,1]}
  const n=counts[o.kind]
  if(typeof o.kind!=='string'||!Array.isArray(n)||!Array.isArray(p)||p.length<n[0]||p.length>n[1]||
- !p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<W&&v[1]>=0&&v[1]<H)||
+ !p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<CW&&v[1]>=0&&v[1]<CH)||
  typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('描画命令を確認してください')
  const op={kind:o.kind,color:o.color,points:p,width:o.width??8}
  if(!Number.isFinite(op.width)||op.width<1||op.width>160)throw Error('線幅は1〜160です')
- if(o.kind==='fill')op.runs=flood(...p[0].map(Math.floor))
+ if(o.kind==='fill'){
+  if(!inTile(...p[0]))throw Error('塗りは表示中のマスの中だけです（tile で移ってください）')
+  op.runs=flood(Math.floor(p[0][0]-ox()),Math.floor(p[0][1]-oy()))
+ }
+ op.t=Math.floor(p[0][1]/TH)*cols()+Math.floor(p[0][0]/TW)
  commit(op);say('マクロから追加　'+ops.length+' 手順')
  return {steps:ops.length}
 }
@@ -264,18 +337,19 @@ function flush(){
   catch(err){send('reply',JSON.stringify({ok:false,error:err.message}))}
  }
 }
+function imageFrom(src){const img=new Image();img.src=src;return img.decode().then(()=>img)}
 function imported(data){
  loading=true
- const img=new Image()
- img.onload=()=>{
-  if(img.width*img.height>32000000)say('画像が大きすぎます')
-  else{startWork('image',img)}
-  loading=false;flush()
- }
- img.onerror=()=>{loading=false;say('読み込めない画像です');flush()}
  const mime=data.startsWith('iVBOR')?'png':data.startsWith('/9j/')?'jpeg':data.startsWith('UklGR')?'webp':''
- if(mime)img.src='data:image/'+mime+';base64,'+data
- else img.onerror()
+ const done=()=>{loading=false;buttons();flush()}
+ if(!mime){say('読み込めない画像です');return done()}
+ imageFrom('data:image/'+mime+';base64,'+data).then(async img=>{
+  if(img.width*img.height>32000000){say('画像が大きすぎます');return}
+  // The picture starts at the image's own size (shrunk to fit the limit), so nothing is lost.
+  const f=Math.min(1,MAX_SIDE/img.width,MAX_SIDE/img.height)
+  const size=await askSize(Math.round(img.width*f),Math.round(img.height*f),true)
+  if(size)startWork(size[0],size[1],img)
+ }).catch(()=>say('読み込めない画像です')).finally(done)
 }
 window.addEventListener('message',e=>{
  if(e.data!=='z2-view'||!e.ports.length||port)return
@@ -304,92 +378,153 @@ window.addEventListener('message',e=>{
  }
  boot()
 })
-let slots=[],thumbs=[],current=-1,dirty=false,writing=null,timer,waiting=null,booted=false,chain=Promise.resolve()
-// Thumbnails live in the five slots of a second key derived from the private one (same secrecy, no app change).
-const KEY='__KEY__',THUMB_KEY=KEY.split('').reverse().join(''),thumbCache=new Map()
-// One request at a time: thumbnails load while autosave may be writing.
+// ---- Drafts: five works. A work is a small header (size, whether it has an image) in the private key's slot,
+// its strokes in up to MAX_CHUNKS slots of keys derived from it, the starting image and the thumbnail in two more.
+const KEY='__KEY__',THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
+const derived=n=>((parseInt(KEY.slice(0,2),16)^n).toString(16).padStart(2,'0'))+KEY.slice(2)
+const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1)
+const rev=new Map(),thumbCache=new Map()
+let slots=[],current=-1,dirty=false,dirtyFrom=Infinity,imageDirty=false,bounds=[],writing=null,timer,waiting=null,booted=false,chain=Promise.resolve()
+const revision=(key,slot)=>rev.get(key)?.[slot]?.revision||''
 function storage(action,slot=0,data,key=KEY){
  const run=()=>new Promise((resolve,reject)=>{
   waiting={resolve,reject}
-  const revision=(key===KEY?slots:thumbs)[slot]?.revision||''
-  port.postMessage(JSON.stringify({type:'draft',key,action,slot,data,revision}))
+  port.postMessage(JSON.stringify({type:'draft',key,action,slot,data,revision:revision(key,slot)}))
  })
  const result=chain.then(run,run);chain=result.catch(()=>{});return result
 }
 const parseList=list=>list.split(',').map(v=>{const [revision,time]=v.split(':');return {revision,time:+time}})
-function menu(){$('#works').textContent=(current<0?'作品':'作品 '+(current+1))+(dirty?' *':'')}
-function thumbnail(source){
- const c=document.createElement('canvas');c.width=216;c.height=264
- const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(source,0,0,c.width,c.height)
- const url=c.toDataURL('image/jpeg',.82);c.width=c.height=0;return url
+function setRevision(key,slot,value){
+ if(!rev.has(key))rev.set(key,Array.from({length:5},()=>({revision:'',time:0})))
+ rev.get(key)[slot]={revision:value,time:value?Date.now():0}
+ if(key===KEY)slots=rev.get(KEY)
 }
-async function saveThumb(id,revision,url){
- thumbCache.set(id,{for:revision,url})
- try{thumbs[id]={revision:await storage('write',id,JSON.stringify({for:revision,url}),THUMB_KEY)}}catch(e){}
+async function put(key,slot,data){const r=await storage('write',slot,data,key);setRevision(key,slot,r);return r}
+async function drop(key,slot){if(!revision(key,slot))return;await storage('delete',slot,undefined,key);setRevision(key,slot,'')}
+function menu(){$('#works').textContent=(current<0?'作品':'作品 '+(current+1))+(dirty?' *':'')}
+/** The whole picture scaled to fit [maxW] × [maxH]. */
+function overview(maxW,maxH,w=work()){
+ const f=Math.min(maxW/w.w,maxH/w.h),c=document.createElement('canvas')
+ c.width=Math.max(1,Math.round(w.w*f));c.height=Math.max(1,Math.round(w.h*f))
+ const g=c.getContext('2d');g.setTransform(f,0,0,f,0,0);replay(g,[0,0,w.w,w.h],w)
+ return c
+}
+function thumbnail(w=work()){
+ const c=overview(216,264,w),url=c.toDataURL('image/jpeg',.82);c.width=c.height=0;return url
+}
+async function saveThumb(id,metaRevision,url){
+ thumbCache.set(id,{for:metaRevision,url})
+ try{await put(THUMB_KEY,id,JSON.stringify({for:metaRevision,url}))}catch(e){}
 }
 async function thumbFor(id){
- const revision=slots[id].revision,cached=thumbCache.get(id)
- if(id===current)return thumbnail(paper)
- if(cached?.for===revision)return cached.url
- if(thumbs[id]?.revision){
-  try{const t=JSON.parse(await storage('read',id,undefined,THUMB_KEY));if(t.for===revision){thumbCache.set(id,t);return t.url}}catch(e){}
+ const metaRevision=slots[id].revision,cached=thumbCache.get(id)
+ if(id===current)return thumbnail()
+ if(cached?.for===metaRevision)return cached.url
+ if(revision(THUMB_KEY,id)){
+  try{const t=JSON.parse(await storage('read',id,undefined,THUMB_KEY));if(t.for===metaRevision){thumbCache.set(id,t);return t.url}}catch(e){}
  }
- // Drafts saved before thumbnails existed: draw once, then keep the picture.
- const c=document.createElement('canvas');c.width=W;c.height=H
- replay(c.getContext('2d'),await loadOps(id))
- const url=thumbnail(c);c.width=c.height=0
- await saveThumb(id,revision,url);return url
+ const url=thumbnail(await loadWork(id))
+ await saveThumb(id,metaRevision,url);return url
+}
+/** Serialises from the chunk holding the first change; earlier chunks are already saved. */
+function plan(from){
+ let c=0;while(c+1<bounds.length&&bounds[c+1]<=from)c++
+ const chunks=[];let i=bounds.length?bounds[c]:0
+ do{
+  const parts=[],start=i;let size=2
+  while(i<ops.length){
+   const s=JSON.stringify(ops[i])
+   if(s.length>CHUNK_LIMIT)throw Error('1 本の線が大きすぎます')
+   if(parts.length&&size+s.length+1>CHUNK_LIMIT)break
+   parts.push(s);size+=s.length+1;i++
+  }
+  chunks.push({start,json:'['+parts.join(',')+']'})
+ }while(i<ops.length)
+ const next=bounds.slice(0,c).concat(chunks.map(v=>v.start))
+ if(next.length>MAX_CHUNKS)throw Error('下書きの上限（約80 MiB）です。PNG で保存してください')
+ return {first:c,chunks,next}
 }
 async function persist(){
  clearTimeout(timer)
  if(writing)await writing
  if(!dirty||current<0)return
- const id=current
- const data=JSON.stringify(ops.map(o=>o.kind==='image'?{kind:'image',src:o.img.src}:o))
- if(data.length>12*1024*1024)throw Error('下書き上限12 MiB。PNGで保存してください')
- dirty=false
- writing=storage('write',id,data).then(revision=>{
-  slots[id]={revision,time:Date.now()};menu();if($('#gallery').open)cards()
-  saveThumb(id,revision,thumbnail(paper))
- }).catch(e=>{dirty=true;throw e}).finally(()=>{writing=null})
+ const id=current,from=dirtyFrom,withImage=imageDirty
+ const {first,chunks,next}=plan(from)
+ const meta=JSON.stringify({v:2,w:CW,h:CH,image:!!background,chunks:next.length})
+ const image=withImage&&background?background.src:null
+ dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
+ writing=(async()=>{
+  try{
+   if(image)await put(IMAGE_KEY,id,image)
+   for(let k=0;k<chunks.length;k++)await put(chunkKey(first+k),id,chunks[k].json)
+   for(let k=next.length;k<MAX_CHUNKS;k++)await drop(chunkKey(k),id)
+   bounds=next
+   const metaRevision=await put(KEY,id,meta)
+   menu();if($('#gallery').open)cards()
+   saveThumb(id,metaRevision,thumbnail())
+  }catch(e){
+   dirty=true;dirtyFrom=Math.min(dirtyFrom,from);imageDirty=imageDirty||withImage;menu();throw e
+  }
+ })().finally(()=>{writing=null})
  await writing
 }
-// Autosave quietly once drawing pauses (not after every stroke: each save rewrites the whole draft).
-// Switching works and opening the work list save at once; the list also has "save now".
+// Autosave quietly once drawing pauses (not after every stroke). Switching works and opening the work list
+// save at once; the list also has "save now".
 const IDLE_SAVE_MS=5000
-function changed(){
+function changed(index){
  if(!ready||current<0)return
- dirty=true;menu();clearTimeout(timer)
+ dirty=true;dirtyFrom=Math.min(dirtyFrom,index);menu();clearTimeout(timer)
  timer=setTimeout(()=>persist().catch(e=>say('下書き未保存　'+e.message)),IDLE_SAVE_MS)
 }
-function startWork(kind,img){
+function show(w){
+ CW=w.w;CH=w.h;background=w.background;ops=w.ops;futures=new Map();tx=0;ty=0
+ view();fit();buttons();menu()
+}
+function startWork(w,h,img){
  const id=slots.findIndex(v=>!v.revision)
  if(id<0)throw Error('5作品までです。不要な下書きを削除してください')
- current=id;ops=[];future=[];commit(img?{kind,img}:{kind});fit();menu()
+ current=id;bounds=[];imageDirty=!!img
+ show({w,h,background:img||null,ops:[]})
+ changed(0)
+ say('作品 '+(id+1)+'　'+w+' × '+h+' px（マス '+cols()+' × '+rows()+'）')
 }
-async function loadOps(id){
- const list=JSON.parse(await storage('read',id))
- for(const o of list)if(o.kind==='image'){
-  const img=new Image();img.src=o.src;await img.decode();o.img=img;delete o.src
+/** Reads a work. Drafts from before tiles (a plain list of strokes on one 1080 × 1320 page) still open. */
+async function loadWork(id,keep=false){
+ const meta=JSON.parse(await storage('read',id))
+ if(Array.isArray(meta)){
+  let first=meta.length-1;while(first>0&&!['blank','image'].includes(meta[first].kind))first--
+  const head=meta[Math.max(0,first)]
+  const img=head?.kind==='image'?await imageFrom(head.src):null
+  const list=meta.slice(head&&['blank','image'].includes(head.kind)?first+1:0)
+  list.forEach(o=>o.t=0)
+  if(keep){bounds=[];dirtyFrom=0;imageDirty=!!img}
+  return {w:TW,h:TH,background:img,ops:list}
  }
- return list
+ const list=[],starts=[]
+ for(let c=0;c<meta.chunks;c++){starts.push(list.length);list.push(...JSON.parse(await storage('read',id,undefined,chunkKey(c))))}
+ const img=meta.image?await imageFrom(await storage('read',id,undefined,IMAGE_KEY)):null
+ if(keep)bounds=starts
+ return {w:meta.w,h:meta.h,background:img,ops:list}
 }
 async function restore(id){
- const list=await loadOps(id)
- current=id;ops=list;future=[];replay();fit();menu()
- say('作品 '+(id+1)+' を開きました')
+ const w=await loadWork(id,true)
+ current=id;show(w)
+ // An old draft is rewritten in the new form at the next save.
+ if(dirtyFrom===0){dirty=true;menu()}
+ say('作品 '+(id+1)+' を開きました　'+CW+' × '+CH+' px')
 }
 async function boot(){
  if(!port||booted)return
  booted=true
  try{
-  slots=parseList(await storage('list'))
-  thumbs=parseList(await storage('list',0,undefined,THUMB_KEY))
+  for(const key of [KEY,THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])
+   rev.set(key,parseList(await storage('list',0,undefined,key)))
+  slots=rev.get(KEY)
   const last=slots.reduce((best,v,i)=>v.revision&&v.time>(slots[best]?.time||0)?i:best,-1)
   if(last>=0)await restore(last)
-  else startWork('blank')
-  ready=true;buttons();menu();flush()
-  if(last<0)say('作品から新規作成　描くと自動保存')
+  ready=true
+  if(last<0){startWork(TW,TH,null);say('作品で大きさを選んで新規作成できます　描くと自動保存')}
+  buttons();menu();flush()
  }catch(e){say('下書きを開けません　'+e.message);booted=false}
 }
 function confirmRemove(id){
@@ -427,6 +562,27 @@ $('#saveDraft').onclick=()=>persist().then(()=>say('作品 '+(current+1)+'　下
 $('#works').onclick=gallery
 $('#newBlank').onclick=()=>{$('#gallery').close();act('blank')}
 $('#newImage').onclick=()=>{$('#gallery').close();act('open')}
+// ---- Picture size: free width and height, split into 1080 × 1320 tiles.
+const PRESETS=[[1,1],[2,2],[3,3],[4,4],[8,8]]
+function askSize(w,h,fromImage=false){
+ const dialog=$('#size'),cw=$('#cw'),ch=$('#ch')
+ const read=()=>[+cw.value,+ch.value]
+ const check=()=>{
+  const [a,b]=read(),ok=Number.isInteger(a)&&Number.isInteger(b)&&a>=64&&b>=64&&a<=MAX_SIDE&&b<=MAX_SIDE
+  $('#sizeGo').disabled=!ok
+  $('#sizeInfo').textContent=ok?a+' × '+b+' px　マス '+Math.ceil(a/TW)+' × '+Math.ceil(b/TH)+'（1 マス 1080 × 1320 px。端のマスは途中まで）':'幅と高さは 64〜'+MAX_SIDE+' px です'
+ }
+ $('#presets').replaceChildren(...(fromImage?[[0,0]]:[]).concat(PRESETS).map(([c,r])=>{
+  const b=document.createElement('button');b.type='button'
+  const pw=c?c*TW:w,ph=r?r*TH:h
+  b.textContent=c?c+'×'+r:'画像と同じ'
+  b.onclick=()=>{cw.value=pw;ch.value=ph;check()}
+  return b
+ }))
+ cw.value=w;ch.value=h;cw.oninput=ch.oninput=check;check()
+ dialog.returnValue='';dialog.showModal()
+ return new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue==='yes'&&!$('#sizeGo').disabled?read():null))
+}
 async function act(kind){
  if(!ready||points.size||loading||!kind)return
  loading=true;buttons()
@@ -436,29 +592,55 @@ async function act(kind){
    dialog.returnValue='';dialog.showModal()
    await new Promise(resolve=>dialog.onclose=resolve)
    if(dialog.returnValue!=='yes')return say('下書き未保存　'+e.message)
-   slots=parseList(await storage('list'))
+   rev.set(KEY,parseList(await storage('list')));slots=rev.get(KEY)
+   dirty=false;dirtyFrom=Infinity;imageDirty=false
    if(slots[current]?.revision)await restore(current)
-   else{ops=[];future=[];replay();menu()}
-   dirty=false;menu()
+   else show({w:CW,h:CH,background,ops:[]})
    return say('変更を破棄しました')
   }
   if(kind.startsWith('delete:')){
    const id=+kind.slice(7)
-   await storage('delete',id);slots[id]={revision:'',time:0}
-   thumbCache.delete(id)
-   if(thumbs[id]?.revision){await storage('delete',id,undefined,THUMB_KEY).catch(()=>{});thumbs[id]={revision:''}}
-   if(id===current){
-    current=-1;ops=[];future=[];startWork('blank')
-    clearTimeout(timer);dirty=false
-   }
+   for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])await drop(key,id).catch(()=>{})
+   await drop(KEY,id);thumbCache.delete(id)
+   if(id===current){current=-1;clearTimeout(timer);dirty=false;dirtyFrom=Infinity;startWork(TW,TH,null)}
    menu();say('作品 '+(id+1)+' を削除しました')
   }else if(/^\d$/.test(kind))await restore(+kind)
   else if(!slots.some(v=>!v.revision))throw Error('5作品までです。不要な下書きを削除してください')
   else if(kind==='open')send('open')
-  else startWork(kind)
+  else{
+   loading=false
+   const size=await askSize(CW,CH)
+   if(size)startWork(size[0],size[1],null)
+  }
  }catch(e){say(e.message)}
  finally{loading=false;buttons();flush()}
 }
+// ---- Tile map: the whole picture with its tiles; tap one to draw it.
+let mapFactor=1
+function drawMap(){
+ const cv=$('#mapView'),room=Math.min($('#map').clientWidth-24,420),f=Math.min(room/CW,innerHeight*.6/CH)
+ const w=Math.max(1,Math.round(CW*f)),h=Math.max(1,Math.round(CH*f)),d=devicePixelRatio
+ cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px';mapFactor=f
+ const g=cv.getContext('2d');g.setTransform(f*d,0,0,f*d,0,0);replay(g,[0,0,CW,CH])
+ g.setTransform(d,0,0,d,0,0)
+ g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1;g.beginPath()
+ for(let c=1;c<cols();c++){g.moveTo(Math.round(c*TW*f)+.5,0);g.lineTo(Math.round(c*TW*f)+.5,h)}
+ for(let r=1;r<rows();r++){g.moveTo(0,Math.round(r*TH*f)+.5);g.lineTo(w,Math.round(r*TH*f)+.5)}
+ g.stroke()
+ g.strokeStyle='#69f9e1';g.lineWidth=3
+ g.strokeRect(tx*TW*f+1.5,ty*TH*f+1.5,Math.min(TW,CW-ox())*f-3,Math.min(TH,CH-oy())*f-3)
+ $('#mapInfo').textContent='全体 '+CW+' × '+CH+' px　マス '+cols()+' × '+rows()+'。描くマスを押してください（枠は表示中のマス）。'
+}
+$('#tile').onclick=()=>{
+ if(!ready||points.size||loading||draft)return
+ $('#map').showModal();drawMap()
+}
+$('#mapView').onclick=e=>{
+ const r=$('#mapView').getBoundingClientRect()
+ goTile(Math.floor((e.clientX-r.left)/mapFactor/TW),Math.floor((e.clientY-r.top)/mapFactor/TH))
+ $('#map').close()
+}
+// ---- Saving a PNG: the whole picture, or only the tile on screen.
 let ack=null
 function requestSave(type,data,name){
  return new Promise((resolve,reject)=>{
@@ -499,8 +681,8 @@ function chunk(type,bytes){
  v.setUint32(out.length-4,~crc)
  return out
 }
-// region: output pixels at scale s (x, y, w, h). Global coordinates stay the same as the whole picture.
-async function tiled(s,sink,region){
+// region: picture pixels (x, y, w, h). Rendered in bands; only strokes touching each band are drawn.
+async function tiled(sink,region){
  const w=region.w,h=region.h,tw=1440,th=320,pad=16,stride=1+w*3
  const canvas=document.createElement('canvas')
  canvas.width=tw+2*pad;canvas.height=th+2*pad
@@ -518,10 +700,9 @@ async function tiled(s,sink,region){
   for(let top=0;top<h;top+=th){
    const rows=Math.min(th,h-top),band=new Uint8Array(rows*stride)
    for(let left=0;left<w;left+=tw){
-    const cols=Math.min(tw,w-left)
-    // Keep the same global coordinates and discard the overlap after rasterizing.
-    g.setTransform(s,0,0,s,pad-region.x-left,pad-region.y-top)
-    replay(g)
+    const cols=Math.min(tw,w-left),gx=region.x+left,gy=region.y+top
+    g.setTransform(1,0,0,1,pad-gx,pad-gy)
+    replay(g,[gx-pad,gy-pad,gx+tw+pad,gy+th+pad])
     const pixels=g.getImageData(pad,pad,cols,rows).data
     let i=0
     for(let y=0;y<rows;y++){
@@ -531,7 +712,7 @@ async function tiled(s,sink,region){
      }
     }
    }
-   // Sub filter spans tile boundaries. The paper is always opaque.
+   // Sub filter spans block boundaries. The paper is always opaque.
    for(let k=0;k<band.length;k+=stride){
     band[k]=1
     for(let j=k+stride-1;j>=k+4;j--)band[j]-=band[j-3]
@@ -545,80 +726,27 @@ async function tiled(s,sink,region){
  finally{canvas.width=canvas.height=0}
  await sink.write(chunk('IEND',[]))
 }
-// Saving: choose a scale, then the tiles to keep. One tile is always one screen's worth (1080 × 1320 px),
-// so 8× is 8 × 8 tiles. The PNG is the rectangle around the chosen tiles.
-let exportScale=8,picked=new Set(),painting=null
-function pickAll(){picked=new Set(Array.from({length:exportScale*exportScale},(_,i)=>i))}
-function bounds(){
- if(!picked.size)return null
- let c0=exportScale,c1=-1,r0=exportScale,r1=-1
- for(const i of picked){const r=Math.floor(i/exportScale),c=i%exportScale;c0=Math.min(c0,c);c1=Math.max(c1,c);r0=Math.min(r0,r);r1=Math.max(r1,r)}
- return {c0,c1,r0,r1}
-}
-function scales(){
- $('#scales').replaceChildren(...[1,2,4,8].map(n=>{
-  const b=document.createElement('button');b.type='button';b.textContent=n+'倍'
-  b.setAttribute('aria-pressed',n===exportScale)
-  b.onclick=()=>{exportScale=n;pickAll();scales();drawTiles()}
-  return b
- }))
-}
-function drawTiles(){
- const cv=$('#tiles'),n=exportScale,cw=Math.max(1,Math.round(cv.clientWidth*devicePixelRatio)),ch=Math.round(cw*H/W)
- cv.width=cw;cv.height=ch
- const g=cv.getContext('2d'),b=bounds(),tw=cw/n,th=ch/n
- g.drawImage(paper,0,0,cw,ch)
- for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-  const inside=b&&c>=b.c0&&c<=b.c1&&r>=b.r0&&r<=b.r1
-  if(!inside){g.fillStyle='rgba(22,25,30,.62)';g.fillRect(c*tw,r*th,tw,th)}
-  else if(!picked.has(r*n+c)){g.fillStyle='rgba(22,25,30,.22)';g.fillRect(c*tw,r*th,tw,th)}
- }
- g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1;g.beginPath()
- for(let i=1;i<n;i++){g.moveTo(Math.round(i*tw)+.5,0);g.lineTo(Math.round(i*tw)+.5,ch);g.moveTo(0,Math.round(i*th)+.5);g.lineTo(cw,Math.round(i*th)+.5)}
- g.stroke()
- if(b){g.strokeStyle='#69f9e1';g.lineWidth=3*devicePixelRatio;g.strokeRect(b.c0*tw,b.r0*th,(b.c1-b.c0+1)*tw,(b.r1-b.r0+1)*th)}
- const cols=b?b.c1-b.c0+1:0,rows=b?b.r1-b.r0+1:0
- $('#exportInfo').textContent=(n===1?'1倍は画面と同じ 1080 × 1320 px です。':'1マス 1080 × 1320 px。マスを押すか、なぞって選びます。選んだマスを囲む枠の中を1枚の PNG にします。')+
-  (b?'　出来上がり '+cols*W+' × '+rows*H+' px':'　マスを選んでください')
- $('#exportGo').disabled=!b
-}
-function tileAt(e){
- const r=$('#tiles').getBoundingClientRect(),n=exportScale
- const c=Math.floor((e.clientX-r.left)/r.width*n),w=Math.floor((e.clientY-r.top)/r.height*n)
- return c>=0&&c<n&&w>=0&&w<n?w*n+c:-1
-}
-$('#tiles').onpointerdown=e=>{
- const i=tileAt(e);if(i<0)return
- $('#tiles').setPointerCapture(e.pointerId)
- painting=!picked.has(i);painting?picked.add(i):picked.delete(i);drawTiles()
-}
-$('#tiles').onpointermove=e=>{
- if(painting===null)return
- const i=tileAt(e);if(i<0||picked.has(i)===painting)return
- painting?picked.add(i):picked.delete(i);drawTiles()
-}
-$('#tiles').onpointerup=$('#tiles').onpointercancel=()=>painting=null
-$('#pickAll').onclick=()=>{pickAll();drawTiles()}
-$('#pickNone').onclick=()=>{picked=new Set();drawTiles()}
 $('#save').onclick=()=>{
  if(points.size||loading||!ready)return
  if(!port)return say('対話モードで開いてください')
- if(picked.size===0||[...picked].some(i=>i>=exportScale*exportScale))pickAll()
- const dialog=$('#export');scales();dialog.returnValue='';dialog.showModal();drawTiles()
- dialog.onclose=()=>{const b=bounds();if(dialog.returnValue==='yes'&&b)exportPng(exportScale,b)}
+ const one=cols()*rows()===1
+ $('#exportInfo').textContent='全体 '+CW+' × '+CH+' px（マス '+cols()+' × '+rows()+'）を 1 枚の PNG にします。'+
+  (one?'':'表示中のマス '+(tx+1)+'-'+(ty+1)+' だけを保存することもできます。')
+ $('#exportTile').disabled=one
+ $('#export').showModal()
 }
-async function exportPng(s,b){
- const region={x:b.c0*W,y:b.r0*H,w:(b.c1-b.c0+1)*W,h:(b.r1-b.r0+1)*H}
- const whole=region.w===W*s&&region.h===H*s
+$('#exportAll').onclick=()=>{$('#export').close();exportPng({x:0,y:0,w:CW,h:CH},'')}
+$('#exportTile').onclick=()=>{
+ $('#export').close()
+ exportPng({x:ox(),y:oy(),w:Math.min(TW,CW-ox()),h:Math.min(TH,CH-oy())},'-'+(tx+1)+'-'+(ty+1))
+}
+async function exportPng(region,suffix){
  loading=true
  $('#save').disabled=$('#undo').disabled=$('#redo').disabled=true
  try{
-  await requestSave('saveBegin',undefined,'Paint-'+Date.now()+'-'+s+'x'+(whole?'':'-part')+'.png')
+  await requestSave('saveBegin',undefined,'Paint-'+Date.now()+'-'+region.w+'x'+region.h+suffix+'.png')
   const sink=pngSink()
-  if(s===1){
-   const blob=await new Promise(resolve=>paper.toBlob(resolve,'image/png'))
-   await blob.stream().pipeTo(new WritableStream({write:sink.write}))
-  }else await tiled(s,sink,region)
+  await tiled(sink,region)
   await sink.flushBlock()
   say('保存先を選択してください')
   const result=await requestSave('saveEnd')
@@ -630,5 +758,5 @@ async function exportPng(s,b){
  }
  finally{loading=false;$('#save').disabled=false;buttons();flush()}
 }
-ink(color);choose('pen');buttons();blank(ctx)
+ink(color);choose('pen');buttons();view()
 </script></html>
