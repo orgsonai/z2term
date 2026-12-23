@@ -918,24 +918,42 @@ window.addEventListener('message',e=>{
  }
  boot()
 })
-// ---- Drafts: five works. A work is a small header (size, whether it has an image) in the private key's slot,
+// ---- Drafts: up to 30 works. The app gives five slots per key, so works 6 to 30 use five more keys made from the
+// private key by changing its second byte (`bank`); the first five stay where they always were. A work is a small header (size, whether it has an image) in the private key's slot,
 // its strokes in up to MAX_CHUNKS slots of keys derived from it, the starting image and the thumbnail in two more.
 const KEY='__KEY__',THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
 const derived=n=>((parseInt(KEY.slice(0,2),16)^n).toString(16).padStart(2,'0'))+KEY.slice(2)
 const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1)
 const rev=new Map(),thumbCache=new Map()
+const WORKS=30,BANK=5,banks=Array.from({length:WORKS/BANK},(_,b)=>b),FULL=WORKS+'作品までです。不要な下書きを削除してください'
+const banked=(key,b)=>key.slice(0,2)+(parseInt(key.slice(2,4),16)^b).toString(16).padStart(2,'0')+key.slice(4)
 let slots=[],current=-1,dirty=false,dirtyFrom=Infinity,imageDirty=false,bounds=[],writing=null,timer,waiting=null,booted=false,chain=Promise.resolve()
 const revision=(key,slot)=>rev.get(key)?.[slot]?.revision||''
+/** [slot] is the number of the work, 0 to 29. */
 function storage(action,slot=0,data,key=KEY){
  const run=()=>new Promise((resolve,reject)=>{
   waiting={resolve,reject}
-  port.postMessage(JSON.stringify({type:'draft',key,action,slot,data,revision:revision(key,slot)}))
+  port.postMessage(JSON.stringify({type:'draft',key:banked(key,Math.floor(slot/BANK)),action,slot:slot%BANK,data,revision:revision(key,slot)}))
  })
  const result=chain.then(run,run);chain=result.catch(()=>{});return result
 }
 const parseList=list=>list.split(',').map(v=>{const [revision,time]=v.split(':');return {revision,time:+time}})
+const list=(key,b)=>storage('list',b*BANK,undefined,key).then(parseList)
+/** Which works exist. */
+async function listWorks(){const all=[];for(const b of banks)all.push(...await list(KEY,b));rev.set(KEY,all);slots=all}
+/** The revisions of everything else a work has, read once for its five slots. */
+const known=new Map()
+function know(slot){
+ const b=Math.floor(slot/BANK)
+ if(!known.has(b))known.set(b,readBank(b).catch(e=>{known.delete(b);throw e}))
+ return known.get(b)
+}
+async function readBank(b){
+ for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])(await list(key,b)).forEach((v,i)=>{blank(key)[b*BANK+i]=v})
+}
+function blank(key){if(!rev.has(key))rev.set(key,Array.from({length:WORKS},()=>({revision:'',time:0})));return rev.get(key)}
 function setRevision(key,slot,value){
- if(!rev.has(key))rev.set(key,Array.from({length:5},()=>({revision:'',time:0})))
+ blank(key)
  rev.get(key)[slot]={revision:value,time:value?Date.now():0}
  if(key===KEY)slots=rev.get(KEY)
 }
@@ -960,6 +978,7 @@ async function thumbFor(id){
  const metaRevision=slots[id].revision,cached=thumbCache.get(id)
  if(id===current)return thumbnail()
  if(cached?.for===metaRevision)return cached.url
+ await know(id)
  if(revision(THUMB_KEY,id)){
   try{const t=JSON.parse(await storage('read',id,undefined,THUMB_KEY));if(t.for===metaRevision){thumbCache.set(id,t);return t.url}}catch(e){}
  }
@@ -996,6 +1015,7 @@ async function persist(){
  dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
  writing=(async()=>{
   try{
+   await know(id)
    if(image)await put(IMAGE_KEY,id,image)
    for(let k=0;k<chunks.length;k++)await put(chunkKey(first+k),id,chunks[k].json)
    for(let k=next.length;k<MAX_CHUNKS;k++)await drop(chunkKey(k),id)
@@ -1025,7 +1045,7 @@ function show(w){
 }
 function startWork(w,h,img){
  const id=slots.findIndex(v=>!v.revision)
- if(id<0)throw Error('5作品までです。不要な下書きを削除してください')
+ if(id<0)throw Error(FULL)
  current=id;bounds=[];imageDirty=!!img
  show({w,h,background:img||null,ops:img?[{kind:'image',l:1,t:-1}]:[]})
  changed(0)
@@ -1033,6 +1053,7 @@ function startWork(w,h,img){
 }
 /** Reads a work. Drafts from before tiles (a plain list of strokes on one 1080 × 1320 page) still open. */
 async function loadWork(id,keep=false){
+ await know(id)
  const meta=JSON.parse(await storage('read',id))
  if(Array.isArray(meta)){
   let first=meta.length-1;while(first>0&&!['blank','image'].includes(meta[first].kind))first--
@@ -1064,9 +1085,7 @@ async function boot(){
  if(!port||booted)return
  booted=true
  try{
-  for(const key of [KEY,THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])
-   rev.set(key,parseList(await storage('list',0,undefined,key)))
-  slots=rev.get(KEY)
+  await listWorks()
   const last=slots.reduce((best,v,i)=>v.revision&&v.time>(slots[best]?.time||0)?i:best,-1)
   if(last>=0)await restore(last)
   ready=true
@@ -1099,7 +1118,7 @@ function cards(){
  const full=!slots.some(v=>!v.revision)
  $('#newBlank').disabled=$('#newImage').disabled=full
  $('#saveDraft').disabled=!dirty
- $('#gallery p').textContent=full?'5作品まで保存できます。新しく描くには、不要な下書きを削除してください。':'絵を押すと開きます。下書きは5作品まで。描く手が5秒止まると自動で保存します（ボタンの * は未保存）。'
+ $('#gallery p').textContent=full?WORKS+'作品まで保存できます。新しく描くには、不要な下書きを削除してください。':'絵を押すと開きます。下書きは'+WORKS+'作品まで（今 '+slots.filter(v=>v.revision).length+'）。描く手が5秒止まると自動で保存します（ボタンの * は未保存）。'
 }
 function gallery(){
  if(!ready||points.size||loading)return
@@ -1140,7 +1159,7 @@ async function act(kind){
    dialog.returnValue='';dialog.showModal()
    await new Promise(resolve=>dialog.onclose=resolve)
    if(dialog.returnValue!=='yes')return say('下書き未保存　'+e.message)
-   rev.set(KEY,parseList(await storage('list')));slots=rev.get(KEY)
+   await listWorks();known.clear()
    dirty=false;dirtyFrom=Infinity;imageDirty=false
    if(slots[current]?.revision)await restore(current)
    else show({w:CW,h:CH,background:null,ops:[]})
@@ -1148,12 +1167,13 @@ async function act(kind){
   }
   if(kind.startsWith('delete:')){
    const id=+kind.slice(7)
+   await know(id)
    for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])await drop(key,id).catch(()=>{})
    await drop(KEY,id);thumbCache.delete(id)
    if(id===current){current=-1;clearTimeout(timer);dirty=false;dirtyFrom=Infinity;startWork(TW,TH,null)}
    menu();say('作品 '+(id+1)+' を削除しました')
-  }else if(/^\d$/.test(kind))await restore(+kind)
-  else if(!slots.some(v=>!v.revision))throw Error('5作品までです。不要な下書きを削除してください')
+  }else if(/^\d+$/.test(kind))await restore(+kind)
+  else if(!slots.some(v=>!v.revision))throw Error(FULL)
   else if(kind==='open')send('open')
   else{
    loading=false

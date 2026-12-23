@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.165 (versionCode 1338)** The bundled Painter now keeps 30 works instead of 5. Earlier works stay as they are. The total size limit for drafts grows from 96 MiB to 512 MiB.
+
 **1.2.164 (versionCode 1337)** The bundled Painter can fill the screen with the whole picture of a work split into tiles. The 全体 (whole) button switches to it; tap a tile to go back and draw there. Pinch to zoom and drag with one finger to move (this view is only for looking).
 
 **1.2.163 (versionCode 1336)** The bundled Painter gains layers (up to 8, with visibility, order, opacity and merging), transparency, selections (box, freehand, or connected areas of a similar colour; invert, move, duplicate, flip), mosaic, stroke opacity and a fill tolerance. Hide the white paper to save a PNG with a transparent background. The selection, layer and settings menus float over the picture and can be moved or folded. Earlier drafts still open.

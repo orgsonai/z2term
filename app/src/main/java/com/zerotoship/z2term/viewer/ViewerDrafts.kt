@@ -29,7 +29,7 @@ internal object ViewerDrafts {
                 check(directory.isDirectory || directory.mkdirs())
                 File(directory, "pending").delete()
                 val used = directory.listFiles()!!.sumOf { it.length() }
-                check(used - file.length() + bytes.size + 37 <= 96L * 1024 * 1024) { "Draft storage full" }
+                check(used - file.length() + bytes.size + 37 <= 512L * 1024 * 1024) { "Draft storage full" }
                 val next = UUID.randomUUID().toString()
                 val tmp = File(directory, "pending")
                 try {
