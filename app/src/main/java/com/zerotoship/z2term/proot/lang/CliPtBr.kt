@@ -1291,7 +1291,7 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
     override val viewHelp: String get() = """
         |# z2-view <file.html> [título] … lê dentro do z2term uma página que você fez aqui.
         |# Sem servidor e sem navegador: o arquivo é entregue ao app e mostrado como está.
-        |# JavaScript e carregamentos pela rede ficam desligados, então nada da página pode rodar nem se comunicar.
+        |# JavaScript desativado por padrão. Use --interactive somente com HTML confiável.
         |# Os links http:// e https:// abrem no seu navegador de sempre.
         |# O tema do celular chega como variáveis CSS (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), então uma página escrita com elas segue as cores do terminal.

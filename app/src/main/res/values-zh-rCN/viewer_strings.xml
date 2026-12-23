@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">缩放整个页面</string>
     <string name="viewer_text_size" formatted="false">文字大小（%）</string>
     <string name="viewer_text_size_help" formatted="false">50～300，留空为 100。选“改变文字大小”时，双指缩放会自动填入。</string>
+    <string name="interactive_title">是否运行交互式 HTML？</string>
+    <string name="interactive_warning">请仅运行可信页面。JavaScript 可读取您选择的文件并与启动它的终端交换数据。网络加载已禁用。</string>
+    <string name="interactive_exit">关闭页面？未保存的更改将丢失。</string>
 </resources>

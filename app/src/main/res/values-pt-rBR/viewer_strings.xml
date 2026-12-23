@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Ampliar a página inteira</string>
     <string name="viewer_text_size" formatted="false">Tamanho do texto (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; vazio significa 100. Com “Ajustar o tamanho do texto”, um gesto de pinça preenche este campo.</string>
+    <string name="interactive_title">Executar HTML interativo?</string>
+    <string name="interactive_warning">Use apenas páginas confiáveis. O JavaScript pode ler os arquivos selecionados e trocar dados com o terminal de origem. O carregamento pela rede está bloqueado.</string>
+    <string name="interactive_exit">Fechar a página? As alterações não salvas serão perdidas.</string>
 </resources>

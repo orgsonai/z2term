@@ -1276,7 +1276,7 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
     override val viewHelp: String get() = """
         |# z2-view <文件.html> [标题] … 在 z2term 里阅读你在这里做好的页面。
         |# 不需要服务器和浏览器：把文件交给应用，原样显示。
-        |# JavaScript 和对外通信都已关闭，页面里什么都跑不起来。
+        |# 默认禁用 JavaScript。仅对可信 HTML 使用 --interactive。
         |# http:// 和 https:// 的链接会用你平常的浏览器打开。
         |# 手机的主题以 CSS 变量送达 (--z2-bg --z2-bg2 --z2-fg --z2-dim --z2-line --z2-accent)。
         |# 最大 4 MB。图片请嵌入页面 (data: URI)，外部图片不会去取。

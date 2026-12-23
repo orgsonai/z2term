@@ -1290,7 +1290,7 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
     override val viewHelp: String get() = """
         |# z2-view <file.html> [Titel] … eine hier erstellte Seite in z2term lesen.
         |# Kein Server und kein Browser: Die Datei wird an die App übergeben und so gezeigt, wie sie ist.
-        |# JavaScript und Laden aus dem Netz sind aus, nichts auf der Seite kann laufen oder nach Hause telefonieren.
+        |# JavaScript ist standardmäßig aus. --interactive nur für vertrauenswürdiges HTML verwenden.
         |# http://- und https://-Links öffnen sich in deinem üblichen Browser.
         |# Das Theme des Smartphones kommt als CSS-Variablen an (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), eine damit geschriebene Seite folgt also den Terminalfarben.

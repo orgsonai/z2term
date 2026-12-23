@@ -213,7 +213,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         en = """
         |# z2-view <file.html> [title] … read a page you made here, inside z2term.
         |# No server and no browser: the file is handed to the app and shown as it is.
-        |# JavaScript and network loads are off, so nothing on the page can run or phone home.
+        |# JavaScript is off by default. Use --interactive only with trusted HTML. Network loads are blocked.
         |# http:// and https:// links open in your usual browser.
         |# The phone's theme arrives as CSS variables (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), so a page written with them follows the terminal colours.
@@ -230,7 +230,7 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
         ja = """
         |# z2-view <ファイル.html> [題名] … ここで作った頁を z2term の中で読みます。
         |# サーバーもブラウザも要りません。ファイルをアプリへ渡して、そのまま出します。
-        |# JavaScript も外部への通信も切ってあるので、頁の側からは何も実行できません。
+        |# 通常は JavaScript 無効。信頼する HTML だけ --interactive で実行できます。ネットワーク読み込みは無効です。
         |# http:// と https:// のリンクは、いつものブラウザで開きます。
         |# 端末のテーマが CSS 変数で届きます (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent)。これを使って書けば、配色がテーマに揃います。

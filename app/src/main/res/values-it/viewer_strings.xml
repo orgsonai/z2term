@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Ingrandisci l’intera pagina</string>
     <string name="viewer_text_size" formatted="false">Dimensione del testo (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; vuoto significa 100. Con \"Ridimensiona il testo\", un pizzico compila questo valore.</string>
+    <string name="interactive_title">Eseguire HTML interattivo?</string>
+    <string name="interactive_warning">Usa solo pagine fidate. JavaScript può leggere i file scelti e scambiare dati con il terminale di avvio. I caricamenti di rete sono bloccati.</string>
+    <string name="interactive_exit">Chiudere la pagina? Le modifiche non salvate andranno perse.</string>
 </resources>

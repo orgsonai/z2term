@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Zoom the whole page</string>
     <string name="viewer_text_size" formatted="false">Text size (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; empty means 100. With \"Size the text\", a pinch fills this in.</string>
+    <string name="interactive_title">Run interactive HTML?</string>
+    <string name="interactive_warning">Only continue if you trust this page. JavaScript can read files you select and exchange data with the launching terminal. Network loads are blocked.</string>
+    <string name="interactive_exit">Close this page? Unsaved changes will be lost.</string>
 </resources>

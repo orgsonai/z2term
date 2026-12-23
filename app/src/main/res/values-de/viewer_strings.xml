@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Ganze Seite zoomen</string>
     <string name="viewer_text_size" formatted="false">Textgröße (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; leer bedeutet 100. Mit „Textgröße ändern“ füllt ein Zwei-Finger-Zoom dieses Feld aus.</string>
+    <string name="interactive_title">Interaktives HTML ausführen?</string>
+    <string name="interactive_warning">Nur vertrauenswürdige Seiten öffnen. JavaScript kann ausgewählte Dateien lesen und Daten mit dem aufrufenden Terminal austauschen. Netzwerkzugriffe sind blockiert.</string>
+    <string name="interactive_exit">Seite schließen? Ungespeicherte Änderungen gehen verloren.</string>
 </resources>

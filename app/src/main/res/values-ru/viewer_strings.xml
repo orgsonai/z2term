@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Масштабировать всю страницу</string>
     <string name="viewer_text_size" formatted="false">Размер текста (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; пусто — 100. При «Менять размер текста» щипок заполняет это поле.</string>
+    <string name="interactive_title">Запустить интерактивный HTML?</string>
+    <string name="interactive_warning">Запускайте только доверенные страницы. JavaScript может читать выбранные файлы и обмениваться данными с терминалом запуска. Сетевые загрузки заблокированы.</string>
+    <string name="interactive_exit">Закрыть страницу? Несохранённые изменения будут потеряны.</string>
 </resources>

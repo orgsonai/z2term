@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.146 (versionCode 1319)** Open trusted HTML with `z2-view --interactive`. Confirm before running scripts, use touch controls, exchange text with the terminal and choose files. JavaScript stays disabled in ordinary views.
+
 **1.2.145 (versionCode 1318)** Choose 1×, 2×, 4× or 8× drag speed in a screen macro. Long-press ～ on the running bar to switch speeds during playback.
 
 **1.2.144 (versionCode 1317)** The Tips in the settings are now sorted into six groups (toolbar, tabs, split and broadcast, built-in keyboard, action macros and edge panel, terminal and commands), with one "gesture → result" line each. Added double-tapping 🔅 (brightness), ⚪ (terminal log settings) and ⌨ (hide or show), and long-pressing "New tab" in the group editor.

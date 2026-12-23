@@ -1276,7 +1276,7 @@ private class ApiMsgZhTw(d: String) : Z2ApiMsg("zh-TW", d) {
     override val viewHelp: String get() = """
         |# z2-view <檔案.html> [標題] … 在 z2term 裡閱讀你在這裡做好的頁面。
         |# 不需要伺服器和瀏覽器：把檔案交給應用程式，原樣顯示。
-        |# JavaScript 和對外連線都已關閉，頁面裡什麼都跑不起來。
+        |# 預設停用 JavaScript。僅對可信任的 HTML 使用 --interactive。
         |# http:// 和 https:// 的連結會用你平常的瀏覽器開啟。
         |# 手機的主題以 CSS 變數送達 (--z2-bg --z2-bg2 --z2-fg --z2-dim --z2-line --z2-accent)。
         |# 最大 4 MB。圖片請嵌入頁面 (data: URI)，外部圖片不會去取。

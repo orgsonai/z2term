@@ -1291,7 +1291,7 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     override val viewHelp: String get() = """
         |# z2-view <file.html> [judul] … membaca di z2term halaman yang dibuat di sini.
         |# Tanpa server maupun peramban: file diserahkan ke aplikasi dan ditampilkan apa adanya.
-        |# JavaScript dan pemuatan jaringan dimatikan, jadi tidak ada isi halaman yang bisa berjalan atau menghubungi luar.
+        |# JavaScript dinonaktifkan secara default. Gunakan --interactive hanya untuk HTML tepercaya.
         |# Tautan http:// dan https:// terbuka di peramban biasa Anda.
         |# Tema ponsel masuk sebagai variabel CSS (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), jadi halaman yang ditulis dengannya mengikuti warna terminal.

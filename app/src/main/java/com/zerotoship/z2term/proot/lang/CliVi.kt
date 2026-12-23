@@ -1291,7 +1291,7 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     override val viewHelp: String get() = """
         |# z2-view <file.html> [tiêu đề] … đọc trong z2term một trang tạo ở đây.
         |# Không máy chủ, không trình duyệt: tệp được đưa cho ứng dụng và hiện nguyên trạng.
-        |# JavaScript và tải mạng bị tắt, nên không gì trên trang chạy được mã hay liên lạc ra ngoài.
+        |# JavaScript mặc định tắt. Chỉ dùng --interactive với HTML đáng tin cậy.
         |# Liên kết http:// và https:// mở trong trình duyệt thường dùng của bạn.
         |# Chủ đề của điện thoại đến dưới dạng biến CSS (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), nên trang viết bằng chúng theo màu của terminal.

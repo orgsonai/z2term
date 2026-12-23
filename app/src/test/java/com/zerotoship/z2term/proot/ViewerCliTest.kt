@@ -26,16 +26,28 @@ if [ -f '${staging.path}/'"${'$'}3"/controls.json ]; then cp '${staging.path}/'"
             }
             val html = File(dir, "page.html").apply { writeText("<p>日本語</p>") }
             val controls = File(dir, "controls.json").apply { writeText("{\"handler\":\"example.sh\"}") }
-            fun feed(input: String?, vararg args: String): Int {
+            fun feed(input: String?, vararg args: String, panel: Boolean = true): Int {
                 val p = ProcessBuilder(listOf("sh", script.path) + args).apply {
-                    environment()["Z2_VIEW_TARGET"] = "tools:page"
-                    environment()["Z2_VIEW_SESSION"] = "session-token"
+                    environment()["Z2_VIEW_TARGET"] = if (panel) "tools:page" else ""
+                    environment()["Z2_VIEW_SESSION"] = if (panel) "session-token" else ""
                 }.redirectErrorStream(true).start()
                 p.outputStream.use { if (input != null) it.write(input.toByteArray()) }
                 p.inputStream.bufferedReader().readText()
                 return p.waitFor()
             }
             fun run(vararg args: String) = feed(null, *args)
+            assertEquals(0, feed(null, "--interactive", html.path, panel = false))
+            assertEquals("view-interactive", calls.readLines()[1])
+            assertEquals(html.readText(), File(dir, "received-page.html").readText())
+            calls.delete()
+            assertNotEquals(0, feed(null, "--interactive", "--controls", controls.path, html.path, panel = false))
+            assertNotEquals(0, run("--interactive", html.path))
+            assertFalse(calls.exists())
+            assertEquals(0, run("--send", "token", "two words"))
+            assertEquals(listOf("1", "view-send", "token", "two words"), calls.readLines())
+            assertEquals(0, run("--receive", "token"))
+            assertEquals(listOf("1", "view-receive", "token"), calls.readLines())
+            calls.delete()
             val received = File(dir, "received-page.html")
             val receivedText = File(dir, "received-page.txt")
             assertEquals(0, run("--controls", controls.path, html.path, "Title"))

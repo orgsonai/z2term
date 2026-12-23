@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-23 / 対象バージョン: 1.2.145 (versionCode 1318)
+最終更新: 2026-12-23 / 対象バージョン: 1.2.146 (versionCode 1319)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -2895,6 +2895,23 @@ CSI パラメータの `:` 区切り (サブパラメータ) を `;` 区切り�
 **z2-view に足したもの（1.0.15）**: ⭐ **どれも「頁の側からは何も実行・通信できない」を崩さずに足す**。(1) **文字をそのまま読む** — `ls -l | z2-view` / `z2-view -` / 名前が `.html` でないファイル。最初に見える文字が `<` でなければ文字として扱い、端末側は `page.txt` の名前で置くだけ。⚠ **頁に包むのはアプリ側**（`ViewerPage.fromText`）: 端末の色の指定（CSI・OSC）と制御文字を落とし、`& < >` をすべてエスケープして `<pre>` に入れる。シェルで包むと、エスケープ漏れがそのまま頁のタグになる。壊れた UTF-8 は置換文字で出す（コマンドの出力は UTF-8 とは限らない）。包んだあとも 4 MB まで。(2) **頁内検索** — WebView の `findAllAsync` / `findNext`（追加の依存なし）。⚠ **パネルでは既定で出さない**（`view-find-button`、既定 off）: 既に組んだパネルに断りなく部品が増えないように。通常画面は読むための全画面なので常に出す。(3) **値付きリンク** — 操作に `"param": true` を付けると `z2-action:ID/値` で呼べ、値は固定引数のあとへ**1 つの引数**として渡る。⚠ 値は操作定義に登録された操作にしか渡らず、シェルとしては解釈しない（今までの「HTML は登録済みの ID を選ぶだけ」の延長）。`param` の有無と値の有無が食い違うリンクは何もしない。ツールバーのボタンには値を運ぶ手段が無いので `toolbar` とは併用不可。行の数だけ操作を登録していた一覧（RSS の記事削除は上限 500 に合わせて新しい順に付けていた）が 1 つで済む。(4) **欄の種類** — `multiline` `number` `switch` `date` `time` を足した。`switch` は `on` / `off` を渡す（RSS の「設定」が受けていた語と同じ）。`number` は送る前に数の形かだけを見る。
 
 **ビューのピンチは文字の大きさ（1.0.16）**: 端末から開いた画面でピンチが効かなかった。WebView の頁拡大（`builtInZoomControls`）に任せていたが、頁拡大はうまくいっても幅からはみ出して横に動かす必要があり、パネルでは横の動きがタブ切り替えに取られる。⭐ **ピンチは `WebSettings.textZoom`（文字の大きさ、50〜300%）に割り当て、WebView 自身の拡大は切った**（意味を 1 つにする）。文字が大きくなっても頁は幅で折り返し直す。2 本目の指が触れた時点で頁へ CANCEL を送ってから扱う（簡易ターミナルの `EdgeResultScrollView` と同じ作法。1 本目の指で始まったタップ・選択・スクロールを残さない）。⚠ **覚える単位が画面で違う**: 端末から開く頁は毎回新しい鍵（`page-<UUID>`）なので、通常画面は SharedPreferences `viewer` の `text-zoom` に 1 つだけ。パネルは項目の `view-text-size` に保存し（`terminal-size` と同じく、作り直しのコマンドにも出る）、編集画面は見えない値を残して保存するので消えない。
+
+**対話型 HTML（1.2.146）**　`z2-view --interactive FILE [TITLE]` は単独の全画面用。標準入力は `-`。UTF-8 の HTML は 4 MiB まで。起動時にランダムなセッション ID を返し、利用者が実行を選ぶまでページを動かさない。通常の ViewerPane、パネル、フォームとは別の WebView を使う。インラインの JavaScript と CSS を許し、画像は data または blob で渡す。ネットワーク読み込み、URL 遷移、ファイル・content URI への直接アクセス、DOM ストレージを無効化。信頼できるページ専用。選んだファイルの中身はページから端末に送れる。
+
+ページは読み込み中に下記のように受信を登録する。メッセージは JSON 文字列。`--send ID TEXT` は `message` として届き、`reply` の data は `--receive ID` で取り出す。空文字と NUL は不可、各 64 KiB まで、各方向 16 件の待ち行列。ページを閉じると破棄。シェル命令は解釈しない。ファイル操作は同時に 1 件、各 8 MiB まで。`{"type":"open"}` は選択後に `file` の data に Base64 を返す。`{"type":"save","name":"sample.txt","data":"SGk="}` は保存先を選んで `saved` を返す。中止は `cancel`、失敗は `error`。
+
+```html
+<script>
+window.addEventListener("message", event => {
+  if (event.data !== "z2-view" || !event.ports.length) return
+  const port = event.ports[0]
+  port.onmessage = e => {
+    const {type, data} = JSON.parse(e.data)
+    if (type === "message") port.postMessage(JSON.stringify({type:"reply", data}))
+  }
+})
+</script>
+```
 
 **ピンチで頁ごと拡大する選択肢と、文字の大きさの指定（1.0.18）**: 1.0.16 でピンチを文字の大きさに割り当てたが、折り返すと崩れる頁（絵・幅の広い表）は頁ごと拡大したい（利用者の要望）。⇒ `ViewerOptions.pagePinch` を足し、ON なら `builtInZoomControls` / `setSupportZoom` を戻して WebView にピンチを任せる（自前の `ScaleGestureDetector` は通さない。意味は 1 つのまま）。`textZoom` はどちらでも効く。⭐ **選ぶ場所は 2 つ**: パネル項目は `view-pinch=text|page` と既存の `view-text-size`（編集画面の「表示」に「ピンチの動き」と「文字の大きさ（%）」を出した）。端末から開く全画面は `z2-view --pinch text|page --text-size N` で開くたびに決める（`z2api view` の 5・6 番目の引数 → `ViewerStore.publish` → `ViewerActivity` の Intent）。`--text-size` はその頁だけで、覚えている大きさ（SharedPreferences `viewer` / `text-zoom`）は書き換えない。パネルへ送る頁（`--edge`・パネルの中の実行）では両方とも無視し、項目の設定に従う。「拡大」は項目の `view-pinch` を全画面へ渡す。値の範囲は sh 側とアプリ側（`ViewerOptions.textZoom` / `pagePinch`、項目の検査と共用）の両方で確かめる。⚠ **パネルの横スワイプ**: ビューの上の左右の動きはタブ切り替えに取られるので、拡大した頁を横に動かせない。`EdgePanelWindow` は押した位置の WebView を控え、その方向へ `canScrollHorizontally` が真のあいだは頁へ渡す。端まで来ればこれまでどおりタブが切り替わる（幅の広い頁は文字の大きさのモードでも同じ扱いになる）。頁の拡大率は覚えない。
 

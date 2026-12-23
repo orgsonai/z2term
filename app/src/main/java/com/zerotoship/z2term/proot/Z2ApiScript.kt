@@ -266,8 +266,14 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
 
     // z2-view (0.8.628): 端末で書いた HTML をアプリの中で読む。文字・標準入力は page.txt で渡す (1.0.15)。⚠ 受け渡しは z2-share と同じ
     // /storage/app/z2api の下へ写してから名前だけを渡す (アプリ側に任意のパスを読ませない)。
-    val view = "#!/bin/sh\n" + m.viewHelp + "\n" + helpCaseDash + """
-        |target=${d}{Z2_VIEW_TARGET:-}; session=${d}{Z2_VIEW_SESSION:-}; controls=; kind=; pinch=; size=; hide=
+    val view = "#!/bin/sh\n" + m.viewHelp + "\n" +
+        "# --interactive FILE [TITLE]  HTML + JavaScript (offline). stdout: session ID\n" +
+        "# --send ID TEXT / --receive ID  (UTF-8, 64 KiB)\n" + helpCaseDash + """
+        |target=${d}{Z2_VIEW_TARGET:-}; session=${d}{Z2_VIEW_SESSION:-}; controls=; kind=; pinch=; size=; hide=; mode=view
+        |case ${d}1 in
+        |  --send) [ "${d}#" = 3 ] || exit 2; exec /usr/local/bin/z2api 1 view-send "${d}2" "${d}3" ;;
+        |  --receive) [ "${d}#" = 2 ] || exit 2; exec /usr/local/bin/z2api 1 view-receive "${d}2" ;;
+        |esac
         |while [ ${d}# -gt 0 ]; do
         |  case ${d}1 in
         |    --edge) [ ${d}# -ge 2 ] || exit 1; target=${d}2; session=; shift 2 ;;
@@ -282,6 +288,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |      size=${d}2; shift 2 ;;
         |    # 全画面のボタンは既定で出し、要らないものだけ消す。
         |    --no-refresh) hide=${d}{hide:+${d}hide,}refresh; shift ;;
+        |    --interactive) mode=view-interactive; shift ;;
         |    --no-find) hide=${d}{hide:+${d}hide,}find; shift ;;
         |    --) shift; break ;;
         |    -) break ;;
@@ -289,6 +296,10 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |    *) break ;;
         |  esac
         |done
+        |if [ "${d}mode" = view-interactive ]; then
+        |  [ -z "${d}target${d}session${d}controls${d}pinch${d}size${d}hide" ] && [ "${d}kind" != text ] || { echo 'z2-view: --interactive requires standalone HTML' >&2; exit 2; }
+        |  kind=html
+        |fi
         |# 何も渡さずにパイプされたら標準入力を読む (ls -l | z2-view)。
         |if [ ${d}# -eq 0 ] && [ ! -t 0 ]; then set -- -; fi
         |[ ${d}# -ge 1 ] && [ ${d}# -le 2 ] || { echo "${m.viewUsage}" >&2; exit 1; }
@@ -313,7 +324,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |  head -c 262145 < "${d}controls" > "${d}stage/controls.json" || exit 1
         |  [ "${d}(wc -c < "${d}stage/controls.json")" -le 262144 ] || { echo 'z2-view: controls exceed 256 KiB' >&2; exit 1; }
         |fi
-        |out=${d}(Z2API_WAIT=5000 /usr/local/bin/z2api 1 view "${d}{stage##*/}" "${d}{2:-}" "${d}target" "${d}session" "${d}pinch" "${d}size" "${d}hide") || exit 1
+        |out=${d}(Z2API_WAIT=5000 /usr/local/bin/z2api 1 "${d}mode" "${d}{stage##*/}" "${d}{2:-}" "${d}target" "${d}session" "${d}pinch" "${d}size" "${d}hide") || exit 1
         |[ -z "${d}out" ] || printf '%s\n' "${d}out"
     """.trimMargin() + "\n"
 

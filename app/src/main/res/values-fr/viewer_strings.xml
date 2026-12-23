@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Zoomer toute la page</string>
     <string name="viewer_text_size" formatted="false">Taille du texte (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300 ; vide signifie 100. Avec « Taille du texte », un pincement remplit ce champ.</string>
+    <string name="interactive_title">Exécuter cette page HTML interactive ?</string>
+    <string name="interactive_warning">N’acceptez que les pages fiables. JavaScript peut lire les fichiers sélectionnés et échanger des données avec le terminal de lancement. Les chargements réseau sont bloqués.</string>
+    <string name="interactive_exit">Fermer la page ? Les modifications non enregistrées seront perdues.</string>
 </resources>

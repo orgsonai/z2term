@@ -1291,7 +1291,7 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     override val viewHelp: String get() = """
         |# z2-view <file.html> [başlık] … burada yapılan bir sayfayı z2term’de okur.
         |# Sunucu yok, tarayıcı yok: dosya uygulamaya verilir ve olduğu gibi gösterilir.
-        |# JavaScript ve ağ yüklemeleri kapalıdır, bu yüzden sayfadaki hiçbir şey kod çalıştıramaz veya dışarıya ulaşamaz.
+        |# JavaScript varsayılan olarak kapalıdır. --interactive seçeneğini yalnızca güvenilir HTML ile kullanın.
         |# http:// ve https:// bağlantıları her zamanki tarayıcınızda açılır.
         |# Telefonun teması CSS değişkenleri olarak gelir (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent), böylece onlarla yazılmış bir sayfa terminalin renklerini izler.

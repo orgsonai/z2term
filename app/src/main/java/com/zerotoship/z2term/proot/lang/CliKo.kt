@@ -1325,7 +1325,7 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     override val viewHelp: String get() = """
         |# z2-view <파일.html> [제목] … 여기서 만든 페이지를 z2term 안에서 읽습니다.
         |# 서버도 브라우저도 필요 없습니다. 파일을 앱에 넘겨 그대로 보여 줍니다.
-        |# JavaScript와 외부 통신을 껐으므로 페이지 쪽에서는 아무것도 실행할 수 없습니다.
+        |# 기본적으로 JavaScript는 꺼져 있습니다. 신뢰하는 HTML에만 --interactive를 사용하세요.
         |# http:// 와 https:// 링크는 평소 쓰는 브라우저로 엽니다.
         |# 휴대전화 테마가 CSS 변수로 전달됩니다 (--z2-bg --z2-bg2 --z2-fg --z2-dim
         |# --z2-line --z2-accent). 이를 쓰면 배색이 테마를 따릅니다.

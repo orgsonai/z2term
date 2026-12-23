@@ -27,4 +27,7 @@
     <string name="viewer_pinch_page" formatted="false">Thu phóng cả trang</string>
     <string name="viewer_text_size" formatted="false">Cỡ chữ (%)</string>
     <string name="viewer_text_size_help" formatted="false">50–300; để trống là 100. Với “Đổi cỡ chữ”, thao tác chụm sẽ điền giá trị này.</string>
+    <string name="interactive_title">Chạy HTML tương tác?</string>
+    <string name="interactive_warning">Chỉ chạy trang đáng tin cậy. JavaScript có thể đọc tệp bạn chọn và trao đổi dữ liệu với thiết bị đầu cuối đã mở trang. Tải qua mạng bị chặn.</string>
+    <string name="interactive_exit">Đóng trang? Các thay đổi chưa lưu sẽ bị mất.</string>
 </resources>
