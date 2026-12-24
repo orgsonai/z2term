@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.178 (versionCode 1351)** The bundled Painter now returns to its screen when it is already open, instead of adding a task each time. Deleting the work that is open no longer makes a blank one: the screen says "No work is open" until you start a new one or open one from the list (the same when there are no works at all). Layers now sit in a tab of the menu like the other settings, so you can move straight to another tab. Painter commands gained `{"kind":"open","work":2}`, which opens a work by its number, and `status` also returns the number of the open one as `work` (0 when none is). For interactive HTML, `z2-view --show ID` brings an open page back to the front. The history of screen macros now keeps the time from start to finish: the editor's history shows "Time taken", and the JSON of `z2-action history` and others has `elapsed_ms` in milliseconds. Time spent paused is included.
+
 **1.2.177 (versionCode 1350)** Screen macros can now trace at 16×. Choose it in the editor, on the picker bar or on the stop bar, or write `dragspeed 16`. It beats 8× on long straight lines. Points are never packed closer together, so that shapes hold, and curves and tight back-and-forth run at about the same speed as 8×.
 
 **1.2.176 (versionCode 1349)** Replacing the same macro several times within one second could delete its newest backup. Fixed. Backup names now end with a number after the date and time (e.g. `rss.sh.20261224-212510-001`).

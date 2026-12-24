@@ -20,6 +20,9 @@ main canvas,#mapView{background:repeating-conic-gradient(#c9cdd3 0 25%,#f4f5f7 0
 #ants{pointer-events:none;overflow:visible}
 #ants path{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 #ants path+path{stroke:#10141a;stroke-dasharray:5 5}
+#home{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#home p{margin:0 0 8px;color:#c5cbd3}#home button{width:220px;border:1px solid #717780;border-radius:4px;background:#232931}
+.home #home{display:flex}.home main canvas,.home #ants,.home nav,.home section,.home footer,.home #custom,.home .float,.home header button:not(#works){visibility:hidden}
 aside{position:absolute;left:0;bottom:0;font-size:12px;background:#121417d9;color:white;padding:4px 8px;pointer-events:none}
 nav{border-top:1px solid #394049;justify-content:space-evenly}
 nav button{padding:2px;flex:1 1 auto;font-size:12px;white-space:nowrap;border-bottom:2px solid transparent}
@@ -101,7 +104,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
 </header>
-<main><canvas width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><aside>準備中</aside></main>
+<main><canvas width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
 <nav></nav>
 <section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><span id="knobs"></span><button id="option">メニュー</button></section>
 <div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button></div>
@@ -119,19 +122,19 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label></div>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
 </div>
+<div data-tab="layers" id="layers">
+<div id="layerList"></div>
+<label>不透明度<input id="layerAlpha" type="range" min="0" max="100"><output id="layerOut"></output></label>
+<label>重ね方<select id="blend"></select></label>
+<div class="row"><button id="layerClip">下の形で切り抜く</button><button id="layerKeep">透明部分を保護</button><button id="layerLock">ロック</button></div>
+<div class="row"><button id="layerCopy">複製</button><button id="layerName">名前</button><button id="layerAdd">追加</button><button id="layerUp">上へ</button><button id="layerDown">下へ</button><button id="layerMerge">下と結合</button><button id="layerDel" class="danger">削除</button></div>
+</div>
 <div data-tab="shape"><p class="reach"></p><p>絵の上をなぞると動きます。</p><div class="sliders"></div>
 <div class="row"><button id="flipX">左右反転</button><button id="flipY">上下反転</button></div></div>
 <div data-tab="tone"><p class="reach"></p><div class="sliders"></div>
 <div class="row"><button id="gray">白黒</button><button id="invert">色の反転</button><button id="twotone">2値化</button></div></div>
 <div data-tab="filter"><p class="reach"></p><div class="row" id="kinds"></div><div class="sliders"></div></div>
 <div class="row" id="liveRow"><button id="liveNo">やめる</button><button id="liveYes">適用</button></div>
-</div>
-<div id="layers" class="float" data-title="レイヤー">
-<div id="layerList"></div>
-<label>不透明度<input id="layerAlpha" type="range" min="0" max="100"><output id="layerOut"></output></label>
-<label>重ね方<select id="blend"></select></label>
-<div class="row"><button id="layerClip">下の形で切り抜く</button><button id="layerKeep">透明部分を保護</button><button id="layerLock">ロック</button></div>
-<div class="row"><button id="layerCopy">複製</button><button id="layerName">名前</button><button id="layerAdd">追加</button><button id="layerUp">上へ</button><button id="layerDown">下へ</button><button id="layerMerge">下と結合</button><button id="layerDel" class="danger">削除</button></div>
 </div>
 <dialog id="discard"><form method="dialog">下書きを更新できません。最後に保存できた後の変更を破棄しますか？<p>残す場合は戻って PNG を保存してください。</p><div class="end"><button value="no">戻る</button><button value="yes" class="danger">変更を破棄</button></div></form></dialog>
 <dialog id="gallery"><form method="dialog">
@@ -244,6 +247,10 @@ const EN={
  "残す場合は戻って PNG を保存してください。": "To keep them, go back and save a PNG.",
  "戻る": "Back",
  "変更を破棄": "Discard changes",
+ "作品を開いていません": "No work is open",
+ "作品の一覧": "Works",
+ "作品が開いていません（new か open で開いてください）": "No work is open (use new or open)",
+ "その番号の作品はありません": "There is no work with that number",
  "白紙から新規": "New blank",
  "画像から新規": "New from image",
  "今すぐ保存": "Save now",
@@ -516,10 +523,10 @@ function slider(){
 function keepFloat(e,x,y){
  e.style.left=Math.max(0,Math.min(innerWidth-e.offsetWidth,x))+'px';e.style.top=Math.max(0,Math.min(innerHeight-36,y))+'px';e.style.bottom='auto'
 }
+function unfold(e){e.classList.remove('folded');e.querySelector('.grip button').textContent=T('たたむ')}
 function toggleFloat(e,on=!e.classList.contains('on')){
  e.classList.toggle('on',on)
- if(e.id==='layers')layerPanel()
- if(e.id==='options'){$('#option').setAttribute('aria-pressed',on);if(on)tab()}
+ if(e.id==='options'){$('#option').setAttribute('aria-pressed',on);if(on)tab();else layerPanel()}
 }
 for(const e of document.querySelectorAll('.float')){
  const grip=document.createElement('div'),title=document.createElement('span'),fold=document.createElement('button'),close=document.createElement('button')
@@ -900,7 +907,7 @@ function pinch(){
 }
 area.onpointerdown=e=>{
  lastTouch=[e.clientX,e.clientY]
- if(!ready||loading||points.size>=2)return
+ if(!ready||loading||current<0||points.size>=2)return
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
  if(points.size===2){peek=null;if(live)live.from=null;else if(draft){dropDraft();compose();ants()}gesture=pinch();return}
  if(gesture)return
@@ -1170,7 +1177,7 @@ function placeText(at,text,size){
  const x=Math.round(at[0]-w/2),y=Math.round(at[1]-h/2),q=[x,y,x+w,y+h],menu=$('#options')
  draft={kind:'paste',x,y,q,...style()}
  live={type:'shape',p:plainShape(),src:c,q,box:[pad,pad,w-pad,h-pad],text:{tab:shown,open:menu.classList.contains('on'),left:menu.style.left,top:menu.style.top,bottom:menu.style.bottom}}
- shown='shape';menu.classList.remove('folded');menu.classList.add('words');toggleFloat(menu,true);refresh()
+ shown='shape';unfold(menu);menu.classList.add('words');toggleFloat(menu,true);refresh()
  // The menu goes to the other half of the screen, so that it does not lie on the text.
  const r=area.getBoundingClientRect(),b=paper.getBoundingClientRect(),low=b.top+b.height*(at[1]-oy())/TH>r.top+r.height/2
  keepFloat(menu,menu.offsetLeft,low?r.top+4:r.bottom-menu.offsetHeight-4);say(T('指で動かし、「適用」で決めます'))
@@ -1225,7 +1232,7 @@ const plainShape=()=>({...Object.fromEntries(SHAPES.map(v=>[v.key,v.start])),dx:
 const plainFilter=k=>({type:k,...Object.fromEntries(FILTERS.find(v=>v.key===k).knobs.map(v=>[v.key,v.start]))})
 /** The change being tried: its type, settings and the pixels it started from. `draft` shows it meanwhile. */
 let live=null,shown='canvas',filter='blur',ticking=0
-const busy=()=>live?(say(T('変更の途中です　「適用」か「やめる」を押してください')),$('#options').classList.add('on'),$('#options').classList.remove('folded'),true):false
+const busy=()=>live?(say(T('変更の途中です　「適用」か「やめる」を押してください')),$('#options').classList.add('on'),unfold($('#options')),true):false
 const menuTab=()=>$('#options').classList.contains('on')?shown:''
 function begin(type,p,fingers=0,copy=false){
  if(live)return live.type===type
@@ -1491,11 +1498,10 @@ function menuPanel(){
 let quiet=false
 /** Starts without building the panel again. */
 function begin0(type){quiet=true;try{return begin(type)}finally{quiet=false}}
-function tab(k=shown){shown=k;menuPanel()}
+function tab(k=shown){shown=k;menuPanel();layerPanel()}
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>{
  if(b.value===shown||busy())return
  if(b.value==='out')return $('#save').onclick()
- if(b.value==='layers'){toggleFloat($('#options'),false);return toggleFloat($('#layers'),true)}
  tab(b.value)
 }
 for(const v of FILTERS){const b=document.createElement('button');b.type='button';b.value=v.key;b.textContent=v.label;b.style.flex='1 1 22%';b.onclick=()=>{filter=v.key;if(live){live.p=plainFilter(filter);menuPanel();refresh()}else if(begin('filter'))refresh();else menuPanel()};$('#kinds').append(b)}
@@ -1549,8 +1555,8 @@ function addLayer(){
 }
 function layersChanged(from=ops.length){view();buttons();layerPanel();changed(from)}
 function layerPanel(){
- $('#layer').setAttribute('aria-pressed',$('#layers').classList.contains('on'))
- if(!$('#layers').classList.contains('on'))return
+ const on=menuTab()==='layers';$('#layer').setAttribute('aria-pressed',on)
+ if(!on)return
  const row=(name,on,toggle)=>{
   const e=document.createElement('div'),eye=document.createElement('button'),b=document.createElement('button')
   e.className='layer';eye.className='eye';b.className='name'
@@ -1580,7 +1586,13 @@ function layerPanel(){
  $('#layerClip').disabled=i===0;$('#layerCopy').disabled=layers.length>=MAX_LAYERS
  $('#layerMerge').disabled=i===0||!!layers[i-1].clip&&!n.clip||!n.visible||!layers[i-1].visible
 }
-$('#layer').onclick=()=>{if(!ready||loading||busy()||draft)return;toggleFloat($('#layers'))}
+// The button above the picture opens the menu at its layers tab, so the other tabs stay at hand.
+$('#layer').onclick=()=>{
+ if(!ready||loading||busy()||draft)return
+ const menu=$('#options'),folded=menu.classList.contains('folded')
+ if(menuTab()==='layers'&&!folded)return toggleFloat(menu,false)
+ unfold(menu);shown='layers';toggleFloat(menu,true)
+}
 $('#layerAdd').onclick=()=>{if(!draft){addLayer();layersChanged();say(T('{0} に描きます',here().name))}}
 for(const [v,label] of BLENDS)$('#blend').append(new Option(label,v))
 $('#blend').onchange=e=>{if(draft)return layerPanel();here().blend=e.target.value;layersChanged();say(T('重ね方　')+e.target.selectedOptions[0].textContent)}
@@ -1629,13 +1641,19 @@ function send(type,data,name){
 }
 const percent=(v,min,name='alpha')=>{if(!Number.isInteger(v)||v<min||v>100)throw Error(name+T(' は ')+min+T('〜100 です'));return v}
 /** Commands from a macro (`painter.sh send`). Points are picture coordinates. */
+/** Clears what may lie over the picture and shows it upright and whole, for a macro that goes on with its finger. */
+function clearView(){
+ for(const d of document.querySelectorAll('dialog[open]'))d.close('no')
+ toggleFloat($('#options'),false);$('#custom').style.display='none';select(null);rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);fit()
+}
 function remote(text){
  const o=JSON.parse(text),p=o.points
  if(o.kind==='status'){
   // Where the tile is on screen (CSS px of the page, device pixels per CSS px, the last touch in CSS px), so a
   // macro that draws with its finger can turn picture coordinates into screen coordinates (1.2.160).
   const r=paper.getBoundingClientRect()
-  return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],whole,steps:ops.length,
+  if(current<0)return {work:0,width:0,height:0,steps:0}
+  return {work:current+1,width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],whole,steps:ops.length,
    view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch,rotate:rot,mirror},
    brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady},
    layers:layers.map(n=>({name:n.name,visible:n.visible,alpha:Math.round(n.opacity*100),blend:n.blend||'',clip:!!n.clip,keep:!!n.keep,lock:!!n.lock})),layer:layers.indexOf(here())+1,paper:sheet}
@@ -1649,6 +1667,7 @@ function remote(text){
   if(o.tool!==undefined){if(!(o.tool in tools))throw Error(T('道具は ')+Object.keys(tools).join(' ')+T(' です'));choose(o.tool)}
   return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady}
  }
+ if(current<0&&!['new','open'].includes(o.kind))throw Error(T('作品が開いていません（new か open で開いてください）'))
  // Layers, counted from 1 at the bottom: add one over the current, choose one, or change the chosen one.
  if(o.kind==='layer'){
   if(o.select!==undefined&&!layers[o.select-1])throw Error(T('レイヤーは 1〜')+layers.length+T(' です'))
@@ -1683,9 +1702,14 @@ function remote(text){
   const w=o.width,h=o.height
   if(![w,h].every(v=>Number.isInteger(v)&&v>=64&&v<=MAX_SIDE))throw Error(T('幅と高さは 64〜')+MAX_SIDE+T(' px です'))
   return persist().then(()=>{
-   startWork(w,h,null)
+   startWork(w,h,null);clearView()
    return {work:current+1,width:CW,height:CH,tiles:[cols(),rows()]}
   })
+ }
+ // Another work by its number in the list (1.2.178), after saving the current one.
+ if(o.kind==='open'){
+  if(!Number.isInteger(o.work)||o.work-1!==current&&!slots[o.work-1]?.revision)throw Error(T('その番号の作品はありません'))
+  return persist().then(()=>o.work-1===current?0:restore(o.work-1)).then(()=>clearView()).then(()=>({work:current+1,width:CW,height:CH,tiles:[cols(),rows()]}))
  }
  if(o.kind==='tile'){
   if(!Number.isInteger(o.x)||!Number.isInteger(o.y)||o.x<0||o.y<0||o.x>=cols()||o.y>=rows())throw Error(T('マスが範囲外です'))
@@ -1891,7 +1915,14 @@ function changed(index){
  dirty=true;dirtyFrom=Math.min(dirtyFrom,index);menu();clearTimeout(timer)
  timer=setTimeout(()=>persist().catch(e=>say(T('下書き未保存　')+e.message)),IDLE_SAVE_MS)
 }
+/** No work is open: after the open one was deleted, or when there is none at all. Only a new or an opened one ends it. */
+function home(){
+ current=-1;clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity;bounds=[]
+ toggleFloat($('#options'),false);if(tool==='select')choose('pen')
+ $('#custom').style.display='none';show({w:TW,h:TH,background:null,ops:[]})
+}
 function show(w){
+ document.body.classList.toggle('home',current<0)
  whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;undone=[];tx=0;ty=0
  layers=w.layers||[newLayer(1,T('レイヤー 1'))];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  if(w.steady!==undefined)setSteady(w.steady)
@@ -1944,7 +1975,7 @@ async function boot(){
   const last=slots.reduce((best,v,i)=>v.revision&&v.time>(slots[best]?.time||0)?i:best,-1)
   if(last>=0)await restore(last)
   ready=true
-  if(last<0){startWork(TW,TH,null);say(T('作品で大きさを選んで新規作成できます　描くと自動保存'))}
+  if(last<0){home();say(T('作品で大きさを選んで新規作成できます　描くと自動保存'))}
   buttons();menu();flush()
  }catch(e){say(T('下書きを開けません　')+e.message);booted=false}
 }
@@ -1982,6 +2013,7 @@ function gallery(){
 }
 $('#saveDraft').onclick=()=>persist().then(()=>say(T('作品 ')+(current+1)+T('　下書きを保存しました'))).catch(e=>say(T('下書き未保存　')+e.message))
 $('#works').onclick=gallery
+$('#homeBlank').onclick=()=>act('blank');$('#homeImage').onclick=()=>act('open');$('#homeWorks').onclick=gallery
 $('#newBlank').onclick=()=>{$('#gallery').close();act('blank')}
 $('#newImage').onclick=()=>{$('#gallery').close();act('open')}
 // ---- Picture size: free width and height, split into 1080 × 1320 tiles.
@@ -2025,7 +2057,7 @@ async function act(kind){
    await know(id)
    for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])await drop(key,id).catch(()=>{})
    await drop(KEY,id);thumbCache.delete(id)
-   if(id===current){current=-1;clearTimeout(timer);dirty=false;dirtyFrom=Infinity;startWork(TW,TH,null)}
+   if(id===current)home()
    menu();say(T('作品 ')+(id+1)+T(' を削除しました'))
   }else if(/^\d+$/.test(kind))await restore(+kind)
   else if(!slots.some(v=>!v.revision))throw Error(FULL)

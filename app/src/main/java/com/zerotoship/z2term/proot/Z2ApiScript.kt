@@ -268,10 +268,12 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
     // /storage/app/z2api の下へ写してから名前だけを渡す (アプリ側に任意のパスを読ませない)。
     val view = "#!/bin/sh\n" + m.viewHelp + "\n" +
         "# --interactive FILE [TITLE]  HTML + JavaScript (offline). stdout: session ID\n" +
-        "# --send ID TEXT / --receive ID  (UTF-8, 64 KiB)\n" + helpCaseDash + """
+        "# --send ID TEXT / --receive ID  (UTF-8, 64 KiB)\n" +
+        "# --show ID  bring that page back to the front; fails once it is closed\n" + helpCaseDash + """
         |target=${d}{Z2_VIEW_TARGET:-}; session=${d}{Z2_VIEW_SESSION:-}; controls=; kind=; pinch=; size=; hide=; mode=view
         |case ${d}1 in
         |  --send) [ "${d}#" = 3 ] || exit 2; exec /usr/local/bin/z2api 1 view-send "${d}2" "${d}3" ;;
+        |  --show) [ "${d}#" = 2 ] || exit 2; exec /usr/local/bin/z2api 1 view-show "${d}2" ;;
         |  --receive) [ "${d}#" = 2 ] || exit 2; exec /usr/local/bin/z2api 1 view-receive "${d}2" ;;
         |esac
         |while [ ${d}# -gt 0 ]; do

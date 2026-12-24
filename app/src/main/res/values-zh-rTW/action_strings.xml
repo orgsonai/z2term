@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">在各區塊內新增步驟。用⋮移動、複製或刪除整個步驟和區塊。</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · %3$d條指令</string>
     <string name="action_edit_location">%1$s / %2$s · 第%3$d次</string>
+    <string name="action_edit_elapsed">耗時 %1$s</string>
     <string name="action_branch_true">條件成立</string>
     <string name="action_branch_false">條件不成立</string>
     <string name="action_block_root">巨集末尾</string>

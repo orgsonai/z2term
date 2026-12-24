@@ -956,7 +956,19 @@ internal class ActionMacrosEditor(
             else if (status.has("detail") && !status.isNull("detail") && status.optString("state") !in listOf("step", "branch")) status.optString("detail") else ""
         val location = if (status.optString("path").isNotEmpty()) "\n" + getString(R.string.action_edit_location,
             status.optString("action_macro"), status.optString("path"), status.optInt("iteration", 1)) else ""
-        return result + location + if (error.isNotEmpty()) "\n" + ActionFailure.describe(this, error) else ""
+        // 終わった実行だけ、始めてから終わるまでの時間を出す (1.2.178)。前の版の記録には無い。
+        val took = if (status.has("elapsed_ms") && status.optString("state") in listOf("completed", "cancelled", "failed", "timeout"))
+            "\n" + getString(R.string.action_edit_elapsed, elapsedText(status.optLong("elapsed_ms"))) else ""
+        return result + took + location + if (error.isNotEmpty()) "\n" + ActionFailure.describe(this, error) else ""
+    }
+    private fun elapsedText(ms: Long): String {
+        val (hours, minutes, seconds) = ActionElapsed.parts(ms)
+        val measures = listOfNotNull(
+            hours.takeIf { it > 0 }?.let { android.icu.util.Measure(it, android.icu.util.MeasureUnit.HOUR) },
+            minutes.takeIf { hours > 0 || it > 0 }?.let { android.icu.util.Measure(it, android.icu.util.MeasureUnit.MINUTE) },
+            android.icu.util.Measure(seconds, android.icu.util.MeasureUnit.SECOND))
+        return android.icu.text.MeasureFormat.getInstance(resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT)
+            .formatMeasures(*measures.toTypedArray())
     }
     private fun showHistory() {
         val history = runCatching { JSONArray(ActionRuntime.history(this)) }.getOrElse { message(it.message.orEmpty()); return }

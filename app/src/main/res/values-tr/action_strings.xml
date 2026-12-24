@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Her bloğun içine adım ekleyin. Tüm adımları ve blokları taşımak, çoğaltmak veya kaldırmak için ⋮ kullanın.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · talimat: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · tur %3$d</string>
+    <string name="action_edit_elapsed">Süre: %1$s</string>
     <string name="action_branch_true">Koşul doğru</string>
     <string name="action_branch_false">Koşul yanlış</string>
     <string name="action_block_root">Makronun sonu</string>

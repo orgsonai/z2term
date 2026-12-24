@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Add steps inside each block. Use ⋮ to move, duplicate or remove complete steps and blocks.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · instructions: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · iteration %3$d</string>
+    <string name="action_edit_elapsed">Time taken: %1$s</string>
     <string name="action_branch_true">Condition true</string>
     <string name="action_branch_false">Condition false</string>
     <string name="action_block_root">End of macro</string>

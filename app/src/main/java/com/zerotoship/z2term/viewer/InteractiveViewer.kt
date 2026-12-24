@@ -56,6 +56,7 @@ class InteractiveViewer : ComponentActivity() {
         val page = runCatching { ViewerStore.read(this, "page-$id") }.getOrNull()
         if (page == null) { finish(); return }
         initialPage = page
+        live += id
         lifecycleScope.launch {
             AppSettings(applicationContext).flow.collect { AppLock.applyPolicy(it.appLockEnabled, it.appLockGraceSec) }
         }
@@ -338,6 +339,7 @@ class InteractiveViewer : ComponentActivity() {
         port?.close(); port = null
         web?.let { (it.parent as? LinearLayout)?.removeView(it); it.stopLoading(); it.destroy() }
         web = null
+        if (!isChangingConfigurations) live -= id
         if (isFinishing) ViewerStore.remove(this, "page-$id")
         super.onDestroy()
     }
@@ -356,9 +358,29 @@ class InteractiveViewer : ComponentActivity() {
             require(title.toByteArray().size <= ViewerPage.TITLE_LIMIT)
             val id = UUID.randomUUID().toString()
             ViewerStore.put(context, "page-$id", ViewerPage(ViewerPage.read(file, ViewerPage.HTML_LIMIT), title))
-            context.startActivity(Intent(context, InteractiveViewer::class.java).putExtra("session", id)
+            live += id
+            context.startActivity(Intent(context, InteractiveViewer::class.java).putExtra("session", id).setData(address(id))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
             return id
+        }
+
+        /** Pages running in this process, or just being started. */
+        private val live = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private fun address(id: String) = Uri.fromParts("z2-view", id, null)
+
+        /**
+         * Brings a page that is still open to the front (`z2-view --show`, 1.2.178), so a macro can return to its page
+         * instead of adding a task on every start. A task whose page Android has ended holds nothing but the old
+         * HTML waiting to be run again: it is removed, and the caller opens the page anew.
+         */
+        internal fun show(context: Context, id: String) {
+            val task = context.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull {
+                runCatching { it.taskInfo.baseIntent.data == address(id) }.getOrDefault(false)
+            }
+            if (task != null && id in live) { task.moveToFront(); return }
+            task?.finishAndRemoveTask()
+            live -= id
+            error("Viewer session closed")
         }
     }
 }

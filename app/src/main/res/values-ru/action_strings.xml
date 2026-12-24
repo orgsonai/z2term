@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Добавляйте шаги внутрь каждого блока. Через ⋮ можно перемещать, дублировать или удалять целые шаги и блоки.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · инструкций: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · проход %3$d</string>
+    <string name="action_edit_elapsed">Время: %1$s</string>
     <string name="action_branch_true">Условие верно</string>
     <string name="action_branch_false">Условие неверно</string>
     <string name="action_block_root">Конец макроса</string>

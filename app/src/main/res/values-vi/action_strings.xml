@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Thêm bước vào trong từng khối. Dùng ⋮ để di chuyển, nhân bản hoặc gỡ trọn bước và khối.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · lệnh: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · lượt %3$d</string>
+    <string name="action_edit_elapsed">Thời gian: %1$s</string>
     <string name="action_branch_true">Điều kiện đúng</string>
     <string name="action_branch_false">Điều kiện sai</string>
     <string name="action_block_root">Cuối macro</string>

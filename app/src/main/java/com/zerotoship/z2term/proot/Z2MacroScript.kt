@@ -321,6 +321,7 @@ case ${d}{1:-} in
   send) exec z2-view --send "${d}(cat "${d}state/session")" "${d}2" ;;
   receive) exec z2-view --receive "${d}(cat "${d}state/session")" ;;
 esac
+if [ -s "${d}state/session" ] && z2-view --show "${d}(cat "${d}state/session")" 2>/dev/null; then exit 0; fi
 cd /tmp
 page=${d}(mktemp /tmp/painter-XXXXXXXX)
 trap 'rm -f "${d}page"' EXIT

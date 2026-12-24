@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Tambahkan langkah di dalam setiap blok. Pakai ⋮ untuk memindahkan, menduplikat, atau menghapus langkah dan blok utuh.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · instruksi: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · iterasi %3$d</string>
+    <string name="action_edit_elapsed">Waktu: %1$s</string>
     <string name="action_branch_true">Kondisi benar</string>
     <string name="action_branch_false">Kondisi salah</string>
     <string name="action_block_root">Akhir makro</string>

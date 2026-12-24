@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Füge Schritte in jeden Block ein. Mit ⋮ verschiebst, duplizierst oder entfernst du ganze Schritte und Blöcke.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · Anweisungen: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · Durchlauf %3$d</string>
+    <string name="action_edit_elapsed">Dauer: %1$s</string>
     <string name="action_branch_true">Bedingung wahr</string>
     <string name="action_branch_false">Bedingung falsch</string>
     <string name="action_block_root">Ende des Makros</string>

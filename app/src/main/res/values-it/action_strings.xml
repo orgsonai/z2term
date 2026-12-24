@@ -108,6 +108,7 @@
     <string name="action_edit_blocks_hint">Aggiungi passaggi dentro ogni blocco. Usa ⋮ per spostare, duplicare o eliminare passaggi e blocchi interi.</string>
     <string name="action_edit_dynamic_status">%1$s · %2$s · istruzioni: %3$d</string>
     <string name="action_edit_location">%1$s / %2$s · iterazione %3$d</string>
+    <string name="action_edit_elapsed">Durata: %1$s</string>
     <string name="action_branch_true">Condizione vera</string>
     <string name="action_branch_false">Condizione falsa</string>
     <string name="action_block_root">Fine della macro</string>

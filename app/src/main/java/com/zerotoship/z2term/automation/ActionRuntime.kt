@@ -44,6 +44,11 @@ internal object ActionRuntime {
         /** 始めた時のマクロの本文 (名前 → 本文)。止まった場所の行を知らせるのに使う (途中で編集されてもずれない)。 */
         val sources: Map<String, String> = emptyMap()) {
         val definition get() = program.root
+        private val began = android.os.SystemClock.elapsedRealtime()
+        private var ended: Long? = null
+        /** 始めてから今 (終わったあとは終わり) までの時間 (ミリ秒、1.2.178)。一時停止していた間も含む。 */
+        val elapsed get() = (ended ?: android.os.SystemClock.elapsedRealtime()) - began
+        fun end() { ended = android.os.SystemClock.elapsedRealtime() }
         /** 停止の帯でこの回だけ変えたなぞる速度 (null は変えていない)。マクロの規定値だけを置き換える。 */
         var speedOverride: Int? = null
         /** 人らしい操作の強さ (0 はなし)。最初のマクロの `human=` で始まり、停止の帯の ～ で入り切りできる。 */
@@ -703,6 +708,7 @@ internal object ActionRuntime {
     private fun finish(run: Run, result: ActionExecution.Result) {
         if (current !== run) return
         current = null
+        run.end()
         run.cancelStart?.invoke(); run.cancelStart = null
         run.watchdog?.let(main::removeCallbacks)
         // 終わったあとも帯を残す設定 (1.0.196、既定は閉じる) なら、帯を「選んで実行」に替えてこのマクロを選んでおく。
@@ -768,6 +774,7 @@ internal object ActionRuntime {
         .put("total", if (run.program.hasControlFlow) JSONObject.NULL else run.definition.steps.size)
         .put("action_macro", run.engine.macro.ifBlank { run.name }).put("path", run.engine.path)
         .put("iteration", run.engine.iteration).put("call_depth", run.engine.callDepth)
+        .put("elapsed_ms", run.elapsed)
     private fun historyFile(context: Context) = File(context.filesDir, "shared_home/.z2term/actions/.history.jsonl")
     private fun readHistory(context: Context): List<String> {
         val file = historyFile(context)
