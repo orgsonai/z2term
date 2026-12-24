@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.172 (versionCode 1345)** Interactive HTML (Painter and others) now receives every position a finger passes within a screen frame, so lines drawn quickly are smooth instead of angular. As before, a page cannot leave data on the device.
+
 **1.2.171 (versionCode 1344)** In the bar for choosing and running an action macro, the ▾ that opens the list now comes before the name, and long names are shown in full (the bar widens up to the width of the screen).
 
 **1.2.170 (versionCode 1343)** In the bar for choosing and running an action macro, a long name no longer hides the ▾ that opens the list. Long names are now shortened in the middle, so the ▾ and the end of the name are always visible.

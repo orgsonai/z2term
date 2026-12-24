@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.Base64
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -110,7 +111,7 @@ class InteractiveViewer : ComponentActivity() {
         val browser = WebView(this)
         web = browser
         // Every touch position reaches the page (1.2.162). Android otherwise batches a touch's moves into one event
-        // per frame, and WebView hands the page only the newest position (getCoalescedEvents stays empty), so a
+        // per frame, and WebView hands the page only the newest position of it, so a
         // drawing page loses every corner a finger passes within a frame, and all of them when a frame runs late.
         browser.setOnTouchListener { view, event ->
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) view.requestUnbufferedDispatch(event)
@@ -124,11 +125,22 @@ class InteractiveViewer : ComponentActivity() {
             setSupportZoom(false)
             javaScriptCanOpenWindowsAutomatically = false
             javaScriptEnabled = true
+            // Everything shown comes from here, so there is no address to look up.
+            safeBrowsingEnabled = false
         }
         val html = POLICY + page.html
+        // The page gets an https address that exists nowhere and is answered below, so it counts as a secure context
+        // and has getCoalescedEvents: every finger position within a frame (1.2.172). The sandbox header keeps its
+        // origin opaque, as about:blank was, so a page still cannot leave anything in the WebView's storage.
+        val address = "https://view-$id.invalid/"
+        var plain = false
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                if (!plain && request.isForMainFrame && request.url.toString() == address) {
+                    return WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                        mapOf("Content-Security-Policy" to SANDBOX, "Cache-Control" to "no-store"), html.byteInputStream())
+                }
                 // Some WebView versions intercept the initial inline document as well.
                 if (request.isForMainFrame && request.url.scheme in setOf("data", "about")) {
                     return WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
@@ -136,8 +148,16 @@ class InteractiveViewer : ComponentActivity() {
                 return WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), null)
             }
 
+            // Should a WebView refuse the address, show the page the way it was before 1.2.172.
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (plain || web !== view || !request.isForMainFrame || request.url.toString() != address) return
+                plain = true
+                view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
-                if (port != null || web !== view) return
+                // Also called for the error page of an address that failed.
+                if (port != null || web !== view || (url == address) == plain) return
                 val pair = view.createWebMessageChannel()
                 port = pair[0]
                 pair[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
@@ -159,7 +179,7 @@ class InteractiveViewer : ComponentActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
-        browser.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        browser.loadUrl(address)
     }
 
     private fun post(type: String, data: String = "") {
@@ -324,6 +344,7 @@ class InteractiveViewer : ComponentActivity() {
 
     companion object {
         private const val LIMIT = 8 * 1024 * 1024
+        private const val SANDBOX = "sandbox allow-scripts allow-forms allow-modals"
         private const val POLICY = "<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" " +
             "content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
             "media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'\">"
