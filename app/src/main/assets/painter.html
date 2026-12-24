@@ -49,6 +49,7 @@ footer{padding:0 8px 6px;gap:0;height:48px}
 #options .row button{min-height:38px;padding:0 4px;font-size:13px;white-space:nowrap}
 #options .sliders label{display:flex;align-items:center;gap:8px;min-height:34px}
 #options .sliders input{min-height:34px}#options .sliders button{min-height:34px;width:62px;padding:0;text-align:right;font-variant-numeric:tabular-nums}
+#options.working>*{pointer-events:none;opacity:.5}#options.working #liveRow{pointer-events:auto;opacity:1}#options.working #liveYes{visibility:hidden}
 #liveYes{color:#69f9e1;font-weight:bold}
 #knobs{display:flex;gap:4px}#knobs button{min-height:34px;padding:0 6px;font-size:12px;white-space:nowrap;border:1px solid #4a525c;border-radius:4px;font-variant-numeric:tabular-nums}
 #anchor{display:grid;grid-template-columns:repeat(3,42px);gap:4px;justify-content:center}#anchor button{min-height:36px;border:1px solid #4a525c}
@@ -114,11 +115,11 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p id="canvasInfo"></p>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
 </div>
-<div data-tab="shape"><p>選択範囲（無ければこのマス）を変形します。絵の上をなぞると動きます。</p><div class="sliders"></div>
+<div data-tab="shape"><p class="reach"></p><p>絵の上をなぞると動きます。</p><div class="sliders"></div>
 <div class="row"><button id="flipX">左右反転</button><button id="flipY">上下反転</button></div></div>
-<div data-tab="tone"><div class="sliders"></div>
+<div data-tab="tone"><p class="reach"></p><div class="sliders"></div>
 <div class="row"><button id="gray">白黒</button><button id="invert">色の反転</button><button id="twotone">2値化</button></div></div>
-<div data-tab="filter"><div class="row" id="kinds"></div><div class="sliders"></div></div>
+<div data-tab="filter"><p class="reach"></p><div class="row" id="kinds"></div><div class="sliders"></div></div>
 <div class="row" id="liveRow"><button id="liveNo">やめる</button><button id="liveYes">適用</button></div>
 </div>
 <div id="layers" class="float" data-title="レイヤー">
@@ -169,10 +170,12 @@ const say=t=>$('aside').textContent=t
 let color='#151731',tool='pen',port=null,ready=false,ops=[],draft=null,points=new Map(),gesture=null
 let scale=1,base=1,x=0,y=0,queue=[],loading=false,lastTouch=null
 let CW=TW,CH=TH,background=null,tx=0,ty=0,clipped=false
-/** The whole picture on the screen instead of one tile (only to look at), and the finger that may pick a tile there. */
-let whole=false,peek=null,redraw=0
-/** Redo per tile: undo and redo act on the strokes started in the tile being drawn. */
-let futures=new Map()
+/** The whole picture on the screen instead of one tile (for selections and the menu, not for drawing by
+ * finger), and the finger that may pick a tile there. */
+let whole=false,peek=null
+/** Undone steps, each a list of strokes. On a tile, undo and redo act on what was started there; on the whole picture,
+ * on anything. The strokes of a change over several tiles share a number in `b` and go together. */
+let undone=[]
 // Layers, bottom first. A stroke carries the id of its layer in `l`. Merging keeps the strokes: the merged layers
 // become `parts` of a new one, drawn first with their own opacity, and new strokes go on top of them.
 // Strokes from before layers have no `l`: they belong to layer 1, and their eraser is white paint.
@@ -355,7 +358,7 @@ function shape(g,o,w){
  }
  if(o.kind==='fill'){
   // Shrunk rows are thinner than a pixel; filled one by one, their soft edges would let the paper through.
-  const r=o.runs,small=g.getTransform().a<1;if(small)g.beginPath()
+  const r=o.runs,m=g.getTransform(),small=m.a<1||m.d<1;if(small)g.beginPath()
   for(let i=0;i<r.length;i+=3)small?g.rect(r[i],r[i+1],r[i+2],1):g.fillRect(r[i],r[i+1],r[i+2],1)
   if(small)g.fill()
   return
@@ -377,7 +380,7 @@ function shape(g,o,w){
    g.globalCompositeOperation='destination-out';g.fillStyle='#000';g.fill(outline(w.sels.get(o.cut)),'evenodd')
   }
   g.restore()
-  if(o.kind==='paste'&&bitmaps.has(o))g.drawImage(bitmaps.get(o),o.x,o.y)
+  if(o.kind==='paste'&&bitmaps.has(o)){const im=bitmaps.get(o);g.drawImage(im,o.x,o.y,o.w??im.width,o.h??im.height)}
   return
  }
  const p=o.points,[a,b]=p[0],[c,d]=p[p.length-1]
@@ -471,33 +474,27 @@ function replay(g,rect,w=work()){
 }
 /** Where the picture lies on the screen canvas when all of it is shown. */
 const placed=()=>{const f=Math.min(TW/CW,TH/CH);return {f,dx:(TW-CW*f)/2,dy:(TH-CH*f)/2}}
-function viewWhole(){
- const {f,dx,dy}=placed()
- cancelAnimationFrame(redraw);redraw=0
- if(clipped)ctx.restore()
- ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
- ctx.save();clipped=true
- ctx.setTransform(f,0,0,f,dx,dy);ctx.beginPath();ctx.rect(0,0,CW,CH);ctx.clip()
- ctx.clearRect(0,0,CW,CH);replay(ctx,[0,0,CW,CH]);tileLabel()
-}
+/** Picture coordinates times [f] plus (dx, dy) are pixels of the screen canvas. */
+const aimed=()=>whole?placed():{f:1,dx:-ox(),dy:-oy()}
+function aim(g){const {f,dx,dy}=aimed();g.setTransform(f,0,0,f,dx,dy)}
 function setWhole(on){
  if(draft||points.size||on===whole||on&&cols()*rows()===1)return
- whole=on;select(null);view();fit();buttons()
- say(on?'全体を表示しています　描くマスを押してください':'マス '+(tx+1)+'-'+(ty+1))
+ whole=on;select(null);view();fit();buttons();menuPanel()
+ say(on?'全体を表示しています　マスを押すと描けます。選択とメニューは絵全体に使えます':'マス '+(tx+1)+'-'+(ty+1))
 }
-$('#whole').onclick=()=>{if(ready&&!loading)setWhole(!whole)}
-/** Shows the current tile. Outside the picture (the last row or column) stays grey. */
+$('#whole').onclick=()=>{if(ready&&!loading&&!busy())setWhole(!whole)}
+/** Shows the current tile or the whole picture. Outside the picture stays grey. */
 function view(){
- if(whole)return viewWhole()
  if(clipped)ctx.restore()
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#5b616b';ctx.fillRect(0,0,TW,TH)
  ctx.save();clipped=true
- ctx.beginPath();ctx.rect(0,0,Math.min(TW,CW-ox()),Math.min(TH,CH-oy()));ctx.clip()
- for(const g of [under,sheetOf,wet,...pool]){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,TW,TH);g.setTransform(1,0,0,1,-ox(),-oy())}
- const rect=[ox(),oy(),ox()+TW,oy()+TH],w=work(),gs=groups(layers),at=gs.findIndex(v=>v.base===here()||v.clips.includes(here()))
- if(sheet){under.fillStyle='#ffffff';under.fillRect(rect[0],rect[1],TW,TH)}
+ const {f,dx,dy}=aimed()
+ ctx.beginPath();if(whole)ctx.rect(Math.round(dx),Math.round(dy),Math.round(CW*f),Math.round(CH*f));else ctx.rect(0,0,Math.min(TW,CW-ox()),Math.min(TH,CH-oy()));ctx.clip()
+ for(const g of [under,sheetOf,wet,...pool]){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,TW,TH);aim(g)}
+ const rect=whole?[0,0,CW,CH]:[ox(),oy(),ox()+TW,oy()+TH],w=work(),gs=groups(layers),at=gs.findIndex(v=>v.base===here()||v.clips.includes(here()))
+ if(sheet){under.fillStyle='#ffffff';under.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1])}
  let used=0
- const spareTile=()=>{let g=pool[used++];if(!g){pool.push(g=surface());g.setTransform(1,0,0,1,-ox(),-oy())}return g}
+ const spareTile=()=>{let g=pool[used++];if(!g){pool.push(g=surface());aim(g)}return g}
  peers=[];above=[]
  gs.forEach((v,i)=>{
   const all=[v.base,...v.clips]
@@ -512,17 +509,17 @@ function view(){
  })
  compose();tileLabel()
 }
-/** Puts the tile together again in the picture area [b], with the stroke in progress on the layer being drawn. */
-function compose(b=[ox(),oy(),ox()+TW,oy()+TH]){
- if(whole){redraw||=requestAnimationFrame(()=>{redraw=0;view()});return}
- const l=Math.max(0,Math.floor(b[0]-ox())-1),t=Math.max(0,Math.floor(b[1]-oy())-1)
- const w=Math.min(TW,Math.ceil(b[2]-ox())+1)-l,h=Math.min(TH,Math.ceil(b[3]-oy())+1)-t
+/** Puts the screen together again in the picture area [b] (all of it without one), with the stroke in progress on the layer being drawn. */
+function compose(b){
+ const {f,dx,dy}=aimed()
+ const l=b?Math.max(0,Math.floor(b[0]*f+dx)-1):0,t=b?Math.max(0,Math.floor(b[1]*f+dy)-1):0
+ const w=(b?Math.min(TW,Math.ceil(b[2]*f+dx)+1):TW)-l,h=(b?Math.min(TH,Math.ceil(b[3]*f+dy)+1):TH)-t
  if(w<=0||h<=0)return
  const area=[l,t,w,h]
  mix.setTransform(1,0,0,1,0,0);mix.clearRect(l,t,w,h);lay(mix,sheetOf.canvas,area)
  if(draft&&!['pick','fill','mark','wand'].includes(draft.kind)){
   mix.save();mix.beginPath();mix.rect(l,t,w,h);mix.clip()
-  mix.translate(-ox(),-oy())
+  aim(mix)
   if(['pen','erase'].includes(draft.kind)){
    if(draft.c)mix.clip(outline(sels.get(draft.c)),'evenodd')
    mix.setTransform(1,0,0,1,0,0);lay(mix,wet.canvas,area,draft.a??1,draft.kind==='erase'?'destination-out':draft.k?'source-atop':'source-over')
@@ -551,43 +548,44 @@ function tileLabel(){
 function goTile(nx,ny){
  if(draft||points.size||nx<0||ny<0||nx>=cols()||ny>=rows())return
  const was=whole
- tx=nx;ty=ny;whole=false;select(null);view();buttons();if(was)fit()
+ tx=nx;ty=ny;whole=false;select(null);view();buttons();menuPanel();if(was)fit()
  say('マス '+(tx+1)+'-'+(ty+1)+'（全 '+cols()+' × '+rows()+'）')
 }
-const mine=o=>o.t===tileIndex()
+const mine=o=>o.kind!=='image'&&(whole||(o.b===undefined?o.t===tileIndex():touches(o,tileArea())))
 function buttons(){
- $('#undo').disabled=loading||whole||!ops.some(mine)
- $('#redo').disabled=loading||whole||!(futures.get(tileIndex())||[]).length
+ $('#undo').disabled=loading||!ops.some(mine)
+ $('#redo').disabled=loading||!undone.some(v=>v.some(mine))
 }
 /** Adds a finished stroke to the layer being drawn. */
 function commit(o){
  if(o.t===undefined)o.t=tileIndex()
  ops.push(o)
- // On the whole picture a stroke on top of everything can be added as it is; anything else redraws the picture.
- if(whole&&!redraw&&here()===layers.filter(n=>n.visible).pop()&&here().opacity===1&&!here().blend&&!here().clip&&!digs(o))paint(ctx,o)
- else{if(!whole)paint(sheetOf,o);compose(box(o))}
- futures.set(o.t,[]);buttons();changed(ops.length-1)
+ paint(sheetOf,o);compose(box(o))
+ outdate(o);buttons();changed(ops.length-1)
 }
+/** A new stroke ends the redo of what it may lie on. */
+function outdate(o){if(undone.length)undone=undone.filter(v=>!v.some(u=>u.t===o.t||u.b!==undefined&&touches(u,box(o))))}
 const layerName=o=>layers.find(n=>layerIds(n).includes(lid(o)))?.name||''
 $('#undo').onclick=()=>{
  if(draft)return
  let i=ops.length-1;while(i>=0&&!mine(ops[i]))i--
  if(i<0)return
- const [o]=ops.splice(i,1)
- const f=futures.get(o.t)||[];f.push(o);futures.set(o.t,f)
+ const o=ops[i],step=o.b===undefined?[o]:ops.filter(v=>v.b===o.b),gone=new Set(step);i=ops.indexOf(step[0])
+ ops=ops.filter(v=>!gone.has(v));undone.push(step)
  view();buttons();changed(i);say('元に戻しました　'+layerName(o))
 }
 $('#redo').onclick=()=>{
- const f=futures.get(tileIndex())||[]
- if(draft||!f.length)return
- const o=f.pop();ops.push(o);view();buttons();changed(ops.length-1);say('やり直しました　'+layerName(o))
+ let i=undone.length-1;while(i>=0&&!undone[i].some(mine))i--
+ if(draft||i<0)return
+ const [step]=undone.splice(i,1),from=ops.length
+ ops.push(...step);view();buttons();changed(from);say('やり直しました　'+layerName(step[0]))
 }
 function local(e){const r=area.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 /** Tile pixels under the finger, and the same point in picture coordinates. */
 function point(e){
  const [a,b]=local(e);let u=(a-x)/scale,v=(b-y)/scale
  if(rot||mirror){const [c,s]=turn(),p=u-TW/2,q=v-TH/2;u=(p*c+q*s)*(mirror?-1:1)+TW/2;v=q*c-p*s+TH/2}
- return {tile:[u,v],at:[u+ox(),v+oy()]}
+ const {f,dx,dy}=aimed();return {tile:[u,v],at:[(u-dx)/f,(v-dy)/f]}
 }
 function pinch(){
  const [[a,b],[c,d]]=Array.from(points.values())
@@ -599,8 +597,8 @@ area.onpointerdown=e=>{
  area.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e))
  if(points.size===2){peek=null;if(live)live.from=null;else if(draft){dropDraft();compose();ants()}gesture=pinch();return}
  if(gesture)return
- if(whole){peek={from:local(e),x,y,moved:false};return}
  if(live||menuTab()==='shape'){const at=point(e).at;if(live?live.type==='shape':begin('shape',undefined,1))live.from=[at[0]-live.p.dx,at[1]-live.p.dy];else if(live)busy();return}
+ if(whole){if(tool==='select'&&selMode!=='wand'&&(sel||!['move','copy'].includes(selMode)))startSelect(point(e).at);else peek={from:local(e),x,y,moved:false};return}
  const {tile:[u,v],at}=point(e)
  if(u<0||v<0||u>=TW||v>=TH||at[0]>=CW||at[1]>=CH)return
  if(tool!=='pick'&&!(tool==='select'&&!['move','copy'].includes(selMode))&&refused(tool))return
@@ -659,11 +657,13 @@ function move(e){
  }
 }
 area.onpointermove=e=>{const events=e.getCoalescedEvents?.();for(const v of events?.length?events:[e])move(v)}
+/** Goes to the tile at a point of the whole picture. */
+function tileUnder([a,b]){if(a>=0&&b>=0&&a<CW&&b<CH)goTile(Math.floor(a/TW),Math.floor(b/TH))}
 function end(e,cancel){
  if(!points.has(e.pointerId))return
  if(!cancel)move(e)
  points.delete(e.pointerId)
- if(live)live.from=null
+ if(live){live.from=null;if(live.quick&&!live.working)!cancel&&(live.p.dx||live.p.dy)?apply():giveUp()}
  else if(draft){
   const o=dropDraft()
   if(cancel){compose();ants()}
@@ -685,15 +685,14 @@ function end(e,cancel){
  if(!points.size){
   const p=peek;gesture=peek=null
   if(p&&!cancel&&!p.moved&&!loading){
-   const [u,v]=point(e).tile,{f,dx,dy}=placed(),a=(u-dx)/f,b=(v-dy)/f
-   if(a>=0&&b>=0&&a<CW&&b<CH)goTile(Math.floor(a/TW),Math.floor(b/TH))
+   tileUnder(point(e).at)
   }
   flush()
  }
 }
 area.onpointerup=e=>end(e,false);area.onpointercancel=area.onlostpointercapture=e=>end(e,true)
 // ---- Selection: a box or a freehand loop on the tile. Strokes made while it is there stay inside it.
-function select(s){sel=s;ants();selButtons();if(menuTab()==='canvas')menuPanel()}
+function select(s){sel=s;ants();selButtons();if(menuTab()&&!live)menuPanel()}
 /** The id of the selection on screen, kept with the picture once a stroke needs it. */
 function useSel(){
  if(!sel.id){sel.id=1+Math.max(0,...sels.keys());sels.set(sel.id,sel)}
@@ -716,8 +715,9 @@ function edges(runs){
 function ants(s=sel){
  let d=''
  if(s){
-  d=s.r?edges(s.r):'M'+s.p.map(([a,b])=>(a-ox())+' '+(b-oy())).join('L')+'Z'
-  if(s.v)d+='M0 0H'+Math.min(TW,CW-ox())+'V'+Math.min(TH,CH-oy())+'H0Z'
+  const {f,dx,dy}=aimed(),[l,t,r,b]=tileArea()
+  d=s.r?edges(s.r):'M'+s.p.map(([a,b])=>(a*f+dx)+' '+(b*f+dy)).join('L')+'Z'
+  if(s.v)d+='M'+(l*f+dx)+' '+(t*f+dy)+'H'+(r*f+dx)+'V'+(b*f+dy)+'H'+(l*f+dx)+'Z'
  }
  for(const e of document.querySelectorAll('#ants path'))e.setAttribute('d',d)
 }
@@ -727,7 +727,8 @@ function selButtons(){
 }
 for(const b of document.querySelectorAll('#selBar button[value]'))b.onclick=()=>{selMode=b.value;selButtons();slider();say(b.textContent)}
 const boxOf=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]]
-const tileArea=()=>[ox(),oy(),Math.min(CW,ox()+TW),Math.min(CH,oy()+TH)]
+/** The picture area on screen: the tile, or everything. */
+const tileArea=()=>whole?[0,0,CW,CH]:[ox(),oy(),Math.min(CW,ox()+TW),Math.min(CH,oy()+TH)]
 function extent(s){
  const b=[Infinity,Infinity,-Infinity,-Infinity],add=(x,y)=>{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}
  if(s.r)for(let i=0;i<s.r.length;i+=3){add(s.r[i],s.r[i+1]);add(s.r[i]+s.r[i+2],s.r[i+1]+1)}
@@ -748,13 +749,14 @@ function startSelect(at){
  if(selMode==='box'||selMode==='lasso'){draft={kind:'mark',points:[inside(at)]};return}
  if(selMode==='wand'){draft={kind:'wand',points:[at]};return}
  if(!sel)return say('先に範囲を選んでください')
+ if(whole){if(begin('shape',undefined,1,selMode==='copy')){live.quick=true;live.from=at}return}
  const o=lift(selMode==='move');if(!o)return say('選んだ範囲がこのマスにありません')
  draft=o;draft.from=at
 }
 function mark(p){
  const ps=draft.points,q=inside(p)
  if(selMode==='box')ps[1]=q
- else if(Math.hypot(q[0]-ps[ps.length-1][0],q[1]-ps[ps.length-1][1])>=3)ps.push(q)
+ else if(Math.hypot(q[0]-ps[ps.length-1][0],q[1]-ps[ps.length-1][1])>=3/aimed().f)ps.push(q)
  ants({p:selMode==='box'&&ps[1]?boxOf(...ps[0],...ps[1]):ps})
 }
 /** Magic wand: the connected area of about the same colour as seen on screen. */
@@ -765,17 +767,18 @@ function endWand(o){
 function endMark(o){
  const ps=o.points,p=selMode==='box'&&ps[1]?boxOf(...ps[0],...ps[1]):ps
  const xs=p.map(v=>v[0]),ys=p.map(v=>v[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)
- if(p.length<3||w<4||h<4){select(null);return say('選択なし')}
- select({p});say('選択 '+w+' × '+h+' px　この中だけに描けます')
+ const least=whole?10/aimed().f:4
+ if(p.length<3||w<least||h<least){if(whole&&!sel)return tileUnder(ps[0]);select(null);return say('選択なし')}
+ select({p});say('選択 '+w+' × '+h+' px　'+(whole?'ここにメニューの変形・色調・フィルタをかけられます':'この中だけに描けます'))
 }
 /** Takes the selected pixels of the layer. The stroke keeps them as a PNG, so it redraws the same anywhere. */
 function lift(cutOut,flip=false){
  const q=reach();if(!q)return null
- const c=document.createElement('canvas');c.width=q[2]-q[0];c.height=q[3]-q[1]
- const g=c.getContext('2d',{willReadFrequently:true})
+ const {f,dx,dy}=aimed(),c=document.createElement('canvas');c.width=Math.ceil((q[2]-q[0])*f);c.height=Math.ceil((q[3]-q[1])*f)
+ const g=c.getContext('2d',{willReadFrequently:true});g.scale(f,f)
  if(flip){g.translate(c.width,0);g.scale(-1,1)}
  g.translate(-q[0],-q[1]);if(sel)g.clip(outline(sel),'evenodd')
- g.drawImage(sheetOf.canvas,ox(),oy())
+ g.drawImage(sheetOf.canvas,-dx/f,-dy/f,TW/f,TH/f)
  const o={kind:'paste',l:active,x:q[0],y:q[1],q}
  if(cutOut)o.cut=sel?useSel():wholeTile()
  bitmaps.set(o,c);return o
@@ -793,13 +796,13 @@ function endDrag(o){
  finishPaste(o);select(moved(sel,dx,dy))
 }
 function finishPaste(o){delete o.from;o.src=bitmaps.get(o).toDataURL('image/png');commit(o)}
-const lookOnly=()=>whole&&(say('全体を表示しています　描くマスを押してください'),true)
-const canEdit=(k='shape',fingers=0)=>ready&&!loading&&!draft&&points.size<=fingers&&!lookOnly()&&!refused(k)
-$('#selAll').onclick=()=>{if(!draft&&!lookOnly())select({p:boxOf(...tileArea())})}
+const canEdit=(k='shape',fingers=0)=>ready&&!loading&&!draft&&points.size<=fingers&&!refused(k)
+$('#selAll').onclick=()=>{if(!draft)select({p:boxOf(...tileArea())})}
 $('#selNone').onclick=()=>{if(!draft)select(null)}
 $('#selInvert').onclick=()=>{if(sel&&!draft)select({...sel.r?{r:sel.r}:{p:sel.p},...flag({v:!sel.v})})}
 $('#selFlip').onclick=()=>{
  if(!canEdit())return
+ if(whole){if(begin('shape',{...plainShape(),fx:-1})){live.box=[0,0,live.q[2]-live.q[0],live.q[3]-live.q[1]];apply()}return}
  const o=lift(true,true);if(!o)return say('選んだ範囲がこのマスにありません')
  finishPaste(o)
  const w=o.q[0]+o.q[2]
@@ -838,6 +841,7 @@ function smudge(p){
 }
 $('#selMosaic').onclick=()=>{
  if(!canEdit('mosaic'))return
+ if(whole){if(begin('filter',{type:'mosaic',amount:knobs.block.value}))apply();return}
  const q=reach();if(!q)return say('選んだ範囲がこのマスにありません')
  const o=startMosaic(),s=o.size
  for(let by=Math.floor(q[1]/s);by*s<q[3];by++)for(let bx=Math.floor(q[0]/s);bx*s<q[2];bx++)block(o,bx,by)
@@ -857,29 +861,34 @@ const plainFilter=k=>({type:k,...Object.fromEntries(FILTERS.find(v=>v.key===k).k
 let live=null,shown='canvas',filter='blur',ticking=0
 const busy=()=>live?(say('変更の途中です　「適用」か「やめる」を押してください'),$('#options').classList.add('on'),$('#options').classList.remove('folded'),true):false
 const menuTab=()=>$('#options').classList.contains('on')?shown:''
-function begin(type,p,fingers=0){
+function begin(type,p,fingers=0,copy=false){
  if(live)return live.type===type
  if(!canEdit(type,fingers))return false
- const q=reach();if(!q){say('選んだ範囲がこのマスにありません');return false}
+ const q=reach(),{f}=aimed();if(!q){say('選んだ範囲がこのマスにありません');return false}
  if(type==='shape'){
-  const o=lift(true),src=bitmaps.get(o),px=src.getContext('2d').getImageData(0,0,src.width,src.height).data
+  const o=lift(!copy),src=bitmaps.get(o),px=src.getContext('2d').getImageData(0,0,src.width,src.height).data
   let l=src.width,t=src.height,r=-1,b=-1
   for(let i=3,y=0;y<src.height;y++)for(let x=0;x<src.width;x++,i+=4)if(px[i]){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;b=y}
   if(r<0){say('このレイヤーのここには何もありません');return false}
-  draft=o;live={type,p:p||plainShape(),src,q,box:[l,t,r+1,b+1]}
+  draft=o;live={type,p:p||plainShape(),src,q,box:[Math.floor(l/f),Math.floor(t/f),Math.min(q[2]-q[0],Math.ceil((r+1)/f)),Math.min(q[3]-q[1],Math.ceil((b+1)/f))]}
  }else{
   draft={kind:'paste',l:active,x:q[0],y:q[1],q,cut:sel?useSel():wholeTile()}
   live={type,p:p||(type==='tone'?plainTone():plainFilter(filter)),q}
  }
  live.keep=!!here().keep;menuPanel();return true
 }
-/** Draws the moved, turned and scaled pixels into the picture area [a]. */
+/** Draws the moved, turned and scaled pixels into the picture area [a], or as seen on screen for the whole picture. */
 function transformed(a){
- const {p,q,src,box}=live,c=document.createElement('canvas');c.width=a[2]-a[0];c.height=a[3]-a[1]
- const g=c.getContext('2d'),mx=q[0]+(box[0]+box[2])/2,my=q[1]+(box[1]+box[3])/2
+ const {src}=live,{f,dx,dy}=aimed(),c=document.createElement('canvas');c.width=whole?TW:a[2]-a[0];c.height=whole?TH:a[3]-a[1]
+ const g=c.getContext('2d')
+ if(whole)g.setTransform(f,0,0,f,dx,dy);else g.translate(-a[0],-a[1])
+ bend(g);g.drawImage(src,live.q[0],live.q[1],src.width/f,src.height/f);return c
+}
+/** Adds the transform to [g], which maps picture coordinates. */
+function bend(g){
+ const {p,q,box}=live,mx=q[0]+(box[0]+box[2])/2,my=q[1]+(box[1]+box[3])/2
  g.imageSmoothingQuality='high'
- g.translate(mx+p.dx-a[0],my+p.dy-a[1]);g.rotate(p.angle*Math.PI/180);g.scale(p.fx*p.size*p.wide/1e4,p.fy*p.size/100)
- g.translate(q[0]-mx,q[1]-my);g.drawImage(src,0,0);return c
+ g.translate(mx+p.dx,my+p.dy);g.rotate(p.angle*Math.PI/180);g.scale(p.fx*p.size*p.wide/1e4,p.fy*p.size/100);g.translate(-mx,-my)
 }
 /** Where the corners of the changed pixels end up, in picture coordinates. */
 function corners(pts){
@@ -889,21 +898,40 @@ function corners(pts){
 function show1(){
  ticking=0;if(!live)return
  if(live.type==='shape'){
-  const t=tileArea(),c=transformed(t);Object.assign(draft,{x:t[0],y:t[1],w:c.width,h:c.height});bitmaps.set(draft,c)
+  const t=tileArea(),c=transformed(t),{f,dx,dy}=aimed();Object.assign(draft,whole?{x:-dx/f,y:-dy/f,w:TW/f,h:TH/f}:{x:t[0],y:t[1],w:c.width,h:c.height});bitmaps.set(draft,c)
   const [x0,y0,x1,y1]=live.box,[X,Y]=live.q;ants({p:corners(sel?.p||boxOf(X+x0,Y+y0,X+x1,Y+y1)),...sel?flag(sel):{}})
  }else bitmaps.set(draft,processed())
  boxes.delete(draft);compose()
 }
 function refresh(){ticking||=requestAnimationFrame(show1)}
-function processed(){
- const {q,p,type}=live,t=tileArea(),reachOut=type==='tone'?0:type==='filter'&&['blur','motion','glow'].includes(p.type)?Math.ceil((p.size||p.amount)*1.5)+2:4
- const a=[Math.max(t[0],q[0]-reachOut),Math.max(t[1],q[1]-reachOut),Math.min(t[2],q[2]+reachOut),Math.min(t[3],q[3]+reachOut)],w=a[2]-a[0],h=a[3]-a[1]
- const image=sheetOf.getImageData(a[0]-ox(),a[1]-oy(),w,h),d=image.data,was=live.keep?d.slice():null
- if(type==='tone')tone(d,p);else FX[p.type](d,w,h,p,a)
+/** How far around a pixel a change looks, in picture pixels. */
+const margin=(type,p)=>type==='tone'?0:['blur','motion','glow'].includes(p.type)?Math.ceil((p.size||p.amount)*1.5)+2:p.type==='mosaic'?p.amount:4
+/** Changes the pixels of an area whose corner is at [at] (in pixels from the corner of the picture). */
+function effect(image,type,p,at,keep){
+ const d=image.data,was=keep?d.slice():null
+ if(type==='tone')tone(d,p);else FX[p.type](d,image.width,image.height,p,at)
  if(was)for(let i=3;i<d.length;i+=4)d[i]=was[i]
- const full=document.createElement('canvas');full.width=w;full.height=h;full.getContext('2d').putImageData(image,0,0)
- const c=document.createElement('canvas');c.width=q[2]-q[0];c.height=q[3]-q[1]
- const g=c.getContext('2d');g.translate(-q[0],-q[1]);if(sel)g.clip(outline(sel),'evenodd');g.drawImage(full,a[0],a[1]);return c
+ const c=document.createElement('canvas');c.width=image.width;c.height=image.height;c.getContext('2d').putImageData(image,0,0);return c
+}
+/** Sizes of a filter as seen on the shrunk whole picture. */
+function shrunk(p,f){
+ const o={...p};if(f===1)return o
+ if(['blur','motion','noise'].includes(o.type))o.amount*=f
+ if(o.type==='mosaic')o.amount=Math.max(1,o.amount*f)
+ if(o.type==='glow')o.size*=f
+ return o
+}
+/** The changed pixels as seen on screen; also places `draft`. */
+function processed(){
+ const {q,p,type}=live,{f,dx,dy}=aimed(),t=tileArea(),m=Math.ceil(margin(type,p)*f)
+ const onto=(v,d,up)=>up?Math.ceil(v*f+d-1e-6):Math.floor(v*f+d+1e-6)
+ const C=[onto(q[0],dx),onto(q[1],dy),onto(q[2],dx,1),onto(q[3],dy,1)]
+ const a=[Math.max(0,onto(t[0],dx),C[0]-m),Math.max(0,onto(t[1],dy),C[1]-m),Math.min(TW,onto(t[2],dx,1),C[2]+m),Math.min(TH,onto(t[3],dy,1),C[3]+m)]
+ const full=effect(sheetOf.getImageData(a[0],a[1],a[2]-a[0],a[3]-a[1]),type,shrunk(p,f),[a[0]-dx,a[1]-dy],live.keep)
+ const c=document.createElement('canvas');c.width=C[2]-C[0];c.height=C[3]-C[1]
+ const g=c.getContext('2d');g.setTransform(f,0,0,f,dx-C[0],dy-C[1]);if(sel)g.clip(outline(sel),'evenodd')
+ g.setTransform(1,0,0,1,0,0);g.drawImage(full,a[0]-C[0],a[1]-C[1])
+ Object.assign(draft,{x:(C[0]-dx)/f,y:(C[1]-dy)/f,w:c.width/f,h:c.height/f});return c
 }
 /** Brightness and the like by a table, then hue and saturation by a matrix that keeps the brightness. */
 function tone(d,p){
@@ -927,9 +955,10 @@ function tone(d,p){
 // Filters work on colours multiplied by their opacity, so that see-through pixels do not leak their colour.
 function soak(d){const f=new Float32Array(d.length);for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;f[i]=d[i]*a;f[i+1]=d[i+1]*a;f[i+2]=d[i+2]*a;f[i+3]=d[i+3]}return f}
 function wring(f,d){for(let i=0;i<d.length;i+=4){const a=Math.min(255,f[i+3]),k=a>0?255/a:0;d[i]=f[i]*k;d[i+1]=f[i+1]*k;d[i+2]=f[i+2]*k;d[i+3]=a}}
-/** Three box blurs, close to a round (Gaussian) one. The edge colour goes on outside the area. */
+/** Three box blurs, close to a round (Gaussian) one, reaching 1.5 times [size]. The edge colour goes on outside the area. */
 function blurred(f,w,h,size){
- let a=f,b=new Float32Array(f.length);const r=Math.max(1,Math.round(size/2)),n=2*r+1
+ let a=f,b=new Float32Array(f.length);const r=Math.round(size/2),n=2*r+1
+ if(!r)return f
  const pass=(from,to,count,len,line,step)=>{
   for(let j=0;j<count;j++)for(let c=0;c<4;c++){
    const o=j*line+c,last=o+(len-1)*step;let sum=from[o]*(r+1)
@@ -944,7 +973,7 @@ function blurred(f,w,h,size){
 const FX={
  blur(d,w,h,p){wring(blurred(soak(d),w,h,p.amount),d)},
  motion(d,w,h,p){
-  const f=soak(d),out=new Float32Array(f.length),n=Math.min(24,p.amount+1),a=p.angle*Math.PI/180
+  const f=soak(d),out=new Float32Array(f.length),n=Math.max(2,Math.min(24,Math.round(p.amount)+1)),a=p.angle*Math.PI/180
   for(let k=0;k<n;k++){
    const t=(k/(n-1)-.5)*p.amount,sx=Math.round(t*Math.cos(a)),sy=Math.round(t*Math.sin(a))
    for(let y=0,i=0;y<h;y++){const row=Math.min(h-1,Math.max(0,y+sy))*w;for(let x=0;x<w;x++){const j=(row+Math.min(w-1,Math.max(0,x+sx)))*4;out[i++]+=f[j];out[i++]+=f[j+1];out[i++]+=f[j+2];out[i++]+=f[j+3]}}
@@ -953,15 +982,23 @@ const FX={
   wring(out,d)
  },
  sharp(d,w,h,p){const f=soak(d),b=blurred(f,w,h,2),k=p.amount/40;for(let i=0;i<f.length;i++)if(i%4<3)f[i]=Math.min(d[i|3],Math.max(0,f[i]+(f[i]-b[i])*k));wring(f,d)},
- noise(d,w,h,p){let s=1234567;for(let i=0;i<d.length;i+=4){s^=s<<13;s^=s>>>17;s^=s<<5;const v=((s>>>0)/4294967296-.5)*p.amount*2.4;d[i]+=v;d[i+1]+=v;d[i+2]+=v}},
+// The grain depends only on the place in the picture, so tiles changed one by one fit together.
+ noise(d,w,h,p,[ax,ay]){
+  ax=Math.floor(ax);ay=Math.floor(ay)
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+   let s=Math.imul(ax+x,374761393)+Math.imul(ay+y,668265263)|0;s=Math.imul(s^s>>>13,1274126177);s=Math.imul(s^s>>>16,1911520717);s^=s>>>15
+   const v=((s>>>0)/4294967296-.5)*p.amount*2.4;d[i]+=v;d[i+1]+=v;d[i+2]+=v}
+ },
  mosaic(d,w,h,p,[ax,ay]){
-  const f=soak(d),n=p.amount
-  for(let y0=0;y0<h;){const y1=Math.min(h,y0+n-(ay+y0)%n)
-   for(let x0=0;x0<w;){const x1=Math.min(w,x0+n-(ax+x0)%n),m=[0,0,0,0],k=(x1-x0)*(y1-y0)
+  const f=soak(d),n=p.amount,edge=(k,a,size)=>Math.min(size,Math.max(0,Math.round(k*n-a)))
+  for(let j=Math.floor(ay/n);j*n-ay<h;j++){
+   const y0=edge(j,ay,h),y1=edge(j+1,ay,h)
+   for(let i=Math.floor(ax/n);i*n-ax<w;i++){
+    const x0=edge(i,ax,w),x1=edge(i+1,ax,w),m=[0,0,0,0],k=(x1-x0)*(y1-y0);if(!k)continue
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)for(let c=0;c<4;c++)m[c]+=f[(y*w+x)*4+c]
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)for(let c=0;c<4;c++)f[(y*w+x)*4+c]=m[c]/k
-    x0=x1}
-   y0=y1}
+   }
+  }
   wring(f,d)
  },
  glow(d,w,h,p){const f=soak(d),b=blurred(f,w,h,p.size),k=p.amount/100;for(let i=0;i<f.length;i++)f[i]+=b[i]*k*(1-f[i]/255);wring(f,d)},
@@ -976,9 +1013,70 @@ const FX={
  }
 }
 function finish(){live=null;if(ticking)cancelAnimationFrame(ticking);ticking=0;menuPanel()}
-function giveUp(){if(!live)return;draft=null;finish();compose();ants();flush()}
+function giveUp(){if(!live)return;if(live.working){live.stop=true;return}draft=null;finish();compose();ants();flush()}
+const nextBatch=()=>1+ops.reduce((m,o)=>Math.max(m,o.b||0),undone.reduce((m,v)=>Math.max(m,v[0].b||0),0))
+const NAMES={shape:'変形',tone:'色調補正',filter:'フィルタ'}
+const seen=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}
+/** The changed pixels of the picture area [r] at full size, drawn from the strokes [w]; null if there are none. */
+function effectPiece(r,w){
+ const {type,p,keep}=live,m=margin(type,p),a=[Math.max(0,r[0]-m),Math.max(0,r[1]-m),Math.min(CW,r[2]+m),Math.min(CH,r[3]+m)]
+ const from=document.createElement('canvas');from.width=a[2]-a[0];from.height=a[3]-a[1]
+ const s=from.getContext('2d',{willReadFrequently:true});s.translate(-a[0],-a[1]);content(s,here(),a,w,0)
+ if(!seen(from))return null
+ const full=effect(s.getImageData(0,0,from.width,from.height),type,p,a,keep)
+ const c=document.createElement('canvas');c.width=r[2]-r[0];c.height=r[3]-r[1]
+ const g=c.getContext('2d');g.translate(-r[0],-r[1]);if(sel)g.clip(outline(sel),'evenodd');g.drawImage(full,a[0],a[1]);return c
+}
+function shapePiece(r,w){
+ const {p,q}=live,c=document.createElement('canvas');c.width=r[2]-r[0];c.height=r[3]-r[1]
+ const g=c.getContext('2d',{willReadFrequently:true});g.translate(-r[0],-r[1]);bend(g)
+ // The part of the source that lands here, shrunk beforehand if it ends up smaller. Its pixels lie on one grid for
+ // the whole picture, so neighbouring pieces fit together.
+ const back=g.getTransform().inverse(),pts=boxOf(0,0,c.width,c.height).map(([x,y])=>back.transformPoint(new DOMPoint(x,y))),xs=pts.map(v=>v.x),ys=pts.map(v=>v.y)
+ const rx=Math.min(1,p.size*p.wide/1e4),ry=Math.min(1,p.size/100)
+ const b=[Math.max(q[0],Math.min(...xs)-3/rx),Math.max(q[1],Math.min(...ys)-3/ry),Math.min(q[2],Math.max(...xs)+3/rx),Math.min(q[3],Math.max(...ys)+3/ry)]
+ if(b[2]<=b[0]||b[3]<=b[1])return null
+ const A=[Math.floor(b[0]*rx),Math.floor(b[1]*ry),Math.ceil(b[2]*rx),Math.ceil(b[3]*ry)],from=document.createElement('canvas');from.width=A[2]-A[0];from.height=A[3]-A[1]
+ const s=from.getContext('2d',{willReadFrequently:true});s.setTransform(rx,0,0,ry,-A[0],-A[1])
+ s.beginPath();s.rect(q[0],q[1],q[2]-q[0],q[3]-q[1]);s.clip();if(sel)s.clip(outline(sel),'evenodd')
+ content(s,here(),[A[0]/rx,A[1]/ry,A[2]/rx,A[3]/ry],w,0)
+ g.drawImage(from,A[0]/rx,A[1]/ry,from.width/rx,from.height/ry);return seen(c)?c:null
+}
+/** Applies the change to every tile it touches. Each keeps its own pixels, all made from the picture as it was, and
+ * undo takes them back together. */
+async function applyAcross(){
+ const L=live,{type,q}=L,w=work(),cut=draft.cut,b=nextBatch(),steps=[],shape=type==='shape'
+ const at=(x,y)=>Math.min(rows()-1,Math.floor(y/TH))*cols()+Math.min(cols()-1,Math.floor(x/TW))
+ let D=q,kept=sel,room=MAX_CHUNKS*CHUNK_LIMIT*.85-ops.reduce((n,o)=>n+(o.src?.length||100)+(o.points?.length||0)*38+(o.runs?.length||0)*5,0),fail=''
+ if(shape){
+  const [x0,y0,x1,y1]=L.box,pts=corners(boxOf(q[0]+x0,q[1]+y0,q[0]+x1,q[1]+y1)),xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1])
+  D=[Math.max(0,Math.floor(Math.min(...xs))-1),Math.max(0,Math.floor(Math.min(...ys))-1),Math.min(CW,Math.ceil(Math.max(...xs))+1),Math.min(CH,Math.ceil(Math.max(...ys))+1)]
+  if(D[2]<=D[0]||D[3]<=D[1]){if(L.quick)giveUp();return say('絵の外に出ています')}
+  if(cut)steps.push({kind:'paste',l:active,x:q[0],y:q[1],w:0,h:0,q,cut,b,t:at(q[0],q[1])})
+  kept=sel?.p?{p:corners(sel.p),...flag(sel)}:null
+ }
+ L.working=loading=true;$('#options').classList.add('working');buttons();menuPanel()
+ const tiles=[];for(let y=Math.floor(D[1]/TH);y*TH<D[3];y++)for(let x=Math.floor(D[0]/TW);x*TW<D[2];x++)tiles.push([x,y])
+ try{
+  for(const [i,[x,y]] of tiles.entries()){
+   say(NAMES[type]+' '+(i+1)+' / '+tiles.length+' マス');await new Promise(resolve=>setTimeout(resolve,0))
+   if(L.stop)break
+   const r=[Math.max(D[0],x*TW),Math.max(D[1],y*TH),Math.min(D[2],x*TW+TW),Math.min(D[3],y*TH+TH)],c=shape?shapePiece(r,w):effectPiece(r,w)
+   if(!c)continue
+   const o={kind:'paste',l:active,x:r[0],y:r[1],w:c.width,h:c.height,q:r,...shape?{}:{cut},b,t:at(r[0],r[1]),src:c.toDataURL('image/png')}
+   c.width=c.height=0;room-=o.src.length
+   if(o.src.length>CHUNK_LIMIT-1000||room<0){fail='下書きに入りきりません（約80 MiB まで）。範囲を狭くしてください';break}
+   bitmaps.set(o,await imageFrom(o.src));steps.push(o)
+  }
+ }catch(e){fail='かけられませんでした　'+e.message}
+ L.working=loading=false;$('#options').classList.remove('working')
+ if(L.stop||fail||!steps.length){giveUp();buttons();return say(fail||(L.stop?'やめました':'このレイヤーのここには何もありません'))}
+ draft=null;finish();const from=ops.length;ops.push(...steps);steps.forEach(outdate)
+ select(kept);view();buttons();changed(from);say(NAMES[type]+'を '+(steps.length-(shape&&cut?1:0))+' マスにかけました（まとめて元に戻せます）');flush()
+}
 function apply(){
- if(!live)return
+ if(!live||live.working)return
+ if(whole)return applyAcross()
  const o=draft;let kept=sel
  if(live.type==='shape'){
   // Pixels moved out of the tile stay, up to half a tile around it.
@@ -990,7 +1088,7 @@ function apply(){
  }else bitmaps.set(o,processed())
  o.src=bitmaps.get(o).toDataURL('image/png')
  if(o.src.length>CHUNK_LIMIT-1000){giveUp();return say('範囲が大きすぎます。狭い範囲を選んでください')}
- draft=null;boxes.delete(o);const name=live.type;finish();commit(o);select(kept);say({shape:'変形',tone:'色調補正',filter:'フィルタ'}[name]+'をかけました（元に戻せます）');flush()
+ draft=null;boxes.delete(o);const name=live.type;finish();commit(o);select(kept);say(NAMES[name]+'をかけました（元に戻せます）');flush()
 }
 $('#liveNo').onclick=giveUp;$('#liveYes').onclick=apply
 /** Sliders of the tab shown. Pressing the number puts it back. */
@@ -1002,6 +1100,7 @@ function menuPanel(){
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.value===shown)
  for(const e of document.querySelectorAll('#options [data-tab]'))e.classList.toggle('on',e.dataset.tab===shown)
  $('#liveRow').classList.toggle('on',!!live||shown==='filter');$('#liveNo').disabled=!live
+ for(const e of document.querySelectorAll('.reach'))e.textContent='かける範囲：'+(sel?'選択範囲':whole?'絵全体（「選択」で囲むとその中だけ）':cols()*rows()>1?'このマス（上の「全体」を押すと複数のマス）':'絵全体')
  $('#canvasInfo').textContent='キャンバス '+CW+' × '+CH+' px';$('#cropGo').disabled=!sel||!!sel.v
  const p=settings(),box=$('#options [data-tab="'+shown+'"] .sliders')
  for(const b of $('#kinds').children)b.setAttribute('aria-pressed',b.value===filter)
@@ -1046,7 +1145,7 @@ function resizeWork(w,h,dx,dy){
  }
  ops.forEach(move)
  for(const [id,s] of sels)sels.set(id,{id,...moved(s,dx,dy)})
- CW=w;CH=h;tx=Math.min(tx,cols()-1);ty=Math.min(ty,rows()-1);futures=new Map()
+ CW=w;CH=h;tx=Math.min(tx,cols()-1);ty=Math.min(ty,rows()-1);undone=[]
  for(const o of ops)if(o.kind!=='image'){
   const [a,b]=o.points?.[0]||o.runs?.slice(0,2)||o.q||[0,0],put1=(v,n,size)=>Math.max(0,Math.min(n-1,Math.floor(v/size)))
   o.t=put1(b,rows(),TH)*cols()+put1(a,cols(),TW)
@@ -1120,7 +1219,7 @@ function copyLayer(){
  let next=1+Math.max(...layers.flatMap(layerIds));const ids=new Map()
  const clone=n=>{ids.set(n.id,next);return {...n,id:next++,parts:n.parts.map(clone)}}
  const from=here(),n=clone(from);n.name=(from.name+' のコピー').slice(0,24);n.lock=false
- const more=ops.filter(o=>ids.has(lid(o))).map(o=>{const c={...o,l:ids.get(lid(o))};if(bitmaps.has(o))bitmaps.set(c,bitmaps.get(o));return c})
+ const batches=nextBatch(),more=ops.filter(o=>ids.has(lid(o))).map(o=>{const c={...o,l:ids.get(lid(o))};if(bitmaps.has(o))bitmaps.set(c,bitmaps.get(o));if(o.b!==undefined)c.b=o.b+batches;return c})
  ops.unshift(...more);layers.splice(layers.indexOf(from)+1,0,n);active=n.id
 }
 $('#layerCopy').onclick=()=>{if(draft)return;try{copyLayer();layersChanged(0);say(here().name+' を作りました')}catch(e){say(e.message)}}
@@ -1147,7 +1246,7 @@ $('#layerDel').onclick=async()=>{
  const n=here()
  if(draft||layers.length===1||!await ask(n.name+' を、描いた絵ごと削除します。元に戻せません。','削除する'))return
  const gone=new Set(layerIds(n)),i=layers.indexOf(n),keep=o=>!gone.has(lid(o))
- ops=ops.filter(keep);for(const [t,f] of futures)futures.set(t,f.filter(keep))
+ ops=ops.filter(keep);undone=undone.map(v=>v.filter(keep)).filter(v=>v.length)
  layers.splice(i,1);active=layers[Math.max(0,i-1)].id
  layersChanged(0);say(n.name+' を削除しました')
 }
@@ -1202,7 +1301,8 @@ function remote(text){
   for(const v of table)if(o[v.key]!==undefined){if(!Number.isInteger(o[v.key])||o[v.key]<v.min||o[v.key]>v.max)throw Error(v.key+' は '+v.min+'〜'+v.max+' です');p[v.key]=o[v.key]}
   if(o.kind==='tone')for(const k of ['gray','invert','twotone'])p[k]=!!o[k]
   if(!begin(o.kind,p))throw Error($('aside').textContent)
-  apply();return {steps:ops.length}
+  // On the whole picture this takes a while, tile by tile.
+  const before=ops.length;return Promise.resolve(apply()).then(()=>{if(ops.length===before)throw Error($('aside').textContent);return {steps:ops.length}})
  }
  // A new work of the given size (1.2.159), after saving the current one. Same as 白紙から新規.
  if(o.kind==='new'){
@@ -1418,7 +1518,7 @@ function changed(index){
  timer=setTimeout(()=>persist().catch(e=>say('下書き未保存　'+e.message)),IDLE_SAVE_MS)
 }
 function show(w){
- whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;futures=new Map();tx=0;ty=0
+ whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;undone=[];tx=0;ty=0
  layers=w.layers||[newLayer(1,'レイヤー 1')];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
@@ -1451,7 +1551,7 @@ async function loadWork(id,keep=false){
  if(keep)bounds=starts
  // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
  if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
- await Promise.all(list.filter(o=>o.kind==='paste').map(async o=>bitmaps.set(o,await imageFrom(o.src))))
+ await Promise.all(list.filter(o=>o.src).map(async o=>bitmaps.set(o,await imageFrom(o.src))))
  return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,'レイヤー 1')],active:meta.active,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
