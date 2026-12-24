@@ -1862,14 +1862,22 @@ fun z2MacroScript(lang: String): String {
         |}
         |forget() { rm -f "${d}BASE/${d}1" "${d}BASE/${d}1.id"; }
         |# --- 控えと置き換え (1.2.175) ---
-        |# 書き換えたコピーを置き換える前に BACKUP/<名前>.<日時> へ写す。名前ごとに新しい 5 個だけ残す
-        |# (日時の名前は並べると古い順になる)。写せたら BACKED にその場所を入れる。
+        |# 書き換えたコピーを置き換える前に BACKUP/<名前>.<日時>-<番号> へ写す。名前ごとに新しい 5 個だけ残す
+        |# (名前を並べると古い順になる)。写せたら BACKED にその場所を入れる。
+        |# ⚠ 番号は同じ秒の控えの最大 + 1 (3 桁)。「無い名前を探す」と、古い控えを消した後に若い番号が
+        |#   また使われ、いちばん新しい控えが古い側に並んで消される。
         |BACKUP=${d}DEST/.backup
         |backup() {
         |  mkdir -p "${d}BACKUP" || return 1
         |  ts=${d}(date +%Y%m%d-%H%M%S 2>/dev/null); [ -n "${d}ts" ] || ts=${d}${d}
-        |  out="${d}BACKUP/${d}1.${d}ts"; i=1
-        |  while [ -e "${d}out" ]; do out="${d}BACKUP/${d}1.${d}ts-${d}i"; i=${d}((i + 1)); done
+        |  seq=0
+        |  for f in "${d}BACKUP/${d}1.${d}ts"-*; do
+        |    [ -e "${d}f" ] || continue
+        |    k=${d}{f##*-}; k=${d}{k#0}; k=${d}{k#0}
+        |    case "${d}k" in ''|*[!0-9]*) continue ;; esac
+        |    [ "${d}k" -gt "${d}seq" ] && seq=${d}k
+        |  done
+        |  out="${d}BACKUP/${d}1.${d}ts-${d}(printf '%03d' ${d}((seq + 1)))"
         |  cp -p "${d}DEST/${d}1" "${d}out" || { rm -f "${d}out"; return 1; }
         |  BACKED=${d}out
         |  # ⚠ 数える変数は bn。update の件数 n を潰さない (sh の変数は関数の外と共有)。

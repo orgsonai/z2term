@@ -71,7 +71,7 @@ minute). **Do not write in style B what style A can express.**
    When a copy you have not edited has a newer bundled version, one notification after the app update says so.
    Paste `z2-macro update` from its Copy button into a terminal tab to replace it (`list` shows `update`).
    **Since 1.2.175**, edited copies (`edited` / `differs`) are also replaced, after a backup to
-   `~/.z2term/macros/.backup/<name>.<date-time>`, and the backup's location is printed (the newest 5 per macro
+   `~/.z2term/macros/.backup/<name>.<date-time>-<number>`, and the backup's location is printed (the newest 5 per macro
    are kept; no `-f` needed). `z2-macro hold <name>` keeps one as it is under the same name, out of the notice
    and of replacement (`unhold` to release; the list is `~/.z2term/macros/.hold`). To see the difference first,
    read `z2-macro diff <name>` (yours on the left).
