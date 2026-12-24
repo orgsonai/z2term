@@ -7,4 +7,9 @@
     <string name="guide_step_edge_panel">見本のアプリ一覧パネルを作る（z2term・ブラウザー・カメラ・電話・メッセージ・設定のうち、この端末で見つかったもの）</string>
     <string name="guide_step_edge_on">パネルを ON にする（右端にバーが出ます。内側へスワイプするとアプリ一覧が開きます）</string>
     <string name="guide_step_edge_settings">パネルを開いたまま、メニューの外を長押しすると設定画面が開きます</string>
+    <string name="guide_desc_painter">指で絵を描く</string>
+    <string name="guide_step_painter_open">ペインターを開いて描く（インストールは要りません）</string>
+    <string name="guide_step_painter_install">ウィジェットやパネルの一覧から選びたい人だけ: マクロを入れる</string>
+    <string name="guide_step_painter_button">画面に ≡ ボタンを出し、押すとペインターが開くようにする（ドラッグで動かせます。今あるパネルは変わりません）</string>
+    <string name="guide_undo_painter_button">≡ ボタンを消す（描いた作品は残ります）</string>
 </resources>

@@ -7,4 +7,9 @@
     <string name="guide_step_edge_panel">Tạo một bảng mẫu với z2term, trình duyệt, máy ảnh, điện thoại, tin nhắn và cài đặt có trên thiết bị này</string>
     <string name="guide_step_edge_on">Bật bảng (một thanh xuất hiện ở cạnh phải; vuốt vào trong để mở danh sách ứng dụng)</string>
     <string name="guide_step_edge_settings">Khi bảng đang mở, nhấn giữ bên ngoài menu để mở cài đặt của bảng</string>
+    <string name="guide_desc_painter">vẽ tranh bằng ngón tay</string>
+    <string name="guide_step_painter_open">Mở Painter và vẽ (không cần cài gì; màn hình của nó bằng tiếng Nhật)</string>
+    <string name="guide_step_painter_install">Chỉ khi bạn muốn chọn nó trong danh sách tiện ích hoặc bảng: cài macro</string>
+    <string name="guide_step_painter_button">Đặt lên màn hình nút ≡ để mở Painter (kéo để di chuyển; các bảng hiện có không thay đổi)</string>
+    <string name="guide_undo_painter_button">Gỡ nút ≡ (tranh của bạn vẫn còn)</string>
 </resources>

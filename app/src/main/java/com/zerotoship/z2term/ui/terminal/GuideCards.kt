@@ -334,6 +334,29 @@ enum class Guide(
         ),
     ), cleanup = listOf(
         GuideStep(R.string.guide_undo_macro, guideUndoMacro("qr")),
+    )),
+
+    /**
+     * 同梱のペインターを開く (1.2.168)。
+     *
+     * ⚠ **先頭は導入ではなく「開く」**。`z2-macro run` は導入していなければ同梱版を動かすので、
+     * 入れなくても描ける。導入が要るのは、一覧からマクロを選びたいときだけ。
+     * ボタンは専用の ID で作り、今あるパネルには触らない。押し直しても、動かした位置を戻さない。
+     */
+    PAINTER("painter", R.string.guide_desc_painter, listOf(
+        GuideStep(R.string.guide_step_painter_open, "z2-macro run painter"),
+        GuideStep(R.string.guide_step_edge_overlay, "z2-edge permission"),
+        GuideStep(
+            R.string.guide_step_painter_button,
+            "(z2-edge get $GUIDE_PAINTER_BUTTON >/dev/null 2>&1 || z2-edge handle $GUIDE_PAINTER_BUTTON button " +
+                "--at 85%,60% --label Painter --run 'z2-macro run painter') && z2-edge on"
+        ),
+        GuideStep(R.string.guide_step_painter_install, "z2-macro install painter"),
+    ), cleanup = listOf(
+        GuideStep(R.string.guide_undo_painter_button, "z2-edge delete $GUIDE_PAINTER_BUTTON"),
+        GuideStep(R.string.guide_undo_macro, guideUndoMacro("painter")),
+        GuideStep(R.string.guide_undo_edge_off, "z2-edge off"),
+        GuideStep(R.string.guide_undo_permissions),
     ));
 
     companion object {
@@ -353,6 +376,9 @@ enum class Guide(
  */
 private fun guideUndoRules(macro: String): String =
     "z2-when list | grep -F macros/$macro.sh | cut -f1 | while read -r id; do z2-when remove \"\$id\"; done"
+
+/** ペインターの案内が作る、画面に浮くボタンの ID。 */
+private const val GUIDE_PAINTER_BUTTON = "sample-painter"
 
 /** マクロ本体を消す 1 行 (片付け用)。自分で書き換えたコピーは `z2-macro remove` が止める。 */
 private fun guideUndoMacro(macro: String): String = "z2-macro remove $macro"

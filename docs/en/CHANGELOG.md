@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.168 (versionCode 1341)** Settings › Maintenance › Show a guide now has `painter` (draw pictures with your finger). A card opens the bundled Painter without installing anything. Another puts a ≡ button on the screen to open it at any time, and cleanup removes what was added. Painter’s own screen is in Japanese.
+
 **1.2.167 (versionCode 1340)** The bundled Painter can apply transform, colour and filters to several tiles at once. In the whole view (全体) they work on the whole picture, or only inside a selection, which may span tiles. One undo takes the change back everywhere. Selecting, moving, duplicating, flipping, mosaic, cropping and undo now also work in the whole view.
 
 **1.2.166 (versionCode 1339)** The bundled Painter's settings became a menu (メニュー) with many more tools. Layers: 16 blend modes, clipping to the layer below, protecting transparent parts, locking, duplicating and renaming. Transform: scale, rotate, move and flip both ways. Colour: brightness, contrast, hue, saturation and more. Filters: blur, motion, sharpen, noise, mosaic, glow and line extraction. Canvas: rotate or mirror the view, change the size, crop to the selection. Save as PNG, JPEG or WebP at 25 to 200%. Transform, colour and filters show their result while you adjust them; 適用 (apply) keeps it. They work on the selection, or on the tile on screen when nothing is selected. Buttons beside the brush slider switch between width and opacity. Earlier drafts still open.

@@ -6,4 +6,9 @@
     <string name="guide_step_edge_panel">Crea un pannello di esempio con le app z2term, browser, fotocamera, telefono, messaggi e impostazioni trovate su questo dispositivo</string>
     <string name="guide_step_edge_on">Attiva il pannello (compare una barra sul bordo destro; falla scorrere verso l’interno per aprire l’elenco di app)</string>
     <string name="guide_step_edge_settings">Con il pannello aperto, tieni premuto fuori dal menu per aprirne le impostazioni</string>
+    <string name="guide_desc_painter">disegnare con il dito</string>
+    <string name="guide_step_painter_open">Apri Painter e disegna (niente da installare; la sua schermata è in giapponese)</string>
+    <string name="guide_step_painter_install">Solo se vuoi sceglierlo dagli elenchi di widget o pannelli: installa la macro</string>
+    <string name="guide_step_painter_button">Metti sullo schermo un pulsante ≡ che apre Painter (trascinalo per spostarlo; i pannelli esistenti non cambiano)</string>
+    <string name="guide_undo_painter_button">Rimuovi il pulsante ≡ (i tuoi disegni restano)</string>
 </resources>

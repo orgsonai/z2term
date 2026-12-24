@@ -46,6 +46,14 @@ class GuideCleanupTest {
         }
     }
 
+    /** ペインターは導入しなくても開けるので、先頭は開く手順。作ったボタンは同じ ID で消す。 */
+    @Test
+    fun painterOpensFirstAndItsButtonIsDeleted() {
+        assertEquals("z2-macro run painter", Guide.PAINTER.steps.first().command)
+        val made = commands(Guide.PAINTER.steps).firstNotNullOf { Regex("z2-edge handle (\\S+) button").find(it)?.groupValues?.get(1) }
+        assertTrue(commands(Guide.PAINTER.cleanup).contains("z2-edge delete $made"))
+    }
+
     /** マクロに後始末をさせる行は、そのマクロを消す行より前に置く。 */
     @Test
     fun macroIsRemovedAfterItsOwnCleanup() {

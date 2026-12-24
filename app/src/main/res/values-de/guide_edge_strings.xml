@@ -6,4 +6,9 @@
     <string name="guide_step_edge_panel">Lege ein Beispielpanel mit den Apps z2term, Browser, Kamera, Telefon, Nachrichten und Einstellungen an, die auf diesem Gerät gefunden werden</string>
     <string name="guide_step_edge_on">Schalte das Panel ein (am rechten Rand erscheint eine Leiste; wische sie nach innen, um die App-Liste zu öffnen)</string>
     <string name="guide_step_edge_settings">Drücke bei geöffnetem Panel lange außerhalb des Menüs, um seine Einstellungen zu öffnen</string>
+    <string name="guide_desc_painter">mit dem Finger malen</string>
+    <string name="guide_step_painter_open">Painter öffnen und malen (keine Installation nötig; die Oberfläche ist auf Japanisch)</string>
+    <string name="guide_step_painter_install">Nur wenn du ihn aus Widget- oder Panel-Listen wählen willst: das Makro installieren</string>
+    <string name="guide_step_painter_button">Eine ≡-Schaltfläche auf den Bildschirm legen, die Painter öffnet (zum Verschieben ziehen; vorhandene Panels bleiben unverändert)</string>
+    <string name="guide_undo_painter_button">Die ≡-Schaltfläche entfernen (deine Bilder bleiben erhalten)</string>
 </resources>
