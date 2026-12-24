@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.170 (versionCode 1343)** In the bar for choosing and running an action macro, a long name no longer hides the ▾ that opens the list. Long names are now shortened in the middle, so the ▾ and the end of the name are always visible.
+
 **1.2.169 (versionCode 1342)** The bundled Painter now has an English screen. It is Japanese when the app is in Japanese and English in every other language. Existing works open as before.
 
 **1.2.168 (versionCode 1341)** Settings › Maintenance › Show a guide now has `painter` (draw pictures with your finger). A card opens the bundled Painter without installing anything. Another puts a ≡ button on the screen to open it at any time, and cleanup removes what was added.

@@ -271,7 +271,8 @@ internal object ActionRunOverlay {
             text = host.getString(R.string.action_chooser_title)
         }
         val choice = ActionUi.label(host, "", 13f, ActionUi.textColor, ActionUi.medium).apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(160); minWidth = dp(120)
+            // 長い名前は真ん中を省く (1.2.170)。後ろを切ると ▾ が消え、末尾だけ違う名前も見分けられない。
+            isSingleLine = true; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = dp(160); minWidth = dp(120)
         }
         val list = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(host).apply { visibility = View.GONE; isVerticalScrollBarEnabled = true; addView(list) }
