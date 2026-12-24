@@ -66,19 +66,21 @@ minute). **Do not write in style B what style A can express.**
 4. Handy tool: install `jq` (JSON parsing). e.g. Alpine `apk add jq` / Debian-family `apt install jq`.
 5. **If you would rather not start from a blank file**: `z2-macro list` shows the bundled samples and
    `z2-macro install <name>` copies one into `~/.z2term/macros/` (`z2-macro install all` for every one).
-   ⚠ To keep your edits, **`install` never overwrites**. **Since 1.0.198**, when a copy you have not edited has
-   a newer bundled version, one notification after the app update says so. Paste `z2-macro update` from its Copy
-   button into a terminal tab and **only the unedited ones** are replaced (`list` shows `update`; ones you edited
-   show `edited` and are left alone). `z2-macro hold <name>` keeps one as it is, out of the notice and of
-   `update` (`unhold` to release; the list is `~/.z2term/macros/.hold`). A copy installed in 1.0.197 or earlier
-   that may have been edited stays `differs`: read `z2-macro diff <name>`
-   (yours on the left) and then, if the bundled one really is the one you want, `z2-macro install -f <name>`.
-   ⚠ **`differs` is not "out of date"** — your copy can be the one that is ahead, so never run `-f` unseen.
+   ⭐ **If you change one, save it under another name** (e.g. `cp remind.sh my-remind.sh`). A copy with a
+   bundled name is brought up to the bundled one by `install` / `update`.
+   When a copy you have not edited has a newer bundled version, one notification after the app update says so.
+   Paste `z2-macro update` from its Copy button into a terminal tab to replace it (`list` shows `update`).
+   **Since 1.2.175**, edited copies (`edited` / `differs`) are also replaced, after a backup to
+   `~/.z2term/macros/.backup/<name>.<date-time>`, and the backup's location is printed (the newest 5 per macro
+   are kept; no `-f` needed). `z2-macro hold <name>` keeps one as it is under the same name, out of the notice
+   and of replacement (`unhold` to release; the list is `~/.z2term/macros/.hold`). To see the difference first,
+   read `z2-macro diff <name>` (yours on the left).
+   ⚠ **`differs` is not "out of date"** — your copy can be the one that is ahead.
    ⚠ **The macro directory is on PATH** (since 0.8.287; appended, so it never shadows an OS command),
    so what you install runs by name: `remind.sh 30m pills`. ⚠ **Tabs opened before 0.8.287 carry the old
    PATH** — open a new tab or run `export PATH=$HOME/.z2term/macros:$PATH`. ⚠ **An ssh session is
    different**: it does not even have `/usr/local/bin`, so `z2-*` needs a full path there.
-   Edit them freely — install never overwrites an existing file, so your edits are safe (`-f` forces it).
+   An app update alone never changes your copies; only `install` / `update` do, and edited ones are backed up.
    On install it also tells you **how that script is meant to be run** (register it as a resident
    server / drive it with `z2-when` / assign it to a widget button).
 
@@ -308,7 +310,7 @@ prerequisite → 3-A).
 | `z2-session` | `z2-session list\|new\|send\|capture\|attach\|close` | Drive **the app's own tabs** (see below) | TSV / index |
 | `z2-server` | `z2-server list\|start\|stop\|status\|add\|remove` | Register / delete **a resident server** and start / stop it (see below) | TSV |
 | `z2-conn` | `z2-conn list\|add\|open\|remove` | Register / delete **connections** and open SSH, SFTP or a service (1.1.95; `z2-conn --help`) | TSV |
-| `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `update` replaces only unedited copies, 1.0.198) | — |
+| `z2-macro` | `z2-macro list\|install\|update\|hold\|unhold\|remove\|diff\|show\|run\|dir` | Manage the bundled samples (`list` marks each `new` / `same` / `update` / `edited` / `differs` / `held`; `install` / `update` back up edited copies, then bring them up to the bundled ones, 1.2.175) | — |
 | `painter.sh` | `z2-macro run painter` | Bundled sample Painter (interactive HTML) for one picture larger than the screen. Choose the picture size when creating it (64 to 16384 px wide and high); it is split into screen-sized tiles (1080 × 1320 px). Pick a tile from the map of the whole picture with the tile button and draw tile by tile; strokes crossing a tile edge continue in the next tile. The Whole button fills the screen with the whole picture, and tapping a tile goes back to drawing (from a macro: `{"kind":"whole","on":true}`). Save writes the whole picture as one PNG, JPEG or WebP at 25 to 200% (or only the tile on screen). The work button lists drafts as thumbnails; drafts save themselves once drawing pauses for 5 seconds. Stack up to 8 layers with Layers; hide Paper (white) to save a PNG with a transparent background. With Select, select a box, a freehand loop or an area of a similar colour to draw only inside it, or to move, duplicate, flip or pixelate it. Buttons beside the brush slider switch to stroke opacity and colour tolerance. Layers also have blend modes, clipping to the layer below, protection of transparent parts and a lock. Choose Text and tap the picture to add text; until you press Apply you can move, scale and turn it. Set how much lines are steadied under Canvas in the menu (a macro that draws with its finger can turn it off with `{"kind":"brush","steady":0}`). Menu holds the canvas (rotate or mirror the view, resize, crop), transform, colour and filters. From a macro, `{"kind":"tone","light":20,"hue":30}` or `{"kind":"filter","type":"blur","amount":12}` works on the tile on screen. In the whole view, these work on the whole picture or on the selection, which may span tiles. From a macro, `painter.sh send '{"kind":"new","width":1920,"height":1080}'` starts a new work, and drawing commands in picture coordinates draw on it (replies with `painter.sh receive`). |
 
 ### `z2-notify -b` (get an answer back = interactive macros)

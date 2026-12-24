@@ -9,8 +9,8 @@ package com.zerotoship.z2term.proot
  *
  * サンプル本体は [z2MacroSamples] が返し、[ProotLauncher] が
  * `/usr/local/share/z2term/macros/` へ書き出す。`z2-macro` はそこから HOME へコピーするだけ。
- * ユーザーが編集した後に上書きされないよう、install は既存ファイルを**上書きしない**
- * (`-f` を付けたときだけ上書き)。
+ * 起動ごとの書き出しは HOME のコピーに触らない。コピーを同梱版にそろえるのは install / update を
+ * 打ったときだけで、書き換えたものは `.backup/` に控えを残してから置き換える (1.2.175)。
  */
 
 /** サンプルマクロ (ファイル名 → 中身)。コメントは [lang] に追従する。 */
@@ -1716,7 +1716,7 @@ fun z2MacroScript(lang: String): String {
         en = listOf(
             "usage: z2-macro <subcommand>",
                 "  list                list bundled samples (marked new / same / differs)",
-                "  install <name|all>  copy into ~/.z2term/macros/ (never overwrites; -f to force)",
+                "  install <name|all>  copy into ~/.z2term/macros/ (an edited copy is backed up, then replaced)",
                 "  remove <name>       delete your copy of a bundled sample (stops if it differs; -f to force)",
                 "  diff <name>         what differs between your copy and the bundled one (yours on the left)",
                 "  show <name>         print the script",
@@ -1727,7 +1727,7 @@ fun z2MacroScript(lang: String): String {
         ja = listOf(
             "usage: z2-macro <サブコマンド>",
                 "  list                同梱サンプルの一覧 (未導入 / 同じ / 差分あり つき)",
-                "  install <名前|all>  ~/.z2term/macros/ へコピー (既存は上書きしない。-f で上書き)",
+                "  install <名前|all>  ~/.z2term/macros/ へコピー (書き換えたものは控えを残して置き換え)",
                 "  remove <名前>       入れた同梱サンプルを消す (同梱版と違うときは止まる。-f で消す)",
                 "  diff <名前>         端末のコピーと同梱版の違いを見る (左が自分の側)",
                 "  show <名前>         中身を表示",
@@ -1738,12 +1738,12 @@ fun z2MacroScript(lang: String): String {
     ) + t.lines("macro.usageUpdate",
         // 1.0.198。既存の usage の訳を崩さないよう別の名前で足す (訳の無い言語は英語が出る)。
         en = listOf(
-            "  update [name|all]   replace copies you have not edited with the newer bundled one",
+            "  update [name|all]   bring installed copies up to the bundled ones (edited ones are backed up first)",
             "  hold <name>         keep that one as it is (never updated or announced)",
             "  unhold <name>       stop keeping it (list of held names: ~/.z2term/macros/.hold)",
         ),
         ja = listOf(
-            "  update [名前|all]   自分で書き換えていないコピーを新しい同梱版にする",
+            "  update [名前|all]   入れたコピーを同梱版にそろえる (書き換えたものは先に控えを残す)",
             "  hold <名前>         そのままにする (更新もお知らせもしない)",
             "  unhold <名前>       そのままにするのをやめる (一覧: ~/.z2term/macros/.hold)",
         ),
@@ -1773,12 +1773,18 @@ fun z2MacroScript(lang: String): String {
     val msgUpdated = t("macro.msgUpdated", en = "updated:", ja = "更新しました:")
     val msgNothingToUpdate = t("macro.msgNothingToUpdate",
         en = "nothing to update.", ja = "更新するものはありません。")
-    val msgEditedSkip = t("macro.msgEditedSkip",
-        en = "you have edited this one, so it was left as it is:",
-        ja = "自分で書き換えたものなので、そのままにしました:")
-    val msgUnknownSkip = t("macro.msgUnknownSkip",
-        en = "cannot tell whether you edited this one (installed before 1.0.198), so it was left as it is:",
-        ja = "書き換えたかどうか分からない (1.0.198 より前に入れた) ので、そのままにしました:")
+    // 1.2.175。書き換え済・差分ありも控えを取ってから同梱版に置き換える。止めて -f を求めると、
+    // -f が自分の分を黙って消す (戻せない) ので不安が残った。控えがあれば聞かずに進めてよい。
+    val msgReplaced = t("macro.msgReplaced",
+        en = "replaced with the bundled one (your edited copy was kept as a backup):",
+        ja = "自分で書き換えた分を控えに残して、同梱版に置き換えました:")
+    val msgBackupAt = t("macro.msgBackupAt", en = "backup:", ja = "控え:")
+    val msgKeepHint = t("macro.msgKeepHint",
+        en = "To keep your own version, save it under another name, or keep this one as it is: z2-macro hold %s",
+        ja = "書き換えて使うなら別の名前で保存すると置き換わりません。このまま残すなら: z2-macro hold %s")
+    val msgBackupFailed = t("macro.msgBackupFailed",
+        en = "could not make a backup, so it was left as it is:",
+        ja = "控えを作れなかったので、そのままにしました:")
     val msgHeldSkip = t("macro.msgHeldSkip",
         en = "held, so it was left as it is (z2-macro unhold %s to release):",
         ja = "固定しているので、そのままにしました (やめるには z2-macro unhold %s):")
@@ -1790,13 +1796,6 @@ fun z2MacroScript(lang: String): String {
     // 「既にある」を**同じ / 違う**で言い分ける (0.8.332)。一律「既にあります」だと、同梱版が
     // 直っていても気付けず、古いコピーを使い続けることになる (remind.sh で実際に起きた)。
     val msgSame = t("macro.msgSame", en = "the same thing is already installed:", ja = "同じ内容がすでに入っています:")
-    val msgOutdated = t("macro.msgOutdated", en = "yours differs from the bundled one:", ja = "同梱版と中身が違います:")
-    // ⚠ 「同梱版が新しい」と断定しない。端末側の方が進んでいることが実際にある
-    //    (アプリへ取り込んでいない拡張)。**先に diff** を見せてから -f を出す順にする。
-    val msgHowUpdate = t("macro.msgHowUpdate",
-        en = "look first: z2-macro diff %s   /   replace with the bundled one: z2-macro install -f %s (your own edits go too)",
-        ja = "まず違いを見る: z2-macro diff %s   /   同梱版で置き換える: z2-macro install -f %s (自分で書き換えた分は消えます)"
-    )
     val msgNotInstalled = t("macro.msgNotInstalled",
         en = "not installed yet (run z2-macro install first):",
         ja = "まだ導入していません (先に z2-macro install):"
@@ -1862,6 +1861,57 @@ fun z2MacroScript(lang: String): String {
         |  mkdir -p "${d}BASE" && cp "${d}SRC/${d}1" "${d}BASE/${d}1" && cur_id "${d}1" > "${d}BASE/${d}1.id"
         |}
         |forget() { rm -f "${d}BASE/${d}1" "${d}BASE/${d}1.id"; }
+        |# --- 控えと置き換え (1.2.175) ---
+        |# 書き換えたコピーを置き換える前に BACKUP/<名前>.<日時> へ写す。名前ごとに新しい 5 個だけ残す
+        |# (日時の名前は並べると古い順になる)。写せたら BACKED にその場所を入れる。
+        |BACKUP=${d}DEST/.backup
+        |backup() {
+        |  mkdir -p "${d}BACKUP" || return 1
+        |  ts=${d}(date +%Y%m%d-%H%M%S 2>/dev/null); [ -n "${d}ts" ] || ts=${d}${d}
+        |  out="${d}BACKUP/${d}1.${d}ts"; i=1
+        |  while [ -e "${d}out" ]; do out="${d}BACKUP/${d}1.${d}ts-${d}i"; i=${d}((i + 1)); done
+        |  cp -p "${d}DEST/${d}1" "${d}out" || { rm -f "${d}out"; return 1; }
+        |  BACKED=${d}out
+        |  # ⚠ 数える変数は bn。update の件数 n を潰さない (sh の変数は関数の外と共有)。
+        |  bn=0; for f in "${d}BACKUP/${d}1".*; do [ -e "${d}f" ] && bn=${d}((bn + 1)); done
+        |  for f in "${d}BACKUP/${d}1".*; do [ "${d}bn" -gt 5 ] || break; rm -f "${d}f"; bn=${d}((bn - 1)); done
+        |}
+        |# 同梱版を入れる。⚠ その場で上書きしない: 動いている sh は台本を少しずつ読むので、常駐中の
+        |#   マクロを書き換えると途中から別の中身を読んで壊れる。別名で書いてから mv で差し替える
+        |#   (動いているものは古い中身を読み続け、次に起動したときから新しい中身になる)。
+        |place() {
+        |  tmp="${d}DEST/.${d}1.new.${d}${d}"
+        |  if cp "${d}SRC/${d}1" "${d}tmp" && chmod +x "${d}tmp" && mv -f "${d}tmp" "${d}DEST/${d}1"; then
+        |    remember "${d}1" 2>/dev/null; return 0
+        |  fi
+        |  rm -f "${d}tmp"; return 1
+        |}
+        |# 入っているコピー ${d}1 を同梱版にそろえる (install と update が使う。${d}2 = 呼んだサブコマンド)。
+        |# 0 = 入れ替えた / 1 = 入れ替えなかった (理由は出してある) / 2 = 同じなので何もしない。
+        |# ⚠ 固定 (hold) したものには触らない。書き換えて使い続けたいものを守る手段はこれと別名だけ。
+        |refresh() {
+        |  if held "${d}1"; then
+        |    same_as_bundled "${d}SRC/${d}1" "${d}DEST/${d}1" && return 2
+        |    { printf "$msgHeldSkip" "${d}{1%.sh}"; echo " ${d}DEST/${d}1"; } >&2
+        |    return 1
+        |  fi
+        |  case ${d}(state "${d}1") in
+        |    same) return 2 ;;
+        |    # 違うのが言語だけ: update は触らない (お知らせと同じ扱い)。install は今の言語にする。
+        |    #   どちらも書き換えていないので控えは要らない。
+        |    lang) [ "${d}2" = install ] || return 2
+        |      place "${d}1" || return 1
+        |      echo "$msgUpdated ${d}DEST/${d}1" ;;
+        |    update) place "${d}1" || return 1
+        |      echo "$msgUpdated ${d}DEST/${d}1" ;;
+        |    *) # edited / differs: 自分の分かもしれないので、控えを取れたときだけ置き換える。
+        |      backup "${d}1" || { echo "$msgBackupFailed ${d}DEST/${d}1" >&2; return 1; }
+        |      place "${d}1" || return 1
+        |      echo "$msgReplaced ${d}DEST/${d}1"
+        |      echo "  $msgBackupAt ${d}BACKED"
+        |      printf "  $msgKeepHint\n" "${d}{1%.sh}" ;;
+        |  esac
+        |}
         |# 除外の一覧は 1 行 1 名前 (voice でも voice.sh でもよい。# から後ろは書き添え)。
         |held() {
         |  [ -f "${d}HOLD" ] || return 1
@@ -1887,6 +1937,8 @@ fun z2MacroScript(lang: String): String {
         |if [ "${d}{1:-}" = actions ]; then shift; exec z2-action "${d}@"; fi
         |# -f/--force はどこに書かれていてもよいよう、先に引数列から抜き出す
         |# (`install -f all` と `install all -f` のどちらでも同じ意味になる)。
+        |# 1.2.175 から install / update では要らない (書き換えたものも控えを残して置き換える)。
+        |# 古い案内に従って打っても困らないよう受け付ける。意味を持つのは remove だけ。
         |force=0
         |rest=""
         |for a in "${d}@"; do
@@ -1906,8 +1958,8 @@ fun z2MacroScript(lang: String): String {
         |      name=${d}(basename "${d}f")
         |      # 2 行目のコメント (= 説明) を要約として見せる
         |      desc=${d}(sed -n '2s/^# *//p' "${d}f")
-        |      # 状態を出す (0.8.332)。install は既存を上書きしない = 一度入れたコピーは
-        |      # **同梱版が直っても黙ってそのまま**になるので、一覧の時点で違いが分かるようにする。
+        |      # 状態を出す (0.8.332)。一度入れたコピーは、install / update を打つまで
+        |      # **同梱版が直っても黙ってそのまま**なので、一覧の時点で違いが分かるようにする。
         |      if [ -f "${d}DEST/${d}name" ] && held "${d}name"; then st='$stHeld'
         |      else
         |        case ${d}(state "${d}name") in
@@ -1928,19 +1980,13 @@ fun z2MacroScript(lang: String): String {
         |    for name in "${d}@"; do
         |      case "${d}name" in *.sh) ;; *) name="${d}name.sh" ;; esac
         |      if [ ! -f "${d}SRC/${d}name" ]; then echo "$msgNotFound ${d}name" >&2; continue; fi
-        |      if [ -f "${d}DEST/${d}name" ] && [ "${d}force" != "1" ]; then
-        |        # 「既にあります」で終わらせない。同じなら安心してよく、違うなら**同梱版が
-        |        # 直っている**可能性があるので、次に打つ手まで出す。
-        |        if same_as_bundled "${d}SRC/${d}name" "${d}DEST/${d}name"; then
-        |          echo "$msgSame ${d}DEST/${d}name" >&2
-        |        else
-        |          echo "$msgOutdated ${d}DEST/${d}name" >&2
-        |          printf '  $msgHowUpdate\n' "${d}name" "${d}name" >&2
-        |        fi
+        |      if [ -f "${d}DEST/${d}name" ]; then
+        |        # 入っているものは同梱版にそろえる (1.2.175)。同じなら「同じ」と言って終わる。
+        |        refresh "${d}name" install
+        |        [ ${d}? -eq 2 ] && echo "$msgSame ${d}DEST/${d}name" >&2
         |        continue
         |      fi
-        |      cp "${d}SRC/${d}name" "${d}DEST/${d}name" && chmod +x "${d}DEST/${d}name" || continue
-        |      remember "${d}name" 2>/dev/null
+        |      place "${d}name" || continue
         |      echo "$msgInstalled ${d}DEST/${d}name"
         |      hint=${d}(sed -n 's/^# z2-run: //p' "${d}DEST/${d}name" 2>/dev/null | head -1)
         |      if [ -n "${d}hint" ]; then
@@ -1967,9 +2013,8 @@ fun z2MacroScript(lang: String): String {
         |      rm -f "${d}DEST/${d}name" && forget "${d}name" && echo "$msgRemoved ${d}DEST/${d}name"
         |    done ;;
         |  update)
-        |    # 書き換えていないコピーだけを新しい同梱版にする (1.0.198)。入れていないものは入れない。
-        |    # ⚠ 書き換えたもの・見分けられないもの・固定したものには触らない (-f でも)。
-        |    #   それでも置き換えるなら名前を指定して install -f (diff を見てから)。
+        |    # 入れたコピーを同梱版にそろえる (1.0.198・1.2.175)。入れていないものは入れない。
+        |    # 書き換えたもの・見分けられないものは控えを残して置き換える。固定したものには触らない。
         |    [ -d "${d}SRC" ] || { echo "no samples bundled" >&2; exit 1; }
         |    shift
         |    if [ ${d}# -eq 0 ] || [ "${d}1" = all ]; then set -- ${d}(cd "${d}SRC" && ls *.sh 2>/dev/null); fi
@@ -1978,23 +2023,7 @@ fun z2MacroScript(lang: String): String {
         |      name=${d}(sample_name "${d}name")
         |      if [ ! -f "${d}SRC/${d}name" ]; then echo "$msgNotFound ${d}name" >&2; continue; fi
         |      [ -f "${d}DEST/${d}name" ] || continue
-        |      if held "${d}name"; then
-        |        same_as_bundled "${d}SRC/${d}name" "${d}DEST/${d}name" ||
-        |          { printf "$msgHeldSkip" "${d}{name%.sh}"; echo " ${d}DEST/${d}name"; } >&2
-        |        continue
-        |      fi
-        |      case ${d}(state "${d}name") in
-        |        update)
-        |          cp "${d}SRC/${d}name" "${d}DEST/${d}name" && chmod +x "${d}DEST/${d}name" || continue
-        |          remember "${d}name" 2>/dev/null
-        |          echo "$msgUpdated ${d}DEST/${d}name"; n=${d}((n + 1)) ;;
-        |        edited)
-        |          echo "$msgEditedSkip ${d}DEST/${d}name" >&2
-        |          printf '  $msgHowUpdate\n' "${d}name" "${d}name" >&2 ;;
-        |        differs)
-        |          echo "$msgUnknownSkip ${d}DEST/${d}name" >&2
-        |          printf '  $msgHowUpdate\n' "${d}name" "${d}name" >&2 ;;
-        |      esac
+        |      refresh "${d}name" update && n=${d}((n + 1))
         |    done
         |    [ "${d}n" -gt 0 ] || echo "$msgNothingToUpdate" ;;
         |  hold)

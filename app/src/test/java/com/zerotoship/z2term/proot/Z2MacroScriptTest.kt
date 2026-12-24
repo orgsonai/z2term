@@ -9,12 +9,12 @@ import java.io.File
 /**
  * `z2-macro` が**端末のコピーと同梱版の食い違いに気付かせるか**を実際の `sh` で確かめる (0.8.332)。
  *
- * ⚠ ここが要 — `install` は既存を上書きしない (自分で書き換えた分を守るため。この判断は変えない)。
- * その代わり、**同梱版が直っても端末のコピーは黙ってそのまま**になる。実際 `remind.sh` は
- * 2 週間ぶん古いコピーのまま使われ、直したはずの「通知をバナーで出す」が効いていなかった。
+ * 1.2.175 から `install` / `update` は入っているコピーを同梱版にそろえる。書き換えたもの
+ * (と見分けられないもの) は**控えを取ってから**置き換え、控えの場所を出す。固定したものには触らない。
+ * 止めて `-f` を求める形では、`-f` が自分の分を黙って消して戻せないことが不安の元だった。
  *
- * ⚠ ただし**どちらが新しいかは分からない**。端末側の方が進んでいる例 (アプリへ取り込んでいない
- * 拡張) が実在するので、「要更新」と決めつけないこと・`-f` より先に `diff` を出すことも固定する。
+ * ⚠ **どちらが新しいかは分からない**。端末側の方が進んでいる例 (アプリへ取り込んでいない
+ * 拡張) が実在するので、`list` で「要更新」と決めつけないことは変えない。
  */
 class Z2MacroScriptTest {
 
@@ -90,29 +90,43 @@ class Z2MacroScriptTest {
     }
 
     @Test
-    fun installTellsSameFromDifferent() {
+    fun installReplacesAnEditedCopyAfterBackingItUp() {
         assumeTrue("sh が無い環境なのでスキップ", sh != null)
         val (src, home) = fixture("new")
+        val copy = File(home, ".z2term/macros/demo.sh")
+        val backups = File(home, ".z2term/macros/.backup")
         try {
             run(src, home, "install", "demo.sh")
 
-            // 同じ中身なら「同じ」と言う (次の手は要らない)。
+            // 同じ中身なら「同じ」と言うだけ。控えも作らない。
             val (_, same) = run(src, home, "install", "demo.sh")
             assertTrue("同じだと言っていない: $same", same.contains("同じ内容がすでに入っています"))
-            assertTrue("同じなのに更新を勧めている: $same", !same.contains("install -f"))
+            assertTrue("同じなのに控えを作った", !backups.exists())
 
-            // 違うなら**次に打つ手まで**出す。ここを「既にあります」で終わらせると気付けない。
-            File(home, ".z2term/macros/demo.sh").writeText("#!/bin/sh\n# demo.sh — 見本\necho old\n")
-            val (_, differs) = run(src, home, "install", "demo.sh")
-            assertTrue("違いを伝えていない: $differs", differs.contains("同梱版と中身が違います"))
-            assertTrue("同梱版が新しいと断定している: $differs", !differs.contains("新しくなっています"))
-            assertTrue("更新の仕方が出ていない: $differs", differs.contains("z2-macro install -f demo.sh"))
-            assertTrue("差分の見方が出ていない: $differs", differs.contains("z2-macro diff demo.sh"))
-            // ⚠ diff が -f より**先**に出ること。順番が逆だと、中身を見ずに上書きしてしまう。
-            assertTrue(
-                "diff より先に -f を勧めている: $differs",
-                differs.indexOf("z2-macro diff") < differs.indexOf("z2-macro install -f")
-            )
+            // 書き換えたコピーは控えを取ってから置き換え、控えの場所と残し方を出す。
+            copy.writeText("#!/bin/sh\n# demo.sh — 見本\necho mine\n")
+            val (_, replaced) = run(src, home, "install", "demo.sh")
+            assertTrue("置き換えていない: $replaced", copy.readText().contains("echo new"))
+            assertTrue("置き換えたと言っていない: $replaced", replaced.contains("控えに残して、同梱版に置き換えました"))
+            val kept = backups.listFiles().orEmpty().filter { it.name.startsWith("demo.sh.") }
+            assertEquals("控えが 1 つではない: $kept", 1, kept.size)
+            assertTrue("控えが元の中身ではない", kept[0].readText().contains("echo mine"))
+            assertTrue("控えの場所が出ていない: $replaced", replaced.contains(kept[0].absolutePath))
+            assertTrue("残し方が出ていない: $replaced", replaced.contains("z2-macro hold demo"))
+
+            // 控えはマクロごとに新しい 5 個まで。
+            repeat(7) { i ->
+                copy.appendText("# $i\n")
+                run(src, home, "install", "demo.sh")
+            }
+            val all = backups.listFiles().orEmpty().filter { it.name.startsWith("demo.sh.") }
+            assertEquals("控えが 5 個に収まっていない: $all", 5, all.size)
+            assertTrue("新しい控えが残っていない", all.any { it.readText().contains("# 6") })
+
+            // 古い案内の -f を打っても同じ動き (控えを取る)。
+            copy.appendText("# f\n")
+            val (_, forced) = run(src, home, "install", "-f", "demo.sh")
+            assertTrue("-f で控えの場所が出ていない: $forced", forced.contains(".backup/demo.sh."))
         } finally {
             src.deleteRecursively(); home.deleteRecursively()
         }
@@ -191,11 +205,11 @@ class Z2MacroScriptTest {
     }
 
     /**
-     * `update` は**自分で書き換えていないコピーだけ**を新しい同梱版にする (1.0.198)。書き換えたもの・
-     * 見分けられないもの・`hold` で固定したものには触らない。違うのが言語だけなら更新にしない。
+     * `update` は入れたコピーを同梱版にそろえる (1.0.198・1.2.175)。書き換えたものは控えを取ってから
+     * 置き換える。`hold` で固定したものには触らない。違うのが言語だけなら更新にしない。
      */
     @Test
-    fun updateReplacesOnlyCopiesYouDidNotEdit() {
+    fun updateBacksUpEditedCopiesAndSkipsHeldOnes() {
         assumeTrue("sh が無い環境なのでスキップ", sh != null)
         val src = File.createTempFile("z2macro-src", "").apply { delete(); mkdirs() }
         val home = File.createTempFile("z2macro-home", "").apply { delete(); mkdirs() }
@@ -220,10 +234,12 @@ class Z2MacroScriptTest {
 
             val (_, out) = run(src, home, "update")
             assertTrue("a が更新されていない: $out", File(macros, "a.sh").readText().contains("v2"))
-            assertTrue("書き換えた b を上書きした", File(macros, "b.sh").readText().contains("# mine"))
+            assertTrue("書き換えた b が置き換わっていない", File(macros, "b.sh").readText().contains("v2"))
+            val kept = File(macros, ".backup").listFiles().orEmpty().filter { it.name.startsWith("b.sh.") }
+            assertTrue("書き換えた b の控えが無い: $kept", kept.size == 1 && kept[0].readText().contains("# mine"))
             assertTrue("固定した c を上書きした", File(macros, "c.sh").readText().contains("v1"))
             assertTrue("言語だけ違う d を書き換えた", File(macros, "d.sh").readText().contains("# d\n"))
-            assertTrue("書き換えた b の見方が出ていない: $out", out.contains("z2-macro diff b.sh"))
+            assertTrue("書き換えた b の控えの場所が出ていない: $out", out.contains(kept[0].absolutePath))
 
             val (_, again) = run(src, home, "update", "a")
             assertTrue("更新するものが無いと言っていない: $again", again.contains("更新するものはありません"))
