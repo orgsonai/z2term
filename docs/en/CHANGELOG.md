@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.166 (versionCode 1339)** The bundled Painter's settings became a menu (メニュー) with many more tools. Layers: 16 blend modes, clipping to the layer below, protecting transparent parts, locking, duplicating and renaming. Transform: scale, rotate, move and flip both ways. Colour: brightness, contrast, hue, saturation and more. Filters: blur, motion, sharpen, noise, mosaic, glow and line extraction. Canvas: rotate or mirror the view, change the size, crop to the selection. Save as PNG, JPEG or WebP at 25 to 200%. Transform, colour and filters show their result while you adjust them; 適用 (apply) keeps it. They work on the selection, or on the tile on screen when nothing is selected. Buttons beside the brush slider switch between width and opacity. Earlier drafts still open.
+
 **1.2.165 (versionCode 1338)** The bundled Painter now keeps 30 works instead of 5. Earlier works stay as they are. The total size limit for drafts grows from 96 MiB to 512 MiB.
 
 **1.2.164 (versionCode 1337)** The bundled Painter can fill the screen with the whole picture of a work split into tiles. The 全体 (whole) button switches to it; tap a tile to go back and draw there. Pinch to zoom and drag with one finger to move (this view is only for looking).
