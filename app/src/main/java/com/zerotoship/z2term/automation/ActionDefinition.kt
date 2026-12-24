@@ -55,7 +55,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
         /** `calc 名前 = 式` (1.2.139): [expression] を [ActionCalc] で計算して変数 [name] に入れる。式は保存の時に検査済み。 */
         data class Calc(val name: String, val expression: String) : Step
         /**
-         * `dragspeed 1|2|4|8|default` (1.2.155): この行から、そのマクロ (または run-output の出力) の終わりまで
+         * `dragspeed 1|2|4|8|16|default` (1.2.155): この行から、そのマクロ (または run-output の出力) の終わりまで
          * `drag` の倍率を決める。[speed] null (`default`) はそのマクロの規定値に戻す。停止の帯より強い。
          */
         data class DragSpeed(val speed: Int?) : Step
@@ -277,7 +277,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             val shell = shellStart(line)
             return if (shell != null && found > shell) null else found
         }
-        val DRAG_SPEEDS = listOf(1, 2, 4, 8)
+        val DRAG_SPEEDS = listOf(1, 2, 4, 8, 16)
         val HEADERS = setOf("dragspeed", "version", "timeout", "screen", "human", "jitter", "routine", "cleanup")
         /** 行末に `exact` を付けられる座標の手順 (1.0.203)。 */
         val EXACT_VERBS = setOf("tap", "long-press", "swipe", "double-tap", "pinch-in", "pinch-out", "swipe-two", "drag",
@@ -504,7 +504,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
                         require(headers["version"] == "2") { "dragspeed requires version=2" }
                         count(2)
                         steps += Step.DragSpeed(if (words[1] == "default") null else DRAG_SPEEDS.firstOrNull { it.toString() == words[1] }
-                            ?: throw IllegalArgumentException("Use dragspeed 1, 2, 4, 8 or default"))
+                            ?: throw IllegalArgumentException("Use dragspeed 1, 2, 4, 8, 16 or default"))
                     }
                     "calc" -> {
                         require(headers["version"] == "2") { "calc requires version=2" }
@@ -712,7 +712,7 @@ internal data class ActionDefinition(val text: String, val timeoutMs: Long, val 
             flat.filterIsInstance<Step.Stroke>().forEach { it.tracks(screen!!) }
             val dragSpeed = headers["dragspeed"]?.let { raw ->
                 DRAG_SPEEDS.firstOrNull { it.toString() == raw }
-                    ?: throw IllegalArgumentException("dragspeed must be 1, 2, 4 or 8")
+                    ?: throw IllegalArgumentException("dragspeed must be 1, 2, 4, 8 or 16")
             }
             val human = when (val value = headers["human"]) {
                 null, "off" -> 0

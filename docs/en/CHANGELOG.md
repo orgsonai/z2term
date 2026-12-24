@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.177 (versionCode 1350)** Screen macros can now trace at 16×. Choose it in the editor, on the picker bar or on the stop bar, or write `dragspeed 16`. It beats 8× on long straight lines. Points are never packed closer together, so that shapes hold, and curves and tight back-and-forth run at about the same speed as 8×.
+
 **1.2.176 (versionCode 1349)** Replacing the same macro several times within one second could delete its newest backup. Fixed. Backup names now end with a number after the date and time (e.g. `rss.sh.20261224-212510-001`).
 
 **1.2.175 (versionCode 1348)** `z2-macro install <name>` and `z2-macro update` now bring installed macros up to the bundled ones. Copies you edited (`edited` / `differs`) are first backed up to `~/.z2term/macros/.backup/<name>.<date-time>`, then replaced, and the backup's location is printed. The newest 5 backups per macro are kept. `-f` is no longer needed (it still works the same way). Save a macro you change under another name and it is never replaced; `z2-macro hold <name>` keeps one under the same name untouched. Replacing a macro that is running does not break it; it gets the new content from its next start. An app update alone does not change your macros.

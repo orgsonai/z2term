@@ -84,9 +84,9 @@ New step type **Drag through points** (`drag`): the finger moves through the cho
 - Compared with recorded paths: a recorded path replays your finger's movement and speed as traced; Drag through points places points exactly and moves at a constant pace.
 - Operations made with AI app control (`z2-ui drag`) and saved with `z2-ui save` become this step.
 
-### Drag speed (dragspeed, 1.2.145, 1.2.154, 1.2.155)
+### Drag speed (dragspeed, 1.2.145, 1.2.154, 1.2.155, 1.2.177)
 
-`drag` (Drag through points) can run at 1×, 2×, 4× or 8×. The shape is kept, so lines with many corners may not reach the multiplier. Taps, swipes, recorded paths and `wait` keep their timing.
+`drag` (Drag through points) can run at 1×, 2×, 4×, 8× or 16× (16× since 1.2.177). The shape is kept, so lines with many corners may not reach the multiplier. 16× beats 8× on long straight lines; curves and tight back-and-forth run at about the same speed. Taps, swipes, recorded paths and `wait` keep their timing.
 
 - **Default per macro**: write the header `dragspeed=4` (or save it with Drag speed in the editor). A macro called with `call` uses its own header; one without a header inherits its caller's speed. `run-output` output uses the speed of the macro running it.
 - **Switch part-way** (1.2.155): a `dragspeed 8` line sets the multiplier for the `drag` steps after it, until the end of that macro (or of that `run-output` output); `dragspeed default` returns to the default. Programs behind `run-output` can print it too.

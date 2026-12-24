@@ -43,7 +43,7 @@ class ActionDefinitionTest {
         val original = ActionDefinition.parse(body, screen)
         val drag = original.steps.single() as ActionDefinition.Step.Stroke
         assertSame(drag, drag.atDragSpeed(original.dragSpeed, screen))
-        for (speed in listOf(1, 2, 4, 8)) {
+        for (speed in listOf(1, 2, 4, 8, 16)) {
             val saved = ActionDefinition.parse("dragspeed=$speed\n$body", screen)
             assertEquals(speed, ActionDefinition.parse(saved.text).dragSpeed)
             val fast = drag.atDragSpeed(saved.dragSpeed, screen)
@@ -58,7 +58,7 @@ class ActionDefinitionTest {
             assertOnSegments(fast.path, drag.path)
             assertEquals(fast.ms, fast.path.last().ms)
         }
-        for (bad in listOf("0", "-1", "3", "9", "x", "2\ndragspeed=4")) {
+        for (bad in listOf("0", "-1", "3", "9", "32", "x", "2\ndragspeed=4")) {
             rejects { ActionDefinition.parse("dragspeed=$bad\n$body", screen) }
         }
     }
@@ -72,6 +72,11 @@ class ActionDefinitionTest {
         assertEquals(line.last().x to 50f, fastLine.last().let { it.x to it.y })
         assertEquals(150L, fastLine.last().ms)
         assertTrue(fastLine.all { it.y == 50f })
+        // 16× (1.2.177) halves a long straight line again; where 8× is already at FRAME_MS nothing changes.
+        val line16 = ActionGesture.faster(line, 16, "px", unit)
+        assertEquals(75L, line16.last().ms)
+        assertEquals(line.last().x to 50f, line16.last().let { it.x to it.y })
+        assertOnSegments(line16, listOf(line.first(), line.last()))
         assertTrue(fastLine.dropLast(2).drop(1).all { it.ms % ActionGesture.EASE_STEP_MS == 0L })
         // Into the end, the last EASE_STEP_MS moves one whole pixel, so Android's prediction cannot overshoot.
         val (beforeEnd, end) = fastLine.takeLast(2)
@@ -107,6 +112,7 @@ class ActionDefinitionTest {
         // A dense zigzag (a scribbled fill) keeps every corner at least a frame apart.
         val zigzag = (0..40).map { ActionGesture.Point(if (it % 2 == 0) 100f else 160f, 100f + it * 4, it * 60L) }
         val fastZigzag = ActionGesture.faster(zigzag, 8, "px", unit)
+        assertEquals(fastZigzag, ActionGesture.faster(zigzag, 16, "px", unit))
         val zigzagCorners = corners(fastZigzag, zigzag)
         assertEquals(zigzag.map { it.x to it.y }, zigzagCorners.map { it.x to it.y })
         assertEquals(List(zigzagCorners.size - 1) { ActionGesture.FRAME_MS + if (it == 0) 0L else ActionGesture.CORNER_HOLD_MS },
