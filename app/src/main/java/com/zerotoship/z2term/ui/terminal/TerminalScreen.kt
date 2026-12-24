@@ -186,6 +186,7 @@ import com.zerotoship.z2term.emulator.resolveTheme
 import com.zerotoship.z2term.settings.CustomThemeStore
 import com.zerotoship.z2term.ui.settings.CustomThemeSheet
 import com.zerotoship.z2term.ui.theme.AppColors
+import com.zerotoship.z2term.ui.theme.TerminalFontOptions
 import com.zerotoship.z2term.ui.theme.ZtsBgCard
 import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
@@ -194,6 +195,7 @@ import com.zerotoship.z2term.ui.theme.ZtsGreen
 import com.zerotoship.z2term.ui.theme.ZtsGreenDim
 import com.zerotoship.z2term.ui.theme.ZtsTextPrimary
 import com.zerotoship.z2term.ui.theme.ZtsTextSecondary
+import com.zerotoship.z2term.ui.theme.rememberTerminalFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -667,6 +669,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                 kbHeightCapDp
             ),
             settings.keyLabelScalePercent,
+            rememberTerminalFontFamily(TerminalFontOptions.byId(settings.keyboardFontId)),
         )
         val legacyKanaAvailable = LocaleHelper.language(context) == LocaleHelper.LANG_JA
         val faceEntries = remember(
@@ -1065,6 +1068,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
                     if (settings.specialKeyBar) {
                         SpecialKeyBar(
                             layoutJson = settings.specialKeyLayoutJson,
+                            fontFamily = kbStyle.fontFamily,
                             composing = composing,
                             ctrlState = ctrlState,
                             onBytes = onKeyboardBytes,
@@ -1583,6 +1587,7 @@ private fun GuiTabScreen(
                 kbHeightCapDpGui
             ),
             settings.keyLabelScalePercent,
+            rememberTerminalFontFamily(TerminalFontOptions.byId(settings.keyboardFontId)),
         )
         val legacyKanaAvailableGui = LocaleHelper.language(context) == LocaleHelper.LANG_JA
         val faceEntries = remember(
@@ -1929,6 +1934,7 @@ private fun GuiKeyboardPanel(
                 KeyboardMode.SYSTEM -> if (specialKeyBar) {
                     SpecialKeyBar(
                         layoutJson = specialKeyLayoutJson,
+                        fontFamily = style.fontFamily,
                         composing = composing,
                         ctrlState = ctrlState,
                         onBytes = { GuiKeyMapper.sendBytes(client, it) },
@@ -4303,9 +4309,11 @@ internal fun scaledKeyboardStyle(
     base: KeyboardStyle,
     targetHeightDp: Float,
     labelScalePercent: Float = AppSettings.DEFAULT_KEY_LABEL_SCALE_PERCENT,
+    fontFamily: FontFamily = FontFamily.Monospace,
 ): KeyboardStyle {
     // 全キーの字の大きさ (1.2.52) もここで掛ける。端末・GUI・OS のキーボードで同じ大きさになる。
     return base.scaledToHeight(targetHeightDp.dp).withLabelScale(labelScalePercent / 100f)
+        .copy(fontFamily = fontFamily)
 }
 
 /**

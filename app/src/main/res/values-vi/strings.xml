@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Chiều rộng bàn phím bên (ngang)</string>
     <string name="settings_kb_width_bottom">Chiều rộng bàn phím (dưới)</string>
     <string name="settings_key_label_scale">Cỡ chữ trên phím</string>
+    <string name="settings_keyboard_font">Phông chữ bàn phím</string>
+    <string name="settings_keyboard_font_desc">Chỉ thay đổi chữ trên phím, tách biệt với phông chữ của terminal. \"System Monospace\" theo phông chữ đã chọn trong cài đặt điện thoại. Ký tự không có trong phông sẽ hiển thị bằng phông hệ thống. Để xóa phông đã nhập, hãy dùng \"Họ phông chữ\".</string>
     <string name="settings_section_keyboard_size">Kích thước bàn phím</string>
     <string name="settings_kb_height_portrait">Chiều cao bàn phím (dọc)</string>
     <string name="settings_kb_height_landscape">Chiều cao bàn phím (ngang)</string>

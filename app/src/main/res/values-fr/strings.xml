@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Largeur du clavier latéral (paysage)</string>
     <string name="settings_kb_width_bottom">Largeur du clavier (en bas)</string>
     <string name="settings_key_label_scale">Taille du texte des touches</string>
+    <string name="settings_keyboard_font">Police du clavier</string>
+    <string name="settings_keyboard_font_desc">Change uniquement le texte des touches, indépendamment de la police du terminal. « System Monospace » suit la police choisie dans les réglages du téléphone. Les caractères absents de la police sont affichés avec celle du système. Pour supprimer une police importée, utilisez « Police ».</string>
     <string name="settings_section_keyboard_size">Taille du clavier</string>
     <string name="settings_kb_height_portrait">Hauteur du clavier (portrait)</string>
     <string name="settings_kb_height_landscape">Hauteur du clavier (paysage)</string>

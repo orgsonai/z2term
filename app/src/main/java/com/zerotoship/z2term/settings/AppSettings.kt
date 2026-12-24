@@ -38,6 +38,11 @@ class AppSettings(private val context: Context) {
         val tabWidthDp: Float = TAB_WIDTH_AUTO,
         val distroId: String = DEFAULT_DISTRO,
         val fontId: String = DEFAULT_FONT,
+        /**
+         * キーボードのキーの字の書体 (1.2.174)。値は [fontId] と同じ形で、端末とは別に選ぶ。
+         * 既定は本体の等幅 (= これまでと同じ)。アプリ内・OS のキーボードと補助キーバーに効く。
+         */
+        val keyboardFontId: String = DEFAULT_FONT,
         val ambiguousAsWide: Boolean = DEFAULT_AMBIGUOUS_AS_WIDE,
         val initCommand: String = "",
         val keyboardStyleId: String = DEFAULT_KEYBOARD_STYLE,
@@ -741,6 +746,7 @@ class AppSettings(private val context: Context) {
             groupMaxTabs = (p[KEY_GROUP_MAX_TABS] ?: DEFAULT_GROUP_MAX_TABS).coerceIn(MIN_GROUP_MAX_TABS, MAX_GROUP_MAX_TABS),
             distroId = p[KEY_DISTRO_ID] ?: DEFAULT_DISTRO,
             fontId = p[KEY_FONT_ID] ?: DEFAULT_FONT,
+            keyboardFontId = p[KEY_KEYBOARD_FONT_ID] ?: DEFAULT_FONT,
             ambiguousAsWide = p[KEY_AMBIGUOUS_WIDE] ?: DEFAULT_AMBIGUOUS_AS_WIDE,
             initCommand = p[KEY_INIT_COMMAND] ?: "",
             keyboardStyleId = p[KEY_KEYBOARD_STYLE] ?: DEFAULT_KEYBOARD_STYLE,
@@ -1288,6 +1294,11 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_FONT_ID] = id }
     }
 
+    /** キーボードのキーの字の書体 (1.2.174)。 */
+    suspend fun setKeyboardFontId(id: String) {
+        context.dataStore.edit { it[KEY_KEYBOARD_FONT_ID] = id }
+    }
+
     suspend fun setTheme(name: String) {
         context.dataStore.edit { it[KEY_THEME_NAME] = name }
     }
@@ -1454,6 +1465,7 @@ class AppSettings(private val context: Context) {
         private val KEY_TAB_WIDTH_DP = floatPreferencesKey("tab_width_dp")
         private val KEY_DISTRO_ID = stringPreferencesKey("distro_id")
         private val KEY_FONT_ID = stringPreferencesKey("font_id")
+        private val KEY_KEYBOARD_FONT_ID = stringPreferencesKey("keyboard_font_id")
         private val KEY_AMBIGUOUS_WIDE = booleanPreferencesKey("ambiguous_as_wide")
         private val KEY_INIT_COMMAND = stringPreferencesKey("init_command")
         private val KEY_KEYBOARD_STYLE = stringPreferencesKey("keyboard_style")

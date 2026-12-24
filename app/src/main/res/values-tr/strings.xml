@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Yan klavye genişliği (yatay)</string>
     <string name="settings_kb_width_bottom">Klavye genişliği (alt)</string>
     <string name="settings_key_label_scale">Tuş yazısı boyutu</string>
+    <string name="settings_keyboard_font">Klavye yazı tipi</string>
+    <string name="settings_keyboard_font_desc">Terminal yazı tipinden ayrı olarak yalnızca tuşlardaki yazıyı değiştirir. \"System Monospace\", telefon ayarlarında seçilen yazı tipini izler. Yazı tipinde olmayan karakterler sistem yazı tipiyle gösterilir. İçe aktarılan bir yazı tipini kaldırmak için \"Yazı tipi ailesi\" bölümünü kullanın.</string>
     <string name="settings_section_keyboard_size">Klavye boyutu</string>
     <string name="settings_kb_height_portrait">Klavye yüksekliği (dikey)</string>
     <string name="settings_kb_height_landscape">Klavye yüksekliği (yatay)</string>

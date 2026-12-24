@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Larghezza della tastiera laterale (orizzontale)</string>
     <string name="settings_kb_width_bottom">Larghezza della tastiera (in basso)</string>
     <string name="settings_key_label_scale">Dimensione del testo dei tasti</string>
+    <string name="settings_keyboard_font">Carattere della tastiera</string>
+    <string name="settings_keyboard_font_desc">Cambia solo il testo dei tasti, separatamente dal carattere del terminale. «System Monospace» segue il carattere scelto nelle impostazioni del telefono. I caratteri che mancano nel font vengono mostrati con quello di sistema. Per rimuovere un font importato, usa «Famiglia di caratteri».</string>
     <string name="settings_section_keyboard_size">Dimensione della tastiera</string>
     <string name="settings_kb_height_portrait">Altezza della tastiera (verticale)</string>
     <string name="settings_kb_height_landscape">Altezza della tastiera (orizzontale)</string>

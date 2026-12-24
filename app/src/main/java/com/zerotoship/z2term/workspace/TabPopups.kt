@@ -478,6 +478,7 @@ object TabPopups {
                 if (keys) {
                     SpecialKeyBar(
                         layoutJson = settings.specialKeyLayoutJson,
+                        fontFamily = rememberTerminalFontFamily(TerminalFontOptions.byId(settings.keyboardFontId)),
                         composing = composing,
                         ctrlState = ctrlState,
                         onBytes = { bytes -> activeSession()?.let { Broadcast.write(it, bytes) } },

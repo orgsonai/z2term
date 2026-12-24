@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Largura do teclado lateral (horizontal)</string>
     <string name="settings_kb_width_bottom">Largura do teclado (embaixo)</string>
     <string name="settings_key_label_scale">Tamanho do texto das teclas</string>
+    <string name="settings_keyboard_font">Fonte do teclado</string>
+    <string name="settings_keyboard_font_desc">Muda apenas o texto das teclas, separadamente da fonte do terminal. \"System Monospace\" segue a fonte escolhida nas configurações do celular. Os caracteres que a fonte não tem aparecem com a fonte do sistema. Para remover uma fonte importada, use \"Fonte\".</string>
     <string name="settings_section_keyboard_size">Tamanho do teclado</string>
     <string name="settings_kb_height_portrait">Altura do teclado (vertical)</string>
     <string name="settings_kb_height_landscape">Altura do teclado (horizontal)</string>

@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Ширина боковой клавиатуры (альбомная)</string>
     <string name="settings_kb_width_bottom">Ширина клавиатуры (снизу)</string>
     <string name="settings_key_label_scale">Размер подписей клавиш</string>
+    <string name="settings_keyboard_font">Шрифт клавиатуры</string>
+    <string name="settings_keyboard_font_desc">Меняет только подписи клавиш, отдельно от шрифта терминала. «System Monospace» следует шрифту, выбранному в настройках телефона. Символы, которых нет в шрифте, выводятся системным шрифтом. Удалить импортированный шрифт можно в разделе «Шрифт».</string>
     <string name="settings_section_keyboard_size">Размер клавиатуры</string>
     <string name="settings_kb_height_portrait">Высота клавиатуры (портретная)</string>
     <string name="settings_kb_height_landscape">Высота клавиатуры (альбомная)</string>

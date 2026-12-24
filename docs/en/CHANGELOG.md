@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.174 (versionCode 1347)** You can now choose the keyboard font. "Keyboard font" under ⚙ Settings › Keyboard takes a bundled font or a font file you import (.ttf / .otf / .ttc), separately from the terminal font. It applies to every face of the in-app keyboard and the system keyboard, and to the special key bar. It starts at "System Monospace" (the phone's own font), which looks as before. On some phones, changing the system font also changes the key labels; pick another font here to keep them fixed.
+
 **1.2.173 (versionCode 1346)** The bundled Painter can steady your lines and add text. Set the strength of Steady under Menu › Canvas (it starts at 0, which draws as before). For text, choose the Text tool and tap the picture. Pick the size, sans or serif, and bold; until you press Apply you can still move it with your finger, scale it and turn it. The zoom stays as it was when the keyboard appears for typing.
 
 **1.2.172 (versionCode 1345)** Interactive HTML (Painter and others) now receives every position a finger passes within a screen frame, so lines drawn quickly are smooth instead of angular. As before, a page cannot leave data on the device.

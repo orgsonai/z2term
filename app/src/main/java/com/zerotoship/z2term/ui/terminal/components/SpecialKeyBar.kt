@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import com.zerotoship.z2term.settings.PhoneScale
 import com.zerotoship.z2term.ui.terminal.input.KeyModifiers
 import com.zerotoship.z2term.ui.terminal.keyboard.ComposingState
@@ -17,6 +18,8 @@ import com.zerotoship.z2term.ui.terminal.keyboard.specialKeyLayoutFromJson
 @Composable
 fun SpecialKeyBar(
     layoutJson: String,
+    /** キーの字の書体 (設定「キーボードのフォント」)。 */
+    fontFamily: FontFamily,
     composing: ComposingState,
     ctrlState: MutableState<Boolean>,
     onBytes: (ByteArray) -> Unit,
@@ -32,7 +35,7 @@ fun SpecialKeyBar(
         onKey = onKey,
         onNamedKey = onNamedKey,
         composing = composing,
-        style = KeyboardStyle.COMPACT,
+        style = KeyboardStyle.COMPACT.copy(fontFamily = fontFamily),
         faceEntries = listOf(KeyboardFaceEntry.custom(layout)),
         accessoryBar = true,
         ctrlState = ctrlState,

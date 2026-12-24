@@ -1,6 +1,7 @@
 package com.zerotoship.z2term.ui.terminal.keyboard
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerotoship.z2term.R
@@ -38,6 +39,12 @@ data class KeyboardStyle(
      * フリックの行き先 ([flickHintFontSp]) には掛けない (キーの字ではないため)。
      */
     val labelScale: Float = 1f,
+    /**
+     * キーの字の書体 (1.2.174・設定「キーボードのフォント」)。既定は本体の等幅。
+     * ⚠ 本体の等幅は、機種の設定でフォントを変えると等幅でない書体に置き換わることがある。
+     * 面ごとにスタイルを作り直すところ (TerminalKeyboard) では引き継ぐこと。
+     */
+    val fontFamily: FontFamily = FontFamily.Monospace,
 ) {
     /**
      * 12 キー系の面 (かな [KeyboardFace.KANA] / 数字 [KeyboardFace.NUMBER]) 用に、

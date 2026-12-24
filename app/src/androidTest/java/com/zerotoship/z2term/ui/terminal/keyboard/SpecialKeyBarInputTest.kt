@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,6 +72,7 @@ class SpecialKeyBarInputTest {
                     Column(Modifier.windowInsetsPadding(WindowInsets.systemBars)) {
                         SpecialKeyBar(
                             layoutJson = KeyLayoutJson.toJsonString(layout),
+                            fontFamily = FontFamily.Monospace,
                             composing = ComposingState(onCommit = { sent.add("text:$it") }),
                             ctrlState = ctrl,
                             onBytes = { sent.add("text:${it.toString(Charsets.UTF_8)}") },

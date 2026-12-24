@@ -284,6 +284,8 @@
     <string name="settings_landscape_kb_width">侧边键盘宽度 (横屏)</string>
     <string name="settings_kb_width_bottom">键盘宽度 (底部)</string>
     <string name="settings_key_label_scale">按键文字大小</string>
+    <string name="settings_keyboard_font">键盘字体</string>
+    <string name="settings_keyboard_font_desc">只更改按键上的文字，与终端字体分开设置。“System Monospace”会跟随手机设置中选择的字体。所选字体中没有的字符用系统字体显示。要删除导入的字体，请使用“字体”。</string>
     <string name="settings_section_keyboard_size">键盘大小</string>
     <string name="settings_kb_height_portrait">键盘高度（竖屏）</string>
     <string name="settings_kb_height_landscape">键盘高度（横屏）</string>

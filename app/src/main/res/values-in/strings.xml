@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Lebar keyboard samping (lanskap)</string>
     <string name="settings_kb_width_bottom">Lebar keyboard (bawah)</string>
     <string name="settings_key_label_scale">Ukuran teks tombol</string>
+    <string name="settings_keyboard_font">Font keyboard</string>
+    <string name="settings_keyboard_font_desc">Hanya mengubah huruf pada tombol, terpisah dari font terminal. \"System Monospace\" mengikuti font yang dipilih di setelan ponsel. Karakter yang tidak ada dalam font ditampilkan dengan font sistem. Untuk menghapus font yang diimpor, gunakan \"Jenis font\".</string>
     <string name="settings_section_keyboard_size">Ukuran keyboard</string>
     <string name="settings_kb_height_portrait">Tinggi keyboard (potret)</string>
     <string name="settings_kb_height_landscape">Tinggi keyboard (lanskap)</string>

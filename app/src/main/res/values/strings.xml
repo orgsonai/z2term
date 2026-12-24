@@ -294,6 +294,8 @@
     <string name="settings_landscape_kb_width">Side keyboard width (landscape)</string>
     <string name="settings_kb_width_bottom">Keyboard width (bottom)</string>
     <string name="settings_key_label_scale">Key label size</string>
+    <string name="settings_keyboard_font">Keyboard font</string>
+    <string name="settings_keyboard_font_desc">Changes only the letters on the keys, separately from the terminal font. \"System Monospace\" follows the font chosen in your phone\'s settings. Characters the font does not have are drawn with the system font. To remove an imported font, use \"Font family\".</string>
     <string name="settings_section_keyboard_size">Keyboard size</string>
     <string name="settings_kb_height_portrait">Keyboard height (portrait)</string>
     <string name="settings_kb_height_landscape">Keyboard height (landscape)</string>

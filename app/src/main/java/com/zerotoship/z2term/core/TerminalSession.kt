@@ -639,6 +639,7 @@ class TerminalSession(
     fun setCopyJoinFitted(v: Boolean) { scope.launch { settings.setCopyJoinFitted(v) } }
     fun setDistro(id: String) { scope.launch { settings.setDistro(id) } }
     fun setFontId(id: String) { scope.launch { settings.setFontId(id) } }
+    fun setKeyboardFontId(id: String) { scope.launch { settings.setKeyboardFontId(id) } }
     fun setAmbiguousAsWide(v: Boolean) { scope.launch { settings.setAmbiguousAsWide(v) } }
     fun setInitCommand(value: String) { scope.launch { settings.setInitCommand(value) } }
     fun setKeyboardStyleId(id: String) { scope.launch { settings.setKeyboardStyleId(id) } }

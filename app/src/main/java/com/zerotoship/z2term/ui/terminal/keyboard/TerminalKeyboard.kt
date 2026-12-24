@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -171,6 +170,7 @@ fun TerminalKeyboard(
     // 全キーの字の倍率 (1.2.52) は呼出し側の [style] が持っている。面ごとに作り直すスタイルにも掛け直す。
     val entryStyle = KeyboardStyle.byId(currentFace.styleId).scaledToHeight(style.naturalHeight)
         .withLabelScale(style.labelScale)
+        .copy(fontFamily = style.fontFamily)
 
     if (face == KeyboardFace.KANA && customForFace == null) {
         JapaneseFlickKeyboard(
@@ -808,7 +808,7 @@ private fun KeyCell(
                         fontSize = fontSp.sp,
                         lineHeight = fontSp.sp,
                         fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = style.fontFamily
                     )
                 }
                 hintTextOrNull(key, KeyGesture.DOWN)?.let { HintText(it, style, pressed) }
@@ -819,7 +819,7 @@ private fun KeyCell(
                 color = fg,
                 fontSize = fontSp.sp,
                 fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace
+                fontFamily = style.fontFamily
             )
         }
         // 左右のヒントは Box に重ねる (縦の並びと独立)。
@@ -882,7 +882,7 @@ private fun HintText(
         color = if (pressed) Color.Black else ZtsGreenBright,
         fontSize = style.flickHintFontSp.sp,
         lineHeight = style.flickHintFontSp.sp,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = style.fontFamily,
         fontWeight = FontWeight.Medium,
         modifier = modifier
     )

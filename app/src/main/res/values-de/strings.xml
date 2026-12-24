@@ -283,6 +283,8 @@
     <string name="settings_landscape_kb_width">Breite der seitlichen Tastatur (Querformat)</string>
     <string name="settings_kb_width_bottom">Tastaturbreite (unten)</string>
     <string name="settings_key_label_scale">Schriftgröße der Tasten</string>
+    <string name="settings_keyboard_font">Schriftart der Tastatur</string>
+    <string name="settings_keyboard_font_desc">Ändert nur die Beschriftung der Tasten, unabhängig von der Schriftart des Terminals. „System Monospace“ richtet sich nach der in den Telefoneinstellungen gewählten Schrift. Zeichen, die in der Schrift fehlen, werden mit der Systemschrift dargestellt. Importierte Schriften entfernst du unter „Schriftart“.</string>
     <string name="settings_section_keyboard_size">Tastaturgröße</string>
     <string name="settings_kb_height_portrait">Tastaturhöhe (Hochformat)</string>
     <string name="settings_kb_height_landscape">Tastaturhöhe (Querformat)</string>

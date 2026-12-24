@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -467,7 +466,7 @@ internal fun JpFuncKey(
             color = fg,
             fontSize = (style.keyFontSp * fontScale).sp,
             fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace
+            fontFamily = style.fontFamily
         )
     }
 }
@@ -573,7 +572,7 @@ internal fun JpBackspaceKeyBody(
             color = fg,
             fontSize = style.keyFontSp.sp,
             fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace
+            fontFamily = style.fontFamily
         )
     }
 }
@@ -644,7 +643,7 @@ internal fun RowScope.JpEscKey(
             color = fg,
             fontSize = (style.keyFontSp * 0.7f).sp,
             fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = style.fontFamily,
             modifier = Modifier.align(Alignment.Center)
         )
     }
@@ -726,27 +725,27 @@ private fun RowScope.JpFlickKey(
             color = fg,
             fontSize = style.keyFontSp.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = style.fontFamily,
             modifier = Modifier.align(Alignment.Center)
         )
         km.up?.let {
             Text(it.toString(), color = hintColor, fontSize = style.flickHintFontSp.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = style.fontFamily,
                 modifier = Modifier.align(Alignment.TopCenter))
         }
         km.down?.let {
             Text(it.toString(), color = hintColor, fontSize = style.flickHintFontSp.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = style.fontFamily,
                 modifier = Modifier.align(Alignment.BottomCenter))
         }
         km.left?.let {
             Text(it.toString(), color = hintColor, fontSize = style.flickHintFontSp.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = style.fontFamily,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp))
         }
         km.right?.let {
             Text(it.toString(), color = hintColor, fontSize = style.flickHintFontSp.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = style.fontFamily,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp))
         }
         // 押下中: キー直上のポップアップに「今このまま離すと確定する 1 文字」だけを
@@ -792,7 +791,7 @@ internal fun BoxScope.FlickCommitPopup(
             color = Color.Black,
             fontSize = (style.keyFontSp * 1.5f).sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = style.fontFamily,
         )
     }
 }

@@ -76,8 +76,10 @@ import com.zerotoship.z2term.ui.terminal.keyboard.UserDictStore
 import com.zerotoship.z2term.ui.terminal.input.isPhysicalKeyboard
 import com.zerotoship.z2term.ui.terminal.input.physicalKeyboardConnected
 import com.zerotoship.z2term.ui.theme.AppColors
+import com.zerotoship.z2term.ui.theme.TerminalFontOptions
 import com.zerotoship.z2term.ui.theme.Z2TermTheme
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
+import com.zerotoship.z2term.ui.theme.rememberTerminalFontFamily
 import kotlinx.coroutines.launch
 
 /**
@@ -303,6 +305,7 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             KeyboardStyle.SPACIOUS,
             if (isLandscape) settings.landscapeKeyboardHeightDp else settings.portraitKeyboardHeightDp,
             settings.keyLabelScalePercent,
+            rememberTerminalFontFamily(TerminalFontOptions.byId(settings.keyboardFontId)),
         )
         // 配色もアプリで選んだテーマに揃える。⚠ AppColors を更新するのは端末画面なので、
         // アプリを開かずキーボードだけ使うときは既定色のままになる。ここでも当てておく。

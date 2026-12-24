@@ -504,33 +504,7 @@ fun SettingsSheet(
                         isAvailable = { TerminalFontOptions.isAvailable(context, it) },
                         onSelect = { session.setFontId(it) }
                     )
-                    val fontPicker = rememberLauncherForActivityResult(
-                        ActivityResultContracts.OpenDocument()
-                    ) { uri ->
-                        if (uri != null) scope.launch {
-                            // ⚠ 読めなかったときも黙らずに伝える (入ったつもりで表示が変わらないと
-                            // 原因を追えない)。取り込めたらそのまま選ぶ。
-                            val msg = when (val r = UserFonts.import(context, uri)) {
-                                is UserFonts.ImportResult.Success -> {
-                                    session.setFontId(r.option.id)
-                                    context.getString(R.string.settings_font_imported, r.option.displayName)
-                                }
-                                UserFonts.ImportResult.TooLarge ->
-                                    context.getString(R.string.settings_font_too_large)
-                                UserFonts.ImportResult.NotAFont ->
-                                    context.getString(R.string.settings_font_not_a_font)
-                                is UserFonts.ImportResult.Failed ->
-                                    context.getString(R.string.settings_user_dict_failed, r.message)
-                            }
-                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    ActionButton(
-                        label = stringResource(R.string.settings_font_import),
-                        // ⚠ MIME は絞らない。フォントに決まった MIME を返さない provider が多く、
-                        // font/* だけだと選べないファイルが出る。中身は取り込み時に確かめる。
-                        onClick = { runCatching { fontPicker.launch(arrayOf("*/*")) } }
-                    )
+                    FontImportButton(onImported = { session.setFontId(it) })
                     Text(
                         text = stringResource(R.string.settings_font_import_desc),
                         color = ZtsTextSecondary,
@@ -555,10 +529,13 @@ fun SettingsSheet(
                                 danger = true,
                                 onClick = {
                                     scope.launch {
-                                        // 使っているフォントを消したら、端末を標準へ戻す
+                                        // 使っているフォントを消したら、端末・キーボードを標準へ戻す
                                         // (消えた書体を覚えたままにしない)。
                                         if (settings.fontId == f.id) {
                                             session.setFontId(TerminalFontOptions.MONOSPACE.id)
+                                        }
+                                        if (settings.keyboardFontId == f.id) {
+                                            session.setKeyboardFontId(TerminalFontOptions.MONOSPACE.id)
                                         }
                                         UserFonts.remove(context, f)
                                     }
@@ -798,6 +775,11 @@ fun SettingsSheet(
                         )
                     }
                 }
+
+                KeyboardFontSection(
+                    selectedId = settings.keyboardFontId,
+                    onSelect = { session.setKeyboardFontId(it) }
+                )
 
                 // 自分で作るキー配列 (0.8.408・段階 2)。⚠ キーボードスタイル (高さ・字の
                 // 大きさ) は**そのまま残す** — 配列は「並び・幅・割り当て」だけを持ち、
@@ -3742,6 +3724,66 @@ private fun ThemeSwatch(color: Color) {
             .size(width = 14.dp, height = 12.dp)
             .background(color)
     )
+}
+
+/** フォントファイルを取り込むボタン。取り込めたら [onImported] に fontId を渡す (端末用・キーボード用で共通)。 */
+@Composable
+private fun FontImportButton(onImported: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fontPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            // ⚠ 読めなかったときも黙らずに伝える (入ったつもりで表示が変わらないと
+            // 原因を追えない)。取り込めたらそのまま選ぶ。
+            val msg = when (val r = UserFonts.import(context, uri)) {
+                is UserFonts.ImportResult.Success -> {
+                    onImported(r.option.id)
+                    context.getString(R.string.settings_font_imported, r.option.displayName)
+                }
+                UserFonts.ImportResult.TooLarge ->
+                    context.getString(R.string.settings_font_too_large)
+                UserFonts.ImportResult.NotAFont ->
+                    context.getString(R.string.settings_font_not_a_font)
+                is UserFonts.ImportResult.Failed ->
+                    context.getString(R.string.settings_user_dict_failed, r.message)
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+    ActionButton(
+        label = stringResource(R.string.settings_font_import),
+        // ⚠ MIME は絞らない。フォントに決まった MIME を返さない provider が多く、
+        // font/* だけだと選べないファイルが出る。中身は取り込み時に確かめる。
+        onClick = { runCatching { fontPicker.launch(arrayOf("*/*")) } }
+    )
+}
+
+/**
+ * キーボードのフォント (1.2.174)。端末のフォントとは別に選ぶ。
+ * 取り込んだフォントは端末と共通で、消すのは「フォントファミリー」の側。
+ */
+@Composable
+private fun KeyboardFontSection(selectedId: String, onSelect: (String) -> Unit) {
+    val context = LocalContext.current
+    val userFonts by UserFonts.options.collectAsState()
+    LaunchedEffect(Unit) { UserFonts.reload(context) }
+    Section(title = stringResource(R.string.settings_keyboard_font)) {
+        FontChipRow(
+            options = TerminalFontOptions.ALL + userFonts,
+            selectedId = selectedId,
+            isAvailable = { TerminalFontOptions.isAvailable(context, it) },
+            onSelect = onSelect
+        )
+        FontImportButton(onImported = onSelect)
+        Text(
+            text = stringResource(R.string.settings_keyboard_font_desc),
+            color = ZtsTextSecondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
 }
 
 @Composable

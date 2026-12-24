@@ -287,6 +287,8 @@
     <string name="settings_landscape_kb_width">サイドキーボード幅 (横画面)</string>
     <string name="settings_kb_width_bottom">キーボード幅 (下配置)</string>
     <string name="settings_key_label_scale">キーの文字の大きさ</string>
+    <string name="settings_keyboard_font">キーボードのフォント</string>
+    <string name="settings_keyboard_font_desc">キーの文字だけを、端末のフォントとは別に変えます。「System Monospace」は本体のフォントで、本体の設定に合わせて変わることがあります。選んだフォントに無い文字は、本体のフォントで出ます。取り込んだフォントを消すときは「フォントファミリー」で行います。</string>
     <string name="settings_section_keyboard_size">キーボードの大きさ</string>
     <string name="settings_kb_height_portrait">キーボードの高さ（縦画面）</string>
     <string name="settings_kb_height_landscape">キーボードの高さ（横画面）</string>

@@ -1145,6 +1145,7 @@ Notification, SMS, event and unlock-failure detection and log formats remain in 
 | Side keyboard width (landscape) | Slider 280–700 dp |
 | Keyboard width (bottom) | Slider 40–100% of the screen width (100% fills it, less centres the keyboard; portrait and landscape are remembered separately, 0.8.431) |
 | Key label size | Slider 50–150% (default 100%, 1.2.52). Makes the labels of every key larger or smaller, on all faces of the in-app keyboard and the system keyboard. Shrink it when labels wrap and get cut off on a phone with a large display size. To change a single key, use "Label size" in the key layout editor |
+| Keyboard font | Chooses the font of the key labels, separately from the terminal font (1.2.174). Besides the bundled fonts, "Import a font file" lets you use a font saved on your phone (.ttf / .otf / .ttc). Applies to every face of the in-app keyboard and the system keyboard, and to the special key bar. The default is "System Monospace" (the phone's own font); on some phones, changing the system font also changes the key labels. Characters the font does not have are drawn with the system font. Remove imported fonts under "Font family" |
 | Keyboard height (landscape / portrait) | Slider 200–500 dp (remembered separately per orientation) |
 | GUI audio | Play sound (video, etc.) in the GUI (desktop) — only when ON |
 | GUI | Configure audio and display magnification. No terminal is installed or launched automatically; open installed GUI applications from ☰ |
