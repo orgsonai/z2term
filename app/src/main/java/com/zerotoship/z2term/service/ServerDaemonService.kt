@@ -39,6 +39,8 @@ import kotlinx.coroutines.runBlocking
  * 効く** ので、根治は常駐トンネルの keepalive ([TunnelManager.KEEPALIVE_MS]) が担う。
  */
 class ServerDaemonService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
 
     /** 期限前に取り直し続ける WakeLock (1.0.180)。 */
     private val wakeLock by lazy { RenewingWakeLock(this, "z2term:servers") }

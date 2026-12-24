@@ -27,6 +27,9 @@ import androidx.core.net.toUri
 
 /** Explicitly started sharing only; never restarts or publishes files after process death. */
 internal class DirectShareService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private val expire = Runnable { DirectShareManager.stop(this) }

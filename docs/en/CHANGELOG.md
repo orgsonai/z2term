@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.180 (versionCode 1353)** When the app language differs from the phone's, the screen macro bar ("step 1/16" and so on), quick-settings tiles and ongoing notifications appeared in the phone's language. They now use the language chosen in the app.
+
 **1.2.179 (versionCode 1352)** Running a screen macro with many steps no longer pushes earlier runs out of the history. The start and end of the latest 64 runs are now kept apart from the step and branch records. The editor's history lists each finished run once, and shows branch results only for the latest run.
 
 **1.2.178 (versionCode 1351)** The bundled Painter now returns to its screen when it is already open, instead of adding a task each time. Deleting the work that is open no longer makes a blank one: the screen says "No work is open" until you start a new one or open one from the list (the same when there are no works at all). Layers now sit in a tab of the menu like the other settings, so you can move straight to another tab. Painter commands gained `{"kind":"open","work":2}`, which opens a work by its number, and `status` also returns the number of the open one as `work` (0 when none is). For interactive HTML, `z2-view --show ID` brings an open page back to the front. The history of screen macros now keeps the time from start to finish: the editor's history shows "Time taken", and the JSON of `z2-action history` and others has `elapsed_ms` in milliseconds. Time spent paused is included.

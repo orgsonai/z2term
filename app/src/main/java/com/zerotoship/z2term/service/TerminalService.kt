@@ -48,6 +48,8 @@ import kotlinx.coroutines.runBlocking
  * 決めた人に対して片方だけ握り続けるのは約束を破っているので、フラグは 1 つで共有する。
  */
 class TerminalService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
 
     /** 期限前に取り直し続ける WakeLock。8 時間で黙って切れていた (1.0.179 まで) のを直した。 */
     private val wakeLock by lazy { RenewingWakeLock(this, "z2term:session") }

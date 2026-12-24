@@ -19,6 +19,9 @@ import androidx.core.net.toUri
 
 /** Foreground only during a requested macro. Interrupted runs never resume automatically. */
 class ActionService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
+
     private var runId: String? = null
     private var runName = ""
     private var progressText = ""

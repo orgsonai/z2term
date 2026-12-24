@@ -81,6 +81,8 @@ import java.util.concurrent.Executors
  * **検知 ON が前提**。ON/OFF に依存しないのは時刻トリガーと `sms:*` ([SmsLogReceiver] 経由) だけ。
  */
 class SystemEventService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writer = Executors.newSingleThreadExecutor()

@@ -104,6 +104,14 @@ object LocaleHelper {
         return if (factor == 1f) wrapped else UiScale.Scaled(wrapped, factor)
     }
 
+    /**
+     * 文言を出すサービスの `getResources` 用 (1.2.180)。Android がサービスへ渡す Context は端末の言語のままなので、
+     * そのまま引くと、アプリで選んだ言語と違う言語で帯・タイル・通知が出る。
+     * ⚠ 常駐するサービスは言語を切り替えても作り直されない。`attachBaseContext` で包むと前の言語が残るので、
+     * 切り替えに追従する Application のリソースを毎回引く。
+     */
+    fun serviceResources(service: Context, own: Resources): Resources = service.applicationContext?.resources ?: own
+
     private fun wrap(base: Context, lang: String, densityDpi: Int? = null): Context {
         val locale = Locale.forLanguageTag(lang)
         Locale.setDefault(locale)

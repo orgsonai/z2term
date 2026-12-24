@@ -657,7 +657,7 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             }.getOrDefault(false)
             if (ok) sent++
         }
-        if (sent == 0) Toast.makeText(this, R.string.clip_file_not_accepted, Toast.LENGTH_SHORT).show()
+        if (sent == 0) Toast.makeText(applicationContext, R.string.clip_file_not_accepted, Toast.LENGTH_SHORT).show()
     }
 
     /** 内蔵キーボードのバイト列を入力欄の操作へ読み替えて流す。 */

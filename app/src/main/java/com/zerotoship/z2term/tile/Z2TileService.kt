@@ -51,6 +51,8 @@ import java.util.function.Consumer
  * 名前と絵を渡せる**ので、編集画面で当てものをせずに済む (0.8.355)。
  */
 abstract class Z2TileService(private val slot: Int) : TileService() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
 
     private val main = Handler(Looper.getMainLooper())
 

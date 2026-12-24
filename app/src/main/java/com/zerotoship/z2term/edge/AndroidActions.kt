@@ -20,6 +20,9 @@ import kotlin.math.abs
 
 /** Global/coordinate actions use window metadata; explicit UI requests inspect non-editable nodes. */
 class AndroidActions : AccessibilityService() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
+
     private val autoScroll by lazy { AndroidAutoScroll(this) }
     private val nodeScroll by lazy { AndroidNodeScroll(this) }
     private val coordinateStroke by lazy { AndroidStroke(this) }

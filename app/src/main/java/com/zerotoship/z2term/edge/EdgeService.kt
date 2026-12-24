@@ -15,6 +15,9 @@ import com.zerotoship.z2term.icon.setZ2SmallIcon
 
 /** Lifetime for explicitly enabled overlay panels; no wake lock; hidden views stop polling while item shells continue. */
 class EdgeService : Service() {
+    override fun getResources(): android.content.res.Resources =
+        com.zerotoship.z2term.settings.LocaleHelper.serviceResources(this, super.getResources())
+
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate()
