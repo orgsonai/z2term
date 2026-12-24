@@ -1,6 +1,6 @@
 1.2.180
 
-- New bundled Painter: draw with your finger, with layers, text, filters and PNG export.
+- New bundled sample (Painter): draw with your finger, with layers, text, filters and PNG export.
 - Action macros can trace paths up to 16 times faster.
 - The keyboard can use its own font.
 - Choose which kinds of links QR codes open. Links without //, such as geo:, open once you add them.
