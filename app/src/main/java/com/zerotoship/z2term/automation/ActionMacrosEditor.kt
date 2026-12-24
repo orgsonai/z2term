@@ -972,8 +972,8 @@ internal class ActionMacrosEditor(
     }
     private fun showHistory() {
         val history = runCatching { JSONArray(ActionRuntime.history(this)) }.getOrElse { message(it.message.orEmpty()); return }
-        val records = (0 until history.length()).map { history.getJSONObject(it) }
-            .filter { it.optString("state") != "step" }.takeLast(32).asReversed()
+        val records = ActionHistory.overview((0 until history.length()).map { history.getJSONObject(it) },
+            { it.optString("id") }, { it.optString("state") })
         val contents = column()
         if (records.isEmpty()) contents.addView(ActionUi.label(this, getString(R.string.action_edit_no_history), 13f, ActionUi.mutedColor))
         records.forEach { record ->

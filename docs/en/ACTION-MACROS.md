@@ -554,7 +554,7 @@ API references: [AccessibilityNodeInfo](https://developer.android.com/reference/
 | `z2-action resume [RUN_ID]` | Resume (1.0.97) once a foreground screen other than z2term has settled for about 500 ms; if none appears within 5 seconds the run stays paused. It answers once the outcome is known (1.0.101): state `running` with exit status 0, or `paused` (or the final state if the run was stopped meanwhile) with a non-zero exit. Typed from z2term itself, switch to the screen to operate in the meantime |
 | `z2-action inspect PACKAGE` | Inspect visible text, descriptions and IDs in the focused target app as JSON |
 | `z2-action screen` | Print `screen=WIDTHxHEIGHT@ROTATION`, where rotation is 0/1/2/3 |
-| `z2-action history` | Read up to 256 run-start, step-start, branch and finish records as JSON. `elapsed_ms` is the time since the start in milliseconds, pauses included; in a finish record it is the total (1.2.178). The history in the editor shows it as “Time taken” |
+| `z2-action history` | Read the start and finish records of the latest 64 runs and the latest 256 step, branch and similar records as JSON (counted apart since 1.2.179). `elapsed_ms` is the time since the start in milliseconds, pauses included; in a finish record it is the total (1.2.178). The history in the editor shows it as “Time taken” |
 
 Only one macro runs at a time; new requests do not replace it. The process retains results for the latest 32 runs. History persists at `/root/.z2term/actions/.history.jsonl`; after process exit, consult `history`. Runs are never automatically resumed or retried.
 

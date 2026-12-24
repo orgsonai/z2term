@@ -35,7 +35,7 @@ internal object ActionRuntime {
         val listeners: MutableList<(JSONObject) -> Unit> = mutableListOf(),
         /** `z2-action resume` callers waiting for the pending resume to settle (running or still paused). */
         val resumeWaiters: MutableList<(JSONObject) -> Unit> = mutableListOf(), var step: Int = 0,
-        val history: MutableList<String> = mutableListOf(), var historyLoaded: Boolean = false,
+        var history: ActionHistory? = null,
         var cancelHistoryFlush: (() -> Unit)? = null,
         val awaitBackground: Boolean = false, val allowOwnForeground: Boolean = false, var cancelStart: (() -> Unit)? = null,
         var target: String? = null, var service: ActionService? = null, var watchdog: Runnable? = null,
@@ -776,24 +776,16 @@ internal object ActionRuntime {
         .put("iteration", run.engine.iteration).put("call_depth", run.engine.callDepth)
         .put("elapsed_ms", run.elapsed)
     private fun historyFile(context: Context) = File(context.filesDir, "shared_home/.z2term/actions/.history.jsonl")
-    private fun readHistory(context: Context): List<String> {
-        val file = historyFile(context)
-        return if (file.isFile && file.length() <= 262144) file.readLines().takeLast(256) else emptyList()
+    private fun readHistory(context: Context) = ActionHistory.read(historyFile(context)) { line ->
+        runCatching { JSONObject(line).getString("state") }.getOrNull()
     }
     private fun flushHistory(run: Run) {
         run.cancelHistoryFlush?.invoke(); run.cancelHistoryFlush = null
-        val file = historyFile(run.context)
-        file.parentFile?.mkdirs()
-        file.writeText(run.history.joinToString("\n", postfix = "\n"))
+        run.history?.let { ActionHistory.write(historyFile(run.context), it) }
     }
     private fun log(run: Run, state: String, detail: String? = null) {
-        if (!run.historyLoaded) {
-            run.history += readHistory(run.context)
-            run.historyLoaded = true
-        }
-        val event = json(run, state).put("time", System.currentTimeMillis()).put("detail", detail?.take(500) ?: JSONObject.NULL)
-        run.history += event.toString()
-        while (run.history.size > 256) run.history.removeAt(0)
+        val history = run.history ?: readHistory(run.context).also { run.history = it }
+        history.add(state, json(run, state).put("time", System.currentTimeMillis()).put("detail", detail?.take(500) ?: JSONObject.NULL).toString())
         // Loops can emit many immediate steps. Keep progress live, but batch disk snapshots.
         if (state !in setOf("step", "branch")) flushHistory(run)
         else if (run.cancelHistoryFlush == null) run.cancelHistoryFlush = schedule(250) {
@@ -803,7 +795,7 @@ internal object ActionRuntime {
         }
     }
     fun history(context: Context): String = EdgeRuntime.onMain {
-        val lines = current?.takeIf { it.historyLoaded }?.history ?: readHistory(context)
-        JSONArray().apply { lines.forEach { put(JSONObject(it)) } }.toString()
+        val history = current?.history ?: readHistory(context)
+        JSONArray().apply { history.lines.forEach { put(JSONObject(it)) } }.toString()
     }
 }
