@@ -252,11 +252,11 @@ internal object ActionRunOverlay {
     }
 
     /**
-     * マクロを選んで実行する帯 (`z2-action pick`、メインスレッド)。「名前 ▾」で一覧を開いて選び、▶ で実行、
+     * マクロを選んで実行する帯 (`z2-action pick`、メインスレッド)。「▾ 名前」で一覧を開いて選び、▶ で実行、
      * × で閉じる。最後に選んだマクロを覚えておく ([first] があればそれを選んだ状態で出す)。
      * ～ (1.0.196) は人らしい操作の入り切り。選んだマクロの `human=` ([human]) から始まり、その 1 回の実行にだけ効く。
      * [run] が true を返したら (実行が始まったら) 閉じる。
-     * 「名前 ▾」の長押しは [openList] (1.1.61。z2term の操作マクロの一覧を開く)。
+     * 「▾ 名前」の長押しは [openList] (1.1.61。z2term の操作マクロの一覧を開く)。
      */
     fun showPicker(host: AccessibilityService, names: List<String>, first: String? = null, human: (String) -> Boolean = { false },
         level: ((String) -> Int)? = null, setLevel: ((String, Int) -> Boolean)? = null,
@@ -271,8 +271,10 @@ internal object ActionRunOverlay {
             text = host.getString(R.string.action_chooser_title)
         }
         val choice = ActionUi.label(host, "", 13f, ActionUi.textColor, ActionUi.medium).apply {
-            // 長い名前は真ん中を省く (1.2.170)。後ろを切ると ▾ が消え、末尾だけ違う名前も見分けられない。
-            isSingleLine = true; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = dp(160); minWidth = dp(120)
+            // 名前は省かずに出す (1.2.171)。幅の上限は画面からボタン 3 つと余白を引いた分。それも超えるときだけ
+            // 後ろを省く。▾ は頭に置くので、名前の長さに関係なく見える。
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; minWidth = dp(120)
+            maxWidth = ActionRuntime.screen(host).width - dp(12 + 4 + 48 * 3 + 4 + 16)
         }
         val list = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(host).apply { visibility = View.GONE; isVerticalScrollBarEnabled = true; addView(list) }
@@ -348,7 +350,7 @@ internal object ActionRunOverlay {
         }
         render()
         attach(host, window, header, Owner.PICKER, choice, longPress = { x ->
-            // 「名前 ▾」の長押しで z2term の操作マクロの一覧を開く (1.1.61)。帯はそのまま残す。
+            // 「▾ 名前」の長押しで z2term の操作マクロの一覧を開く (1.1.61)。帯はそのまま残す。
             val onName = openList != null && x < humanText.left - dp(4)
             val onHuman = levelRow != null && level != null && x >= humanText.left - dp(4) && x < runText.left
             if (onName) openList?.invoke()
