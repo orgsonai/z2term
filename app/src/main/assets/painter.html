@@ -55,6 +55,9 @@ footer{padding:0 8px 6px;gap:0;height:48px}
 #anchor{display:grid;grid-template-columns:repeat(3,42px);gap:4px;justify-content:center}#anchor button{min-height:36px;border:1px solid #4a525c}
 #resize label{flex:1;display:flex;align-items:center;gap:6px;font-size:13px}#resize input{flex:1;background:#11151b;border:1px solid #4a525c;border-radius:4px;user-select:text;-webkit-user-select:text}
 dialog [aria-pressed=true]{background:#33404a}
+#words{display:block;width:100%;min-height:96px;resize:vertical;padding:8px;background:#11151b;color:inherit;border:1px solid #4a525c;border-radius:4px;font:inherit;user-select:text;-webkit-user-select:text}
+#options.words .tabs,#options.words p{display:none}
+#text label{display:flex;align-items:center;gap:10px}
 .layer{display:flex;align-items:center;border-bottom:1px solid #3b434d}
 .layer[aria-current=true]{background:#33404a}
 .layer .eye{width:64px;font-size:12px;padding:0 4px}
@@ -113,6 +116,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p>見え方（絵は変わりません）</p>
 <div class="row"><button id="turnL">↺ 15°</button><button id="turnR">↻ 15°</button><button id="turnQ">↻ 90°</button><button id="mirror">左右反転</button><button id="upright">戻す</button></div>
 <p id="canvasInfo"></p>
+<p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label></div>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
 </div>
 <div data-tab="shape"><p class="reach"></p><p>絵の上をなぞると動きます。</p><div class="sliders"></div>
@@ -143,6 +147,11 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p id="sizeInfo"></p>
 <div class="end"><button value="no">戻る</button><button value="yes" id="sizeGo">作る</button></div></form></dialog>
 <dialog id="rename"><form method="dialog"><label>レイヤーの名前<input id="newName" maxlength="24"></label><div class="end"><button value="no">戻る</button><button value="yes">決める</button></div></form></dialog>
+<dialog id="text"><form method="dialog"><textarea id="words" maxlength="400" aria-label="入れる文字"></textarea>
+<label>大きさ<input type="range" id="textSize" min="12" max="400" value="72"><output id="textSizeOut">72</output></label>
+<div class="row" id="fonts"><button type="button" value="sans-serif">ゴシック</button><button type="button" value="serif">明朝</button><button type="button" id="bold">太字</button></div>
+<p>置いたあと、指で動かし、大きさと向きを変えてから「適用」で決めます。色と濃さは筆と同じです。</p>
+<div class="end"><button value="no">戻る</button><button value="yes" id="textGo">置く</button></div></form></dialog>
 <dialog id="resize"><form method="dialog">
 <p>キャンバスの大きさ（px）を変えます。絵の拡大縮小はしません。はみ出した部分は見えなくなりますが、広げ直すと戻ります。</p>
 <div class="row"><label>幅<input id="rw" inputmode="numeric" maxlength="5"></label><label>高さ<input id="rh" inputmode="numeric" maxlength="5"></label></div>
@@ -167,6 +176,21 @@ const JA=('__LANG__'.startsWith('__')?navigator.language:'__LANG__').startsWith(
 const EN={
  "元に戻す": "Undo",
  "やり直す": "Redo",
+ "文字": "Text",
+ "文字を入れました（元に戻せます）": "Text added (can be undone)",
+ "描き方": "Drawing",
+ "手ぶれ補正": "Steady",
+ "手ぶれ補正 を戻す": "Steady: reset",
+ "入れる文字": "Text to add",
+ "大きさ": "Size",
+ "ゴシック": "Sans",
+ "明朝": "Serif",
+ "太字": "Bold",
+ "置く": "Place",
+ "置いたあと、指で動かし、大きさと向きを変えてから「適用」で決めます。色と濃さは筆と同じです。": "Once placed, move it with your finger, change its size and angle, then press Apply. It uses the color and opacity of the pen.",
+ "絵の上の、文字を置く所を押してください": "Tap the picture where the text should go",
+ "文字が大きすぎます。小さくするか、短くしてください": "The text is too large. Make it smaller or shorter",
+ "指で動かし、「適用」で決めます": "Move it with your finger, then press Apply",
  "作品": "Works",
  "描くマスを選ぶ": "Choose the tile to draw",
  "マス": "Tile",
@@ -363,7 +387,6 @@ const EN={
  " を、描いた絵ごと削除します。元に戻せません。": " will be deleted with everything drawn on it. This cannot be undone.",
  " を削除しました": " deleted",
  "対話モードで開いてください": "Open this page in interactive mode",
- "alpha は ": "alpha: ",
  "〜100 です": " to 100",
  "色は #RRGGBB です": "Colors are written #RRGGBB",
  "太さは 1〜160 です": "Width: 1 to 160",
@@ -475,12 +498,12 @@ const under=surface(),sheetOf=surface(),wet=surface(),mix=surface(),joined=surfa
 let peers=[],above=[]
 const cols=()=>Math.ceil(CW/TW),rows=()=>Math.ceil(CH/TH),tileIndex=()=>ty*cols()+tx
 const ox=()=>tx*TW,oy=()=>ty*TH
-const tools={pen:['✎',T('ペン')],erase:['▱',T('消す')],fill:['◩',T('塗る')],pick:['⌖',T('採色')],line:['╱',T('直線')],rect:['□',T('四角')],oval:['○',T('楕円')],select:['⬚',T('選択')],mosaic:['▦',T('モザイク')]}
+const tools={pen:['✎',T('ペン')],erase:['▱',T('消す')],fill:['◩',T('塗る')],pick:['⌖',T('採色')],line:['╱',T('直線')],rect:['□',T('四角')],oval:['○',T('楕円')],select:['⬚',T('選択')],mosaic:['▦',T('モザイク')],text:['Ａ',T('文字')]}
 // The slider under the tools sets the value of the pressed button beside it: width, how solid the stroke is, how
 // different a colour the fill still covers, or the size of the mosaic's blocks.
 const knobs={width:{label:T('太さ'),min:1,max:160,value:12,unit:''},alpha:{label:T('濃さ'),min:1,max:100,value:100,unit:'%'},spread:{label:T('許容'),min:0,max:100,value:0,unit:''},block:{label:T('粗さ'),min:8,max:160,value:24,unit:''}}
 let turned='width'
-const uses=()=>tool==='fill'?['spread','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:['erase','pick'].includes(tool)?['width']:['width','alpha']
+const uses=()=>tool==='fill'?['spread','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:tool==='text'?['alpha']:['erase','pick'].includes(tool)?['width']:['width','alpha']
 function slider(){
  const list=uses();if(!list.includes(turned))turned=list[0]
  const k=knobs[turned],e=$('#width');e.min=k.min;e.max=k.max;e.value=k.value;e.ariaLabel=k.label
@@ -516,7 +539,7 @@ function choose(k){
  tool=k
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.value===tool)
  $('#selBar').classList.toggle('on',tool==='select');slider();selButtons()
- say(tools[k][1]+(['select','mosaic','erase'].includes(k)?'':T('　')+color.toUpperCase()+(alpha<1?' '+Math.round(alpha*100)+'%':'')))
+ say(k==='text'?T('絵の上の、文字を置く所を押してください'):tools[k][1]+(['select','mosaic','erase'].includes(k)?'':T('　')+color.toUpperCase()+(alpha<1?' '+Math.round(alpha*100)+'%':'')))
 }
 for(const [k,[symbol,label]] of Object.entries(tools)){
  const b=document.createElement('button')
@@ -564,7 +587,14 @@ function look(angle,flip){
  rot=((angle+180)%360+360)%360-180;mirror=flip;fit()
  $('#mirror').setAttribute('aria-pressed',mirror);say(T('表示　')+rot+'°'+(mirror?T('　左右反転'):''))
 }
-$('#fit').onclick=fit;new ResizeObserver(fit).observe(area)
+$('#fit').onclick=fit
+// The keyboard of a dialog makes the area lower for a while; that must not throw away the zoom.
+let room=[0,0]
+new ResizeObserver(()=>{
+ const now=[area.clientWidth,area.clientHeight]
+ if(now[0]===room[0]&&(now[1]===room[1]||document.querySelector('dialog[open]')))return
+ room=now;fit()
+}).observe(area)
 function segment(g,o,a,b){
  g.lineWidth=o.width;g.lineJoin=g.lineCap='round'
  g.strokeStyle=g.fillStyle=o.kind==='erase'?'#ffffff':o.color
@@ -794,7 +824,7 @@ function compose(b){
  if(w<=0||h<=0)return
  const area=[l,t,w,h]
  mix.setTransform(1,0,0,1,0,0);mix.clearRect(l,t,w,h);lay(mix,sheetOf.canvas,area)
- if(draft&&!['pick','fill','mark','wand'].includes(draft.kind)){
+ if(draft&&!['pick','fill','mark','wand','text'].includes(draft.kind)){
   mix.save();mix.beginPath();mix.rect(l,t,w,h);mix.clip()
   aim(mix)
   if(['pen','erase'].includes(draft.kind)){
@@ -899,6 +929,32 @@ function style(a=alpha){
  if(here().keep)o.k=1
  return o
 }
+// ---- Steadying (手ぶれ補正). Two points follow the finger one behind the other, each closing the gap by a share that
+// depends on the way the finger went, not on time or on the number of positions, so a line looks the same however
+// often the phone reports the finger. The lag is a length on the screen; when the finger lifts, the line catches up.
+let steady=0
+const lag=()=>steady*.3/(scale*aimed().f)
+/** Moves the followers of [o] towards [p] as if the finger went [way] there, and returns the new points of the line. */
+function follow(o,p,way=0){
+ const L=lag()
+ if(!o.trail)Object.defineProperty(o,'trail',{value:{at:o.points[0],one:o.points[0],two:o.points[0]}})
+ const t=o.trail,from=t.at,d=way||Math.hypot(p[0]-from[0],p[1]-from[1]),n=Math.max(1,Math.ceil(d/(L/4))),k=1-Math.exp(-d/n/L),out=[]
+ const near=(a,b)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]
+ let last=o.points[o.points.length-1]
+ for(let i=1;i<=n;i++){
+  // Aim at the middle of each step, or a coarse step would run ahead of a fine one.
+  const was=t.one,a=(i-.5)/n
+  t.one=near(was,[from[0]+(p[0]-from[0])*a,from[1]+(p[1]-from[1])*a]);t.two=near(t.two,[(was[0]+t.one[0])/2,(was[1]+t.one[1])/2])
+  if(Math.hypot(t.two[0]-last[0],t.two[1]-last[1])>=1)out.push(last=t.two)
+ }
+ t.at=p;return out
+}
+function extend(o,list){
+ for(const p of list){const q=o.points[o.points.length-1];segment(wet,o,q,p);o.points.push(p);compose(around(o,q,p))}
+}
+function setSteady(v){steady=v;$('#steady').value=v;$('#steadyOut').textContent=v}
+$('#steady').oninput=e=>{setSteady(+e.target.value);changed(ops.length)}
+$('#steadyOut').onclick=()=>{setSteady(0);changed(ops.length)}
 const around=(o,a,b)=>{const w=o.width/2+2;return [Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w]}
 const join=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]
 function move(e){
@@ -923,12 +979,11 @@ function move(e){
  if(!draft)return
  const p=point(e).at,ps=draft.points
  if(['pen','erase'].includes(draft.kind)){
-  const q=ps[ps.length-1]
-  segment(wet,draft,q,p);ps.push(p);compose(around(draft,q,p))
+  extend(draft,steady?follow(draft,p):[p])
  }else if(draft.kind==='mark')mark(p)
  else if(draft.kind==='paste')drag(p)
  else if(draft.kind==='mosaic')smudge(p)
- else if(!['pick','fill','wand'].includes(draft.kind)){
+ else if(!['pick','fill','wand','text'].includes(draft.kind)){
   const was=around(draft,ps[0],ps[ps.length-1])
   ps[1]=p;compose(join(was,around(draft,ps[0],p)))
  }
@@ -942,10 +997,12 @@ function end(e,cancel){
  points.delete(e.pointerId)
  if(live){live.from=null;if(live.quick&&!live.working)!cancel&&(live.p.dx||live.p.dy)?apply():giveUp()}
  else if(draft){
+  if(!cancel&&draft.trail){const p=draft.trail.at;extend(draft,[...follow(draft,p,lag()*8),p])}
   const o=dropDraft()
   if(cancel){compose();ants()}
   else if(o.kind==='mark')endMark(o)
   else if(o.kind==='wand')endWand(o)
+  else if(o.kind==='text')askText(o.points[0])
   else if(o.kind==='paste')endDrag(o)
   else if(o.kind==='mosaic'){delete o.seen;if(o.blocks.length)commit(o)}
   else{
@@ -1086,6 +1143,38 @@ $('#selFlip').onclick=()=>{
  if(sel)select({...sel.r?{r:sel.r.map((v,i)=>i%3?v:w-v-sel.r[i+2])}:{p:sel.p.map(([a,b])=>[w-a,b])},...flag(sel)})
  say(T('左右反転'))
 }
+// ---- Text: placed as pixels that can still be moved, scaled and turned with 変形 until 適用.
+let font='sans-serif',bold=false
+function fontButtons(){
+ for(const b of document.querySelectorAll('#fonts [value]'))if(b.value)b.setAttribute('aria-pressed',b.value===font)
+ $('#bold').setAttribute('aria-pressed',bold);$('#textSizeOut').textContent=$('#textSize').value
+ const s=$('#words').style;s.fontFamily=font;s.fontWeight=bold?'bold':'normal';$('#textGo').disabled=!$('#words').value.trim()
+}
+for(const b of document.querySelectorAll('#fonts [value]'))if(b.value)b.onclick=()=>{font=b.value;fontButtons()}
+$('#bold').onclick=()=>{bold=!bold;fontButtons()}
+$('#words').oninput=$('#textSize').oninput=fontButtons
+function askText(at){
+ const d=$('#text');fontButtons();d.returnValue='';d.showModal();$('#words').focus()
+ d.onclose=()=>{if(d.returnValue==='yes')placeText(at,$('#words').value.replace(/\s+$/,''),+$('#textSize').value)}
+}
+/** The text as pixels with its middle at [at], ready to be moved. */
+function placeText(at,text,size){
+ if(!text.trim()||live||whole||!canEdit('text'))return
+ const lines=text.split('\n'),c=document.createElement('canvas'),set=g=>{g.font=(bold?'bold ':'')+size+'px '+font;g.fillStyle=color;g.textBaseline='alphabetic'}
+ let g=c.getContext('2d');set(g)
+ // Letters may reach past their own width and height, so there is room around them.
+ const pad=Math.ceil(size*.3),line=Math.ceil(size*1.3),w=Math.ceil(Math.max(...lines.map(v=>g.measureText(v).width)))+pad*2,h=line*lines.length+pad*2
+ if(w>4096||h>4096)return say(T('文字が大きすぎます。小さくするか、短くしてください'))
+ c.width=w;c.height=h;g=c.getContext('2d',{willReadFrequently:true});set(g)
+ lines.forEach((v,i)=>g.fillText(v,pad,pad+line*i+size))
+ const x=Math.round(at[0]-w/2),y=Math.round(at[1]-h/2),q=[x,y,x+w,y+h],menu=$('#options')
+ draft={kind:'paste',x,y,q,...style()}
+ live={type:'shape',p:plainShape(),src:c,q,box:[pad,pad,w-pad,h-pad],text:{tab:shown,open:menu.classList.contains('on'),left:menu.style.left,top:menu.style.top,bottom:menu.style.bottom}}
+ shown='shape';menu.classList.remove('folded');menu.classList.add('words');toggleFloat(menu,true);refresh()
+ // The menu goes to the other half of the screen, so that it does not lie on the text.
+ const r=area.getBoundingClientRect(),b=paper.getBoundingClientRect(),low=b.top+b.height*(at[1]-oy())/TH>r.top+r.height/2
+ keepFloat(menu,menu.offsetLeft,low?r.top+4:r.bottom-menu.offsetHeight-4);say(T('指で動かし、「適用」で決めます'))
+}
 // ---- Mosaic: blocks of the average colour of the layer, on a grid fixed to the picture.
 let source=null
 function startMosaic(){
@@ -1176,7 +1265,7 @@ function show1(){
  ticking=0;if(!live)return
  if(live.type==='shape'){
   const t=tileArea(),c=transformed(t),{f,dx,dy}=aimed();Object.assign(draft,whole?{x:-dx/f,y:-dy/f,w:TW/f,h:TH/f}:{x:t[0],y:t[1],w:c.width,h:c.height});bitmaps.set(draft,c)
-  const [x0,y0,x1,y1]=live.box,[X,Y]=live.q;ants({p:corners(sel?.p||boxOf(X+x0,Y+y0,X+x1,Y+y1)),...sel?flag(sel):{}})
+  const [x0,y0,x1,y1]=live.box,[X,Y]=live.q;const own=live.text?null:sel;ants({p:corners(own?.p||boxOf(X+x0,Y+y0,X+x1,Y+y1)),...own?flag(own):{}})
  }else bitmaps.set(draft,processed())
  boxes.delete(draft);compose()
 }
@@ -1289,7 +1378,14 @@ const FX={
   }
  }
 }
-function finish(){live=null;if(ticking)cancelAnimationFrame(ticking);ticking=0;menuPanel()}
+function finish(){
+ const was=live?.text;live=null;if(ticking)cancelAnimationFrame(ticking);ticking=0
+ // Left on 変形, the menu would take the next touch for moving the picture.
+ if(was){
+  const menu=$('#options');shown=was.tab==='shape'?'canvas':was.tab;menu.classList.remove('words');Object.assign(menu.style,{left:was.left,top:was.top,bottom:was.bottom});toggleFloat(menu,was.open)
+ }
+ menuPanel()
+}
 function giveUp(){if(!live)return;if(live.working){live.stop=true;return}draft=null;finish();compose();ants();flush()}
 const nextBatch=()=>1+ops.reduce((m,o)=>Math.max(m,o.b||0),undone.reduce((m,v)=>Math.max(m,v[0].b||0),0))
 const NAMES={shape:T('変形'),tone:T('色調補正'),filter:T('フィルタ')}
@@ -1361,11 +1457,11 @@ function apply(){
   const a=[Math.max(0,t[0]-TW/2,Math.floor(Math.min(...xs))-1),Math.max(0,t[1]-TH/2,Math.floor(Math.min(...ys))-1),Math.min(CW,t[2]+TW/2,Math.ceil(Math.max(...xs))+1),Math.min(CH,t[3]+TH/2,Math.ceil(Math.max(...ys))+1)]
   if(a[2]<=a[0]||a[3]<=a[1])return say(T('絵の外に出ています'))
   const c=transformed(a);Object.assign(o,{x:a[0],y:a[1],w:c.width,h:c.height});bitmaps.set(o,c)
-  kept=sel?.p?{p:corners(sel.p),...flag(sel)}:null
+  if(!live.text)kept=sel?.p?{p:corners(sel.p),...flag(sel)}:null
  }else bitmaps.set(o,processed())
  o.src=bitmaps.get(o).toDataURL('image/png')
  if(o.src.length>CHUNK_LIMIT-1000){giveUp();return say(T('範囲が大きすぎます。狭い範囲を選んでください'))}
- draft=null;boxes.delete(o);const name=live.type;finish();commit(o);select(kept);say(NAMES[name]+T('をかけました（元に戻せます）'));flush()
+ draft=null;boxes.delete(o);const name=live.text?'text':live.type;if(name==='text')$('#words').value='';finish();commit(o);select(kept);say(name==='text'?T('文字を入れました（元に戻せます）'):NAMES[name]+T('をかけました（元に戻せます）'));flush()
 }
 $('#liveNo').onclick=giveUp;$('#liveYes').onclick=apply
 /** Sliders of the tab shown. Pressing the number puts it back. */
@@ -1379,7 +1475,7 @@ function menuPanel(){
  $('#liveRow').classList.toggle('on',!!live||shown==='filter');$('#liveNo').disabled=!live
  for(const e of document.querySelectorAll('.reach'))e.textContent=T('かける範囲：')+(sel?T('選択範囲'):whole?T('絵全体（「選択」で囲むとその中だけ）'):cols()*rows()>1?T('このマス（上の「全体」を押すと複数のマス）'):T('絵全体'))
  $('#canvasInfo').textContent=T('キャンバス ')+CW+' × '+CH+' px';$('#cropGo').disabled=!sel||!!sel.v
- const p=settings(),box=$('#options [data-tab="'+shown+'"] .sliders')
+ const p=settings(),box=$('#options [data-tab="'+shown+'"] .sliders:not(.own)')
  for(const b of $('#kinds').children)b.setAttribute('aria-pressed',b.value===filter)
  for(const k of ['gray','invert','twotone'])$('#'+k).setAttribute('aria-pressed',shown==='tone'&&!!p[k])
  $('#flipX').setAttribute('aria-pressed',p.fx===-1);$('#flipY').setAttribute('aria-pressed',p.fy===-1)
@@ -1531,7 +1627,7 @@ function send(type,data,name){
  if(!port)return say(T('対話モードで開いてください'))
  port.postMessage(JSON.stringify({type,data,name}))
 }
-const percent=(v,min)=>{if(!Number.isInteger(v)||v<min||v>100)throw Error(T('alpha は ')+min+T('〜100 です'));return v}
+const percent=(v,min,name='alpha')=>{if(!Number.isInteger(v)||v<min||v>100)throw Error(name+T(' は ')+min+T('〜100 です'));return v}
 /** Commands from a macro (`painter.sh send`). Points are picture coordinates. */
 function remote(text){
  const o=JSON.parse(text),p=o.points
@@ -1541,7 +1637,7 @@ function remote(text){
   const r=paper.getBoundingClientRect()
   return {width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],whole,steps:ops.length,
    view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch,rotate:rot,mirror},
-   brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100)},
+   brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady},
    layers:layers.map(n=>({name:n.name,visible:n.visible,alpha:Math.round(n.opacity*100),blend:n.blend||'',clip:!!n.clip,keep:!!n.keep,lock:!!n.lock})),layer:layers.indexOf(here())+1,paper:sheet}
  }
  // The colour, width and tool used by the finger (1.2.160), as chosen with the buttons below the picture.
@@ -1549,8 +1645,9 @@ function remote(text){
   if(o.color!==undefined){if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error(T('色は #RRGGBB です'));ink(o.color.toLowerCase())}
   if(o.width!==undefined){if(!Number.isInteger(o.width)||o.width<1||o.width>160)throw Error(T('太さは 1〜160 です'));knobs.width.value=o.width;slider()}
   if(o.alpha!==undefined)setAlpha(percent(o.alpha,1)/100)
+  if(o.steady!==undefined)setSteady(percent(o.steady,0,'steady'))
   if(o.tool!==undefined){if(!(o.tool in tools))throw Error(T('道具は ')+Object.keys(tools).join(' ')+T(' です'));choose(o.tool)}
-  return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100)}
+  return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady}
  }
  // Layers, counted from 1 at the bottom: add one over the current, choose one, or change the chosen one.
  if(o.kind==='layer'){
@@ -1767,7 +1864,7 @@ async function persist(){
  const id=current,from=dirtyFrom,withImage=imageDirty
  const {first,chunks,next}=plan(from)
  const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
- const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,sels:[...sels].filter(([id])=>used.has(id))})
+ const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,sels:[...sels].filter(([id])=>used.has(id))})
  const image=withImage&&background?background.src:null
  dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
  writing=(async()=>{
@@ -1797,6 +1894,7 @@ function changed(index){
 function show(w){
  whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;undone=[];tx=0;ty=0
  layers=w.layers||[newLayer(1,T('レイヤー 1'))];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
+ if(w.steady!==undefined)setSteady(w.steady)
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
 }
@@ -1829,7 +1927,7 @@ async function loadWork(id,keep=false){
  // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
  if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
  await Promise.all(list.filter(o=>o.src).map(async o=>bitmaps.set(o,await imageFrom(o.src))))
- return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
+ return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
  const w=await loadWork(id,true)
