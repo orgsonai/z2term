@@ -2,7 +2,9 @@
 
 Changes in each version, newest first.
 
-**1.2.168 (versionCode 1341)** Settings › Maintenance › Show a guide now has `painter` (draw pictures with your finger). A card opens the bundled Painter without installing anything. Another puts a ≡ button on the screen to open it at any time, and cleanup removes what was added. Painter’s own screen is in Japanese.
+**1.2.169 (versionCode 1342)** The bundled Painter now has an English screen. It is Japanese when the app is in Japanese and English in every other language. Existing works open as before.
+
+**1.2.168 (versionCode 1341)** Settings › Maintenance › Show a guide now has `painter` (draw pictures with your finger). A card opens the bundled Painter without installing anything. Another puts a ≡ button on the screen to open it at any time, and cleanup removes what was added.
 
 **1.2.167 (versionCode 1340)** The bundled Painter can apply transform, colour and filters to several tiles at once. In the whole view (全体) they work on the whole picture, or only inside a selection, which may span tiles. One undo takes the change back everywhere. Selecting, moving, duplicating, flipping, mosaic, cropping and undo now also work in the whole view.
 

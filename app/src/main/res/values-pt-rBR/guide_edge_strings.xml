@@ -7,7 +7,7 @@
     <string name="guide_step_edge_on">Ative o painel (aparece uma barra na borda direita; deslize-a para dentro para abrir a lista de apps)</string>
     <string name="guide_step_edge_settings">Com o painel aberto, mantenha pressionado fora do menu para abrir as configurações dele</string>
     <string name="guide_desc_painter">desenhar com o dedo</string>
-    <string name="guide_step_painter_open">Abrir o Painter e desenhar (não é preciso instalar nada; a tela dele está em japonês)</string>
+    <string name="guide_step_painter_open">Abrir o Painter e desenhar (não é preciso instalar nada; a tela dele está em inglês)</string>
     <string name="guide_step_painter_install">Só se quiser escolhê-lo nas listas de widgets ou painéis: instalar a macro</string>
     <string name="guide_step_painter_button">Colocar na tela um botão ≡ que abre o Painter (arraste para mover; os painéis existentes não mudam)</string>
     <string name="guide_undo_painter_button">Remover o botão ≡ (seus desenhos continuam salvos)</string>

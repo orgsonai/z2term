@@ -7,7 +7,7 @@
     <string name="guide_step_edge_on">Aktifkan panel (bilah muncul di tepi kanan; usap ke dalam untuk membuka daftar aplikasi)</string>
     <string name="guide_step_edge_settings">Saat panel terbuka, tekan lama di luar menu untuk membuka setelannya</string>
     <string name="guide_desc_painter">menggambar dengan jari</string>
-    <string name="guide_step_painter_open">Buka Painter dan menggambar (tidak perlu memasang apa pun; layarnya berbahasa Jepang)</string>
+    <string name="guide_step_painter_open">Buka Painter dan menggambar (tidak perlu memasang apa pun; layarnya berbahasa Inggris)</string>
     <string name="guide_step_painter_install">Hanya jika ingin memilihnya dari daftar widget atau panel: pasang makro</string>
     <string name="guide_step_painter_button">Taruh tombol ≡ di layar untuk membuka Painter (seret untuk memindahkannya; panel yang ada tidak berubah)</string>
     <string name="guide_undo_painter_button">Hapus tombol ≡ (gambar Anda tetap ada)</string>

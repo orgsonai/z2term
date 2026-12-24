@@ -8,7 +8,7 @@
     <string name="guide_step_edge_on">패널 켜기 (오른쪽 가장자리에 바가 나타납니다. 안쪽으로 밀면 앱 목록이 열립니다)</string>
     <string name="guide_step_edge_settings">패널을 연 채로 메뉴 바깥을 길게 누르면 설정 화면이 열립니다</string>
     <string name="guide_desc_painter">손가락으로 그림 그리기</string>
-    <string name="guide_step_painter_open">Painter를 열어 그리기 (설치할 필요 없음, 화면은 일본어입니다)</string>
+    <string name="guide_step_painter_open">Painter를 열어 그리기 (설치할 필요 없음, 화면은 영어입니다)</string>
     <string name="guide_step_painter_install">위젯이나 패널 목록에서 고르고 싶을 때만: 매크로 설치</string>
     <string name="guide_step_painter_button">화면에 Painter를 여는 ≡ 버튼 놓기 (끌어서 옮길 수 있고, 기존 패널은 그대로입니다)</string>
     <string name="guide_undo_painter_button">≡ 버튼 지우기 (그린 그림은 남습니다)</string>

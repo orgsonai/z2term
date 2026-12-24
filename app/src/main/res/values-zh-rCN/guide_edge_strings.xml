@@ -8,7 +8,7 @@
     <string name="guide_step_edge_on">开启面板（右边缘出现边条，向内滑动即可打开应用列表）</string>
     <string name="guide_step_edge_settings">面板打开时，长按菜单外侧即可打开设置界面</string>
     <string name="guide_desc_painter">用手指画画</string>
-    <string name="guide_step_painter_open">打开画板开始画画（无需安装，界面为日语）</string>
+    <string name="guide_step_painter_open">打开画板开始画画（无需安装，界面为英语）</string>
     <string name="guide_step_painter_install">仅当你想在小组件或面板的列表中选择它时：安装这个宏</string>
     <string name="guide_step_painter_button">在屏幕上放一个 ≡ 按钮，点按即可打开画板（可拖动位置，现有面板不变）</string>
     <string name="guide_undo_painter_button">移除 ≡ 按钮（画好的作品会保留）</string>

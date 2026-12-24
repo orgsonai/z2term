@@ -8,7 +8,7 @@
     <string name="guide_step_edge_on">Paneli açın (sağ kenarda bir çubuk belirir; uygulama listesini açmak için içeri doğru kaydırın)</string>
     <string name="guide_step_edge_settings">Panel açıkken ayarlarını açmak için menünün dışına uzun basın</string>
     <string name="guide_desc_painter">parmağınızla çizim yapın</string>
-    <string name="guide_step_painter_open">Painter’ı açıp çizin (kurulum gerekmez; ekranı Japoncadır)</string>
+    <string name="guide_step_painter_open">Painter’ı açıp çizin (kurulum gerekmez; ekranı İngilizcedir)</string>
     <string name="guide_step_painter_install">Yalnızca widget veya panel listelerinden seçmek isterseniz: makroyu kurun</string>
     <string name="guide_step_painter_button">Ekrana Painter’ı açan bir ≡ düğmesi koyun (taşımak için sürükleyin; mevcut paneller değişmez)</string>
     <string name="guide_undo_painter_button">≡ düğmesini kaldırın (çizimleriniz kalır)</string>

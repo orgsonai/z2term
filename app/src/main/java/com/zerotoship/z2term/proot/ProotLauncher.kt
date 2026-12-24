@@ -1821,6 +1821,8 @@ class ProotLauncher(private val context: Context) {
             val samples = File(rootfs, "usr/local/share/z2term/macros").apply { mkdirs() }
             val painter = File(samples.parentFile, "painter.html")
             val template = context.assets.open("painter.html").bufferedReader().use { it.readText() }
+                // 画面の言葉は日本語と英語 (1.2.169)。マクロ側で決めないのは、導入済みの古いコピーにも効かせるため。
+                .replace("__LANG__", if (lang == LocaleHelper.LANG_JA) "ja" else "en")
             if (!painter.isFile || painter.readText() != template) {
                 painter.writeText(template)
                 painter.setReadable(true, false)
