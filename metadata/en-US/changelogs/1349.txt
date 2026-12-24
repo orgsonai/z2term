@@ -1,0 +1,7 @@
+1.2.176
+
+- New bundled Painter: draw with your finger, with layers, text, filters and PNG export.
+- Action macros can trace paths up to 8 times faster.
+- The keyboard can use its own font.
+- Choose which kinds of links QR codes open. Links without //, such as geo:, open once you add them.
+- z2-macro install / update back up edited macros, then replace them. To keep yours, rename it or use z2-macro hold.
