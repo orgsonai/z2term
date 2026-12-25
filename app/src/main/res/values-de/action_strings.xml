@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Keine gespeicherten Aktionsmakros. Wähle Neu, um eines zu erstellen.</string>
     <string name="action_edit_run">Ausführen</string>
     <string name="action_edit_duplicate">Duplizieren</string>
-    <string name="action_edit_delete">Löschen</string>
     <string name="action_edit_name">Name (1–64 Buchstaben, Ziffern, _ oder -)</string>
     <string name="action_edit_save">Speichern</string>
     <string name="action_edit_form">Schritte</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Aktionsmakro gespeichert</string>
     <string name="action_edit_conflict">Das gespeicherte Makro hat sich geändert oder der Name ist schon vergeben. Öffne es erneut oder speichere unter anderem Namen.</string>
     <string name="action_edit_error">Dieser Vorgang kann nicht abgeschlossen werden</string>
-    <string name="action_edit_delete_confirm">%1$s löschen? Laufende Ausführungen behalten ihre Startdefinition.</string>
     <string name="action_edit_no_history">Kein Ausführungsverlauf</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">App starten</string>
@@ -238,12 +236,11 @@
     <string name="action_edit_fling">Wischen (ohne Anhalten loslassen)</string>
     <string name="action_edit_routine">Routine (nur Aufruf)</string>
     <string name="action_edit_routine_desc">Erscheint nicht in der Ausführungsleiste oder im Randpanel. Andere Makros starten sie mit call.</string>
+    <string name="action_macros">Makros (%1$d)</string>
     <string name="action_routines">Routinen (%1$d)</string>
     <string name="action_edit_cleanup">Bei Abbruch ausführen</string>
     <string name="action_edit_cleanup_hint">Ein Shell-Befehl, der läuft, wenn das Makro gestoppt wird, fehlschlägt oder die Zeit überschreitet, auch bei ausgeschaltetem Bildschirm (nicht, wenn es fertig wird). Er erhält Z2_ACTION_STATE (cancelled, failed oder timeout) und die Variablen des Makros. Leer bedeutet: nichts.</string>
     <string name="action_edit_cleanup_example">Beispiel: z2-server stop web</string>
-    <string name="action_edit_callees">Aufgerufene Routinen</string>
-    <string name="action_routines_unused">Unbenutzte Routinen (%1$d)</string>
     <string name="action_fail_channel">Makrofehler</string>
     <string name="action_fail_title">„%1$s“ wurde vorzeitig beendet</string>
     <string name="action_fail_line">Zeile %1$d: %2$s</string>
@@ -273,5 +270,4 @@
     <string name="action_archive">Archiv (%1$d)</string>
     <string name="action_archive_in">Archivieren</string>
     <string name="action_archive_out">Zurückholen</string>
-    <string name="action_arrange_hint">Ziehe ≡ nach oben oder unten, um die Reihenfolge zu ändern. „Archivieren“ legt ein Makro ins Archiv; auch dort lässt es sich ausführen.</string>
 </resources>

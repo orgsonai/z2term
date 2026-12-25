@@ -452,7 +452,6 @@
     <string name="clip_auto_cleared">🔒 Texte copié effacé du presse-papiers</string>
     <string name="snippets_title">Extraits</string>
     <string name="snippets_new">+ Nouveau</string>
-    <string name="list_reorder">Réordonner</string>
     <string name="list_reorder_done">Terminé</string>
     <string name="list_edit">Modifier</string>
     <string name="list_undo">Annuler</string>

@@ -452,7 +452,6 @@
     <string name="clip_auto_cleared">🔒 Texto copiado apagado da área de transferência</string>
     <string name="snippets_title">Trechos</string>
     <string name="snippets_new">+ Novo</string>
-    <string name="list_reorder">Reordenar</string>
     <string name="list_reorder_done">Concluído</string>
     <string name="list_edit">Editar</string>
     <string name="list_undo">Desfazer</string>

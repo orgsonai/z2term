@@ -13,7 +13,6 @@
     <string name="action_edit_empty">저장된 동작 매크로가 없습니다. 새로 만들기를 선택하세요.</string>
     <string name="action_edit_run">실행</string>
     <string name="action_edit_duplicate">복제</string>
-    <string name="action_edit_delete">삭제</string>
     <string name="action_edit_name">이름 (영문, 숫자, _, -로 1~64자)</string>
     <string name="action_edit_save">저장</string>
     <string name="action_edit_form">단계</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">동작 매크로를 저장했습니다</string>
     <string name="action_edit_conflict">저장된 정의가 바뀌었거나 이름이 이미 사용 중입니다. 다시 열거나 다른 이름으로 저장하세요.</string>
     <string name="action_edit_error">작업을 완료할 수 없습니다</string>
-    <string name="action_edit_delete_confirm">%1$s을(를) 삭제할까요? 실행 중인 매크로는 시작할 때의 정의를 사용합니다.</string>
     <string name="action_edit_no_history">실행 기록이 없습니다</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">앱 실행</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">튕기기 (멈추지 않고 손을 뗌)</string>
     <string name="action_edit_routine">루틴(호출 전용)</string>
     <string name="action_edit_routine_desc">실행 바와 엣지 패널의 선택지에 나오지 않습니다. 다른 매크로에서 call로 실행합니다.</string>
+    <string name="action_macros">매크로(%1$d)</string>
     <string name="action_routines">루틴(%1$d)</string>
     <string name="action_edit_cleanup">멈췄을 때 실행할 명령</string>
     <string name="action_edit_cleanup_hint">매크로를 멈췄거나 실패했거나 시간이 초과됐을 때 실행하는 셸 명령입니다. 화면이 꺼져 있어도 실행됩니다(끝까지 마쳤을 때는 실행하지 않음). Z2_ACTION_STATE(cancelled·failed·timeout)와 매크로 변수를 받습니다. 비우면 아무것도 하지 않습니다.</string>
     <string name="action_edit_cleanup_example">예: z2-server stop web</string>
-    <string name="action_edit_callees">호출하는 루틴</string>
-    <string name="action_routines_unused">사용하지 않는 루틴(%1$d)</string>
     <string name="action_fail_channel">매크로 오류</string>
     <string name="action_fail_title">“%1$s” 이(가) 도중에 멈췄습니다</string>
     <string name="action_fail_line">%1$d행: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">보관함(%1$d)</string>
     <string name="action_archive_in">보관</string>
     <string name="action_archive_out">꺼내기</string>
-    <string name="action_arrange_hint">≡를 잡고 위아래로 움직이면 순서가 바뀝니다. ‘보관’을 누르면 보관함에 들어가며, 보관함에서도 실행할 수 있습니다.</string>
 </resources>

@@ -452,7 +452,6 @@
     <string name="snippets_title">스니펫</string>
     <string name="snippets_new">+ 새로 만들기</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
-    <string name="list_reorder">순서 변경</string>
     <string name="list_reorder_done">완료</string>
     <string name="list_edit">편집</string>
     <string name="list_undo">되돌리기</string>

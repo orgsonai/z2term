@@ -13,7 +13,6 @@
     <string name="action_edit_empty">尚無已儲存的操作巨集。選擇「新增」建立。</string>
     <string name="action_edit_run">執行</string>
     <string name="action_edit_duplicate">複製</string>
-    <string name="action_edit_delete">刪除</string>
     <string name="action_edit_name">名稱（1–64 個英文字母、數字、_ 或 -）</string>
     <string name="action_edit_save">儲存</string>
     <string name="action_edit_form">步驟</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">已儲存操作巨集</string>
     <string name="action_edit_conflict">已儲存的定義已變更或名稱已被使用。請重新開啟或另存其他名稱。</string>
     <string name="action_edit_error">無法完成此操作</string>
-    <string name="action_edit_delete_confirm">刪除 %1$s？執行中的巨集會繼續使用啟動時的定義。</string>
     <string name="action_edit_no_history">尚無執行記錄</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">啟動應用程式</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">甩動（不停下直接放開）</string>
     <string name="action_edit_routine">常式（僅供呼叫）</string>
     <string name="action_edit_routine_desc">不會出現在執行列與邊緣面板的選項中。其他巨集用 call 執行它。</string>
+    <string name="action_macros">巨集（%1$d）</string>
     <string name="action_routines">常式（%1$d）</string>
     <string name="action_edit_cleanup">停止時執行的指令</string>
     <string name="action_edit_cleanup_hint">巨集被停止、失敗或逾時時執行的 shell 指令，螢幕關閉時也會執行（正常結束時不執行）。可讀取 Z2_ACTION_STATE（cancelled、failed、timeout）與巨集的變數。留空則不執行。</string>
     <string name="action_edit_cleanup_example">例：z2-server stop web</string>
-    <string name="action_edit_callees">呼叫的常式</string>
-    <string name="action_routines_unused">未使用的常式（%1$d）</string>
     <string name="action_fail_channel">巨集錯誤</string>
     <string name="action_fail_title">「%1$s」中途停止</string>
     <string name="action_fail_line">第 %1$d 行: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">封存（%1$d）</string>
     <string name="action_archive_in">封存</string>
     <string name="action_archive_out">取出</string>
-    <string name="action_arrange_hint">按住 ≡ 上下拖曳即可排序。點「封存」會把巨集收進封存，在封存裡也能執行。</string>
 </resources>

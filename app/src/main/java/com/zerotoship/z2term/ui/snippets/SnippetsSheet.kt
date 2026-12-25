@@ -13,7 +13,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +64,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zerotoship.z2term.ui.components.LabelFirstRow
+import com.zerotoship.z2term.ui.components.UnderlineTab
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.zerotoship.z2term.R
@@ -162,7 +162,7 @@ fun SnippetsSheet(
         confirmValueChange = { target ->
             if (target != SheetValue.Hidden || forceClose) true
             else if (finishArranging != null) false
-            else scrollState.value == 0 && actionMacros.editor?.let { it.editing || it.arranging } != true
+            else scrollState.value == 0 && actionMacros.editor?.editing != true
         }
     )
     val closeSheet: () -> Unit = {
@@ -173,7 +173,7 @@ fun SnippetsSheet(
     var tab by rememberSaveable { mutableStateOf(ToolsTab.SNIPPETS) }
     var automationTab by rememberSaveable { mutableStateOf(AutomationTab.RULES) }
     ModalBottomSheet(
-        onDismissRequest = { if (finishArranging == null && actionMacros.editor?.arranging != true) requestClose() },
+        onDismissRequest = { if (finishArranging == null) requestClose() },
         sheetState = sheetState,
         containerColor = ZtsBgPrimary,
         contentColor = ZtsTextPrimary,
@@ -188,7 +188,6 @@ fun SnippetsSheet(
             when {
                 finish != null -> finish()
                 editor?.editing == true -> editor.leave()
-                editor?.arranging == true -> editor.finishArranging()
                 else -> requestClose()
             }
         }
@@ -206,7 +205,7 @@ fun SnippetsSheet(
                 // 名前の幅を先に取り、余りを分ける (1.2.136)。等分だと「自動化ルール」が語の途中で折れていた。
                 LabelFirstRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), gap = 8.dp) {
                     listOf(AutomationTab.RULES, AutomationTab.ACTIONS, AutomationTab.AI).forEach { option ->
-                        AutomationTabChip(
+                        UnderlineTab(
                             label = stringResource(when (option) {
                                 AutomationTab.ACTIONS -> R.string.tools_automation_actions
                                 AutomationTab.RULES -> R.string.tools_automation_rules
@@ -324,20 +323,6 @@ private fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modif
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-@Composable
-private fun AutomationTabChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onSelect: () -> Unit) {
-    Column(
-        modifier.width(IntrinsicSize.Max).selectable(selected = selected, role = Role.Tab, onClick = onSelect),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            color = if (selected) ZtsGreen else ZtsTextPrimary, fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontFamily = FontFamily.Monospace,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) ZtsGreen else ZtsBorder))
     }
 }
 

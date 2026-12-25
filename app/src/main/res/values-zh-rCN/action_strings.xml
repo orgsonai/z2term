@@ -13,7 +13,6 @@
     <string name="action_edit_empty">暂无已保存的操作宏。选择「新建」添加。</string>
     <string name="action_edit_run">运行</string>
     <string name="action_edit_duplicate">复制</string>
-    <string name="action_edit_delete">删除</string>
     <string name="action_edit_name">名称（1–64 个英文字母、数字、_ 或 -）</string>
     <string name="action_edit_save">保存</string>
     <string name="action_edit_form">步骤</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">已保存操作宏</string>
     <string name="action_edit_conflict">已保存的定义已更改或名称已被使用。请重新打开或另存为其他名称。</string>
     <string name="action_edit_error">无法完成此操作</string>
-    <string name="action_edit_delete_confirm">删除 %1$s？正在运行的宏将继续使用启动时的定义。</string>
     <string name="action_edit_no_history">暂无运行记录</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">启动应用</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">甩动（不停下直接松手）</string>
     <string name="action_edit_routine">例程（仅供调用）</string>
     <string name="action_edit_routine_desc">不会出现在运行栏和边缘面板的选项中。其他宏用 call 运行它。</string>
+    <string name="action_macros">宏（%1$d）</string>
     <string name="action_routines">例程（%1$d）</string>
     <string name="action_edit_cleanup">停止时运行的命令</string>
     <string name="action_edit_cleanup_hint">宏被停止、失败或超时时运行的 shell 命令，屏幕关闭时也会运行（正常结束时不运行）。可读取 Z2_ACTION_STATE（cancelled、failed、timeout）和宏的变量。留空则不运行。</string>
     <string name="action_edit_cleanup_example">例：z2-server stop web</string>
-    <string name="action_edit_callees">调用的例程</string>
-    <string name="action_routines_unused">未使用的例程（%1$d）</string>
     <string name="action_fail_channel">宏错误</string>
     <string name="action_fail_title">“%1$s”中途停止</string>
     <string name="action_fail_line">第 %1$d 行: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">归档（%1$d）</string>
     <string name="action_archive_in">归档</string>
     <string name="action_archive_out">取出</string>
-    <string name="action_arrange_hint">按住 ≡ 上下拖动即可排序。点“归档”会把宏收进归档，在归档里也能运行。</string>
 </resources>

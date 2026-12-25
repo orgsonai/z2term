@@ -453,7 +453,6 @@
     <string name="clip_auto_cleared">🔒 Скопированный текст удалён из буфера обмена</string>
     <string name="snippets_title">Фрагменты</string>
     <string name="snippets_new">+ Новый</string>
-    <string name="list_reorder">Порядок</string>
     <string name="list_reorder_done">Готово</string>
     <string name="list_edit">Изменить</string>
     <string name="list_undo">Отменить</string>

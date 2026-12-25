@@ -452,7 +452,6 @@
     <string name="clip_auto_cleared">🔒 Testo copiato cancellato dagli appunti</string>
     <string name="snippets_title">Frammenti</string>
     <string name="snippets_new">+ Nuovo</string>
-    <string name="list_reorder">Riordina</string>
     <string name="list_reorder_done">Fine</string>
     <string name="list_edit">Modifica</string>
     <string name="list_undo">Annulla</string>

@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Não há macros de ações salvas. Escolha Nova para criar uma.</string>
     <string name="action_edit_run">Executar</string>
     <string name="action_edit_duplicate">Duplicar</string>
-    <string name="action_edit_delete">Excluir</string>
     <string name="action_edit_name">Nome (1–64 letras, dígitos, _ ou -)</string>
     <string name="action_edit_save">Salvar</string>
     <string name="action_edit_form">Passos</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Macro de ações salva</string>
     <string name="action_edit_conflict">A macro salva mudou ou o nome já está em uso. Abra-a de novo ou salve com outro nome.</string>
     <string name="action_edit_error">Não é possível concluir esta operação</string>
-    <string name="action_edit_delete_confirm">Excluir %1$s? As execuções em andamento mantêm a definição com que começaram.</string>
     <string name="action_edit_no_history">Sem histórico de execuções</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Abrir app</string>
@@ -238,12 +236,11 @@
     <string name="action_edit_fling">Deslizar (soltar sem parar)</string>
     <string name="action_edit_routine">Rotina (só chamada)</string>
     <string name="action_edit_routine_desc">Não aparece na barra de execução nem no painel lateral. Outras macros a executam com call.</string>
+    <string name="action_macros">Macros (%1$d)</string>
     <string name="action_routines">Rotinas (%1$d)</string>
     <string name="action_edit_cleanup">Executar ao parar</string>
     <string name="action_edit_cleanup_hint">Comando de shell executado quando a macro é parada, falha ou esgota o tempo, mesmo com a tela apagada (não quando termina). Recebe Z2_ACTION_STATE (cancelled, failed ou timeout) e as variáveis da macro. Vazio: nada.</string>
     <string name="action_edit_cleanup_example">Exemplo: z2-server stop web</string>
-    <string name="action_edit_callees">Rotinas que chama</string>
-    <string name="action_routines_unused">Rotinas sem uso (%1$d)</string>
     <string name="action_fail_channel">Erros de macros</string>
     <string name="action_fail_title">“%1$s” parou no meio</string>
     <string name="action_fail_line">Linha %1$d: %2$s</string>
@@ -273,5 +270,4 @@
     <string name="action_archive">Arquivo (%1$d)</string>
     <string name="action_archive_in">Arquivar</string>
     <string name="action_archive_out">Retirar</string>
-    <string name="action_arrange_hint">Arraste ≡ para cima ou para baixo para reordenar. “Arquivar” guarda a macro no arquivo; ela também pode ser executada de lá.</string>
 </resources>

@@ -6,12 +6,22 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.zerotoship.z2term.security.AppLock
 import com.zerotoship.z2term.settings.AppSettings
 import com.zerotoship.z2term.settings.LocaleHelper
+import com.zerotoship.z2term.ui.components.LocalArrangeGuard
+import com.zerotoship.z2term.ui.theme.Z2TermTheme
+import com.zerotoship.z2term.ui.theme.ZtsBgPrimary
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -26,14 +36,21 @@ class ActionMacrosActivity : ComponentActivity() {
         actionBar?.hide()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         editor = ActionMacrosEditor(this, savedInstanceState, onClose = { finish() })
-        setContentView(editor.view)
-        ViewCompat.setOnApplyWindowInsetsListener(editor.view) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom); insets
+        // 一覧の「編集」中は、戻るを「完了」と同じにする (コマンド一覧と同じ)。
+        var finishArranging: (() -> Unit)? = null
+        val guard: ((() -> Unit)?) -> Unit = { finishArranging = it }
+        setContent {
+            Z2TermTheme {
+                Surface(color = ZtsBgPrimary, modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalArrangeGuard provides guard) {
+                        ActionMacrosContent(editor, rememberScrollState(),
+                            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing))
+                    }
+                }
+            }
         }
-        ViewCompat.requestApplyInsets(editor.view)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { editor.leave() }
+            override fun handleOnBackPressed() { finishArranging?.invoke() ?: editor.leave() }
         })
         lifecycleScope.launch {
             AppSettings(applicationContext).flow.collect { AppLock.applyPolicy(it.appLockEnabled, it.appLockGraceSec) }

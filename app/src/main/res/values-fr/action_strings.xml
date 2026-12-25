@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Aucune macro d’actions enregistrée. Choisissez Nouvelle pour en créer une.</string>
     <string name="action_edit_run">Exécuter</string>
     <string name="action_edit_duplicate">Dupliquer</string>
-    <string name="action_edit_delete">Supprimer</string>
     <string name="action_edit_name">Nom (1–64 lettres, chiffres, _ ou -)</string>
     <string name="action_edit_save">Enregistrer</string>
     <string name="action_edit_form">Étapes</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Macro d’actions enregistrée</string>
     <string name="action_edit_conflict">La macro enregistrée a changé ou le nom est déjà utilisé. Rouvrez-la ou enregistrez sous un autre nom.</string>
     <string name="action_edit_error">Impossible de terminer cette opération</string>
-    <string name="action_edit_delete_confirm">Supprimer %1$s ? Les exécutions en cours gardent leur définition de départ.</string>
     <string name="action_edit_no_history">Aucun historique d’exécution</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Lancer une appli</string>
@@ -238,12 +236,11 @@
     <string name="action_edit_fling">Lancer (relâcher sans s’arrêter)</string>
     <string name="action_edit_routine">Routine (appel seulement)</string>
     <string name="action_edit_routine_desc">N’apparaît ni dans la barre d’exécution ni dans le panneau latéral. Les autres macros la lancent avec call.</string>
+    <string name="action_macros">Macros (%1$d)</string>
     <string name="action_routines">Routines (%1$d)</string>
     <string name="action_edit_cleanup">Lancer à l’arrêt</string>
     <string name="action_edit_cleanup_hint">Commande shell lancée quand la macro est arrêtée, échoue ou dépasse son délai, même écran éteint (pas quand elle se termine). Elle reçoit Z2_ACTION_STATE (cancelled, failed ou timeout) et les variables de la macro. Vide : rien.</string>
     <string name="action_edit_cleanup_example">Exemple : z2-server stop web</string>
-    <string name="action_edit_callees">Routines appelées</string>
-    <string name="action_routines_unused">Routines inutilisées (%1$d)</string>
     <string name="action_fail_channel">Erreurs de macros</string>
     <string name="action_fail_title">« %1$s » s’est arrêtée en cours de route</string>
     <string name="action_fail_line">Ligne %1$d : %2$s</string>
@@ -273,5 +270,4 @@
     <string name="action_archive">Archives (%1$d)</string>
     <string name="action_archive_in">Archiver</string>
     <string name="action_archive_out">Ressortir</string>
-    <string name="action_arrange_hint">Faites glisser ≡ vers le haut ou le bas pour réorganiser. « Archiver » range la macro dans les archives ; elle peut toujours y être lancée.</string>
 </resources>

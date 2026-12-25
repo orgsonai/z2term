@@ -13,7 +13,6 @@
     <string name="action_edit_empty">No saved action macros. Choose New to create one.</string>
     <string name="action_edit_run">Run</string>
     <string name="action_edit_duplicate">Duplicate</string>
-    <string name="action_edit_delete">Delete</string>
     <string name="action_edit_name">Name (1–64 letters, digits, _ or -)</string>
     <string name="action_edit_save">Save</string>
     <string name="action_edit_form">Steps</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Action macro saved</string>
     <string name="action_edit_conflict">The saved macro changed or the name is already in use. Reopen it or save under another name.</string>
     <string name="action_edit_error">Cannot complete this operation</string>
-    <string name="action_edit_delete_confirm">Delete %1$s? Running executions keep their starting definition.</string>
     <string name="action_edit_no_history">No execution history</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Launch app</string>
@@ -240,12 +238,11 @@
     <string name="action_edit_fling">Fling (lift without stopping)</string>
     <string name="action_edit_routine">Routine (call only)</string>
     <string name="action_edit_routine_desc">Not offered in the run bar or the edge panel. Other macros run it with call.</string>
+    <string name="action_macros">Macros (%1$d)</string>
     <string name="action_routines">Routines (%1$d)</string>
     <string name="action_edit_cleanup">Run when stopped</string>
     <string name="action_edit_cleanup_hint">A shell command run when the macro is stopped, fails or times out, also with the screen off (not when it finishes). It gets Z2_ACTION_STATE (cancelled, failed or timeout) and the macro\'s variables. Empty means nothing runs.</string>
     <string name="action_edit_cleanup_example">Example: z2-server stop web</string>
-    <string name="action_edit_callees">Routines it calls</string>
-    <string name="action_routines_unused">Unused routines (%1$d)</string>
     <string name="action_fail_channel">Macro errors</string>
     <string name="action_fail_title">“%1$s” stopped partway</string>
     <string name="action_fail_line">Line %1$d: %2$s</string>
@@ -275,5 +272,4 @@
     <string name="action_archive">Archive (%1$d)</string>
     <string name="action_archive_in">Archive</string>
     <string name="action_archive_out">Restore</string>
-    <string name="action_arrange_hint">Drag ≡ up or down to reorder. Archive moves a macro into the archive folder; it still runs from there.</string>
 </resources>

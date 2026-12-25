@@ -453,7 +453,6 @@
     <string name="snippets_title">代码片段</string>
     <string name="snippets_new">+ 新建</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
-    <string name="list_reorder">排序</string>
     <string name="list_reorder_done">完成</string>
     <string name="list_edit">编辑</string>
     <string name="list_undo">撤销</string>

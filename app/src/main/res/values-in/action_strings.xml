@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Belum ada makro aksi tersimpan. Pilih Baru untuk membuatnya.</string>
     <string name="action_edit_run">Jalankan</string>
     <string name="action_edit_duplicate">Duplikat</string>
-    <string name="action_edit_delete">Hapus</string>
     <string name="action_edit_name">Nama (1–64 huruf, angka, _ atau -)</string>
     <string name="action_edit_save">Simpan</string>
     <string name="action_edit_form">Langkah</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Makro aksi disimpan</string>
     <string name="action_edit_conflict">Makro tersimpan sudah berubah atau namanya sudah dipakai. Buka lagi atau simpan dengan nama lain.</string>
     <string name="action_edit_error">Operasi ini tidak bisa diselesaikan</string>
-    <string name="action_edit_delete_confirm">Hapus %1$s? Eksekusi yang sedang berjalan tetap memakai definisi awalnya.</string>
     <string name="action_edit_no_history">Belum ada riwayat eksekusi</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Buka aplikasi</string>
@@ -238,12 +236,11 @@
     <string name="action_edit_fling">Lempar (lepas tanpa berhenti)</string>
     <string name="action_edit_routine">Rutin (hanya dipanggil)</string>
     <string name="action_edit_routine_desc">Tidak ditawarkan di bilah jalankan atau panel tepi. Makro lain menjalankannya dengan call.</string>
+    <string name="action_macros">Makro (%1$d)</string>
     <string name="action_routines">Rutin (%1$d)</string>
     <string name="action_edit_cleanup">Jalankan saat berhenti</string>
     <string name="action_edit_cleanup_hint">Perintah shell yang dijalankan saat makro dihentikan, gagal, atau habis waktu, juga saat layar mati (tidak saat selesai). Menerima Z2_ACTION_STATE (cancelled, failed, atau timeout) dan variabel makro. Kosong berarti tidak ada.</string>
     <string name="action_edit_cleanup_example">Contoh: z2-server stop web</string>
-    <string name="action_edit_callees">Rutin yang dipanggil</string>
-    <string name="action_routines_unused">Rutin tak terpakai (%1$d)</string>
     <string name="action_fail_channel">Kesalahan makro</string>
     <string name="action_fail_title">“%1$s” berhenti di tengah jalan</string>
     <string name="action_fail_line">Baris %1$d: %2$s</string>
@@ -273,5 +270,4 @@
     <string name="action_archive">Arsip (%1$d)</string>
     <string name="action_archive_in">Arsipkan</string>
     <string name="action_archive_out">Keluarkan</string>
-    <string name="action_arrange_hint">Seret ≡ ke atas atau ke bawah untuk mengurutkan. “Arsipkan” memindahkan makro ke arsip; makro tetap bisa dijalankan dari sana.</string>
 </resources>

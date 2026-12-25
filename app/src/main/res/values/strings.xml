@@ -480,7 +480,6 @@
     <string name="snippets_title">Snippets</string>
     <string name="snippets_new">+ New</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
-    <string name="list_reorder">Reorder</string>
     <string name="list_reorder_done">Done</string>
     <string name="list_edit">Edit</string>
     <string name="list_undo">Undo</string>

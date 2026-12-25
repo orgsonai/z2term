@@ -454,7 +454,6 @@
     <string name="snippets_title">Fragmentos</string>
     <string name="snippets_new">+ Nuevo</string>
     <!-- 一覧の並び替え。押している間だけ ≡ を出して動かせる (スクロールで誤って動かさないため)。 -->
-    <string name="list_reorder">Reordenar</string>
     <string name="list_reorder_done">Listo</string>
     <string name="list_edit">Editar</string>
     <string name="list_undo">Deshacer</string>

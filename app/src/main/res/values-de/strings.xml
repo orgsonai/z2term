@@ -451,7 +451,6 @@
     <string name="clip_auto_cleared">🔒 Kopierter Text aus der Zwischenablage gelöscht</string>
     <string name="snippets_title">Snippets</string>
     <string name="snippets_new">+ Neu</string>
-    <string name="list_reorder">Umsortieren</string>
     <string name="list_reorder_done">Fertig</string>
     <string name="list_edit">Bearbeiten</string>
     <string name="list_undo">Rückgängig</string>

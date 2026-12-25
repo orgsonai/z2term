@@ -13,7 +13,6 @@
     <string name="action_edit_empty">保存済みの操作マクロはありません。「新規作成」から追加できます。</string>
     <string name="action_edit_run">実行</string>
     <string name="action_edit_duplicate">複製</string>
-    <string name="action_edit_delete">削除</string>
     <string name="action_edit_name">名前（英数字・_・-、1〜64文字）</string>
     <string name="action_edit_save">保存</string>
     <string name="action_edit_form">手順編集</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">操作マクロを保存しました</string>
     <string name="action_edit_conflict">保存済みの定義が変更されたか、同じ名前が使われています。開き直すか別名で保存してください。</string>
     <string name="action_edit_error">操作を完了できません</string>
-    <string name="action_edit_delete_confirm">%1$s を削除しますか？ 実行中のマクロは開始時の定義で続行します。</string>
     <string name="action_edit_no_history">実行履歴はありません</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">アプリを起動</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">払う（止まらずに指を離す）</string>
     <string name="action_edit_routine">ルーチン（呼び出し専用）</string>
     <string name="action_edit_routine_desc">実行の帯やエッジパネルの選択肢に出しません。ほかのマクロから call で呼びます。</string>
+    <string name="action_macros">マクロ（%1$d）</string>
     <string name="action_routines">ルーチン（%1$d）</string>
     <string name="action_edit_cleanup">止まったときに流す命令</string>
     <string name="action_edit_cleanup_hint">止めた・失敗した・時間切れのときに流すシェルの命令です。画面が消えていても流れます（最後まで終わったときは流しません）。Z2_ACTION_STATE（cancelled・failed・timeout）とマクロの変数を受け取れます。空ならなにもしません。</string>
     <string name="action_edit_cleanup_example">例: z2-server stop web</string>
-    <string name="action_edit_callees">呼んでいるルーチン</string>
-    <string name="action_routines_unused">使われていないルーチン（%1$d）</string>
     <string name="action_fail_channel">マクロのエラー</string>
     <string name="action_fail_title">「%1$s」が途中で止まりました</string>
     <string name="action_fail_line">%1$d 行目: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">アーカイブ（%1$d）</string>
     <string name="action_archive_in">しまう</string>
     <string name="action_archive_out">出す</string>
-    <string name="action_arrange_hint">≡ を掴んで上下に動かすと並べ替えられます。「しまう」でアーカイブに入ります。しまったマクロも、開いて選べば実行できます。</string>
 </resources>

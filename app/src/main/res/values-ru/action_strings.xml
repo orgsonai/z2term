@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Сохранённых макросов действий нет. Выберите «Новый», чтобы создать.</string>
     <string name="action_edit_run">Запустить</string>
     <string name="action_edit_duplicate">Дублировать</string>
-    <string name="action_edit_delete">Удалить</string>
     <string name="action_edit_name">Имя (1–64 латинские буквы, цифры, _ или -)</string>
     <string name="action_edit_save">Сохранить</string>
     <string name="action_edit_form">Шаги</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Макрос действий сохранён</string>
     <string name="action_edit_conflict">Сохранённый макрос изменился, или имя уже занято. Откройте его заново или сохраните под другим именем.</string>
     <string name="action_edit_error">Не удаётся выполнить операцию</string>
-    <string name="action_edit_delete_confirm">Удалить %1$s? Уже идущие выполнения сохранят исходное описание.</string>
     <string name="action_edit_no_history">Истории выполнения нет</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Запустить приложение</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">Смахнуть (отпустить без остановки)</string>
     <string name="action_edit_routine">Подпрограмма (только вызов)</string>
     <string name="action_edit_routine_desc">Не показывается в панели запуска и на боковой панели. Другие макросы запускают её через call.</string>
+    <string name="action_macros">Макросы (%1$d)</string>
     <string name="action_routines">Подпрограммы (%1$d)</string>
     <string name="action_edit_cleanup">Выполнить при остановке</string>
     <string name="action_edit_cleanup_hint">Команда оболочки, которая выполняется, когда макрос остановлен, завершился с ошибкой или по тайм-ауту, даже при выключенном экране (но не при обычном завершении). Получает Z2_ACTION_STATE (cancelled, failed или timeout) и переменные макроса. Пусто — ничего.</string>
     <string name="action_edit_cleanup_example">Пример: z2-server stop web</string>
-    <string name="action_edit_callees">Вызываемые подпрограммы</string>
-    <string name="action_routines_unused">Неиспользуемые подпрограммы (%1$d)</string>
     <string name="action_fail_channel">Ошибки макросов</string>
     <string name="action_fail_title">Макрос «%1$s» остановился, не закончив работу</string>
     <string name="action_fail_line">Строка %1$d: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">Архив (%1$d)</string>
     <string name="action_archive_in">В архив</string>
     <string name="action_archive_out">Вернуть</string>
-    <string name="action_arrange_hint">Перетаскивайте ≡ вверх или вниз, чтобы изменить порядок. «В архив» убирает макрос в архив; его можно запускать и оттуда.</string>
 </resources>

@@ -450,7 +450,6 @@
     <string name="clip_auto_cleared">🔒 Đã xóa nội dung sao chép khỏi bảng nhớ tạm</string>
     <string name="snippets_title">Đoạn lệnh</string>
     <string name="snippets_new">+ Mới</string>
-    <string name="list_reorder">Sắp xếp</string>
     <string name="list_reorder_done">Xong</string>
     <string name="list_edit">Sửa</string>
     <string name="list_undo">Hoàn tác</string>

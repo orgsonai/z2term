@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Chưa có macro thao tác đã lưu. Chọn Mới để tạo.</string>
     <string name="action_edit_run">Chạy</string>
     <string name="action_edit_duplicate">Nhân bản</string>
-    <string name="action_edit_delete">Xóa</string>
     <string name="action_edit_name">Tên (1–64 chữ cái, chữ số, _ hoặc -)</string>
     <string name="action_edit_save">Lưu</string>
     <string name="action_edit_form">Các bước</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">Đã lưu macro thao tác</string>
     <string name="action_edit_conflict">Macro đã lưu đã thay đổi hoặc tên đã được dùng. Mở lại hoặc lưu với tên khác.</string>
     <string name="action_edit_error">Không hoàn tất được thao tác này</string>
-    <string name="action_edit_delete_confirm">Xóa %1$s? Các lượt chạy đang diễn ra giữ định nghĩa lúc bắt đầu.</string>
     <string name="action_edit_no_history">Chưa có lịch sử chạy</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Mở ứng dụng</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">Vuốt nhanh (thả tay không dừng)</string>
     <string name="action_edit_routine">Thủ tục (chỉ gọi)</string>
     <string name="action_edit_routine_desc">Không có trong thanh chạy hay bảng cạnh. Macro khác chạy nó bằng call.</string>
+    <string name="action_macros">Macro (%1$d)</string>
     <string name="action_routines">Thủ tục (%1$d)</string>
     <string name="action_edit_cleanup">Chạy khi dừng</string>
     <string name="action_edit_cleanup_hint">Lệnh shell chạy khi macro bị dừng, lỗi hoặc hết giờ, kể cả khi màn hình tắt (không chạy khi chạy xong). Nhận Z2_ACTION_STATE (cancelled, failed hoặc timeout) và các biến của macro. Để trống: không làm gì.</string>
     <string name="action_edit_cleanup_example">Ví dụ: z2-server stop web</string>
-    <string name="action_edit_callees">Thủ tục được gọi</string>
-    <string name="action_routines_unused">Thủ tục không dùng (%1$d)</string>
     <string name="action_fail_channel">Lỗi macro</string>
     <string name="action_fail_title">“%1$s” đã dừng giữa chừng</string>
     <string name="action_fail_line">Dòng %1$d: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">Lưu trữ (%1$d)</string>
     <string name="action_archive_in">Cất đi</string>
     <string name="action_archive_out">Lấy ra</string>
-    <string name="action_arrange_hint">Kéo ≡ lên hoặc xuống để sắp xếp. “Cất đi” chuyển macro vào mục lưu trữ; vẫn có thể chạy macro từ đó.</string>
 </resources>

@@ -13,10 +13,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.doOnLayout
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleEventObserver
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.collect
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.edge.AndroidActions
 import com.zerotoship.z2term.edge.AppCatalog
+import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.mergeSection
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -44,13 +45,11 @@ import java.util.UUID
 internal class ActionMacrosEditor(
     private val activity: ComponentActivity,
     savedInstanceState: Bundle?,
-    private val embedded: Boolean = false,
-    /** 一覧を流す外側のスクロール (コマンド一覧の中だけ。ほかのタブと同じもの)。 */
-    private val hostScroll: ScrollState? = null,
+    val embedded: Boolean = false,
     private val onClose: () -> Unit
 ) : ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_DayNight) {
     val view = FrameLayout(this)
-    /** 編集画面でない (一覧か鍵の案内)。コマンド一覧の中では、この間だけ外側の [hostScroll] が流す。 */
+    /** 編集画面でない (一覧か鍵の案内)。一覧は [ActionMacrosList] が描き、[view] に入るのは編集画面だけ (1.2.185)。 */
     var listMode by mutableStateOf(true)
         private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -72,37 +71,29 @@ internal class ActionMacrosEditor(
     private var pickRequest: String? = null
     private var pickedScreen: String? = null
     private var stepDialog: Dialog? = null
-    private var names = emptyList<String>()
-    /** 呼び出し専用 (`routine=on`、1.0.203)。一覧では下の「ルーチン」に畳む。 */
-    private var routines = emptySet<String>()
-    private var routinesOpen = false
-    /** 各マクロが呼ぶマクロ (1.0.206)。ルーチンは呼ぶマクロの下に木の形で並べる。 */
-    private var calls = emptyMap<String, List<String>>()
-    /** 開いている木の枝。同じルーチンが別の所から呼ばれても別々に開くよう、道筋 (`a/b/c`) で覚える。 */
-    private val expanded = mutableSetOf<String>()
+    var names by mutableStateOf(emptyList<String>())
+        private set
+    /** 呼び出し専用 (`routine=on`、1.0.203)。一覧では「ルーチン」に分ける。 */
+    var routines by mutableStateOf(emptySet<String>())
+        private set
     /** アーカイブにしまったマクロ (1.2.182)。一覧では「アーカイブ」に畳む。 */
-    private var archived = emptySet<String>()
-    private var archiveOpen = false
+    var archived by mutableStateOf(emptySet<String>())
+        private set
+    /** 一覧を読み直すたびに増える。一覧の外でも変わる設定を読み直す合図。 */
+    var revision by mutableStateOf(0)
+        private set
+    /** いまの実行の表示。[Run.id] は動いている間だけ入る。 */
+    data class Run(val text: String = "", val id: String? = null, val paused: Boolean = false, val canPause: Boolean = false)
+    var run by mutableStateOf(Run())
+        private set
     /** 並び・アーカイブの保存の通し番号。続けて動かしたとき、先の保存の結果で後の並びを戻さない。 */
     private var arrangement = 0
-    /** While arranging, each row shows its archive button and the ≡ grip in place of its actions. */
-    var arranging = false
-        private set
-    /** 「完了」と同じ。並びはそのつど保存してある。 */
-    fun finishArranging() { arranging = false; render() }
     private var apps = emptyList<AppCatalog.LaunchableApp>()
     private lateinit var body: LinearLayout
-    private var statusView: TextView? = null
-    private var stopButton: TextView? = null
-    private var pauseButton: TextView? = null
     private var statusJob: Job? = null
     private val dialogs = mutableListOf<Dialog>()
     private var scrollView: NestedScrollView? = null
-    /** いま [view] に入れてある枠。 */
-    private var frame: View? = null
     private var renderedEditing = false
-    /** 前に描いたのが一覧か。一覧のまま描き直すときは枠を作り直さない ([render])。 */
-    private var renderedList = false
     private var editorScrollY = 0
     private val store get() = ActionRuntime.store(this)
 
@@ -153,7 +144,7 @@ internal class ActionMacrosEditor(
     fun openHistory() { historyRequested = true }
     private var historyRequested = false
 
-    private fun promptUnlock() {
+    fun promptUnlock() {
         if (unlockPromptShowing) return
         unlockPromptShowing = true; unlockFailed = false
         AppLock.authenticate(activity, getString(R.string.lock_prompt_title), getString(R.string.lock_prompt_subtitle)) {
@@ -285,32 +276,18 @@ internal class ActionMacrosEditor(
     private fun render() {
         if (renderedEditing && scrollView?.isLaidOut == true) editorScrollY = scrollView?.scrollY ?: editorScrollY
         val unlocked = AppLock.state.value == AppLock.State.UNLOCKED
-        // 一覧のまま描き直すとき (ルーチンの開閉・並べ替え・更新) は、スクロールの枠をそのまま使い、中身だけ入れ替える。
-        // ⚠ 枠を作り直すと、新しい枠は先頭から描かれる。1.0.205 は作り直した後で元の位置へ戻していたが、
-        // その間の 1 コマだけ先頭が見え、木を開閉するたびに一瞬上へ飛んで見えた (1.0.214)。
-        val keepFrame = renderedList && unlocked && !editing && frame?.parent === view
         // A lock screen has no editor scroll position to save over the retained draft.
         renderedEditing = editing && unlocked
-        renderedList = unlocked && !editing
-        if (keepFrame) {
-            body.removeAllViews()
-            renderBody(unlocked)
+        listMode = !renderedEditing
+        if (!unlocked) { stepDialog?.dismiss(); dialogs.toList().forEach { it.dismiss() } }
+        if (!renderedEditing) {
+            view.removeAllViews()
+            scrollView = null
             return
         }
         // The body of every command-sheet tab: 16dp sides, 10dp above, 24dp below, 10dp between items.
         body = column().apply { setPadding(dp(ActionUi.GUTTER), dp(10), dp(ActionUi.GUTTER), dp(24)) }
-        listMode = !renderedEditing
         view.removeAllViews()
-        if (embedded && !renderedEditing) {
-            // コマンド一覧の中では、スクロールをほかのタブと同じ Compose 側に任せ、ここは中身だけを出す (1.2.184)。
-            // ⚠ 以前は自前の NestedScrollView で流してシートへ動きを伝えていたが、はらった後の指をシートに
-            // 取られる・シートを引いて閉じにくい、とほかのタブとの差が残った。
-            scrollView = null
-            frame = body
-            view.addView(body, FrameLayout.LayoutParams(-1, -2))
-            renderBody(unlocked)
-            return
-        }
         val scroll = object : NestedScrollView(this) {
             // ⚠ In the command sheet this view sits inside Compose, which hands a finger to an embedded View only
             // after the sheet's own drag has seen it. The sheet took every vertical drag, so the editor never
@@ -327,17 +304,17 @@ internal class ActionMacrosEditor(
             addView(body)
             scrollView = this
         }
-        frame = scroll
-        if (renderedEditing) {
-            // 編集中は「やめる / 保存」をスクロールの外 (いちばん下) に固定する。接続先・サーバー・
-            // 自動化ルールの編集 (StickyFooter) と同じ並び。保存が上の行に紛れて見つからなかった (1.1.60)。
-            view.addView(column().apply {
-                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-                addView(editorFooter(), LinearLayout.LayoutParams(-1, -2))
-            }, FrameLayout.LayoutParams(-1, -1))
-        } else view.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-        renderBody(unlocked)
-        if (renderedEditing) scrollView?.post { scrollView?.scrollTo(0, editorScrollY) }
+        // 編集中は「やめる / 保存」をスクロールの外 (いちばん下) に固定する。接続先・サーバー・
+        // 自動化ルールの編集 (StickyFooter) と同じ並び。保存が上の行に紛れて見つからなかった (1.1.60)。
+        view.addView(column().apply {
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(editorFooter(), LinearLayout.LayoutParams(-1, -2))
+        }, FrameLayout.LayoutParams(-1, -1))
+        // 編集中は下端の「やめる」が閉じる役 (1.1.60)。
+        add(ActionUi.heading(this, getString(R.string.action_edit_title), 16f).apply { setPadding(0, dp(4), 0, dp(2)) })
+        renderEditor()
+        // [view] は一覧から切り替わった後に画面へ付くので、大きさが決まってから元の位置へ戻す。
+        scroll.doOnLayout { scroll.scrollTo(0, editorScrollY) }
     }
     /** 編集画面の下端の固定欄 (`StickyFooterSlot` と同じ: 上に区切り線、左にやめる、右に保存)。 */
     private fun editorFooter(): View = column().apply {
@@ -352,262 +329,60 @@ internal class ActionMacrosEditor(
         }, LinearLayout.LayoutParams(-1, -2))
     }
     /** 枠の中身 (見出しと、一覧・編集画面・鍵の案内のどれか)。 */
-    private fun renderBody(unlocked: Boolean) {
-        statusView = null; stopButton = null; pauseButton = null
-        header(unlocked)
-        if (!unlocked) {
-            stepDialog?.dismiss(); dialogs.toList().forEach { it.dismiss() }
-            if (AppLock.state.value == AppLock.State.LOCKED) add(pill(R.string.lock_prompt_title, accent = true) { promptUnlock() })
-        } else if (editing) renderEditor() else renderList()
-    }
-    /** Title on the left, its actions on the right: the heading row of the other tabs. */
-    private fun header(unlocked: Boolean) {
-        val row = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(2))
-        }
-        row.addView(ActionUi.heading(this, getString(if (editing) R.string.action_edit_title else R.string.action_macro_title),
-            if (editing) 16f else 18f), LinearLayout.LayoutParams(0, -2, 1f))
-        fun action(control: View) = row.addView(control, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        if (unlocked && !editing) action(pill(R.string.action_edit_new, accent = true) { openEditor("", null) })
-        // 編集中は下端の「やめる」が閉じる役 (1.1.60)。
-        if (!embedded && !editing) action(pill(R.string.action_edit_close) { leave() })
-        add(row)
-    }
-    private class Listing(val names: List<String>, val routines: Set<String>, val calls: Map<String, List<String>>, val archived: Set<String>)
-    private fun refresh() {
+    private class Listing(val names: List<String>, val routines: Set<String>, val archived: Set<String>)
+    fun refresh() {
         val turn = ++arrangement
         scope.launch {
             // 並べ替え・しまう操作の保存が済んでから読む。先に読むと、いまの並びを古い並びで戻してしまう。
             arrangementJob?.join()
-            io({ Listing(store.names(), store.routines(), store.calls(), store.archived()) }) {
+            io({ Listing(store.names(), store.routines(), store.archived()) }) {
                 if (turn != arrangement) return@io
-                names = it.names; routines = it.routines; calls = it.calls; archived = it.archived
-                if (!editing) render()
+                names = it.names; routines = it.routines; archived = it.archived
+                revision++
             }
         }
     }
-    private fun renderList() {
-        // What is running now, and the only way to stop it: one block, never mixed into the list.
-        val running = ActionUi.card(this)
-        statusView = ActionUi.label(this, "", 11f, ActionUi.mutedColor).apply {
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }.also { running.addView(it, LinearLayout.LayoutParams(-1, -2)) }
-        stopButton = pill(R.string.action_macro_stop, danger = true) {
-            // Use the displayed ID so a late tap cannot stop a replacement run.
-            val id = stopButton?.tag as? String
-            if (id != null) runCatching { ActionRuntime.stop(id) }.onFailure { message(it.message.orEmpty()) }
-            updateStatus()
-        }
-        pauseButton = pill(R.string.action_macro_pause) {
-            val id = pauseButton?.tag as? String ?: return@pill
-            runCatching {
-                if (ActionRuntime.status(id).optString("state") == "paused") ActionRuntime.resume(id, background = {
-                    // Same as Run: the macro continues on the screen behind z2term.
-                    if (!embedded) com.zerotoship.z2term.MainActivity.moveToBackground()
-                    activity.moveTaskToBack(true)
-                }) else ActionRuntime.pause(id)
-            }.onFailure { message(it.message.orEmpty()) }
-            updateStatus()
-        }
-        running.addView(LinearLayout(this).apply {
-            addView(pauseButton, LinearLayout.LayoutParams(-2, -2))
-            addView(stopButton, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
-        add(running)
+    fun create() = openEditor("", null)
+    fun edit(savedName: String) = io({ store.readText(savedName) }) { if (!editing) openEditor(savedName, it) }
+    fun duplicate(savedName: String) = io({ store.readText(savedName) }) { if (!editing) openEditor("", null, it) }
+    fun place(savedName: String) = ActionMacroPlacement.show(this, savedName, ::showManaged)
+    fun permission() {
+        runCatching { AndroidActions.command(this, listOf("permission")) }.onFailure { message(it.message.orEmpty()) }
+    }
+    /** Takes the displayed ID, so a late tap cannot stop a replacement run. */
+    fun stopRun(id: String) {
+        runCatching { ActionRuntime.stop(id) }.onFailure { message(it.message.orEmpty()) }
         updateStatus()
-        // The run card above cannot be reached once the macro brings its target app forward.
-        val overlaySwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.enabled(this)).apply {
-            contentDescription = getString(R.string.action_overlay_setting)
-            setOnCheckedChangeListener { _, value -> ActionRunOverlay.setEnabled(this@ActionMacrosEditor, value) }
-        }
-        add(ActionUi.card(this, vertical = false).apply {
-            foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-            isClickable = true
-            setOnClickListener { overlaySwitch.toggle() }
-            addView(column().apply {
-                addView(ActionUi.label(this@ActionMacrosEditor, getString(R.string.action_overlay_setting), 13f))
-                addView(ActionUi.caption(this@ActionMacrosEditor, getString(R.string.action_overlay_setting_desc)).apply {
-                    setPadding(0, dp(2), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(overlaySwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        })
-        // 終わったあとも帯を残すか (1.0.196、既定は閉じる)。残すと「選んで実行」の帯に替わる。
-        val keepSwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.keepEnabled(this)).apply {
-            contentDescription = getString(R.string.action_overlay_keep_setting)
-            setOnCheckedChangeListener { _, value -> ActionRunOverlay.setKeepEnabled(this@ActionMacrosEditor, value) }
-        }
-        add(ActionUi.card(this, vertical = false).apply {
-            foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-            isClickable = true
-            setOnClickListener { keepSwitch.toggle() }
-            addView(column().apply {
-                addView(ActionUi.label(this@ActionMacrosEditor, getString(R.string.action_overlay_keep_setting), 13f))
-                addView(ActionUi.caption(this@ActionMacrosEditor, getString(R.string.action_overlay_keep_setting_desc)).apply {
-                    setPadding(0, dp(2), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(keepSwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        })
-        // 途中で止まったときに理由を通知で知らせるか (1.2.142、既定はオン)。
-        val failureSwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.failureNoticeEnabled(this)).apply {
-            contentDescription = getString(R.string.action_fail_setting)
-            setOnCheckedChangeListener { _, value -> ActionRunOverlay.setFailureNoticeEnabled(this@ActionMacrosEditor, value) }
-        }
-        add(ActionUi.card(this, vertical = false).apply {
-            foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-            isClickable = true
-            setOnClickListener { failureSwitch.toggle() }
-            addView(column().apply {
-                addView(ActionUi.label(this@ActionMacrosEditor, getString(R.string.action_fail_setting), 13f))
-                addView(ActionUi.caption(this@ActionMacrosEditor, getString(R.string.action_fail_setting_desc)).apply {
-                    setPadding(0, dp(2), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(failureSwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        })
-        // AI 操作の「操作の軌跡を表示」と同じ描き方で、マクロの指を見せる (1.0.185)。
-        val trailSwitch = com.zerotoship.z2term.edge.EdgeSettingsUi.switchOf(this, ActionRunOverlay.trailEnabled(this)).apply {
-            contentDescription = getString(R.string.action_trail_setting)
-            setOnCheckedChangeListener { _, value -> ActionRunOverlay.setTrailEnabled(this@ActionMacrosEditor, value) }
-        }
-        add(ActionUi.card(this, vertical = false).apply {
-            foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-            isClickable = true
-            setOnClickListener { trailSwitch.toggle() }
-            addView(column().apply {
-                addView(ActionUi.label(this@ActionMacrosEditor, getString(R.string.action_trail_setting), 13f))
-                addView(ActionUi.caption(this@ActionMacrosEditor, getString(R.string.action_trail_setting_desc)).apply {
-                    setPadding(0, dp(2), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(trailSwitch, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        })
-        // Nothing here runs without it, so the permission stays above the list rather than under it.
-        add(pill(R.string.action_edit_permission) {
-            runCatching { AndroidActions.command(this, listOf("permission")) }.onFailure { message(it.message.orEmpty()) }
-        })
-        // Same words and the same grip as the rules and snippets tabs. One macro is enough: it can still be archived.
-        if (names.isEmpty()) arranging = false
-        pills(*listOfNotNull(act(R.string.action_edit_history) { showHistory() }, act(R.string.action_edit_refresh) { refresh() },
-            if (names.isNotEmpty()) act(if (arranging) R.string.list_reorder_done else R.string.list_reorder, accent = arranging) {
-                arranging = !arranging; render()
-            } else null).toTypedArray())
-        if (names.isEmpty()) add(note(R.string.action_edit_empty))
-        if (arranging) add(note(R.string.action_arrange_hint))
-        // このマクロが呼ぶルーチン。木の上で自分の祖先に戻るもの (呼び合い) は出さない。
-        fun children(savedName: String, path: String): List<String> {
-            val ancestors = path.split('/').toSet()
-            return calls[savedName].orEmpty().filter { it in routines && it in names && it !in ancestors }
-        }
-        fun macroRow(savedName: String, depth: Int = 0, path: String = savedName) {
-            val kids = children(savedName, path)
-            val open = path in expanded
-            // One bordered row per macro; the actions are glyphs at its right edge, as in the rules tab.
-            val row = ActionUi.card(this, vertical = false).apply { setPadding(dp(if (kids.isEmpty()) 10 else 2), dp(2), dp(2), dp(2)) }
-            // 呼んでいるルーチンがあるときだけ、左端に開閉の印を出す。名前を押しても開閉する (1.0.207。印だけでは小さくて押しにくい)。
-            fun toggle() { if (!expanded.remove(path)) expanded += path; render() }
-            if (kids.isNotEmpty()) row.addView(ActionUi.iconCell(this, if (open) "▾" else "▸", getString(R.string.action_edit_callees)) { toggle() })
-            // A saved name is an identifier, so it is set like one.
-            row.addView(ActionUi.label(this, savedName, 13f, ActionUi.textColor, ActionUi.medium).apply {
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(8), 0, dp(8))
-                if (kids.isNotEmpty()) {
-                    foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-                    isClickable = true
-                    contentDescription = savedName + ": " + getString(R.string.action_edit_callees)
-                    setOnClickListener { toggle() }
-                }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            fun icon(glyph: String, label: Int, danger: Boolean = false, size: Float = 15f, action: () -> Unit) =
-                row.addView(ActionUi.iconCell(this, glyph, getString(label), danger, size, action))
-            icon("▶", R.string.action_edit_run) { runSaved(savedName) }
-            // No glyph for duplicate reads reliably in every font, so it keeps its word.
-            icon(getString(R.string.action_edit_duplicate), R.string.action_edit_duplicate, size = 12f) {
-                io({ store.readText(savedName) }) { if (!editing) openEditor("", null, it) }
-            }
-            icon("✎", R.string.action_edit_title) {
-                io({ store.readText(savedName) }) { if (!editing) openEditor(savedName, it) }
-            }
-            // ルーチンは直接置かないので、置き場所を選ぶ印も出さない。
-            if (savedName !in routines) icon(getString(R.string.action_place), R.string.action_place, size = 12f) {
-                ActionMacroPlacement.show(this, savedName, ::showManaged)
-            }
-            icon("✕", R.string.action_edit_delete, danger = true) { deleteSaved(savedName) }
-            add(row)
-            if (depth > 0) (row.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.leftMargin = dp(16 * minOf(depth, 4))
-            if (open) kids.forEach { macroRow(it, depth + 1, "$path/$it") }
-        }
-        // 1 つの区切り。並べ替えの間は木にせず、≡ で掴んで動かせる行にする (動かせるのは同じ区切りの中だけ)。
-        fun section(members: List<String>) {
-            if (!arranging) { members.forEach { macroRow(it) }; return }
-            if (members.isEmpty()) return
-            val list = column()
-            val reorder = ActionReorder(this, list, listScroll, ::commitOrder) { if (!editing) render() }
-            members.forEach { reorder.add(it, arrangeRow(it, reorder)) }
-            add(list)
-        }
-        fun fold(title: Int, count: Int, open: Boolean, toggle: () -> Unit) =
-            add(ActionUi.label(this, (if (open) "▾ " else "▸ ") + getString(title, count), 13f, ActionUi.mutedColor, ActionUi.medium).apply {
-                setPadding(dp(4), dp(10), dp(4), dp(6))
-                foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-                isClickable = true
-                setOnClickListener { toggle(); render() }
-            })
-        val plain = names.filter { it !in routines && it !in archived }
-        val stored = names.filter { it !in routines && it in archived }
-        val routineNames = names.filter { it in routines }
-        section(plain)
-        // しまったマクロ (1.2.182)。並べ替えの間は、空でもしまう先として見せる。
-        if (stored.isNotEmpty() || arranging && plain.isNotEmpty()) {
-            fold(R.string.action_archive, stored.size, archiveOpen) { archiveOpen = !archiveOpen }
-            if (archiveOpen) section(stored)
-        }
-        // 並べ替えの間は木にせず、ルーチンをまとめて並べる (区切りの中だけで動かす)。
-        // ふだんは、普通のマクロからたどれないルーチンだけを下にまとめる (1.0.206)。
-        val reachable = mutableSetOf<String>()
-        val queue = ArrayDeque(plain + stored)
-        while (queue.isNotEmpty()) calls[queue.removeFirst()].orEmpty().filter { it in routines && reachable.add(it) }.forEach(queue::add)
-        val loose = if (arranging) routineNames else routineNames.filter { it !in reachable }
-        if (loose.isNotEmpty()) {
-            val open = routinesOpen || arranging
-            fold(if (arranging) R.string.action_routines else R.string.action_routines_unused, loose.size, open) { routinesOpen = !routinesOpen }
-            if (open) section(loose)
-        }
-        add(note(R.string.action_edit_intro))
     }
-    /** 一覧を流しているもの。コマンド一覧の中では外側の [hostScroll]、単独の画面では自前の [scrollView]。 */
-    private val listScroll = object : ActionReorder.Scroll {
-        override val y get() = hostScroll?.value ?: scrollView?.scrollY ?: 0
-        override val height get() = hostScroll?.viewportSize ?: scrollView?.height ?: 0
-        // 中身の先頭の位置に、流れた分を足すと見える範囲の上端になる。
-        override val top get() = IntArray(2).also(body::getLocationOnScreen)[1] + y
-        override fun by(dy: Int) { if (hostScroll != null) hostScroll.dispatchRawDelta(dy.toFloat()) else scrollView?.scrollBy(0, dy) }
+    fun togglePause(id: String) {
+        runCatching {
+            if (ActionRuntime.status(id).optString("state") == "paused") ActionRuntime.resume(id, background = {
+                // Same as Run: the macro continues on the screen behind z2term.
+                if (!embedded) com.zerotoship.z2term.MainActivity.moveToBackground()
+                activity.moveTaskToBack(true)
+            }) else ActionRuntime.pause(id)
+        }.onFailure { message(it.message.orEmpty()) }
+        updateStatus()
     }
-    /** 並べ替え中の 1 行: 名前、「しまう」か「出す」、右端に ≡。ルーチンは別に畳んであるので、しまう印は出さない。 */
-    private fun arrangeRow(savedName: String, reorder: ActionReorder): View = ActionUi.card(this, vertical = false).apply {
-        setPadding(dp(10), dp(2), dp(2), dp(2))
-        addView(ActionUi.label(this@ActionMacrosEditor, savedName, 13f, ActionUi.textColor, ActionUi.medium).apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (savedName !in routines) {
-            val label = getString(if (savedName in archived) R.string.action_archive_out else R.string.action_archive_in)
-            addView(ActionUi.iconCell(this@ActionMacrosEditor, label, "$savedName: $label", size = 12f) { toggleArchived(savedName) })
-        }
-        addView(reorder.grip(savedName))
-    }
-    /** Saves at once, so leaving the tab mid-arrangement loses nothing. The list redraws when the row has settled. */
-    private fun commitOrder(section: List<String>) {
+    /** 区切り 1 つぶんの並びを全体の並びへ戻して、すぐ保存する。 */
+    fun saveOrder(section: List<String>) {
         val order = mergeSection(names, section)
         names = order
         keepArrangement { store.reorder(order) }
     }
-    private fun toggleArchived(savedName: String) {
+    fun toggleArchived(savedName: String) {
         val value = savedName !in archived
         archived = if (value) archived + savedName else archived - savedName
-        render()
         keepArrangement { store.setArchived(savedName, value) }
+    }
+    /** 「編集」で外したものを本当に消す。画面を離れるときにも呼ぶので、この画面の [scope] では走らせない。 */
+    fun deleteRemoved(removed: List<String>) {
+        if (removed.isEmpty()) return
+        val store = store
+        launchDetached {
+            removed.forEach { runCatching { store.delete(it) } }
+            withContext(Dispatchers.Main) { if (!disposed) refresh() }
+        }
     }
     /** 並びとアーカイブの保存。頼んだ順に 1 つずつ書く。書けなければ理由を出し、保存されている状態へ戻す。 */
     private fun keepArrangement(write: () -> Unit) {
@@ -970,15 +745,7 @@ internal class ActionMacrosEditor(
             it.dismiss(); closeEditor()
         })
     }
-    private fun deleteSaved(savedName: String) = io({ store.readText(savedName) }) { expected ->
-        if (editing) return@io
-        showManaged(ActionUi.modal(this, getString(R.string.action_edit_delete),
-            message = getString(R.string.action_edit_delete_confirm, savedName),
-            confirm = getString(R.string.action_edit_delete), confirmColor = ActionUi.dangerColor) {
-            it.dismiss(); io({ store.deleteEdited(savedName, expected) }) { refresh() }
-        })
-    }
-    private fun runSaved(savedName: String) {
+    fun runSaved(savedName: String) {
         if (busy) return
         busy = true
         try {
@@ -992,16 +759,11 @@ internal class ActionMacrosEditor(
         finally { busy = false }
     }
     private fun updateStatus() {
-        if (statusView == null) return
         val status = ActionRuntime.status()
-        statusView?.text = formatStatus(status)
-        val running = status.optString("state") in listOf("queued", "running", "paused")
-        stopButton?.isEnabled = running
-        stopButton?.tag = status.optString("id").takeIf { running }
-        val paused = status.optString("state") == "paused"
-        pauseButton?.text = getString(if (paused) R.string.action_macro_resume else R.string.action_macro_pause)
-        pauseButton?.isEnabled = running && status.optString("state") != "queued"
-        pauseButton?.tag = status.optString("id").takeIf { running }
+        val state = status.optString("state")
+        val running = state in listOf("queued", "running", "paused")
+        run = Run(formatStatus(status), status.optString("id").takeIf { running && it.isNotEmpty() },
+            paused = state == "paused", canPause = running && state != "queued")
     }
     private fun formatStatus(status: JSONObject): String {
         val state = when (status.optString("state")) {
@@ -1038,7 +800,7 @@ internal class ActionMacrosEditor(
         return android.icu.text.MeasureFormat.getInstance(resources.configuration.locales[0], android.icu.text.MeasureFormat.FormatWidth.SHORT)
             .formatMeasures(*measures.toTypedArray())
     }
-    private fun showHistory() {
+    fun showHistory() {
         val history = runCatching { JSONArray(ActionRuntime.history(this)) }.getOrElse { message(it.message.orEmpty()); return }
         val records = ActionHistory.overview((0 until history.length()).map { history.getJSONObject(it) },
             { it.optString("id") }, { it.optString("state") })

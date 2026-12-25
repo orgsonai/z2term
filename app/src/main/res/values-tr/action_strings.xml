@@ -13,7 +13,6 @@
     <string name="action_edit_empty">Kayıtlı işlem makrosu yok. Oluşturmak için Yeni’yi seçin.</string>
     <string name="action_edit_run">Çalıştır</string>
     <string name="action_edit_duplicate">Çoğalt</string>
-    <string name="action_edit_delete">Sil</string>
     <string name="action_edit_name">Ad (1–64 harf, rakam, _ veya -)</string>
     <string name="action_edit_save">Kaydet</string>
     <string name="action_edit_form">Adımlar</string>
@@ -31,7 +30,6 @@
     <string name="action_edit_saved">İşlem makrosu kaydedildi</string>
     <string name="action_edit_conflict">Kayıtlı makro değişti veya ad zaten kullanımda. Yeniden açın veya başka bir adla kaydedin.</string>
     <string name="action_edit_error">Bu işlem tamamlanamıyor</string>
-    <string name="action_edit_delete_confirm">%1$s silinsin mi? Süren çalıştırmalar başlangıçtaki tanımlarını korur.</string>
     <string name="action_edit_no_history">Çalıştırma geçmişi yok</string>
     <string name="action_edit_status">%1$s · %2$s · %3$d/%4$d</string>
     <string name="action_edit_launch">Uygulama başlat</string>
@@ -239,12 +237,11 @@
     <string name="action_edit_fling">Fırlat (durmadan bırak)</string>
     <string name="action_edit_routine">Rutin (yalnızca çağrı)</string>
     <string name="action_edit_routine_desc">Çalıştırma çubuğunda ve kenar panelinde sunulmaz. Diğer makrolar onu call ile çalıştırır.</string>
+    <string name="action_macros">Makrolar (%1$d)</string>
     <string name="action_routines">Rutinler (%1$d)</string>
     <string name="action_edit_cleanup">Durunca çalıştır</string>
     <string name="action_edit_cleanup_hint">Makro durdurulduğunda, başarısız olduğunda veya süresi dolduğunda, ekran kapalıyken de çalışan kabuk komutu (bittiğinde çalışmaz). Z2_ACTION_STATE (cancelled, failed veya timeout) ve makronun değişkenlerini alır. Boş: hiçbir şey.</string>
     <string name="action_edit_cleanup_example">Örnek: z2-server stop web</string>
-    <string name="action_edit_callees">Çağırdığı rutinler</string>
-    <string name="action_routines_unused">Kullanılmayan rutinler (%1$d)</string>
     <string name="action_fail_channel">Makro hataları</string>
     <string name="action_fail_title">“%1$s” yarıda durdu</string>
     <string name="action_fail_line">Satır %1$d: %2$s</string>
@@ -274,5 +271,4 @@
     <string name="action_archive">Arşiv (%1$d)</string>
     <string name="action_archive_in">Arşivle</string>
     <string name="action_archive_out">Çıkar</string>
-    <string name="action_arrange_hint">Sıralamak için ≡ işaretini yukarı veya aşağı sürükleyin. “Arşivle” makroyu arşive kaldırır; oradan da çalıştırılabilir.</string>
 </resources>
