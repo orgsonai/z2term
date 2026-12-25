@@ -270,4 +270,8 @@
     <string name="action_fail_no_input">Nessun campo di testo selezionato; tocca prima il campo</string>
     <string name="action_fail_outside">La posizione è fuori dallo schermo o dalla finestra dell’app</string>
     <string name="action_fail_gesture">Android non ha completato il tocco</string>
+    <string name="action_archive">Archivio (%1$d)</string>
+    <string name="action_archive_in">Archivia</string>
+    <string name="action_archive_out">Ripristina</string>
+    <string name="action_arrange_hint">Trascina ≡ su o giù per riordinare. «Archivia» sposta la macro nell’archivio; si può eseguire anche da lì.</string>
 </resources>

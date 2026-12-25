@@ -270,4 +270,8 @@
     <string name="action_fail_no_input">Tidak ada kolom input yang dipilih; ketuk kolomnya dulu</string>
     <string name="action_fail_outside">Posisi berada di luar layar atau jendela aplikasi</string>
     <string name="action_fail_gesture">Android tidak menyelesaikan sentuhan</string>
+    <string name="action_archive">Arsip (%1$d)</string>
+    <string name="action_archive_in">Arsipkan</string>
+    <string name="action_archive_out">Keluarkan</string>
+    <string name="action_arrange_hint">Seret ≡ ke atas atau ke bawah untuk mengurutkan. “Arsipkan” memindahkan makro ke arsip; makro tetap bisa dijalankan dari sana.</string>
 </resources>

@@ -54,4 +54,31 @@ class ActionStoreTest {
             assertFalse(dir.listFiles().orEmpty().any { it.name.endsWith(".tmp") })
         } finally { dir.deleteRecursively() }
     }
+    @Test fun archivedMacroKeepsWorkingAndReturnsToItsPlace() {
+        val dir = Files.createTempDirectory("action-archive").toFile()
+        try {
+            val store = ActionStore(dir)
+            val screen = ActionDefinition.Screen(100, 200, 0)
+            for (name in listOf("a", "b", "c")) store.save(name, "version=1\nwait 1", screen)
+            store.reorder(listOf("c", "a", "b"))
+            store.setArchived("a", true)
+            assertEquals(setOf("a"), ActionStore(dir).archived())
+            assertEquals(listOf("c", "a", "b"), store.names())
+            assertEquals(listOf("c", "b", "a"), store.runnableNames())
+            assertEquals(1, store.read("a").steps.size)
+            // Editing keeps it archived; restoring puts it back where it was.
+            store.save("a", "version=1\nwait 2", screen)
+            assertEquals(setOf("a"), store.archived())
+            store.setArchived("a", false)
+            assertEquals(listOf("c", "a", "b"), store.runnableNames())
+            // A new macro does not inherit the archive of a deleted one, however it was deleted.
+            store.setArchived("a", true); store.delete("a")
+            store.save("a", "version=1\nwait 1", screen)
+            assertTrue(store.archived().isEmpty())
+            store.setArchived("b", true); assertTrue(dir.resolve("b.actions").delete())
+            store.save("b", "version=1\nwait 1", screen)
+            assertTrue(store.archived().isEmpty())
+            assertFalse(dir.listFiles().orEmpty().any { it.name.endsWith(".tmp") })
+        } finally { dir.deleteRecursively() }
+    }
 }

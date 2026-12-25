@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">Chưa chọn ô nhập nào; hãy chạm vào ô nhập trước</string>
     <string name="action_fail_outside">Vị trí nằm ngoài màn hình hoặc cửa sổ ứng dụng</string>
     <string name="action_fail_gesture">Android không hoàn tất thao tác chạm</string>
+    <string name="action_archive">Lưu trữ (%1$d)</string>
+    <string name="action_archive_in">Cất đi</string>
+    <string name="action_archive_out">Lấy ra</string>
+    <string name="action_arrange_hint">Kéo ≡ lên hoặc xuống để sắp xếp. “Cất đi” chuyển macro vào mục lưu trữ; vẫn có thể chạy macro từ đó.</string>
 </resources>

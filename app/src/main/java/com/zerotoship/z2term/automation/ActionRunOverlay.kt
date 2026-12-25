@@ -256,9 +256,10 @@ internal object ActionRunOverlay {
      * × で閉じる。最後に選んだマクロを覚えておく ([first] があればそれを選んだ状態で出す)。
      * ～ (1.0.196) は人らしい操作の入り切り。選んだマクロの `human=` ([human]) から始まり、その 1 回の実行にだけ効く。
      * [run] が true を返したら (実行が始まったら) 閉じる。
+     * [names] のうち [archived] は、一覧の下の「アーカイブ（数）」に畳む (1.2.182)。押して開き、同じように選べる。
      * 「▾ 名前」の長押しは [openList] (1.1.61。z2term の操作マクロの一覧を開く)。
      */
-    fun showPicker(host: AccessibilityService, names: List<String>, first: String? = null, human: (String) -> Boolean = { false },
+    fun showPicker(host: AccessibilityService, names: List<String>, archived: Set<String> = emptySet(), first: String? = null, human: (String) -> Boolean = { false },
         level: ((String) -> Int)? = null, setLevel: ((String, Int) -> Boolean)? = null,
         dragSpeed: (String) -> Int, setDragSpeed: (String, Int) -> Boolean,
         openList: (() -> Unit)? = null, run: (String, Boolean) -> Boolean) {
@@ -283,6 +284,7 @@ internal object ActionRunOverlay {
             choice.contentDescription = host.getString(R.string.action_chooser_open, picked)
             for (index in 0 until list.childCount) {
                 val row = list.getChildAt(index) as TextView
+                if (row.tag == null) continue // アーカイブの見出し
                 val selected = row.tag == picked
                 row.setTextColor(if (selected) ActionUi.accentColor else ActionUi.textColor)
                 row.isSelected = selected
@@ -321,7 +323,7 @@ internal object ActionRunOverlay {
             }
             addView(header, LinearLayout.LayoutParams(-2, -2))
             levelRow?.let { addView(it.view, LinearLayout.LayoutParams(-2, -2)) }
-            addView(scroll, LinearLayout.LayoutParams(-1, minOf(names.size * dp(44), dp(264))))
+            addView(scroll, LinearLayout.LayoutParams(-1, 0))
         }
         // 一覧の開け閉めで窓の大きさが変わる。画面の下からはみ出さないよう収め直す。
         fun toggleList() {
@@ -329,13 +331,26 @@ internal object ActionRunOverlay {
             refit()
         }
         choice.setOnClickListener { toggleList() }
-        names.forEach { name ->
+        val stored = names.filter { it in archived }
+        // 選んでいるマクロがアーカイブの中なら、初めから開いて見えるようにする。
+        var archiveOpen = picked in archived
+        val storedRows = mutableListOf<View>()
+        lateinit var archiveHeader: TextView
+        /** 一覧の高さは見えている行の分 (6 行まで)。アーカイブの開け閉めで変わる。 */
+        fun fitList() {
+            storedRows.forEach { it.visibility = if (archiveOpen) View.VISIBLE else View.GONE }
+            val rows = names.size - stored.size + (if (stored.isEmpty()) 0 else 1) + (if (archiveOpen) stored.size else 0)
+            scroll.layoutParams = scroll.layoutParams.apply { height = minOf(rows * dp(44), dp(264)) }
+            if (stored.isNotEmpty()) archiveHeader.text = (if (archiveOpen) "▾ " else "▸ ") + host.getString(R.string.action_archive, stored.size)
+        }
+        fun addRow(name: String) {
             list.addView(ActionUi.label(host, name, 13f).apply {
                 tag = name
+                if (name in archived) storedRows += this
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
                 minHeight = dp(44)
-                setPadding(dp(12), 0, dp(12), 0)
+                setPadding(dp(if (name in archived) 28 else 12), 0, dp(12), 0)
                 background = ActionUi.pressable(host, 0)
                 setOnClickListener {
                     picked = name
@@ -348,6 +363,25 @@ internal object ActionRunOverlay {
                 genuineTaps(this)
             }, LinearLayout.LayoutParams(-1, -2))
         }
+        names.filter { it !in archived }.forEach(::addRow)
+        if (stored.isNotEmpty()) {
+            archiveHeader = ActionUi.label(host, "", 13f, ActionUi.mutedColor, ActionUi.medium).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = dp(44)
+                setPadding(dp(12), 0, dp(12), 0)
+                background = ActionUi.pressable(host, 0)
+                setOnClickListener {
+                    archiveOpen = !archiveOpen
+                    fitList(); refit()
+                    // 開いた中身は見出しの下に出るので、見出しを上へ寄せて見せる。
+                    if (archiveOpen) scroll.post { scroll.smoothScrollTo(0, archiveHeader.top) }
+                }
+                genuineTaps(this)
+            }
+            list.addView(archiveHeader, LinearLayout.LayoutParams(-1, -2))
+            stored.forEach(::addRow)
+        }
+        fitList()
         render()
         attach(host, window, header, Owner.PICKER, choice, longPress = { x ->
             // 「▾ 名前」の長押しで z2term の操作マクロの一覧を開く (1.1.61)。帯はそのまま残す。

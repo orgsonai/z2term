@@ -270,4 +270,8 @@
     <string name="action_fail_no_input">Kein Eingabefeld ausgewählt; tippe zuerst auf das Feld</string>
     <string name="action_fail_outside">Die Position liegt außerhalb des Bildschirms oder des App-Fensters</string>
     <string name="action_fail_gesture">Android hat die Berührung nicht abgeschlossen</string>
+    <string name="action_archive">Archiv (%1$d)</string>
+    <string name="action_archive_in">Archivieren</string>
+    <string name="action_archive_out">Zurückholen</string>
+    <string name="action_arrange_hint">Ziehe ≡ nach oben oder unten, um die Reihenfolge zu ändern. „Archivieren“ legt ein Makro ins Archiv; auch dort lässt es sich ausführen.</string>
 </resources>

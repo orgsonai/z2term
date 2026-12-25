@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">입력란이 선택되지 않았습니다. 먼저 입력란을 탭하세요</string>
     <string name="action_fail_outside">위치가 화면 또는 앱 창 밖입니다</string>
     <string name="action_fail_gesture">Android가 터치를 완료하지 못했습니다</string>
+    <string name="action_archive">보관함(%1$d)</string>
+    <string name="action_archive_in">보관</string>
+    <string name="action_archive_out">꺼내기</string>
+    <string name="action_arrange_hint">≡를 잡고 위아래로 움직이면 순서가 바뀝니다. ‘보관’을 누르면 보관함에 들어가며, 보관함에서도 실행할 수 있습니다.</string>
 </resources>

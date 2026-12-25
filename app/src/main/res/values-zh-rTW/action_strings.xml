@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">沒有選取輸入欄，請先點一下輸入欄</string>
     <string name="action_fail_outside">位置在螢幕或應用程式視窗之外</string>
     <string name="action_fail_gesture">Android 未完成觸控操作</string>
+    <string name="action_archive">封存（%1$d）</string>
+    <string name="action_archive_in">封存</string>
+    <string name="action_archive_out">取出</string>
+    <string name="action_arrange_hint">按住 ≡ 上下拖曳即可排序。點「封存」會把巨集收進封存，在封存裡也能執行。</string>
 </resources>

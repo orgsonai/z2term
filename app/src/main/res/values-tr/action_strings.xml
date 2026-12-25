@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">Seçili giriş alanı yok; önce alana dokunun</string>
     <string name="action_fail_outside">Konum ekranın veya uygulama penceresinin dışında</string>
     <string name="action_fail_gesture">Android dokunuşu tamamlamadı</string>
+    <string name="action_archive">Arşiv (%1$d)</string>
+    <string name="action_archive_in">Arşivle</string>
+    <string name="action_archive_out">Çıkar</string>
+    <string name="action_arrange_hint">Sıralamak için ≡ işaretini yukarı veya aşağı sürükleyin. “Arşivle” makroyu arşive kaldırır; oradan da çalıştırılabilir.</string>
 </resources>

@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">No hay ningún campo de texto seleccionado; tócalo primero</string>
     <string name="action_fail_outside">La posición está fuera de la pantalla o de la ventana de la aplicación</string>
     <string name="action_fail_gesture">Android no completó el toque</string>
+    <string name="action_archive">Archivo (%1$d)</string>
+    <string name="action_archive_in">Archivar</string>
+    <string name="action_archive_out">Sacar</string>
+    <string name="action_arrange_hint">Arrastra ≡ arriba o abajo para reordenar. «Archivar» guarda la macro en el archivo; desde ahí también se puede ejecutar.</string>
 </resources>

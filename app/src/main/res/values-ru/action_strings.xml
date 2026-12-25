@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">Поле ввода не выбрано; сначала нажмите на него</string>
     <string name="action_fail_outside">Точка находится за пределами экрана или окна приложения</string>
     <string name="action_fail_gesture">Android не завершил касание</string>
+    <string name="action_archive">Архив (%1$d)</string>
+    <string name="action_archive_in">В архив</string>
+    <string name="action_archive_out">Вернуть</string>
+    <string name="action_arrange_hint">Перетаскивайте ≡ вверх или вниз, чтобы изменить порядок. «В архив» убирает макрос в архив; его можно запускать и оттуда.</string>
 </resources>

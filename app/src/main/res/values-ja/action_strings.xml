@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">入力欄が選ばれていません。先に入力欄をタップしてください</string>
     <string name="action_fail_outside">位置が画面またはアプリの窓の外です</string>
     <string name="action_fail_gesture">Android がタッチを完了しませんでした</string>
+    <string name="action_archive">アーカイブ（%1$d）</string>
+    <string name="action_archive_in">しまう</string>
+    <string name="action_archive_out">出す</string>
+    <string name="action_arrange_hint">≡ を掴んで上下に動かすと並べ替えられます。「しまう」でアーカイブに入ります。しまったマクロも、開いて選べば実行できます。</string>
 </resources>

@@ -73,7 +73,12 @@ internal class ActionMacrosEditor(
     private var calls = emptyMap<String, List<String>>()
     /** 開いている木の枝。同じルーチンが別の所から呼ばれても別々に開くよう、道筋 (`a/b/c`) で覚える。 */
     private val expanded = mutableSetOf<String>()
-    /** The list shows ↑ ↓ in place of each row's actions while the user arranges it. */
+    /** アーカイブにしまったマクロ (1.2.182)。一覧では「アーカイブ」に畳む。 */
+    private var archived = emptySet<String>()
+    private var archiveOpen = false
+    /** 並び・アーカイブの保存の通し番号。続けて動かしたとき、先の保存の結果で後の並びを戻さない。 */
+    private var arrangement = 0
+    /** While arranging, each row shows its archive button and the ≡ grip in place of its actions. */
     private var arranging = false
     private var apps = emptyList<AppCatalog.LaunchableApp>()
     private lateinit var body: LinearLayout
@@ -354,8 +359,18 @@ internal class ActionMacrosEditor(
         if (!embedded && !editing) action(pill(R.string.action_edit_close) { leave() })
         add(row)
     }
-    private fun refresh() = io({ Triple(store.names(), store.routines(), store.calls()) }) { (n, r, c) ->
-        names = n; routines = r; calls = c; if (!editing) render()
+    private class Listing(val names: List<String>, val routines: Set<String>, val calls: Map<String, List<String>>, val archived: Set<String>)
+    private fun refresh() {
+        val turn = ++arrangement
+        scope.launch {
+            // 並べ替え・しまう操作の保存が済んでから読む。先に読むと、いまの並びを古い並びで戻してしまう。
+            arrangementJob?.join()
+            io({ Listing(store.names(), store.routines(), store.calls(), store.archived()) }) {
+                if (turn != arrangement) return@io
+                names = it.names; routines = it.routines; calls = it.calls; archived = it.archived
+                if (!editing) render()
+            }
+        }
     }
     private fun renderList() {
         // What is running now, and the only way to stop it: one block, never mixed into the list.
@@ -458,20 +473,21 @@ internal class ActionMacrosEditor(
         add(pill(R.string.action_edit_permission) {
             runCatching { AndroidActions.command(this, listOf("permission")) }.onFailure { message(it.message.orEmpty()) }
         })
-        // Same words as the rules and snippets tabs; nothing to arrange with fewer than two.
-        if (names.size < 2) arranging = false
+        // Same words and the same grip as the rules and snippets tabs. One macro is enough: it can still be archived.
+        if (names.isEmpty()) arranging = false
         pills(*listOfNotNull(act(R.string.action_edit_history) { showHistory() }, act(R.string.action_edit_refresh) { refresh() },
-            if (names.size >= 2) act(if (arranging) R.string.list_reorder_done else R.string.list_reorder, accent = arranging) {
+            if (names.isNotEmpty()) act(if (arranging) R.string.list_reorder_done else R.string.list_reorder, accent = arranging) {
                 arranging = !arranging; render()
             } else null).toTypedArray())
         if (names.isEmpty()) add(note(R.string.action_edit_empty))
+        if (arranging) add(note(R.string.action_arrange_hint))
         // このマクロが呼ぶルーチン。木の上で自分の祖先に戻るもの (呼び合い) は出さない。
         fun children(savedName: String, path: String): List<String> {
             val ancestors = path.split('/').toSet()
             return calls[savedName].orEmpty().filter { it in routines && it in names && it !in ancestors }
         }
-        fun macroRow(savedName: String, section: List<String>, depth: Int = 0, path: String = savedName) {
-            val kids = if (arranging) emptyList() else children(savedName, path)
+        fun macroRow(savedName: String, depth: Int = 0, path: String = savedName) {
+            val kids = children(savedName, path)
             val open = path in expanded
             // One bordered row per macro; the actions are glyphs at its right edge, as in the rules tab.
             val row = ActionUi.card(this, vertical = false).apply { setPadding(dp(if (kids.isEmpty()) 10 else 2), dp(2), dp(2), dp(2)) }
@@ -491,19 +507,6 @@ internal class ActionMacrosEditor(
             }, LinearLayout.LayoutParams(0, -2, 1f))
             fun icon(glyph: String, label: Int, danger: Boolean = false, size: Float = 15f, action: () -> Unit) =
                 row.addView(ActionUi.iconCell(this, glyph, getString(label), danger, size, action))
-            if (arranging) {
-                // 並べ替えは同じ区切り (普通のマクロ / ルーチン) の中だけ。
-                val at = section.indexOf(savedName)
-                // The end rows keep the cell so the arrows stay in one column.
-                fun move(glyph: String, label: Int, neighbour: String?) = row.addView(
-                    ActionUi.iconCell(this, glyph, getString(label)) { if (neighbour != null) moveSaved(savedName, neighbour) }.apply {
-                        if (neighbour == null) { isEnabled = false; alpha = 0.3f }
-                    })
-                move("↑", R.string.action_edit_up, section.getOrNull(at - 1))
-                move("↓", R.string.action_edit_down, section.getOrNull(at + 1))
-                add(row)
-                return
-            }
             icon("▶", R.string.action_edit_run) { runSaved(savedName) }
             // No glyph for duplicate reads reliably in every font, so it keeps its word.
             icon(getString(R.string.action_edit_duplicate), R.string.action_edit_duplicate, size = 12f) {
@@ -519,40 +522,82 @@ internal class ActionMacrosEditor(
             icon("✕", R.string.action_edit_delete, danger = true) { deleteSaved(savedName) }
             add(row)
             if (depth > 0) (row.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.leftMargin = dp(16 * minOf(depth, 4))
-            if (open) kids.forEach { macroRow(it, section, depth + 1, "$path/$it") }
+            if (open) kids.forEach { macroRow(it, depth + 1, "$path/$it") }
         }
-        val plain = names.filter { it !in routines }
+        // 1 つの区切り。並べ替えの間は木にせず、≡ で掴んで動かせる行にする (動かせるのは同じ区切りの中だけ)。
+        fun section(members: List<String>) {
+            if (!arranging) { members.forEach { macroRow(it) }; return }
+            if (members.isEmpty()) return
+            val list = column()
+            val reorder = ActionReorder(this, list, { scrollView }, ::commitOrder) { if (!editing) render() }
+            members.forEach { reorder.add(it, arrangeRow(it, reorder)) }
+            add(list)
+        }
+        fun fold(title: Int, count: Int, open: Boolean, toggle: () -> Unit) =
+            add(ActionUi.label(this, (if (open) "▾ " else "▸ ") + getString(title, count), 13f, ActionUi.mutedColor, ActionUi.medium).apply {
+                setPadding(dp(4), dp(10), dp(4), dp(6))
+                foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
+                isClickable = true
+                setOnClickListener { toggle(); render() }
+            })
+        val plain = names.filter { it !in routines && it !in archived }
+        val stored = names.filter { it !in routines && it in archived }
         val routineNames = names.filter { it in routines }
-        plain.forEach { macroRow(it, plain) }
+        section(plain)
+        // しまったマクロ (1.2.182)。並べ替えの間は、空でもしまう先として見せる。
+        if (stored.isNotEmpty() || arranging && plain.isNotEmpty()) {
+            fold(R.string.action_archive, stored.size, archiveOpen) { archiveOpen = !archiveOpen }
+            if (archiveOpen) section(stored)
+        }
         // 並べ替えの間は木にせず、ルーチンをまとめて並べる (区切りの中だけで動かす)。
         // ふだんは、普通のマクロからたどれないルーチンだけを下にまとめる (1.0.206)。
         val reachable = mutableSetOf<String>()
-        val queue = ArrayDeque(plain)
+        val queue = ArrayDeque(plain + stored)
         while (queue.isNotEmpty()) calls[queue.removeFirst()].orEmpty().filter { it in routines && reachable.add(it) }.forEach(queue::add)
         val loose = if (arranging) routineNames else routineNames.filter { it !in reachable }
         if (loose.isNotEmpty()) {
             val open = routinesOpen || arranging
-            add(ActionUi.label(this, (if (open) "▾ " else "▸ ") +
-                getString(if (arranging) R.string.action_routines else R.string.action_routines_unused, loose.size),
-                13f, ActionUi.mutedColor, ActionUi.medium).apply {
-                setPadding(dp(4), dp(10), dp(4), dp(6))
-                foreground = ActionUi.pressable(this@ActionMacrosEditor, 8)
-                isClickable = true
-                setOnClickListener { routinesOpen = !routinesOpen; render() }
-            })
-            if (open) loose.forEach { macroRow(it, loose) }
+            fold(if (arranging) R.string.action_routines else R.string.action_routines_unused, loose.size, open) { routinesOpen = !routinesOpen }
+            if (open) section(loose)
         }
         add(note(R.string.action_edit_intro))
     }
-    /** Saves at once, so leaving the tab mid-arrangement loses nothing. */
-    private fun moveSaved(savedName: String, neighbour: String) {
-        val order = names.toMutableList()
-        val from = order.indexOf(savedName); val to = order.indexOf(neighbour)
-        if (from < 0 || to < 0) return
-        order[from] = neighbour; order[to] = savedName
-        names = order; render()
-        io({ store.reorder(order); store.names() }) { names = it; if (!editing) render() }
+    /** 並べ替え中の 1 行: 名前、「しまう」か「出す」、右端に ≡。ルーチンは別に畳んであるので、しまう印は出さない。 */
+    private fun arrangeRow(savedName: String, reorder: ActionReorder): View = ActionUi.card(this, vertical = false).apply {
+        setPadding(dp(10), dp(2), dp(2), dp(2))
+        addView(ActionUi.label(this@ActionMacrosEditor, savedName, 13f, ActionUi.textColor, ActionUi.medium).apply {
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (savedName !in routines) {
+            val label = getString(if (savedName in archived) R.string.action_archive_out else R.string.action_archive_in)
+            addView(ActionUi.iconCell(this@ActionMacrosEditor, label, "$savedName: $label", size = 12f) { toggleArchived(savedName) })
+        }
+        addView(reorder.grip(savedName))
     }
+    /** Saves at once, so leaving the tab mid-arrangement loses nothing. The list redraws when the row has settled. */
+    private fun commitOrder(section: List<String>) {
+        val order = ActionReorder.merge(names, section)
+        names = order
+        keepArrangement { store.reorder(order) }
+    }
+    private fun toggleArchived(savedName: String) {
+        val value = savedName !in archived
+        archived = if (value) archived + savedName else archived - savedName
+        render()
+        keepArrangement { store.setArchived(savedName, value) }
+    }
+    /** 並びとアーカイブの保存。頼んだ順に 1 つずつ書く。書けなければ理由を出し、保存されている状態へ戻す。 */
+    private fun keepArrangement(write: () -> Unit) {
+        val turn = ++arrangement
+        val previous = arrangementJob
+        arrangementJob = scope.launch {
+            previous?.join()
+            try { withContext(NonCancellable + Dispatchers.IO) { write() } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failure(e); if (turn == arrangement) refresh() }
+        }
+    }
+    private var arrangementJob: Job? = null
     private fun openEditor(savedName: String, saved: String?, source: String = ActionEditorDocument.EMPTY) {
         editorScrollY = 0; renderedEditing = false
         editing = true; name = savedName; originalName = savedName.takeIf { saved != null }

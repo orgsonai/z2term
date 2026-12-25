@@ -109,7 +109,8 @@ internal object ActionRuntime {
     }
     /** 選んで実行する帯。～ の初めの状態は、選んだマクロの見出しの `human=` (読めなければ切り)。 */
     private fun showPicker(app: Context, host: android.accessibilityservice.AccessibilityService, names: List<String>, first: String?) {
-        ActionRunOverlay.showPicker(host, names, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) },
+        val archived = runCatching { store(app).archived() }.getOrDefault(emptySet())
+        ActionRunOverlay.showPicker(host, names, archived, first, human = { name -> runCatching { store(app).read(name).humanLevel > 0 }.getOrDefault(false) },
             level = { name -> runCatching { store(app).read(name).humanLevel }.getOrDefault(0).takeIf { it > 0 } ?: ActionHumanize.DEFAULT_LEVEL },
             setLevel = { name, level -> saveHumanLevel(app, name, level) },
             dragSpeed = { name -> runCatching { store(app).read(name).dragSpeed }.getOrDefault(1) },

@@ -270,4 +270,8 @@
     <string name="action_fail_no_input">Aucun champ de saisie sélectionné ; touchez d’abord le champ</string>
     <string name="action_fail_outside">La position est hors de l’écran ou de la fenêtre de l’application</string>
     <string name="action_fail_gesture">Android n’a pas terminé le toucher</string>
+    <string name="action_archive">Archives (%1$d)</string>
+    <string name="action_archive_in">Archiver</string>
+    <string name="action_archive_out">Ressortir</string>
+    <string name="action_arrange_hint">Faites glisser ≡ vers le haut ou le bas pour réorganiser. « Archiver » range la macro dans les archives ; elle peut toujours y être lancée.</string>
 </resources>

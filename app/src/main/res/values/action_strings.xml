@@ -272,4 +272,8 @@
     <string name="action_fail_no_input">No input field is selected; tap the field first</string>
     <string name="action_fail_outside">The position is outside the screen or the app’s window</string>
     <string name="action_fail_gesture">Android did not complete the touch</string>
+    <string name="action_archive">Archive (%1$d)</string>
+    <string name="action_archive_in">Archive</string>
+    <string name="action_archive_out">Restore</string>
+    <string name="action_arrange_hint">Drag ≡ up or down to reorder. Archive moves a macro into the archive folder; it still runs from there.</string>
 </resources>

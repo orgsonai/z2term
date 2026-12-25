@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.182 (versionCode 1355)** The action macro list has an Archive for macros you rarely use. Press Reorder, then Archive to put one away or Restore to bring it back. Tap the archive to open or close it; the macros inside still run. The bar that picks and runs a macro works the same way. Tiles, panels and calls from other macros keep working for archived macros. To reorder, grab ≡ and drag, as in the other command-sheet tabs, instead of pressing ↑ ↓.
+
 **1.2.181 (versionCode 1354)** The guide list now describes Painter as "sample macro: draw pictures with your finger", so it is clear that it is a bundled sample. It works as before.
 
 **1.2.180 (versionCode 1353)** When the app language differs from the phone's, the screen macro bar ("step 1/16" and so on), quick-settings tiles and ongoing notifications appeared in the phone's language. They now use the language chosen in the app.

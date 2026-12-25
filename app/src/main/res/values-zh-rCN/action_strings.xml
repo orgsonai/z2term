@@ -271,4 +271,8 @@
     <string name="action_fail_no_input">没有选中输入框，请先点按输入框</string>
     <string name="action_fail_outside">位置在屏幕或应用窗口之外</string>
     <string name="action_fail_gesture">Android 未完成触摸操作</string>
+    <string name="action_archive">归档（%1$d）</string>
+    <string name="action_archive_in">归档</string>
+    <string name="action_archive_out">取出</string>
+    <string name="action_arrange_hint">按住 ≡ 上下拖动即可排序。点“归档”会把宏收进归档，在归档里也能运行。</string>
 </resources>

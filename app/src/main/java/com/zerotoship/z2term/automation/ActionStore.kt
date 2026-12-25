@@ -28,21 +28,40 @@ internal class ActionStore(private val root: File) {
     fun reorder(order: List<String>) = synchronized(lock) {
         val saved = names()
         val arranged = order.filter { it in saved }.distinct()
-        val text = (arranged + saved.filter { it !in arranged }).joinToString("\n", postfix = "\n")
-        check(root.isDirectory || root.mkdirs()) { "Cannot create action macro directory" }
-        val target = File(root, ORDER_FILE)
-        require(!Files.isSymbolicLink(target.toPath())) { "Macro files cannot be symbolic links" }
-        val temp = Files.createTempFile(root.toPath(), ".order-", ".tmp")
-        try {
-            temp.toFile().writeText(text)
-            Files.move(temp, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally { Files.deleteIfExists(temp) }
+        writeNames(ORDER_FILE, arranged + saved.filter { it !in arranged })
     }
 
-    private fun readOrder(): List<String> {
-        val file = File(root, ORDER_FILE)
+    private fun readOrder(): List<String> = readNames(ORDER_FILE)
+
+    /**
+     * アーカイブにしまったマクロ (1.2.182)。名前を [ARCHIVE_FILE] に並べるだけで、定義のファイルは動かさない。
+     * だから `call`・タイル・エッジパネル・`z2-action` からは、しまったあとも同じ名前で動く。
+     */
+    fun archived(): Set<String> = synchronized(lock) { readNames(ARCHIVE_FILE).toSet().let { kept -> names().filter { it in kept }.toSet() } }
+
+    /** [name] をアーカイブへしまう / 出す。並び ([ORDER_FILE]) は変えないので、出すと元の位置に戻る。 */
+    fun setArchived(name: String, value: Boolean) = synchronized(lock) {
+        require(file(name).isFile) { "No action macro: $name" }
+        val before = archived()
+        val after = if (value) before + name else before - name
+        if (after != before) writeNames(ARCHIVE_FILE, after.toList())
+    }
+
+    private fun readNames(name: String): List<String> {
+        val file = File(root, name)
         if (!file.isFile || Files.isSymbolicLink(file.toPath()) || file.length() > 64 * 1024) return emptyList()
         return runCatching { file.readLines() }.getOrDefault(emptyList()).map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private fun writeNames(name: String, lines: List<String>) {
+        check(root.isDirectory || root.mkdirs()) { "Cannot create action macro directory" }
+        val target = File(root, name)
+        require(!Files.isSymbolicLink(target.toPath())) { "Macro files cannot be symbolic links" }
+        val temp = Files.createTempFile(root.toPath(), "$name-", ".tmp")
+        try {
+            temp.toFile().writeText(lines.joinToString("") { "$it\n" })
+            Files.move(temp, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally { Files.deleteIfExists(temp) }
     }
     fun snapshot(name: String, args: List<String> = emptyList()): ActionProgram = synchronized(lock) { ActionProgram.load(name, args, ::read) }
 
@@ -71,8 +90,11 @@ internal class ActionStore(private val root: File) {
             }.getOrDefault(emptyList())
         }
     }
-    /** 実行の帯・エッジパネル・タイルの選択肢に出すもの (ルーチンを除く)。 */
-    fun runnableNames(): List<String> = synchronized(lock) { routines().let { r -> names().filter { it !in r } } }
+    /** 実行の帯・エッジパネル・タイルの選択肢に出すもの (ルーチンを除く)。アーカイブにしまったものは後ろ (1.2.182)。 */
+    fun runnableNames(): List<String> = synchronized(lock) {
+        val routines = routines(); val archived = archived()
+        names().filter { it !in routines }.partition { it !in archived }.let { (shown, stored) -> shown + stored }
+    }
 
     /** The editor must also be able to repair a definition that no longer parses. */
     fun readText(name: String): String = synchronized(lock) {
@@ -118,6 +140,8 @@ internal class ActionStore(private val root: File) {
         val temp = Files.createTempFile(root.toPath(), ".save-", ".tmp")
         try {
             temp.toFile().writeText(definition.text)
+            // A name left behind by a file removed outside the app must not hide the new macro.
+            if (!file.exists() && name in readNames(ARCHIVE_FILE)) writeNames(ARCHIVE_FILE, readNames(ARCHIVE_FILE) - name)
             Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { Files.deleteIfExists(temp) }
         definition
@@ -126,10 +150,12 @@ internal class ActionStore(private val root: File) {
         val file = file(name)
         require(file.isFile) { "No action macro: $name" }
         check(file.delete()) { "Cannot delete action macro: $name" }
+        if (name in readNames(ARCHIVE_FILE)) writeNames(ARCHIVE_FILE, readNames(ARCHIVE_FILE) - name)
     }
     companion object {
         private val lock = Any()
         /** Next to the definitions, so it travels with them; not an `.actions` file, so never a macro. */
         const val ORDER_FILE = ".order"
+        const val ARCHIVE_FILE = ".archive"
     }
 }
