@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.181 (versionCode 1354)** The guide list now describes Painter as "sample macro: draw pictures with your finger", so it is clear that it is a bundled sample. It works as before.
+
 **1.2.180 (versionCode 1353)** When the app language differs from the phone's, the screen macro bar ("step 1/16" and so on), quick-settings tiles and ongoing notifications appeared in the phone's language. They now use the language chosen in the app.
 
 **1.2.179 (versionCode 1352)** Running a screen macro with many steps no longer pushes earlier runs out of the history. The start and end of the latest 64 runs are now kept apart from the step and branch records. The editor's history lists each finished run once, and shows branch results only for the latest run.
