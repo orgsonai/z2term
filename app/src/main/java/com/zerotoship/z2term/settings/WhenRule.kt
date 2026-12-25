@@ -119,7 +119,26 @@ data class WhenRule(
      * **中身はこのファイルに書かない** (アプリの中に暗号化して置く。ここでは [PromptAnswer.text] は空)。
      */
     val answers: List<PromptAnswer> = emptyList(),
+    /**
+     * `archived=on|off` … アーカイブにしまってある印 (null = しまっていない。1.2.183)。値は**しまう前の ON/OFF** で、
+     * 出すときにそこへ戻す。
+     *
+     * しまっている間は必ず `enabled=0` にする。きっかけの受け口も `z2-when` も古い版も [enabled] だけを見れば
+     * よく、「しまったのに動く」が起きないようにするため。逆に `enabled=1` なら印があってもしまっていない扱い
+     * ([archived])。`z2-when on` で ON にしたルールが、隠れたまま動くことも無い。
+     */
+    val archive: Boolean? = null,
 ) {
+    /** アーカイブにしまってあるか ([archive])。 */
+    val archived: Boolean get() = archive != null && !enabled
+
+    /** しまう (OFF になる) / 出す (しまう前の ON/OFF に戻る)。もうその状態なら同じもの。 */
+    fun withArchived(value: Boolean): WhenRule = when {
+        value == archived -> this
+        value -> copy(enabled = false, archive = enabled)
+        else -> copy(enabled = archive == true, archive = null)
+    }
+
     /**
      * トリガーの種別 (`:` の手前)。例: `charge` / `battery` / `time`。
      *
@@ -163,6 +182,7 @@ data class WhenRule(
             if (a.secret) append("secret=").append(a.prompt).append('\n')
             else append("answer=").append(a.prompt).append(PromptAnswer.SEPARATOR).append(a.text).append('\n')
         }
+        if (archived) append("archived=").append(if (archive == true) "on" else "off").append('\n')
         if (order != NO_ORDER) append("order=").append(order).append('\n')
     }
 
@@ -183,6 +203,7 @@ data class WhenRule(
             var name = ""
             var conditionAny = ""
             var otherwise = ""
+            var archive: Boolean? = null
             val answers = ArrayList<PromptAnswer>()
             text.lineSequence().forEach { line ->
                 val eq = line.indexOf('=')
@@ -195,6 +216,7 @@ data class WhenRule(
                     "trigger" -> trigger = value.trim()
                     "run" -> run = value.trimEnd('\r')
                     "enabled" -> enabled = value.trim() != "0"
+                    "archived" -> archive = value.trim() == "on"
                     // 壊れた値 (手書きの typo 等) は未指定として扱う。並び順のためにルールを
                     // 読めなくするのは割に合わない。
                     "order" -> order = value.trim().toIntOrNull()?.takeIf { it >= 0 } ?: NO_ORDER
@@ -217,7 +239,7 @@ data class WhenRule(
             if (trigger.isBlank() || run.isBlank()) return null
             return WhenRule(
                 id, trigger, run, enabled, order, condition, cooldown, between, days, name,
-                conditionAny, otherwise, answers,
+                conditionAny, otherwise, answers, archive.takeIf { !enabled },
             )
         }
     }

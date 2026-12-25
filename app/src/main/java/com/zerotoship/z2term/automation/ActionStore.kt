@@ -135,7 +135,7 @@ internal class ActionStore(private val root: File) {
     fun save(name: String, raw: String, screen: ActionDefinition.Screen): ActionDefinition = synchronized(lock) {
         val file = file(name)
         val definition = ActionDefinition.parse(raw, screen)
-        require(file.exists() || names().size < 64) { "At most 64 action macros" }
+        require(file.exists() || names().size < MAX_MACROS) { "At most $MAX_MACROS action macros" }
         check(root.isDirectory || root.mkdirs()) { "Cannot create action macro directory" }
         val temp = Files.createTempFile(root.toPath(), ".save-", ".tmp")
         try {
@@ -154,6 +154,8 @@ internal class ActionStore(private val root: File) {
     }
     companion object {
         private val lock = Any()
+        /** 保存できる数 (アーカイブも含む)。1.2.182 までは 64。 */
+        const val MAX_MACROS = 256
         /** Next to the definitions, so it travels with them; not an `.actions` file, so never a macro. */
         const val ORDER_FILE = ".order"
         const val ARCHIVE_FILE = ".archive"

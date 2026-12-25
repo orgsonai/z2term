@@ -56,7 +56,7 @@ internal class DirectShareActivity : QrActivityBase() {
         val state by DirectShareManager.state.collectAsState()
         val store = remember { SshProfileStore(context) }
         val storedProfiles by store.profiles.collectAsState(initial = emptyList())
-        val profiles = storedProfiles.filter { it.hasSsh }
+        val profiles = storedProfiles.filter { it.hasSsh }.sortedBy { it.archived }
         var profileId by rememberSaveable { mutableStateOf(preferences.getString("profile", "").orEmpty()) }
         var origin by rememberSaveable { mutableStateOf(preferences.getString("origin", "").orEmpty()) }
         var port by rememberSaveable { mutableStateOf(preferences.getString("remotePort", "8080").orEmpty()) }

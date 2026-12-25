@@ -126,4 +126,25 @@ class WhenRuleTest {
         val out = rule("boot").serialize()
         assertEquals("trigger=boot\nrun=true\nenabled=1\n", out)
     }
+
+    @Test fun archive_stopsTheRuleAndRestoresItsSwitch() {
+        for (on in listOf(true, false)) {
+            val before = rule("boot").copy(enabled = on, order = 3)
+            val stored = before.withArchived(true)
+            assertTrue(stored.archived)
+            assertEquals(false, stored.enabled)
+            val read = WhenRule.parse("r1", stored.serialize())!!
+            assertEquals(stored, read)
+            // もう一度しまっても、覚えた ON/OFF は変わらない。
+            assertEquals(stored, read.withArchived(true))
+            assertEquals(before, read.withArchived(false))
+        }
+    }
+
+    @Test fun archive_ignoredWhileTheRuleIsOn() {
+        // `z2-when on` は enabled の行だけを書き換える。動いているルールを隠さない。
+        val r = WhenRule.parse("r", "trigger=boot\nrun=true\nenabled=1\narchived=off\n")!!
+        assertEquals(false, r.archived)
+        assertEquals("trigger=boot\nrun=true\nenabled=1\n", r.serialize())
+    }
 }

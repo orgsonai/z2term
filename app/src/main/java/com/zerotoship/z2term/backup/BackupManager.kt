@@ -427,11 +427,14 @@ object BackupManager {
     /**
      * ルールの本文を止めた形にする。`enabled` の行を消して最後に `enabled=0` を置く
      * ([WhenRule.parse] は後の行が勝つ)。ほかの行は手を付けない (知らない項目も残す)。
+     * アーカイブの `archived=on` は `off` にする。そのままだと、出したときに ON になる (1.2.183)。
      */
     internal fun stoppedRule(text: String): String =
         (text.lines().filterNot { line ->
             val eq = line.indexOf('=')
             eq > 0 && line.substring(0, eq).trim() == "enabled"
+        }.map { line ->
+            if (line.substringBefore('=', "").trim() == "archived") "archived=off" else line
         }.dropLastWhile { it.isBlank() } + "enabled=0").joinToString("\n") + "\n"
 
     /**

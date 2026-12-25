@@ -320,6 +320,11 @@ data class SshProfile(
     val services: List<RemoteService> = emptyList(),
     /** [ConnectionProtocol.SERIAL] のときだけ使う。ほかの種類では既定値のまま。 */
     val serial: SerialConfig = SerialConfig(),
+    /**
+     * 一覧の「アーカイブ」にしまってあるか (1.2.183)。**見せる場所だけの印**で、接続・`z2-conn`・常駐トンネルは
+     * 変わらない (しまっただけでトンネルを切ると、外から入る道が黙って消える)。
+     */
+    val archived: Boolean = false,
 ) {
     val hasSsh: Boolean get() = protocol == ConnectionProtocol.SSH
 
@@ -397,6 +402,7 @@ data class SshProfile(
             services.forEach { arr.put(it.toJson(encryptSecrets = true)) }
         })
         if (isSerial) put("serial", serial.toJson())
+        if (archived) put("archived", true)
     }
 
     /**
@@ -434,6 +440,7 @@ data class SshProfile(
             jumpHosts.forEach { arr.put(it.toJson(encryptSecrets = false)) }
         })
         if (isSerial) put("serial", serial.toJson())
+        if (archived) put("archived", true)
     }
 
     companion object {
@@ -468,6 +475,7 @@ data class SshProfile(
             lanHost = o.optString("lanHost"),
             lanPort = o.optInt("lanPort", 0),
             serial = SerialConfig.fromJson(o.optJSONObject("serial")),
+            archived = o.optBoolean("archived", false),
         )
 
         fun fromJson(o: JSONObject): SshProfile = SshProfile(
@@ -500,6 +508,7 @@ data class SshProfile(
             lanHost = o.optString("lanHost"),
             lanPort = o.optInt("lanPort", 0),
             serial = SerialConfig.fromJson(o.optJSONObject("serial")),
+            archived = o.optBoolean("archived", false),
         )
 
         /** 踏み台の配列。旧データには無いので、無ければ「踏み台なし」。 */
@@ -562,6 +571,13 @@ class SshProfileStore(private val context: Context) {
             val list = readList(p[KEY])
             val rank = ids.withIndex().associate { it.value to it.index }
             p[KEY] = serialize(list.sortedBy { rank[it.id] ?: Int.MAX_VALUE })
+        }
+    }
+
+    /** アーカイブへしまう / 出す (1.2.183)。並びは変えないので、出すと元の位置に戻る。 */
+    suspend fun setArchived(id: String, archived: Boolean) {
+        context.sshDataStore.edit { p ->
+            p[KEY] = serialize(readList(p[KEY]).map { if (it.id == id) it.copy(archived = archived) else it })
         }
     }
 

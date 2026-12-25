@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
+import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.collect
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.edge.AndroidActions
 import com.zerotoship.z2term.edge.AppCatalog
+import com.zerotoship.z2term.ui.components.mergeSection
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -297,10 +299,28 @@ internal class ActionMacrosEditor(
             // offset and the finger seemed to travel back by the sheet's own movement. The sheet then shook
             // between following the finger and backing off.
             private var screenTop = 0f
+            // ⚠ Tell Compose about a fling only when this finger really moved the sheet (1.2.183). On that signal
+            // the sheet runs its 300 ms settling animation even when it is already in place, and while it runs the
+            // sheet takes any new finger at once. NestedScrollView signals as the finger lifts, so a touch meant to
+            // stop or reverse the fling dragged the sheet down instead of scrolling the list.
+            private var sheetMoved = false
+            override fun dispatchNestedPreScroll(dx: Int, dy: Int, consumed: IntArray?, offsetInWindow: IntArray?, type: Int): Boolean =
+                super.dispatchNestedPreScroll(dx, dy, consumed, offsetInWindow, type).also {
+                    if (it && type == ViewCompat.TYPE_TOUCH && consumed != null && consumed[1] != 0) sheetMoved = true
+                }
+            override fun dispatchNestedScroll(dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int,
+                offsetInWindow: IntArray?, type: Int, consumed: IntArray) {
+                val before = consumed[1]
+                super.dispatchNestedScroll(dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, offsetInWindow, type, consumed)
+                if (type == ViewCompat.TYPE_TOUCH && consumed[1] != before) sheetMoved = true
+            }
+            override fun dispatchNestedFling(velocityX: Float, velocityY: Float, consumed: Boolean): Boolean =
+                sheetMoved && super.dispatchNestedFling(velocityX, velocityY, consumed)
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                     parent?.requestDisallowInterceptTouchEvent(true)
                     screenTop = ev.rawY - ev.y
+                    sheetMoved = false
                 }
                 val shift = ev.rawY - screenTop - ev.y
                 ev.offsetLocation(0f, shift)
@@ -576,7 +596,7 @@ internal class ActionMacrosEditor(
     }
     /** Saves at once, so leaving the tab mid-arrangement loses nothing. The list redraws when the row has settled. */
     private fun commitOrder(section: List<String>) {
-        val order = ActionReorder.merge(names, section)
+        val order = mergeSection(names, section)
         names = order
         keepArrangement { store.reorder(order) }
     }

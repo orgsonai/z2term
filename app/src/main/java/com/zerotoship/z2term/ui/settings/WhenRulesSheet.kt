@@ -56,6 +56,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
@@ -104,7 +105,11 @@ import com.zerotoship.z2term.ui.components.ProvideStickyFooter
 import com.zerotoship.z2term.ui.components.rememberStickyFooterHost
 import com.zerotoship.z2term.ui.components.Z2TermDragHandle
 import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.ArchiveHeader
+import com.zerotoship.z2term.ui.components.ArchiveMoveButton
 import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.ReorderState
+import com.zerotoship.z2term.ui.components.mergeSection
 import com.zerotoship.z2term.ui.components.reorderItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -192,12 +197,18 @@ fun WhenRulesBody() {
 
     // ドラッグ並べ替え (スニペットタブと同じ操作)。並びは各ルールファイルの `order=` に書く
     // ので、端末から `z2-when` を叩いても消えない。表示順だけで、実行には影響しない。
-    val reorder = rememberReorderState(spacing = 10.dp) { ids ->
+    fun saveOrder(ids: List<String>) {
+        // 渡ってくるのは一覧かアーカイブの片方だけなので、全体の並びへ戻してから書く。
+        val all = mergeSection(rules.map { it.id }, ids)
         scope.launch(Dispatchers.IO) {
-            WhenManager.reorderRules(context, ids)
+            WhenManager.reorderRules(context, all)
             reloadTick++
         }
     }
+    val reorder = rememberReorderState(spacing = 10.dp) { saveOrder(it) }
+    // アーカイブにしまったルール (1.2.183)。並べ替えられるのは、それぞれの中だけ。
+    val stored = rememberReorderState(spacing = 10.dp) { saveOrder(it) }
+    var archiveOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(reloadTick) {
         while (true) {
             rules = runCatching { WhenManager.loadRules(context) }.getOrDefault(emptyList())
@@ -224,7 +235,13 @@ fun WhenRulesBody() {
             reloadTick++
         }
     }
-    DisposableEffect(Unit) { onDispose { deleteRemoved(reorder.removals.take()) } }
+    fun takeRemoved() = deleteRemoved(reorder.removals.take() + stored.removals.take())
+    fun setArranging(on: Boolean) {
+        if (!on) takeRemoved()
+        reorder.arranging = on
+        stored.arranging = on
+    }
+    DisposableEffect(Unit) { onDispose { takeRemoved() } }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -285,8 +302,7 @@ fun WhenRulesBody() {
             if (rules.isNotEmpty() || reorder.arranging) {
                 PillButton(label = stringResource(if (reorder.arranging) R.string.list_reorder_done else R.string.list_edit),
                     accent = reorder.arranging) {
-                    if (reorder.arranging) deleteRemoved(reorder.removals.take())
-                    reorder.arranging = !reorder.arranging
+                    setArranging(!reorder.arranging)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
             }
@@ -316,33 +332,54 @@ fun WhenRulesBody() {
         }
 
         // 「編集」中はコマンド一覧を閉じない。戻るは「完了」と同じ (1.2.10)。
-        ReportArranging(reorder.arranging) { deleteRemoved(reorder.removals.take()); reorder.arranging = false }
-        if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
+        ReportArranging(reorder.arranging) { setArranging(false) }
+        if (reorder.arranging) {
+            ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
+            ArrangeUndoBar(stored.removals) { stored.undoRemove() }
+        }
         if (rules.isEmpty()) {
             HintBox(stringResource(R.string.when_empty))
         } else {
-            reorder.sync(rules.map { it.id })
-            val byId = rules.associateBy { it.id }
-            reorder.order.mapNotNull { byId[it] }.forEach { rule ->
-                // key(id) でノード identity を固定 → 並べ替え中も掴んだ行に指が追従する。
-                key(rule.id) {
-                    WhenRuleRow(
-                        rule = rule,
-                        lastFiredAt = lastFired[rule.id],
-                        modifier = Modifier.reorderItem(reorder, rule.id),
-                        arranging = reorder.arranging,
-                        handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(rule.id) }) },
-                        grip = { ReorderHandle(reorder, rule.id) },
-                        onToggle = { checked ->
-                            scope.launch(Dispatchers.IO) {
-                                WhenManager.setRuleEnabled(context, rule.id, checked)
-                                reloadTick++
-                            }
-                        },
-                        onRunNow = { scope.launch(Dispatchers.IO) { WhenManager.runNow(context, rule) } },
-                        onEdit = { isNew = false; editing = rule }
-                    )
+            @Composable
+            fun section(state: ReorderState, members: List<WhenRule>) {
+                state.sync(members.map { it.id })
+                val byId = members.associateBy { it.id }
+                state.order.mapNotNull { byId[it] }.forEach { rule ->
+                    // key(id) でノード identity を固定 → 並べ替え中も掴んだ行に指が追従する。
+                    key(rule.id) {
+                        WhenRuleRow(
+                            rule = rule,
+                            lastFiredAt = lastFired[rule.id],
+                            modifier = Modifier.reorderItem(state, rule.id),
+                            arranging = state.arranging,
+                            handle = { ArrangeDeleteButton(onClick = { state.removeLater(rule.id) }) },
+                            grip = {
+                                ArchiveMoveButton(rule.archived) {
+                                    scope.launch(Dispatchers.IO) {
+                                        WhenManager.setRuleArchived(context, rule.id, !rule.archived)
+                                        reloadTick++
+                                    }
+                                }
+                                ReorderHandle(state, rule.id)
+                            },
+                            onToggle = { checked ->
+                                scope.launch(Dispatchers.IO) {
+                                    WhenManager.setRuleEnabled(context, rule.id, checked)
+                                    reloadTick++
+                                }
+                            },
+                            onRunNow = { scope.launch(Dispatchers.IO) { WhenManager.runNow(context, rule) } },
+                            onEdit = { isNew = false; editing = rule }
+                        )
+                    }
                 }
+            }
+            val (archivedRules, shownRules) = rules.partition { it.archived }
+            section(reorder, shownRules)
+            // 「編集」中は、空でもしまう先として見せる。
+            if (archivedRules.isNotEmpty() || reorder.arranging) {
+                ArchiveHeader(archivedRules.size, archiveOpen) { archiveOpen = !archiveOpen }
+                if (archiveOpen) section(stored, archivedRules)
             }
         }
 

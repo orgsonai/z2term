@@ -27,4 +27,9 @@ class BackupStopAutomationTest {
         assertEquals("trigger=boot\nrun=x\nenabled=0\n", stopped)
         assertFalse(parse(stopped).enabled)
     }
+
+    @Test fun archivedRuleStaysStoppedWhenTakenOut() {
+        val stopped = BackupManager.stoppedRule("trigger=boot\nrun=true\nenabled=0\narchived=on\n")
+        assertEquals("trigger=boot\nrun=true\narchived=off\nenabled=0\n", stopped)
+    }
 }

@@ -1,5 +1,6 @@
 package com.zerotoship.z2term.automation
 
+import com.zerotoship.z2term.ui.components.mergeSection
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,6 +26,6 @@ class ActionReorderTest {
     @Test fun sectionOrderLeavesOtherMacrosInPlace() {
         assertEquals(listOf("b", "c", "a"), ActionReorder.moved(listOf("a", "b", "c"), 0, 2))
         assertEquals(listOf("c", "x", "a", "y", "b"),
-            ActionReorder.merge(listOf("a", "x", "b", "y", "c"), listOf("c", "a", "b")))
+            mergeSection(listOf("a", "x", "b", "y", "c"), listOf("c", "a", "b")))
     }
 }

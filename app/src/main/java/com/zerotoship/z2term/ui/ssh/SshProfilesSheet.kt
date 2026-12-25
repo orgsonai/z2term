@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,11 @@ import com.zerotoship.z2term.ui.components.ArrangeUndoBar
 import com.zerotoship.z2term.ui.components.ReportArranging
 import com.zerotoship.z2term.ui.components.launchDetached
 import com.zerotoship.z2term.ui.components.rememberReorderState
+import com.zerotoship.z2term.ui.components.ArchiveHeader
+import com.zerotoship.z2term.ui.components.ArchiveMoveButton
 import com.zerotoship.z2term.ui.components.ReorderHandle
+import com.zerotoship.z2term.ui.components.ReorderState
+import com.zerotoship.z2term.ui.components.mergeSection
 import com.zerotoship.z2term.ui.components.reorderItem
 import com.zerotoship.z2term.ui.components.StickyFooter
 import com.zerotoship.z2term.ui.theme.ZtsError
@@ -139,7 +144,15 @@ fun SshProfilesBody(
     // 「設定が ON」しか分からず、0.8.367 で LAN 到達性の担保になった以上それでは足りない。
     // ⚠ 常駐対象が 1 つも無いときはループを回さない (シートを開いている間ずっと動くため)。
     // 並べ替え (常駐サーバー・スニペットと同じ操作。1.1.29): 見出しの「編集」の間だけ✕ の左隣の ≡ を掴んで動かせ、離したところで並びを保存する
-    val reorder = rememberReorderState(spacing = 10.dp) { ids -> scope.launch { store.reorder(ids) } }
+    fun saveOrder(ids: List<String>) {
+        // 渡ってくるのは一覧かアーカイブの片方だけなので、全体の並びへ戻してから書く。
+        val all = mergeSection(profiles.map { it.id }, ids)
+        scope.launch { store.reorder(all) }
+    }
+    val reorder = rememberReorderState(spacing = 10.dp) { saveOrder(it) }
+    // アーカイブにしまった接続先 (1.2.183)。並べ替えられるのは、それぞれの中だけ。
+    val stored = rememberReorderState(spacing = 10.dp) { saveOrder(it) }
+    var archiveOpen by rememberSaveable { mutableStateOf(false) }
     // 消すのは見出しの「編集」で ✕ を押したときだけ (1.1.118)。✕ はその場で一覧から外し、「完了」か
     // 画面を離れたときに本当に消す (それまでは「元に戻す」で戻せる)。ふだんは削除ボタンを出さない
     // (0.8.452 の確認ダイアログは、「削除」が「編集」の隣に常に出ていたためのもので、要らなくなった)。
@@ -147,7 +160,13 @@ fun SshProfilesBody(
     fun deleteRemoved(ids: List<String>) {
         if (ids.isNotEmpty()) launchDetached { ids.forEach { store.delete(it) } }
     }
-    DisposableEffect(Unit) { onDispose { deleteRemoved(reorder.removals.take()) } }
+    fun takeRemoved() = deleteRemoved(reorder.removals.take() + stored.removals.take())
+    fun setArranging(on: Boolean) {
+        if (!on) takeRemoved()
+        reorder.arranging = on
+        stored.arranging = on
+    }
+    DisposableEffect(Unit) { onDispose { takeRemoved() } }
     val hasResidentTunnel = profiles.any { it.hasSsh && it.residentTunnel }
     var tunnelStatuses by remember { mutableStateOf<List<TunnelManager.Status>>(emptyList()) }
     LaunchedEffect(hasResidentTunnel) {
@@ -171,33 +190,49 @@ fun SshProfilesBody(
                 onNew = { editing = newProfile() },
                 arranging = reorder.arranging,
                 canArrange = profiles.isNotEmpty() || reorder.arranging,
-                onArrange = {
-                    if (reorder.arranging) deleteRemoved(reorder.removals.take())
-                    reorder.arranging = !reorder.arranging
-                },
+                onArrange = { setArranging(!reorder.arranging) },
             )
             // 「編集」中はコマンド一覧を閉じない。戻るは「完了」と同じ (1.2.10)。
-            ReportArranging(reorder.arranging) { deleteRemoved(reorder.removals.take()); reorder.arranging = false }
-            if (reorder.arranging) ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
+            ReportArranging(reorder.arranging) { setArranging(false) }
+            if (reorder.arranging) {
+                ArrangeUndoBar(reorder.removals) { reorder.undoRemove() }
+                ArrangeUndoBar(stored.removals) { stored.undoRemove() }
+            }
             if (profiles.isEmpty()) {
                 EmptyState()
             } else {
-                reorder.sync(profiles.map { it.id })
-                val byId = profiles.associateBy { it.id }
-                reorder.order.mapNotNull { byId[it] }.forEach { p -> key(p.id) {
-                    ProfileRow(
-                        modifier = Modifier.reorderItem(reorder, p.id),
-                        arranging = reorder.arranging,
-                        handle = { ArrangeDeleteButton(onClick = { reorder.removeLater(p.id) }) },
-                        grip = { ReorderHandle(reorder, p.id) },
-                        profile = p,
-                        tunnel = tunnelStatuses.firstOrNull { it.profileId == p.id },
-                        onConnect = { connect(p) },
-                        onSftp = { onSftp(p) },
-                        onService = { service -> onService(p, service) },
-                        onEdit = { editing = p }
-                    )
-                } }
+                @Composable
+                fun section(state: ReorderState, members: List<SshProfile>) {
+                    state.sync(members.map { it.id })
+                    val byId = members.associateBy { it.id }
+                    state.order.mapNotNull { byId[it] }.forEach { p -> key(p.id) {
+                        ProfileRow(
+                            modifier = Modifier.reorderItem(state, p.id),
+                            arranging = state.arranging,
+                            handle = { ArrangeDeleteButton(onClick = { state.removeLater(p.id) }) },
+                            grip = {
+                                ArchiveMoveButton(p.archived) { scope.launch { store.setArchived(p.id, !p.archived) } }
+                                ReorderHandle(state, p.id)
+                            },
+                            profile = p,
+                            tunnel = tunnelStatuses.firstOrNull { it.profileId == p.id },
+                            onConnect = { connect(p) },
+                            onSftp = { onSftp(p) },
+                            onService = { service -> onService(p, service) },
+                            onEdit = { editing = p }
+                        )
+                    } }
+                }
+                val (archivedProfiles, shownProfiles) = profiles.partition { it.archived }
+                section(reorder, shownProfiles)
+                // 「編集」中は、空でもしまう先として見せる。常駐トンネルはしまっても動くので、見出しに印を出す。
+                if (archivedProfiles.isNotEmpty() || reorder.arranging) {
+                    ArchiveHeader(
+                        archivedProfiles.size, archiveOpen,
+                        mark = if (archivedProfiles.any { it.hasSsh && it.residentTunnel }) " ⏻" else "",
+                    ) { archiveOpen = !archiveOpen }
+                    if (archiveOpen) section(stored, archivedProfiles)
+                }
             }
         } else {
             EditForm(
@@ -771,6 +806,7 @@ private fun EditForm(
                                 protocol = ConnectionProtocol.SERIAL,
                                 host = "",
                                 user = "",
+                                archived = initial.archived,
                                 serial = serialCfg.copy(
                                     baudRate = baudText.toIntOrNull()?.takeIf { it > 0 }
                                         ?: SerialConfig.DEFAULT_BAUD,

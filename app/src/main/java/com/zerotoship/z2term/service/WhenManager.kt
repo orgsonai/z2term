@@ -954,6 +954,13 @@ object WhenManager {
         reload(context)
     }
 
+    /** アーカイブへしまう / 出す (1.2.183)。しまうと OFF になり、出すとしまう前の ON/OFF に戻る ([WhenRule.withArchived])。 */
+    fun setRuleArchived(context: Context, ruleId: String, archived: Boolean) {
+        val f = File(whenDir(context), "$ruleId.rule")
+        val rule = runCatching { WhenRule.parse(ruleId, f.readText()) }.getOrNull() ?: return
+        saveRule(context, rule.withArchived(archived))
+    }
+
     /**
      * 画面から作った / 直したルールを書く（0.8.272）。書けたら true。
      *

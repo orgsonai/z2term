@@ -569,6 +569,51 @@ fun ArrangeUndoBar(removals: PendingRemovals, onUndo: () -> Unit) {
 }
 
 /**
+ * 全体の並び [all] のうち、[section] の名前が占めている場所だけを [section] の順に入れ直す (1.2.183)。
+ * 一覧をアーカイブなどの区切りに分けて見せるとき、区切りの中だけの並べ替えを全体の並びへ戻すのに使う。
+ */
+fun mergeSection(all: List<String>, section: List<String>): List<String> {
+    val members = section.filter { it in all }
+    val next = members.iterator()
+    return all.map { if (it in members) next.next() else it }
+}
+
+/** 一覧の下の「▸ アーカイブ（数）」(1.2.183)。押して開閉する。[mark] は中で動いているものがある印。 */
+@Composable
+fun ArchiveHeader(count: Int, open: Boolean, mark: String = "", onToggle: () -> Unit) {
+    Text(
+        text = (if (open) "▾ " else "▸ ") + stringResource(R.string.action_archive, count) + mark,
+        color = ZtsTextSecondary,
+        fontSize = 13.sp,
+        fontFamily = FontFamily.Monospace,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 4.dp, vertical = 10.dp)
+    )
+}
+
+/** 「編集」中に ≡ の左に出す「しまう」/「出す」(1.2.183)。 */
+@Composable
+fun ArchiveMoveButton(archived: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(if (archived) R.string.action_archive_out else R.string.action_archive_in),
+            color = ZtsTextSecondary,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+/**
  * 「編集」中の一覧を持つシートへ、編集中かどうかと「編集を終える」処理を知らせる先 (1.2.10)。
  * コマンド一覧のシートが渡し、編集の間は下スワイプ・外側のタップで閉じず、戻るは「完了」と同じにする
  * (行を動かしている指でシートごと閉じてしまうため。利用者の要望)。

@@ -162,12 +162,5 @@ internal class ActionReorder(
 
         fun moved(names: List<String>, from: Int, to: Int): List<String> =
             names.toMutableList().also { it.add(to, it.removeAt(from)) }
-
-        /** 全体の並び [all] のうち、[section] の名前が占めている場所だけを [section] の順に入れ直す。 */
-        fun merge(all: List<String>, section: List<String>): List<String> {
-            val members = section.filter { it in all }
-            val next = members.iterator()
-            return all.map { if (it in members) next.next() else it }
-        }
     }
 }

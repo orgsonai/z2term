@@ -39,7 +39,7 @@ Open Command list → Automation → Screen actions. The list and editor appear 
 
 Each row ends with ▶ to run, Duplicate, ✎ to edit and ✕ to delete (0.8.603). Reorder above the list puts ≡ at the right of each row. Grab it and move up or down; the order is saved when you let go, and the list scrolls when you hold a row near its edge (1.2.182). Done returns to the usual rows.
 
-**Archive (1.2.182)**: to put away macros you rarely use, press Reorder and then Archive on the row. They go under "Archive (count)" at the bottom of the list. Tap it to open or close it; the macros inside still run with ▶ and can be edited. To bring one back, press Restore while reordering, and it returns to its old place. The bar that picks and runs a macro folds them the same way. The name does not change, so `call`, tiles, the edge panel and `z2-action` keep working, and `z2-action list` still shows them. Archived macros count towards the limit of 64. Their names are kept in `/root/.z2term/actions/.archive`.
+**Archive (1.2.182)**: to put away macros you rarely use, press Reorder and then Archive on the row. They go under "Archive (count)" at the bottom of the list. Tap it to open or close it; the macros inside still run with ▶ and can be edited. To bring one back, press Restore while reordering, and it returns to its old place. The bar that picks and runs a macro folds them the same way. The name does not change, so `call`, tiles, the edge panel and `z2-action` keep working, and `z2-action list` still shows them. Archived macros count towards the limit of 256 (64 up to 1.2.182). Their names are kept in `/root/.z2term/actions/.archive`.
 
  The order is kept in `/root/.z2term/actions/.order`, and `z2-action list` follows it; macros not yet arranged follow in name order. It shows execution state, step progress, a Stop button and up to 32 recent start/branch/end records. GUI runs that use the foreground screen move z2term to the background and wait for the other app before starting. Rotation retains the name, definition and current step draft.
 
@@ -618,7 +618,7 @@ All points of both touch paths must be inside the visible target application win
 
 Each step waits for completion: shell exit code or Android's gesture callback. Rejection, cancellation or a missing callback prevents successors. Timed scrolling also waits for its final dispatched stroke to end. `launch` waits until the launched app is in front before the next step (1.0.111). It used to complete when the request was accepted, so on a slow start the next step took the screen behind as its target and stopped with "Target application changed" once the app arrived. If the app is not in front within 10 seconds, the step fails. To wait for the app's content to settle after it is in front, keep using `wait` or `wait-ui`.
 
-Limits: 64 source instructions and 64KiB per macro, 64 saved definitions, and names of 1–64 letters, digits, underscores or hyphens. Panels and handles are temporarily hidden during execution. Unsaved panel edits must be saved or cancelled before a macro can start.
+Limits: 64 source instructions and 64KiB per macro, 256 saved definitions, and names of 1–64 letters, digits, underscores or hyphens. Panels and handles are temporarily hidden during execution. Unsaved panel edits must be saved or cancelled before a macro can start.
 
 ## Existing automation
 
