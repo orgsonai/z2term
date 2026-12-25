@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
-import androidx.core.widget.NestedScrollView
 import com.zerotoship.z2term.R
 import com.zerotoship.z2term.ui.components.REORDER_SETTLE_MS
 
@@ -23,12 +22,21 @@ import com.zerotoship.z2term.ui.components.REORDER_SETTLE_MS
 internal class ActionReorder(
     private val context: Context,
     private val list: LinearLayout,
-    private val scroll: () -> NestedScrollView?,
+    private val scroll: Scroll,
     /** 指を離した。新しい並びをすぐ保存する。 */
     private val commit: (List<String>) -> Unit,
     /** 着地し終わった。一覧を描き直す。 */
     private val settled: () -> Unit
 ) {
+    /** 一覧を流しているもの (画面によって View か Compose)。位置と大きさは px。 */
+    interface Scroll {
+        val y: Int
+        /** 見える範囲の、画面の上での上端と高さ。 */
+        val top: Int
+        val height: Int
+        fun by(dy: Int)
+    }
+
     private val names = mutableListOf<String>()
     private var from = -1
     private var to = -1
@@ -75,7 +83,7 @@ internal class ActionReorder(
         tops = rows.map { it.top }; heights = rows.map { it.height }
         gap = ActionUi.dp(context, ActionUi.GAP)
         from = index; to = index
-        startY = rawY; fingerY = rawY; startScroll = scroll()?.scrollY ?: 0
+        startY = rawY; fingerY = rawY; startScroll = scroll.y
         // Above its neighbours, without the shadow a raised view would cast.
         list.getChildAt(index).apply { outlineProvider = null; translationZ = 1f }
         frame = object : Runnable {
@@ -85,7 +93,7 @@ internal class ActionReorder(
     }
 
     /** 指の移動に、掴んでから自動で流れたぶんを足したもの。 */
-    private fun wanted() = fingerY - startY + (scroll()?.scrollY ?: 0) - startScroll
+    private fun wanted() = fingerY - startY + scroll.y - startScroll
     private fun highest() = (tops.first() - tops[from]).toFloat()
     private fun lowest() = (tops.last() + heights.last() - tops[from] - heights[from]).toFloat()
 
@@ -108,17 +116,16 @@ internal class ActionReorder(
 
     /** 掴んだまま画面の端へ寄せている間、まだ先に行があるほうへ流す。 */
     private fun autoScroll() {
-        val view = scroll() ?: return
-        val top = IntArray(2).also(view::getLocationOnScreen)[1]
+        val top = scroll.top
         val edge = ActionUi.dp(context, 56); val pace = ActionUi.dp(context, 8)
         val delta = when {
             fingerY < top + edge && wanted() > highest() -> -pace
-            fingerY > top + view.height - edge && wanted() < lowest() -> pace
+            fingerY > top + scroll.height - edge && wanted() < lowest() -> pace
             else -> return
         }
-        val before = view.scrollY
-        view.scrollBy(0, delta)
-        if (view.scrollY != before) update()
+        val before = scroll.y
+        scroll.by(delta)
+        if (scroll.y != before) update()
     }
 
     private fun end(keep: Boolean) {

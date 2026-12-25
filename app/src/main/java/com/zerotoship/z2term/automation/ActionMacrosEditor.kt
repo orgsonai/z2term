@@ -13,7 +13,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
-import androidx.core.view.ViewCompat
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleEventObserver
@@ -42,12 +45,14 @@ internal class ActionMacrosEditor(
     private val activity: ComponentActivity,
     savedInstanceState: Bundle?,
     private val embedded: Boolean = false,
+    /** 一覧を流す外側のスクロール (コマンド一覧の中だけ。ほかのタブと同じもの)。 */
+    private val hostScroll: ScrollState? = null,
     private val onClose: () -> Unit
 ) : ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_DayNight) {
-    // ⚠ Compose's AndroidView forwards nested scrolling only when this outermost view has it enabled
-    // (AndroidViewHolder asks the hosted view). Without it, the drag the editor leaves over at its top was
-    // dropped, so pulling the command sheet down to close worked only from its handle (1.0.106).
-    val view = FrameLayout(this).apply { isNestedScrollingEnabled = true }
+    val view = FrameLayout(this)
+    /** 編集画面でない (一覧か鍵の案内)。コマンド一覧の中では、この間だけ外側の [hostScroll] が流す。 */
+    var listMode by mutableStateOf(true)
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var disposed = false
     var editing = false
@@ -81,7 +86,10 @@ internal class ActionMacrosEditor(
     /** 並び・アーカイブの保存の通し番号。続けて動かしたとき、先の保存の結果で後の並びを戻さない。 */
     private var arrangement = 0
     /** While arranging, each row shows its archive button and the ≡ grip in place of its actions. */
-    private var arranging = false
+    var arranging = false
+        private set
+    /** 「完了」と同じ。並びはそのつど保存してある。 */
+    fun finishArranging() { arranging = false; render() }
     private var apps = emptyList<AppCatalog.LaunchableApp>()
     private lateinit var body: LinearLayout
     private var statusView: TextView? = null
@@ -90,13 +98,15 @@ internal class ActionMacrosEditor(
     private var statusJob: Job? = null
     private val dialogs = mutableListOf<Dialog>()
     private var scrollView: NestedScrollView? = null
+    /** いま [view] に入れてある枠。 */
+    private var frame: View? = null
     private var renderedEditing = false
     /** 前に描いたのが一覧か。一覧のまま描き直すときは枠を作り直さない ([render])。 */
     private var renderedList = false
     private var editorScrollY = 0
     private val store get() = ActionRuntime.store(this)
 
-    val scrollY: Int get() = scrollView?.scrollY ?: 0
+    private val scrollY: Int get() = scrollView?.scrollY ?: 0
     private val observer = LifecycleEventObserver { _, event ->
         when (event) {
             Lifecycle.Event.ON_START -> render()
@@ -278,7 +288,7 @@ internal class ActionMacrosEditor(
         // 一覧のまま描き直すとき (ルーチンの開閉・並べ替え・更新) は、スクロールの枠をそのまま使い、中身だけ入れ替える。
         // ⚠ 枠を作り直すと、新しい枠は先頭から描かれる。1.0.205 は作り直した後で元の位置へ戻していたが、
         // その間の 1 コマだけ先頭が見え、木を開閉するたびに一瞬上へ飛んで見えた (1.0.214)。
-        val keepFrame = renderedList && unlocked && !editing && scrollView?.parent === view
+        val keepFrame = renderedList && unlocked && !editing && frame?.parent === view
         // A lock screen has no editor scroll position to save over the retained draft.
         renderedEditing = editing && unlocked
         renderedList = unlocked && !editing
@@ -289,50 +299,35 @@ internal class ActionMacrosEditor(
         }
         // The body of every command-sheet tab: 16dp sides, 10dp above, 24dp below, 10dp between items.
         body = column().apply { setPadding(dp(ActionUi.GUTTER), dp(10), dp(ActionUi.GUTTER), dp(24)) }
+        listMode = !renderedEditing
+        view.removeAllViews()
+        if (embedded && !renderedEditing) {
+            // コマンド一覧の中では、スクロールをほかのタブと同じ Compose 側に任せ、ここは中身だけを出す (1.2.184)。
+            // ⚠ 以前は自前の NestedScrollView で流してシートへ動きを伝えていたが、はらった後の指をシートに
+            // 取られる・シートを引いて閉じにくい、とほかのタブとの差が残った。
+            scrollView = null
+            frame = body
+            view.addView(body, FrameLayout.LayoutParams(-1, -2))
+            renderBody(unlocked)
+            return
+        }
         val scroll = object : NestedScrollView(this) {
             // ⚠ In the command sheet this view sits inside Compose, which hands a finger to an embedded View only
             // after the sheet's own drag has seen it. The sheet took every vertical drag, so the editor never
-            // scrolled and its lower part stayed out of reach (1.0.105). Claim the finger on touch-down; scrolling
-            // past the top still reaches the sheet through nested scrolling, so pulling it down to close works.
-            // ⚠ Measure the finger against the screen, not this view (1.0.107). Pulling down at the top moves the
-            // sheet, and this view with it; Compose moves it on the next frame, so nested scrolling reports no
-            // offset and the finger seemed to travel back by the sheet's own movement. The sheet then shook
-            // between following the finger and backing off.
-            private var screenTop = 0f
-            // ⚠ Tell Compose about a fling only when this finger really moved the sheet (1.2.183). On that signal
-            // the sheet runs its 300 ms settling animation even when it is already in place, and while it runs the
-            // sheet takes any new finger at once. NestedScrollView signals as the finger lifts, so a touch meant to
-            // stop or reverse the fling dragged the sheet down instead of scrolling the list.
-            private var sheetMoved = false
-            override fun dispatchNestedPreScroll(dx: Int, dy: Int, consumed: IntArray?, offsetInWindow: IntArray?, type: Int): Boolean =
-                super.dispatchNestedPreScroll(dx, dy, consumed, offsetInWindow, type).also {
-                    if (it && type == ViewCompat.TYPE_TOUCH && consumed != null && consumed[1] != 0) sheetMoved = true
-                }
-            override fun dispatchNestedScroll(dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int,
-                offsetInWindow: IntArray?, type: Int, consumed: IntArray) {
-                val before = consumed[1]
-                super.dispatchNestedScroll(dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, offsetInWindow, type, consumed)
-                if (type == ViewCompat.TYPE_TOUCH && consumed[1] != before) sheetMoved = true
-            }
-            override fun dispatchNestedFling(velocityX: Float, velocityY: Float, consumed: Boolean): Boolean =
-                sheetMoved && super.dispatchNestedFling(velocityX, velocityY, consumed)
+            // scrolled and its lower part stayed out of reach (1.0.105). Claim the finger on touch-down.
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                    parent?.requestDisallowInterceptTouchEvent(true)
-                    screenTop = ev.rawY - ev.y
-                    sheetMoved = false
-                }
-                val shift = ev.rawY - screenTop - ev.y
-                ev.offsetLocation(0f, shift)
-                try { return super.dispatchTouchEvent(ev) } finally { ev.offsetLocation(0f, -shift) }
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+                return super.dispatchTouchEvent(ev)
             }
         }.apply {
             isFillViewport = true
+            // The sheet cannot be swiped closed while editing, so it must not follow this scroll either.
+            isNestedScrollingEnabled = !embedded
             setBackgroundColor(ActionUi.groundColor)
             addView(body)
             scrollView = this
         }
-        view.removeAllViews()
+        frame = scroll
         if (renderedEditing) {
             // 編集中は「やめる / 保存」をスクロールの外 (いちばん下) に固定する。接続先・サーバー・
             // 自動化ルールの編集 (StickyFooter) と同じ並び。保存が上の行に紛れて見つからなかった (1.1.60)。
@@ -549,7 +544,7 @@ internal class ActionMacrosEditor(
             if (!arranging) { members.forEach { macroRow(it) }; return }
             if (members.isEmpty()) return
             val list = column()
-            val reorder = ActionReorder(this, list, { scrollView }, ::commitOrder) { if (!editing) render() }
+            val reorder = ActionReorder(this, list, listScroll, ::commitOrder) { if (!editing) render() }
             members.forEach { reorder.add(it, arrangeRow(it, reorder)) }
             add(list)
         }
@@ -581,6 +576,14 @@ internal class ActionMacrosEditor(
             if (open) section(loose)
         }
         add(note(R.string.action_edit_intro))
+    }
+    /** 一覧を流しているもの。コマンド一覧の中では外側の [hostScroll]、単独の画面では自前の [scrollView]。 */
+    private val listScroll = object : ActionReorder.Scroll {
+        override val y get() = hostScroll?.value ?: scrollView?.scrollY ?: 0
+        override val height get() = hostScroll?.viewportSize ?: scrollView?.height ?: 0
+        // 中身の先頭の位置に、流れた分を足すと見える範囲の上端になる。
+        override val top get() = IntArray(2).also(body::getLocationOnScreen)[1] + y
+        override fun by(dy: Int) { if (hostScroll != null) hostScroll.dispatchRawDelta(dy.toFloat()) else scrollView?.scrollBy(0, dy) }
     }
     /** 並べ替え中の 1 行: 名前、「しまう」か「出す」、右端に ≡。ルーチンは別に畳んであるので、しまう印は出さない。 */
     private fun arrangeRow(savedName: String, reorder: ActionReorder): View = ActionUi.card(this, vertical = false).apply {

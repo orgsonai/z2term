@@ -162,7 +162,7 @@ fun SnippetsSheet(
         confirmValueChange = { target ->
             if (target != SheetValue.Hidden || forceClose) true
             else if (finishArranging != null) false
-            else actionMacros.editor?.let { !it.editing && it.scrollY == 0 } ?: (scrollState.value == 0)
+            else scrollState.value == 0 && actionMacros.editor?.let { it.editing || it.arranging } != true
         }
     )
     val closeSheet: () -> Unit = {
@@ -173,7 +173,7 @@ fun SnippetsSheet(
     var tab by rememberSaveable { mutableStateOf(ToolsTab.SNIPPETS) }
     var automationTab by rememberSaveable { mutableStateOf(AutomationTab.RULES) }
     ModalBottomSheet(
-        onDismissRequest = { if (finishArranging == null) requestClose() },
+        onDismissRequest = { if (finishArranging == null && actionMacros.editor?.arranging != true) requestClose() },
         sheetState = sheetState,
         containerColor = ZtsBgPrimary,
         contentColor = ZtsTextPrimary,
@@ -188,6 +188,7 @@ fun SnippetsSheet(
             when {
                 finish != null -> finish()
                 editor?.editing == true -> editor.leave()
+                editor?.arranging == true -> editor.finishArranging()
                 else -> requestClose()
             }
         }
@@ -222,7 +223,7 @@ fun SnippetsSheet(
                 }
             }
             if (tab == ToolsTab.WHEN && automationTab == AutomationTab.ACTIONS) {
-                ActionMacrosBody(actionMacros, Modifier.weight(1f).fillMaxWidth(), onClose = requestClose)
+                ActionMacrosBody(actionMacros, scrollState, Modifier.weight(1f).fillMaxWidth(), onClose = requestClose)
             } else {
                 // 接続先・サーバー・自動化ルールの編集中は「やめる / 保存」を下端に固定する (1.0.79)。
                 val footer = rememberStickyFooterHost()

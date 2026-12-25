@@ -3,6 +3,11 @@ package com.zerotoship.z2term.automation
 import android.content.ContextWrapper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -25,8 +30,8 @@ internal class ActionMacrosState(private var saved: Bundle? = null) {
         if (current == null) after() else current.requestLeave(after)
     }
 
-    fun create(activity: ComponentActivity, onClose: () -> Unit) =
-        ActionMacrosEditor(activity, saved, embedded = true, onClose = onClose)
+    fun create(activity: ComponentActivity, scroll: ScrollState, onClose: () -> Unit) =
+        ActionMacrosEditor(activity, saved, embedded = true, hostScroll = scroll, onClose = onClose)
 
     fun attach(current: ActionMacrosEditor) { editor = current; current.start() }
 
@@ -45,18 +50,25 @@ internal class ActionMacrosState(private var saved: Bundle? = null) {
     }
 }
 
+/**
+ * コマンド一覧の「画面操作」。一覧の間は [scroll] で流す (ほかのタブと同じスクロールなので、はらう・止める・
+ * 引いて閉じる、が同じ動きになる。1.2.184)。編集画面は下端の「やめる / 保存」を固定するため、自分の中で流す。
+ */
 @Composable
-internal fun ActionMacrosBody(state: ActionMacrosState, modifier: Modifier = Modifier, onClose: () -> Unit) {
+internal fun ActionMacrosBody(state: ActionMacrosState, scroll: ScrollState, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) {
         generateSequence(context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<ComponentActivity>().first()
     }
     val close by rememberUpdatedState(onClose)
-    val editor = remember(activity, state) { state.create(activity) { close() } }
+    val editor = remember(activity, state, scroll) { state.create(activity, scroll) { close() } }
     DisposableEffect(editor) {
         state.attach(editor)
         onDispose { state.detach(editor) }
     }
-    AndroidView(factory = { editor.view }, modifier = modifier)
+    val list = editor.listMode
+    Box(if (list) modifier.verticalScroll(scroll) else modifier) {
+        AndroidView(factory = { editor.view }, modifier = if (list) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
+    }
 }

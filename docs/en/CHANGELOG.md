@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.184 (versionCode 1357)** The action macro list in the command sheet now scrolls the same way as the Automation rules and AI tabs next to it. Stopping or reversing a moving list, and pulling down at the top to close, behave as in the other tabs (1.2.183 had made it hard to pull closed). While you reorder, swiping down does not close the sheet and Back works as Done, like Edit in the other tabs.
+
 **1.2.183 (versionCode 1356)** Connections (SSH and others) and automation rules also have an Archive. Press Edit, then Archive to put one away or Restore to bring it back. An archived rule is off, and Restore returns it to the on/off state it had. Archived connections can still be opened, and resident tunnels keep running. Up to 256 action macros can be saved, instead of 64. In the action macro list, touching the list while it was still moving, to stop it or scroll back, could pull the whole sheet down instead of scrolling. Fixed.
 
 **1.2.182 (versionCode 1355)** The action macro list has an Archive for macros you rarely use. Press Reorder, then Archive to put one away or Restore to bring it back. Tap the archive to open or close it; the macros inside still run. The bar that picks and runs a macro works the same way. Tiles, panels and calls from other macros keep working for archived macros. To reorder, grab ≡ and drag, as in the other command-sheet tabs, instead of pressing ↑ ↓.
