@@ -54,6 +54,11 @@ Example questions:
 
 > What it can't do: because of how phones work, `ping` and some low-level network features are unavailable
 > (you can work around them with alternatives like `nmap -sT`).
+>
+> A file made with `ln` is a **copy** (when the execution engine is z2k / z2root). Android does not let apps create hard links
+> (two names for the same content), so `ln` reports success, but later changes to one file do not reach the other.
+> To share the content, use `ln -s original new-name`
+> (the new name stops working if the original is deleted or renamed).
 
 ---
 
