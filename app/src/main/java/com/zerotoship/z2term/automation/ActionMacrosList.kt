@@ -20,7 +20,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,9 +100,8 @@ private fun MacroList(editor: ActionMacrosEditor, scroll: ScrollState) {
     val stored = rememberReorderState(spacing = 10.dp, scrollState = scroll) { editor.saveOrder(it) }
     val called = rememberReorderState(spacing = 10.dp, scrollState = scroll) { editor.saveOrder(it) }
     val states = listOf(main, stored, called)
-    var archiveOpen by rememberSaveable { mutableStateOf(false) }
     // 自分で使うマクロと、マクロから呼ぶ部品 (ルーチン) は別の一覧にする (1.2.185)。
-    var showRoutines by rememberSaveable { mutableStateOf(false) }
+    val showRoutines = editor.showRoutines
     val scope = rememberCoroutineScope()
 
     // ✕ はその場で一覧から外すだけ。「完了」か画面を離れたときに本当に消す (ほかのタブと同じ)。
@@ -132,7 +130,7 @@ private fun MacroList(editor: ActionMacrosEditor, scroll: ScrollState) {
             UnderlineTab(
                 label = if (part) stringResource(R.string.action_routines, parts.size) else stringResource(R.string.action_macros, plain.size),
                 selected = showRoutines == part,
-                onSelect = { if (showRoutines != part) { showRoutines = part; scope.launch { scroll.scrollTo(0) } } }
+                onSelect = { if (showRoutines != part) { editor.showRoutines = part; scope.launch { scroll.scrollTo(0) } } }
             )
         }
     }
@@ -184,8 +182,8 @@ private fun MacroList(editor: ActionMacrosEditor, scroll: ScrollState) {
     Section(main, plain)
     // 「編集」中は、空でもしまう先として見せる。
     if (put.isNotEmpty() || arranging && plain.isNotEmpty()) {
-        ArchiveHeader(put.size, archiveOpen) { archiveOpen = !archiveOpen }
-        if (archiveOpen) Section(stored, put)
+        ArchiveHeader(put.size, editor.archiveOpen) { editor.archiveOpen = !editor.archiveOpen }
+        if (editor.archiveOpen) Section(stored, put)
     }
     HintBox(stringResource(R.string.action_edit_intro))
 }

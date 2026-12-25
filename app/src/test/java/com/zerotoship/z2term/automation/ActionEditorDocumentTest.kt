@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ActionEditorDocumentTest {
+    @Test fun newRoutineStartsAsARoutineAndStillValidates() {
+        val blank = ActionEditorDocument(ActionEditorDocument.EMPTY_ROUTINE)
+        assertEquals("on", blank.header("routine"))
+        assertNull(ActionEditorDocument(ActionEditorDocument.EMPTY).header("routine"))
+        ActionDefinition.parse(blank.text + "wait 20\n", ActionDefinition.Screen(1080, 2400, 0))
+    }
+
     @Test fun editingWaitPreservesCommentsCommandsAndCrLf() {
         val source = "# header\r\nversion=1\r\ntimeout=30\r\n\r\n# shell\r\ncommand printf '%s' '\$HOME # literal'\r\nwait 20\r\n"
         val document = ActionEditorDocument(source)

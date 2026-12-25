@@ -79,6 +79,9 @@ internal class ActionMacrosEditor(
     /** アーカイブにしまったマクロ (1.2.182)。一覧では「アーカイブ」に畳む。 */
     var archived by mutableStateOf(emptySet<String>())
         private set
+    /** 「ルーチン」の一覧を見ているか、アーカイブを開いているか。編集画面から戻っても変えないよう、ここで持つ (1.2.186)。 */
+    var showRoutines by mutableStateOf(false)
+    var archiveOpen by mutableStateOf(false)
     /** 一覧を読み直すたびに増える。一覧の外でも変わる設定を読み直す合図。 */
     var revision by mutableStateOf(0)
         private set
@@ -112,6 +115,7 @@ internal class ActionMacrosEditor(
     init {
         savedInstanceState?.let {
             editorScrollY = it.getInt("editorScrollY")
+            showRoutines = it.getBoolean("showRoutines"); archiveOpen = it.getBoolean("archiveOpen")
             editing = it.getBoolean("editing"); name = it.getString("name").orEmpty()
             originalName = it.getString("originalName"); baseline = it.getString("baseline")
             initial = it.getString("initial") ?: ActionEditorDocument.EMPTY
@@ -225,6 +229,7 @@ internal class ActionMacrosEditor(
         if (editing && stepDraft != null && stepDialog?.isShowing != true) showStep()
     }
     fun saveState(): Bundle = Bundle().also { outState ->
+        outState.putBoolean("showRoutines", showRoutines); outState.putBoolean("archiveOpen", archiveOpen)
         outState.putInt("editorScrollY", if (renderedEditing && scrollView?.isLaidOut == true) scrollY else editorScrollY)
         outState.putBoolean("editing", editing); outState.putString("name", name)
         outState.putString("originalName", originalName); outState.putString("baseline", baseline)
@@ -342,7 +347,8 @@ internal class ActionMacrosEditor(
             }
         }
     }
-    fun create() = openEditor("", null)
+    /** 新しく作る。「ルーチン」の一覧からなら、最初からルーチンにする (1.2.186)。 */
+    fun create() = openEditor("", null, if (showRoutines) ActionEditorDocument.EMPTY_ROUTINE else ActionEditorDocument.EMPTY)
     fun edit(savedName: String) = io({ store.readText(savedName) }) { if (!editing) openEditor(savedName, it) }
     fun duplicate(savedName: String) = io({ store.readText(savedName) }) { if (!editing) openEditor("", null, it) }
     fun place(savedName: String) = ActionMacroPlacement.show(this, savedName, ::showManaged)
@@ -733,7 +739,7 @@ internal class ActionMacrosEditor(
         if (busy) return
         if (!editing) { after(); return }
         val dirty = raw != initial || (originalName != null && name != originalName) ||
-            (originalName == null && (name.isNotEmpty() || raw != ActionEditorDocument.EMPTY)) || stepDraft != null
+            (originalName == null && (name.isNotEmpty() || raw !in listOf(ActionEditorDocument.EMPTY, ActionEditorDocument.EMPTY_ROUTINE))) || stepDraft != null
         fun closeEditor() {
             editing = false; stepDraft = null; pickedScreen = null
             stepDialog?.dismiss()

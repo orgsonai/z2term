@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.186 (versionCode 1359)** Pressing New in the Routines list of action macros now starts a routine. Returning from the macro editor no longer switches from Routines to Macros or closes an open archive.
+
 **1.2.185 (versionCode 1358)** The action macro list is now built from the same parts as automation rules and connections. Press Edit and each row shows Archive, ≡ and ✕. Dragging by ≡ moves as in the other tabs, and a macro taken off with ✕ can be brought back with Undo until you press Done. The usual rows no longer show ✕. A "Macros | Routines" switch at the top puts call-only routines in their own list. The ▸ beside macros and the "Unused routines" heading are gone, and each routine is listed once. Only the archive folds. Macros and `call` work as before.
 
 **1.2.184 (versionCode 1357)** The action macro list in the command sheet now scrolls the same way as the Automation rules and AI tabs next to it. Stopping or reversing a moving list, and pulling down at the top to close, behave as in the other tabs (1.2.183 had made it hard to pull closed). While you reorder, swiping down does not close the sheet and Back works as Done, like Edit in the other tabs.

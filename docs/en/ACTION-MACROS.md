@@ -434,7 +434,7 @@ While running, **～** on the stop bar turns it off and on (accent colour when o
 
 ### Routines (call only, 1.0.203)
 
-For a macro that is only run from other macros with `call`, write `routine=on` in its headers. Routines are left out of the bar that picks and runs a macro and out of the edge panel and tile item pickers, so macros you never pick directly do not crowd those lists. In the screen-actions tab, switch between "**Macros | Routines**" at the top (1.2.185). Macros holds the macros you run yourself and the archive. Routines lists every call-only macro once, whether or not anything calls it. The `call` lines in a macro's editor show which routines it uses. Routines cannot be archived. `call` runs them as before, and ▶ in the list or `z2-action start` still runs one alone for testing. In the form editor, the "Routine (call only)" switch sets it.
+For a macro that is only run from other macros with `call`, write `routine=on` in its headers. Routines are left out of the bar that picks and runs a macro and out of the edge panel and tile item pickers, so macros you never pick directly do not crowd those lists. In the screen-actions tab, switch between "**Macros | Routines**" at the top (1.2.185). Macros holds the macros you run yourself and the archive. Routines lists every call-only macro once, whether or not anything calls it. The `call` lines in a macro's editor show which routines it uses. A macro made with New in the Routines list starts as a routine (1.2.186). Routines cannot be archived. `call` runs them as before, and ▶ in the list or `z2-action start` still runs one alone for testing. In the form editor, the "Routine (call only)" switch sets it.
 
 ### Clean up when stopped (cleanup=, 1.0.205)
 

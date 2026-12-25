@@ -133,6 +133,8 @@ internal class ActionEditorDocument(val text: String) {
             return trimmed.substring(trimmed.substring(0, start).trimEnd().length)
         }
         const val EMPTY = "version=1\ntimeout=30\n"
+        /** 「ルーチン」の一覧から新しく作るときの始まり (1.2.186)。 */
+        const val EMPTY_ROUTINE = EMPTY + "routine=on\n"
         fun singleLine(value: String) {
             require('\n' !in value && '\r' !in value && '\u0000' !in value) { "Use one line per step" }
         }
