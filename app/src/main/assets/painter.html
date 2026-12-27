@@ -18,6 +18,8 @@ main canvas,#ants{position:absolute;left:0;top:0;transform-origin:0 0;touch-acti
 main canvas,#mapView{background:repeating-conic-gradient(#c9cdd3 0 25%,#f4f5f7 0 50%) 0 0/40px 40px}
 #mapView{background-size:12px 12px}
 main #around{background:none;pointer-events:none}#around[hidden],#besideRow[hidden]{display:none!important}
+#trace{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;pointer-events:none}#trace img{position:absolute;max-width:none}
+#trace[hidden],#traceRow[hidden],#traceOut[hidden]{display:none!important}
 #paper.edged{outline:2px solid #69f9e1}
 #ants{pointer-events:none;overflow:visible}
 #ants path{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
@@ -135,7 +137,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
 </header>
-<main><canvas id="around" hidden></canvas><canvas id="paper" width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
+<main><canvas id="around" hidden></canvas><canvas id="paper" width="1080" height="1320"></canvas><div id="trace" hidden></div><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
 <nav></nav>
 <section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><span id="knobs"></span><button id="option">メニュー</button></section>
 <div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button><div class="row"><button id="place" aria-pressed="false">色の並びに入れる</button><button id="placeReset">色の並びを最初に戻す</button></div></div>
@@ -151,6 +153,9 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <div class="row"><button id="turnL">↺ 15°</button><button id="turnR">↻ 15°</button><button id="turnQ">↻ 90°</button><button id="mirror">左右反転</button><button id="upright">戻す</button></div>
 <p id="canvasInfo"></p>
 <p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label><label id="besideRow" hidden><span>隣のマス</span><input id="beside" type="range" min="0" max="100" value="40" aria-label="隣のマスの濃さ"><button id="besideOut" aria-label="隣のマスの濃さ を戻す">40</button></label></div>
+<p>下絵（なぞるための画像。保存する絵には入りません）</p>
+<div class="row"><button id="traceGo">下絵を入れる</button><button id="traceOut" hidden>下絵を外す</button></div>
+<div class="sliders own"><label id="traceRow" hidden><span>下絵の濃さ</span><input id="traceAlpha" type="range" min="0" max="100" value="40" aria-label="下絵の濃さ"><button id="traceReset" aria-label="下絵の濃さ を戻す">40</button></label></div>
 <p class="keys">動かす: 右ドラッグか、スペースを押しながらドラッグ / 拡大・縮小: ホイール</p>
 <p class="keys">キー: Ctrl+Z 元に戻す / Ctrl+Shift+Z・Ctrl+Y やり直す / Ctrl+S 保存 / Ctrl+0 表示を戻す / P ペン E 消す G 塗る I 採色 L 直線 R 四角 O 楕円 M 選択 T 文字 / [ ] 太さなど</p>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
@@ -160,7 +165,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <label>不透明度<input id="layerAlpha" type="range" min="0" max="100"><output id="layerOut"></output></label>
 <label>重ね方<select id="blend"></select></label>
 <div class="row"><button id="layerClip">下の形で切り抜く</button><button id="layerKeep">透明部分を保護</button><button id="layerLock">ロック</button></div>
-<div class="row"><button id="layerCopy">複製</button><button id="layerName">名前</button><button id="layerAdd">追加</button><button id="layerUp">上へ</button><button id="layerDown">下へ</button><button id="layerMerge">下と結合</button><button id="layerDel" class="danger">削除</button></div>
+<div class="row"><button id="layerCopy">複製</button><button id="layerName">名前</button><button id="layerAdd">追加</button><button id="layerImage">画像を入れる</button><button id="layerUp">上へ</button><button id="layerDown">下へ</button><button id="layerMerge">下と結合</button><button id="layerDel" class="danger">削除</button></div>
 </div>
 <div data-tab="shape"><p class="reach"></p><p>絵の上をなぞると動きます。</p><div class="sliders"></div>
 <div class="row"><button id="flipX">左右反転</button><button id="flipY">上下反転</button></div></div>
@@ -218,6 +223,18 @@ const EN={
  "描き方": "Drawing",
  "手ぶれ補正": "Steady",
  "隣のマス": "Next tiles",
+ "下絵（なぞるための画像。保存する絵には入りません）": "Tracing image (a guide to draw over; never in the saved picture)",
+ "下絵を入れる": "Add a tracing image",
+ "下絵を替える": "Change the tracing image",
+ "下絵を外す": "Remove it",
+ "下絵を外します。描いた絵はそのままです。": "The tracing image is removed. What you drew stays.",
+ "外す": "Remove",
+ "下絵を外しました": "The tracing image was removed",
+ "下絵を敷きました　濃さはメニューの「キャンバス」で変えられます": "Tracing image added. Change its opacity under Canvas in the menu",
+ "下絵の濃さ": "Its opacity",
+ "下絵の濃さ を戻す": "Opacity of the tracing image: reset",
+ "画像を入れる": "Add image",
+ "{0} に画像を入れました　なぞると動きます": "Image added to {0}. Drag to move it",
  "描けるのは枠の中です　隣のマスは「マス」で切り替えます": "Draw inside the frame. Press Tile to go to another tile",
  "隣のマスの濃さ": "Opacity of the next tiles",
  "隣のマスの濃さ を戻す": "Opacity of the next tiles: reset",
@@ -676,7 +693,7 @@ function position(){
  const at=rot||mirror?
   'translate('+(x+mx)+'px,'+(y+my)+'px) rotate('+rot+'deg) scale('+(mirror?-scale:scale)+','+scale+') translate('+-TW/2+'px,'+-TH/2+'px)':
   'translate('+x+'px,'+y+'px) scale('+scale+')'
- $('#ants').style.transform=paper.style.transform=at;ring.style.transform=at+' translate('+-AROUND+'px,'+-AROUND+'px)'
+ $('#ants').style.transform=paper.style.transform=at;placeTrace(at);ring.style.transform=at+' translate('+-AROUND+'px,'+-AROUND+'px)'
  $('#fit').textContent=Math.round(100*scale/base)+'%'
 }
 /** The next tiles, faint around the one being drawn, to see how the picture goes on. AROUND picture pixels are drawn on
@@ -689,7 +706,7 @@ setBeside(BESIDE)
 /** Drawn a little later, so that strokes and changes that follow each other quickly do not wait for it. */
 function drawAround(){
  clearTimeout(aroundTimer)
- const on=joins(),tile=tx+','+ty;paper.classList.toggle('edged',on)
+ const on=joins(),tile=tx+','+ty;paper.classList.toggle('edged',on);position()
  if(!on||tile!==aroundTile)ring.hidden=true
  if(!on)return
  aroundTimer=setTimeout(()=>{
@@ -701,6 +718,36 @@ function drawAround(){
   replay(g,rect);aroundTile=tile;ring.hidden=false
  },120)
 }
+// ---- Tracing image: shown faintly over the picture to draw after, never part of it. `at` is where it lies in the picture.
+const TRACE=40
+let trace=null,traceAlpha=TRACE,traceDirty=false,traceBox=''
+function placeTrace(at){
+ const e=$('#trace');e.hidden=!trace||!traceAlpha;if(e.hidden)return
+ // On a tile it goes as far as the next tiles do.
+ const m=joins()?AROUND:0,{f,dx,dy}=aimed(),[l,t,w,h]=trace.at,s=e.firstChild.style,box=[l*f+dx+m,t*f+dy+m,w*f,h*f,m].join()
+ e.style.transform=at+' translate('+-m+'px,'+-m+'px)'
+ if(box!==traceBox){
+  traceBox=box;e.style.width=TW+2*m+'px';e.style.height=TH+2*m+'px'
+  s.left=l*f+dx+m+'px';s.top=t*f+dy+m+'px';s.width=w*f+'px';s.height=h*f+'px'
+ }
+}
+function setTrace(img,at,alpha=traceAlpha){
+ trace=img?{img,at:at||fitted(img,CW,CH)}:null;traceBox='';traceAlpha=alpha
+ $('#trace').replaceChildren(...img?[img]:[]);$('#trace').style.opacity=alpha/100
+ $('#traceGo').textContent=img?T('下絵を替える'):T('下絵を入れる');$('#traceRow').hidden=$('#traceOut').hidden=!img
+ $('#traceAlpha').value=alpha;$('#traceReset').textContent=alpha;position()
+}
+/** Its colour at a point of the picture, or null where there is none. */
+function traceColour([a,b]){
+ if(!trace||!traceAlpha)return null
+ const {img,at:[l,t,w,h]}=trace,c=document.createElement('canvas');c.width=c.height=1
+ const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,-Math.floor((a-l)/w*img.width),-Math.floor((b-t)/h*img.height))
+ const v=g.getImageData(0,0,1,1).data;return a>=l&&b>=t&&a<l+w&&b<t+h&&v[3]?v:null
+}
+$('#traceGo').onclick=()=>askImage('trace')
+$('#traceOut').onclick=async()=>{if(draft||loading||!await ask(T('下絵を外します。描いた絵はそのままです。'),T('外す')))return;setTrace(null,null,TRACE);traceDirty=true;changed(ops.length);say(T('下絵を外しました'))}
+$('#traceAlpha').oninput=e=>{setTrace(trace?.img,trace?.at,+e.target.value);changed(ops.length)}
+$('#traceReset').onclick=()=>{setTrace(trace?.img,trace?.at,TRACE);changed(ops.length)}
 $('#beside').oninput=e=>{const was=joins();setBeside(+e.target.value);if(joins()!==was){drawAround();fit()}changed(ops.length)}
 $('#besideOut').onclick=()=>{const was=joins();setBeside(BESIDE);if(joins()!==was){drawAround();fit()}changed(ops.length)}
 /** [bare]: the tile alone, as large as it can be. */
@@ -1165,7 +1212,9 @@ function end(e,cancel){
   else{
    const [a,b]=o.tile.map(Math.floor);delete o.tile
    if(o.kind==='pick'){
-    const off=a<0||b<0||a>=TW||b>=TH,v=(off?ring.getContext('2d').getImageData(a+AROUND,b+AROUND,1,1):ctx.getImageData(a,b,1,1)).data
+    const off=a<0||b<0||a>=TW||b>=TH;let v=(off?ring.getContext('2d').getImageData(a+AROUND,b+AROUND,1,1):ctx.getImageData(a,b,1,1)).data
+    // Where nothing is drawn yet, the tracing image is what one sees.
+    const guide=!v[3]||v[0]+v[1]+v[2]===765?traceColour(o.points[0]):null;if(guide)v=guide
     if(v[3])ink('#'+Array.from(v.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));else say(T('そこは透明です'))
    }else if(o.kind!=='fill'&&!touches(o,tileArea())){compose();say(T('描けるのは枠の中です　隣のマスは「マス」で切り替えます'))}
    else{
@@ -1674,6 +1723,7 @@ function resizeWork(w,h,dx,dy){
   boxes.delete(o)
  }
  ops.forEach(move)
+ if(trace){const [a,b,c,d]=trace.at;trace.at=[a+dx,b+dy,c,d];traceBox=''}
  for(const [id,s] of sels)sels.set(id,{id,...moved(s,dx,dy)})
  CW=w;CH=h;tx=Math.min(tx,cols()-1);ty=Math.min(ty,rows()-1);undone=[]
  for(const o of ops)if(o.kind!=='image'){
@@ -1734,7 +1784,7 @@ function layerPanel(){
  $('#layerAdd').disabled=layers.length>=MAX_LAYERS
  $('#layerUp').disabled=i===layers.length-1;$('#layerDown').disabled=i===0;$('#layerDel').disabled=layers.length===1
  $('#blend').value=n.blend||'';for(const [id,k] of [['#layerClip','clip'],['#layerKeep','keep'],['#layerLock','lock']])$(id).setAttribute('aria-pressed',!!n[k])
- $('#layerClip').disabled=i===0;$('#layerCopy').disabled=layers.length>=MAX_LAYERS
+ $('#layerClip').disabled=i===0;$('#layerCopy').disabled=$('#layerImage').disabled=layers.length>=MAX_LAYERS
  $('#layerMerge').disabled=i===0||!!layers[i-1].clip&&!n.clip||!n.visible||!layers[i-1].visible
 }
 // The button above the picture opens the menu at its layers tab, so the other tabs stay at hand.
@@ -1764,6 +1814,7 @@ $('#layerName').onclick=()=>{
  const d=$('#rename'),n=here();$('#newName').value=n.name;d.returnValue='';d.showModal()
  d.onclose=()=>{const v=$('#newName').value.trim();if(d.returnValue==='yes'&&v){n.name=v;layersChanged()}}
 }
+$('#layerImage').onclick=()=>{if(layers.length>=MAX_LAYERS)return say(T('レイヤーは')+MAX_LAYERS+T('枚までです'));askImage('layer')}
 function shift(d){const i=layers.indexOf(here());if(draft||!layers[i+d])return;layers.splice(i+d,0,...layers.splice(i,1));layersChanged()}
 $('#layerUp').onclick=()=>shift(1)
 $('#layerDown').onclick=()=>shift(-1)
@@ -1907,13 +1958,45 @@ async function flush(){
  }finally{flushing=false}
 }
 function imageFrom(src){const img=new Image();img.src=src;return img.decode().then(()=>img)}
+/** What the next picture chosen is for: a new work, the tracing image or a layer. */
+let wanted='work'
+function askImage(what){
+ if(!ready||current<0||points.size||loading||draft||busy())return
+ wanted=what;send('open')
+}
+/** [img] small enough for a draft slot and for drawing with. */
+async function packed(img){
+ const most=CHUNK_LIMIT-100000,one=Math.min(1,4096/Math.max(img.width,img.height))
+ if(one===1&&img.src.length<=most)return img
+ for(let f=one;;f*=.8){
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*f));c.height=Math.max(1,Math.round(img.height*f))
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(img,0,0,c.width,c.height)
+  const src=c.toDataURL('image/webp',.95);if(src.length<=most)return imageFrom(src)
+ }
+}
+/** A picture on a layer of its own, in the middle of what is on screen and shrunk to fit there; the menu is left open to move it. */
+function imageLayer(img){
+ const q=tileArea(),f=Math.min(1,(q[2]-q[0])/img.width,(q[3]-q[1])/img.height),w=Math.max(1,Math.round(img.width*f)),h=Math.max(1,Math.round(img.height*f))
+ const x=Math.round((q[0]+q[2]-w)/2),y=Math.round((q[1]+q[3]-h)/2)
+ select(null);addLayer();view()
+ const o={kind:'paste',l:active,x,y,w,h,q:[x,y,x+w,y+h],b:nextBatch(),src:img.src};bitmaps.set(o,img);commit(o)
+ unfold($('#options'));shown='shape';toggleFloat($('#options'),true);say(T('{0} に画像を入れました　なぞると動きます',here().name))
+}
 function imported(data){
+ const what=wanted;wanted='work'
  loading=true
  const mime=data.startsWith('iVBOR')?'png':data.startsWith('/9j/')?'jpeg':data.startsWith('UklGR')?'webp':''
  const done=()=>{loading=false;buttons();flush()}
  if(!mime){say(T('読み込めない画像です'));return done()}
  imageFrom('data:image/'+mime+';base64,'+data).then(async img=>{
   if(img.width*img.height>32000000){say(T('画像が大きすぎます'));return}
+  if(what!=='work'){
+   const small=await packed(img)
+   if(current<0||live||draft)return
+   if(what==='layer')return imageLayer(small)
+   setTrace(small,null,traceAlpha||TRACE);traceDirty=true;changed(ops.length)
+   return say(T('下絵を敷きました　濃さはメニューの「キャンバス」で変えられます'))
+  }
   // The picture starts at the image's own size (shrunk to fit the limit), so nothing is lost.
   const f=Math.min(1,MAX_SIDE/img.width,MAX_SIDE/img.height)
   const size=await askSize(Math.round(img.width*f),Math.round(img.height*f),true)
@@ -1954,7 +2037,7 @@ window.addEventListener('message',e=>{
 const GIVEN='__KEY__',ALONE=GIVEN.startsWith('__')&&!['about:','data:'].includes(location.protocol)&&!location.hostname.endsWith('.invalid')
 const KEY=ALONE?'5a'+'0'.repeat(61)+'1':GIVEN,THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
 const derived=n=>((parseInt(KEY.slice(0,2),16)^n).toString(16).padStart(2,'0'))+KEY.slice(2)
-const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1),INKS_KEY=derived(MAX_CHUNKS+2)
+const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1),INKS_KEY=derived(MAX_CHUNKS+2),TRACE_KEY=derived(MAX_CHUNKS+3)
 const rev=new Map(),thumbCache=new Map()
 const WORKS=30,BANK=5,banks=Array.from({length:WORKS/BANK},(_,b)=>b),FULL=WORKS+T('作品までです。不要な下書きを削除してください')
 const banked=(key,b)=>key.slice(0,2)+(parseInt(key.slice(2,4),16)^b).toString(16).padStart(2,'0')+key.slice(4)
@@ -1980,7 +2063,7 @@ function know(slot){
  return known.get(b)
 }
 async function readBank(b){
- for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])(await list(key,b)).forEach((v,i)=>{blank(key)[b*BANK+i]=v})
+ for(const key of [THUMB_KEY,IMAGE_KEY,TRACE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])(await list(key,b)).forEach((v,i)=>{blank(key)[b*BANK+i]=v})
 }
 function blank(key){if(!rev.has(key))rev.set(key,Array.from({length:WORKS},()=>({revision:'',time:0})));return rev.get(key)}
 function setRevision(key,slot,value){
@@ -2048,24 +2131,26 @@ async function persist(){
  clearTimeout(timer)
  if(writing)await writing
  if(!dirty||current<0)return
- const id=current,from=dirtyFrom,withImage=imageDirty
+ const id=current,from=dirtyFrom,withImage=imageDirty,withTrace=traceDirty,guide=trace?.img.src
  const {first,chunks,next}=plan(from)
  const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
- const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,beside,sels:[...sels].filter(([id])=>used.has(id))})
+ const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,beside,...trace?{trace:{at:trace.at,alpha:traceAlpha}}:{},sels:[...sels].filter(([id])=>used.has(id))})
  const image=withImage&&background?background.src:null
- dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
+ dirty=false;dirtyFrom=Infinity;imageDirty=traceDirty=false;menu()
  writing=(async()=>{
   try{
    await know(id)
    if(image)await put(IMAGE_KEY,id,image)
+   if(withTrace&&guide)await put(TRACE_KEY,id,guide)
    for(let k=0;k<chunks.length;k++)await put(chunkKey(first+k),id,chunks[k].json)
    for(let k=next.length;k<MAX_CHUNKS;k++)await drop(chunkKey(k),id)
    bounds=next
    const metaRevision=await put(KEY,id,meta)
+   if(withTrace&&!guide)await drop(TRACE_KEY,id)
    menu();if($('#gallery').open)cards()
    saveThumb(id,metaRevision,thumbnail())
   }catch(e){
-   dirty=true;dirtyFrom=Math.min(dirtyFrom,from);imageDirty=imageDirty||withImage;menu();throw e
+   dirty=true;dirtyFrom=Math.min(dirtyFrom,from);imageDirty=imageDirty||withImage;traceDirty=traceDirty||withTrace;menu();throw e
   }
  })().finally(()=>{writing=null})
  await writing
@@ -2084,7 +2169,7 @@ function changed(index){
 let redraw=0
 /** No work is open: after the open one was deleted, or when there is none at all. Only a new or an opened one ends it. */
 function home(){
- current=-1;clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity;bounds=[]
+ current=-1;clearTimeout(timer);dirty=imageDirty=traceDirty=false;dirtyFrom=Infinity;bounds=[]
  toggleFloat($('#options'),false);if(tool==='select')choose('pen')
  colorPanel(false);show({w:TW,h:TH,background:null,ops:[]})
 }
@@ -2094,13 +2179,14 @@ function show(w){
  layers=w.layers||[newLayer(1,T('レイヤー 1'))];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  if(w.steady!==undefined)setSteady(w.steady)
  setBeside(w.beside??BESIDE)
+ setTrace(w.trace?.img,w.trace?.at,w.trace?.alpha??TRACE)
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
 }
 function startWork(w,h,img){
  const id=slots.findIndex(v=>!v.revision)
  if(id<0)throw Error(FULL)
- current=id;bounds=[];imageDirty=!!img
+ current=id;bounds=[];imageDirty=!!img;traceDirty=false
  show({w,h,background:img||null,ops:img?[{kind:'image',l:1,t:-1}]:[]})
  changed(0)
  say(T('作品 ')+(id+1)+T('　')+w+' × '+h+T(' px（マス ')+cols()+' × '+rows()+T('）'))
@@ -2122,11 +2208,13 @@ async function loadWork(id,keep=false){
  const list=[],starts=[]
  for(let c=0;c<meta.chunks;c++){starts.push(list.length);list.push(...JSON.parse(await storage('read',id,undefined,chunkKey(c))))}
  const img=meta.image?await imageFrom(await storage('read',id,undefined,IMAGE_KEY)):null
+ // A picture that shows the work in the list needs no tracing image; a work without its one still opens.
+ const guide=keep&&meta.trace?await storage('read',id,undefined,TRACE_KEY).then(imageFrom).catch(()=>null):null
  if(keep)bounds=starts
  // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
  if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
  await Promise.all(list.filter(o=>o.src).map(async o=>bitmaps.set(o,await imageFrom(o.src))))
- return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,beside:meta.beside,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
+ return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,beside:meta.beside,trace:guide&&{img:guide,...meta.trace},sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
  const w=await loadWork(id,true)
@@ -2219,7 +2307,7 @@ async function act(kind){
    await new Promise(resolve=>dialog.onclose=resolve)
    if(dialog.returnValue!=='yes')return say(T('下書き未保存　')+e.message)
    await listWorks();known.clear()
-   dirty=false;dirtyFrom=Infinity;imageDirty=false
+   dirty=false;dirtyFrom=Infinity;imageDirty=traceDirty=false
    if(slots[current]?.revision)await restore(current)
    else show({w:CW,h:CH,background:null,ops:[]})
    return say(T('変更を破棄しました'))
@@ -2227,13 +2315,13 @@ async function act(kind){
   if(kind.startsWith('delete:')){
    const id=+kind.slice(7)
    await know(id)
-   for(const key of [THUMB_KEY,IMAGE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])await drop(key,id).catch(()=>{})
+   for(const key of [THUMB_KEY,IMAGE_KEY,TRACE_KEY,...Array.from({length:MAX_CHUNKS},(_,c)=>chunkKey(c))])await drop(key,id).catch(()=>{})
    await drop(KEY,id);thumbCache.delete(id)
    if(id===current)home()
    menu();say(T('作品 ')+(id+1)+T(' を削除しました'))
   }else if(/^\d+$/.test(kind))await restore(+kind)
   else if(!slots.some(v=>!v.revision))throw Error(FULL)
-  else if(kind==='open')send('open')
+  else if(kind==='open'){wanted='work';send('open')}
   else if(kind==='import')await importWork()
   else{
    loading=false
@@ -2391,7 +2479,7 @@ async function exportWork(){
   done.catch(()=>{})
   const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
   const head=JSON.stringify({format:WORK_FORMAT,version:WORK_VERSION,w:CW,h:CH,layers,active,sheet,steady,
-   sels:[...sels].filter(([id])=>used.has(id)),...background?{image:background.src}:{}})
+   sels:[...sels].filter(([id])=>used.has(id)),...background?{image:background.src}:{},...trace?{trace:{src:trace.img.src,at:trace.at,alpha:traceAlpha}}:{}})
   try{
    await writer.write(text.encode(head.slice(0,-1)+',"ops":['))
    for(let i=0;i<ops.length;i++)await writer.write(text.encode((i?',':'')+JSON.stringify(ops[i])))
@@ -2414,7 +2502,7 @@ function checkWork(o){
  const layer=(n,depth=0)=>!!n&&depth<500&&Number.isInteger(n.id)&&typeof n.name==='string'&&Number.isFinite(n.opacity)&&Array.isArray(n.parts)&&n.parts.every(v=>layer(v,depth+1))
  if(!side(o.w)||!side(o.h)||!Array.isArray(o.layers)||o.layers.length<1||o.layers.length>MAX_LAYERS||!o.layers.every(n=>layer(n))||
   !Array.isArray(o.ops)||!o.ops.every(v=>v&&typeof v.kind==='string'&&(v.src===undefined||inside(v.src)))||
-  o.image!==undefined&&!inside(o.image)||!Array.isArray(o.sels)||!o.sels.every(v=>Array.isArray(v)&&v.length===2)||
+  o.image!==undefined&&!inside(o.image)||o.trace!==undefined&&!(inside(o.trace?.src)&&Array.isArray(o.trace.at)&&o.trace.at.length===4&&o.trace.at.every(Number.isFinite)&&Number.isInteger(o.trace.alpha)&&o.trace.alpha>=0&&o.trace.alpha<=100)||!Array.isArray(o.sels)||!o.sels.every(v=>Array.isArray(v)&&v.length===2)||
   !Number.isInteger(o.steady)||o.steady<0||o.steady>100)throw Error(T('作品ファイルが壊れています'))
 }
 async function readWork(){
@@ -2447,15 +2535,16 @@ async function importWork(){
   // Drawing it once, before anything changes, finds what the check above does not.
   try{
    if(o.image)w.background=await imageFrom(o.image)
+   if(o.trace)w.trace={...o.trace,img:await imageFrom(o.trace.src)}
    await Promise.all(w.ops.filter(v=>v.src).map(async v=>bitmaps.set(v,await imageFrom(v.src))))
    thumbnail(w)
   }catch(e){throw Error(T('作品ファイルが壊れています'))}
   const id=slots.findIndex(v=>!v.revision)
   if(id<0)throw Error(FULL)
-  current=id;bounds=[];imageDirty=!!w.background;show(w);changed(0)
+  current=id;bounds=[];imageDirty=!!w.background;traceDirty=!!w.trace;show(w);changed(0)
   try{await persist()}catch(e){
    // Too large for a draft: go back to the work that was open.
-   clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity
+   clearTimeout(timer);dirty=imageDirty=traceDirty=false;dirtyFrom=Infinity
    if(was>=0)await restore(was);else home()
    throw e
   }

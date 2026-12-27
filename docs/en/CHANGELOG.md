@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.194 (versionCode 1367)** The bundled Painter has tracing images and image layers. "Add a tracing image" under Canvas in the menu lays a picture faintly over your work to draw after. It is never part of the saved picture. Picking a color where nothing is drawn yet takes the color of the tracing image. "Add image" under Layers puts a picture on a new layer.
+
 **1.2.193 (versionCode 1366)** Fill works again in the bundled Painter (it had stopped working in 1.2.192).
 
 **1.2.192 (versionCode 1365)** When a picture in the bundled Painter is split into tiles, the tiles next to the one being drawn now show faintly around it. A line can start on them, to go on from what is there, and a color can be picked from them. Change how strong they are with "Next tiles" under Canvas in the menu; 0 hides them.
