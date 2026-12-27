@@ -128,6 +128,7 @@ static int carry_keep(long fd) {
 }
 static int fz_carry_out(void);            // 起動し直しへ引き継ぐ設定 ("e" = emu-ppid)
 static void fz_carry_undo(void);          // exec が失敗したとき (z2fuse.h)
+static long memfd_reopen(const char *h, long flags);  // 開き直せない memfd の代わり (§memfd)
 static long fz_exec_file(const char *guest, char *host, long *mfd);  // FUSE の中のファイルを exec 用に memfd へ (z2fuse.h)
 static int uts_carry_out(void);           // exec の前の UTS・IPC の名前空間 (z2ns.h)
 static void netns_carry_in(void);         // net の名前空間 (z2net.h)
@@ -597,9 +598,16 @@ static int parent_in_vfork(void) {
     sc(SYS_close, fd, 0, 0, 0, 0, 0);
     if (n <= 0) return 0;
     buf[n] = 0;
+#if defined(__x86_64__)
+    if (startswith(buf, "58 ")) return 1;  // x86_64 には vfork だけの番号もある
+    if (!startswith(buf, "56 0x")) return 0;
+    const char *arg = buf + 5;
+#else
     if (!startswith(buf, "220 0x")) return 0;
+    const char *arg = buf + 6;
+#endif
     unsigned long fl = 0;
-    for (const char *q = buf + 6; *q && *q != ' '; q++)
+    for (const char *q = arg; *q && *q != ' '; q++)
         fl = fl * 16 + (unsigned long)(*q <= '9' ? *q - '0' : (*q | 32) - 'a' + 10);
     return (fl & 0x4000) != 0;
 }
@@ -1651,6 +1659,8 @@ static long proc_readonly_fd(long mfd, long flags) {
     path[n + put_dec(path + n, (unsigned long)mfd)] = 0;
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)path,
                          O_RDONLY | (flags & (O_CLOEXEC | 04000 /* O_NONBLOCK */)), 0, 0, 0);
+    // 開き直せない Android では、読み書きの fd でも中身を見せる方を選ぶ (返さないと本物の値が見えてしまう)
+    if (fd == -EACCES) fd = memfd_reopen(path, flags & O_CLOEXEC);
     z2_raw_svc(SYS_close, mfd, 0, 0, 0, 0, 0);
     return fd;
 }
@@ -1837,7 +1847,7 @@ static int g_lc_n, g_lc_next, g_lc_lock;
 static void lc_record(const char *src, const char *dst) {
     size_t sl = strlen(src), dl = strlen(dst);
     if (sl >= LC_PATH || dl >= LC_PATH) return;
-    unsigned long st[Z2ST_WORDS], dt[16];
+    unsigned long st[Z2ST_WORDS], dt[Z2ST_WORDS];
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)src, (long)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
     if (z2_raw_svc(SYS_newfstatat, AT_FDCWD, (long)dst, (long)dt, AT_SYMLINK_NOFOLLOW, 0, 0) < 0) return;
     while (__atomic_exchange_n(&g_lc_lock, 1, __ATOMIC_ACQUIRE)) {}
@@ -1944,6 +1954,55 @@ static long dac_mk(long nr, long a0, long a1, long a2, long a3, const char *h) {
 }
 static int dac_root(void) { return g_fakeroot && g_cred.uid[CR_EFF] == 0; }  // 親の権限を見ない (root の見せかけで実効 uid 0)
 
+// 自分の memfd を /proc/self/fd/<番号> から開き直す代わり (§memfd・1.2.207)。Android 15 までの SELinux は、アプリに
+// memfd の「開く」を許さない (読み書き・mmap は許す。Android 16 は開くのも許す)。crun は自分を写した memfd を開き直して
+// 起動し直すので、そのままではどのコンテナも起きない。断られたときだけ、番号の複製で代える。
+// 複製は読む位置を元と共有する。開き直しは先頭から読むものなので、先頭へ戻す。memfd でない・モードが合わないなら -EACCES
+static long memfd_reopen(const char *h, long flags) {
+    const char *p = h;
+    long other = 0;  // ほかのプロセスの番号 (z2k の名前空間の実体。コンテナの exec が開く)
+    if (startswith(p, "/dev/fd/")) p += 8;
+    else {
+        if (!startswith(p, "/proc/")) return -EACCES;
+        p += 6;
+        if (startswith(p, "self/")) p += 5;
+        else if (startswith(p, "thread-self/")) p += 12;
+        else {
+            long pid = 0;
+            while (*p >= '0' && *p <= '9' && pid < 100000000) pid = pid * 10 + (*p++ - '0');
+            if (*p++ != '/' || pid <= 0) return -EACCES;
+            if (pid != sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) other = pid;
+        }
+        if (!startswith(p, "fd/")) return -EACCES;
+        p += 3;
+    }
+    long fd = 0;
+    if (!*p) return -EACCES;
+    for (; *p; p++) {
+        if (*p < '0' || *p > '9' || fd > 1000000) return -EACCES;
+        fd = fd * 10 + (*p - '0');
+    }
+    if (flags & (O_CREAT | O_TRUNC | O_DIRECTORY | O_NOFOLLOW | 010000000 /* O_PATH */)) return -EACCES;
+    char l[16];
+    long n = sc(SYS_readlinkat, AT_FDCWD, (long)h, (long)l, sizeof(l) - 1, 0, 0);
+    if (n < 7) return -EACCES;
+    l[n] = 0;
+    if (!startswith(l, "/memfd:")) return -EACCES;
+    if (other) {  // 相手の fd をそのまま受け取る (同じアプリどうしなので許される。CLOEXEC が付いて来る)
+        long pfd = sc(434 /* pidfd_open */, other, 0, 0, 0, 0, 0);
+        if (pfd < 0) return -EACCES;
+        long got = sc(438 /* pidfd_getfd */, pfd, fd, 0, 0, 0, 0);
+        sc(SYS_close, pfd, 0, 0, 0, 0, 0);
+        if (got >= 0 && !(flags & O_CLOEXEC)) sc(SYS_fcntl, got, 2 /* F_SETFD */, 0, 0, 0, 0);
+        return got >= 0 ? got : -EACCES;
+    }
+    long fl = sc(SYS_fcntl, fd, 3 /* F_GETFL */, 0, 0, 0, 0), have = fl & O_ACCMODE, want = flags & O_ACCMODE;
+    if (fl < 0 || (have != O_RDWR && have != want)) return -EACCES;
+    long nfd = sc(SYS_fcntl, fd, (flags & O_CLOEXEC) ? 1030 /* F_DUPFD_CLOEXEC */ : 0 /* F_DUPFD */, 0, 0, 0, 0);
+    if (nfd >= 0) sc(SYS_lseek, nfd, 0, 0 /* SEEK_SET */, 0, 0, 0);
+    return nfd;
+}
+
 // 起こすプログラムを z2k が読むために開く (h はホストのパス)。
 // 本物の execve は読みの権限が無くても (0111) 実行できるが、z2k は自分で読んで並べるので、
 // 断られたら持ち主のビットに読みを一時的に足して開き直し、すぐ戻す (§dac と同じ条件。root の
@@ -1952,6 +2011,10 @@ static int dac_root(void) { return g_fakeroot && g_cred.uid[CR_EFF] == 0; }  // 
 static long open_exec(const char *h) {
     long fd = sc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     unsigned int old;
+    if (fd == -EACCES) {
+        long m = memfd_reopen(h, O_RDONLY | O_CLOEXEC);
+        if (m >= 0) return m;
+    }
     if (fd != -EACCES || !dac_grant(h, 0400, &old)) return fd;
     fd = sc(SYS_openat, AT_FDCWD, (long)h, O_RDONLY | O_CLOEXEC, 0, 0, 0);
     dac_undo(h, old);
@@ -2147,7 +2210,7 @@ static long sock_short(const char *host, char *out) {
     par[pl] = 0;
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)par, 010000000 /* O_PATH */ | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
     if (fd < 0) return fd;
-    unsigned long st[Z2ST_WORDS], cst[16];
+    unsigned long st[Z2ST_WORDS], cst[Z2ST_WORDS];
     long e = z2_raw_svc(SYS_fstat, fd, (long)st, 0, 0, 0, 0);
     if (e < 0) { z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0); return e; }
     long use = -1;
@@ -3749,6 +3812,7 @@ static int handle_path(long nr, unsigned long long *r, long *ret, struct guest_o
                 *ret = dac_retry(nr, a, h1, *ret);
             }
         }
+        if (nr == SYS_openat && *ret == -EACCES && a[1] == (unsigned long long)(uintptr_t)h1) *ret = memfd_reopen(h1, (long)a[2]);
         if (nr == SYS_openat && *ret == -EACCES && (a[2] & O_ACCMODE) == O_RDONLY && a[1] == (unsigned long long)(uintptr_t)h1) {
             int sk = proc_sys_kind(h1);
             if (sk) { long f = proc_sys_open(sk, (long)a[2]); if (f >= 0) *ret = f; }
@@ -5385,6 +5449,7 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
         if (e == 0) {
             const char *hp = startswith(g_prog, "/proc/self/fd/") ? g_prog : h;
             r[0] = (unsigned long long)z2_raw_svc(SYS_openat, AT_FDCWD, (long)hp, (long)(r[2] & ~(unsigned long long)(O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)), 0, 0, 0);
+            if ((long)r[0] == -EACCES) r[0] = (unsigned long long)memfd_reopen(hp, (long)r[2] & O_CLOEXEC);
             return;
         }
     }
@@ -5822,7 +5887,7 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? (int)(sizeof(setsec) / sizeof(setsec[0])) : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // bpf の cgroup の装置の制限の操作だけ (crun が cgroup を使うとき。上の処理役の bpf)
         static const uint32_t bpfc[] = { 5 /* PROG_LOAD */, 6 /* OBJ_PIN */, 8 /* PROG_ATTACH */, 9 /* PROG_DETACH */, 16 /* PROG_QUERY */ };
-        if (z2trap_install_argtrap(280, 0, bpfc, 5, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);
+        if (z2trap_install_argtrap(SYS_bpf, 0, bpfc, 5, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);
     }
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)

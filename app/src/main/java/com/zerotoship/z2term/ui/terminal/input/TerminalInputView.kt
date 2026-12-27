@@ -424,7 +424,11 @@ class TerminalInputView(context: Context) : View(context) {
         super.onAttachedToWindow()
         // Claim the editor in the same traversal that replaces the GUI input view, so
         // Android does not briefly dismiss the IME between the two input targets.
-        if (imeEnabled) requestFocus()
+        if (imeEnabled) {
+            requestFocus()
+            // GUI のタブから戻ったときは、この後で GUI の受け口が外れてフォーカスが消える (GuiInputView と同じ・1.2.207)。
+            post { if (isAttachedToWindow && imeEnabled && !isFocused) requestFocus() }
+        }
     }
 
     override fun onCheckIsTextEditor(): Boolean = imeEnabled

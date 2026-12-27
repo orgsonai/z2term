@@ -2291,6 +2291,7 @@ static int ns_open(long dirfd, const char *path, long flags, long *ret) {
         // 読み書きで開く (setns で表を MAP_SHARED の書き込みで写すため)
         if (ns_other_path(real, k, p)) fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDWR | (cloexec ? O_CLOEXEC : 0), 0, 0, 0);
         else initial = 1;
+        if (fd == -EACCES) fd = memfd_reopen(p, O_RDWR | (cloexec ? O_CLOEXEC : 0));  // UTS の memfd (§memfd)
     }
     if (initial) {  // 最初の名前空間の印
         char nm[40];

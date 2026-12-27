@@ -2,6 +2,10 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.2.207（versionCode 1380）**　一部の Android で、コンテナ（Podman・crun）が「Failed to re-execute libcrun via memory file descriptor」と出て 1 つも起動しないのを直しました。Android 15 の仮想端末で起きていました。Intel・AMD 向けの試験版では、コンテナの中の `useradd` が「lock file already used」で失敗するのも直しました。
+
+外付けのキーボードで、端末と GUI のタブを切り替えた直後に文字が入らず、Enter を押すとタブが切り替わってしまうことがあるのを直しました。GUI では画面に触れても直りませんでした。
+
 **1.2.206（versionCode 1379）**　Intel・AMD の CPU で動く Android（PC に入れる Android や、PC の仮想端末）向けの版を、ソースから作れるようにしました（試験用）。`./gradlew assembleRelease -Pz2.abi=x86_64` で作ります。実行エンジンは z2k だけです。配布している APK はこれまでどおり arm64 のスマホ用で、動きは変わりません。
 
 **1.2.205（versionCode 1378）**　同梱のペインターをスマホの普通のブラウザで開いたとき、一番下の色の並びが画面の外に切れるのを直しました。

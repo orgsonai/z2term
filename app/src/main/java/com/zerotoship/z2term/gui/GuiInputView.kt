@@ -356,6 +356,9 @@ class GuiInputView(context: Context) : View(context) {
         super.onAttachedToWindow()
         // 物理キーボード / キー注入が即届くようフォーカスを確保（ソフト IME は FAB で出す）。
         requestFocus()
+        // ⚠ タブを切り替えたときは、この後で前のタブの入力の受け口が外れ、一緒にフォーカスも消える。
+        // 消えたままだと物理キーは画面のボタンへ行き、Enter でタブが切り替わる。外れた後に取り直す (1.2.207)。
+        post { if (isAttachedToWindow && !isFocused) requestFocus() }
     }
 
     override fun onDetachedFromWindow() {
@@ -609,6 +612,7 @@ class GuiInputView(context: Context) : View(context) {
         // 動かさずに離してもクリックにはしない (止めるための指。1.2.15・利用者の要望。1.2.14 は離すまで
         // 何も受け付けず、滑っている間にポインターを動かせなかった)。
         if (action == MotionEvent.ACTION_DOWN) {
+            if (!isFocused) requestFocus()  // 触れたら物理キーの宛先をここへ戻す (端末と同じ)
             scrollSamples.clear()
             flingStopTouch = flinging
             stopFling()
