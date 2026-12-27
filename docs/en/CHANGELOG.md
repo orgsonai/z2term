@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.187 (versionCode 1360)** In the bundled Painter you can now replace the colors in the row of pen colors with your own. Press the color button to the left of the width slider, choose a color, press "Put in the color row", then tap the color to replace. The row is shared by all works and is still there the next time you open Painter. "Reset the color row" brings back the original colors. Black was added to the original row.
+
 **1.2.186 (versionCode 1359)** Pressing New in the Routines list of action macros now starts a routine. Returning from the macro editor no longer switches from Routines to Macros or closes an open archive.
 
 **1.2.185 (versionCode 1358)** The action macro list is now built from the same parts as automation rules and connections. Press Edit and each row shows Archive, ≡ and ✕. Dragging by ≡ moves as in the other tabs, and a macro taken off with ✕ can be brought back with Undo until you press Done. The usual rows no longer show ✕. A "Macros | Routines" switch at the top puts call-only routines in their own list. The ▸ beside macros and the "Unused routines" heading are gone, and each routine is listed once. Only the archive folds. Macros and `call` work as before.

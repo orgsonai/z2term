@@ -70,9 +70,11 @@ dialog [aria-pressed=true]{background:#33404a}
 .layer .pct{font-size:12px;color:#c5cbd3;margin-left:auto}
 footer button{flex:1;padding:0}
 footer i{display:block;width:clamp(21px,7vw,33px);height:clamp(21px,7vw,33px);border-radius:50%;margin:auto;outline:1px solid #717780}
+footer.placing i{outline:2px solid #69f9e1}
 #ink{width:36px;border:1px solid #9099a4;min-height:32px;border-radius:4px}
 #custom{display:none;padding:4px 12px;background:#232931}
 #custom label{display:flex;align-items:center;gap:12px}
+#custom .row button{flex:1 1 auto;min-height:38px;padding:0 4px;font-size:13px;white-space:nowrap}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
 #works,#tile,#whole{background:#293039;border-radius:4px}
@@ -107,7 +109,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <main><canvas width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
 <nav></nav>
 <section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><span id="knobs"></span><button id="option">メニュー</button></section>
-<div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button></div>
+<div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button><div class="row"><button id="place" aria-pressed="false">色の並びに入れる</button><button id="placeReset">色の並びを最初に戻す</button></div></div>
 <footer></footer>
 <div id="selBar" class="float" data-title="選択">
 <div class="row"><button value="box">四角</button><button value="lasso">投げ縄</button><button value="wand">自動選択</button><button value="move">移動</button><button value="copy">複製</button></div>
@@ -205,6 +207,14 @@ const EN={
  "太さ": "Width",
  "メニュー": "Menu",
  "色コード": "Color code",
+ "色の並びに入れる": "Put in the color row",
+ "色の並びを最初に戻す": "Reset the color row",
+ "入れ替える色を、色の並びから押してください": "In the color row, tap the color to replace",
+ "色の並びに入れました　": "Put in the color row  ",
+ "色の並びを、最初の色に戻します。": "The color row goes back to the original colors.",
+ "最初に戻す": "Reset",
+ "色の並びを最初に戻しました": "The color row was reset",
+ "色の並びを保存できません　": "The color row could not be saved  ",
  "決定": "OK",
  "選択": "Select",
  "四角": "Rect",
@@ -558,10 +568,36 @@ function ink(c){
  if(['erase','pick','select','mosaic'].includes(tool))choose('pen')
  say(c.toUpperCase())
 }
-for(const c of ['151731','302b5b','22547f','008da4','09cbc5','69f9e1','ff3269','ff8b50','ffd76a','fff2e6','ffffff']){
- const b=document.createElement('button');b.innerHTML='<i style="background:#'+c+'"></i>';b.ariaLabel='#'+c;b.onclick=()=>ink('#'+c);$('footer').append(b)
+// The row of colours below the picture. Each can be replaced with the pen's colour; the row is shared by all works.
+const INKS=['#000000','#151731','#302b5b','#22547f','#008da4','#09cbc5','#69f9e1','#ff3269','#ff8b50','#ffd76a','#fff2e6','#ffffff']
+let inks=[...INKS],placing=false
+function inkRow(){
+ $('footer').replaceChildren(...inks.map((c,i)=>{
+  const b=document.createElement('button');b.innerHTML='<i style="background:'+c+'"></i>';b.ariaLabel=c
+  b.onclick=()=>{
+   if(!placing)return ink(c)
+   inks[i]=color;setPlacing(false);inkRow();say(T('色の並びに入れました　')+color.toUpperCase());saveInks()
+  }
+  return b
+ }))
 }
-$('#ink').onclick=()=>$('#custom').style.display=$('#custom').style.display==='block'?'none':'block'
+function setPlacing(on){placing=on;$('#place').setAttribute('aria-pressed',on);$('footer').classList.toggle('placing',on)}
+function colorPanel(on){$('#custom').style.display=on?'block':'none';setPlacing(false)}
+$('#place').onclick=()=>{
+ if(placing)return setPlacing(false)
+ // A code that was typed but not yet confirmed counts too.
+ const v=$('#hex').value.replace(/^#/,'').toLowerCase()
+ if(!/^[0-9a-f]{6}$/.test(v))return say(T('RGB を6桁で入力'))
+ if('#'+v!==color)ink('#'+v)
+ setPlacing(true);say(T('入れ替える色を、色の並びから押してください'))
+}
+$('#placeReset').onclick=async()=>{
+ setPlacing(false)
+ if(!await ask(T('色の並びを、最初の色に戻します。'),T('最初に戻す')))return
+ inks=[...INKS];inkRow();say(T('色の並びを最初に戻しました'));saveInks()
+}
+inkRow()
+$('#ink').onclick=()=>colorPanel($('#custom').style.display!=='block')
 function setAlpha(v){alpha=v;knobs.alpha.value=Math.round(v*100);slider()}
 $('#custom').oninput=e=>{
  if(e.target.type==='range')ink('#'+Array.from(document.querySelectorAll('#custom input[max="255"]'),a=>(+a.value).toString(16).padStart(2,'0')).join(''))
@@ -569,7 +605,7 @@ $('#custom').oninput=e=>{
 $('#ok').onclick=()=>{
  const v=$('#hex').value.replace(/^#/,'')
  if(!/^[0-9a-f]{6}$/i.test(v))return say(T('RGB を6桁で入力'))
- ink('#'+v);$('#custom').style.display='none'
+ ink('#'+v.toLowerCase());colorPanel(false)
 }
 $('#width').oninput=e=>{const v=+e.target.value;knobs[turned].value=v;if(turned==='alpha')alpha=v/100;$('#knobs [aria-pressed=true]').textContent=knobs[turned].label+' '+v+knobs[turned].unit}
 // The view may be turned and mirrored about the middle of the tile; (x, y) is its corner before turning.
@@ -1644,7 +1680,7 @@ const percent=(v,min,name='alpha')=>{if(!Number.isInteger(v)||v<min||v>100)throw
 /** Clears what may lie over the picture and shows it upright and whole, for a macro that goes on with its finger. */
 function clearView(){
  for(const d of document.querySelectorAll('dialog[open]'))d.close('no')
- toggleFloat($('#options'),false);$('#custom').style.display='none';select(null);rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);fit()
+ toggleFloat($('#options'),false);colorPanel(false);select(null);rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);fit()
 }
 function remote(text){
  const o=JSON.parse(text),p=o.points
@@ -1801,7 +1837,7 @@ window.addEventListener('message',e=>{
 // its strokes in up to MAX_CHUNKS slots of keys derived from it, the starting image and the thumbnail in two more.
 const KEY='__KEY__',THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
 const derived=n=>((parseInt(KEY.slice(0,2),16)^n).toString(16).padStart(2,'0'))+KEY.slice(2)
-const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1)
+const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1),INKS_KEY=derived(MAX_CHUNKS+2)
 const rev=new Map(),thumbCache=new Map()
 const WORKS=30,BANK=5,banks=Array.from({length:WORKS/BANK},(_,b)=>b),FULL=WORKS+T('作品までです。不要な下書きを削除してください')
 const banked=(key,b)=>key.slice(0,2)+(parseInt(key.slice(2,4),16)^b).toString(16).padStart(2,'0')+key.slice(4)
@@ -1837,6 +1873,16 @@ function setRevision(key,slot,value){
 }
 async function put(key,slot,data){const r=await storage('write',slot,data,key);setRevision(key,slot,r);return r}
 async function drop(key,slot){if(!revision(key,slot))return;await storage('delete',slot,undefined,key);setRevision(key,slot,'')}
+/** The row of colours is kept once for all works, in the first slot of its own key. */
+async function loadInks(){
+ (await list(INKS_KEY,0)).forEach((v,i)=>blank(INKS_KEY)[i]=v)
+ if(!revision(INKS_KEY,0))return
+ const saved=JSON.parse(await storage('read',0,undefined,INKS_KEY)).colors
+ inks=INKS.map((c,i)=>/^#[0-9a-f]{6}$/.test(saved[i])?saved[i]:c);inkRow()
+}
+function saveInks(){
+ if(port)put(INKS_KEY,0,JSON.stringify({v:1,colors:inks})).catch(e=>say(T('色の並びを保存できません　')+e.message))
+}
 function menu(){$('#works').textContent=(current<0?T('作品'):T('作品 ')+(current+1))+(dirty?' *':'')}
 /** The whole picture scaled to fit [maxW] × [maxH]. */
 function overview(maxW,maxH,w=work()){
@@ -1919,7 +1965,7 @@ function changed(index){
 function home(){
  current=-1;clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity;bounds=[]
  toggleFloat($('#options'),false);if(tool==='select')choose('pen')
- $('#custom').style.display='none';show({w:TW,h:TH,background:null,ops:[]})
+ colorPanel(false);show({w:TW,h:TH,background:null,ops:[]})
 }
 function show(w){
  document.body.classList.toggle('home',current<0)
@@ -1971,6 +2017,7 @@ async function boot(){
  if(!port||booted)return
  booted=true
  try{
+  await loadInks().catch(()=>{})
   await listWorks()
   const last=slots.reduce((best,v,i)=>v.revision&&v.time>(slots[best]?.time||0)?i:best,-1)
   if(last>=0)await restore(last)
