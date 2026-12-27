@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.199 (versionCode 1372)** In the bundled Painter, the bar with Fold and Close now stays at the top when the menu is scrolled.
+
 **1.2.198 (versionCode 1371)** In the bundled Painter, a stroke that goes onto the next tile now shows there while you draw, not only after you let go. This works for Pen, Erase, Line, Rect and Oval.
 
 **1.2.197 (versionCode 1370)** Flicking ⌫ left (delete a word) or right (delete to the start of the line) on the built-in keyboard could freeze and delete nothing. This happened in text boxes of pages shown inside z2term itself, such as Painter.
