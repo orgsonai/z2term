@@ -1,0 +1,8 @@
+1.2.201
+
+- See battery and CPU use by hour or day (Settings › Battery and network, or z2-usage).
+- Fixed fast battery drain from idle SSH connections with SSH response priority on.
+- Archive for action macros, connections and rules.
+- Routines have their own list; up to 256 action macros.
+- Fixed ⌫ flicks sometimes freezing.
+- Painter sample: tracing images, image layers, blur, pen pressure and work files. Also runs in a PC browser.
