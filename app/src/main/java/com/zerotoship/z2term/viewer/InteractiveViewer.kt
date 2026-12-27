@@ -41,6 +41,8 @@ class InteractiveViewer : ComponentActivity() {
     private var draftResult: Pair<String, String>? = null
     private var fileBusy = false
     private var stream: SaveBuffer? = null
+    private var source: OpenBuffer? = null
+    private var pickInPieces = false
     private var pending: ByteArray? = null
     private var visible = false
     private var awaitingApproval = true
@@ -194,6 +196,7 @@ class InteractiveViewer : ComponentActivity() {
 
     private fun handle(request: JSONObject) {
         if (!fileBusy && request.optString("type") == "saveAbort") { discardStream(); return }
+        if (!fileBusy && request.optString("type") == "openAbort") { discardSource(); return }
         if (request.optString("type") == "draft") {
             if (!visible || AppLock.state.value != AppLock.State.UNLOCKED || draftBusy) {
                 post("draftError", "Viewer inactive or busy")
@@ -219,6 +222,7 @@ class InteractiveViewer : ComponentActivity() {
         check(!fileBusy) { "File picker busy" }
         val type = request.getString("type")
         check(stream == null || type in listOf("saveChunk", "saveEnd")) { "Export busy" }
+        check(source == null || type == "openChunk") { "Import busy" }
         when (type) {
             "saveChunk" -> {
                 val target = checkNotNull(stream)
@@ -244,7 +248,31 @@ class InteractiveViewer : ComponentActivity() {
                 save.launch(checkNotNull(stream).name)
                 fileBusy = true
             }
+            // Opening in pieces (1.2.188): the counterpart of saveBegin, for files over the limit of `open`.
+            "openBegin" -> {
+                pickInPieces = true
+                pick.launch(arrayOf("*/*"))
+                fileBusy = true
+            }
+            "openChunk" -> {
+                val from = checkNotNull(source)
+                fileBusy = true
+                lifecycleScope.launch {
+                    try {
+                        val piece = withContext(Dispatchers.IO) { from.next() }
+                        if (piece.isEmpty()) discardSource()
+                        fileResult = "openData" to Base64.encodeToString(piece, Base64.NO_WRAP)
+                    } catch (e: Exception) {
+                        discardSource()
+                        fileResult = "error" to (e.message ?: "File error").take(240)
+                    } finally {
+                        fileBusy = false
+                        checkLock()
+                    }
+                }
+            }
             "open" -> {
+                pickInPieces = false
                 pick.launch(arrayOf("*/*"))
                 fileBusy = true
             }
@@ -269,7 +297,9 @@ class InteractiveViewer : ComponentActivity() {
         }
     }
 
-    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> transfer(uri, null) }
+    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (pickInPieces) openSource(uri) else transfer(uri, null)
+    }
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val bytes = pending
         pending = null
@@ -287,6 +317,27 @@ class InteractiveViewer : ComponentActivity() {
         val old = stream
         stream = null
         runCatching { old?.close() }
+    }
+
+    private fun discardSource() {
+        val old = source
+        source = null
+        runCatching { old?.close() }
+    }
+
+    private fun openSource(uri: Uri?) {
+        if (uri == null) { fileBusy = false; fileResult = "cancel" to ""; checkLock(); return }
+        lifecycleScope.launch {
+            fileResult = try {
+                source = withContext(Dispatchers.IO) {
+                    require(uri.scheme == "content")
+                    OpenBuffer(checkNotNull(contentResolver.openInputStream(uri)))
+                }
+                "openReady" to ""
+            } catch (e: Exception) { "error" to (e.message ?: "File error").take(240) }
+            fileBusy = false
+            checkLock()
+        }
     }
 
     private fun transfer(uri: Uri?, bytes: ByteArray?, export: SaveBuffer? = null) {
@@ -335,6 +386,7 @@ class InteractiveViewer : ComponentActivity() {
     }
     override fun onDestroy() {
         discardStream()
+        discardSource()
         messages.detach(id)
         port?.close(); port = null
         web?.let { (it.parent as? LinearLayout)?.removeView(it); it.stopLoading(); it.destroy() }

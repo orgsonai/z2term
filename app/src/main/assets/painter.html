@@ -77,6 +77,8 @@ footer.placing i{outline:2px solid #69f9e1}
 #custom .row button{flex:1 1 auto;min-height:38px;padding:0 4px;font-size:13px;white-space:nowrap}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
+/* A wide window outside the app: the picture on the left, the tools in a column on the right. */
+@media(min-width:820px) and (orientation:landscape){.alone{display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto auto auto auto 1fr}.alone main{grid-area:1/1/6/2}.alone :is(header,nav,section,footer,#custom){grid-column:2}.alone #custom{overflow:auto;grid-row:5}.alone .float{left:8px;bottom:8px;max-height:96vh}.alone footer i{width:24px;height:24px}}
 #works,#tile,#whole{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
@@ -141,6 +143,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <dialog id="discard"><form method="dialog">下書きを更新できません。最後に保存できた後の変更を破棄しますか？<p>残す場合は戻って PNG を保存してください。</p><div class="end"><button value="no">戻る</button><button value="yes" class="danger">変更を破棄</button></div></form></dialog>
 <dialog id="gallery"><form method="dialog">
 <div class="row"><button type="button" id="newBlank">白紙から新規</button><button type="button" id="newImage">画像から新規</button></div>
+<div class="row"><button type="button" id="workOut">ファイルに書き出す</button><button type="button" id="workIn">ファイルから取り込む</button></div>
 <div id="cards"></div>
 <p></p>
 <div class="end"><button type="button" id="saveDraft">今すぐ保存</button><button value="close">閉じる</button></div></form></dialog>
@@ -213,6 +216,16 @@ const EN={
  "色の並びに入れました　": "Put in the color row  ",
  "色の並びを、最初の色に戻します。": "The color row goes back to the original colors.",
  "最初に戻す": "Reset",
+ "ファイルに書き出す": "Export to a file",
+ "ファイルから取り込む": "Import from a file",
+ "ペインターの作品ファイルではありません": "This is not a Painter work file",
+ "新しい版のペインターで作られた作品ファイルです": "This work file was made by a newer Painter",
+ "作品ファイルが壊れています": "The work file is damaged",
+ "取り込めません　": "Could not be imported  ",
+ "取り込み中": "Importing",
+ " に取り込みました": " imported",
+ "作品を書き出しました（レイヤーも入っています）": "The work was exported, layers included",
+ "このブラウザでは下書きを残せません。閉じる前に「保存」で画像にしてください。": "This browser cannot keep drafts. Save the picture as an image before you close it.",
  "色の並びを最初に戻しました": "The color row was reset",
  "色の並びを保存できません　": "The color row could not be saved  ",
  "決定": "OK",
@@ -446,6 +459,7 @@ const EN={
  "絵を押すと開きます。下書きは": "Tap a picture to open it. Drafts kept: up to ",
  "作品まで（今 ": " (now ",
  "）。描く手が5秒止まると自動で保存します（ボタンの * は未保存）。": "). They save themselves when you pause for 5 seconds (* on the button means not saved yet).",
+ "）。描く手が1秒止まると自動で保存します（ボタンの * は未保存）。": "). They save themselves when you pause for a second (* on the button means not saved yet).",
  "　下書きを保存しました": "  draft saved",
  " px　マス ": " px  tiles ",
  "（1 マス 1080 × 1320 px。端のマスは途中まで）": " (one tile is 1080 × 1320 px; tiles at the edge may be cut)",
@@ -1816,10 +1830,10 @@ window.addEventListener('message',e=>{
    else req.resolve(data)
    return
   }
-  if(ack&&['saveReady','saved','cancel','error'].includes(type)){
+  if(ack&&['saveReady','saved','openReady','openData','cancel','error'].includes(type)){
    const pending=ack;ack=null
    if(type==='error')pending.reject(Error(data))
-   else pending.resolve(type)
+   else pending.resolve(type==='openData'?{data}:type)
    return
   }
   if(type==='message'){
@@ -1835,7 +1849,9 @@ window.addEventListener('message',e=>{
 // ---- Drafts: up to 30 works. The app gives five slots per key, so works 6 to 30 use five more keys made from the
 // private key by changing its second byte (`bank`); the first five stay where they always were. A work is a small header (size, whether it has an image) in the private key's slot,
 // its strokes in up to MAX_CHUNKS slots of keys derived from it, the starting image and the thumbnail in two more.
-const KEY='__KEY__',THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
+// painter.sh puts the key in. Without one, and not inside the app's viewer, the page was opened by itself in a browser.
+const GIVEN='__KEY__',ALONE=GIVEN.startsWith('__')&&!['about:','data:'].includes(location.protocol)&&!location.hostname.endsWith('.invalid')
+const KEY=ALONE?'5a'+'0'.repeat(61)+'1':GIVEN,THUMB_KEY=KEY.split('').reverse().join(''),MAX_CHUNKS=8,CHUNK_LIMIT=10*1024*1024
 const derived=n=>((parseInt(KEY.slice(0,2),16)^n).toString(16).padStart(2,'0'))+KEY.slice(2)
 const chunkKey=c=>derived(c+1),IMAGE_KEY=derived(MAX_CHUNKS+1),INKS_KEY=derived(MAX_CHUNKS+2)
 const rev=new Map(),thumbCache=new Map()
@@ -1955,7 +1971,8 @@ async function persist(){
 }
 // Autosave quietly once drawing pauses (not after every stroke). Switching works and opening the work list
 // save at once; the list also has "save now".
-const IDLE_SAVE_MS=5000
+// A browser tab is closed at any moment, so on its own the page waits less.
+const IDLE_SAVE_MS=ALONE?1000:5000
 function changed(index){
  if(!ready||current<0)return
  dirty=true;dirtyFrom=Math.min(dirtyFrom,index);menu();clearTimeout(timer)
@@ -2050,8 +2067,9 @@ function cards(){
  })
  const full=!slots.some(v=>!v.revision)
  $('#newBlank').disabled=$('#newImage').disabled=full
+ $('#workIn').disabled=full;$('#workOut').disabled=current<0
  $('#saveDraft').disabled=!dirty
- $('#gallery p').textContent=full?WORKS+T('作品まで保存できます。新しく描くには、不要な下書きを削除してください。'):T('絵を押すと開きます。下書きは')+WORKS+T('作品まで（今 ')+slots.filter(v=>v.revision).length+T('）。描く手が5秒止まると自動で保存します（ボタンの * は未保存）。')
+ $('#gallery p').textContent=full?WORKS+T('作品まで保存できます。新しく描くには、不要な下書きを削除してください。'):T('絵を押すと開きます。下書きは')+WORKS+T('作品まで（今 ')+slots.filter(v=>v.revision).length+(ALONE?T('）。描く手が1秒止まると自動で保存します（ボタンの * は未保存）。'):T('）。描く手が5秒止まると自動で保存します（ボタンの * は未保存）。'))
 }
 function gallery(){
  if(!ready||points.size||loading||busy())return
@@ -2063,6 +2081,8 @@ $('#works').onclick=gallery
 $('#homeBlank').onclick=()=>act('blank');$('#homeImage').onclick=()=>act('open');$('#homeWorks').onclick=gallery
 $('#newBlank').onclick=()=>{$('#gallery').close();act('blank')}
 $('#newImage').onclick=()=>{$('#gallery').close();act('open')}
+$('#workOut').onclick=()=>{$('#gallery').close();exportWork()}
+$('#workIn').onclick=()=>{$('#gallery').close();act('import')}
 // ---- Picture size: free width and height, split into 1080 × 1320 tiles.
 const PRESETS=[[1,1],[2,2],[3,3],[4,4],[8,8]]
 function askSize(w,h,fromImage=false){
@@ -2109,6 +2129,7 @@ async function act(kind){
   }else if(/^\d+$/.test(kind))await restore(+kind)
   else if(!slots.some(v=>!v.revision))throw Error(FULL)
   else if(kind==='open')send('open')
+  else if(kind==='import')await importWork()
   else{
    loading=false
    const size=await askSize(CW,CH)
@@ -2252,6 +2273,90 @@ async function photo(sink,region,size,format,quality){
   await sink.write(new Uint8Array(await blob.arrayBuffer()))
  }finally{from.free();out.width=out.height=0}
 }
+// ---- A work as a file (.z2paint): the strokes, layers and selections of a draft in one JSON, packed with gzip. The
+// phone and a browser read the same file. Opening one adds a work and never replaces another.
+const WORK_FORMAT='z2-painter',WORK_VERSION=1,WORK_LIMIT=256*1024*1024
+async function exportWork(){
+ if(!ready||current<0||points.size||loading||draft||busy())return
+ loading=true;$('#save').disabled=true;buttons()
+ try{
+  await requestSave('saveBegin',undefined,'Paint-work'+(current+1)+'-'+Date.now()+'.z2paint')
+  const sink=pngSink(),zip=new CompressionStream('gzip'),writer=zip.writable.getWriter(),text=new TextEncoder()
+  const done=zip.readable.pipeTo(new WritableStream({write(bytes){return sink.write(bytes)}}))
+  done.catch(()=>{})
+  const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
+  const head=JSON.stringify({format:WORK_FORMAT,version:WORK_VERSION,w:CW,h:CH,layers,active,sheet,steady,
+   sels:[...sels].filter(([id])=>used.has(id)),...background?{image:background.src}:{}})
+  try{
+   await writer.write(text.encode(head.slice(0,-1)+',"ops":['))
+   for(let i=0;i<ops.length;i++)await writer.write(text.encode((i?',':'')+JSON.stringify(ops[i])))
+   await writer.write(text.encode(']}'));await writer.close();await done
+  }catch(e){await writer.abort(e).catch(()=>{});throw e}
+  await sink.flushBlock()
+  say(T('保存先を選択してください'))
+  say(await requestSave('saveEnd')==='saved'?T('作品を書き出しました（レイヤーも入っています）'):T('キャンセルしました'))
+ }catch(e){
+  ack=null;if(port)send('saveAbort')
+  say(T('保存できません（上限256 MiB） ')+e.message)
+ }
+ finally{loading=false;$('#save').disabled=false;buttons();flush()}
+}
+/** Checks a file that may come from anyone. Pictures must be inside it, so that opening one never reaches the network. */
+function checkWork(o){
+ if(o?.format!==WORK_FORMAT)throw Error(T('ペインターの作品ファイルではありません'))
+ if(!(o.version<=WORK_VERSION))throw Error(T('新しい版のペインターで作られた作品ファイルです'))
+ const side=v=>Number.isInteger(v)&&v>=1&&v<=MAX_SIDE,inside=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(v)
+ const layer=(n,depth=0)=>!!n&&depth<500&&Number.isInteger(n.id)&&typeof n.name==='string'&&Number.isFinite(n.opacity)&&Array.isArray(n.parts)&&n.parts.every(v=>layer(v,depth+1))
+ if(!side(o.w)||!side(o.h)||!Array.isArray(o.layers)||o.layers.length<1||o.layers.length>MAX_LAYERS||!o.layers.every(n=>layer(n))||
+  !Array.isArray(o.ops)||!o.ops.every(v=>v&&typeof v.kind==='string'&&(v.src===undefined||inside(v.src)))||
+  o.image!==undefined&&!inside(o.image)||!Array.isArray(o.sels)||!o.sels.every(v=>Array.isArray(v)&&v.length===2)||
+  !Number.isInteger(o.steady)||o.steady<0||o.steady>100)throw Error(T('作品ファイルが壊れています'))
+}
+async function readWork(){
+ // Pieces are unpacked as they come; the unpacked size is limited too.
+ const zip=new DecompressionStream('gzip'),writer=zip.writable.getWriter(),parts=[],text=new TextDecoder()
+ let size=0,bad=null
+ const done=zip.readable.pipeTo(new WritableStream({write(bytes){
+  if((size+=bytes.length)>WORK_LIMIT)throw Error('256 MiB')
+  parts.push(text.decode(bytes,{stream:true}))
+ }})).catch(e=>{bad=e})
+ for(;;){
+  const {data}=await requestSave('openChunk')
+  if(!data)break
+  // A file that is not gzip fails here or at the end.
+  try{await writer.write(Uint8Array.from(atob(data),c=>c.charCodeAt(0)))}catch(e){bad=bad||e}
+  if(bad){send('openAbort');break}
+ }
+ if(!bad)await writer.close().catch(e=>{bad=e})
+ await done
+ let o=null
+ if(!bad)try{o=JSON.parse(parts.join('')+text.decode())}catch(e){}
+ checkWork(o);return o
+}
+async function importWork(){
+ const was=current
+ try{
+  if(await requestSave('openBegin')!=='openReady')return say(T('キャンセルしました'))
+  say(T('取り込み中'))
+  const o=await readWork(),w={w:o.w,h:o.h,background:null,ops:o.ops,layers:o.layers,active:o.active,sheet:o.sheet!==false,steady:o.steady,sels:new Map(o.sels)}
+  // Drawing it once, before anything changes, finds what the check above does not.
+  try{
+   if(o.image)w.background=await imageFrom(o.image)
+   await Promise.all(w.ops.filter(v=>v.src).map(async v=>bitmaps.set(v,await imageFrom(v.src))))
+   thumbnail(w)
+  }catch(e){throw Error(T('作品ファイルが壊れています'))}
+  const id=slots.findIndex(v=>!v.revision)
+  if(id<0)throw Error(FULL)
+  current=id;bounds=[];imageDirty=!!w.background;show(w);changed(0)
+  try{await persist()}catch(e){
+   // Too large for a draft: go back to the work that was open.
+   clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity
+   if(was>=0)await restore(was);else home()
+   throw e
+  }
+  say(T('作品 ')+(id+1)+T(' に取り込みました'))
+ }catch(e){ack=null;say(T('取り込めません　')+e.message)}
+}
 const output={format:'png',size:1}
 function outputPanel(){
  for(const b of $('#formats').children)b.setAttribute('aria-pressed',b.value===output.format)
@@ -2297,4 +2402,94 @@ async function exportPng(region,suffix){
  finally{loading=false;$('#save').disabled=false;buttons();flush()}
 }
 ink(color);choose('pen');buttons();view()
+// ---- On its own in a browser, such as on a PC: this answers what the app answers on the phone. Drafts stay in the
+// browser (IndexedDB), a saved picture is a download, and an image comes from the file dialog. Never runs in the app.
+async function alone(){
+ document.body.classList.add('alone');document.title='Painter'
+ const channel=new MessageChannel(),post=(type,data='')=>channel.port2.postMessage(JSON.stringify({type,data}))
+ const wait=q=>new Promise((resolve,reject)=>{q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})
+ let db=null,parts=null,name='',chosen=null,at=0,whole=true
+ try{
+  const q=indexedDB.open('z2-painter',1);q.onupgradeneeded=()=>q.result.createObjectStore('drafts');db=await wait(q)
+ }catch(e){alert(T('このブラウザでは下書きを残せません。閉じる前に「保存」で画像にしてください。'))}
+ const memory=new Map()
+ /** Same rules as the app: five slots per key, and a write or delete only over the revision last seen. */
+ async function draft({key,action,slot,revision,data}){
+  const done=db&&db.transaction('drafts',['list','read'].includes(action)?'readonly':'readwrite'),store=done&&done.objectStore('drafts')
+  const finished=done&&new Promise((resolve,reject)=>{done.oncomplete=resolve;done.onabort=done.onerror=()=>reject(done.error||Error('Draft I/O error'))})
+  finished&&finished.catch(()=>{})
+  const id=i=>key+'-'+i,get=i=>store?wait(store.get(id(i))):memory.get(id(i))
+  if(action==='list'){
+   const all=[];for(let i=0;i<5;i++)all.push(await get(i))
+   return all.map(v=>v?v.revision+':'+v.time:':0').join(',')
+  }
+  const old=await get(slot)
+  if((old?.revision||'')!==revision)throw Error('Draft changed in another window')
+  if(action==='read')return old.data
+  let next=''
+  if(action==='delete')store?store.delete(id(slot)):memory.delete(id(slot))
+  else{
+   next=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+   const v={revision:next,time:Date.now(),data};store?store.put(v,id(slot)):memory.set(id(slot),v)
+  }
+  await finished;return next
+ }
+ const pick=document.createElement('input');pick.type='file';
+ const choose=(all,accept)=>{whole=all;pick.accept=accept;pick.click()}
+ pick.oncancel=()=>post('cancel')
+ const base64=(blob,then)=>{
+  const reader=new FileReader();reader.onload=()=>then(reader.result.slice(reader.result.indexOf(',')+1))
+  reader.onerror=()=>post('error',reader.error.message);reader.readAsDataURL(blob)
+ }
+ pick.onchange=()=>{
+  const file=pick.files[0];pick.value='';if(!file)return
+  if(whole)base64(file,v=>post('file',v));else{chosen=file;at=0;post('openReady')}
+ }
+ channel.port2.onmessage=e=>{
+  const o=JSON.parse(e.data)
+  if(o.type==='draft')draft(o).then(v=>post('draftResult',v),e=>post('draftError',e?.message||'Draft I/O error'))
+  else if(o.type==='open')choose(true,'image/png,image/jpeg,image/webp')
+  else if(o.type==='openBegin')choose(false,'.z2paint')
+  else if(o.type==='openChunk'){
+   const piece=chosen.slice(at,at+=192*1024)
+   if(piece.size)base64(piece,v=>post('openData',v));else{chosen=null;post('openData')}
+  }
+  else if(o.type==='openAbort')chosen=null
+  else if(o.type==='saveBegin'){parts=[];name=o.name;post('saveReady')}
+  else if(o.type==='saveChunk'){parts.push(Uint8Array.from(atob(o.data),c=>c.charCodeAt(0)));post('saveReady')}
+  else if(o.type==='saveAbort')parts=null
+  else if(o.type==='saveEnd'){
+   const kind=name.split('.').pop(),a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob(parts,{type:kind==='z2paint'?'application/octet-stream':'image/'+(kind==='jpg'?'jpeg':kind)}));a.download=name;parts=null
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);post('saved')
+  }
+ }
+ // A mouse has no second finger: the wheel zooms at the pointer, and the right or middle button moves the view.
+ area.addEventListener('wheel',e=>{
+  e.preventDefault();if(!ready||current<0||points.size)return
+  const [a,b]=local(e),before=scale,mx=TW*scale/2,my=TH*scale/2
+  const way=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1)*(e.ctrlKey?5:1)
+  scale=Math.max(base,Math.min(base*16,scale*Math.exp(-Math.max(-300,Math.min(300,way))*.0015)))
+  const f=scale/before;x=a-(a-x-mx)*f-mx*f;y=b-(b-y-my)*f-my*f;position()
+ },{passive:false})
+ let hold=null
+ area.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button===0)return
+  e.stopImmediatePropagation();e.preventDefault()
+  if(!ready||current<0||points.size)return
+  hold=[e.clientX-x,e.clientY-y];area.setPointerCapture(e.pointerId)
+ },true)
+ area.addEventListener('pointermove',e=>{
+  if(!hold)return
+  e.stopImmediatePropagation();x=e.clientX-hold[0];y=e.clientY-hold[1];position()
+ },true)
+ for(const k of ['pointerup','pointercancel'])area.addEventListener(k,e=>{if(hold){hold=null;e.stopImmediatePropagation()}},true)
+ area.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()})
+ area.addEventListener('contextmenu',e=>e.preventDefault())
+ // Closing a tab does not wait for the pause that saves a draft.
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)persist().catch(()=>{})})
+ addEventListener('beforeunload',e=>{if(dirty||writing){persist().catch(()=>{});e.preventDefault()}})
+ window.postMessage('z2-view','*',[channel.port1])
+}
+if(ALONE)alone()
 </script></html>

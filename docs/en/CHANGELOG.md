@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.188 (versionCode 1361)** The bundled Painter can export a work with its layers to a file (`.z2paint`) and import it: "Export to a file" and "Import from a file" in the list of works. An imported work takes a free number and existing works stay as they are. Copy the Painter file to a PC and it also works there in a browser alone. The phone and the PC open the same work files, so you can carry on drawing on either (see "Using Painter on a PC" in the macro guide). Interactive HTML gained commands that read a file of up to 256 MiB in chunks.
+
 **1.2.187 (versionCode 1360)** In the bundled Painter you can now replace the colors in the row of pen colors with your own. Press the color button to the left of the width slider, choose a color, press "Put in the color row", then tap the color to replace. The row is shared by all works and is still there the next time you open Painter. "Reset the color row" brings back the original colors. Black was added to the original row.
 
 **1.2.186 (versionCode 1359)** Pressing New in the Routines list of action macros now starts a routine. Returning from the macro editor no longer switches from Routines to Macros or closes an open archive.
