@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.190 (versionCode 1363)** In the bundled Painter, "Fold" in the menu now hides everything but the title row; the contents used to stay.
+
 **1.2.189 (versionCode 1362)** In the bundled Painter, zooming in and back out no longer leaves the picture off centre. Keyboard shortcuts work too (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo, P for the pen, E to erase and more). On a PC, dragging with the space bar held also moves the view.
 
 **1.2.188 (versionCode 1361)** The bundled Painter can export a work with its layers to a file (`.z2paint`) and import it: "Export to a file" and "Import from a file" in the list of works. An imported work takes a free number and existing works stay as they are. Copy the Painter file to a PC and it also works there in a browser alone. The phone and the PC open the same work files, so you can carry on drawing on either (see "Using Painter on a PC" in the macro guide). Interactive HTML gained commands that read a file of up to 256 MiB in chunks.

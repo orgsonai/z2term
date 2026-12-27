@@ -34,7 +34,8 @@ output{min-width:62px;white-space:nowrap;font-variant-numeric:tabular-nums;text-
 footer{padding:0 8px 6px;gap:0;height:48px}
 .float{display:none;position:fixed;left:3vw;bottom:190px;width:min(94vw,350px);max-height:62vh;overflow:auto;z-index:2;background:#232931;border:1px solid #9aa3ab;border-radius:4px;padding:0 8px 8px}
 .float.on{display:block}
-.float.folded>:not(.grip){display:none}
+/* Over the rules by id that show the chosen tab. */
+.float.folded>:not(.grip){display:none!important}
 .float.folded{padding-bottom:0}
 .grip{display:flex;align-items:center;margin:0 -8px;padding-left:10px;background:#323a45;touch-action:none;cursor:move}
 .grip span{flex:1}
