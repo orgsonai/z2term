@@ -321,7 +321,20 @@ Copy one file and Painter works on a PC in a browser alone, without the app or t
 2. Move `painter.html` from Download to the PC, for example over USB.
 3. Double-click it on the PC to open it in a browser.
 
-Draw with the left button, zoom with the wheel and drag with the right button to move the view. Works are kept inside the browser on the PC, separate from those on the phone. Clearing the browsing data deletes them. Updating the app does not change the file on the PC; copy it again to renew it.
+Draw with the left button, zoom with the wheel and drag with the right button, or with the space bar held, to move the view. Zooming out to 100% brings the picture back to the middle. Works are kept inside the browser on the PC, separate from those on the phone. Clearing the browsing data deletes them. Updating the app does not change the file on the PC; copy it again to renew it.
+
+Keyboard shortcuts (also with a keyboard connected to the phone):
+
+| Key | Action |
+|---|---|
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z / Ctrl+Y | Redo |
+| Ctrl+S | Save |
+| Ctrl+0 | Reset the view to 100% |
+| P / E / G / I | Pen / Erase / Fill / Pick |
+| L / R / O | Line / Rectangle / Oval |
+| M / T | Select / Text |
+| [ / ] | Lower / raise the slider shown (width and so on) |
 
 To move a work between the phone and the PC, or to keep a copy, use "Export to a file" under Works to make a `.z2paint` file and "Import from a file" on the other side. Layers stay separate and strokes stay single. Text and applied transforms, color changes and filters are kept as images. Hidden layers are included too, so take care when you give the file to someone.
 

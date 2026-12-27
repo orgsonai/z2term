@@ -79,6 +79,7 @@ footer.placing i{outline:2px solid #69f9e1}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
 /* A wide window outside the app: the picture on the left, the tools in a column on the right. */
 @media(min-width:820px) and (orientation:landscape){.alone{display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto auto auto auto 1fr}.alone main{grid-area:1/1/6/2}.alone :is(header,nav,section,footer,#custom){grid-column:2}.alone #custom{overflow:auto;grid-row:5}.alone .float{left:8px;bottom:8px;max-height:96vh}.alone footer i{width:24px;height:24px}}
+body:not(.alone) .keys{display:none}
 #works,#tile,#whole{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
@@ -124,6 +125,8 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <div class="row"><button id="turnL">↺ 15°</button><button id="turnR">↻ 15°</button><button id="turnQ">↻ 90°</button><button id="mirror">左右反転</button><button id="upright">戻す</button></div>
 <p id="canvasInfo"></p>
 <p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label></div>
+<p class="keys">動かす: 右ドラッグか、スペースを押しながらドラッグ / 拡大・縮小: ホイール</p>
+<p class="keys">キー: Ctrl+Z 元に戻す / Ctrl+Shift+Z・Ctrl+Y やり直す / Ctrl+S 保存 / Ctrl+0 表示を戻す / P ペン E 消す G 塗る I 採色 L 直線 R 四角 O 楕円 M 選択 T 文字 / [ ] 太さなど</p>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
 </div>
 <div data-tab="layers" id="layers">
@@ -246,6 +249,8 @@ const EN={
  "出力": "Export",
  "見え方（絵は変わりません）": "View (the picture does not change)",
  "戻す": "Reset",
+ "動かす: 右ドラッグか、スペースを押しながらドラッグ / 拡大・縮小: ホイール": "Move: drag with the right button, or with the space bar held / Zoom: wheel",
+ "キー: Ctrl+Z 元に戻す / Ctrl+Shift+Z・Ctrl+Y やり直す / Ctrl+S 保存 / Ctrl+0 表示を戻す / P ペン E 消す G 塗る I 採色 L 直線 R 四角 O 楕円 M 選択 T 文字 / [ ] 太さなど": "Keys: Ctrl+Z undo / Ctrl+Shift+Z, Ctrl+Y redo / Ctrl+S save / Ctrl+0 reset the view / P pen, E erase, G fill, I pick, L line, R rectangle, O oval, M select, T text / [ ] width and so on",
  "大きさを変える": "Change size",
  "選択範囲で切り抜く": "Crop to selection",
  "絵の上をなぞると動きます。": "Drag on the picture to move it.",
@@ -639,6 +644,13 @@ function fit(){
  base=scale=Math.min((area.clientWidth-12)/w,(area.clientHeight-12)/h)
  x=(area.clientWidth-TW*scale)/2;y=(area.clientHeight-TH*scale)/2;position()
 }
+/** Zooming out brings the picture back to the middle: how far it may be from there shrinks with the zoom, down to none
+ * at 100%. Moving it without zooming out is not held back. */
+function settle(){
+ const [w,h]=turnedSize(),mx=TW*scale/2,my=TH*scale/2,slack=Math.min(1,(scale/base-1)*4)
+ const near=(v,size,room)=>{const far=size*(scale-base)/2+slack*room/2;return room/2+Math.max(-far,Math.min(far,v-room/2))}
+ x=near(x+mx,w,area.clientWidth)-mx;y=near(y+my,h,area.clientHeight)-my
+}
 function look(angle,flip){
  if(points.size)return
  rot=((angle+180)%360+360)%360-180;mirror=flip;fit()
@@ -938,6 +950,23 @@ $('#undo').onclick=()=>{
  ops=ops.filter(v=>!gone.has(v));undone.push(step)
  view();buttons();changed(i);say(T('元に戻しました　')+layerName(o))
 }
+// Keys, for a keyboard: the same as pressing the buttons, so whatever is off or busy stays so.
+const KEYS={p:'pen',e:'erase',g:'fill',i:'pick',l:'line',r:'rect',o:'oval',m:'select',t:'text'}
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.isComposing||!ready||loading||current<0||points.size||document.querySelector('dialog[open]')||
+  e.target.closest?.('textarea,select,input:not([type=range])'))return
+ // With a Japanese input method on, only the code tells which key it was.
+ const k=/^[!-~]$/.test(e.key)?e.key.toLowerCase():e.code.replace(/^(Key|Digit)/,'').toLowerCase()
+ if(e.ctrlKey||e.metaKey){
+  const id=k==='z'?e.shiftKey?'redo':'undo':k==='y'?'redo':k==='s'?'save':k==='0'?'fit':''
+  if(!id)return
+  e.preventDefault();if(!e.repeat||id==='undo'||id==='redo')$('#'+id).click()
+ }else if(KEYS[k]&&!e.repeat){e.preventDefault();choose(KEYS[k])}
+ else if(k==='['||k===']'){
+  const s=$('#width'),v=+s.value,by=v+(k===']')>20?5:1
+  e.preventDefault();s.value=v+(k===']'?by:-by);s.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+})
 $('#redo').onclick=()=>{
  let i=undone.length-1;while(i>=0&&!undone[i].some(mine))i--
  if(draft||i<0)return
@@ -1022,7 +1051,9 @@ function move(e){
    const now=pinch(),s=gesture
    scale=Math.max(base,Math.min(base*16,s.scale*now.len/s.len))
    const f=scale/s.scale,mx=TW*s.scale/2,my=TH*s.scale/2
-   x=now.cx-(s.cx-s.x-mx)*f-mx*f;y=now.cy-(s.cy-s.y-my)*f-my*f;position()
+   x=now.cx-(s.cx-s.x-mx)*f-mx*f;y=now.cy-(s.cy-s.y-my)*f-my*f
+   if(scale<s.scale||scale===base&&now.len<s.len*.9)settle()
+   position()
   }
   return
  }
@@ -2464,17 +2495,25 @@ async function alone(){
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);post('saved')
   }
  }
- // A mouse has no second finger: the wheel zooms at the pointer, and the right or middle button moves the view.
+ // A mouse has no second finger: the wheel zooms at the pointer, and the right or middle button, or the left one
+ // with the space bar held, moves the view.
  area.addEventListener('wheel',e=>{
   e.preventDefault();if(!ready||current<0||points.size)return
   const [a,b]=local(e),before=scale,mx=TW*scale/2,my=TH*scale/2
   const way=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1)*(e.ctrlKey?5:1)
   scale=Math.max(base,Math.min(base*16,scale*Math.exp(-Math.max(-300,Math.min(300,way))*.0015)))
-  const f=scale/before;x=a-(a-x-mx)*f-mx*f;y=b-(b-y-my)*f-my*f;position()
+  const f=scale/before;x=a-(a-x-mx)*f-mx*f;y=b-(b-y-my)*f-my*f;if(way>0)settle();position()
  },{passive:false})
- let hold=null
+ let hold=null,space=false
+ const bar=on=>{space=on;area.style.cursor=on?'grab':''}
+ document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||document.querySelector('dialog[open]')||e.target.closest?.('textarea,select,input:not([type=range])'))return
+  e.preventDefault();if(!space){document.activeElement?.blur();bar(true)}
+ })
+ document.addEventListener('keyup',e=>{if(e.code==='Space')bar(false)})
+ addEventListener('blur',()=>bar(false))
  area.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='mouse'||e.button===0)return
+  if(e.button===0?!space:e.pointerType!=='mouse')return
   e.stopImmediatePropagation();e.preventDefault()
   if(!ready||current<0||points.size)return
   hold=[e.clientX-x,e.clientY-y];area.setPointerCapture(e.pointerId)

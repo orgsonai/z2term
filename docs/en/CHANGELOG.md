@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.189 (versionCode 1362)** In the bundled Painter, zooming in and back out no longer leaves the picture off centre. Keyboard shortcuts work too (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo, P for the pen, E to erase and more). On a PC, dragging with the space bar held also moves the view.
+
 **1.2.188 (versionCode 1361)** The bundled Painter can export a work with its layers to a file (`.z2paint`) and import it: "Export to a file" and "Import from a file" in the list of works. An imported work takes a free number and existing works stay as they are. Copy the Painter file to a PC and it also works there in a browser alone. The phone and the PC open the same work files, so you can carry on drawing on either (see "Using Painter on a PC" in the macro guide). Interactive HTML gained commands that read a file of up to 256 MiB in chunks.
 
 **1.2.187 (versionCode 1360)** In the bundled Painter you can now replace the colors in the row of pen colors with your own. Press the color button to the left of the width slider, choose a color, press "Put in the color row", then tap the color to replace. The row is shared by all works and is still there the next time you open Painter. "Reset the color row" brings back the original colors. Black was added to the original row.
