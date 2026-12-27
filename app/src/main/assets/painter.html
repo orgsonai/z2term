@@ -223,6 +223,7 @@ const EN={
  "描き方": "Drawing",
  "手ぶれ補正": "Steady",
  "隣のマス": "Next tiles",
+ "すき間": "Gap",
  "下絵（なぞるための画像。保存する絵には入りません）": "Tracing image (a guide to draw over; never in the saved picture)",
  "下絵を入れる": "Add a tracing image",
  "下絵を替える": "Change the tracing image",
@@ -588,9 +589,9 @@ const ox=()=>tx*TW,oy=()=>ty*TH
 const tools={pen:['✎',T('ペン')],erase:['▱',T('消す')],fill:['◩',T('塗る')],pick:['⌖',T('採色')],line:['╱',T('直線')],rect:['□',T('四角')],oval:['○',T('楕円')],select:['⬚',T('選択')],mosaic:['▦',T('モザイク')],text:['Ａ',T('文字')]}
 // The slider under the tools sets the value of the pressed button beside it: width, how solid the stroke is, how
 // different a colour the fill still covers, or the size of the mosaic's blocks.
-const knobs={width:{label:T('太さ'),min:1,max:160,value:12,unit:''},alpha:{label:T('濃さ'),min:1,max:100,value:100,unit:'%'},spread:{label:T('許容'),min:0,max:100,value:0,unit:''},block:{label:T('粗さ'),min:8,max:160,value:24,unit:''}}
+const knobs={width:{label:T('太さ'),min:1,max:160,value:12,unit:''},alpha:{label:T('濃さ'),min:1,max:100,value:100,unit:'%'},gap:{label:T('すき間'),min:0,max:40,value:6,unit:''},spread:{label:T('許容'),min:0,max:100,value:0,unit:''},block:{label:T('粗さ'),min:8,max:160,value:24,unit:''}}
 let turned='width'
-const uses=()=>tool==='fill'?['spread','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:tool==='text'?['alpha']:['erase','pick'].includes(tool)?['width']:['width','alpha']
+const uses=()=>tool==='fill'?['spread','gap','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:tool==='text'?['alpha']:['erase','pick'].includes(tool)?['width']:['width','alpha']
 function slider(){
  const list=uses();if(!list.includes(turned))turned=list[0]
  const k=knobs[turned],e=$('#width');e.min=k.min;e.max=k.max;e.value=k.value;e.ariaLabel=k.label
@@ -814,6 +815,120 @@ function flood(x,y,spread=0){
    }
   }
  }
+ return runs
+}
+/** Squared distance of every pixel to the nearest one marked in [mask], exact up to [far] pixels and more than far² beyond. */
+function distances(mask,far){
+ const up=new Uint8Array(TW*TH),out=new Uint16Array(TW*TH),most=far+1
+ for(let x=0;x<TW;x++){
+  let d=most
+  for(let i=x;i<TW*TH;i+=TW)up[i]=d=mask[i]?0:Math.min(most,d+1)
+  d=most
+  for(let i=TW*(TH-1)+x;i>=0;i-=TW){d=mask[i]?0:Math.min(most,d+1);if(d<up[i])up[i]=d}
+ }
+ const none=most*most
+ for(let y=0;y<TH;y++){
+  const row=y*TW
+  // Only pixels with something marked in reach have anything to measure.
+  let last=-1e9
+  const soon=new Int32Array(TW);let next=1e9
+  for(let x=TW-1;x>=0;x--){if(up[row+x]<=far)next=x;soon[x]=next}
+  for(let x=0;x<TW;x++){
+   if(up[row+x]<=far)last=x
+   let best=none
+   if(x-last<=far||soon[x]-x<=far){
+    best=Math.min(best,up[row+x]**2)
+    for(let k=1;k<=far&&k*k<best;k++){
+     if(x>=k){const v=up[row+x-k];if(v*v+k*k<best)best=v*v+k*k}
+     if(x+k<TW){const v=up[row+x+k];if(v*v+k*k<best)best=v*v+k*k}
+    }
+   }
+   out[row+x]=best
+  }
+ }
+ return out
+}
+/** Marks in [to] the pixels joined to [start] where [open] says so. */
+function spill(start,to,open){
+ const todo=[start]
+ while(todo.length){
+  const i=todo.pop();if(to[i]||!open(i))continue
+  const row=i-i%TW;let l=i,r=i
+  while(l>row&&!to[l-1]&&open(l-1))l--
+  while(r<row+TW-1&&!to[r+1]&&open(r+1))r++
+  to.fill(1,l,r+1)
+  for(const dy of [-TW,TW]){
+   let on=false
+   for(let j=l+dy;j<=r+dy;j++){const yes=j>=0&&j<TW*TH&&!to[j]&&open(j);if(yes&&!on)todo.push(j);on=yes}
+  }
+ }
+}
+/** The fill of the finger. Gaps of up to [gap] pixels in a line count as closed, and the soft edge of the lines around
+ * is covered too, so that no light rim stays. Runs as from [flood]. */
+function pour(x,y,spread,gap){
+ const size=TW*TH,data=ctx.getImageData(0,0,TW,TH).data,seed=y*TW+x,limit=spread*2.55,q=tileArea(),wide=q[2]-ox(),high=q[3]-oy()
+ const off=(px,i,j)=>{i*=4;j*=4;return Math.max(Math.abs(px[i]-px[j]),Math.abs(px[i+1]-px[j+1]),Math.abs(px[i+2]-px[j+2]),Math.abs(px[i+3]-px[j+3]))}
+ const inside=i=>i%TW<wide&&i<high*TW
+ const same=new Uint8Array(size),walls=new Uint8Array(size)
+ for(let i=0;i<size;i++)if(inside(i)){if(off(data,i,seed)<=limit)same[i]=1;else walls[i]=1}
+ const full=new Uint8Array(size)
+ if(gap){
+  // Fill only where a disc as wide as the gap has room, which it cannot pass, then grow back to the lines.
+  let far=Math.ceil((gap+1)/2),near=((gap+1)/2)**2
+  const d=distances(walls,far)
+  // Where there is less room than that, such as in a lock of hair, close only gaps of half its width.
+  let at=seed
+  for(;;){
+   let to=at
+   for(const j of [at-1,at+1,at-TW,at+TW,at-TW-1,at-TW+1,at+TW-1,at+TW+1])if(j>=0&&j<size&&Math.abs(j%TW-at%TW)<2&&same[j]&&d[j]>d[to])to=j
+   if(to===at)break
+   at=to
+  }
+  if(d[at]<=near){near=d[at]/4;far=Math.ceil(Math.sqrt(near))}
+  if(d[at]>near){
+   const deep=i=>same[i]&&d[i]>near
+   spill(at,full,deep)
+   const e=distances(full,far),grown=[]
+   for(let i=0;i<size;i++)if(same[i]&&!full[i]&&e[i]<=near)grown.push(i)
+   for(const i of grown)full[i]=1
+   // Corners too narrow for the disc: what is left beside the fill and leads to no wide place.
+   const known=new Uint8Array(size)
+   for(let i=0;i<size;i++){
+    if(!full[i])continue
+    for(const j of [i%TW?i-1:-1,i%TW<TW-1?i+1:-1,i-TW,i+TW]){
+     if(j<0||j>=size||!same[j]||full[j]||known[j])continue
+     const part=[j];let open=false;known[j]=1
+     for(let k=0;k<part.length;k++){
+      const c=part[k];if(deep(c))open=true
+      for(const n of [c%TW?c-1:-1,c%TW<TW-1?c+1:-1,c-TW,c+TW])if(n>=0&&n<size&&same[n]&&!full[n]&&!known[n]){known[n]=1;part.push(n)}
+     }
+     if(!open)for(const c of part)full[c]=1
+    }
+   }
+  }
+ }
+ if(!full[seed]){full.fill(0);spill(seed,full,i=>same[i])}
+ // The rim: pixels of a line closer to the filled colour than to the line itself. Lines on a layer above lie over the
+ // fill anyway, so it goes under them.
+ let base=null
+ if(above.length){const g=surface();g.drawImage(under.canvas,0,0);if(here().visible){g.globalAlpha=here().opacity;g.drawImage(sheetOf.canvas,0,0)}base=g.getImageData(0,0,TW,TH).data}
+ let edge=[];for(let i=0;i<size;i++)if(full[i])edge.push(i)
+ for(let step=0;step<3;step++){
+  const more=[]
+  for(const i of edge)for(const j of [i%TW?i-1:-1,i%TW<TW-1?i+1:-1,i-TW,i+TW]){
+   if(j<0||j>=size||full[j]||!inside(j))continue
+   let yes=base&&off(base,j,seed)<=limit
+   if(!yes&&step<2){
+    const mine=off(data,j,seed),X=j%TW,Y=(j-X)/TW;let most=0
+    for(let b=Math.max(0,Y-2);b<=Math.min(TH-1,Y+2);b++)for(let a=Math.max(0,X-2);a<=Math.min(TW-1,X+2);a++)if(inside(b*TW+a))most=Math.max(most,off(data,b*TW+a,seed))
+    yes=mine<=most*.6
+   }
+   if(yes){full[j]=1;more.push(j)}
+  }
+  edge=more
+ }
+ const runs=[]
+ for(let b=0;b<TH;b++)for(let a=0;a<TW;a++)if(full[b*TW+a]){const from=a;while(a<TW&&full[b*TW+a])a++;runs.push(from+ox(),b+oy(),a-from)}
  return runs
 }
 /** Outline of a selection; {p: corners} or, from the wand, {r: runs of pixels};
@@ -1218,7 +1333,7 @@ function end(e,cancel){
     if(v[3])ink('#'+Array.from(v.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));else say(T('そこは透明です'))
    }else if(o.kind!=='fill'&&!touches(o,tileArea())){compose();say(T('描けるのは枠の中です　隣のマスは「マス」で切り替えます'))}
    else{
-    if(o.kind==='fill')o.runs=flood(a,b,knobs.spread.value)
+    if(o.kind==='fill')o.runs=pour(a,b,knobs.spread.value,knobs.gap.value)
     commit(o)
    }
   }
