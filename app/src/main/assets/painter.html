@@ -19,7 +19,7 @@ main canvas,#mapView{background:repeating-conic-gradient(#c9cdd3 0 25%,#f4f5f7 0
 #mapView{background-size:12px 12px}
 main #around{background:none;pointer-events:none}#around[hidden],#besideRow[hidden]{display:none!important}
 #trace{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;pointer-events:none}#trace img{position:absolute;max-width:none}
-#trace[hidden],#traceRow[hidden],#traceOut[hidden]{display:none!important}
+#trace[hidden],#traceRow[hidden],#pressRow[hidden],#traceOut[hidden]{display:none!important}
 #paper.edged{outline:2px solid #69f9e1}
 #ants{pointer-events:none;overflow:visible}
 #ants path{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
@@ -153,6 +153,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <div class="row"><button id="turnL">↺ 15°</button><button id="turnR">↻ 15°</button><button id="turnQ">↻ 90°</button><button id="mirror">左右反転</button><button id="upright">戻す</button></div>
 <p id="canvasInfo"></p>
 <p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label><label id="besideRow" hidden><span>隣のマス</span><input id="beside" type="range" min="0" max="100" value="40" aria-label="隣のマスの濃さ"><button id="besideOut" aria-label="隣のマスの濃さ を戻す">40</button></label></div>
+<div class="sliders own"><label id="pressRow" hidden><span>筆圧</span><input id="press" type="range" min="0" max="100" value="80" aria-label="筆圧の効き"><button id="pressOut" aria-label="筆圧の効き を戻す">80</button></label></div>
 <p>下絵（なぞるための画像。保存する絵には入りません）</p>
 <div class="row"><button id="traceGo">下絵を入れる</button><button id="traceOut" hidden>下絵を外す</button></div>
 <div class="sliders own"><label id="traceRow" hidden><span>下絵の濃さ</span><input id="traceAlpha" type="range" min="0" max="100" value="40" aria-label="下絵の濃さ"><button id="traceReset" aria-label="下絵の濃さ を戻す">40</button></label></div>
@@ -223,6 +224,9 @@ const EN={
  "描き方": "Drawing",
  "手ぶれ補正": "Steady",
  "隣のマス": "Next tiles",
+ "筆圧": "Pressure",
+ "筆圧の効き": "Effect of pen pressure",
+ "筆圧の効き を戻す": "Effect of pen pressure: reset",
  "すき間": "Gap",
  "下絵（なぞるための画像。保存する絵には入りません）": "Tracing image (a guide to draw over; never in the saved picture)",
  "下絵を入れる": "Add a tracing image",
@@ -589,9 +593,9 @@ const ox=()=>tx*TW,oy=()=>ty*TH
 const tools={pen:['✎',T('ペン')],erase:['▱',T('消す')],fill:['◩',T('塗る')],pick:['⌖',T('採色')],line:['╱',T('直線')],rect:['□',T('四角')],oval:['○',T('楕円')],select:['⬚',T('選択')],mosaic:['▦',T('モザイク')],text:['Ａ',T('文字')]}
 // The slider under the tools sets the value of the pressed button beside it: width, how solid the stroke is, how
 // different a colour the fill still covers, or the size of the mosaic's blocks.
-const knobs={width:{label:T('太さ'),min:1,max:160,value:12,unit:''},alpha:{label:T('濃さ'),min:1,max:100,value:100,unit:'%'},gap:{label:T('すき間'),min:0,max:40,value:6,unit:''},spread:{label:T('許容'),min:0,max:100,value:0,unit:''},block:{label:T('粗さ'),min:8,max:160,value:24,unit:''}}
+const knobs={width:{label:T('太さ'),min:1,max:160,value:12,unit:''},alpha:{label:T('濃さ'),min:1,max:100,value:100,unit:'%'},soft:{label:T('ぼかし'),min:0,max:100,value:0,unit:''},gap:{label:T('すき間'),min:0,max:40,value:6,unit:''},spread:{label:T('許容'),min:0,max:100,value:0,unit:''},block:{label:T('粗さ'),min:8,max:160,value:24,unit:''}}
 let turned='width'
-const uses=()=>tool==='fill'?['spread','gap','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:tool==='text'?['alpha']:['erase','pick'].includes(tool)?['width']:['width','alpha']
+const uses=()=>tool==='fill'?['spread','gap','alpha']:tool==='select'?selMode==='wand'?['spread','block']:['block']:tool==='mosaic'?['block']:tool==='text'?['alpha']:tool==='pick'?['width']:tool==='erase'?['width','soft']:tool==='pen'?['width','soft','alpha']:['width','alpha']
 function slider(){
  const list=uses();if(!list.includes(turned))turned=list[0]
  const k=knobs[turned],e=$('#width');e.min=k.min;e.max=k.max;e.value=k.value;e.ariaLabel=k.label
@@ -777,11 +781,32 @@ new ResizeObserver(()=>{
  if(now[0]===room[0]&&(now[1]===room[1]||document.querySelector('dialog[open]')))return
  room=now;fit()
 }).observe(area)
-function segment(g,o,a,b){
- g.lineWidth=o.width;g.lineJoin=g.lineCap='round'
+// A soft stroke (`soft`, 1 to 100) is a thinner line, blurred so that it ends about where a hard one of its width does.
+const body=o=>o.width*(1-(o.soft||0)*.0055),haze=o=>o.width*(o.soft||0)*.001375,half=o=>o.width/2*(1+(o.soft||0)*.00275)
+/** The blur of [o] on a canvas that shows the picture at [f] times its size; too little to see is left out. */
+const mist=(o,f)=>haze(o)*f<.2?'none':'blur('+haze(o)*f+'px)'
+/** Adds the piece of a line from [a] to [b] to [path], [u] and [v] thick at its ends. All parts turn the same way
+ * round, so that they join into one shape. */
+function taper(path,a,b,u,v){
+ path.moveTo(b[0]+v/2,b[1]);path.arc(b[0],b[1],v/2,0,2*Math.PI)
+ const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!d)return
+ const n=(b[0]-a[0])/d/2,m=(a[1]-b[1])/d/2
+ path.moveTo(a[0]-m*u,a[1]-n*u);path.lineTo(b[0]-m*v,b[1]-n*v);path.lineTo(b[0]+m*v,b[1]+n*v);path.lineTo(a[0]+m*u,a[1]+n*u);path.closePath()
+}
+/** The whole of a stroke whose thickness follows the pen (`pr`: a share of its width for each point). */
+const shapes=new WeakMap()
+function pressed(o){
+ let path=shapes.get(o);if(path)return path
+ path=new Path2D();const w=body(o),p=o.points
+ for(let i=0;i<p.length;i++)taper(path,p[Math.max(0,i-1)],p[i],w*(o.pr[Math.max(0,i-1)]??1),w*(o.pr[i]??1))
+ shapes.set(o,path);return path
+}
+function segment(g,o,a,b,u=1,v=u){
+ g.lineWidth=body(o);g.lineJoin=g.lineCap='round'
  g.strokeStyle=g.fillStyle=o.kind==='erase'?'#ffffff':o.color
+ if(o.pr){const path=new Path2D();taper(path,a,b||a,body(o)*u,body(o)*v);return g.fill(path)}
  g.beginPath()
- if(!b){g.arc(...a,o.width/2,0,2*Math.PI);g.fill()}
+ if(!b){g.arc(...a,body(o)/2,0,2*Math.PI);g.fill()}
  else{g.moveTo(...a);g.lineTo(...b);g.stroke()}
 }
 // Scanline flood fill on the tile on screen (x, y in tile pixels). Runs are stored in picture coordinates,
@@ -946,7 +971,10 @@ function paint(g,o,w=work()){
  g.save()
  if(o.c)g.clip(outline(w.sels.get(o.c)),'evenodd')
  g.globalAlpha=o.a??1
- g.lineWidth=o.width;g.lineJoin=g.lineCap='round';g.strokeStyle=g.fillStyle=o.color
+ g.lineWidth=body(o);g.lineJoin=g.lineCap='round';g.strokeStyle=g.fillStyle=o.color
+ if(o.soft){
+  // Blurring only where the stroke is takes a small part of the time.
+  const m=g.getTransform(),b=box(o);g.beginPath();g.rect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.clip();g.filter=mist(o,Math.hypot(m.a,m.b))}
  if(o.kind==='erase'&&o.l!==undefined)g.globalCompositeOperation='destination-out'
  else if(o.k)g.globalCompositeOperation='source-atop'
  shape(g,o,w)
@@ -989,8 +1017,9 @@ function shape(g,o,w){
  const p=o.points,[a,b]=p[0],[c,d]=p[p.length-1]
  if(o.kind==='pen'||o.kind==='erase'){
   // One path when see-through or cut by a selection, so that the joints do not add up.
-  if((o.a??1)<1||o.c||o.k){
-   if(p.length===1){g.beginPath();g.arc(a,b,o.width/2,0,2*Math.PI);g.fill()}
+  if(o.pr)return g.fill(pressed(o))
+  if((o.a??1)<1||o.c||o.k||o.soft){
+   if(p.length===1){g.beginPath();g.arc(a,b,body(o)/2,0,2*Math.PI);g.fill()}
    else{g.beginPath();g.moveTo(a,b);for(const v of p.slice(1))g.lineTo(...v);g.stroke()}
    return
   }
@@ -1013,7 +1042,7 @@ function box(o){
  else if(o.kind==='mosaic')[x0,y0,x1,y1]=o.q
  else if(o.kind==='paste'){const q=o.q;x0=Math.min(q[0],o.x);y0=Math.min(q[1],o.y);x1=Math.max(q[2],o.x+(o.w??q[2]-q[0]));y1=Math.max(q[3],o.y+(o.h??q[3]-q[1]))}
  else if(o.kind==='fill'){const r=o.runs;for(let i=0;i<r.length;i+=3){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]+r[i+2]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1]+1)}}
- else{const w=(o.width||1)/2+2;for(const [a,c] of o.points){x0=Math.min(x0,a-w);x1=Math.max(x1,a+w);y0=Math.min(y0,c-w);y1=Math.max(y1,c+w)}}
+ else{const w=half(o)+2;for(const [a,c] of o.points){x0=Math.min(x0,a-w);x1=Math.max(x1,a+w);y0=Math.min(y0,c-w);y1=Math.max(y1,c+w)}}
  b=[x0,y0,x1,y1];boxes.set(o,b);return b
 }
 const work=()=>({w:CW,h:CH,background,ops,layers,sheet,sels})
@@ -1125,7 +1154,14 @@ function compose(b){
   aim(mix)
   if(['pen','erase'].includes(draft.kind)){
    if(draft.c)mix.clip(outline(sels.get(draft.c)),'evenodd')
-   mix.setTransform(1,0,0,1,0,0);lay(mix,wet.canvas,area,draft.a??1,draft.kind==='erase'?'destination-out':draft.k?'source-atop':'source-over')
+   mix.setTransform(1,0,0,1,0,0)
+   const how=draft.kind==='erase'?'destination-out':draft.k?'source-atop':'source-over',blur=draft.soft?mist(draft,f):'none'
+   if(blur==='none')lay(mix,wet.canvas,area,draft.a??1,how)
+   else{
+    // What lies around the area shines into it.
+    const pad=Math.ceil(haze(draft)*f*3)+1,L=Math.max(0,l-pad),U=Math.max(0,t-pad)
+    mix.filter=blur;lay(mix,wet.canvas,[L,U,Math.min(TW,l+w+pad)-L,Math.min(TH,t+h+pad)-U],draft.a??1,how)
+   }
   }else paint(mix,draft)
   mix.restore()
  }
@@ -1229,8 +1265,12 @@ area.onpointerdown=e=>{
  if(tool==='select')return startSelect(at)
  draft={kind:tool,color,width:knobs.width.value,points:[at],tile:[u,v],...style()}
  if(tool==='erase')delete draft.a
+ if(['pen','erase'].includes(tool)){
+  if(knobs.soft.value)draft.soft=knobs.soft.value
+  if(e.pointerType==='pen'&&press)draft.pr=[Math.round(thick(e)*100)/100]
+ }
  if(tool==='mosaic'){draft=startMosaic();smudge(at)}
- if(['pen','erase'].includes(tool)){segment(wet,draft,at);compose(around(draft,at,at))}
+ if(['pen','erase'].includes(tool)){segment(wet,draft,at,null,draft.pr?.[0]);compose(around(draft,at,at))}
 }
 /** Says why nothing can be drawn on this layer with the tool [k], if so. */
 function refused(k=''){
@@ -1266,13 +1306,31 @@ function follow(o,p,way=0){
  }
  t.at=p;return out
 }
-function extend(o,list){
- for(const p of list){const q=o.points[o.points.length-1];segment(wet,o,q,p);o.points.push(p);compose(around(o,q,p))}
+function extend(o,list,v){
+ // The thickness goes half the way to what the pen says now, spread over the new points, so it never jumps.
+ const u=o.pr?.[o.pr.length-1],aim=o.pr&&u+((v??u)-u)*.5;let area=null
+ list.forEach((p,i)=>{
+  const q=o.points[o.points.length-1]
+  if(o.pr){const was=o.pr[o.pr.length-1],now=Math.round((u+(aim-u)*(i+1)/list.length)*100)/100;segment(wet,o,q,p,was,now);o.pr.push(now)}else segment(wet,o,q,p)
+  o.points.push(p);const b=around(o,q,p)
+  if(o.soft)area=area?join(area,b):b;else compose(b)
+ })
+ // Blurring is slow, so it is done once for all of them.
+ if(area)compose(area)
 }
+// ---- Pen pressure: up to half of the pen's range thins the line; from there on it has its full width, which is also
+// what a pen that does not tell its pressure (always one half) gets.
+const PRESS=80
+let press=PRESS
+const thick=e=>Math.max(.05,1-press/100*(1-Math.min(1,e.pressure*2)))
+function setPress(v){press=v;$('#press').value=v;$('#pressOut').textContent=v}
+$('#press').oninput=e=>{setPress(+e.target.value);changed(ops.length)}
+$('#pressOut').onclick=()=>{setPress(PRESS);changed(ops.length)}
+for(const k of ['pointerover','pointerdown'])document.addEventListener(k,e=>{if(e.pointerType==='pen')$('#pressRow').hidden=false},true)
 function setSteady(v){steady=v;$('#steady').value=v;$('#steadyOut').textContent=v}
 $('#steady').oninput=e=>{setSteady(+e.target.value);changed(ops.length)}
 $('#steadyOut').onclick=()=>{setSteady(0);changed(ops.length)}
-const around=(o,a,b)=>{const w=o.width/2+2;return [Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w]}
+const around=(o,a,b)=>{const w=half(o)+2;return [Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w]}
 const join=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]
 function move(e){
  if(!points.has(e.pointerId))return
@@ -1298,7 +1356,7 @@ function move(e){
  if(!draft)return
  const p=point(e).at,ps=draft.points
  if(['pen','erase'].includes(draft.kind)){
-  extend(draft,steady?follow(draft,p):[p])
+  extend(draft,steady?follow(draft,p):[p],e.type==='pointerup'?undefined:thick(e))
  }else if(draft.kind==='mark')mark(p)
  else if(draft.kind==='paste')drag(p)
  else if(draft.kind==='mosaic')smudge(p)
@@ -1835,7 +1893,7 @@ function resizeWork(w,h,dx,dy){
   if(o.kind==='paste'){o.x+=dx;o.y+=dy}
   if(o.kind==='mosaic')o.g=[(o.g?.[0]||0)+dx,(o.g?.[1]||0)+dy]
   if(o.kind==='image'){const a=o.at||at;if(a)o.at=[a[0]+dx,a[1]+dy,a[2],a[3]]}
-  boxes.delete(o)
+  boxes.delete(o);shapes.delete(o)
  }
  ops.forEach(move)
  if(trace){const [a,b,c,d]=trace.at;trace.at=[a+dx,b+dy,c,d];traceBox=''}
@@ -1972,7 +2030,7 @@ function remote(text){
   if(current<0)return {work:0,width:0,height:0,steps:0}
   return {work:current+1,width:CW,height:CH,tileWidth:TW,tileHeight:TH,tile:[tx,ty],tiles:[cols(),rows()],whole,steps:ops.length,
    view:{left:r.left,top:r.top,width:r.width,height:r.height,dpr:devicePixelRatio,touch:lastTouch,rotate:rot,mirror},
-   brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady},
+   brush:{color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady,soft:knobs.soft.value},
    layers:layers.map(n=>({name:n.name,visible:n.visible,alpha:Math.round(n.opacity*100),blend:n.blend||'',clip:!!n.clip,keep:!!n.keep,lock:!!n.lock})),layer:layers.indexOf(here())+1,paper:sheet}
  }
  // The colour, width and tool used by the finger (1.2.160), as chosen with the buttons below the picture.
@@ -1981,8 +2039,9 @@ function remote(text){
   if(o.width!==undefined){if(!Number.isInteger(o.width)||o.width<1||o.width>160)throw Error(T('太さは 1〜160 です'));knobs.width.value=o.width;slider()}
   if(o.alpha!==undefined)setAlpha(percent(o.alpha,1)/100)
   if(o.steady!==undefined)setSteady(percent(o.steady,0,'steady'))
+  if(o.soft!==undefined){knobs.soft.value=percent(o.soft,0,'soft');slider()}
   if(o.tool!==undefined){if(!(o.tool in tools))throw Error(T('道具は ')+Object.keys(tools).join(' ')+T(' です'));choose(o.tool)}
-  return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady}
+  return {color,width:knobs.width.value,tool,alpha:Math.round(alpha*100),steady,soft:knobs.soft.value}
  }
  if(current<0&&!['new','open'].includes(o.kind))throw Error(T('作品が開いていません（new か open で開いてください）'))
  // Layers, counted from 1 at the bottom: add one over the current, choose one, or change the chosen one.
@@ -2249,7 +2308,7 @@ async function persist(){
  const id=current,from=dirtyFrom,withImage=imageDirty,withTrace=traceDirty,guide=trace?.img.src
  const {first,chunks,next}=plan(from)
  const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
- const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,beside,...trace?{trace:{at:trace.at,alpha:traceAlpha}}:{},sels:[...sels].filter(([id])=>used.has(id))})
+ const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,beside,press,...trace?{trace:{at:trace.at,alpha:traceAlpha}}:{},sels:[...sels].filter(([id])=>used.has(id))})
  const image=withImage&&background?background.src:null
  dirty=false;dirtyFrom=Infinity;imageDirty=traceDirty=false;menu()
  writing=(async()=>{
@@ -2293,7 +2352,7 @@ function show(w){
  whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;undone=[];tx=0;ty=0
  layers=w.layers||[newLayer(1,T('レイヤー 1'))];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  if(w.steady!==undefined)setSteady(w.steady)
- setBeside(w.beside??BESIDE)
+ setBeside(w.beside??BESIDE);setPress(w.press??PRESS)
  setTrace(w.trace?.img,w.trace?.at,w.trace?.alpha??TRACE)
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
@@ -2329,7 +2388,7 @@ async function loadWork(id,keep=false){
  // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
  if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
  await Promise.all(list.filter(o=>o.src).map(async o=>bitmaps.set(o,await imageFrom(o.src))))
- return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,beside:meta.beside,trace:guide&&{img:guide,...meta.trace},sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
+ return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,beside:meta.beside,press:meta.press,trace:guide&&{img:guide,...meta.trace},sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
  const w=await loadWork(id,true)
@@ -2616,7 +2675,7 @@ function checkWork(o){
  const side=v=>Number.isInteger(v)&&v>=1&&v<=MAX_SIDE,inside=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(v)
  const layer=(n,depth=0)=>!!n&&depth<500&&Number.isInteger(n.id)&&typeof n.name==='string'&&Number.isFinite(n.opacity)&&Array.isArray(n.parts)&&n.parts.every(v=>layer(v,depth+1))
  if(!side(o.w)||!side(o.h)||!Array.isArray(o.layers)||o.layers.length<1||o.layers.length>MAX_LAYERS||!o.layers.every(n=>layer(n))||
-  !Array.isArray(o.ops)||!o.ops.every(v=>v&&typeof v.kind==='string'&&(v.src===undefined||inside(v.src)))||
+  !Array.isArray(o.ops)||!o.ops.every(v=>v&&typeof v.kind==='string'&&(v.src===undefined||inside(v.src))&&(v.soft===undefined||Number.isInteger(v.soft)&&v.soft>0&&v.soft<=100)&&(v.pr===undefined||Array.isArray(v.pr)&&v.pr.every(n=>n>=0&&n<=1)))||
   o.image!==undefined&&!inside(o.image)||o.trace!==undefined&&!(inside(o.trace?.src)&&Array.isArray(o.trace.at)&&o.trace.at.length===4&&o.trace.at.every(Number.isFinite)&&Number.isInteger(o.trace.alpha)&&o.trace.alpha>=0&&o.trace.alpha<=100)||!Array.isArray(o.sels)||!o.sels.every(v=>Array.isArray(v)&&v.length===2)||
   !Number.isInteger(o.steady)||o.steady<0||o.steady>100)throw Error(T('作品ファイルが壊れています'))
 }

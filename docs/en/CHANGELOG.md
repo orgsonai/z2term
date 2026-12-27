@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.196 (versionCode 1369)** Pen and Erase in the bundled Painter have a "Blur" setting that makes their edges soft. With a stylus that reports pressure, pressing harder makes the line thicker. "Pressure" under Canvas in the menu sets how much (it appears once a stylus is used). Lines drawn with a finger or a mouse do not change.
+
 **1.2.195 (versionCode 1368)** Fill in the bundled Painter no longer leaks through small breaks in a line. "Gap" sets how wide a break still counts as closed (6 px at first, 0 for the old behavior). The thin light rim left along the lines is filled too.
 
 **1.2.194 (versionCode 1367)** The bundled Painter has tracing images and image layers. "Add a tracing image" under Canvas in the menu lays a picture faintly over your work to draw after. It is never part of the saved picture. Picking a color where nothing is drawn yet takes the color of the tracing image. "Add image" under Layers puts a picture on a new layer.
