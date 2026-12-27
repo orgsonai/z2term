@@ -25,6 +25,10 @@ val localProps: Properties = Properties().apply {
         ?.inputStream()?.use { load(it) }
 }
 
+// 作る APK の CPU。既定は arm64-v8a。`-Pz2.abi=x86_64` で PC・エミュレーター向けの試験版を作る。
+val z2Abi: String = (project.findProperty("z2.abi") as String?) ?: "arm64-v8a"
+require(z2Abi in listOf("arm64-v8a", "x86_64")) { "z2.abi は arm64-v8a か x86_64: $z2Abi" }
+
 android {
     namespace = "com.zerotoship.z2term"
     compileSdk = 35
@@ -59,8 +63,8 @@ android {
         applicationId = "com.zerotoship.z2term"
         minSdk = 29  // Android 10
         targetSdk = 35
-        versionCode = 1378
-        versionName = "1.2.205"
+        versionCode = 1379
+        versionName = "1.2.206"
 
         // ランチャー表示名 (build type で上書き可)。debug は別 applicationId で
         // release と共存できるので、名前を分けて見分けられるようにする。
@@ -72,7 +76,8 @@ android {
             // z2root は arm64-v8a を対象とする。
             // 32bit デバイスは現代の Android では希少なので非対応。
             //noinspection ChromeOsAbiSupport
-            abiFilters += listOf("arm64-v8a")
+            // -Pz2.abi=x86_64 のときだけ x86_64 (試験用。エンジンは z2k だけ)。既定の APK は変わらない。
+            abiFilters += listOf(z2Abi)
         }
 
         externalNativeBuild {
@@ -277,12 +282,32 @@ val buildZ2rootNative = tasks.register<Exec>("buildZ2rootNative") {
     commandLine("bash", script.absolutePath)
 }
 
+// x86_64 の補助部品 (-Pz2.abi=x86_64 のときだけ使う)。
+val buildX8664Native = tasks.register<Exec>("buildX8664Native") {
+    group = "build"
+    description = "x86_64 の Android 向けの補助部品を jniLibs/x86_64 へビルド"
+    val script = rootProject.file("scripts/build-x86_64-native.sh")
+    val names = listOf("accept", "glycin", "usb", "attach", "disk", "android")
+    names.forEach {
+        inputs.file(layout.projectDirectory.file("src/main/cpp/z2$it/z2$it.c"))
+        outputs.file(layout.projectDirectory.file("src/main/jniLibs/x86_64/libz2$it.so"))
+    }
+    inputs.file(script)
+    val ndkDir = androidComponents.sdkComponents.ndkDirectory
+    inputs.property("ndkVersion", android.ndkVersion)
+    doFirst { environment("ANDROID_NDK_HOME", ndkDir.get().asFile.absolutePath) }
+    commandLine("bash", script.absolutePath)
+}
+
 // 新エンジンの試作 z2k (engine/proto/z2k.c)。C ライブラリを使わないので、z2root とは別の
 // スクリプト (scripts/build-z2k.sh) で、CPU に合った NDK clang を使って作る。
 // ⚠ z2root のタスクとは分けてある: あちらの入力を変えるとスマホの上では rootfs の clang が要る。
 val buildZ2kNative = tasks.register<Exec>("buildZ2kNative") {
     group = "build"
-    description = "新エンジンの試作 z2k を NDK clang で jniLibs/arm64-v8a/libz2k.so へビルド"
+    description = "新エンジンの試作 z2k を NDK clang で jniLibs/<ABI>/libz2k.so へビルド"
+    val abi = z2Abi
+    inputs.property("abi", abi)
+    environment("Z2_ABI", abi)
     val script = rootProject.file("scripts/build-z2k.sh")
     inputs.file(rootProject.file("engine/proto/z2k.c"))
     inputs.file(rootProject.file("engine/proto/z2path.h"))
@@ -293,8 +318,9 @@ val buildZ2kNative = tasks.register<Exec>("buildZ2kNative") {
     inputs.file(rootProject.file("engine/proto/z2net.h"))
     inputs.file(rootProject.file("engine/proto/z2nft.h"))
     inputs.file(rootProject.file("engine/probe/z2trap.h"))
+    inputs.file(rootProject.file("engine/probe/z2arch.h"))
     inputs.file(script)
-    outputs.file(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libz2k.so"))
+    outputs.file(layout.projectDirectory.file("src/main/jniLibs/$abi/libz2k.so"))
     val ndkDir = androidComponents.sdkComponents.ndkDirectory
     inputs.property("ndkVersion", android.ndkVersion)
     doFirst { environment("ANDROID_NDK_HOME", ndkDir.get().asFile.absolutePath) }
@@ -306,7 +332,7 @@ val buildZ2kNative = tasks.register<Exec>("buildZ2kNative") {
 // 実行エンジンはこの z2root だけで、proot prebuilt は 0.8.328 で削除済み。
 tasks.matching {
     it.name.startsWith("merge") && it.name.endsWith("JniLibFolders")
-}.configureEach { dependsOn(buildZ2rootNative, buildZ2kNative) }
+}.configureEach { dependsOn(if (z2Abi == "x86_64") buildX8664Native else buildZ2rootNative, buildZ2kNative) }
 
 // ---------------------------------------------------------------------------
 // 「同梱必須物」の欠落検出。

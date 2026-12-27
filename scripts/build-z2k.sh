@@ -13,7 +13,9 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${PROJECT_ROOT}/engine/proto/z2k.c"
-OUT_DIR="${Z2K_OUT_DIR:-${PROJECT_ROOT}/app/src/main/jniLibs/arm64-v8a}"
+# Z2_ABI=x86_64 で x86_64 の Android 向け (既定は arm64-v8a)
+ABI="${Z2_ABI:-arm64-v8a}"
+OUT_DIR="${Z2K_OUT_DIR:-${PROJECT_ROOT}/app/src/main/jniLibs/${ABI}}"
 OUT="${OUT_DIR}/libz2k.so"
 API="${Z2K_API:-29}"
 
@@ -58,9 +60,15 @@ echo "[info] building z2k with ${CC}"
 # -ffixed-x28: x28 を使わない (1.0.325)。cgo なしの Go は x28 を今の goroutine (g) として持ち、シグナルの入口はそれを
 # そのまま読む。z2k の処理役の途中で Go のシグナル (SIGURG など) が届くと、z2k が使っていた x28 を g と読んで落ちた
 # (Docker の containerd-shim が Go の報告なしに SIGSEGV)
-"${CC}" --target=aarch64-linux-android${API} \
-    -std=gnu11 -O2 -Wall -Wextra -ffixed-x28 \
-    -ffreestanding -fno-stack-protector -fno-builtin -mno-outline-atomics -fno-pie -no-pie \
+# x86_64 の指定の理由は engine/proto/build.sh (-fpie は -fno-pie より後ろに置く)
+case "${ABI}" in
+    arm64-v8a) TARGET=aarch64; ARCH_FLAGS=(-ffixed-x28 -mno-outline-atomics) ;;
+    x86_64)    TARGET=x86_64;  ARCH_FLAGS=(-fpie -fcf-protection=none) ;;
+    *) echo "ERROR: 未対応の ABI: ${ABI}" >&2; exit 1 ;;
+esac
+"${CC}" --target=${TARGET}-linux-android${API} \
+    -std=gnu11 -O2 -Wall -Wextra \
+    -ffreestanding -fno-stack-protector -fno-builtin -fno-pie -no-pie "${ARCH_FLAGS[@]}" \
     -nostdlib -static -fuse-ld=lld \
     -Wl,--image-base=0x5a00000000 -Wl,--build-id=none -Wl,-z,max-page-size=16384 -Wl,-z,noexecstack \
     -o "${OUT}" "${SRC}"

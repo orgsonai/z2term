@@ -21,8 +21,16 @@
 // weak が NULL に解決される環境では errno 設定だけ諦める (戻り値 -1 は返す)。
 extern int *__errno_location(void) __attribute__((weak));
 
-// aarch64 raw syscall: accept4(fd, addr, addrlen, flags) = __NR_accept4(242)。
+// raw syscall: accept4(fd, addr, addrlen, flags)。番号は aarch64 が 242、x86_64 が 288。
 static long z2_accept4(long fd, long addr, long len, long flags) {
+#if defined(__x86_64__)
+    long ret;
+    register long r10 __asm__("r10") = flags;
+    __asm__ volatile("syscall" : "=a"(ret)
+                     : "a"(288L), "D"(fd), "S"(addr), "d"(len), "r"(r10)
+                     : "rcx", "r11", "memory", "cc");
+    return ret;
+#else
     register long x0 __asm__("x0") = fd;
     register long x1 __asm__("x1") = addr;
     register long x2 __asm__("x2") = len;
@@ -30,6 +38,7 @@ static long z2_accept4(long fd, long addr, long len, long flags) {
     register long x8 __asm__("x8") = 242;
     __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x8) : "memory", "cc");
     return x0;
+#endif
 }
 
 // accept(fd, struct sockaddr *addr, socklen_t *addrlen) を accept4(...,0) で実装。

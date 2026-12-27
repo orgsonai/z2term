@@ -65,6 +65,8 @@ app/src/main/jniLibs/arm64-v8a/libz2disk.so
 app/src/main/jniLibs/arm64-v8a/libz2android.so
 # 新エンジンの試作 z2k (scripts/build-z2k.sh が engine/proto/z2k.c から作る)
 app/src/main/jniLibs/arm64-v8a/libz2k.so
+# x86_64 向け (-Pz2.abi=x86_64 のときだけ作る)
+app/src/main/jniLibs/x86_64/
 
 # ⚠ プログラミングフォント (app/src/main/assets/fonts/*.ttf) は **git に入れる** (1.0.4)。
 #    ビルド時にネットワークから取る作りだと、F-Droid のビルドに入らず端末の monospace だけになる。

@@ -114,6 +114,8 @@ class ProotLauncher(private val context: Context) {
      * エンジンになる。[distroId] が null なら確かめの結果は見ない (まだ確かめていない OS は z2k 扱い)。
      */
     private fun useZ2k(engine: String? = null, distroId: String? = null): Boolean {
+        // x86_64 版には z2root (aarch64 専用) が入っていないので、選択や確かめの結果に関係なく z2k で起動する
+        if (!z2rootBinary.exists() && z2kBinary.exists()) return true
         val s = AppSettings.lastKnown
         // engine: そのタブだけの指定 (開発モードの `z2-session new --engine`)。無ければ設定の値
         val want = engine ?: s.executionEngine
@@ -493,7 +495,7 @@ class ProotLauncher(private val context: Context) {
         // chroot (本物の root) が作ったファイルを、アプリの持ち主とラベルへ戻してから起こす (§chroot-owner)
         repairAfterChroot(distroId, rootfs)
         clearRunAfterBoot(distroId, rootfs, appRestartCounts = true)
-        val z2k = useZ2k(engine) && z2kWorks(distroId, rootfs)
+        val z2k = useZ2k(engine) && (z2kWorks(distroId, rootfs) || !z2rootBinary.exists())
         val engineBinary = if (z2k) z2kBinary else z2rootBinary
         if (!engineBinary.exists()) {
             throw IllegalStateException("Engine binary not found: ${engineBinary.absolutePath}")
@@ -2347,7 +2349,7 @@ class ProotLauncher(private val context: Context) {
      * 実行エンジンのバイナリが配置されているか確認 (起動可否ゲート)。
      * proot prebuilt は 0.8.328 で削除したので、z2root の有無だけで判定する。
      */
-    fun isEngineAvailable(): Boolean = z2rootBinary.exists()
+    fun isEngineAvailable(): Boolean = z2rootBinary.exists() || z2kBinary.exists()
 
     /**
      * [launch] が実際に使うエンジン名を返す (z2k か z2root)。[distroId] を渡すと、その OS で z2k の

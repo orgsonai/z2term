@@ -5023,7 +5023,9 @@ struct x86_vregs {
     long nr;                   // 読み替えた後の番号
     int legacy;                // 古い形を読み替えた (引数のレジスタは書き戻さない)
     int done;                  // 読み替えの時点で答えが決まった (dup2 の同じ番号)
-    struct { long s, ns; } ts[2];  // utime・utimes・futimesat の時刻を timespec にした写し
+    struct { long s, ns; } ts[2];  // utime・utimes・futimesat・poll・select の時刻を timespec にした写し
+    long post;                 // 呼んだ後に結果を古い形へ直すもの (SYS_select・SYS_getdents)
+    unsigned long long parg;   // そのときに書き戻す先
 };
 // timeval[2] (秒・マイクロ秒) を timespec[2] へ。NULL はそのまま (今の時刻)
 static unsigned long long x86_tv_to_ts(struct x86_vregs *v, unsigned long long tv) {
@@ -5090,6 +5092,73 @@ static void x86_legacy_to_at(struct x86_vregs *v) {
     else v->legacy = 0;
     (void)a3;
 }
+// Android のアプリ用フィルタが止める古い形 (1.2.206)。bionic は新しい形しか使わないので、Android は poll・select・pipe などを
+// 許さない。musl・glibc はそのまま呼ぶ (busybox の ash は poll が使えないと行の入力を待てない) ので、同じ意味の新しい形で呼ぶ。
+// z2k は自分では捕まえない (Android 以外では本物がそのまま動く) ので、止められたとき (目印 0) だけここを通す
+static void x86_android_legacy(struct x86_vregs *v) {
+    unsigned long long *r = v->r, a0 = r[0], a3 = r[3], a4 = r[4];
+    long nr = v->nr;
+    if (v->legacy) {  // 上で *at などに読み替えた
+        // vfork のままでは子が処理役のスタックを親と共有して壊すので、メモリは分ける (親が待つのは同じ)
+        if (nr == SYS_clone) r[0] &= ~0x100ull /* CLONE_VM */;
+        return;
+    }
+    v->legacy = 1;
+    if (nr == SYS_poll) {
+        long ms = (long)(int)r[2];
+        v->ts[0].s = ms / 1000; v->ts[0].ns = ms % 1000 * 1000000;
+        v->nr = SYS_ppoll; r[2] = ms < 0 ? 0 : (unsigned long long)(uintptr_t)&v->ts[0]; r[3] = 0; r[4] = 8;
+    }
+    else if (nr == SYS_select) {
+        if (a4) {  // timeval → timespec。残り時間は呼んだ後に書き戻す
+            const long *t = (const long *)a4;
+            v->ts[0].s = t[0] + t[1] / 1000000; v->ts[0].ns = t[1] % 1000000 * 1000;
+            v->post = nr; v->parg = a4;
+        }
+        v->nr = SYS_pselect6; r[4] = a4 ? (unsigned long long)(uintptr_t)&v->ts[0] : 0; r[5] = 0;
+    }
+    else if (nr == SYS_epoll_wait) { v->nr = SYS_epoll_pwait; r[3] = a3; r[4] = 0; r[5] = 8; }
+    else if (nr == SYS_epoll_create) { v->nr = SYS_epoll_create1; r[0] = (int)a0 > 0 ? 0 : ~0ull /* EINVAL になる値 */; }
+    else if (nr == SYS_pipe) { v->nr = SYS_pipe2; r[1] = 0; }
+    else if (nr == SYS_inotify_init) { v->nr = SYS_inotify_init1; r[0] = 0; }
+    else if (nr == SYS_eventfd) { v->nr = SYS_eventfd2; r[1] = 0; }
+    else if (nr == SYS_signalfd) { v->nr = SYS_signalfd4; r[3] = 0; }
+    else if (nr == SYS_pause) { v->nr = SYS_ppoll; r[0] = r[1] = r[2] = r[3] = 0; r[4] = 8; }
+    else if (nr == SYS_getdents) { v->nr = SYS_getdents64; v->post = nr; v->parg = r[1]; }
+    else if (nr == SYS_time) {
+        long ts[2] = { 0, 0 }, e = z2_raw_svc(SYS_clock_gettime, 5 /* CLOCK_REALTIME_COARSE */, (long)ts, 0, 0, 0, 0);
+        if (e == 0 && a0) *(long *)a0 = ts[0];
+        r[0] = (unsigned long long)(e < 0 ? e : ts[0]);
+        v->done = 1;
+    }
+    else if (nr == SYS_alarm) {
+        long it[4] = { 0, 0, (long)(unsigned int)a0, 0 }, old[4] = { 0, 0, 0, 0 };
+        long e = z2_raw_svc(SYS_setitimer, 0 /* ITIMER_REAL */, (long)it, (long)old, 0, 0, 0);
+        // カーネルの alarm と同じ丸め (残りがあれば 0 にしない)
+        r[0] = (unsigned long long)(e < 0 ? e : old[2] + ((!old[2] && old[3]) || old[3] >= 500000));
+        v->done = 1;
+    }
+    else v->legacy = 0;
+}
+// 呼んだ後に、結果を古い形へ直す
+static void x86_legacy_post(struct x86_vregs *v) {
+    if (v->post == SYS_select) {
+        long *t = (long *)v->parg;
+        t[0] = v->ts[0].s; t[1] = v->ts[0].ns / 1000;
+    } else if (v->post == SYS_getdents) {
+        // linux_dirent64 (ino 8・off 8・reclen 2・type 1・名前) → linux_dirent (ino 8・off 8・reclen 2・名前…・最後の 1 バイトが type)。
+        // どちらも 1 件の長さは同じ (名前の長さ + 20 を 8 の倍数に切り上げ) なので、その場で詰める
+        long n = (long)v->r[0];
+        for (long o = 0; o < n;) {
+            unsigned char *p = (unsigned char *)v->parg + o, type = p[18];
+            unsigned short len; memcpy(&len, p + 16, 2);
+            if (len < 20 || o + len > n) break;
+            for (int i = 18; i < len - 1; i++) p[i] = p[i + 1];
+            p[len - 1] = type;
+            o += len;
+        }
+    }
+}
 // 捕まえる古い形 (install_filter の x86_64 の分)。読み替え先を捕まえるときだけ入れる
 static const int g_x86_path_legacy[] = {
     SYS_open, SYS_creat, SYS_stat, SYS_lstat, SYS_access, SYS_mkdir, SYS_mknod, SYS_rmdir, SYS_unlink,
@@ -5123,6 +5192,11 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
     int conv = si->si_code == 1 /* SYS_SECCOMP */ && (si->si_errno == (int)Z2K_TAG || si->si_errno == 0);
     if (conv) {
         x86_regs_load(ucv, si, &v);
+        if (si->si_errno == 0) {
+            x86_android_legacy(&v);
+            // 読み替えたものは、z2k が捕まえたときと同じ道へ (パスの読み替え・FUSE・pid の名前空間も効く)
+            if (v.legacy && !v.done) si->si_errno = (int)Z2K_TAG;
+        }
         if (v.done) { x86_regs_store(ucv, &v); return; }
     } else memset(&v, 0, sizeof(v));
     unsigned long long *r = v.r;
@@ -5151,7 +5225,10 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
         on_sigsys_inner(sig, si, ucv, r, nr);
     }
 #if defined(__x86_64__)
-    if (conv) x86_regs_store(ucv, &v);
+    if (conv) {
+        if (v.post) x86_legacy_post(&v);
+        x86_regs_store(ucv, &v);
+    }
 #endif
 }
 // chroot の代わり (on_sigsys_inner の SYS_chroot)。成功 0

@@ -41,7 +41,17 @@ extern char *getenv(const char *) __attribute__((weak));
 // フォールバックせずそのまま失敗する実装がある。
 enum { Z2_EOPNOTSUPP = 95 };
 
+// syscall の番号は CPU ごとに違う。
 enum {
+#if defined(__x86_64__)
+    Z2_NR_FCNTL = 72,
+    Z2_NR_OPENAT = 257,
+    Z2_NR_CLOSE = 3,
+    Z2_NR_WRITE = 1,
+    Z2_NR_SOCKET = 41,
+    Z2_NR_CONNECT = 42,
+    Z2_NR_RECVMSG = 47,
+#else
     Z2_NR_FCNTL = 25,
     Z2_NR_OPENAT = 56,
     Z2_NR_CLOSE = 57,
@@ -49,9 +59,20 @@ enum {
     Z2_NR_SOCKET = 198,
     Z2_NR_CONNECT = 203,
     Z2_NR_RECVMSG = 212,
+#endif
 };
 
 static long z2_syscall6(long nr, long a0, long a1, long a2, long a3, long a4, long a5) {
+#if defined(__x86_64__)
+    long ret;
+    register long r10 __asm__("r10") = a3;
+    register long r8 __asm__("r8") = a4;
+    register long r9 __asm__("r9") = a5;
+    __asm__ volatile("syscall" : "=a"(ret)
+                     : "a"(nr), "D"(a0), "S"(a1), "d"(a2), "r"(r10), "r"(r8), "r"(r9)
+                     : "rcx", "r11", "memory", "cc");
+    return ret;
+#else
     register long x0 __asm__("x0") = a0;
     register long x1 __asm__("x1") = a1;
     register long x2 __asm__("x2") = a2;
@@ -64,6 +85,7 @@ static long z2_syscall6(long nr, long a0, long a1, long a2, long a3, long a4, lo
                      : "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5), "r"(x8)
                      : "memory", "cc");
     return x0;
+#endif
 }
 
 static int z2_result(long value) {

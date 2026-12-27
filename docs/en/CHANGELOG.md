@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.206 (versionCode 1379)** You can now build a version from source for Android on Intel and AMD processors, such as Android installed on a PC or a virtual device (experimental). Build it with `./gradlew assembleRelease -Pz2.abi=x86_64`. It uses only the z2k engine. The APK we distribute is still for arm64 phones and works as before.
+
 **1.2.205 (versionCode 1378)** When the bundled Painter is opened in an ordinary phone browser, the row of colours at the bottom no longer goes off the screen.
 
 **1.2.204 (versionCode 1377)** The Painter guide now mentions that a copy of its HTML also works in an ordinary browser on a PC or phone.

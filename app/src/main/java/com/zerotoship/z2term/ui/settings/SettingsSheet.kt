@@ -1187,9 +1187,11 @@ fun SettingsSheet(
                 // z2root は選べる前からのエンジン。並びも既定を先に。
                 // chroot だけは開発者向けの 7 回タップで root を確かめたときに足す (下の DEVELOPER)。
                 Section(title = stringResource(R.string.settings_section_engine)) {
+                    // x86_64 版には z2root が入っていないので出さない
+                    val hasZ2root = remember { java.io.File(context.applicationInfo.nativeLibraryDir, "libz2root.so").exists() }
                     val engineOptions = buildList {
                         add(AppSettings.ENGINE_Z2K)
-                        add(AppSettings.ENGINE_Z2ROOT)
+                        if (hasZ2root) add(AppSettings.ENGINE_Z2ROOT)
                         if (settings.engineSelectorUnlocked && settings.rootChrootUnlocked) add(AppSettings.ENGINE_CHROOT)
                     }
                     ChipRow(
