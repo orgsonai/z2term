@@ -8,7 +8,7 @@
     <string name="guide_step_edge_on">Включить панель (у правого края появится полоска; проведите по ней внутрь, чтобы открыть список приложений)</string>
     <string name="guide_step_edge_settings">Когда панель открыта, нажмите и удерживайте за пределами меню, чтобы открыть её настройки</string>
     <string name="guide_desc_painter">пример макроса: рисовать пальцем</string>
-    <string name="guide_step_painter_open">Открыть Painter и рисовать (интерфейс на английском)</string>
+    <string name="guide_step_painter_open">Открыть Painter и рисовать (интерфейс на английском; если скопировать его HTML, он работает и в обычном браузере на ПК или телефоне)</string>
     <string name="guide_step_painter_button">Поместить на экран кнопку ≡, открывающую Painter (её можно перетащить; существующие панели не изменятся)</string>
     <string name="guide_undo_painter_button">Убрать кнопку ≡ (ваши рисунки останутся)</string>
 </resources>

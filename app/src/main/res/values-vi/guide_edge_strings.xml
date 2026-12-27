@@ -8,7 +8,7 @@
     <string name="guide_step_edge_on">Bật bảng (một thanh xuất hiện ở cạnh phải; vuốt vào trong để mở danh sách ứng dụng)</string>
     <string name="guide_step_edge_settings">Khi bảng đang mở, nhấn giữ bên ngoài menu để mở cài đặt của bảng</string>
     <string name="guide_desc_painter">macro mẫu: vẽ tranh bằng ngón tay</string>
-    <string name="guide_step_painter_open">Mở Painter và vẽ (màn hình của nó bằng tiếng Anh)</string>
+    <string name="guide_step_painter_open">Mở Painter và vẽ (màn hình của nó bằng tiếng Anh; chép tệp HTML của nó thì dùng được cả trong trình duyệt thông thường trên máy tính hoặc điện thoại)</string>
     <string name="guide_step_painter_button">Đặt lên màn hình nút ≡ để mở Painter (kéo để di chuyển; các bảng hiện có không thay đổi)</string>
     <string name="guide_undo_painter_button">Gỡ nút ≡ (tranh của bạn vẫn còn)</string>
 </resources>

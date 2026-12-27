@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.204 (versionCode 1377)** The Painter guide now mentions that a copy of its HTML also works in an ordinary browser on a PC or phone.
+
 **1.2.203 (versionCode 1376)** The bundled Painter now works like the other sample macros. A copy installed with `z2-macro install painter` does not change when the app is updated. A notification tells you when there is a new version, and `z2-macro update` brings it in. If you installed it earlier, run `z2-macro update` once. Your works are kept. `painter.sh page` prints the file to use on a PC.
 
 **1.2.202 (versionCode 1375)** In the bundled Painter, Save can now export the work to a file (`.z2paint`) too. It has two parts: "Save as an image" and "Save a file you can go on drawing". "Export to a file" under Works is still there.
