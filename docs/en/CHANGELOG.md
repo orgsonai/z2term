@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.191 (versionCode 1364)** The bundled Painter has a layout of its own in a browser on a PC. Tools stay on the left, and colours, sizes and the menu (layers and so on) on the right, clear of the picture. It looks the same as before on the phone.
+
 **1.2.190 (versionCode 1363)** In the bundled Painter, "Fold" in the menu now hides everything but the title row; the contents used to stay.
 
 **1.2.189 (versionCode 1362)** In the bundled Painter, zooming in and back out no longer leaves the picture off centre. Keyboard shortcuts work too (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo, P for the pen, E to erase and more). On a PC, dragging with the space bar held also moves the view.

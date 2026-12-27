@@ -78,8 +78,31 @@ footer.placing i{outline:2px solid #69f9e1}
 #custom .row button{flex:1 1 auto;min-height:38px;padding:0 4px;font-size:13px;white-space:nowrap}
 #hex{width:95px;background:#11151b;font-family:monospace;user-select:text;-webkit-user-select:text}
 @media(orientation:landscape) and (max-height:540px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto auto auto 1fr}main{grid-area:1/1/6/2}header,nav,section,footer,#custom{grid-column:2}header button{padding:0 3px;font-size:12px}.float{left:8px;bottom:8px;max-height:96vh}nav button{padding:0 2px}footer i{width:21px;height:21px}#custom{overflow:auto;grid-row:5}}
-/* A wide window outside the app: the picture on the left, the tools in a column on the right. */
-@media(min-width:820px) and (orientation:landscape){.alone{display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto auto auto auto 1fr}.alone main{grid-area:1/1/6/2}.alone :is(header,nav,section,footer,#custom){grid-column:2}.alone #custom{overflow:auto;grid-row:5}.alone .float{left:8px;bottom:8px;max-height:96vh}.alone footer i{width:24px;height:24px}}
+/* A wide window outside the app (`desk`, set by alone()): tools down the left, colours, sizes and the menu down the right,
+ * and nothing over the picture. */
+.desk{display:grid;grid-template:48px auto auto auto minmax(0,1fr)/120px minmax(0,1fr) 340px}
+.desk header{grid-area:1/1/2/4;padding:0 10px;gap:6px}.desk header button{padding:0 12px}
+.desk nav{grid-area:2/1/6/2;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2px;padding:6px;border-top:0;border-right:1px solid #343b44;overflow:auto}
+.desk nav button{flex:0 0 auto;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 6px;border:0;border-radius:4px;font-size:13px}
+.desk nav button[aria-pressed=true]{background:#33404a}
+.desk nav b{width:22px;height:auto;text-align:center}
+kbd{display:none}.desk kbd{display:block;margin-left:auto;font:12px monospace;color:#9aa3ab}
+.desk main{grid-area:2/2/6/3}
+.desk footer{grid-area:2/3;padding:0 8px}.desk footer i{width:23px;height:23px}
+.desk #custom{grid-area:3/3;background:none}
+.desk section{grid-area:4/3;height:auto;flex-wrap:wrap;padding:4px 12px}.desk #width{order:1;flex:1 0 100%;min-height:32px}
+.desk #layer,.desk #option,.desk #options .grip,.desk #selBar .grip{display:none}
+.desk #options{position:static;grid-area:5/3;width:auto;max-height:none;border-width:1px 0 0;border-radius:0;border-color:#343b44}
+.desk #options .tabs{position:sticky;top:0;z-index:1;background:#232931}
+.desk #selBar{left:132px!important;top:56px!important;bottom:auto!important;width:auto;max-width:calc(100vw - 484px);padding:2px 8px}
+.desk #selBar.on{display:flex;flex-wrap:wrap;gap:0 10px}.desk #selBar .row{margin:4px 0}.desk #selBar .row button{padding:0 8px}
+@media(min-width:1240px){.desk #selBar{left:310px!important;top:0!important;max-width:none;border:0;background:none}.desk #selBar.on{flex-wrap:nowrap}.desk #selBar .row button{min-height:36px}}
+.desk #custom label{min-height:30px}.desk #custom input[type=range]{min-height:30px}.desk #custom .row{margin:4px 0 0}.desk #custom button,.desk #hex{min-height:34px}
+.desk #options{display:flex;flex-direction:column}.desk #options>*{flex-shrink:0}
+.desk #options #layers.on{display:flex;flex-direction:column;flex:1 0 330px;min-height:0;height:0}
+.desk #layerList{flex:1 1 0;min-height:80px;overflow:auto}.desk #layers :is(button,select,input){min-height:36px}.desk #layers .row{margin:3px 0}.desk .layer canvas{height:30px}
+.desk #gallery{width:min(92vw,900px)}.desk #cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.desk button:hover:not(:disabled,[aria-pressed=true]){background-color:#2f3741}
 body:not(.alone) .keys{display:none}
 #works,#tile,#whole{background:#293039;border-radius:4px}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
@@ -250,6 +273,10 @@ const EN={
  "出力": "Export",
  "見え方（絵は変わりません）": "View (the picture does not change)",
  "戻す": "Reset",
+ "元に戻す  Ctrl+Z": "Undo  Ctrl+Z",
+ "やり直す  Ctrl+Shift+Z": "Redo  Ctrl+Shift+Z",
+ "保存  Ctrl+S": "Save  Ctrl+S",
+ "表示を戻す  Ctrl+0": "Reset the view  Ctrl+0",
  "動かす: 右ドラッグか、スペースを押しながらドラッグ / 拡大・縮小: ホイール": "Move: drag with the right button, or with the space bar held / Zoom: wheel",
  "キー: Ctrl+Z 元に戻す / Ctrl+Shift+Z・Ctrl+Y やり直す / Ctrl+S 保存 / Ctrl+0 表示を戻す / P ペン E 消す G 塗る I 採色 L 直線 R 四角 O 楕円 M 選択 T 文字 / [ ] 太さなど": "Keys: Ctrl+Z undo / Ctrl+Shift+Z, Ctrl+Y redo / Ctrl+S save / Ctrl+0 reset the view / P pen, E erase, G fill, I pick, L line, R rectangle, O oval, M select, T text / [ ] width and so on",
  "大きさを変える": "Change size",
@@ -554,7 +581,11 @@ function keepFloat(e,x,y){
  e.style.left=Math.max(0,Math.min(innerWidth-e.offsetWidth,x))+'px';e.style.top=Math.max(0,Math.min(innerHeight-36,y))+'px';e.style.bottom='auto'
 }
 function unfold(e){e.classList.remove('folded');e.querySelector('.grip button').textContent=T('たたむ')}
+/** On a wide window outside the app the menu has a place of its own and stays open. */
+const docked=()=>document.body.classList.contains('desk')
 function toggleFloat(e,on=!e.classList.contains('on')){
+ // With the transform tab open, a stroke would move the picture instead of drawing.
+ if(!on&&e.id==='options'&&docked()){on=true;if(shown==='shape'&&!live)shown='layers'}
  e.classList.toggle('on',on)
  if(e.id==='options'){$('#option').setAttribute('aria-pressed',on);if(on)tab();else layerPanel()}
 }
@@ -576,6 +607,7 @@ function choose(k){
  tool=k
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.value===tool)
  $('#selBar').classList.toggle('on',tool==='select');slider();selButtons()
+ if(docked()&&shown==='shape')tab('layers')
  say(k==='text'?T('絵の上の、文字を置く所を押してください'):tools[k][1]+(['select','mosaic','erase'].includes(k)?'':T('　')+color.toUpperCase()+(alpha<1?' '+Math.round(alpha*100)+'%':'')))
 }
 for(const [k,[symbol,label]] of Object.entries(tools)){
@@ -602,7 +634,7 @@ function inkRow(){
  }))
 }
 function setPlacing(on){placing=on;$('#place').setAttribute('aria-pressed',on);$('footer').classList.toggle('placing',on)}
-function colorPanel(on){$('#custom').style.display=on?'block':'none';setPlacing(false)}
+function colorPanel(on,asked){if(on||asked||!docked())$('#custom').style.display=on?'block':'none';setPlacing(false)}
 $('#place').onclick=()=>{
  if(placing)return setPlacing(false)
  // A code that was typed but not yet confirmed counts too.
@@ -617,7 +649,7 @@ $('#placeReset').onclick=async()=>{
  inks=[...INKS];inkRow();say(T('色の並びを最初に戻しました'));saveInks()
 }
 inkRow()
-$('#ink').onclick=()=>colorPanel($('#custom').style.display!=='block')
+$('#ink').onclick=()=>colorPanel($('#custom').style.display!=='block',true)
 function setAlpha(v){alpha=v;knobs.alpha.value=Math.round(v*100);slider()}
 $('#custom').oninput=e=>{
  if(e.target.type==='range')ink('#'+Array.from(document.querySelectorAll('#custom input[max="255"]'),a=>(+a.value).toString(16).padStart(2,'0')).join(''))
@@ -2009,7 +2041,10 @@ function changed(index){
  if(!ready||current<0)return
  dirty=true;dirtyFrom=Math.min(dirtyFrom,index);menu();clearTimeout(timer)
  timer=setTimeout(()=>persist().catch(e=>say(T('下書き未保存　')+e.message)),IDLE_SAVE_MS)
+ // The list of layers stays in sight there, so its small pictures follow the strokes.
+ if(docked()){clearTimeout(redraw);redraw=setTimeout(()=>{if(!draft&&!live&&!points.size&&!loading)layerPanel()},500)}
 }
+let redraw=0
 /** No work is open: after the open one was deleted, or when there is none at all. Only a new or an opened one ends it. */
 function home(){
  current=-1;clearTimeout(timer);dirty=imageDirty=false;dirtyFrom=Infinity;bounds=[]
@@ -2438,6 +2473,18 @@ ink(color);choose('pen');buttons();view()
 // browser (IndexedDB), a saved picture is a download, and an image comes from the file dialog. Never runs in the app.
 async function alone(){
  document.body.classList.add('alone');document.title='Painter'
+ for(const [k,name] of Object.entries(KEYS)){const e=document.createElement('kbd');e.textContent=k.toUpperCase();$('nav button[value='+name+']').append(e)}
+ for(const [id,text] of [['undo','元に戻す  Ctrl+Z'],['redo','やり直す  Ctrl+Shift+Z'],['save','保存  Ctrl+S'],['fit','表示を戻す  Ctrl+0']])$('#'+id).title=T(text)
+ const wide=matchMedia('(min-width:900px) and (min-height:541px)')
+ const dock=()=>{
+  document.body.classList.toggle('desk',wide.matches)
+  if(wide.matches){
+   for(const e of document.querySelectorAll('.float'))unfold(e)
+   if(!live)shown='layers'
+   toggleFloat($('#options'),true);colorPanel(innerHeight>=760,true)
+  }else if(!live){toggleFloat($('#options'),false);colorPanel(false)}
+ }
+ wide.onchange=dock;dock()
  const channel=new MessageChannel(),post=(type,data='')=>channel.port2.postMessage(JSON.stringify({type,data}))
  const wait=q=>new Promise((resolve,reject)=>{q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})
  let db=null,parts=null,name='',chosen=null,at=0,whole=true

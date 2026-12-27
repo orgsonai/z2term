@@ -321,6 +321,8 @@ Copy one file and Painter works on a PC in a browser alone, without the app or t
 2. Move `painter.html` from Download to the PC, for example over USB.
 3. Double-click it on the PC to open it in a browser.
 
+In a wide window the tools are on the left, and colours, sizes and the menu on the right. A narrow window looks like the phone.
+
 Draw with the left button, zoom with the wheel and drag with the right button, or with the space bar held, to move the view. Zooming out to 100% brings the picture back to the middle. Works are kept inside the browser on the PC, separate from those on the phone. Clearing the browsing data deletes them. Updating the app does not change the file on the PC; copy it again to renew it.
 
 Keyboard shortcuts (also with a keyboard connected to the phone):
