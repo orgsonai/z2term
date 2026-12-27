@@ -17,6 +17,8 @@ main{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;bac
 main canvas,#ants{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none}
 main canvas,#mapView{background:repeating-conic-gradient(#c9cdd3 0 25%,#f4f5f7 0 50%) 0 0/40px 40px}
 #mapView{background-size:12px 12px}
+main #around{background:none;pointer-events:none}#around[hidden],#besideRow[hidden]{display:none!important}
+#paper.edged{outline:2px solid #69f9e1}
 #ants{pointer-events:none;overflow:visible}
 #ants path{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 #ants path+path{stroke:#10141a;stroke-dasharray:5 5}
@@ -133,7 +135,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <button style="margin-right:auto" id="fit">100%</button>
 <button id="save">保存</button>
 </header>
-<main><canvas width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
+<main><canvas id="around" hidden></canvas><canvas id="paper" width="1080" height="1320"></canvas><svg id="ants" width="1080" height="1320"><path/><path/></svg><div id="home"><p>作品を開いていません</p><button id="homeBlank">白紙から新規</button><button id="homeImage">画像から新規</button><button id="homeWorks">作品の一覧</button></div><aside>準備中</aside></main>
 <nav></nav>
 <section><button id="ink" aria-label="色を調整"></button><input type="range" aria-label="太さ" id="width" min="1" max="160" value="12"><span id="knobs"></span><button id="option">メニュー</button></section>
 <div id="custom"><label>R<input type="range" max="255"></label><label>G<input type="range" max="255"></label><label>B<input type="range" max="255"></label><input id="hex" maxlength="7" aria-label="色コード"><button id="ok">決定</button><div class="row"><button id="place" aria-pressed="false">色の並びに入れる</button><button id="placeReset">色の並びを最初に戻す</button></div></div>
@@ -148,7 +150,7 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <p>見え方（絵は変わりません）</p>
 <div class="row"><button id="turnL">↺ 15°</button><button id="turnR">↻ 15°</button><button id="turnQ">↻ 90°</button><button id="mirror">左右反転</button><button id="upright">戻す</button></div>
 <p id="canvasInfo"></p>
-<p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label></div>
+<p>描き方</p><div class="sliders own"><label><span>手ぶれ補正</span><input id="steady" type="range" min="0" max="100" value="0" aria-label="手ぶれ補正"><button id="steadyOut" aria-label="手ぶれ補正 を戻す">0</button></label><label id="besideRow" hidden><span>隣のマス</span><input id="beside" type="range" min="0" max="100" value="40" aria-label="隣のマスの濃さ"><button id="besideOut" aria-label="隣のマスの濃さ を戻す">40</button></label></div>
 <p class="keys">動かす: 右ドラッグか、スペースを押しながらドラッグ / 拡大・縮小: ホイール</p>
 <p class="keys">キー: Ctrl+Z 元に戻す / Ctrl+Shift+Z・Ctrl+Y やり直す / Ctrl+S 保存 / Ctrl+0 表示を戻す / P ペン E 消す G 塗る I 採色 L 直線 R 四角 O 楕円 M 選択 T 文字 / [ ] 太さなど</p>
 <div class="row"><button id="resizeGo">大きさを変える</button><button id="cropGo">選択範囲で切り抜く</button></div>
@@ -215,6 +217,10 @@ const EN={
  "文字を入れました（元に戻せます）": "Text added (can be undone)",
  "描き方": "Drawing",
  "手ぶれ補正": "Steady",
+ "隣のマス": "Next tiles",
+ "描けるのは枠の中です　隣のマスは「マス」で切り替えます": "Draw inside the frame. Press Tile to go to another tile",
+ "隣のマスの濃さ": "Opacity of the next tiles",
+ "隣のマスの濃さ を戻す": "Opacity of the next tiles: reset",
  "手ぶれ補正 を戻す": "Steady: reset",
  "入れる文字": "Text to add",
  "大きさ": "Size",
@@ -528,7 +534,7 @@ if(!JA){
 // One large picture (CW × CH px) drawn tile by tile. A tile is always 1080 × 1320 picture pixels, whatever
 // the phone's screen or zoom: the screen only shows the tile scaled. Strokes are kept in picture coordinates,
 // so a stroke that crosses a tile edge continues in the next tile, and saving writes the whole picture at once.
-const $=s=>document.querySelector(s),paper=$('main canvas'),area=$('main'),TW=1080,TH=1320,MAX_SIDE=16384
+const $=s=>document.querySelector(s),paper=$('#paper'),area=$('main'),TW=1080,TH=1320,MAX_SIDE=16384
 const ctx=paper.getContext('2d',{willReadFrequently:true})
 const say=t=>$('aside').textContent=t
 let color='#151731',tool='pen',port=null,ready=false,ops=[],draft=null,points=new Map(),gesture=null
@@ -667,13 +673,39 @@ function turnedSize(){const [c,s]=turn().map(Math.abs);return [c*TW+s*TH,s*TW+c*
 function position(){
  const [w,h]=turnedSize(),mx=TW*scale/2,my=TH*scale/2,limit=(v,half,room)=>Math.min(room-40+half,Math.max(40-half,v))
  x=limit(x+mx,w*scale/2,area.clientWidth)-mx;y=limit(y+my,h*scale/2,area.clientHeight)-my
- $('#ants').style.transform=paper.style.transform=rot||mirror?
+ const at=rot||mirror?
   'translate('+(x+mx)+'px,'+(y+my)+'px) rotate('+rot+'deg) scale('+(mirror?-scale:scale)+','+scale+') translate('+-TW/2+'px,'+-TH/2+'px)':
   'translate('+x+'px,'+y+'px) scale('+scale+')'
+ $('#ants').style.transform=paper.style.transform=at;ring.style.transform=at+' translate('+-AROUND+'px,'+-AROUND+'px)'
  $('#fit').textContent=Math.round(100*scale/base)+'%'
 }
-function fit(){
- const [w,h]=turnedSize()
+/** The next tiles, faint around the one being drawn, to see how the picture goes on. AROUND picture pixels are drawn on
+ * each side; [fit] leaves room for some of them, and a wide screen or moving the picture shows the rest. */
+const ring=$('#around'),AROUND=360,ROOM=120,BESIDE=40
+let beside=BESIDE,aroundTimer=0,aroundTile=''
+const joins=()=>beside>0&&!whole&&cols()*rows()>1
+function setBeside(v){beside=v;$('#beside').value=v;$('#besideOut').textContent=v;ring.style.opacity=v/100}
+setBeside(BESIDE)
+/** Drawn a little later, so that strokes and changes that follow each other quickly do not wait for it. */
+function drawAround(){
+ clearTimeout(aroundTimer)
+ const on=joins(),tile=tx+','+ty;paper.classList.toggle('edged',on)
+ if(!on||tile!==aroundTile)ring.hidden=true
+ if(!on)return
+ aroundTimer=setTimeout(()=>{
+  if(points.size||draft||loading)return drawAround()
+  const w=TW+2*AROUND,h=TH+2*AROUND,l=ox()-AROUND,t=oy()-AROUND
+  ring.width=w;ring.height=h
+  const g=ring.getContext('2d'),rect=[Math.max(0,l),Math.max(0,t),Math.min(CW,l+w),Math.min(CH,t+h)]
+  g.beginPath();g.rect(rect[0]-l,rect[1]-t,rect[2]-rect[0],rect[3]-rect[1]);g.clip();g.translate(-l,-t)
+  replay(g,rect);aroundTile=tile;ring.hidden=false
+ },120)
+}
+$('#beside').oninput=e=>{const was=joins();setBeside(+e.target.value);if(joins()!==was){drawAround();fit()}changed(ops.length)}
+$('#besideOut').onclick=()=>{const was=joins();setBeside(BESIDE);if(joins()!==was){drawAround();fit()}changed(ops.length)}
+/** [bare]: the tile alone, as large as it can be. */
+function fit(bare){
+ const edge=bare!==true&&joins()?ROOM*2:0,[w,h]=turnedSize().map(v=>v+edge)
  base=scale=Math.min((area.clientWidth-12)/w,(area.clientHeight-12)/h)
  x=(area.clientWidth-TW*scale)/2;y=(area.clientHeight-TH*scale)/2;position()
 }
@@ -689,7 +721,7 @@ function look(angle,flip){
  rot=((angle+180)%360+360)%360-180;mirror=flip;fit()
  $('#mirror').setAttribute('aria-pressed',mirror);say(T('表示　')+rot+'°'+(mirror?T('　左右反転'):''))
 }
-$('#fit').onclick=fit
+$('#fit').onclick=()=>fit()
 // The keyboard of a dialog makes the area lower for a while; that must not throw away the zoom.
 let room=[0,0]
 new ResizeObserver(()=>{
@@ -916,7 +948,7 @@ function view(){
    stack(a.g,plain?all:[{...v.base,blend:'',opacity:1},...v.clips],rect,w)
   }
  })
- compose();tileLabel()
+ compose();tileLabel();drawAround()
 }
 /** Puts the screen together again in the picture area [b] (all of it without one), with the stroke in progress on the layer being drawn. */
 function compose(b){
@@ -953,6 +985,7 @@ function tileLabel(){
  const many=cols()*rows()>1
  $('#tile').textContent=many&&!whole?T('マス ')+(tx+1)+'-'+(ty+1):T('マス')
  $('#whole').hidden=!many;$('#whole').setAttribute('aria-pressed',whole)
+ $('#besideRow').hidden=!many
 }
 function goTile(nx,ny){
  if(draft||points.size||nx<0||ny<0||nx>=cols()||ny>=rows())return
@@ -970,6 +1003,7 @@ function commit(o){
  if(o.t===undefined)o.t=tileIndex()
  ops.push(o)
  paint(sheetOf,o);compose(box(o))
+ const b=box(o),a=tileArea();if(b[0]<a[0]||b[1]<a[1]||b[2]>a[2]||b[3]>a[3])drawAround()
  outdate(o);buttons();changed(ops.length-1)
 }
 /** A new stroke ends the redo of what it may lie on. */
@@ -1026,7 +1060,9 @@ area.onpointerdown=e=>{
  if(live||menuTab()==='shape'){const at=point(e).at;if(live?live.type==='shape':begin('shape',undefined,1))live.from=[at[0]-live.p.dx,at[1]-live.p.dy];else if(live)busy();return}
  if(whole){if(tool==='select'&&selMode!=='wand'&&(sel||!['move','copy'].includes(selMode)))startSelect(point(e).at);else peek={from:local(e),x,y,moved:false};return}
  const {tile:[u,v],at}=point(e)
- if(u<0||v<0||u>=TW||v>=TH||at[0]>=CW||at[1]>=CH)return
+ // A line may start on the faint tiles, to go on from what is there, and a colour may be taken from them.
+ const off=u<0||v<0||u>=TW||v>=TH
+ if(at[0]<0||at[1]<0||at[0]>=CW||at[1]>=CH||off&&(ring.hidden||!['pen','erase','line','rect','oval','pick'].includes(tool)||u<-AROUND||v<-AROUND||u>=TW+AROUND||v>=TH+AROUND))return
  if(tool!=='pick'&&!(tool==='select'&&!['move','copy'].includes(selMode))&&refused(tool))return
  if(tool==='select')return startSelect(at)
  draft={kind:tool,color,width:knobs.width.value,points:[at],tile:[u,v],...style()}
@@ -1129,9 +1165,10 @@ function end(e,cancel){
   else{
    const [a,b]=o.tile.map(Math.floor);delete o.tile
    if(o.kind==='pick'){
-    const v=ctx.getImageData(a,b,1,1).data
+    const off=a<0||b<0||a>=TW||b>=TH,v=(off?ring.getContext('2d').getImageData(a+AROUND,b+AROUND,1,1):ctx.getImageData(a,b,1,1)).data
     if(v[3])ink('#'+Array.from(v.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));else say(T('そこは透明です'))
-   }else{
+   }else if(!touches(o,tileArea())){compose();say(T('描けるのは枠の中です　隣のマスは「マス」で切り替えます'))}
+   else{
     if(o.kind==='fill')o.runs=flood(a,b,knobs.spread.value)
     commit(o)
    }
@@ -1758,7 +1795,7 @@ const percent=(v,min,name='alpha')=>{if(!Number.isInteger(v)||v<min||v>100)throw
 /** Clears what may lie over the picture and shows it upright and whole, for a macro that goes on with its finger. */
 function clearView(){
  for(const d of document.querySelectorAll('dialog[open]'))d.close('no')
- toggleFloat($('#options'),false);colorPanel(false);select(null);rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);fit()
+ toggleFloat($('#options'),false);colorPanel(false);select(null);rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);fit(true)
 }
 function remote(text){
  const o=JSON.parse(text),p=o.points
@@ -2014,7 +2051,7 @@ async function persist(){
  const id=current,from=dirtyFrom,withImage=imageDirty
  const {first,chunks,next}=plan(from)
  const used=new Set(ops.flatMap(o=>[o.c,o.cut]))
- const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,sels:[...sels].filter(([id])=>used.has(id))})
+ const meta=JSON.stringify({v:3,w:CW,h:CH,image:!!background,chunks:next.length,layers,active,sheet,steady,beside,sels:[...sels].filter(([id])=>used.has(id))})
  const image=withImage&&background?background.src:null
  dirty=false;dirtyFrom=Infinity;imageDirty=false;menu()
  writing=(async()=>{
@@ -2056,6 +2093,7 @@ function show(w){
  whole=false;rot=0;mirror=false;$('#mirror').setAttribute('aria-pressed',false);CW=w.w;CH=w.h;background=w.background;ops=w.ops;undone=[];tx=0;ty=0
  layers=w.layers||[newLayer(1,T('レイヤー 1'))];active=layers.some(n=>n.id===w.active)?w.active:layers[layers.length-1].id
  if(w.steady!==undefined)setSteady(w.steady)
+ setBeside(w.beside??BESIDE)
  sheet=w.sheet??true;sels=w.sels||new Map();select(null)
  view();fit();buttons();menu();layerPanel()
 }
@@ -2088,7 +2126,7 @@ async function loadWork(id,keep=false){
  // Before layers (v2) the image was not a stroke; add it, and write the draft again at the next save.
  if(meta.v<3&&img){list.unshift({kind:'image',t:-1});if(keep){bounds=[];dirtyFrom=0}}
  await Promise.all(list.filter(o=>o.src).map(async o=>bitmaps.set(o,await imageFrom(o.src))))
- return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
+ return {w:meta.w,h:meta.h,background:img,ops:list,layers:meta.layers||[newLayer(1,T('レイヤー 1'))],active:meta.active,steady:meta.steady||0,beside:meta.beside,sheet:meta.sheet??true,sels:new Map(meta.sels||[])}
 }
 async function restore(id){
  const w=await loadWork(id,true)

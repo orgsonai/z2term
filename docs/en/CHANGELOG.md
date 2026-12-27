@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.192 (versionCode 1365)** When a picture in the bundled Painter is split into tiles, the tiles next to the one being drawn now show faintly around it. A line can start on them, to go on from what is there, and a color can be picked from them. Change how strong they are with "Next tiles" under Canvas in the menu; 0 hides them.
+
 **1.2.191 (versionCode 1364)** The bundled Painter has a layout of its own in a browser on a PC. Tools stay on the left, and colours, sizes and the menu (layers and so on) on the right, clear of the picture. It looks the same as before on the phone.
 
 **1.2.190 (versionCode 1363)** In the bundled Painter, "Fold" in the menu now hides everything but the title row; the contents used to stay.
