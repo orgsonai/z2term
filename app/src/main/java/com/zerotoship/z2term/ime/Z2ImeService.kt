@@ -80,7 +80,10 @@ import com.zerotoship.z2term.ui.theme.TerminalFontOptions
 import com.zerotoship.z2term.ui.theme.Z2TermTheme
 import com.zerotoship.z2term.ui.theme.ZtsBgSecondary
 import com.zerotoship.z2term.ui.theme.rememberTerminalFontFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 内蔵キーボードを **OS の入力メソッド (IME)** として提供するサービス。
@@ -694,15 +697,28 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
      * 端末には数えた結果ではなく **[ctrlKeyCode] の Ctrl+キーそのもの**を渡し、どこまで
      * 消すかは shell に決めさせる (内蔵キーボードが Ctrl+W / Ctrl+U を送るのと同じ経路)。
      */
-    private inline fun deleteBefore(ic: InputConnection, ctrlKeyCode: Int, length: (CharSequence) -> Int) {
+    private fun deleteBefore(ic: InputConnection, ctrlKeyCode: Int, length: (CharSequence) -> Int) {
         if (currentInputEditorInfo?.privateImeOptions == TerminalInputView.TERMINAL_IME_OPTION) {
             sendCtrlKey(ic, ctrlKeyCode)
             return
         }
-        val before = ic.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: return
-        val n = length(before)
-        if (n > 0) ic.deleteSurroundingText(n, 0)
+        lifecycleScope.launch {
+            val before = withContext(readText) { ic.getTextBeforeCursor(MAX_LOOKBACK, 0) } ?: return@launch
+            if (currentInputConnection !== ic) return@launch
+            val n = length(before)
+            if (n > 0) ic.deleteSurroundingText(n, 0)
+        }
     }
+
+    /**
+     * 入力欄の文字を読むためのスレッド (1 本。続けて払っても順に読む)。
+     *
+     * ⛔ メインスレッドで読まない。このアプリ自身の WebView の入力欄は、答えを作るのに同じ
+     * メインスレッドを使う。待っている側がそれを塞ぐので、時間切れ (2 秒) まで固まり、
+     * 何も消せずに終わる。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val readText = Dispatchers.IO.limitedParallelism(1)
 
     /**
      * Ctrl + [keyCode] を押して離すキーイベントを送る。
