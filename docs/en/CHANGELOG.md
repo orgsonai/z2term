@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.198 (versionCode 1371)** In the bundled Painter, a stroke that goes onto the next tile now shows there while you draw, not only after you let go. This works for Pen, Erase, Line, Rect and Oval.
+
 **1.2.197 (versionCode 1370)** Flicking ⌫ left (delete a word) or right (delete to the start of the line) on the built-in keyboard could freeze and delete nothing. This happened in text boxes of pages shown inside z2term itself, such as Painter.
 
 **1.2.196 (versionCode 1369)** Pen and Erase in the bundled Painter have a "Blur" setting that makes their edges soft. With a stylus that reports pressure, pressing harder makes the line thicker. "Pressure" under Canvas in the menu sets how much (it appears once a stylus is used). Lines drawn with a finger or a mouse do not change.

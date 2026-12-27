@@ -1143,6 +1143,7 @@ function view(){
 }
 /** Puts the screen together again in the picture area [b] (all of it without one), with the stroke in progress on the layer being drawn. */
 function compose(b){
+ if(b&&draft)drawPast(b)
  const {f,dx,dy}=aimed()
  const l=b?Math.max(0,Math.floor(b[0]*f+dx)-1):0,t=b?Math.max(0,Math.floor(b[1]*f+dy)-1):0
  const w=(b?Math.min(TW,Math.ceil(b[2]*f+dx)+1):TW)-l,h=(b?Math.min(TH,Math.ceil(b[3]*f+dy)+1):TH)-t
@@ -1174,8 +1175,56 @@ function compose(b){
  }
  for(const v of above)lay(ctx,v.g.canvas,area,v.alpha,v.how)
 }
+// ---- The stroke in progress on the next tiles. The tile's own canvas ends at the frame, so what goes past it is drawn
+// into the faint picture around: that picture as it was (`base`), the stroke (`wet`, as on the tile), and `rest`: the
+// layers over the one being drawn, or, for the eraser, the picture without that layer. drawAround() replaces it all.
+let past=null
+function startPast(){
+ const own=here(),erase=draft.kind==='erase',{width:w,height:h}=ring,sheetFor=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
+ past={base:sheetFor(),wet:sheetFor(),rest:null,done:0};past.base.drawImage(ring,0,0)
+ past.wet.translate(AROUND-ox(),AROUND-oy())
+ // Layers cut to the shape of this one stay out: without it they would not be cut.
+ let i=layers.indexOf(own)+1;while(layers[i]?.clip)i++
+ const others=erase?layers.filter(n=>n!==own):layers.slice(i)
+ // Layers that blend need what is below them, so then the stroke lies over everything until it is done.
+ if(!erase&&(!others.some(n=>n.visible&&n.opacity)||others.some(n=>n.blend)))return
+ const rect=[Math.max(0,ox()-AROUND),Math.max(0,oy()-AROUND),Math.min(CW,ox()+TW+AROUND),Math.min(CH,oy()+TH+AROUND)]
+ const show=(g,list,paper)=>{g.save();g.translate(AROUND-ox(),AROUND-oy());g.beginPath();g.rect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1]);g.clip();replay(g,rect,{...work(),layers:list,sheet:paper});g.restore()}
+ past.rest=sheetFor();show(past.rest,others,erase&&sheet)
+ if(!erase){past.base.clearRect(0,0,w,h);show(past.base,layers.slice(0,i),sheet)}
+}
+function drawPast(b){
+ const o=draft,n=here(),line=['pen','erase'].includes(o?.kind),t=tileArea()
+ // A stroke cut to what is there already waits until it is done.
+ if(!o||!(line||['line','rect','oval'].includes(o.kind))||o.k||n.clip||ring.hidden||!joins())return
+ if(!past){
+  if(b[0]>=t[0]&&b[1]>=t[1]&&b[2]<=t[2]&&b[3]<=t[3])return
+  startPast();b=[ox()-AROUND,oy()-AROUND,ox()+TW+AROUND,oy()+TH+AROUND]
+ }
+ if(line)for(;past.done<o.points.length;past.done++){const i=past.done,j=Math.max(0,i-1);segment(past.wet,o,o.points[j],i?o.points[i]:null,o.pr?.[j],o.pr?.[i])}
+ const x0=Math.max(b[0],0,ox()-AROUND),y0=Math.max(b[1],0,oy()-AROUND),x1=Math.min(b[2],CW,ox()+TW+AROUND),y1=Math.min(b[3],CH,oy()+TH+AROUND)
+ const l=Math.floor(x0)-ox()+AROUND,u=Math.floor(y0)-oy()+AROUND,w=Math.ceil(x1)-ox()+AROUND-l,h=Math.ceil(y1)-oy()+AROUND-u
+ if(w<=0||h<=0)return
+ const g=ring.getContext('2d'),area=[l,u,w,h]
+ g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(l,u,w,h);g.clip();g.clearRect(l,u,w,h);lay(g,past.base.canvas,area)
+ g.save();g.translate(AROUND-ox(),AROUND-oy());if(o.c)g.clip(outline(sels.get(o.c)),'evenodd')
+ const a=(o.a??1)*n.opacity,how=o.kind==='erase'?'destination-out':mixing(n)
+ if(line){
+  g.setTransform(1,0,0,1,0,0);const pad=Math.ceil(haze(o)*3)+1,L=Math.max(0,l-pad),U=Math.max(0,u-pad)
+  if(o.soft)g.filter=mist(o,1)
+  lay(g,past.wet.canvas,[L,U,Math.min(ring.width,l+w+pad)-L,Math.min(ring.height,u+h+pad)-U],a,how)
+ }else{g.globalCompositeOperation=how;boxes.delete(o);paint(g,{...o,a,c:undefined})}
+ g.restore()
+ if(past.rest)lay(g,past.rest.canvas,area,1,o.kind==='erase'?'destination-over':'source-over')
+ g.restore()
+}
+function endPast(){
+ if(!past)return
+ for(const g of [past.base,past.wet,past.rest])if(g)g.canvas.width=g.canvas.height=0
+ past=null;drawAround()
+}
 function dropDraft(){
- const o=draft;draft=null
+ const o=draft;draft=null;endPast()
  wet.save();wet.setTransform(1,0,0,1,0,0);wet.clearRect(0,0,TW,TH);wet.restore()
  return o
 }
