@@ -1658,7 +1658,7 @@ Fonts: %14$d</string>
     <string name="settings_gui_scroll_fling">GUI keep scrolling after lifting the finger</string>
     <string name="settings_gui_scroll_fling_desc">On: flick and the scrolling carries on at that speed, slowing down until it stops (as on a phone). Touch the screen to stop it (that touch is not a click). Off: scrolling stops when you lift your finger.</string>
     <string name="settings_ssh_responsive">Prioritize SSH response with screen off</string>
-    <string name="settings_ssh_responsive_desc">Only while someone is connected to the built-in SSH server, keeps the CPU awake even in low-power mode and, with the screen off, pings the Wi-Fi router every 50 ms for faster response. Battery use rises only during connections; with no connection, it stays the same. Keepalive changes apply on the next resident sshd start.</string>
+    <string name="settings_ssh_responsive_desc">Only while someone is connected to the built-in SSH server, keeps the CPU awake even in low-power mode and, with the screen off, pings the Wi-Fi router every 50 ms for faster response. The pings stop after 2 minutes without activity and resume on the next activity. Battery use rises only during connections; with no connection, it stays the same. Keepalive changes apply on the next resident sshd start.</string>
     <string name="usage_open">View usage history</string>
     <string name="usage_title">Usage history</string>
     <string name="usage_note">Battery drain is for the whole phone (Android does not tell apps their own share). CPU, traffic and processes are z2term\'s own. Tap a row for details.</string>

@@ -1570,7 +1570,7 @@ Fuentes: %14$d</string>
     <string name="settings_gui_scroll_fling">Seguir desplazando la GUI al levantar el dedo</string>
     <string name="settings_gui_scroll_fling_desc">Activado: al deslizar rápido, el desplazamiento sigue a esa velocidad y se va frenando hasta parar (como en un teléfono). Toca la pantalla para detenerlo (ese toque no es un clic). Desactivado: el desplazamiento se detiene al levantar el dedo.</string>
     <string name="settings_ssh_responsive">Priorizar SSH con la pantalla apagada</string>
-    <string name="settings_ssh_responsive_desc">Solo mientras hay una conexión al servidor SSH integrado, mantiene la CPU activa incluso en modo ahorro y, con la pantalla apagada, envía un ping al router Wi-Fi cada 50 ms para responder más rápido. El consumo de batería solo aumenta durante las conexiones; sin conexión no cambia. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd.</string>
+    <string name="settings_ssh_responsive_desc">Solo mientras hay una conexión al servidor SSH integrado, mantiene la CPU activa incluso en modo ahorro y, con la pantalla apagada, envía un ping al router Wi-Fi cada 50 ms para responder más rápido. Se detiene tras 2 minutos sin actividad y se reanuda con la siguiente. El consumo de batería solo aumenta durante las conexiones; sin conexión no cambia. Los mensajes de mantenimiento se aplican al reiniciar el servicio sshd.</string>
     <string name="usage_open">Ver el historial de uso</string>
     <string name="usage_title">Historial de uso</string>
     <string name="usage_note">El consumo de batería es de todo el teléfono (Android no indica a cada app su parte). CPU, tráfico y procesos son los de z2term. Toca una fila para ver los detalles.</string>

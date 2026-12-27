@@ -1566,7 +1566,7 @@ Font: %14$d</string>
     <string name="settings_gui_scroll_fling">Continua lo scorrimento GUI dopo aver alzato il dito</string>
     <string name="settings_gui_scroll_fling_desc">Attivo: dopo uno scorrimento rapido, il movimento continua a quella velocità e rallenta fino a fermarsi (come su un telefono). Tocca lo schermo per fermarlo (quel tocco non è un clic). Disattivo: lo scorrimento si ferma quando alzi il dito.</string>
     <string name="settings_ssh_responsive">Dai priorità a SSH a schermo spento</string>
-    <string name="settings_ssh_responsive_desc">Solo durante una connessione al server SSH integrato, mantiene attiva la CPU anche in risparmio energetico e, a schermo spento, invia un ping al router Wi-Fi ogni 50 ms per rispondere più in fretta. Il consumo di batteria aumenta solo durante le connessioni; senza connessioni non cambia. Il keepalive si applica al prossimo avvio del servizio sshd.</string>
+    <string name="settings_ssh_responsive_desc">Solo durante una connessione al server SSH integrato, mantiene attiva la CPU anche in risparmio energetico e, a schermo spento, invia un ping al router Wi-Fi ogni 50 ms per rispondere più in fretta. I ping si fermano dopo 2 minuti senza attività e riprendono alla successiva. Il consumo di batteria aumenta solo durante le connessioni; senza connessioni non cambia. Il keepalive si applica al prossimo avvio del servizio sshd.</string>
     <string name="usage_open">Vedi la cronologia di utilizzo</string>
     <string name="usage_title">Cronologia di utilizzo</string>
     <string name="usage_note">Il calo della batteria riguarda tutto il telefono (Android non comunica alle app la loro quota). CPU, traffico e processi sono quelli di z2term. Tocca una riga per i dettagli.</string>

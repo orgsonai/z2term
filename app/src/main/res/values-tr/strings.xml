@@ -1556,7 +1556,7 @@ Yazı tipleri: %14$d</string>
     <string name="settings_gui_scroll_fling">Parmak kalktıktan sonra GUI kaydırması sürsün</string>
     <string name="settings_gui_scroll_fling_desc">Açık: hızla kaydırıp bırakınca kaydırma o hızla sürer, yavaşlayarak durur (telefondaki gibi). Durdurmak için ekrana dokunun (bu dokunuş tıklama sayılmaz). Kapalı: parmağınızı kaldırınca kaydırma durur.</string>
     <string name="settings_ssh_responsive">Ekran kapalıyken SSH yanıtına öncelik ver</string>
-    <string name="settings_ssh_responsive_desc">Yalnızca yerleşik SSH sunucusuna bağlantı varken, güç tasarrufunda bile işlemciyi uyanık tutar ve ekran kapalıyken daha hızlı yanıt için Wi-Fi yönlendiricisine 50 ms arayla ping gönderir. Pil tüketimi yalnızca bağlantı sırasında artar; bağlantı yokken değişmez. Düzenli iletiler sshd hizmeti yeniden başladığında uygulanır.</string>
+    <string name="settings_ssh_responsive_desc">Yalnızca yerleşik SSH sunucusuna bağlantı varken, güç tasarrufunda bile işlemciyi uyanık tutar ve ekran kapalıyken daha hızlı yanıt için Wi-Fi yönlendiricisine 50 ms arayla ping gönderir. 2 dakika işlem olmazsa durur, sonraki işlemde yeniden başlar. Pil tüketimi yalnızca bağlantı sırasında artar; bağlantı yokken değişmez. Düzenli iletiler sshd hizmeti yeniden başladığında uygulanır.</string>
     <string name="usage_open">Kullanım geçmişini göster</string>
     <string name="usage_title">Kullanım geçmişi</string>
     <string name="usage_note">Pil düşüşü telefonun tamamına aittir (Android uygulamalara kendi paylarını bildirmez). CPU, veri trafiği ve işlemler z2term’e aittir. Ayrıntılar için bir satıra dokunun.</string>

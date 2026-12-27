@@ -1636,7 +1636,7 @@ SSH 接続先 %3$d 件
     <string name="settings_gui_scroll_fling">GUI スクロールを指を離した後も続ける</string>
     <string name="settings_gui_scroll_fling_desc">ON は、はらうように離すとその速さのままスクロールが続き、だんだん遅くなって止まります（スマホと同じ）。滑っている間に画面を触ると止まります（その指はクリックになりません）。OFF は指を離したところで止まります。</string>
     <string name="settings_ssh_responsive">スリープ中のSSH応答速度を優先</string>
-    <string name="settings_ssh_responsive_desc">常駐の内蔵SSHサーバーに接続している間だけ、省電力モードでもCPUを起こし、画面消灯中はWi-Fiルーターに約50ミリ秒間隔でpingを送って応答を速くします。電池消費が増えるのは接続中だけで、接続していなければ変わりません。定期通信の変更は常駐sshdの次回起動から反映されます。</string>
+    <string name="settings_ssh_responsive_desc">常駐の内蔵SSHサーバーに接続している間だけ、省電力モードでもCPUを起こし、画面消灯中はWi-Fiルーターに約50ミリ秒間隔でpingを送って応答を速くします。2分間操作がなければ止め、次の操作で再開します。電池消費が増えるのは接続中だけで、接続していなければ変わりません。定期通信の変更は常駐sshdの次回起動から反映されます。</string>
     <string name="usage_open">使用量の記録を見る</string>
     <string name="usage_title">使用量の記録</string>
     <string name="usage_note">電池の減りは端末全体の値です（アプリごとの量は Android が教えません）。CPU・通信・プロセスは z2term の分です。行を押すと内訳が出ます。</string>

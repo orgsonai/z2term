@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-27 / 対象バージョン: 1.2.200 (versionCode 1373)
+最終更新: 2026-12-27 / 対象バージョン: 1.2.201 (versionCode 1374)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -378,7 +378,7 @@ emulator の状態更新は**専用シングルスレッド**（`z2term-emu-*`�
 
 常駐中に握るのは `PARTIAL_WAKE_LOCK`（CPU を止めない）**だけ**。常駐 OFF（detach）・停止・破棄で解放する。
 
-**SSH 応答優先（1.2.89）**　`sshResponsive`（既定 OFF）。常駐の内蔵 sshd は起動時に `ssh-responsive` の印を読み、ON なら Dropbear に `-K 3` を渡す。既存の接続は切らない。画面消灯中または常駐サービスが CPU を保持していない場合は 3 秒ごとに常駐 PID 配下の Dropbear 子プロセスを確認し、接続中かつサービスの CPU 保持がない場合だけ追加の WakeLock を保持する。 接続中に画面が消えている間は、通常のWi-Fi接続でルーターに約50ミリ秒ごとに小さなpingを送ります。WakeLock と ping は接続中だけなので、未接続時の電池消費は OFF と変わりません。VPN利用中や対応するルーターがない場合は送信しません。 対象は既定のWi-Fiに紐付けたICMPソケットとプライベートIPv4の既定ゲートウェイ。
+**SSH 応答優先（1.2.89）**　`sshResponsive`（既定 OFF）。常駐の内蔵 sshd は起動時に `ssh-responsive` の印を読み、ON なら Dropbear に `-K 3` を渡す。既存の接続は切らない。画面消灯中または常駐サービスが CPU を保持していない場合は 3 秒ごとに常駐 PID 配下の Dropbear 子プロセスを確認し、接続中かつサービスの CPU 保持がない場合だけ追加の WakeLock を保持する。 接続中に画面が消えている間は、通常のWi-Fi接続でルーターに約50ミリ秒ごとに小さなpingを送ります。WakeLock と ping は接続中だけなので、未接続時の電池消費は OFF と変わりません。**使っていない接続では ping を送らない（1.2.201）**: 最後の操作から 2 分（`SshActivity.IDLE_MS`）で止め、3 秒ごとの確認で次の操作に気付いたら再開する。WakeLock は接続中ずっと持つ（接続を保ち、操作に気付くため）。操作は、接続の子プロセスの端末（`/dev/pts/N`）の atime＝入力が読まれた時刻で見る。出力では変わらないので、描き直し続ける TUI を開いたままでも止まる。通信量では `-K 3` のやり取りと 1 文字の入力を見分けられない。端末の無い接続は `/proc/<pid>/io` の増え方（3 秒に 4096 バイト超）で見る。読めない値は使っているものとして扱う。VPN利用中や対応するルーターがない場合は送信しません。 対象は既定のWi-Fiに紐付けたICMPソケットとプライベートIPv4の既定ゲートウェイ。
 
 **期限前に取り直し続ける（1.0.180）**: WakeLock は `RenewingWakeLock` で握る。1 回に付ける期限は 1 時間で、30 分ごとに自分で取り直す（`setReferenceCounted(false)` の `acquire(timeout)` は前の期限を付け直す）。1.0.179 までは 8 時間の期限で 1 回握るだけで、取り直すのは `onStartCommand` のときだけだった。そのため**起動から 8 時間たつと、サービスは動いているのに WakeLock が 1 本も無い**状態になり、画面を消すと CPU が眠って SSH タブの keepalive が止まり、15 分ほどで切れていた（実機）。期限は残しているので、取り直しが止まっても最長 1 時間で手放される。`onDestroy` では `close()` し、起動スレッドが後から握ろうとしても断る。`ServerDaemonService` も同じクラスを使う。
 

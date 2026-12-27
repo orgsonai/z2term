@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.PowerManager
+import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 internal class SshPriority(private val context: Context, private val serverLock: RenewingWakeLock) {
     private val scope = CoroutineScope(Dispatchers.IO)
     private val lock = RenewingWakeLock(context, "z2term:ssh-session")
+    private val activity = SshActivity(SystemClock::elapsedRealtime)
 
     fun start() {
         scope.launch {
@@ -35,12 +37,17 @@ internal class SshPriority(private val context: Context, private val serverLock:
                 try {
                     while (true) {
                         val asleep = context.getSystemService(PowerManager::class.java)?.isInteractive == false
-                        val session = (asleep || !serverLock.isHeld) && ServerDaemonManager.isRunning &&
-                            runCatching { connected() }.getOrDefault(false)
+                        val sessions = if ((asleep || !serverLock.isHeld) && ServerDaemonManager.isRunning) {
+                            runCatching { connections() }.getOrDefault(emptyList())
+                        } else emptyList()
+                        val session = sessions.isNotEmpty()
+                        // つないだまま使っていない接続のためには送らない (1.2.201)。CPU は起こしたままなので、
+                        // 接続は切れず、次の操作にも気付ける。
+                        val inUse = activity.update(sessions)
                         val needed = session && !serverLock.isHeld
                         if (needed && !lock.isHeld) lock.acquire()
                         if (!needed && lock.isHeld) lock.release()
-                        if (session && asleep) {
+                        if (inUse && asleep) {
                             withTimeoutOrNull(3_000) {
                                 try {
                                     keepWifiResponsive()
@@ -93,21 +100,33 @@ internal class SshPriority(private val context: Context, private val serverLock:
         }
     }
 
-    private fun connected(): Boolean {
+    /** 常駐の Dropbear につながっている接続。Dropbear は接続ごとに子を 1 つ作る。 */
+    private fun connections(): List<SshActivity.Connection> {
         val listeners = ServerDaemonManager.readStatus(context)
             .filter { it.state == "running" }
             .mapNotNull { it.pid?.toIntOrNull() }
             .filter { runCatching { File("/proc/$it/comm").readText().trim() == "dropbear" }.getOrDefault(false) }
-        if (listeners.isEmpty()) return false
-        return File("/proc").list().orEmpty().any { pid ->
-            if (pid.toIntOrNull() == null) return@any false
-            val stat = runCatching { File("/proc/$pid/stat").readText() }.getOrNull() ?: return@any false
-            if (!stat.startsWith("$pid (dropbear) ")) return@any false
-            val fields = stat.substringAfter(") ").split(' ', limit = 3)
-            val parent = fields.getOrNull(1)?.toIntOrNull() ?: return@any false
-            fields[0] != "Z" && parent in listeners
+        if (listeners.isEmpty()) return emptyList()
+        // 名前の後ろの欄: 0=状態 1=親 4=tty_nr 19=開始時刻
+        val stats = File("/proc").list().orEmpty().mapNotNull { name ->
+            val pid = name.toIntOrNull() ?: return@mapNotNull null
+            val stat = runCatching { File("/proc/$pid/stat").readText() }.getOrNull() ?: return@mapNotNull null
+            Triple(pid, stat.substringAfter('(').substringBeforeLast(')'), stat.substringAfterLast(") ").split(' '))
+        }.filter { it.third.size > 19 && it.third[0] != "Z" }
+        return stats.filter { (_, name, f) -> name == "dropbear" && f[1].toIntOrNull() in listeners }.map { (pid, _, f) ->
+            val ttys = stats.filter { it.third[1].toIntOrNull() == pid }
+                .mapNotNull { it.third[4].toIntOrNull()?.let(SshActivity::ptsNumber) }.distinct()
+            SshActivity.Connection(
+                pid, f[19].toLongOrNull() ?: 0L,
+                inputs = ttys.associateWith { runCatching { Os.stat("/dev/pts/$it").st_atime }.getOrNull() },
+                bytes = if (ttys.isEmpty()) runCatching { transferred(pid) }.getOrNull() else null,
+            )
         }
     }
+
+    private fun transferred(pid: Int): Long = File("/proc/$pid/io").readLines()
+        .filter { it.startsWith("rchar:") || it.startsWith("wchar:") }
+        .sumOf { it.substringAfter(':').trim().toLong() }
 
     fun close() {
         scope.cancel()

@@ -1546,7 +1546,7 @@ Font: %14$d</string>
     <string name="settings_gui_scroll_fling">Lanjutkan guliran GUI setelah jari diangkat</string>
     <string name="settings_gui_scroll_fling_desc">Aktif: setelah usapan cepat, guliran berlanjut dengan kecepatan itu lalu melambat sampai berhenti (seperti di ponsel). Sentuh layar untuk menghentikannya (sentuhan itu bukan klik). Nonaktif: guliran berhenti saat jari diangkat.</string>
     <string name="settings_ssh_responsive">Prioritaskan SSH saat layar mati</string>
-    <string name="settings_ssh_responsive_desc">Hanya selama ada koneksi ke server SSH bawaan, CPU tetap aktif meski dalam mode hemat daya, dan saat layar mati ping dikirim ke router Wi-Fi setiap 50 md agar respons lebih cepat. Baterai lebih boros hanya selama koneksi; tanpa koneksi tidak berubah. Keepalive berlaku saat layanan sshd dimulai lagi.</string>
+    <string name="settings_ssh_responsive_desc">Hanya selama ada koneksi ke server SSH bawaan, CPU tetap aktif meski dalam mode hemat daya, dan saat layar mati ping dikirim ke router Wi-Fi setiap 50 md agar respons lebih cepat. Ping berhenti setelah 2 menit tanpa aktivitas dan berlanjut saat ada aktivitas lagi. Baterai lebih boros hanya selama koneksi; tanpa koneksi tidak berubah. Keepalive berlaku saat layanan sshd dimulai lagi.</string>
     <string name="usage_open">Lihat riwayat pemakaian</string>
     <string name="usage_title">Riwayat pemakaian</string>
     <string name="usage_note">Penurunan baterai adalah untuk seluruh ponsel (Android tidak memberi tahu aplikasi bagiannya sendiri). CPU, lalu lintas data, dan proses adalah milik z2term. Ketuk baris untuk rinciannya.</string>

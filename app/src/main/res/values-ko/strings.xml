@@ -1551,7 +1551,7 @@ SSH 연결: %3$d
     <string name="settings_gui_scroll_fling">손가락을 뗀 뒤에도 GUI 스크롤 계속하기</string>
     <string name="settings_gui_scroll_fling_desc">켜면 튕기듯 손가락을 뗐을 때 그 속도로 스크롤이 이어지다가 점점 느려지며 멈춥니다(휴대전화와 같음). 화면을 터치하면 멈춥니다(그 터치는 클릭이 되지 않습니다). 끄면 손가락을 뗀 곳에서 멈춥니다.</string>
     <string name="settings_ssh_responsive">화면이 꺼져 있을 때 SSH 응답 우선</string>
-    <string name="settings_ssh_responsive_desc">내장 SSH 서버에 연결된 동안에만 절전 모드에서도 CPU를 깨워 두고, 화면이 꺼지면 Wi-Fi 공유기에 50ms마다 ping을 보내 응답을 빠르게 합니다. 배터리 사용량은 연결 중에만 늘어나며, 연결이 없으면 변하지 않습니다. 주기적 통신은 상주 sshd를 다시 시작할 때 적용됩니다.</string>
+    <string name="settings_ssh_responsive_desc">내장 SSH 서버에 연결된 동안에만 절전 모드에서도 CPU를 깨워 두고, 화면이 꺼지면 Wi-Fi 공유기에 50ms마다 ping을 보내 응답을 빠르게 합니다. 2분 동안 조작이 없으면 멈추고, 다시 조작하면 재개합니다. 배터리 사용량은 연결 중에만 늘어나며, 연결이 없으면 변하지 않습니다. 주기적 통신은 상주 sshd를 다시 시작할 때 적용됩니다.</string>
     <string name="usage_open">사용량 기록 보기</string>
     <string name="usage_title">사용량 기록</string>
     <string name="usage_note">배터리 감소량은 휴대폰 전체의 값입니다(앱별 양은 Android가 알려 주지 않습니다). CPU·통신·프로세스는 z2term의 것입니다. 줄을 누르면 자세한 내용이 나옵니다.</string>
