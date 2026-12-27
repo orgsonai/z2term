@@ -112,6 +112,7 @@ body:not(.alone) .keys{display:none}
 dialog{background:#232931;color:white;border:1px solid #9aa3ab;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:12px}
 dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#export h3{margin:0;font-size:14px}#export .row+h3{margin-top:14px;padding-top:12px;border-top:1px solid #444b55}
 .row button{flex:1;border:1px solid #4a525c;border-radius:4px}
 .end{display:flex;justify-content:space-between;gap:6px;margin-top:8px}
 .danger{color:#ff9999}
@@ -205,11 +206,15 @@ dialog p{margin:6px 0;font-size:13px;color:#c5cbd3}
 <canvas id="mapView"></canvas>
 <div class="end"><span></span><button value="no">閉じる</button></div></form></dialog>
 <dialog id="export"><form method="dialog">
+<h3>画像にする</h3>
 <p id="exportInfo"></p>
 <div class="row" id="formats"><button type="button" value="png">PNG</button><button type="button" value="jpeg">JPEG</button><button type="button" value="webp">WebP</button></div>
 <div class="row" id="scales"><button type="button" value="0.25">25%</button><button type="button" value="0.5">50%</button><button type="button" value="1">100%</button><button type="button" value="2">200%</button></div>
 <label id="qualityRow">画質<input type="range" id="quality" min="10" max="100" value="90"><output id="qualityOut">90</output></label>
 <div class="row"><button type="button" id="exportAll">全体を 1 枚で保存</button><button type="button" id="exportTile">このマスだけ保存</button></div>
+<h3>続きを描けるファイルにする</h3>
+<p>レイヤーを分けたまま、作品を 1 つのファイル（.z2paint）に残します。開くときは「作品」の「ファイルから取り込む」です。</p>
+<div class="row"><button type="button" id="exportWork">ファイルに書き出す</button></div>
 <div class="end"><span></span><button value="no">戻る</button></div></form></dialog>
 <script>
 'use strict'
@@ -350,6 +355,9 @@ const EN={
  "今の絵を置く所": "Where to put the picture",
  "変える": "Change",
  "画質": "Quality",
+ "画像にする": "Save as an image",
+ "続きを描けるファイルにする": "Save a file you can go on drawing",
+ "レイヤーを分けたまま、作品を 1 つのファイル（.z2paint）に残します。開くときは「作品」の「ファイルから取り込む」です。": "Keeps the whole work in one file (.z2paint) with its layers separate. Open it with \"Import from a file\" under Works.",
  "全体を 1 枚で保存": "Save whole picture",
  "このマスだけ保存": "Save this tile only",
  "レイヤー 1": "Layer 1",
@@ -2795,6 +2803,7 @@ $('#save').onclick=()=>{
  outputPanel()
  $('#export').showModal()
 }
+$('#exportWork').onclick=()=>{$('#export').close();exportWork()}
 $('#exportAll').onclick=()=>{$('#export').close();exportPng({x:0,y:0,w:CW,h:CH},'')}
 $('#exportTile').onclick=()=>{
  $('#export').close()

@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.202 (versionCode 1375)** In the bundled Painter, Save can now export the work to a file (`.z2paint`) too. It has two parts: "Save as an image" and "Save a file you can go on drawing". "Export to a file" under Works is still there.
+
 **1.2.201 (versionCode 1374)** With "Prioritize SSH response with screen off" on, an SSH connection left open kept sending to the Wi-Fi router for as long as the screen was off and drained the battery. Sending now stops after 2 minutes without activity and resumes on the next activity. The connection stays open. The first few seconds after resuming may respond slowly.
 
 **1.2.200 (versionCode 1373)** You can now look back at battery and CPU use by hour or by day, with "View usage history" in Settings › Battery and network or with `z2-usage`. It shows the battery drain, the CPU time z2term used, how long the CPU was kept awake, the traffic, and which processes used the CPU. Recording starts once this version is installed and keeps 90 days. The battery drain is for the whole phone.

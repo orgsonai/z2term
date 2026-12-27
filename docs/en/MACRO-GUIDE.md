@@ -338,7 +338,7 @@ Keyboard shortcuts (also with a keyboard connected to the phone):
 | M / T | Select / Text |
 | [ / ] | Lower / raise the slider shown (width and so on) |
 
-To move a work between the phone and the PC, or to keep a copy, use "Export to a file" under Works to make a `.z2paint` file and "Import from a file" on the other side. Layers stay separate and strokes stay single. Text and applied transforms, color changes and filters are kept as images. Hidden layers are included too, so take care when you give the file to someone.
+To move a work between the phone and the PC, or to keep a copy, use "Export to a file" under Save (or Works) to make a `.z2paint` file and "Import from a file" under Works on the other side. Layers stay separate and strokes stay single. Text and applied transforms, color changes and filters are kept as images. Hidden layers are included too, so take care when you give the file to someone.
 
 ### `z2-notify -b` (get an answer back = interactive macros)
 
