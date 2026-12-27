@@ -337,13 +337,13 @@ enum class Guide(
     )),
 
     /**
-     * 同梱のペインターを開く (1.2.168)。
+     * 同梱のペインターを開く (1.2.168)。ほかの見本と同じく、先頭は導入 (1.2.203)。
+     * 導入したコピーは、`z2-macro update` を打つまで変わらない。
      *
-     * ⚠ **先頭は導入ではなく「開く」**。`z2-macro run` は導入していなければ同梱版を動かすので、
-     * 入れなくても描ける。導入が要るのは、一覧からマクロを選びたいときだけ。
      * ボタンは専用の ID で作り、今あるパネルには触らない。押し直しても、動かした位置を戻さない。
      */
     PAINTER("painter", R.string.guide_desc_painter, listOf(
+        GuideStep(R.string.guide_step_install, "z2-macro install painter"),
         GuideStep(R.string.guide_step_painter_open, "z2-macro run painter"),
         GuideStep(R.string.guide_step_edge_overlay, "z2-edge permission"),
         GuideStep(
@@ -351,7 +351,6 @@ enum class Guide(
             "(z2-edge get $GUIDE_PAINTER_BUTTON >/dev/null 2>&1 || z2-edge handle $GUIDE_PAINTER_BUTTON button " +
                 "--at 85%,60% --label Painter --run 'z2-macro run painter') && z2-edge on"
         ),
-        GuideStep(R.string.guide_step_painter_install, "z2-macro install painter"),
     ), cleanup = listOf(
         GuideStep(R.string.guide_undo_painter_button, "z2-edge delete $GUIDE_PAINTER_BUTTON"),
         GuideStep(R.string.guide_undo_macro, guideUndoMacro("painter")),

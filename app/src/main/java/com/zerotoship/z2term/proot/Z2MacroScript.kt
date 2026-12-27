@@ -13,8 +13,16 @@ package com.zerotoship.z2term.proot
  * 打ったときだけで、書き換えたものは `.backup/` に控えを残してから置き換える (1.2.175)。
  */
 
-/** サンプルマクロ (ファイル名 → 中身)。コメントは [lang] に追従する。 */
-fun z2MacroSamples(lang: String): Map<String, String> {
+/** ペインターの画面の言葉を決める (日本語と英語だけ)。[template] は `assets/painter.html`。 */
+fun painterPage(template: String, lang: String): String =
+    template.replace("__LANG__", if (lang == "ja") "ja" else "en")
+
+/**
+ * サンプルマクロ (ファイル名 → 中身)。コメントは [lang] に追従する。
+ * [painterHtml] は `assets/painter.html` の中身。`painter.sh` の中に丸ごと入れる (1.2.203)。
+ * 外のファイルを読みに行かせると、導入済みのコピーまでアプリの更新で変わってしまう。
+ */
+fun z2MacroSamples(lang: String, painterHtml: String = ""): Map<String, String> {
     // 言語ごとの文言を選ぶ道具。英語と日本語はここ、他の言語は proot/lang/ の言語ファイルに名前で置く ([CliText])。
     val t = CliText(lang)
     val d = "${'$'}"
@@ -313,8 +321,16 @@ fun z2MacroSamples(lang: String): Map<String, String> {
         appendLine("#!/bin/sh")
         appendLine(if (lang == "ja") "# painter.sh — ペインター。指で描き、下書きを開き直し、PNG に保存。"
             else "# painter.sh — Painter. Draw by touch, reopen drafts and export PNG.")
+        appendLine("# z2-run: z2-macro run painter")
         appendLine("""set -eu
 umask 077
+# The whole page. "painter.sh page > painter.html" writes it out, to open in a browser on a PC.
+page_html() {
+cat <<'Z2_PAINTER_PAGE'""")
+        appendLine(painterPage(painterHtml, lang).trimEnd('\n'))
+        appendLine("""Z2_PAINTER_PAGE
+}
+[ "${d}{1:-}" != page ] || { page_html; exit 0; }
 state="${d}HOME/.z2term/painter"
 mkdir -p "${d}state"
 case ${d}{1:-} in
@@ -332,7 +348,7 @@ fi
 key=${d}(cat "${d}state/key")
 case "${d}key" in *[!0-9a-f]*) exit 1;; esac
 [ "${d}{#key}" = 64 ] || exit 1
-sed "s/__KEY__/${d}key/g" /usr/local/share/z2term/painter.html > "${d}page"
+page_html | sed "s/__KEY__/${d}key/g" > "${d}page"
 session=${d}(z2-view --interactive "${d}page" 'Painter')
 printf '%s\n' "${d}session" > "${d}state/session"
 """)

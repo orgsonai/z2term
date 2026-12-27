@@ -1819,22 +1819,24 @@ class ProotLauncher(private val context: Context) {
                 setExecutable(true, false)
             }
             val samples = File(rootfs, "usr/local/share/z2term/macros").apply { mkdirs() }
-            val painter = File(samples.parentFile, "painter.html")
-            val template = context.assets.open("painter.html").bufferedReader().use { it.readText() }
-                // 画面の言葉は日本語と英語 (1.2.169)。マクロ側で決めないのは、導入済みの古いコピーにも効かせるため。
-                .replace("__LANG__", if (lang == LocaleHelper.LANG_JA) "ja" else "en")
-            if (!painter.isFile || painter.readText() != template) {
-                painter.writeText(template)
-                painter.setReadable(true, false)
+            val painterHtml = context.assets.open("painter.html").bufferedReader().use { it.readText() }
+            val bodies = z2MacroSamples(lang, painterHtml)
+            val macros = File(sharedHomeDir, ".z2term/macros")
+            // 1.2.202 までに導入した painter.sh は、中身のページを外に読みに行く。前からあるファイルは
+            // そのまま残し (アプリの更新で変えない)、新しく入れた OS で無いときだけ置く。
+            val oldPage = File(samples.parentFile, "painter.html")
+            val oldCopy = File(macros, "painter.sh")
+            if (!oldPage.isFile && oldCopy.isFile && "/usr/local/share/z2term/painter.html" in oldCopy.readText()) {
+                oldPage.writeText(painterPage(painterHtml, lang))
+                oldPage.setReadable(true, false)
             }
-            val bodies = z2MacroSamples(lang = lang)
             // 書き出す前の同梱版 (= 前回の起動の版)。昔入れたコピーが書き換え前かを見分ける (1.0.198)。
             val before = bodies.keys.mapNotNull { name ->
                 File(samples, name).takeIf { it.isFile }?.let { f -> runCatching { name to f.readText() }.getOrNull() }
             }.toMap()
             val beforeIds = MacroUpdates.parseIds(File(samples, MacroUpdates.IDS).takeIf { it.isFile }?.readText())
             // 中身の名札は英語で組んだ中身から作る (言語を変えただけで「更新あり」にしない)。
-            val ids = MacroUpdates.contentIds(if (lang == "en") bodies else z2MacroSamples(lang = "en"))
+            val ids = MacroUpdates.contentIds(if (lang == "en") bodies else z2MacroSamples("en", painterHtml))
             bodies.forEach { (name, body) ->
                 File(samples, name).apply {
                     writeText(body)
@@ -1843,7 +1845,6 @@ class ProotLauncher(private val context: Context) {
                 }
             }
             File(samples, MacroUpdates.IDS).apply { writeText(MacroUpdates.idsText(ids)); setReadable(true, false) }
-            val macros = File(sharedHomeDir, ".z2term/macros")
             MacroUpdates.adoptLegacy(macros, bodies, ids, before, beforeIds)
             val names = MacroUpdates.namesToAnnounce(macros, BuildConfig.VERSION_CODE, bodies, ids)
             if (names.isNotEmpty()) {

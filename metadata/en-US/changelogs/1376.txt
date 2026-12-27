@@ -1,4 +1,4 @@
-1.2.202
+1.2.203
 
 - See battery and CPU use by hour or day (Settings › Battery and network, or z2-usage).
 - Fixed fast battery drain from idle SSH connections with SSH response priority on.
