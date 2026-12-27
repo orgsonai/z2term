@@ -1167,7 +1167,7 @@ function end(e,cancel){
    if(o.kind==='pick'){
     const off=a<0||b<0||a>=TW||b>=TH,v=(off?ring.getContext('2d').getImageData(a+AROUND,b+AROUND,1,1):ctx.getImageData(a,b,1,1)).data
     if(v[3])ink('#'+Array.from(v.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));else say(T('そこは透明です'))
-   }else if(!touches(o,tileArea())){compose();say(T('描けるのは枠の中です　隣のマスは「マス」で切り替えます'))}
+   }else if(o.kind!=='fill'&&!touches(o,tileArea())){compose();say(T('描けるのは枠の中です　隣のマスは「マス」で切り替えます'))}
    else{
     if(o.kind==='fill')o.runs=flood(a,b,knobs.spread.value)
     commit(o)
