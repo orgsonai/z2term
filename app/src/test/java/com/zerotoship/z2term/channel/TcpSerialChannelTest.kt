@@ -77,7 +77,11 @@ class TcpSerialChannelTest {
             try {
                 server.soTimeout = 5_000
                 // 中継器の再起動と同じ形: つながった後に RST で切られる。
-                server.accept().apply { setSoLinger(true, 0) }.close()
+                // ⚠ accept は相手の connect が戻る前に返ることがある。すぐ切ると「つなげない」になるので、
+                //   つながった知らせを待ってから切る。
+                val peer = server.accept().apply { setSoLinger(true, 0) }
+                waitUntil { events.any { it is TcpSerialChannel.Event.Connected } }
+                peer.close()
                 waitUntil { events.any { it == TcpSerialChannel.Event.Lost } }
                 assertFalse(events.any { it is TcpSerialChannel.Event.Failed })
             } finally {
