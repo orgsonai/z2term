@@ -449,6 +449,10 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         |exec /usr/local/bin/z2api 1 battery
     """.trimMargin() + "\n"
 
+    val usage = "#!/bin/sh\n" + m.usageHelp + "\n" + helpCase + """
+        |exec /usr/local/bin/z2api 1 usage "${d}@"
+    """.trimMargin() + "\n"
+
     val vibrate = "#!/bin/sh\n" + m.vibrateHelp + "\n" + helpCase + """
         |exec /usr/local/bin/z2api 0 vibrate "${d}{1:-200}"
     """.trimMargin() + "\n"
@@ -1487,6 +1491,7 @@ fun z2ApiScripts(lang: String = "ja"): Map<String, String> {
         "z2-img" to img,
         "z2-clip" to clip,
         "z2-battery" to battery,
+        "z2-usage" to usage,
         "z2-vibrate" to vibrate,
         "z2-say" to say,
         "z2-torch" to torch,

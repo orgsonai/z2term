@@ -501,6 +501,7 @@ internal object CliIt : CliLanguage {
         |  z2-clip get | set [text]       Legge / imposta gli appunti (set: stdin senza argomento)
         |  z2-file pick | save FILE     Selettore / esportazione di documenti Android (z2-file --help)
         |  z2-battery                     Livello della batteria / stato di carica (JSON)
+        |  z2-usage [days]                Uso di batteria e CPU per ora / giorno
         |  z2-vibrate [ms]                Vibra (200ms predefiniti)
         |  z2-say "testo"                 Parla tramite il TTS del dispositivo (stdin senza argomento)
         |  z2-torch [on|off|toggle|status]       Torcia (toggle predefinito)
@@ -1368,6 +1369,8 @@ private class ApiMsgIt(d: String) : Z2ApiMsg("it", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Stampa il livello / lo stato di carica in JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          calo della batteria e uso della CPU per ora\n# z2-usage days [14]     per giorno\n# z2-usage YYYY-MM-DD    un giorno, per ora\n# Gli stessi dati, una riga per ora: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (200ms predefiniti)"
 

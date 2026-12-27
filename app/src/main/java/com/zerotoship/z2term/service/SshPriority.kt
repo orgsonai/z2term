@@ -76,6 +76,7 @@ internal class SshPriority(private val context: Context, private val serverLock:
         // closing the socket on each three-second session check.
         val fd = Os.socket(OsConstants.AF_INET, OsConstants.SOCK_DGRAM or OsConstants.SOCK_NONBLOCK,
             OsConstants.IPPROTO_ICMP)
+        UsageRecorder.sshPing.begin(this)
         try {
             net.bindSocket(fd)
             val echo = ByteArray(8)
@@ -87,6 +88,7 @@ internal class SshPriority(private val context: Context, private val serverLock:
                 delay(50)
             }
         } finally {
+            UsageRecorder.sshPing.end(this)
             Os.close(fd)
         }
     }

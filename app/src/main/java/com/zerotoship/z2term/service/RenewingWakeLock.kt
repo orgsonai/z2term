@@ -54,6 +54,7 @@ internal class RenewingWakeLock(context: Context, private val tag: String) {
             setReferenceCounted(false)
         }.also { lock = it }
         wl.acquire(TIMEOUT_MS)
+        UsageRecorder.lockHeld.begin(this)
         handler.removeCallbacks(renew)
         handler.postDelayed(renew, RENEW_MS)
     }
@@ -63,6 +64,7 @@ internal class RenewingWakeLock(context: Context, private val tag: String) {
     fun release() {
         handler.removeCallbacks(renew)
         lock?.let { if (it.isHeld) it.release() }
+        UsageRecorder.lockHeld.end(this)
         lock = null
     }
 

@@ -501,6 +501,7 @@ internal object CliFr : CliLanguage {
         |  z2-clip get | set [text]       Lit / définit le presse-papiers (set : stdin sans argument)
         |  z2-file pick | save FILE     Sélecteur / export de documents Android (z2-file --help)
         |  z2-battery                     Niveau de batterie / état de charge (JSON)
+        |  z2-usage [days]                Batterie et CPU utilisés par heure / jour
         |  z2-vibrate [ms]                Vibre (200ms par défaut)
         |  z2-say "text"                  Parle via le TTS de l’appareil (stdin sans argument)
         |  z2-torch [on|off|toggle|status]       Lampe de poche (toggle par défaut)
@@ -1368,6 +1369,8 @@ private class ApiMsgFr(d: String) : Z2ApiMsg("fr", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Affiche le niveau / l’état de charge en JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          baisse de batterie et CPU utilisé, par heure\n# z2-usage days [14]     par jour\n# z2-usage YYYY-MM-DD    un jour, par heure\n# Les mêmes données, une ligne par heure: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (200ms par défaut)"
 

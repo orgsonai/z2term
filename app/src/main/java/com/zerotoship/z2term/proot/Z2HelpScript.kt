@@ -44,6 +44,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-clip get | set [text]       Get / set the clipboard (set: stdin if no arg)
         |  z2-file pick | save FILE     Android document picker / export (z2-file --help)
         |  z2-battery                     Battery level / charging state (JSON)
+        |  z2-usage [days]                Battery and CPU use by hour / day
         |  z2-vibrate [ms]                Vibrate (default 200ms)
         |  z2-say "text"                  Speak via device TTS (stdin if no arg)
         |  z2-torch [on|off|toggle|status]       Flashlight (default toggle)
@@ -110,6 +111,7 @@ fun z2helpScript(lang: String = "ja"): String {
         |  z2-clip get | set [テキスト]   クリップボード取得/設定(set は引数なしで標準入力)
         |  z2-file pick | save FILE     Android のファイル選択・書き出し (z2-file --help)
         |  z2-battery                     電池残量・充電状態(JSON)
+        |  z2-usage [days]                電池と CPU の使用量(時間ごと・日ごと)
         |  z2-vibrate [ミリ秒]            バイブ(既定 200ms)
         |  z2-say "テキスト"              端末標準 TTS で読み上げ(引数なしで標準入力)
         |  z2-torch [on|off|toggle|status]       フラッシュライト(既定 toggle)

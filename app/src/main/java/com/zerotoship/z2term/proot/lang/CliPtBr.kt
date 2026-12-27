@@ -501,6 +501,7 @@ internal object CliPtBr : CliLanguage {
         |  z2-clip get | set [text]       Lê / define a área de transferência (set: stdin sem argumento)
         |  z2-file pick | save FILE     Seletor / exportação de documentos do Android (z2-file --help)
         |  z2-battery                     Nível da bateria / estado de carga (JSON)
+        |  z2-usage [days]                Uso de bateria e CPU por hora / dia
         |  z2-vibrate [ms]                Vibra (padrão 200ms)
         |  z2-say "text"                  Fala pelo TTS do dispositivo (stdin sem argumento)
         |  z2-torch [on|off|toggle|status]       Lanterna (padrão: toggle)
@@ -1368,6 +1369,8 @@ private class ApiMsgPtBr(d: String) : Z2ApiMsg("pt-BR", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Imprime o nível / estado de carga em JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          queda da bateria e uso de CPU por hora\n# z2-usage days [14]     por dia\n# z2-usage YYYY-MM-DD    um dia, por hora\n# Os mesmos dados, uma linha por hora: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (padrão 200ms)"
 

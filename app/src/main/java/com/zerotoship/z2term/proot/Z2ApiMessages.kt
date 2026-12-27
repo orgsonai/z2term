@@ -409,6 +409,11 @@ internal open class Z2ApiMsg(lang: String, protected val d: String) {
             ja = "# 残量/充電状態を JSON ({\"level\":N,\"charging\":bool}) で出力。"
         )
 
+    open val usageHelp: String get() = t(
+            en = "# z2-usage [24]          battery drain and CPU use, by hour\n# z2-usage days [14]     by day\n# z2-usage YYYY-MM-DD    one day, by hour\n# The same data, one line per hour: ~/.z2term/usage.jsonl",
+            ja = "# z2-usage [24]          電池の減りと CPU の使用量を時間ごとに\n# z2-usage days [14]     日ごとに\n# z2-usage YYYY-MM-DD    その日を時間ごとに\n# 同じ記録 (1 行 = 1 時間): ~/.z2term/usage.jsonl"
+        )
+
     open val vibrateHelp: String get() = t(
             en = "# z2-vibrate [ms]  (default 200ms)",
             ja = "# z2-vibrate [ms]  (既定 200ms)"

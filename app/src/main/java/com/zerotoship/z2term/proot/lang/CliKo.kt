@@ -496,6 +496,7 @@ internal object CliKo : CliLanguage {
         |  z2-clip get | set [텍스트]    클립보드 읽기 / 넣기 (set에 인수가 없으면 stdin)
         |  z2-file pick | save FILE     Android 파일 선택 및 내보내기 (z2-file --help)
         |  z2-battery                    배터리 잔량과 충전 상태 (JSON)
+        |  z2-usage [days]                배터리·CPU 사용량(시간별·일별)
         |  z2-vibrate [ms]               진동 (기본값 200ms)
         |  z2-say "텍스트"               TTS로 소리 내어 읽습니다 (인수가 없으면 stdin)
         |  z2-torch [on|off|toggle|status]      손전등 (기본값 toggle)
@@ -1402,6 +1403,8 @@ private class ApiMsgKo(d: String) : Z2ApiMsg("ko", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# 잔량과 충전 상태를 JSON으로 출력합니다 ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          배터리 감소와 CPU 사용량을 시간별로\n# z2-usage days [14]     일별로\n# z2-usage YYYY-MM-DD    그날을 시간별로\n# 같은 기록 (한 줄 = 1시간): ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (기본값 200ms)"
 

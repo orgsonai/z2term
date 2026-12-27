@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.200 (versionCode 1373)** You can now look back at battery and CPU use by hour or by day, with "View usage history" in Settings › Battery and network or with `z2-usage`. It shows the battery drain, the CPU time z2term used, how long the CPU was kept awake, the traffic, and which processes used the CPU. Recording starts once this version is installed and keeps 90 days. The battery drain is for the whole phone.
+
 **1.2.199 (versionCode 1372)** In the bundled Painter, the bar with Fold and Close now stays at the top when the menu is scrolled.
 
 **1.2.198 (versionCode 1371)** In the bundled Painter, a stroke that goes onto the next tile now shows there while you draw, not only after you let go. This works for Pen, Erase, Line, Rect and Oval.

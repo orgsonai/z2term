@@ -500,6 +500,7 @@ internal object CliDe : CliLanguage {
         |  z2-clip get | set [text]       Zwischenablage lesen / setzen (set: stdin ohne Argument)
         |  z2-file pick | save FILE     Android-Dokumentauswahl / Export (z2-file --help)
         |  z2-battery                     Akkustand / Ladezustand (JSON)
+        |  z2-usage [days]                Akku- und CPU-Nutzung pro Stunde / Tag
         |  z2-vibrate [ms]                Vibrieren (Standard 200ms)
         |  z2-say "text"                  Spricht über das TTS des Geräts (stdin ohne Argument)
         |  z2-torch [on|off|toggle|status]       Taschenlampe (Standard toggle)
@@ -1367,6 +1368,8 @@ private class ApiMsgDe(d: String) : Z2ApiMsg("de", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Stand / Ladezustand als JSON ausgeben ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          Akkuverbrauch und CPU-Nutzung pro Stunde\n# z2-usage days [14]     pro Tag\n# z2-usage YYYY-MM-DD    ein Tag, pro Stunde\n# Dieselben Daten, eine Zeile pro Stunde: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (Standard 200ms)"
 

@@ -501,6 +501,7 @@ internal object CliRu : CliLanguage {
         |  z2-clip get | set [text]       Читает / задаёт буфер обмена (set: stdin без аргумента)
         |  z2-file pick | save FILE     Выбор / экспорт документов Android (z2-file --help)
         |  z2-battery                     Заряд батареи / состояние зарядки (JSON)
+        |  z2-usage [days]                Расход батареи и процессора по часам / дням
         |  z2-vibrate [ms]                Вибрация (по умолчанию 200ms)
         |  z2-say "текст"                 Произносит через TTS устройства (stdin без аргумента)
         |  z2-torch [on|off|toggle|status]       Фонарик (по умолчанию toggle)
@@ -1368,6 +1369,8 @@ private class ApiMsgRu(d: String) : Z2ApiMsg("ru", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Печатает уровень / состояние зарядки в JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          расход батареи и процессора по часам\n# z2-usage days [14]     по дням\n# z2-usage YYYY-MM-DD    один день по часам\n# Те же данные, одна строка на час: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (по умолчанию 200ms)"
 

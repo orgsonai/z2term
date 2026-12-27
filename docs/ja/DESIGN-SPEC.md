@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-27 / 対象バージョン: 1.2.199 (versionCode 1372)
+最終更新: 2026-12-27 / 対象バージョン: 1.2.200 (versionCode 1373)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -517,6 +517,14 @@ supervisor は**エンジン（proot/z2root）の中**で動く。エンジン�
 **省電力設定の入口（0.8.581）**: コマンド一覧 → サーバーに集約します。常駐サーバーと🔒バックグラウンド常駐の双方に効くことを説明し、DataStoreキーservers_low_powerとTerminalService.startの再評価を維持します。サーバーには次回起動から反映し、常駐がどちらも動いていない間は変更してもロックの状態は変わりません。電池最適化の除外とphantom processの案内は設定 → 権限・通知 → 権限です。
 
 **「電池と通信」の群（1.2.64・利用者の要望）**: 省電力モード（`serversLowPower`）と通信量の上限（`NetLimitSection`）をコマンド一覧 → サーバーから、バックグラウンドのプロセス保護（phantom process の案内）を権限の群から、⚙設定の新しい群 `SettingsGroup.POWER`（id `power`・最初は開く）へ移した。どれもアプリ全体に効くのに、機能の画面にあったため。🔒 バックグラウンド常駐（`keepAliveService`）と 🔅 画面消灯ロック（`keepScreenOn`）のスイッチもここにいつも出す（ツールバーの節でボタンを隠したときだけ出す作りはやめた。常駐サーバー稼働中の 🔒 のロックと出口のダイアログは同じ）。保存のキーは変えていないので、更新しても値はそのまま。元の場所に案内は残さない（利用者の判断）。同じ版で、表示言語の節をキーボードの群の最後から表示の群の一番上へ移し、「/ Language」の目印も群の名前ごと表示の群へ移した。表示の群のフォントの後ろの項目には「端末とタブ」の見出しだけを付けた（並びは変えない）。
+
+**使用量の記録（1.2.200）**: Android の電池の記録（batterystats）は満充電などで消え、一般のアプリからは読めない。「夜のうちに減っていた」を後から辿れるように、`UsageRecorder` が自分で残す。
+- 5 分ごとに、残量（% と `BATTERY_PROPERTY_CHARGE_COUNTER`）・自分の uid の通信（`TrafficStats`）・`/proc/<pid>/stat` の CPU 時間・画面 ON・`RenewingWakeLock` を握っていた時間・`SshPriority` の ping の時間・端末が眠っていた時間（`elapsedRealtime` と `uptimeMillis` の差）を読み、前回との差を 1 時間ごとに足す。
+- **記録のために端末を起こさない。** アラームも WakeLock も使わず、眠っている間は進まない時計で待つ。間が空いた分は、かかった時間の割合で各時間へ分ける（`UsageLog.split`）。
+- すぐ終わるコマンドは計測の間に消えるので、親の「終わった子の CPU 時間」で数える。前回見えていた子が終わると、その子の最初からの累計が親に足されるため、数え済みの分を引く（`UsageLog.cpuTicks`）。
+- 終わった時間は `~/.z2term/usage.jsonl` に 1 行ずつ（90 日）、途中の 1 時間は `~/.z2term/usage-now.json` に毎回書き直す。プロセスは 1 時間に 15 個まで名前を残し、残りは `@other`。引数は残さない。
+- 電池の減りは端末全体の値。アプリごとの mAh は Android が教えないので、換算して出さない。WebView の描画は別の uid なので CPU に入らない。
+- 見る口は `z2-usage` と、⚙設定 › 電池と通信の「使用量の記録を見る」（`UsageSheet`）。どちらも `UsageRecorder.hours` を読む。
 
 **常駐通知の見せ方（0.8.160）**
 - `IMPORTANCE_MIN` チャンネル（`z2term_servers_v2`）で出し、**ステータスバーにアイコンを出さず通知シェード最下部へ畳む**（フォアグラウンドサービスは通知必須で完全非表示は不可のため、サーバー常駐のみのときの目立たなさを優先）

@@ -501,6 +501,7 @@ internal object CliId : CliLanguage {
         |  z2-clip get | set [text]       Membaca / mengatur papan klip (set: stdin tanpa argumen)
         |  z2-file pick | save FILE     Pemilih / ekspor dokumen Android (z2-file --help)
         |  z2-battery                     Tingkat baterai / status pengisian (JSON)
+        |  z2-usage [days]                Pemakaian baterai dan CPU per jam / hari
         |  z2-vibrate [ms]                Bergetar (bawaan 200ms)
         |  z2-say "teks"                  Berbicara lewat TTS perangkat (stdin tanpa argumen)
         |  z2-torch [on|off|toggle|status]       Senter (bawaan toggle)
@@ -1368,6 +1369,8 @@ private class ApiMsgId(d: String) : Z2ApiMsg("id", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Mencetak tingkat / status pengisian sebagai JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          penurunan baterai dan pemakaian CPU per jam\n# z2-usage days [14]     per hari\n# z2-usage YYYY-MM-DD    satu hari, per jam\n# Data yang sama, satu baris per jam: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (bawaan 200ms)"
 

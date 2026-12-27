@@ -501,6 +501,7 @@ internal object CliTr : CliLanguage {
         |  z2-clip get | set [text]       Panoyu okur / ayarlar (set: bağımsız değişken yoksa stdin)
         |  z2-file pick | save FILE     Android belge seçici / dışa aktarma (z2-file --help)
         |  z2-battery                     Pil seviyesi / şarj durumu (JSON)
+        |  z2-usage [days]                Saatlik / günlük pil ve CPU kullanımı
         |  z2-vibrate [ms]                Titreşim (varsayılan 200ms)
         |  z2-say "metin"                 Cihazın TTS’siyle konuşur (bağımsız değişken yoksa stdin)
         |  z2-torch [on|off|toggle|status]       El feneri (varsayılan toggle)
@@ -1368,6 +1369,8 @@ private class ApiMsgTr(d: String) : Z2ApiMsg("tr", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# Seviyeyi / şarj durumunu JSON olarak yazdırır ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          saatlik pil düşüşü ve CPU kullanımı\n# z2-usage days [14]     günlük\n# z2-usage YYYY-MM-DD    bir gün, saatlik\n# Aynı veriler, saat başına bir satır: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (varsayılan 200ms)"
 

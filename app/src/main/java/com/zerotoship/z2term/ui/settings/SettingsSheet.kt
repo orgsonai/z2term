@@ -236,6 +236,7 @@ fun SettingsSheet(
     var imeHistoryOpen by remember { mutableStateOf(false) }
     // 自分で足した顔文字・AA の一覧。true の間 [CustomKaomojiSheet] を表示する。
     var customKaomojiOpen by remember { mutableStateOf(false) }
+    var usageOpen by remember { mutableStateOf(false) }
     // 語の一覧を開いているユーザー辞書の名前 (1.2.63)。非 null の間 [UserDictWordsSheet] を出す。
     var userDictWordsOpen by remember { mutableStateOf<String?>(null) }
     // カスタム配列エディタは別 Dialog ではなく、設定画面の同じ Surface 内で固定ページに切り替える。
@@ -1068,6 +1069,7 @@ fun SettingsSheet(
             // 省電力モードと通信量の上限 (📜 › サーバー から)、🔒 🔅 (ツールバーの節でボタンを隠したときだけ
             // 出ていた)、プロセス保護 (権限の群から)。保存の値は変えていない。
             SettingsGroupSection(SettingsGroup.POWER) {
+                ActionButton(label = stringResource(R.string.usage_open), onClick = { usageOpen = true })
                 ToggleField(
                     title = stringResource(R.string.settings_low_power),
                     description = stringResource(R.string.settings_low_power_desc),
@@ -2234,6 +2236,9 @@ fun SettingsSheet(
     }
 
     // IME 学習履歴の管理シート (キーボードパッチ)。設定シートと**重ねて**開く。
+    if (usageOpen) {
+        UsageSheet(onDismiss = { usageOpen = false })
+    }
     if (customKaomojiOpen) {
         CustomKaomojiSheet(onDismiss = { customKaomojiOpen = false })
     }
@@ -3857,7 +3862,7 @@ private fun FontChip(
 }
 
 @Composable
-private fun ChipRow(
+internal fun ChipRow(
     options: List<String>,
     selected: String,
     labels: Map<String, String> = emptyMap(),

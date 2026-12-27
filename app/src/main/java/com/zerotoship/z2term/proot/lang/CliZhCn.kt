@@ -496,6 +496,7 @@ internal object CliZhCn : CliLanguage {
         |  z2-clip get | set [文本]       获取/设置剪贴板(set 不带参数则读标准输入)
         |  z2-file pick | save FILE     Android 文件选择与导出 (z2-file --help)
         |  z2-battery                     电量、充电状态(JSON)
+        |  z2-usage [days]                电量与 CPU 用量(按小时、按天)
         |  z2-vibrate [毫秒]              震动(默认 200ms)
         |  z2-say "文本"                  用设备自带 TTS 朗读(不带参数则读标准输入)
         |  z2-torch [on|off|toggle|status]       手电筒(默认 toggle)
@@ -1352,6 +1353,8 @@ private class ApiMsgZhCn(d: String) : Z2ApiMsg("zh-CN", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# 以 JSON ({\"level\":N,\"charging\":bool}) 输出电量/充电状态。"
+
+    override val usageHelp: String get() = "# z2-usage [24]          按小时显示电量下降和 CPU 用量\n# z2-usage days [14]     按天\n# z2-usage YYYY-MM-DD    某一天，按小时\n# 同样的记录 (一行 = 1 小时): ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (默认 200ms)"
 

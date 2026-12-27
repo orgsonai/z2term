@@ -129,6 +129,8 @@ class Z2TermApplication : Application() {
         // ⚠ **アプリが自分の死に方を知る唯一の機会がここ**。メモリ不足で殺された場合はプロセスが
         // 何も残さずに消えるので、次に起きたときに OS 側の記録を写しておくしかない。
         appScope.launch { runCatching { ExitReasons.record(this@Z2TermApplication) } }
+        // 電池と CPU の記録 (1.2.200)。端末を起こさない間隔で、時間ごとに ~/.z2term/usage.jsonl へ。
+        com.zerotoship.z2term.service.UsageRecorder.start(this, appScope)
         // z2-when (A6) の時刻トリガーを貼り直す (AlarmManager 予約は再起動で消えるため。
         // BootReceiver でも貼るが、アプリを普通に開いた場合の取りこぼしをここで埋める)。idempotent。
         appScope.launch { runCatching { WhenManager.reload(this@Z2TermApplication) } }

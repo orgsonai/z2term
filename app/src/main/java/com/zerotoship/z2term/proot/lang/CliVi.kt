@@ -501,6 +501,7 @@ internal object CliVi : CliLanguage {
         |  z2-clip get | set [text]       Đọc / đặt khay nhớ tạm (set: stdin nếu không có đối số)
         |  z2-file pick | save FILE     Trình chọn / xuất tài liệu Android (z2-file --help)
         |  z2-battery                     Mức pin / trạng thái sạc (JSON)
+        |  z2-usage [days]                Mức dùng pin và CPU theo giờ / ngày
         |  z2-vibrate [ms]                Rung (mặc định 200ms)
         |  z2-say "văn bản"               Đọc bằng TTS của thiết bị (stdin nếu không có đối số)
         |  z2-torch [on|off|toggle|status]       Đèn pin (mặc định toggle)
@@ -1368,6 +1369,8 @@ private class ApiMsgVi(d: String) : Z2ApiMsg("vi", d) {
     """.trimMargin()
 
     override val batteryHelp: String get() = "# In mức pin / trạng thái sạc dạng JSON ({\"level\":N,\"charging\":bool})."
+
+    override val usageHelp: String get() = "# z2-usage [24]          pin giảm và mức dùng CPU theo giờ\n# z2-usage days [14]     theo ngày\n# z2-usage YYYY-MM-DD    một ngày, theo giờ\n# Cùng dữ liệu, mỗi giờ một dòng: ~/.z2term/usage.jsonl"
 
     override val vibrateHelp: String get() = "# z2-vibrate [ms]  (mặc định 200ms)"
 
