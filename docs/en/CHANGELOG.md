@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.216 (versionCode 1389)** On Android installed on a PC (the experimental Intel/AMD build), Docker containers could not reach each other by name. This is fixed.
+
+On every device, commands started at the same time from several network namespaces could run in the wrong namespace. This is fixed.
+
 **1.2.215 (versionCode 1388)** On Android installed on a PC (the experimental Intel/AMD build), Podman (crun) containers never started and hung. This is fixed.
 
 On every device, when crun fails to start a container, it now ends with an error instead of hanging.

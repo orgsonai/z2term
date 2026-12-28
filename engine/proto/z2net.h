@@ -436,9 +436,20 @@ static long vfork_parent_tid(void) {
             z2_raw_svc(SYS_close, f, 0, 0, 0, 0, 0);
             if (r <= 4) continue;
             b[r] = 0;
-            if (!startswith(b, "220 0x")) continue;  // clone (第 1 引数がフラグ)
+            // 先頭は 10 進の番号。clone の番号は CPU で違う (aarch64 220・x86_64 56)。1.2.215 までは 220 だけを見ていたので、
+            // x86_64 ではスレッドが入った名前空間が子に渡らず、dockerd の iptables が外の名前空間に規則を入れていた
+            long sn = 0;
+            const char *c = b;
+            for (; *c >= '0' && *c <= '9'; c++) sn = sn * 10 + (*c - '0');
+#ifdef SYS_vfork
+            if (sn == SYS_vfork) {  // 引数が無い (z2k が捕まえない端末)
+                for (const char *t = dn; *t >= '0' && *t <= '9'; t++) found = found * 10 + (*t - '0');
+                continue;
+            }
+#endif
+            if (sn != SYS_clone || !startswith(c, " 0x")) continue;  // clone (第 1 引数がフラグ)
             unsigned long fl = 0;
-            for (const char *c = b + 6; (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'); c++) fl = (fl << 4) | (unsigned long)(*c <= '9' ? *c - '0' : *c - 'a' + 10);
+            for (c += 3; (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'); c++) fl = (fl << 4) | (unsigned long)(*c <= '9' ? *c - '0' : *c - 'a' + 10);
             if (!(fl & 0x4000 /* CLONE_VFORK */)) continue;
             long v = 0;
             for (const char *c = dn; *c >= '0' && *c <= '9'; c++) v = v * 10 + (*c - '0');
@@ -455,8 +466,22 @@ static int netns_carry_out(void) {
     int ov = vnet_ov();
     // vfork の子 (親とメモリを共有): 本物と同じく vfork を呼んだスレッドの名前空間を受け継ぐ (1.0.330)。そのスレッドの組を探す
     if (ov < 0 && __atomic_load_n(&g_nsov_n, __ATOMIC_ACQUIRE) && vm_shared_with_parent()) {
-        long vt = vfork_parent_tid();
-        for (int i = 0; vt > 0 && i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == (int)vt) { ov = i; break; }
+        // vfork の子の TLS は呼んだスレッドと同じなので、tp で見分ける (1.2.216)。/proc で「vfork の中のスレッド」を探すのは、
+        // 複数のスレッドが同時に子を起こすと別のスレッドに当たり、眠りにつく前の親は「running」で見つからなかった。
+        // 終わったスレッドの組は、TLS の番地を次のスレッドが使い回すので除く
+        unsigned long tp = vnet_tp();
+        int many = 0;
+        for (int i = 0; tp && i < NS_THR_MAX; i++) {
+            int t = __atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE);
+            if (t <= 0 || g_nsov[i].tp != tp || z2_raw_svc(SYS_tkill, t, 0, 0, 0, 0, 0) == -ESRCH) continue;
+            if (ov >= 0) many = 1;
+            ov = i;
+        }
+        if (!tp || many) {  // TLS では決められない: /proc から探す
+            long vt = vfork_parent_tid();
+            ov = -1;
+            for (int i = 0; vt > 0 && i < NS_THR_MAX; i++) if (__atomic_load_n(&g_nsov[i].tid, __ATOMIC_ACQUIRE) == (int)vt) { ov = i; break; }
+        }
     }
     if (ov >= 0) {
         if (!g_nsov[ov].net) { z2_raw_svc(SYS_close, NS_NET_FD_P, 0, 0, 0, 0, 0); return 0; }
