@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.213 (versionCode 1386)** In Usage history, the details of an opened row are now framed, so you can see where that hour ends.
+
 **1.2.212 (versionCode 1385)** On z2k, starting a program from gdb could occasionally hang. This is fixed.
 
 It was more likely when the phone was busy.

@@ -6,6 +6,7 @@ import android.icu.util.MeasureUnit
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
@@ -167,6 +169,7 @@ fun UsageSheet(onDismiss: () -> Unit) {
     }
 }
 
+private val PANEL = RoundedCornerShape(6.dp)
 private val HOUR = DateTimeFormatter.ofPattern("H:00", Locale.US)
 
 private fun dayLabel(day: LocalDate, locale: Locale): String =
@@ -197,7 +200,7 @@ private fun UsageRow(row: UsageLog.Row, label: String, most: Long, open: Boolean
     ) {
         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(label, color = ZtsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("${if (open) "▾" else "▸"} $label", color = if (open) ZtsGreen else ZtsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(stringResource(R.string.usage_battery, UsageLog.batteryPercent(d)), color = ZtsTextPrimary, fontSize = 13.sp)
                 Text("CPU ${duration(d.cpuMs, locale)}", color = ZtsTextPrimary, fontSize = 13.sp)
             }
@@ -207,48 +210,60 @@ private fun UsageRow(row: UsageLog.Row, label: String, most: Long, open: Boolean
                     .joinToString(" · ") { UsageRecorder.processLabel(context, it.name) }
                 if (names.isNotEmpty()) Note(stringResource(R.string.usage_mainly, names))
             } else {
-                Heading(stringResource(R.string.usage_processes))
-                Note(stringResource(R.string.usage_processes_note))
-                val uses = UsageLog.uses(d.cpu, UsageRecorder.SHOW_PROCESSES)
-                val top = uses.maxOfOrNull { it.ms } ?: 0L
-                uses.forEach { use ->
-                    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Value(
-                            UsageRecorder.processLabel(context, use.name),
-                            "${duration(use.ms, locale)}  ${UsageLog.percent(use.ms, d.cpuMs)}",
-                            ZtsTextPrimary,
-                        )
-                        Bar(use.ms, top)
-                        if (use.name == UsageLog.APP) Note(stringResource(R.string.usage_app_note))
-                        if (use.startedMs > 0) Value(stringResource(R.string.usage_started), duration(use.startedMs, locale))
+                // 中身は枠の中に入れて一段下げる。行と同じ左端・同じ棒で並べると、どこまでがこの行の中身か分からない。
+                Column(
+                    modifier = Modifier
+                        .padding(start = 12.dp, top = 6.dp, bottom = 4.dp)
+                        .fillMaxWidth()
+                        .background(ZtsBgCard, PANEL)
+                        .border(1.dp, ZtsBorder, PANEL)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Heading(stringResource(R.string.usage_processes))
+                    Note(stringResource(R.string.usage_processes_note))
+                    val uses = UsageLog.uses(d.cpu, UsageRecorder.SHOW_PROCESSES)
+                    val top = uses.maxOfOrNull { it.ms } ?: 0L
+                    uses.forEach { use ->
+                        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Value(
+                                UsageRecorder.processLabel(context, use.name),
+                                "${duration(use.ms, locale)}  ${UsageLog.percent(use.ms, d.cpuMs)}",
+                                ZtsTextPrimary,
+                            )
+                            Bar(use.ms, top, inner = true)
+                            if (use.name == UsageLog.APP) Note(stringResource(R.string.usage_app_note))
+                            if (use.startedMs > 0) Value(stringResource(R.string.usage_started), duration(use.startedMs, locale))
+                        }
                     }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = ZtsBorder)
+                    Value(stringResource(R.string.usage_drain), UsageLog.battery(d))
+                    Value(stringResource(R.string.usage_screen), duration(d.screenMs, locale))
+                    Value(stringResource(R.string.usage_lock), duration(d.lockMs, locale))
+                    Value(stringResource(R.string.usage_slept), duration(d.sleptMs, locale))
+                    if (d.sshMs > 0) Value(stringResource(R.string.usage_ssh), duration(d.sshMs, locale))
+                    Value(stringResource(R.string.usage_traffic), "↓${UsageLog.mb(d.rxBytes)} ↑${UsageLog.mb(d.txBytes)}")
+                    Value(stringResource(R.string.usage_recorded), duration(d.spanMs, locale))
                 }
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = ZtsBorder)
-                Value(stringResource(R.string.usage_drain), UsageLog.battery(d))
-                Value(stringResource(R.string.usage_screen), duration(d.screenMs, locale))
-                Value(stringResource(R.string.usage_lock), duration(d.lockMs, locale))
-                Value(stringResource(R.string.usage_slept), duration(d.sleptMs, locale))
-                if (d.sshMs > 0) Value(stringResource(R.string.usage_ssh), duration(d.sshMs, locale))
-                Value(stringResource(R.string.usage_traffic), "↓${UsageLog.mb(d.rxBytes)} ↑${UsageLog.mb(d.txBytes)}")
-                Value(stringResource(R.string.usage_recorded), duration(d.spanMs, locale))
             }
         }
         HorizontalDivider(color = ZtsBorder)
     }
 }
 
-/** [value] の [most] に対する長さの棒。 */
+/** [value] の [most] に対する長さの棒。[inner] は開いた中身の棒 (行の棒より細く淡い)。 */
 @Composable
-private fun Bar(value: Long, most: Long) {
-    Box(Modifier.fillMaxWidth().height(4.dp).background(ZtsBgCard)) {
+private fun Bar(value: Long, most: Long, inner: Boolean = false) {
+    val height = if (inner) 2.dp else 4.dp
+    Box(Modifier.fillMaxWidth().height(height).background(if (inner) ZtsBorder else ZtsBgCard)) {
         val part = if (most > 0) (value.toFloat() / most).coerceIn(0f, 1f) else 0f
-        if (part > 0f) Box(Modifier.fillMaxWidth(part).height(4.dp).background(ZtsGreen))
+        if (part > 0f) Box(Modifier.fillMaxWidth(part).height(height).background(if (inner) ZtsGreen.copy(alpha = 0.6f) else ZtsGreen))
     }
 }
 
 @Composable
 private fun Heading(text: String) {
-    Text(text, color = ZtsTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    Text(text, color = ZtsTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
