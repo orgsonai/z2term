@@ -2,6 +2,8 @@
 
 版ごとの変更点です。新しいものが上にあります。
 
+**1.2.208（versionCode 1381）**　実行エンジン z2k で、プログラムが子プロセスを作って終わるのを待つまで（fork）を約 2 割速くしました。子が終わるときの余計な確認と、すぐ終わる子のための余計な準備をなくしました。
+
 **1.2.207（versionCode 1380）**　一部の Android で、コンテナ（Podman・crun）が「Failed to re-execute libcrun via memory file descriptor」と出て 1 つも起動しないのを直しました。Android 15 の仮想端末で起きていました。Intel・AMD 向けの試験版では、コンテナの中の `useradd` が「lock file already used」で失敗するのも直しました。
 
 外付けのキーボードで、端末と GUI のタブを切り替えた直後に文字が入らず、Enter を押すとタブが切り替わってしまうことがあるのを直しました。GUI では画面に触れても直りませんでした。

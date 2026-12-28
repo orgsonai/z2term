@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.208 (versionCode 1381)** With the z2k engine, creating a child process and waiting for it to end (fork) is about 20% faster. A needless check when a child ends, and needless setup for children that end right away, are gone.
+
 **1.2.207 (versionCode 1380)** On some Android versions no container (Podman, crun) would start, with "Failed to re-execute libcrun via memory file descriptor". This is fixed. It happened on an Android 15 virtual device. In the experimental Intel/AMD build, `useradd` inside a container no longer fails with "lock file already used".
 
 With an external keyboard, keys could go nowhere right after switching between a terminal tab and a GUI tab, and Enter could switch tabs. In the GUI, touching the screen did not help. This is fixed.

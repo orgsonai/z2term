@@ -629,12 +629,10 @@ static int rob_trylock(int spins) {
     return 0;  // fork の時にほかのスレッドが持っていた写しなど
 }
 static void rob_unlock(void) { __atomic_store_n(&g_rob_lock, 0, __ATOMIC_RELEASE); }
+// ⚠ /proc/self/task/<tid> は見ない (1.2.207 まで)。終わる直前の子のためにカーネルが /proc の項目を作り、すぐ壊すので、
+//   fork した子が終わるだけで余計な時間がかかっていた。シグナル 0 の tgkill は同じことを答える
 static int rob_task_here(int tid) {  // このプロセスのスレッドか (fork の子には親の分の写しが残る)
-    char p[48];
-    size_t o = put_str_raw(p, "/proc/self/task/");
-    o += put_dec(p + o, (unsigned long)tid);
-    p[o] = 0;
-    return z2_raw_svc(SYS_faccessat, AT_FDCWD, (long)p, 0, 0, 0, 0) == 0;
+    return z2_raw_svc(SYS_tgkill, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), tid, 0, 0, 0, 0) == 0;
 }
 static long rob_set(unsigned long head, unsigned long len) {
     if (len != 24) return -EINVAL;  // sizeof(struct robust_list_head)
@@ -658,13 +656,17 @@ static long rob_get(long pid, unsigned long *headp, unsigned long *lenp) {
     *headp = h; *lenp = 24;
     return 0;
 }
-static int rob_rd(unsigned long a, unsigned long *v) {  // 壊れた番地でも落ちないように process_vm_readv で読む
-    struct { void *b; unsigned long l; } li = { v, 8 }, ri = { (void *)a, 8 };
+static int rob_rdn(unsigned long a, unsigned long *v, unsigned cnt) {  // 壊れた番地でも落ちないように process_vm_readv で読む
+    struct { void *b; unsigned long l; } li = { v, 8ul * cnt }, ri = { (void *)a, 8ul * cnt };
     long n = z2_raw_svc(SYS_process_vm_readv, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), (long)&li, 1, (long)&ri, 1, 0);
-    if (n == 8) return 1;
-    if (n == -ENOSYS || n == -EPERM || n == -EACCES) { *v = *(volatile unsigned long *)a; return 1; }  // 使えない端末
+    if (n == (long)(8ul * cnt)) return 1;
+    if (n == -ENOSYS || n == -EPERM || n == -EACCES) {  // 使えない端末
+        for (unsigned i = 0; i < cnt; i++) v[i] = ((volatile unsigned long *)a)[i];
+        return 1;
+    }
     return 0;
 }
+static int rob_rd(unsigned long a, unsigned long *v) { return rob_rdn(a, v, 1); }
 static void rob_death_pi(unsigned long ua, int tid, int pi);
 static void rob_death(unsigned long ua, int tid) { rob_death_pi(ua, tid, 0); }
 // カーネルの handle_futex_death と同じ。PI (1.0.333) も持ち主の TID を消して OWNER_DIED を立てる (起こすのは PI でないものだけ。
@@ -684,8 +686,9 @@ static void rob_death_pi(unsigned long ua, int tid, int pi) {
     }
 }
 static void rob_walk(unsigned long head, int tid) {
-    unsigned long e, off, pend;
-    if (!rob_rd(head, &e) || !rob_rd(head + 8, &off) || !rob_rd(head + 16, &pend)) return;
+    unsigned long h3[3];  // struct robust_list_head: 先頭・futex までのずれ・取りかけ
+    if (!rob_rdn(head, h3, 3)) return;
+    unsigned long e = h3[0], off = h3[1], pend = h3[2];
     for (int lim = 0; lim < 2048 && e && e != head; lim++) {  // ROBUST_LIST_LIMIT
         unsigned long nx;
         if (!rob_rd(e & ~1ul, &nx)) break;
@@ -4618,7 +4621,9 @@ static void on_sigsys_alt(int sig, siginfo_t *si, void *ucv) {
     sc(SYS_rt_sigprocmask, 2 /* SIG_SETMASK */, (long)&m, 0, 8, 0, 0);
     on_sigsys_body(sig, si, ucv);
 }
+static int on_sigsys_quick(const siginfo_t *si, ucontext_t *uc);  // fork の前後の近道 (下)
 static void on_sigsys(int sig, siginfo_t *si, void *ucv) {
+    if (on_sigsys_quick(si, (ucontext_t *)ucv)) return;
     unsigned long top = hstack_top();
     unsigned long sp = (unsigned long)__builtin_frame_address(0);
     if (!top || (sp < top && sp >= top - HSTACK_SIZE)) { on_sigsys_body(sig, si, ucv); return; }
@@ -5248,6 +5253,38 @@ static void x86_regs_store(void *ucv, const struct x86_vregs *v) {
 }
 #endif
 
+// fork の前後に C ライブラリが必ず呼ぶ 3 つ (rt_sigprocmask・set_robust_list・exit_group) の近道 (1.2.208)。1: 済んだ
+// どれもスタックをほとんど使わないので、専用スタックに乗り換えず、届いた場所のまま答える。1.2.207 までは fork した子の
+// 最初の SIGSYS で専用スタックを mmap し、写しになった表やスタックのページを触って作り直させるので、すぐ終わる子でも
+// 本物の fork の倍ほどかかっていた。⚠ 記録中 (§crash・trace・debug) と、終わるときに片付けがある (pid・net の
+// 名前空間・FUSE の fd) ときは、今までの道を通す
+static int on_sigsys_quick(const siginfo_t *si, ucontext_t *uc) {
+    if (si->si_code != 1 /* SYS_SECCOMP */ || g_crash_len || g_trace_fd >= 0 || g_debug) return 0;
+    const long nr = si->si_syscall;
+#if defined(__x86_64__)
+    greg_t *g = uc->uc_mcontext.gregs;
+    unsigned long long r[6] = { (unsigned long long)g[REG_RDI], (unsigned long long)g[REG_RSI], (unsigned long long)g[REG_RDX],
+                                (unsigned long long)g[REG_R10], 0, 0 };
+#else
+    unsigned long long *r = uc->uc_mcontext.regs;
+#endif
+    long ret;
+    if (nr == SYS_rt_sigprocmask && si->si_errno == (int)Z2K_TAG) {
+        if (!z2trap_guard_r(nr, r, uc, &ret)) return 0;
+    } else if (nr == SYS_set_robust_list && si->si_errno == 0) {  // Android のアプリ用フィルタが止めたもの (§robust)
+        ret = rob_set((unsigned long)r[0], (unsigned long)r[1]);
+    } else if (nr == SYS_exit_group && si->si_errno == (int)Z2K_TAG && !g_pid.t && !g_net && !g_fz_nfds) {
+        rob_exit_all();
+        z2_raw_svc(SYS_exit_group, (long)r[0], 0, 0, 0, 0, 0);
+        return 0;  // 戻らない
+    } else return 0;
+#if defined(__x86_64__)
+    g[REG_RAX] = (greg_t)ret;
+#else
+    r[0] = (unsigned long long)ret;
+#endif
+    return 1;
+}
 static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
 #if defined(__x86_64__)
     // z2k の目印 (と Android のアプリ用フィルタの 0) のときだけ詰め替える。よその目印はプログラムの処理役へ
