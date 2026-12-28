@@ -1,6 +1,6 @@
 # Z2Term — Design & Specification
 
-Last updated: 2026-12-28 / Target version: 1.2.209 (versionCode 1382)
+Last updated: 2026-12-28 / Target version: 1.2.210 (versionCode 1383)
 
 Linux tab startup installs `z2compat` and a service helper, preserving user files. `z2doctor --linux` runs the same diagnostics. The checks query the systemd manager version and D-Bus ListNames. Each managed name and UID has a lock. The helper tracks a single foreground process by session ID and start time and sends SIGTERM via pidfd. A five-second timeout preserves state and returns failure. Command arguments are not saved. `z2compat enable` (1.2.116) registers a resident server and leaves supervision to the resident-server supervisor (z2compat gets no second watcher). Given only a name, `z2term-service.py unit` turns the [Service] section of a systemd unit (searched in `/etc/systemd/system`, `/run/systemd/system`, `/usr/local/lib/systemd/system`, `/usr/lib/systemd/system`, `/lib/systemd/system`, with `<name>.service.d/*.conf` drop-ins) into one shell command. It handles Type=simple, exec, notify, notify-reload, idle and dbus (the foreground kinds), plus ExecStart (exactly one; an empty assignment clears it), ExecStartPre (`-` ignores failure, `+` and `!` skip the user switch), Environment, EnvironmentFile (`-` makes it optional), User/Group (`runuser -u`), WorkingDirectory (`-`, `~`), the five *Directory= keys (created and handed to User), and `%n %N %p %P %i %I %t %S %C %L %E %T %h %%`. `$VAR` splits into words on whitespace and `${VAR}` substitutes inside a word, as in systemd. forking, oneshot, Exec lines with `@`, DynamicUser and other `%` specifiers are refused with a reason and a pointer to writing the command by hand. Sandbox and limit settings are counted; other unapplied keys are named. If a `.socket` of the same name exists, it warns that a command expecting a socket from systemd (`fd://` and similar) will not work. The command starts with `: z2compat <unit>;`, and `disable` removes only servers with that marker (servers you added yourself are only stopped). Resident servers run on the OS selected in the app, so it refuses when the tab's `Z2_DISTRO_ID` differs from `distro` in `z2api 1 doctor` (SSH shells lack `Z2_DISTRO_ID`, but the built-in sshd is itself a resident server on that OS). A same-named service started with `z2compat start` is stopped first, and `start` is refused for a name running as a resident server, so nothing runs twice.
 
@@ -4234,6 +4234,17 @@ being delegated back to us (confirmed on-device with `settings get secure enable
 - ⭐ **The only new code is romaji → kana (`ime/RomajiKana.kt`).** Conversion, candidates, commit
   and learning stay with the same `ComposingState` the on-screen keyboard uses, so **the two cannot
   drift apart**.
+- ⭐ **Conversion works on the whole sentence, segment by segment, right where the text is typed**
+  (1.2.210, `keyboard/SegmentConversion.kt`). It used to be the on-screen keyboard's
+  `ComposingState.convert`: the inline text stayed in kana and the chosen candidate showed only in
+  the candidate bar. The focused segment goes to `setComposingText` with a `BackgroundColorSpan`;
+  a terminal tab reads it and paints a stronger green. A GUI tab cannot show composing text, so the
+  top row of the candidate bar also shows the sentence. ⚠ `ComposingState.segments` is valid only
+  while its reading equals the composing text, so no path that adds or removes kana can leave an old
+  conversion behind. ⚠ Enter uses `commitAll`, not `commitRaw` (which commits only up to the
+  cursor). Learning is per segment. The on-screen keyboard is unchanged.
+- ⚠ **Control characters are never added to the composing text** (1.2.209). Tab and the keypad's
+  Enter carry character codes too.
 - ⚠ **Both romanizations are accepted** (si/shi, tu/tsu, hu/fu, zi/ji …); which one a person types
   is personal, and accepting only one reads as "it does not work". Gemination (`kk` → っ), the
   syllabic n (settled once the next key is neither a vowel nor y) and small kana (`xa` / `ltu`) are

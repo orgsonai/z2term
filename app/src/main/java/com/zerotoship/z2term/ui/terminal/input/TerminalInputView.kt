@@ -88,7 +88,7 @@ class TerminalInputView(context: Context) : View(context) {
      * 呼び出し側 (TerminalScreen) がこれを端末のカーソル位置へインライン表示する
      * (内蔵キーボードの composing.text と同じ描画経路)。
      */
-    var onComposingChanged: ((String) -> Unit)? = null
+    var onComposingChanged: ((CharSequence) -> Unit)? = null
 
     var imeEnabled: Boolean = false
         set(value) {
@@ -1144,7 +1144,8 @@ private class TerminalInputConnection(
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
         val r = super.setComposingText(text, newCursorPosition)
         // 変換中テキストは PTY へは送らず、端末カーソル位置へインライン表示するだけ。
-        targetView.onComposingChanged?.invoke(text?.toString() ?: "")
+        // ⚠ 飾り (注目している文節の背景色) も渡す。後から書き換えられないよう写しにする。
+        targetView.onComposingChanged?.invoke(if (text == null) "" else android.text.SpannedString(text))
         return r
     }
 

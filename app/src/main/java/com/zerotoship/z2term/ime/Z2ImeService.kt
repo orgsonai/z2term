@@ -9,6 +9,10 @@ import android.inputmethodservice.InputMethodService
 import android.inputmethodservice.InputMethodService.Insets
 import android.os.SystemClock
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.UnderlineSpan
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
@@ -30,6 +34,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -71,7 +76,9 @@ import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardFaceEntry
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardStyle
 import com.zerotoship.z2term.ui.terminal.keyboard.KkcConverter
 import com.zerotoship.z2term.ui.terminal.keyboard.LocalClipFilePaste
+import com.zerotoship.z2term.ui.terminal.keyboard.SegmentConversion
 import com.zerotoship.z2term.ui.terminal.keyboard.TerminalKeyboard
+import com.zerotoship.z2term.ui.terminal.keyboard.hiraganaToKatakana
 import com.zerotoship.z2term.ui.terminal.keyboard.UserDictStore
 import com.zerotoship.z2term.ui.terminal.input.isPhysicalKeyboard
 import com.zerotoship.z2term.ui.terminal.input.physicalKeyboardConnected
@@ -131,7 +138,34 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
      */
     private val composing = ComposingState(onCommit = { text ->
         currentInputConnection?.commitText(text, 1)
+        commitSerial.intValue++
     })
+
+    /**
+     * 確定した回数。⚠ 確定してすぐ同じ文字を打ちかけたとき、打ちかけの文字列だけを見ていると
+     * 「変わっていない」と判断されて相手の欄へ出ない。数を一緒に見て、確定のたびに出し直す。
+     */
+    private val commitSerial = mutableIntStateOf(0)
+
+    /** 相手の入力欄に見せる打ちかけ。[focusStart]..[focusEnd] は注目している文節 (無ければ同じ値)。 */
+    private data class Inline(val text: String, val focusStart: Int, val focusEnd: Int, val serial: Int)
+
+    private fun inline(): Inline {
+        val serial = commitSerial.intValue
+        composing.segments?.let { return Inline(it.text, it.focusStart, it.focusEnd, serial) }
+        // まだかなになっていないローマ字も見せる (k → か)。PC と同じ。
+        val before = composing.textBeforeCursor
+        return Inline(before + romaji + composing.text.substring(before.length), 0, 0, serial)
+    }
+
+    /** 打ちかけの見た目。下線を付け、注目している文節には色を敷く。 */
+    private fun styled(inline: Inline): CharSequence = SpannableString(inline.text).apply {
+        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE or Spanned.SPAN_COMPOSING
+        setSpan(UnderlineSpan(), 0, length, flags)
+        if (inline.focusStart < inline.focusEnd) {
+            setSpan(BackgroundColorSpan(FOCUSED_SEGMENT_ARGB), inline.focusStart, inline.focusEnd, flags)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -283,10 +317,12 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         // ⚠ 入力欄が変わったら変換中を捨てる。持ち越すと、前の欄へ打っていたかなが
         // 次の欄に確定されて入る (端末と検索バーで同じ事故を踏んだ)。
+        romaji = ""
         composing.reset()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        romaji = ""
         composing.reset()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         super.onFinishInputView(finishingInput)
@@ -435,9 +471,9 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
     @Composable
     private fun MirrorComposingText() {
         LaunchedEffect(Unit) {
-            snapshotFlow { composing.text }.collect { text ->
+            snapshotFlow { inline() }.collect { shown ->
                 val ic = currentInputConnection ?: return@collect
-                if (text.isEmpty()) {
+                if (shown.text.isEmpty()) {
                     // ⚠ `finishComposingText` **だけでは打ちかけのかなが確定されてしまう** —
                     // このメソッドは「今の変換中をそのまま残して装飾だけ外す」ものだから。
                     // 変換中が空になるのは (1) ⌫ の左右フリック等で**打ちかけを捨てた**とき、
@@ -447,7 +483,7 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
                     ic.setComposingText("", 1)
                     ic.finishComposingText()
                 } else {
-                    ic.setComposingText(text, 1)
+                    ic.setComposingText(styled(shown), 1)
                 }
             }
         }
@@ -485,7 +521,7 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
         )
 
     /** まだかなになっていないローマ字 (`k` / `ky` など)。 */
-    private var romaji = ""
+    private var romaji by mutableStateOf("")
 
     /** 物理キーボードがあるか。⚠ あるときは入力ビューから**キーボード本体を外す**(下記)。 */
     private val hardwareKeyboard = mutableStateOf(false)
@@ -516,16 +552,18 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
         if (!kanaInputAvailable) {
             if (kanaMode) {
                 flushRomaji()
-                composing.commitRaw()
+                composing.commitAll()
                 kanaMode = false
                 updateInputViewShown()
                 requestHideSelf(0)
             }
             return false
         }
-        if (isKanaToggle(keyCode, event)) {
+        // 打ちかけがあるときの「変換」キーは、かな・英数の切り替えではなく変換 (PC と同じ・1.2.210)。
+        val convertKey = keyCode == KeyEvent.KEYCODE_HENKAN && kanaMode && (composing.isActive || romaji.isNotEmpty())
+        if (!convertKey && isKanaToggle(keyCode, event)) {
             flushRomaji()
-            composing.commitRaw()
+            composing.commitAll()
             kanaMode = !kanaMode
             updateInputViewShown()
             // ⛔ **切り替えた瞬間に入力メソッドが自分から出る** (0.8.547・利用者の指摘
@@ -545,13 +583,19 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             return false
         }
 
-        val handled = when (keyCode) {
+        val conversion = composing.segments
+        val handled = if (conversion != null) handleSegmentKey(conversion, keyCode, event) else when (keyCode) {
             // 変換。⚠ 何も打っていないときは素の空白として通す。
-            KeyEvent.KEYCODE_SPACE -> whileComposing { composing.convert() }
-            // 確定。commitRaw は候補サイクル中ならその候補を確定してくれる。
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> whileComposing { composing.commitRaw() }
+            // 文全体を文節ごとに変換し、打っている場所の文字をその場で替える (1.2.210・[SegmentConversion])。
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_HENKAN -> whileComposing { composing.startSegments() }
+            // 確定。
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> whileComposing { composing.commitAll() }
+            KeyEvent.KEYCODE_F6, KeyEvent.KEYCODE_F7 -> whileComposing {
+                composing.startSegments()
+                composing.segments?.let { it.resize(it.reading.length - it.segments[0].reading.length); kanaForm(it, keyCode) }
+            }
             // 変換中は次の候補へ。何も打っていないときは素の Tab として通す (1.2.209)。
-            KeyEvent.KEYCODE_TAB -> whileComposing { composing.convert() }
+            KeyEvent.KEYCODE_TAB -> whileComposing { composing.startSegments() }
             // ⚠ 打ちかけのローマ字が先。"ky" まで打って ⌫ を押したら "k" に戻る。
             KeyEvent.KEYCODE_DEL -> when {
                 romaji.isNotEmpty() -> { romaji = romaji.dropLast(1); true }
@@ -561,17 +605,7 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             // 文節の区切りを動かす (画面キーボードの ◀▶ と同じ)。
             KeyEvent.KEYCODE_DPAD_LEFT -> whileComposing(flush = false) { composing.moveCursorLeft() }
             KeyEvent.KEYCODE_DPAD_RIGHT -> whileComposing(flush = false) { composing.moveCursorRight() }
-            else -> {
-                val code = event.unicodeChar
-                // ⚠ Tab やテンキーの Enter にも文字コードがある (制御文字)。文字として積むと、打ちかけに
-                // 空白のようなものが混ざり、相手のアプリへキーが届かなくなる (1.2.208 まで)。
-                if (!RomajiKana.isTypable(code)) false else {
-                    val result = RomajiKana.feed(romaji, code.toChar())
-                    romaji = result.pending
-                    result.kana.forEach { composing.append(it) }
-                    true
-                }
-            }
+            else -> typeRomaji(event)
         }
         // 素通しした打鍵 (何も打っていないときの Enter・⌫・空白 など) で、次の言葉の予測を閉じる (1.0.139)。
         // 予測変換が ON なら、何も打っていないときの候補に替える (1.0.140)。
@@ -583,6 +617,47 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             if (composing.isActive) requestShowSelf(0)
         }
         return handled
+    }
+
+    /**
+     * 文節ごとの変換の途中の打鍵 (1.2.210)。PC の日本語入力と同じ割り当て。
+     * 文字のキーは、いまの形で確定してから次の文を打ち始める。
+     */
+    private fun handleSegmentKey(conversion: SegmentConversion, keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_HENKAN, KeyEvent.KEYCODE_DPAD_DOWN -> conversion.cycle(1)
+            KeyEvent.KEYCODE_TAB -> conversion.cycle(if (event.isShiftPressed) -1 else 1)
+            KeyEvent.KEYCODE_DPAD_UP -> conversion.cycle(-1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (event.isShiftPressed) conversion.resize(-1) else conversion.moveFocus(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (event.isShiftPressed) conversion.resize(1) else conversion.moveFocus(1)
+            KeyEvent.KEYCODE_F6, KeyEvent.KEYCODE_F7 -> kanaForm(conversion, keyCode)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> composing.commitAll()
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DEL -> composing.cancelSegments()
+            else -> {
+                if (!RomajiKana.isTypable(event.unicodeChar)) return false
+                composing.commitAll()
+                return typeRomaji(event)
+            }
+        }
+        return true
+    }
+
+    /** 注目している文節を F6 = ひらがな・F7 = カタカナにする。 */
+    private fun kanaForm(conversion: SegmentConversion, keyCode: Int) {
+        val reading = conversion.segments[conversion.focus].reading
+        conversion.replaceFocused(if (keyCode == KeyEvent.KEYCODE_F7) hiraganaToKatakana(reading) else reading)
+    }
+
+    /** 文字のキーをローマ字として積む。文字の無いキーは食べない。 */
+    private fun typeRomaji(event: KeyEvent): Boolean {
+        val code = event.unicodeChar
+        // ⚠ Tab やテンキーの Enter にも文字コードがある (制御文字)。文字として積むと、打ちかけに
+        // 空白のようなものが混ざり、相手のアプリへキーが届かなくなる (1.2.208 まで)。
+        if (!RomajiKana.isTypable(code)) return false
+        val result = RomajiKana.feed(romaji, code.toChar())
+        romaji = result.pending
+        result.kana.forEach { composing.append(it) }
+        return true
     }
 
     /** 打ちかけが何も無ければ食べない (素のキーとして相手へ通す)。 */
@@ -786,5 +861,8 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
     private companion object {
         /** Ctrl+W / Ctrl+U で遡って見る文字数 (1 行ぶんあれば足りる)。 */
         const val MAX_LOOKBACK = 1000
+
+        /** 変換中に注目している文節の背景 (相手の文字色が分からないので半透明)。 */
+        const val FOCUSED_SEGMENT_ARGB = 0x6622C55E
     }
 }

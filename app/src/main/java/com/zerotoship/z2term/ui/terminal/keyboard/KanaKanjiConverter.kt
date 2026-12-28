@@ -1688,6 +1688,77 @@ class ComposingState(
         }
     }
 
+    // ── 外付けキーボードの文節ごとの変換 (1.2.210・[SegmentConversion]) ──
+
+    private var segmentState by mutableStateOf<SegmentConversion?>(null)
+
+    /**
+     * 文節ごとの変換の途中か。null なら途中でない。
+     * ⚠ 読みが [text] と食い違ったら無いものとして扱う — かなを打つ・消す・確定する道は多く、
+     * そのすべてで畳むのを忘れると、古い変換が打っている場所に残る。
+     */
+    val segments: SegmentConversion? get() = segmentState?.takeIf { text.isNotEmpty() && it.reading == text }
+
+    /** 打ちかけの全体を文節ごとの変換にかける。打ちかけが無ければ何もしない。 */
+    fun startSegments() {
+        if (text.isEmpty()) return
+        val context = prevCommitSurface
+        segmentState = SegmentConversion(
+            reading = text,
+            split = ::splitForSegments,
+            lookup = { reading, prev ->
+                KanaKanjiConverter.convertFlexible(
+                    reading, prevSurface = prev ?: context, allowPrediction = false, predictive = prediction,
+                )
+            },
+        )
+    }
+
+    /**
+     * 文節へ分ける。全体・各文節とも、前に選んで確定した表層を優先する。
+     * ⚠ 全体が「かなのまま確定した」履歴だけのときは使わない — 変換を押したのに何も変わらなくなる。
+     */
+    private fun splitForSegments(reading: String): List<Pair<String, String>> {
+        ImeHistoryStore.historyFor(reading, 1).firstOrNull()?.takeIf { it != reading }
+            ?.let { return listOf(reading to it) }
+        val parts = KkcConverter.bunsetsu(reading, rerankTop = 8, context = KkcConverter.KkcContext(prevCommitSurface))
+        if (parts.size < 2) return parts
+        return parts.map { (r, s) -> r to (ImeHistoryStore.historyFor(r, 1).firstOrNull() ?: s) }
+    }
+
+    /** 文節ごとの変換をやめて、かなへ戻す。 */
+    fun cancelSegments() { segmentState = null }
+
+    /**
+     * 打ちかけの全体を確定する (文節ごとの変換の途中ならその形で、そうでなければかなのまま)。
+     * ⚠ [commitRaw] はカーソルより前だけを確定する。外付けの Enter は PC と同じく全文を確定する。
+     */
+    fun commitAll(): Boolean {
+        val conversion = segments
+        if (conversion == null) {
+            cursor = text.length
+            selectedCandidateIndex = -1
+            return commitRaw()
+        }
+        val surface = conversion.text
+        for (s in conversion.segments) {
+            ImeHistoryStore.record(s.reading, s.surface)
+            prevCommitSurface?.let { ImeHistoryStore.recordBigram(it, s.surface) }
+            prevCommitSurface = s.surface
+        }
+        if (conversion.segments.size >= 2 && text.length in 2..MERGE_MAX_READING_LEN) ImeHistoryStore.record(text, surface)
+        val reading = text
+        segmentState = null
+        committedRun.clear()
+        onCommit(surface)
+        lastCommittedReading = reading
+        lastCommittedOutput = surface
+        cursor = text.length  // 残りを作らない
+        advanceSegmentOrReset()
+        showNextWords()
+        return true
+    }
+
     // 旧名の別名 (キーボード側の ◀▶ 呼び出し互換)。◀▶ = カーソル移動に統一した。
     fun extendSplitHead() = moveCursorRight()
     fun shrinkSplitHead() = moveCursorLeft()
@@ -1815,6 +1886,7 @@ class ComposingState(
     }
 
     fun reset() {
+        segmentState = null
         text = ""
         cursor = 0
         candidates = emptyList()
@@ -1842,6 +1914,7 @@ class ComposingState(
      */
     fun restoreLastCommit(): Int {
         if (text.isNotEmpty()) return 0
+        segmentState = null
         val r = lastCommittedReading ?: return 0
         val o = lastCommittedOutput ?: return 0
         text = r

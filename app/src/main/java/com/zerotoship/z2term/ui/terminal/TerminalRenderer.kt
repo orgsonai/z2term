@@ -58,7 +58,7 @@ import com.zerotoship.z2term.ui.theme.UserFonts
 @Composable
 fun TerminalRenderer(
     session: TerminalSession,
-    composingText: String = "",
+    composingText: CharSequence = "",
     searchMatches: List<SearchMatch> = emptyList(),
     currentMatch: SearchMatch? = null,
     modifier: Modifier = Modifier
@@ -293,6 +293,7 @@ private const val SELECTION_OVERLAY_ARGB: Int = 0x6622C55E.toInt() // ZtsGreen t
 private const val HANDLE_FILL_ARGB: Int = 0xFF22C55E.toInt()
 private const val HANDLE_BORDER_ARGB: Int = 0xFF0A0A0A.toInt()
 private const val PREEDIT_BG_ARGB: Int = 0x3322C55E // 変換中プリエディットの背景 (薄緑)
+private const val PREEDIT_FOCUS_BG_ARGB: Int = 0x9922C55E.toInt() // そのうち注目している文節 (濃い緑)
 private const val SEARCH_MATCH_ARGB: Int = 0x66FFD54F.toInt()   // 検索ヒット (薄い琥珀)
 private const val SEARCH_CURRENT_ARGB: Int = 0xCCFF9800.toInt() // 現在ヒット (濃いオレンジ)
 
@@ -314,7 +315,7 @@ internal fun drawBuffer(
     canvasCols: Int,
     scrollOffset: Int,
     selection: TerminalSelection?,
-    composingText: String = "",
+    composingText: CharSequence = "",
     searchMatches: List<SearchMatch> = emptyList(),
     currentMatch: SearchMatch? = null
 ): Unit = synchronized(emu.buffer) {
@@ -500,13 +501,18 @@ internal fun drawBuffer(
         val absCursorRow = buf.scrollbackSize + emu.cursorRow
         var canvasRow = absCursorRow - topAbsRow
         var col = emu.cursorCol
-        for (ch in composingText) {
-            val span = 2  // 全角かなは 2 セル幅
+        // 注目している文節 (入力メソッドが背景色を付けて送ってくる・1.2.210)。
+        val focused = (composingText as? android.text.Spanned)?.let { sp ->
+            sp.getSpans(0, sp.length, android.text.style.BackgroundColorSpan::class.java).firstOrNull()
+                ?.let { sp.getSpanStart(it) until sp.getSpanEnd(it) }
+        } ?: IntRange.EMPTY
+        for ((index, ch) in composingText.withIndex()) {
+            val span = if (ch.code < 0x80) 1 else 2  // かなになる前のローマ字は 1 セル、全角は 2 セル
             if (col + span > canvasCols) { col = 0; canvasRow++ }
             if (canvasRow !in 0 until canvasRows) break
             val x = col * cellW
             val y = canvasRow * lineHeight
-            bgPaint.color = PREEDIT_BG_ARGB
+            bgPaint.color = if (index in focused) PREEDIT_FOCUS_BG_ARGB else PREEDIT_BG_ARGB
             nativeCanvas.drawRect(x, y, x + span * cellW, y + lineHeight, bgPaint)
             textPaint.color = colors.defaultForeground
             textPaint.isFakeBoldText = false

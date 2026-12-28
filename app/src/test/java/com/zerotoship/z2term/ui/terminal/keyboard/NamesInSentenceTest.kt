@@ -66,6 +66,23 @@ class NamesInSentenceTest {
     private fun top(reading: String): String =
         KkcConverter.nbest(reading, 8).firstOrNull()?.surface ?: ""
 
+    /** 外付けキーボードの文節ごとの変換 (1.2.210) が、変換キー 1 回で文全体をこの形にすること。 */
+    @Test
+    fun segmentConversionConvertsWholeSentence() {
+        for ((reading, want) in listOf(
+            "きょうはてんきがいいですね" to "今日は|天気がいいですね",
+            "にほんごをにゅうりょくする" to "日本語を|入力する",
+            "あしたとうきょうへいきます" to "明日|東京へ|行きます",
+            "わたしはがっこうにいった" to "私は|学校に|行った",
+        )) {
+            val s = ComposingState(onCommit = {})
+            reading.forEach { s.append(it) }
+            s.startSegments()
+            println("$reading -> " + s.segments!!.segments.joinToString("|") { it.surface })
+            assertEquals(want, s.segments!!.segments.joinToString("|") { it.surface })
+        }
+    }
+
     @Test
     fun placeNamesConvertInsideSentences() {
         assertEquals("東京へ行きます", top("とうきょうへいきます"))      // 以前は 当供へ行きます

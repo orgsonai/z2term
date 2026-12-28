@@ -2,6 +2,16 @@
 
 Changes in each version, newest first.
 
+**1.2.210 (versionCode 1383)** Japanese typed on an external keyboard now converts the way it does on a PC. Press Space and the text converts right where you are typing.
+
+- The whole sentence is converted segment by segment, and the focused segment is highlighted.
+- Space, Tab or ↓ picks the next candidate, ↑ or Shift+Tab the previous one, and ← → moves between segments. Shift+← → changes where a segment ends.
+- Enter commits the whole sentence. Typing the next character also commits it and carries on. Esc or Backspace goes back to hiragana.
+- F6 turns the segment into hiragana and F7 into katakana.
+- Romaji that has not become kana yet is now shown inline too.
+
+Conversion on the on-screen keyboard is unchanged.
+
 **1.2.209 (versionCode 1382)** While typing Japanese on an external keyboard, Tab and the numeric keypad's Enter no longer put a blank-looking character into the text being composed. During conversion Tab moves to the next candidate and keypad Enter commits. When nothing is being composed, both go straight to the app.
 
 **1.2.208 (versionCode 1381)** With the z2k engine, creating a child process and waiting for it to end (fork) is about 20% faster. A needless check when a child ends, and needless setup for children that end right away, are gone.

@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-28 / 対象バージョン: 1.2.209 (versionCode 1382)
+最終更新: 2026-12-28 / 対象バージョン: 1.2.210 (versionCode 1383)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -4146,6 +4146,15 @@ enabled_input_methods` で確認）。⇒ **`Z2ImeService` が物理キーを直
 
 - ⭐ **新しく書くのはローマ字 → かな（`ime/RomajiKana.kt`）だけ。** 変換・候補・確定・学習は
   画面のキーボードと同じ `ComposingState` がそのまま受け持つので、**両者の挙動がずれない**。
+- ⭐ **変換は文全体を文節ごとに、打っている場所で行う**（1.2.210・`keyboard/SegmentConversion.kt`）。
+  それまでは画面のキーボードと同じ `ComposingState.convert` で、変換しても打っている場所はかなの
+  まま、選んだ候補は候補バーにしか出なかった。`setComposingText` には注目している文節の
+  `BackgroundColorSpan` を付けて渡し、端末のタブはそれを読んで濃い緑で描く。GUI のタブは
+  打ちかけを表示できないので、候補バーの上段にも文全体を出す。⚠ `ComposingState.segments` は
+  読みが打ちかけと一致する間だけ有効（かなを打つ・消す道のどれを通っても古い変換が残らない）。
+  ⚠ Enter は `commitRaw`（カーソルの前だけ）ではなく `commitAll`。学習は文節ごと。
+  画面のキーボードは変えていない。
+- ⚠ **制御文字は打ちかけに積まない**（1.2.209）。Tab とテンキーの Enter にも文字コードがある。
 - ⚠ **ヘボン式と訓令式を両方受ける**（si/shi・tu/tsu・hu/fu・zi/ji…）。どちらで打つかは人に
   よるので、片方しか受けないと「打てない」と受け取られる。促音（`kk` → っ）、「ん」（`n` の
   次が母音でも y でもなければ確定）、小書き（`xa` / `ltu`）も表に入れる。

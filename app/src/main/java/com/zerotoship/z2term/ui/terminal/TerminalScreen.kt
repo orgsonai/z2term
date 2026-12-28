@@ -176,6 +176,7 @@ import com.zerotoship.z2term.ui.terminal.keyboard.ImeHistoryStore
 import com.zerotoship.z2term.ui.terminal.keyboard.KanaKanjiConverter
 import com.zerotoship.z2term.ui.terminal.keyboard.KkcConverter
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardFaceConfig
+import com.zerotoship.z2term.ui.terminal.keyboard.SegmentConversion
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardFaceEntry
 import com.zerotoship.z2term.ui.terminal.keyboard.KeyboardStyle
 import com.zerotoship.z2term.ui.terminal.keyboard.NamedKey
@@ -452,7 +453,7 @@ fun TerminalScreen(modifier: Modifier = Modifier) {
     // システム(OS)キーボードの変換中(確定前)テキスト。OS IME は InputConnection.setComposingText で
     // 確定前の文字列を送ってくるので、それを内蔵キーボードの composing.text と同じ描画経路
     // (TerminalRenderer の composingText) に載せて、端末のカーソル位置へインライン表示する。
-    var systemComposing by remember(active.id) { mutableStateOf("") }
+    var systemComposing by remember(active.id) { mutableStateOf<CharSequence>("") }
     // 辞書はアプリ起動後にバックグラウンドで 1 度だけ読み込む。
     LaunchedEffect(Unit) { KanaKanjiConverter.ensureLoaded(context) }
     LaunchedEffect(Unit) { KkcConverter.ensureLoaded(context) }
@@ -4389,6 +4390,8 @@ internal fun CandidateBar(
     composing: ComposingState,
     modifier: Modifier = Modifier
 ) {
+    // 外付けキーボードの文節ごとの変換 (1.2.210)。変換した形は打っている場所に出るので、ここは候補の一覧。
+    composing.segments?.let { SegmentBar(it, modifier); return }
     if (!composing.isActive) {
         // 確定した直後: 次の言葉の予測 (1.0.139)。何も打たなくても、直前の語に続く語を出す。
         val next = composing.nextWords
@@ -4573,6 +4576,68 @@ private fun NextWordBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     words.forEachIndexed { i, w -> if (i % 2 == row) NextWordPill(word = w, onPick = onPick) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 文節ごとの変換の候補バー (1.2.210)。上段は文全体の今の形 (注目している文節に色)、下段はその文節の候補。
+ * ⚠ 上段は打っている場所に出るものと同じだが、GUI のタブは打ちかけを表示できないので、ここにも要る。
+ */
+@Composable
+private fun SegmentBar(conversion: SegmentConversion, modifier: Modifier = Modifier) {
+    val candidates = conversion.candidates
+    val selected = conversion.selected
+    val scrollState = rememberScrollState()
+    val widths = remember(candidates) { mutableStateMapOf<Int, Int>() }
+    val gapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+    LaunchedEffect(selected, candidates, widths.size) {
+        val x = (0 until selected).sumOf { (widths[it] ?: 0) + gapPx }
+        scrollState.animateScrollTo((x - gapPx).coerceAtLeast(0))
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(CandidateBarHeight)
+            .background(ZtsBgSecondary)
+            .border(width = 1.dp, color = ZtsBorder)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    conversion.segments.forEachIndexed { i, s ->
+                        withStyle(
+                            if (i == conversion.focus) SpanStyle(color = ZtsGreen, fontWeight = FontWeight.Bold)
+                            else SpanStyle(color = ZtsTextSecondary)
+                        ) { append(s.surface) }
+                    }
+                },
+                fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+            )
+        }
+        Row(
+            Modifier.weight(1f).horizontalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            candidates.forEachIndexed { i, c ->
+                Box(
+                    Modifier
+                        .onSizeChanged { widths[i] = it.width }
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (i == selected) ZtsGreen else ZtsBgCard)
+                        .border(1.dp, if (i == selected) ZtsGreen else ZtsBorder, RoundedCornerShape(6.dp))
+                        .clickable { conversion.pick(i) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(c, color = if (i == selected) Color.Black else ZtsTextPrimary, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
                 }
             }
         }

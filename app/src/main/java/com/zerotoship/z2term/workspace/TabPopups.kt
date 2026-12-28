@@ -498,7 +498,7 @@ object TabPopups {
          */
         @Composable private fun Pane(session: TerminalSession, active: Boolean, ctrlState: MutableState<Boolean>,
                                      keys: Boolean, titled: Boolean) {
-            var systemComposing by remember { mutableStateOf("") }
+            var systemComposing by remember { mutableStateOf<CharSequence>("") }
             Column(Modifier.fillMaxSize().then(if (titled) Modifier.border(if (active) 2.dp else 1.dp, if (active) ZtsGreen else ZtsBorder)
                 else Modifier)) {
                 if (titled) {
