@@ -90,18 +90,18 @@ The Linux OSes run on execution engines written for z2term (no root). The defaul
 - **z2k** (default): it catches the system calls a program makes inside that process (seccomp's SIGSYS) and handles them there. That is faster than stopping each call from outside, and Podman / Docker containers, FUSE and writing to USB drives (`z2-disk`) work. There is no virtual machine, so containers use images built for the phone's ARM (arm64).
 - **z2root**: the earlier engine, which watches system calls from outside (ptrace). If something does not work on z2k, pick it in ⚙ Settings › Linux › Execution engine.
 
-Medians of the same benchmark run in a z2root tab and a z2k tab (2026-12-09, an Android 16 phone with 8 cores, not charging, Arch Linux).
+Medians of the same benchmark run in a z2root tab and a z2k tab (2026-12-28, an Android 16 phone with 8 cores, not charging, Arch Linux).
 
 | Test | z2root | z2k | z2k speed |
 |---|---|---|---|
-| `git status` (this repository) | 352 ms | 140 ms | 2.5× |
-| `find /usr/lib -type f` | 973 ms | 449 ms | 2.2× |
-| Python `stat` of everything in `/usr/lib` | 3616 ms | 1699 ms | 2.1× |
-| `pacman -Qi` | 581 ms | 302 ms | 1.9× |
-| Start `true` 300 times | 5731 ms | 4256 ms | 1.3× |
-| `getcwd` (with path translation) | 71.1 µs | 5.9 µs | 12× |
-| Open and close a file | 75.1 µs | 19.5 µs | 3.8× |
-| `fork` and wait for the child | 1.53 ms | 2.53 ms | 0.6× (z2k is slower) |
+| `git status` (this repository) | 395 ms | 137 ms | 2.9× |
+| `find /usr/lib -type f` | 1643 ms | 763 ms | 2.2× |
+| Python `stat` of everything in `/usr/lib` | 8151 ms | 2763 ms | 2.9× |
+| `pacman -Qi` | 711 ms | 321 ms | 2.2× |
+| Start `true` 300 times | 6486 ms | 4575 ms | 1.4× |
+| `getcwd` (with path translation) | 55.0 µs | 6.0 µs | 9.1× |
+| Open and close a file | 65.4 µs | 19.2 µs | 3.4× |
+| `fork` and wait for the child | 2.06 ms | 1.98 ms | about the same |
 
 How it is measured: [engine/README.md](engine/README.md) and `engine/bench/`.
 

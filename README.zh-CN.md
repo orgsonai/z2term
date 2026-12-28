@@ -91,18 +91,18 @@ Linux 系统运行在 z2term 自己编写的执行引擎上（无需 root）。�
 - **z2k**（默认）：在程序自己的进程内（seccomp 的 SIGSYS）接住并处理它发出的系统调用。比从外部逐个拦截更快，还能运行 Podman / Docker 容器、FUSE，以及写入 U 盘（`z2-disk`）。由于不是虚拟机，容器使用与手机相同的 ARM（arm64）镜像。
 - **z2root**：之前的引擎，从外部（ptrace）监视系统调用。如果某些东西在 z2k 上不能正常工作，可以在 ⚙ 设置 › Linux › 执行引擎 中选择它。
 
-在 z2root 和 z2k 的标签页中运行同一测试的中位数（2026-12-09，Android 16 手机，8 核，未充电，Arch Linux）。
+在 z2root 和 z2k 的标签页中运行同一测试的中位数（2026-12-28，Android 16 手机，8 核，未充电，Arch Linux）。
 
 | 测试 | z2root | z2k | z2k 的速度 |
 |---|---|---|---|
-| `git status`（本仓库） | 352 ms | 140 ms | 2.5 倍 |
-| `find /usr/lib -type f` | 973 ms | 449 ms | 2.2 倍 |
-| 用 Python 对 `/usr/lib` 全部 stat | 3616 ms | 1699 ms | 2.1 倍 |
-| `pacman -Qi` | 581 ms | 302 ms | 1.9 倍 |
-| 启动 `true` 300 次 | 5731 ms | 4256 ms | 1.3 倍 |
-| `getcwd`（含路径转换） | 71.1 µs | 5.9 µs | 12 倍 |
-| 打开并关闭文件 | 75.1 µs | 19.5 µs | 3.8 倍 |
-| `fork` 后等待子进程结束 | 1.53 ms | 2.53 ms | 0.6 倍（z2k 较慢） |
+| `git status`（本仓库） | 395 ms | 137 ms | 2.9 倍 |
+| `find /usr/lib -type f` | 1643 ms | 763 ms | 2.2 倍 |
+| 用 Python 对 `/usr/lib` 全部 stat | 8151 ms | 2763 ms | 2.9 倍 |
+| `pacman -Qi` | 711 ms | 321 ms | 2.2 倍 |
+| 启动 `true` 300 次 | 6486 ms | 4575 ms | 1.4 倍 |
+| `getcwd`（含路径转换） | 55.0 µs | 6.0 µs | 9.1 倍 |
+| 打开并关闭文件 | 65.4 µs | 19.2 µs | 3.4 倍 |
+| `fork` 后等待子进程结束 | 2.06 ms | 1.98 ms | 基本相同 |
 
 测量方法见 [engine/README.md](engine/README.md) 和 `engine/bench/`。
 
