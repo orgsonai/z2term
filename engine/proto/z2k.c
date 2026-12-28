@@ -727,7 +727,9 @@ static int rob_owner_gone(int tid) {
     o += put_str_raw(p + o, "/stat");
     p[o] = 0;
     long fd = z2_raw_svc(SYS_openat, AT_FDCWD, (long)p, O_RDONLY | O_CLOEXEC, 0, 0, 0);
-    if (fd < 0) return fd == -ENOENT || fd == -ESRCH;
+    // ⚠ 見えないだけのことがある: Android の /proc は、ほかの uid のプロセス (init の 1 など) を無いものに見せる。
+    //   シグナル 0 の kill なら、居れば EPERM、居なければ ESRCH が返る (1.2.213)
+    if (fd < 0) return (fd == -ENOENT || fd == -ESRCH) && z2_raw_svc(SYS_kill, tid, 0, 0, 0, 0, 0) == -ESRCH;
     char b[512];
     long n = z2_raw_svc(SYS_read, fd, (long)b, sizeof(b) - 1, 0, 0, 0);
     z2_raw_svc(SYS_close, fd, 0, 0, 0, 0, 0);
@@ -737,8 +739,13 @@ static int rob_owner_gone(int tid) {
     for (const char *c = b; *c; c++) if (*c == ')') q = c;  // 名前に ) が入っていてもよいように最後の )
     return q && q[1] == ' ' && (q[2] == 'Z' || q[2] == 'X');
 }
-static int rob_fix_dead(unsigned long ua) {
+// want: 呼び手が待とうとした値。⚠ 今の値と違えば触らない (1.2.213)。本物は EAGAIN で戻って呼び手が読み直すだけの場面で、
+//   robust mutex とは限らない。C++ の std::future も共有の futex で待ち、結果が入る瞬間と重なると値が 0x80000001
+//   (待ちあり + 結果あり) になる。前はこれを「持ち主 1 が居ない mutex」と見て 0xc0000000 に書き換え、結果の印を消して
+//   永久に待たせていた (gdb がまれに止まる)
+static int rob_fix_dead(unsigned long ua, uint32_t want) {
     uint32_t v = __atomic_load_n((uint32_t *)ua, __ATOMIC_RELAXED);
+    if (v != want) return 0;
     int tid = (int)(v & 0x3fffffffu);
     if ((v & 0xc0000000u) != 0x80000000u || !tid || !rob_owner_gone(tid)) return 0;
     rob_death(ua, tid);
@@ -763,7 +770,7 @@ static int rob_futex_wait(unsigned long long *r) {
         return 1;
     }
     if ((op != 0 && op != 9 && op != 265) || !ua || (ua & 3) || !rob_rd(ua & ~7ul, &w)) return 0;  // 番地が壊れていれば本物が EFAULT
-    if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+    if (rob_fix_dead(ua, (uint32_t)r[2])) { r[0] = 0; return 1; }
     if (op != 0 || r[3]) {  // 期限つき (1.0.335): 1 秒ずつ区切って待ち、区切りごとに持ち主を確かめる。期限は元の時計で守る
         // WAIT (0) の期限は相対・WAIT_BITSET (9) は CLOCK_MONOTONIC の絶対・265 は CLOCK_REALTIME の絶対
         int clk = op == 265 ? 0 /* CLOCK_REALTIME */ : 1 /* CLOCK_MONOTONIC */;
@@ -780,7 +787,7 @@ static int rob_futex_wait(unsigned long long *r) {
             if (sl.s > dl.s || (sl.s == dl.s && sl.ns > dl.ns)) sl = dl;
             long e = z2_raw_svc(SYS_futex, (long)ua, wop, (long)(uint32_t)r[2], (long)&sl, 0, (long)bits);
             if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
-            if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+            if (rob_fix_dead(ua, (uint32_t)r[2])) { r[0] = 0; return 1; }
             if (z2_raw_svc(SYS_clock_gettime, clk, (long)&now, 0, 0, 0, 0) < 0 || now.s > dl.s || (now.s == dl.s && now.ns >= dl.ns)) {
                 r[0] = (unsigned long long)-ETIMEDOUT; return 1;
             }
@@ -790,7 +797,7 @@ static int rob_futex_wait(unsigned long long *r) {
         struct { long s, ns; } ts = { 1, 0 };
         long e = z2_raw_svc(SYS_futex, (long)ua, 0 /* FUTEX_WAIT (共有) */, (long)(uint32_t)r[2], (long)&ts, 0, 0);
         if (e != -ETIMEDOUT) { r[0] = (unsigned long long)e; return 1; }
-        if (rob_fix_dead(ua)) { r[0] = 0; return 1; }
+        if (rob_fix_dead(ua, (uint32_t)r[2])) { r[0] = 0; return 1; }
     }
 }
 

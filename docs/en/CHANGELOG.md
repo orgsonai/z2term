@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.214 (versionCode 1387)** On z2k, programs waiting for a result with C++ `std::future` could occasionally wait forever. This is fixed.
+
+When the result arrived just as the wait began, z2k erased the mark saying it was ready. This was the other reason gdb could occasionally hang.
+
 **1.2.213 (versionCode 1386)** In Usage history, the details of an opened row are now framed, so you can see where that hour ends.
 
 **1.2.212 (versionCode 1385)** On z2k, starting a program from gdb could occasionally hang. This is fixed.
