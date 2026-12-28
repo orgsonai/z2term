@@ -4594,8 +4594,8 @@ private fun SegmentBar(conversion: SegmentConversion, modifier: Modifier = Modif
     val widths = remember(candidates) { mutableStateMapOf<Int, Int>() }
     val gapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
     LaunchedEffect(selected, candidates, widths.size) {
-        val x = (0 until selected).sumOf { (widths[it] ?: 0) + gapPx }
-        scrollState.animateScrollTo((x - gapPx).coerceAtLeast(0))
+        // 1 つ前の候補も見えるところまで (選んだものを左端に寄せると、戻れることが分からない)。
+        scrollState.animateScrollTo((0 until selected - 1).sumOf { (widths[it] ?: 0) + gapPx })
     }
     Column(
         modifier = modifier

@@ -2,6 +2,15 @@
 
 Changes in each version, newest first.
 
+**1.2.211 (versionCode 1384)** Usage history is easier to read.
+
+- You can compare what used the CPU by percentage and bar length. A closed row also names the main users.
+- Lines that were split, such as "sh" and "Finished commands started by sh", are now one. The part from commands run there is shown below it as "of which: commands run from here".
+- Times read "13 min 30 sec" instead of "0:13:30", and the list is grouped by date.
+- "Packets sent" is gone. Traffic is shown as an amount (MB).
+
+`z2-usage` groups the same way, and its `tx` column (packets) is now `net` (traffic). Existing records still work.
+
 **1.2.210 (versionCode 1383)** Japanese typed on an external keyboard now converts the way it does on a PC. Press Space and the text converts right where you are typing.
 
 - The whole sentence is converted segment by segment, and the focused segment is highlighted.

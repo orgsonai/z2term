@@ -74,6 +74,9 @@ class NamesInSentenceTest {
             "にほんごをにゅうりょくする" to "日本語を|入力する",
             "あしたとうきょうへいきます" to "明日|東京へ|行きます",
             "わたしはがっこうにいった" to "私は|学校に|行った",
+            "にゅうりょく" to "入力",
+            "へんかん" to "変換",
+            "せってい" to "設定",
         )) {
             val s = ComposingState(onCommit = {})
             reading.forEach { s.append(it) }

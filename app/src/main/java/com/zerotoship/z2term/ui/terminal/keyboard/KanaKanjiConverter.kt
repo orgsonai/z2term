@@ -1722,7 +1722,9 @@ class ComposingState(
         ImeHistoryStore.historyFor(reading, 1).firstOrNull()?.takeIf { it != reading }
             ?.let { return listOf(reading to it) }
         val parts = KkcConverter.bunsetsu(reading, rerankTop = 8, context = KkcConverter.KkcContext(prevCommitSurface))
-        if (parts.size < 2) return parts
+        // 1 文節なら分けない。候補の 1 位 (学習・ユーザー辞書・同梱辞書も見る) に任せる
+        // (画面のキーボードと同じ語が先に出る)。
+        if (parts.size < 2) return emptyList()
         return parts.map { (r, s) -> r to (ImeHistoryStore.historyFor(r, 1).firstOrNull() ?: s) }
     }
 

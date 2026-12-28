@@ -74,6 +74,15 @@ class UsageLogTest {
         )
     }
 
+    @Test fun sameNameBecomesOneLine() {
+        assertEquals(
+            listOf(UsageLog.Use("bash", 9, 9), UsageLog.Use("sh", 8, 5), UsageLog.Use("@other", 3, 0)),
+            UsageLog.uses(mapOf("sh" to 3L, "sh+" to 5L, "bash+" to 9L, "cp" to 2L, "@other" to 1L), 2),
+        )
+        assertEquals(listOf("0%", "<1%", "33%", "100%"), listOf(0L to 5L, 1L to 1000L, 1L to 3L, 4L to 4L).map { (a, b) -> UsageLog.percent(a, b) })
+        assertEquals("-1% +3%", UsageLog.batteryPercent(Delta(dropPct = 1, gainPct = 3, dropUah = 9_000)))
+    }
+
     @Test fun daysFollowLocalTime() {
         // 日本時間の 23 時と翌 0 時は別の日
         val night = five - 6 * HOUR_MS
@@ -87,11 +96,11 @@ class UsageLogTest {
         assertEquals("-1% +3%", UsageLog.battery(Delta(dropPct = 1, gainPct = 3)))
         assertEquals("0%", UsageLog.battery(Delta()))
         assertEquals("1:02:03", UsageLog.clock(3_723_000))
-        val table = UsageLog.table(UsageLog.byHour(listOf(Hour(five, Delta(dropPct = 2, dropUah = 104_000, txPackets = 69_600))), zone),
-            listOf("tx" to "sent"), listOf("sh" to 5_000L), "processes")
-        assertEquals("time         batt   mAh      cpu     lock      ssh    sleep      tx", table.lines()[0])
-        assertEquals("12-27 05:00   -2%  -104  0:00:00  0:00:00  0:00:00  0:00:00  69,600", table.lines()[1])
-        assertEquals("    0:00:05  sh", table.lines().last())
+        val table = UsageLog.table(UsageLog.byHour(listOf(Hour(five, Delta(dropPct = 2, dropUah = 104_000, rxBytes = 9_000_000, txBytes = 600_000))), zone),
+            listOf("net" to "traffic"), listOf(UsageLog.Use("sh", 5_000, 2_000)), "started here", "processes")
+        assertEquals("time         batt   mAh      cpu     lock      ssh    sleep     net", table.lines()[0])
+        assertEquals("12-27 05:00   -2%  -104  0:00:00  0:00:00  0:00:00  0:00:00  9.6 MB", table.lines()[1])
+        assertEquals(listOf("    0:00:05  100%  sh", " ".repeat(19) + "└ started here 0:00:02"), table.lines().takeLast(2))
     }
 
     @Test fun overlappingHoldersCountOnce() {

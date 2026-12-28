@@ -1,6 +1,6 @@
 # Z2Term 設計書 兼 仕様書
 
-最終更新: 2026-12-28 / 対象バージョン: 1.2.210 (versionCode 1383)
+最終更新: 2026-12-28 / 対象バージョン: 1.2.211 (versionCode 1384)
 
 Linux タブの起動時に `z2compat` とサービス管理用スクリプトを配置する。既存の利用者ファイルは置換しない。`z2doctor --linux` で同じ診断を呼び出す。systemd はマネージャーの版応答、D-Bus は ListNames の応答で判定する。管理対象は明示的に起動した単一のフォアグラウンドプロセス。UID と名前ごとにロックし、セッション ID と開始時刻を照合して、停止時は pidfd 経由で SIGTERM を送る。5 秒で終了しなければ記録を残し失敗を返す。起動引数は保存しない。`z2compat enable`（1.2.116）は常駐サーバーへの登録で、見張りは常駐サーバーの supervisor に任せる（z2compat に 2 つ目の見張りを作らない）。名前だけなら `z2term-service.py unit` が systemd の unit（`/etc/systemd/system`・`/run/systemd/system`・`/usr/local/lib/systemd/system`・`/usr/lib/systemd/system`・`/lib/systemd/system` の順と、`<名前>.service.d/*.conf` の上書き）の [Service] から 1 本のシェルのコマンドを作る。扱うのは Type=simple・exec・notify・notify-reload・idle・dbus（前景で動く形）と、ExecStart（1 つ。空の代入で消える）・ExecStartPre（`-` は失敗を無視、`+`・`!` は利用者を切り替えない）・Environment・EnvironmentFile（`-` は無くてもよい）・User / Group（`runuser -u`）・WorkingDirectory（`-`・`~`）・RuntimeDirectory 等の 5 種（作って User に渡す）と、`%n %N %p %P %i %I %t %S %C %L %E %T %h %%`。`$VAR` は語ごと空白で分け、`${VAR}` は語の中で置き換える（systemd と同じ）。forking・oneshot・`@` 付きの Exec・DynamicUser・ほかの `%` は理由を出して断り、コマンドを自分で書く方法を案内する。隔離や制限の設定は数だけ、ほかの読まなかった項目は名前を出す。同名の `.socket` があれば、systemd から受け口を受け取る形（`fd://` など）は動かないと注意する。コマンドの先頭は `: z2compat <unit>;` で、`disable` はこの印があるものだけを一覧から外す（自分で登録したサーバーは止めるだけ）。常駐サーバーはアプリで選んでいる OS で動くので、タブの `Z2_DISTRO_ID` と `z2api 1 doctor` の `distro` が違えば断る（SSH のシェルには `Z2_DISTRO_ID` が無いが、内蔵の sshd 自体が常駐サーバーなので同じ OS）。`z2compat start` で動いている同名のものは止めてから渡し、常駐サーバーとして動いている名前の `start` は断る（二重に動かさない）。
 
@@ -527,6 +527,7 @@ supervisor は**エンジン（proot/z2root）の中**で動く。エンジン�
 - すぐ終わるコマンドは計測の間に消えるので、親の「終わった子の CPU 時間」で数える。前回見えていた子が終わると、その子の最初からの累計が親に足されるため、数え済みの分を引く（`UsageLog.cpuTicks`）。
 - 終わった時間は `~/.z2term/usage.jsonl` に 1 行ずつ（90 日）、途中の 1 時間は `~/.z2term/usage-now.json` に毎回書き直す。プロセスは 1 時間に 15 個まで名前を残し、残りは `@other`。引数は残さない。
 - 電池の減りは端末全体の値。アプリごとの mAh は Android が教えないので、換算して出さない。WebView の描画は別の uid なので CPU に入らない。
+- 記録では自分の分（`sh`）と終わった子の分（`sh+`）を分けて残し、見せるときに 1 つへまとめる（`UsageLog.uses`・1.2.211）。別々の行に並べると違いが伝わらなかった。パケットの数は記録にだけ残し、画面と `z2-usage` には出さない。
 - 見る口は `z2-usage` と、⚙設定 › 電池と通信の「使用量の記録を見る」（`UsageSheet`）。どちらも `UsageRecorder.hours` を読む。
 
 **常駐通知の見せ方（0.8.160）**

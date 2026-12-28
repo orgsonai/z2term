@@ -214,15 +214,13 @@ object UsageRecorder {
         return UsageLog.merge(past + open)
     }
 
-    /** プロセスの名前を、見せる言葉にする。 */
-    fun processLabel(context: Context, name: String): String {
-        val children = name.endsWith(UsageLog.CHILDREN)
-        val base = when (val b = name.removeSuffix(UsageLog.CHILDREN)) {
-            UsageLog.APP -> context.getString(R.string.usage_app)
-            UsageLog.OTHER -> context.getString(R.string.usage_other)
-            else -> b
-        }
-        return if (children) context.getString(R.string.usage_children, base) else base
+    /** プロセスの名前を、見せる言葉にする。実行エンジンは、ファイル名 (`libz2k.so`) ではなく呼び名で出す。 */
+    fun processLabel(context: Context, name: String): String = when (name) {
+        UsageLog.APP -> context.getString(R.string.usage_app)
+        UsageLog.OTHER -> context.getString(R.string.usage_other)
+        "libz2root.so" -> "z2root"
+        "libz2k.so" -> "z2k"
+        else -> name
     }
 
     /** `z2-usage` の中身。引数なし・時間数・`days [日数]`・`YYYY-MM-DD`。 */
@@ -255,10 +253,11 @@ object UsageRecorder {
                 "lock" to res.getString(R.string.usage_lock),
                 "ssh" to res.getString(R.string.usage_ssh),
                 "sleep" to res.getString(R.string.usage_slept),
-                "tx" to res.getString(R.string.usage_packets),
+                "net" to res.getString(R.string.usage_traffic),
             ),
-            processes = UsageLog.top(total.cpu, SHOW_PROCESSES).map { (k, v) -> processLabel(res, k) to v },
+            processes = UsageLog.uses(total.cpu, SHOW_PROCESSES).map { it.copy(name = processLabel(res, it.name)) },
+            started = res.getString(R.string.usage_started),
             heading = res.getString(R.string.usage_processes),
-        )
+        ) + "\n\n" + res.getString(R.string.usage_processes_note)
     }
 }

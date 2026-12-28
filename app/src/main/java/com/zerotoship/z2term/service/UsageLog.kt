@@ -131,6 +131,31 @@ object UsageLog {
         return sorted.take(n) + if (rest > 0) listOf(OTHER to rest) else emptyList()
     }
 
+    /**
+     * 見せるときの 1 行 (1.2.211)。[ms] は自分の分と、そこから実行してもう終わった分 [startedMs] の合計。
+     * 記録では「sh」と「sh+」に分かれている。別々の行に並べると、同じものが 2 回出て、違いも分からない。
+     */
+    data class Use(val name: String, val ms: Long, val startedMs: Long)
+
+    /** 名前ごとにまとめ、多い順に [n] 個。残りは [OTHER] へ。 */
+    fun uses(cpu: Map<String, Long>, n: Int): List<Use> {
+        val started = HashMap<String, Long>()
+        val total = HashMap<String, Long>()
+        for ((key, ms) in cpu) {
+            val name = key.removeSuffix(CHILDREN)
+            total.merge(name, ms, Long::plus)
+            if (key != name) started.merge(name, ms, Long::plus)
+        }
+        return top(total, n).map { (name, ms) -> Use(name, ms, if (name == OTHER) 0L else started[name] ?: 0L) }
+    }
+
+    /** [part] が [whole] の何 % か。0 より多くて 1 % に満たないものは `<1%`。 */
+    fun percent(part: Long, whole: Long): String {
+        if (whole <= 0 || part <= 0) return "0%"
+        val p = Math.round(part * 100.0 / whole)
+        return if (p == 0L) "<1%" else "$p%"
+    }
+
     // --- プロセスごとの CPU 時間 ---
 
     /**
@@ -215,7 +240,10 @@ object UsageLog {
 
     fun mb(bytes: Long): String = String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
 
-    fun count(n: Long): String = String.format(Locale.US, "%,d", n)
+    /** 残量の動きだけ: `-2%`。充電した時間は `+` も並べる。 */
+    fun batteryPercent(d: Delta): String =
+        listOfNotNull("-${d.dropPct}%".takeIf { d.dropPct > 0 }, "+${d.gainPct}%".takeIf { d.gainPct > 0 })
+            .joinToString(" ").ifEmpty { "0%" }
 
     /** `-2% (-104 mAh)`。充電した時間は `+` も並べる。どちらも無ければ `0%`。 */
     fun battery(d: Delta): String {
@@ -229,8 +257,8 @@ object UsageLog {
     }
 
     /** 端末に出す表。見出しは桁をそろえるため英字にし、意味は [legend] で添える。 */
-    fun table(rows: List<Row>, legend: List<Pair<String, String>>, processes: List<Pair<String, Long>>, heading: String): String {
-        val head = listOf("time", "batt", "mAh", "cpu", "lock", "ssh", "sleep", "tx")
+    fun table(rows: List<Row>, legend: List<Pair<String, String>>, processes: List<Use>, started: String, heading: String): String {
+        val head = listOf("time", "batt", "mAh", "cpu", "lock", "ssh", "sleep", "net")
         fun signed(drop: Long, gain: Long) = when {
             drop > 0 && gain > 0 -> "-$drop/+$gain"
             gain > 0 -> "+$gain"
@@ -242,7 +270,7 @@ object UsageLog {
             listOf(
                 r.label, signed(d.dropPct, d.gainPct) + "%",
                 signed(Math.round(d.dropUah / 1000.0), Math.round(d.gainUah / 1000.0)),
-                clock(d.cpuMs), clock(d.lockMs), clock(d.sshMs), clock(d.sleptMs), count(d.txPackets),
+                clock(d.cpuMs), clock(d.lockMs), clock(d.sshMs), clock(d.sleptMs), mb(d.rxBytes + d.txBytes),
             )
         }
         val all = listOf(head) + body
@@ -251,7 +279,11 @@ object UsageLog {
             cells.mapIndexed { i, c -> if (i == 0) c.padEnd(width[i]) else c.padStart(width[i]) }.joinToString("  ").trimEnd()
         }
         val key = legend.map { (k, v) -> "  ${k.padEnd(5)} $v" }
-        val procs = processes.map { (n, ms) -> "  ${clock(ms).padStart(9)}  $n" }
+        val whole = processes.sumOf { it.ms }
+        val procs = processes.flatMap { u ->
+            listOf("  ${clock(u.ms).padStart(9)}  ${percent(u.ms, whole).padStart(4)}  ${u.name}") +
+                if (u.startedMs > 0) listOf(" ".repeat(19) + "└ $started ${clock(u.startedMs)}") else emptyList()
+        }
         return (lines + "" + key + "" + heading + procs).joinToString("\n")
     }
 }
