@@ -13,6 +13,9 @@ package com.zerotoship.z2term.ime
  */
 object RomajiKana {
 
+    /** 打ちかけへ積んでよい文字コードか。0 (文字の無いキー) と制御文字 (Tab・改行・Esc など) は積まない。 */
+    fun isTypable(code: Int): Boolean = code >= 0x20 && code != 0x7f
+
     /**
      * 1 打鍵ぶん進める。
      *

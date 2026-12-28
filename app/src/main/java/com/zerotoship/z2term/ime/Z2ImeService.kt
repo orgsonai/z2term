@@ -549,7 +549,9 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             // 変換。⚠ 何も打っていないときは素の空白として通す。
             KeyEvent.KEYCODE_SPACE -> whileComposing { composing.convert() }
             // 確定。commitRaw は候補サイクル中ならその候補を確定してくれる。
-            KeyEvent.KEYCODE_ENTER -> whileComposing { composing.commitRaw() }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> whileComposing { composing.commitRaw() }
+            // 変換中は次の候補へ。何も打っていないときは素の Tab として通す (1.2.209)。
+            KeyEvent.KEYCODE_TAB -> whileComposing { composing.convert() }
             // ⚠ 打ちかけのローマ字が先。"ky" まで打って ⌫ を押したら "k" に戻る。
             KeyEvent.KEYCODE_DEL -> when {
                 romaji.isNotEmpty() -> { romaji = romaji.dropLast(1); true }
@@ -561,7 +563,9 @@ class Z2ImeService : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, 
             KeyEvent.KEYCODE_DPAD_RIGHT -> whileComposing(flush = false) { composing.moveCursorRight() }
             else -> {
                 val code = event.unicodeChar
-                if (code == 0) false else {
+                // ⚠ Tab やテンキーの Enter にも文字コードがある (制御文字)。文字として積むと、打ちかけに
+                // 空白のようなものが混ざり、相手のアプリへキーが届かなくなる (1.2.208 まで)。
+                if (!RomajiKana.isTypable(code)) false else {
                     val result = RomajiKana.feed(romaji, code.toChar())
                     romaji = result.pending
                     result.kana.forEach { composing.append(it) }

@@ -102,4 +102,10 @@ class RomajiKanaTest {
         assertEquals("ん", RomajiKana.flush("n"))
         assertEquals("か", RomajiKana.flush("ka"))
     }
+
+    @Test
+    fun `制御文字は打ちかけに積まない`() {
+        listOf(0, '\t'.code, '\n'.code, '\r'.code, 0x1b, 0x7f).forEach { assertEquals(false, RomajiKana.isTypable(it)) }
+        listOf(' ', 'a', '1', '-', '~').forEach { assertEquals(true, RomajiKana.isTypable(it.code)) }
+    }
 }

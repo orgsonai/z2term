@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.209 (versionCode 1382)** While typing Japanese on an external keyboard, Tab and the numeric keypad's Enter no longer put a blank-looking character into the text being composed. During conversion Tab moves to the next candidate and keypad Enter commits. When nothing is being composed, both go straight to the app.
+
 **1.2.208 (versionCode 1381)** With the z2k engine, creating a child process and waiting for it to end (fork) is about 20% faster. A needless check when a child ends, and needless setup for children that end right away, are gone.
 
 **1.2.207 (versionCode 1380)** On some Android versions no container (Podman, crun) would start, with "Failed to re-execute libcrun via memory file descriptor". This is fixed. It happened on an Android 15 virtual device. In the experimental Intel/AMD build, `useradd` inside a container no longer fails with "lock file already used".
