@@ -584,9 +584,16 @@ static void restore_rootfs(const char *old) {
 // ⚠ vfork の子でなければすぐに本物を呼ぶ (gdb は起動時に fork した子で TRACEME → 自分に SIGSTOP、を
 //   試す。遅らせると追われないまま止まり、gdb が待ち続ける)
 static int g_traceme;
-// 親が vfork の中で待っているか (= 自分が vfork の子か)。/proc/<親>/syscall が clone (220) で、
+static int vm_shared_with_parent(void);
+static int g_vfork_pid;  // メモリを分けた vfork (x86_64 の Android。x86_android_legacy) で生まれた自分の pid
+// 親が vfork の中で待っているか (= 自分が vfork の子か)。親とメモリを共有していれば vfork の子。
+// ⚠ 1.2.211 までは下の /proc/<親>/syscall だけで見ていた。親が clone の中で眠りにつく前に子が先に走ると、そこは
+//   「running」で見分けられず、すぐに本物の TRACEME を呼んで、上の止まり方をした (混んでいる端末の gdb で 1% ほど)
+// 残り (メモリを共有しない CLONE_VFORK をプログラムが直に呼んだとき) は、/proc/<親>/syscall が clone (220) で、
 // フラグに CLONE_VFORK (0x4000) が立っていれば 1
 static int parent_in_vfork(void) {
+    if (vm_shared_with_parent()) return 1;
+    if (g_vfork_pid && g_vfork_pid == (int)sc(SYS_getpid, 0, 0, 0, 0, 0, 0)) return 1;
     long pp = sc(SYS_getppid, 0, 0, 0, 0, 0, 0);
     char path[40], buf[96];
     size_t o = put_str_raw(path, "/proc/");
@@ -5327,6 +5334,9 @@ static void on_sigsys_body(int sig, siginfo_t *si, void *ucv) {
     }
 #if defined(__x86_64__)
     if (conv) {
+        // メモリを分けた vfork の子 (pid の名前空間の中では親が待たない普通の fork になるので除く)
+        if (si->si_syscall == SYS_vfork && v.r[0] == 0 && !g_pid.t && !g_pidc.t)
+            g_vfork_pid = (int)z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0);
         if (v.post) x86_legacy_post(&v);
         x86_regs_store(ucv, &v);
     }

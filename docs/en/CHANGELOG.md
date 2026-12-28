@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.212 (versionCode 1385)** On z2k, starting a program from gdb could occasionally hang. This is fixed.
+
+It was more likely when the phone was busy.
+
 **1.2.211 (versionCode 1384)** Usage history is easier to read.
 
 - You can compare what used the CPU by percentage and bar length. A closed row also names the main users.
