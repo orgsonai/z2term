@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.215 (versionCode 1388)** On Android installed on a PC (the experimental Intel/AMD build), Podman (crun) containers never started and hung. This is fixed.
+
+On every device, when crun fails to start a container, it now ends with an error instead of hanging.
+
 **1.2.214 (versionCode 1387)** On z2k, programs waiting for a result with C++ `std::future` could occasionally wait forever. This is fixed.
 
 When the result arrived just as the wait began, z2k erased the mark saying it was ready. This was the other reason gdb could occasionally hang.

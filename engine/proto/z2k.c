@@ -2604,7 +2604,9 @@ static int cg_sig_tree(long pid, int sig, int depth, long self, int *stop_self) 
             z2_raw_svc(SYS_close, pd, 0, 0, 0, 0, 0);
         }
     }
-    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0) { cnt++; if (sig == 9) cg_kill_note(pid, depth); }
+    // 終わって親の wait を待つだけのもの (ゾンビ) は、本物の cgroup.events の populated と同じく数えない (1.2.215)。
+    // crun は始めるのに失敗すると、止めた子を wait する前に populated 0 を待つので、数えると永久に終わらなかった
+    if (z2_raw_svc(SYS_kill, pid, 0, 0, 0, 0, 0) == 0 && !rob_owner_gone((int)pid)) { cnt++; if (sig == 9) cg_kill_note(pid, depth); }
     if (pid == self) *stop_self = 1;
     else if (sig) z2_raw_svc(SYS_kill, pid, sig, 0, 0, 0, 0);
     return cnt;
@@ -5560,7 +5562,16 @@ static void on_sigsys_inner(int sig, siginfo_t *si, void *ucv, unsigned long lon
         // cgroup の装置の制限 (BPF_PROG_TYPE_CGROUP_DEVICE。crun は cgroup を使うとき作る)。cgroup は §cg の見せかけで
         // 制限は効かないので、読み込み・取り付けは受けたことにする (下のフィルタで捕まえる番号だけ来る)
         long cmd = (long)r[0];
-        if (cmd == 5 /* BPF_PROG_LOAD */) r[0] = (unsigned long long)z2_raw_svc(SYS_memfd_create, (long)"z2k-bpf", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
+        if (cmd == 0 /* BPF_MAP_CREATE */) {
+            // cgroup ごとの表 (BPF_MAP_TYPE_CGROUP_STORAGE) は、取り付けが見せかけなので使えない。作れないと答える (1.2.215)。
+            // crun 1.32 は表を作れると、取り付けた後に規則を書き込む。スマホのカーネルは作らせないので古い方法へ回るが、
+            // 作らせるカーネル (PC の Android) では、本物の表に「取り付けた cgroup」が無く、書き込みが失敗していた
+            uint32_t type = 0;
+            struct { void *b; unsigned long l; } li = { &type, 4 }, ri = { (void *)r[1], 4 };
+            z2_raw_svc(SYS_process_vm_readv, z2_raw_svc(SYS_getpid, 0, 0, 0, 0, 0, 0), (long)&li, 1, (long)&ri, 1, 0);
+            r[0] = type == 19 ? (unsigned long long)-EPERM : (unsigned long long)z2trap_fwd6(nr, r);
+        }
+        else if (cmd == 5 /* BPF_PROG_LOAD */) r[0] = (unsigned long long)z2_raw_svc(SYS_memfd_create, (long)"z2k-bpf", 1 /* MFD_CLOEXEC */, 0, 0, 0, 0);
         else if (cmd == 16 /* BPF_PROG_QUERY */) {
             if (r[1] && r[2] >= 28) *(uint32_t *)((char *)r[1] + 24) = 0;  // query.prog_cnt (u32 が 4 つ・u64 の prog_ids の後)
             r[0] = r[1] ? 0 : (unsigned long long)-EFAULT;
@@ -5940,8 +5951,8 @@ static void install_filter(const char *trap_spec) {
     if (z2trap_install_argtrap(SYS_socket, 0, netlink, 1, Z2K_TAG) != 0) die("socket のフィルタを入れられない", 0, 0);
     if (z2trap_install_argtrap(SYS_prctl, 0, setsec, g_fakeroot ? (int)(sizeof(setsec) / sizeof(setsec[0])) : 1, Z2K_TAG) != 0) die("prctl のフィルタを入れられない", 0, 0);
     if (g_fakeroot) {  // bpf の cgroup の装置の制限の操作だけ (crun が cgroup を使うとき。上の処理役の bpf)
-        static const uint32_t bpfc[] = { 5 /* PROG_LOAD */, 6 /* OBJ_PIN */, 8 /* PROG_ATTACH */, 9 /* PROG_DETACH */, 16 /* PROG_QUERY */ };
-        if (z2trap_install_argtrap(SYS_bpf, 0, bpfc, 5, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);
+        static const uint32_t bpfc[] = { 0 /* MAP_CREATE */, 5 /* PROG_LOAD */, 6 /* OBJ_PIN */, 8 /* PROG_ATTACH */, 9 /* PROG_DETACH */, 16 /* PROG_QUERY */ };
+        if (z2trap_install_argtrap(SYS_bpf, 0, bpfc, 6, Z2K_TAG) != 0) die("bpf のフィルタを入れられない", 0, 0);
     }
     // netlink の代わりの fd (NL_FD_LO..NL_FD_HI) への送受信だけ (§nl)。入れたことを起動し直しへ "n" で伝える
     // (古い版のフィルタのまま起動し直した z2k は、代わりを渡しても送受信を受け取れないため)
