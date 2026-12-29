@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">无法使用此屏幕。会话仍在运行。</string>
     <string name="settings_gui_direct">直接显示本地 GUI</string>
     <string name="settings_gui_direct_desc">直接读取本地帧缓冲。首次使用时安装用于显示的 Xvfb。适用于新建 GUI 标签页。分辨率在启动时固定，无 GPU 加速。</string>
+    <string name="settings_gui_size">GUI 屏幕大小</string>
+    <string name="settings_gui_size_fit">适合手机</string>
+    <string name="settings_gui_size_desc">适用于新建 GUI 标签页。横向大小在旋转手机后保持不变。“适合手机”使用启动 GUI 时的显示区域，竖屏打开时会是竖长的画面。选择后还会显示 GUI 放大倍率滑块。</string>
+    <string name="settings_gui_size_width">宽</string>
+    <string name="settings_gui_size_height">高</string>
+    <string name="settings_gui_size_limit">宽和高各为 %1$d 到 %2$d，总像素数不超过 %3$,d。</string>
+    <string name="settings_gui_size_apply">设为 %1$s</string>
     <string name="group_default_name">分组 %1$d</string>
     <string name="group_full">一个分组最多容纳 %1$d 个标签页。</string>
     <string name="group_apply_direction">按此方向重新排列</string>

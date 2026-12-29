@@ -2,6 +2,18 @@
 
 Changes in each version, newest first.
 
+**1.2.219 (versionCode 1392)** The GUI screen size can also be entered as a width and height: 320 to 4096 each, up to 8,388,608 pixels in total.
+
+**1.2.218 (versionCode 1391)** You can now choose the GUI screen size. In Settings, "GUI → GUI screen size" offers 1280×720, 1600×900, 1920×1080 and "Fit to phone".
+
+The default is now the wide 1280×720. Choose "Fit to phone" to fill the visible area as before. The change applies to newly opened GUI tabs. With "Direct local GUI display" off (VNC), and for remote screens, nothing changes.
+
+**1.2.217 (versionCode 1390)** The GUI screen updated only about once a second and felt very slow. This is fixed.
+
+Since 1.2.117, redrawing just the changed part right away had not been working. Only the direct display (the default) was affected.
+
+On an OS with X server 26 (such as Arch), apps made full screen inside the GUI did not fit the screen. This is fixed too.
+
 **1.2.216 (versionCode 1389)** On Android installed on a PC (the experimental Intel/AMD build), Docker containers could not reach each other by name. This is fixed.
 
 On every device, commands started at the same time from several network namespaces could run in the wrong namespace. This is fixed.

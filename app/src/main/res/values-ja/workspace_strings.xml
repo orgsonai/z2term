@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">この画面には表示できません。セッションは継続しています。</string>
     <string name="settings_gui_direct">ローカル GUI を直接表示</string>
     <string name="settings_gui_direct_desc">画面データを直接読み取ります。表示に使う Xvfb を初回起動時に導入します。新しく開いた GUI タブに適用。解像度は起動時に固定され、GPU 高速化は行いません。</string>
+    <string name="settings_gui_size">GUI の画面の大きさ</string>
+    <string name="settings_gui_size_fit">スマホに合わせる</string>
+    <string name="settings_gui_size_desc">新しく開いた GUI タブに適用。横長の大きさは、スマホの向きを変えてもそのままです。「スマホに合わせる」は起動したときの表示範囲いっぱいの大きさになり、縦に持って開くと縦長になります。これを選ぶと「GUI 表示倍率」も出ます。</string>
+    <string name="settings_gui_size_width">幅</string>
+    <string name="settings_gui_size_height">高さ</string>
+    <string name="settings_gui_size_limit">幅・高さはそれぞれ %1$d〜%2$d、画素の合計は %3$,d まで。</string>
+    <string name="settings_gui_size_apply">%1$s にする</string>
     <string name="group_default_name">グループ %1$d</string>
     <string name="group_full">1 つのグループに入るのは %1$d 枚までです。</string>
     <string name="group_apply_direction">この向きに並べ直す</string>

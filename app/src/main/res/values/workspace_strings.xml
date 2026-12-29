@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">Cannot use this display. The session is still running.</string>
     <string name="settings_gui_direct">Direct local GUI display</string>
     <string name="settings_gui_direct_desc">Reads the local framebuffer directly. Uses Xvfb for display; it is downloaded on first use. Applies to newly opened GUI tabs. Fixed starting resolution; no GPU acceleration.</string>
+    <string name="settings_gui_size">GUI screen size</string>
+    <string name="settings_gui_size_fit">Fit to phone</string>
+    <string name="settings_gui_size_desc">Applies to newly opened GUI tabs. Wide sizes stay the same whichever way you hold the phone. “Fit to phone” uses the area shown when the GUI starts, so it is tall if you open it in portrait. Choosing it also shows the GUI magnification slider.</string>
+    <string name="settings_gui_size_width">Width</string>
+    <string name="settings_gui_size_height">Height</string>
+    <string name="settings_gui_size_limit">Width and height: %1$d to %2$d each, up to %3$,d pixels in total.</string>
+    <string name="settings_gui_size_apply">Use %1$s</string>
     <string name="group_default_name">Group %1$d</string>
     <string name="group_full">A group holds up to %1$d tabs.</string>
     <string name="group_apply_direction">Rearrange in this direction</string>

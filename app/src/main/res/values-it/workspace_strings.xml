@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">Impossibile usare questo display. La sessione è ancora in esecuzione.</string>
     <string name="settings_gui_direct">Visualizzazione diretta della GUI locale</string>
     <string name="settings_gui_direct_desc">Legge direttamente il framebuffer locale. Usa Xvfb per la visualizzazione; il pacchetto viene scaricato al primo utilizzo. Si applica alle schede GUI aperte da ora. Risoluzione iniziale fissa; nessuna accelerazione GPU.</string>
+    <string name="settings_gui_size">Dimensioni dello schermo GUI</string>
+    <string name="settings_gui_size_fit">Adatta al telefono</string>
+    <string name="settings_gui_size_desc">Si applica alle schede GUI aperte da ora. Le dimensioni larghe non cambiano ruotando il telefono. “Adatta al telefono” usa l’area visibile all’avvio, quindi è alta e stretta se la apri in verticale. Se la scegli, compare anche il cursore di ingrandimento della GUI.</string>
+    <string name="settings_gui_size_width">Larghezza</string>
+    <string name="settings_gui_size_height">Altezza</string>
+    <string name="settings_gui_size_limit">Larghezza e altezza: da %1$d a %2$d ciascuna, al massimo %3$,d pixel in totale.</string>
+    <string name="settings_gui_size_apply">Usa %1$s</string>
     <string name="group_default_name">Gruppo %1$d</string>
     <string name="group_full">Un gruppo contiene fino a %1$d schede.</string>
     <string name="group_apply_direction">Riordina in questa direzione</string>

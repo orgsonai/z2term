@@ -120,7 +120,7 @@ internal class X11Input private constructor(private val socket: LocalSocket) : C
         atomProperty = internAtom("Z2TERM_SELECTION")
         // InputOnly window that owns selections and receives converted ones.
         // x,y = 0; 1x1; border 0, class InputOnly (2); visual CopyFromParent; event-mask
-        send(1, 0, words(window, root, 0, 1 shl 16 or 1, 2, 0, 0x800, PROPERTY_CHANGE_MASK))
+        send(1, 0, words(window, root, 0, 1 shl 16 or 1, 2 shl 16, 0, 0x800, PROPERTY_CHANGE_MASK))
         queryExtension("XFIXES")?.let { fixes ->
             val opcode = fixes.u8(9)
             directReply(send(opcode, 0, words(5, 0))) // XFixesQueryVersion

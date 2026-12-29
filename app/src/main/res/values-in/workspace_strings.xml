@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">Layar ini tidak bisa dipakai. Sesi tetap berjalan.</string>
     <string name="settings_gui_direct">Tampilan GUI lokal langsung</string>
     <string name="settings_gui_direct_desc">Membaca framebuffer lokal secara langsung. Memakai Xvfb untuk tampilan; paket diunduh saat pertama dipakai. Berlaku untuk tab GUI yang dibuka setelahnya. Resolusi awal tetap; tanpa akselerasi GPU.</string>
+    <string name="settings_gui_size">Ukuran layar GUI</string>
+    <string name="settings_gui_size_fit">Sesuaikan dengan ponsel</string>
+    <string name="settings_gui_size_desc">Berlaku untuk tab GUI yang dibuka setelahnya. Ukuran lebar tetap sama walau ponsel diputar. “Sesuaikan dengan ponsel” memakai area yang terlihat saat GUI dimulai, jadi memanjang ke atas jika dibuka dalam posisi tegak. Jika dipilih, penggeser pembesaran GUI juga muncul.</string>
+    <string name="settings_gui_size_width">Lebar</string>
+    <string name="settings_gui_size_height">Tinggi</string>
+    <string name="settings_gui_size_limit">Lebar dan tinggi: masing-masing %1$d sampai %2$d, total paling banyak %3$,d piksel.</string>
+    <string name="settings_gui_size_apply">Gunakan %1$s</string>
     <string name="group_default_name">Grup %1$d</string>
     <string name="group_full">Satu grup memuat hingga %1$d tab.</string>
     <string name="group_apply_direction">Susun ulang ke arah ini</string>

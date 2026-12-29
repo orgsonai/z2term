@@ -136,6 +136,7 @@ import com.zerotoship.z2term.distro.DistroSpec
 import com.zerotoship.z2term.gui.GuiKeyMapper
 import com.zerotoship.z2term.gui.GuiScreen
 import com.zerotoship.z2term.gui.GuiSession
+import com.zerotoship.z2term.gui.GuiSize
 import com.zerotoship.z2term.gui.RemoteDesktopClient
 import com.zerotoship.z2term.proot.Z2TERM_ALPINE_DESKTOP_SCHEMA
 import com.zerotoship.z2term.settings.AppSettings
@@ -1422,8 +1423,7 @@ private fun GuiTabScreen(
         val mag = snap.guiMagnification.coerceIn(
             AppSettings.MIN_GUI_MAGNIFICATION, AppSettings.MAX_GUI_MAGNIFICATION
         )
-        val w = (size.width / mag).toInt().coerceIn(320, 4096)
-        val h = (size.height / mag).toInt().coerceIn(320, 4096)
+        val (w, h) = GuiSize.startSize(snap.guiSize, gui.localDirect, size.width, size.height, mag)
         val installed = guiPackagesInstalled(context, gui.distroId ?: snap.distroId, gui.localDirect)
         // 確認 ON かつ未導入 (通信が走る) のときだけダイアログ。
         // 導入済み、または確認 OFF ならそのまま起動する。

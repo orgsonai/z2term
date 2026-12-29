@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.zerotoship.z2term.gui.GuiSize
 import com.zerotoship.z2term.channel.KeystoreCrypt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -125,6 +126,8 @@ class AppSettings(private val context: Context) {
          */
         val guiAudioEnabled: Boolean = DEFAULT_GUI_AUDIO,
         val guiDirect: Boolean = true,
+        /** 直接表示の画面の大きさ ([GuiSize])。 */
+        val guiSize: String = GuiSize.DEFAULT,
         /**
          * GUI の表示倍率。1.0 = 端末画素そのまま (最も精細)、大きいほど低解像度＝表示が大きい。
          * Xvnc の仮想画面解像度 = 表示領域px / 倍率 で決まる (次回 GUI 起動から反映)。
@@ -770,6 +773,7 @@ class AppSettings(private val context: Context) {
             confirmBeforeDownload = p[KEY_CONFIRM_DOWNLOAD] ?: DEFAULT_CONFIRM_DOWNLOAD,
             guiAudioEnabled = p[KEY_GUI_AUDIO] ?: DEFAULT_GUI_AUDIO,
             guiDirect = p[KEY_GUI_DIRECT] ?: true, // 1.1.107 から既定 ON。自分で OFF にした人はそのまま
+            guiSize = GuiSize.normalize(p[KEY_GUI_SIZE]),
             guiMagnification = p[KEY_GUI_MAGNIFICATION] ?: DEFAULT_GUI_MAGNIFICATION,
             guiHoldRingDelayMs = (p[KEY_GUI_HOLD_RING_DELAY] ?: DEFAULT_GUI_HOLD_RING_DELAY_MS)
                 .coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS),
@@ -1200,6 +1204,10 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_CONFIRM_DOWNLOAD] = enabled }
     }
 
+    suspend fun setGuiSize(value: String) {
+        context.dataStore.edit { it[KEY_GUI_SIZE] = GuiSize.normalize(value) }
+    }
+
     suspend fun setGuiDirect(enabled: Boolean) {
         context.dataStore.edit { it[KEY_GUI_DIRECT] = enabled }
     }
@@ -1488,6 +1496,7 @@ class AppSettings(private val context: Context) {
         private val KEY_SPECIAL_KEY_BAR = booleanPreferencesKey("special_key_bar")
         private val KEY_CONFIRM_DOWNLOAD = booleanPreferencesKey("confirm_before_download")
         private val KEY_GUI_DIRECT = booleanPreferencesKey("gui_direct")
+        private val KEY_GUI_SIZE = stringPreferencesKey("gui_size")
         private val KEY_GUI_AUDIO = booleanPreferencesKey("gui_audio_enabled")
         private val KEY_GUI_MAGNIFICATION = floatPreferencesKey("gui_magnification")
         private val KEY_GUI_HOLD_RING_DELAY = intPreferencesKey("gui_hold_ring_delay_ms")

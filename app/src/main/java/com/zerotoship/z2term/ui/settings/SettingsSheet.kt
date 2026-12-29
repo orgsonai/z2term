@@ -97,6 +97,7 @@ import com.zerotoship.z2term.distro.DistroBundle
 import com.zerotoship.z2term.distro.DistroSpec
 import com.zerotoship.z2term.emulator.AvailableThemes
 import com.zerotoship.z2term.emulator.TerminalTheme
+import com.zerotoship.z2term.gui.GuiSize
 import com.zerotoship.z2term.legal.LicensesDialog
 import com.zerotoship.z2term.proot.ProotLauncher
 import com.zerotoship.z2term.proot.RootProbe
@@ -1359,20 +1360,43 @@ fun SettingsSheet(
                     checked = settings.guiDirect,
                     onChange = { session.setGuiDirect(it) }
                 )
+                if (settings.guiDirect) {
+                    Section(title = stringResource(R.string.settings_gui_size)) {
+                        // 数値で決めた大きさは、一覧の後ろに足して選ばれていることを見せる。
+                        val sizes = (GuiSize.OPTIONS + settings.guiSize).distinct()
+                        ChipRow(
+                            options = sizes,
+                            labels = sizes.associateWith {
+                                if (it == GuiSize.FIT) stringResource(R.string.settings_gui_size_fit) else it.replace("x", "×")
+                            },
+                            selected = settings.guiSize,
+                            onSelect = { session.setGuiSize(it) }
+                        )
+                        GuiCustomSizeFields(settings.guiSize) { session.setGuiSize(it) }
+                        Text(
+                            text = stringResource(R.string.settings_gui_size_desc),
+                            color = ZtsTextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
                 ToggleField(
                     title = stringResource(R.string.settings_gui_audio),
                     description = stringResource(R.string.settings_gui_audio_desc),
                     checked = settings.guiAudioEnabled,
                     onChange = { session.setGuiAudioEnabled(it) }
                 )
-                SliderField(
-                    title = stringResource(R.string.settings_gui_magnification),
-                    value = settings.guiMagnification,
-                    range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
-                    steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
-                    valueLabel = { "%.1f×".format(it) },
-                    onChange = { session.setGuiMagnification(it) }
-                )
+                // 固定の大きさでは倍率を使わないので出さない。
+                if (!settings.guiDirect || settings.guiSize == GuiSize.FIT) {
+                    SliderField(
+                        title = stringResource(R.string.settings_gui_magnification),
+                        value = settings.guiMagnification,
+                        range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
+                        steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
+                        valueLabel = { "%.1f×".format(it) },
+                        onChange = { session.setGuiMagnification(it) }
+                    )
+                }
                 // ジェスチャーごとの動き・時間・速さ (1.1.116 で別画面に作ったものを 1.1.118 でここへ)。
                 GuiTouchSettings(settings = settings, session = session)
             }
@@ -4260,6 +4284,31 @@ private fun LogSizeWarning(bytes: Long, prepend: Boolean, path: String) {
             label = stringResource(R.string.settings_log_size_warn_cmd_label),
             command = ": > $path"
         )
+    }
+}
+
+/** GUI の画面の大きさを数値で決める欄 (1.2.219)。打っている途中の値で保存しないよう、ボタンで決める。 */
+@Composable
+private fun GuiCustomSizeFields(current: String, onApply: (String) -> Unit) {
+    val sides = (if (current == GuiSize.FIT) GuiSize.DEFAULT else current).split('x')
+    var width by remember(current) { mutableStateOf(sides[0]) }
+    var height by remember(current) { mutableStateOf(sides[1]) }
+    val entered = GuiSize.custom(width, height)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.weight(1f)) {
+            TextField(stringResource(R.string.settings_gui_size_width), GuiSize.MIN_SIDE.toString(), width, numeric = true) { width = it }
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            TextField(stringResource(R.string.settings_gui_size_height), GuiSize.MIN_SIDE.toString(), height, numeric = true) { height = it }
+        }
+    }
+    Text(
+        text = stringResource(R.string.settings_gui_size_limit, GuiSize.MIN_SIDE, GuiSize.MAX_SIDE, GuiSize.MAX_PIXELS),
+        color = if (entered == null) ZtsError else ZtsTextSecondary,
+        fontSize = 11.sp
+    )
+    if (entered != null && entered != current) {
+        ActionButton(label = stringResource(R.string.settings_gui_size_apply, entered.replace("x", "×"))) { onApply(entered) }
     }
 }
 

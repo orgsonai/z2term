@@ -608,7 +608,11 @@ fun z2guiScript(
         |  if [ "${d}BACKEND" = direct ]; then
         |    (umask 077; mkdir -p "${d}4") || return 1
         |    [ ! -L "${d}4/Xvfb_screen0" ] || { echo "Invalid framebuffer path" >&2; return 1; }
-        |    (umask 077; exec setsid "${d}1" "${d}2" -screen 0 "${d}{3}x24" -fbdir "${d}4" -nolisten tcp -extension MIT-SHM -nocursor -noreset) </dev/null >"${d}6" 2>&1 &
+        |    # Xvfb 26 は -crtcs を付けないと、-screen の大きさによらずモニターを 1280x1024 と報告し、
+        |    # 全画面にしたアプリが画面に合わない (1.2.217)。21 までにこの指定は無いので、あるときだけ付ける。
+        |    CRTCS=''
+        |    "${d}1" -help 2>&1 | grep -q -e '^-crtcs ' && CRTCS="-crtcs 1@${d}3"
+        |    (umask 077; exec setsid "${d}1" "${d}2" -screen 0 "${d}{3}x24" ${d}CRTCS -fbdir "${d}4" -nolisten tcp -extension MIT-SHM -nocursor -noreset) </dev/null >"${d}6" 2>&1 &
         |  else
         |    setsid "${d}1" "${d}2" -geometry "${d}3" -depth 24 -SecurityTypes None -localhost -rfbport "${d}5" -extension MIT-SHM -noreset </dev/null >"${d}6" 2>&1 &
         |  fi

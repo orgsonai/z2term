@@ -74,7 +74,10 @@ internal class X11Damage private constructor(private val socket: LocalSocket) : 
         if (packet.getInt(8) < 2) throw IOException("XFixes regions unavailable")
 
         request(fixesOpcode, 5, regionId) // XFixesCreateRegion
-        request(damageOpcode, 1, damageId, root, 3 shl 24) // DamageCreate, ReportNonEmpty
+        // The level is one byte followed by three unused ones, so little-endian puts it in the low byte.
+        // 1.2.117 kept the big-endian `3 shl 24`: the server read level 0 (raw rectangles), which never
+        // accumulates a region, so takeBounds() was always empty and only the full read every second was shown.
+        request(damageOpcode, 1, damageId, root, 3) // DamageCreate, ReportNonEmpty
         output.flush()
     }
 

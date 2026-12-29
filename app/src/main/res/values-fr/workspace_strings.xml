@@ -24,6 +24,13 @@
     <string name="workspace_display_failed">Impossible d’utiliser cet écran. La session continue de tourner.</string>
     <string name="settings_gui_direct">Affichage local direct de la GUI</string>
     <string name="settings_gui_direct_desc">Lit directement le framebuffer local. Utilise Xvfb pour l’affichage ; le paquet est téléchargé à la première utilisation. S’applique aux onglets GUI ouverts ensuite. Résolution de départ fixe ; pas d’accélération GPU.</string>
+    <string name="settings_gui_size">Taille de l’écran GUI</string>
+    <string name="settings_gui_size_fit">Adapter au téléphone</string>
+    <string name="settings_gui_size_desc">S’applique aux onglets GUI ouverts ensuite. Les tailles larges ne changent pas quand vous tournez le téléphone. « Adapter au téléphone » utilise la zone visible au démarrage, donc tout en hauteur si vous l’ouvrez en portrait. Ce choix affiche aussi le curseur d’agrandissement de la GUI.</string>
+    <string name="settings_gui_size_width">Largeur</string>
+    <string name="settings_gui_size_height">Hauteur</string>
+    <string name="settings_gui_size_limit">Largeur et hauteur : de %1$d à %2$d chacune, %3$,d pixels au total au maximum.</string>
+    <string name="settings_gui_size_apply">Utiliser %1$s</string>
     <string name="group_default_name">Groupe %1$d</string>
     <string name="group_full">Un groupe contient jusqu\'à %1$d onglets.</string>
     <string name="group_apply_direction">Réorganiser dans ce sens</string>
