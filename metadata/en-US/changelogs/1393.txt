@@ -1,0 +1,8 @@
+1.2.220
+
+- Fixed the GUI updating only about once a second.
+- Choose the GUI screen size. The default is now a wide 1280×720; pick "Fit to phone" for the old size.
+- Full-screen apps in the GUI now fit the screen.
+- Japanese on an external keyboard converts segment by segment, as on a PC.
+- Usage history makes it easier to compare what used the CPU.
+- z2k: gdb and others no longer hang occasionally, and forking is about 20% faster.
