@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">Đọc trực tiếp bộ đệm khung cục bộ. Dùng Xvfb để hiển thị; gói được tải về khi dùng lần đầu. Áp dụng cho các thẻ GUI mới mở. Độ phân giải ban đầu cố định; không tăng tốc GPU.</string>
     <string name="settings_gui_size">Kích thước màn hình GUI</string>
     <string name="settings_gui_size_fit">Vừa với điện thoại</string>
-    <string name="settings_gui_size_desc">Áp dụng cho các thẻ GUI mới mở. Các kích thước ngang giữ nguyên khi bạn xoay điện thoại. “Vừa với điện thoại” dùng vùng hiển thị lúc khởi động GUI, nên sẽ dài theo chiều dọc nếu bạn mở khi cầm dọc. Khi chọn mục này, thanh trượt phóng to GUI cũng hiện ra.</string>
+    <string name="settings_gui_size_desc">Áp dụng cho các thẻ GUI mới mở. Các kích thước ngang giữ nguyên khi bạn xoay điện thoại. “Vừa với điện thoại” dùng vùng hiển thị lúc khởi động GUI, nên sẽ dài theo chiều dọc nếu bạn mở khi cầm dọc.</string>
     <string name="settings_gui_size_width">Chiều rộng</string>
     <string name="settings_gui_size_height">Chiều cao</string>
     <string name="settings_gui_size_limit">Chiều rộng và chiều cao: mỗi cạnh từ %1$d đến %2$d, tổng tối đa %3$,d điểm ảnh.</string>

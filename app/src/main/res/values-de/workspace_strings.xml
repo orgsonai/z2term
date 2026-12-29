@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">Liest den lokalen Framebuffer direkt. Nutzt Xvfb zur Anzeige; das Paket wird beim ersten Mal heruntergeladen. Gilt für neu geöffnete GUI-Tabs. Feste Startauflösung; keine GPU-Beschleunigung.</string>
     <string name="settings_gui_size">GUI-Bildschirmgröße</string>
     <string name="settings_gui_size_fit">An Handy anpassen</string>
-    <string name="settings_gui_size_desc">Gilt für neu geöffnete GUI-Tabs. Breite Größen bleiben gleich, egal wie du das Handy hältst. „An Handy anpassen“ nutzt die beim Start sichtbare Fläche und ist im Hochformat entsprechend hoch. Dann erscheint auch der Regler für die GUI-Vergrößerung.</string>
+    <string name="settings_gui_size_desc">Gilt für neu geöffnete GUI-Tabs. Breite Größen bleiben gleich, egal wie du das Handy hältst. „An Handy anpassen“ nutzt die beim Start sichtbare Fläche und ist im Hochformat entsprechend hoch.</string>
     <string name="settings_gui_size_width">Breite</string>
     <string name="settings_gui_size_height">Höhe</string>
     <string name="settings_gui_size_limit">Breite und Höhe: je %1$d bis %2$d, insgesamt höchstens %3$,d Pixel.</string>

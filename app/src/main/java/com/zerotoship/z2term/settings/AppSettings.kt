@@ -128,6 +128,8 @@ class AppSettings(private val context: Context) {
         val guiDirect: Boolean = true,
         /** 直接表示の画面の大きさ ([GuiSize])。 */
         val guiSize: String = GuiSize.DEFAULT,
+        /** 大きさを決めたときの表示倍率。[guiMagnification] は表示領域に合わせるときと VNC 用。 */
+        val guiSizeMagnification: Float = DEFAULT_GUI_SIZE_MAGNIFICATION,
         /**
          * GUI の表示倍率。1.0 = 端末画素そのまま (最も精細)、大きいほど低解像度＝表示が大きい。
          * Xvnc の仮想画面解像度 = 表示領域px / 倍率 で決まる (次回 GUI 起動から反映)。
@@ -774,6 +776,8 @@ class AppSettings(private val context: Context) {
             guiAudioEnabled = p[KEY_GUI_AUDIO] ?: DEFAULT_GUI_AUDIO,
             guiDirect = p[KEY_GUI_DIRECT] ?: true, // 1.1.107 から既定 ON。自分で OFF にした人はそのまま
             guiSize = GuiSize.normalize(p[KEY_GUI_SIZE]),
+            guiSizeMagnification = (p[KEY_GUI_SIZE_MAGNIFICATION] ?: DEFAULT_GUI_SIZE_MAGNIFICATION)
+                .coerceIn(MIN_GUI_MAGNIFICATION, MAX_GUI_MAGNIFICATION),
             guiMagnification = p[KEY_GUI_MAGNIFICATION] ?: DEFAULT_GUI_MAGNIFICATION,
             guiHoldRingDelayMs = (p[KEY_GUI_HOLD_RING_DELAY] ?: DEFAULT_GUI_HOLD_RING_DELAY_MS)
                 .coerceIn(MIN_GUI_HOLD_RING_DELAY_MS, MAX_GUI_HOLD_RING_DELAY_MS),
@@ -1208,6 +1212,12 @@ class AppSettings(private val context: Context) {
         context.dataStore.edit { it[KEY_GUI_SIZE] = GuiSize.normalize(value) }
     }
 
+    suspend fun setGuiSizeMagnification(value: Float) {
+        context.dataStore.edit {
+            it[KEY_GUI_SIZE_MAGNIFICATION] = value.coerceIn(MIN_GUI_MAGNIFICATION, MAX_GUI_MAGNIFICATION)
+        }
+    }
+
     suspend fun setGuiDirect(enabled: Boolean) {
         context.dataStore.edit { it[KEY_GUI_DIRECT] = enabled }
     }
@@ -1412,6 +1422,8 @@ class AppSettings(private val context: Context) {
         const val DEFAULT_GUI_AUDIO = false
         /** GUI 表示倍率の既定。1.5 = 解像度を 2/3 にして表示を一回り大きく (細かすぎ対策)。 */
         const val DEFAULT_GUI_MAGNIFICATION = 1.5f
+        /** 大きさを決めたときは、選んだ数値どおりの大きさから始める。 */
+        const val DEFAULT_GUI_SIZE_MAGNIFICATION = 1.0f
         /** 0.5 = 仮想画面を 2 倍解像度にして縮小表示 (より細かく・広く)。1.0 が等倍。 */
         const val MIN_GUI_MAGNIFICATION = 0.5f
         const val MAX_GUI_MAGNIFICATION = 3.0f
@@ -1497,6 +1509,7 @@ class AppSettings(private val context: Context) {
         private val KEY_CONFIRM_DOWNLOAD = booleanPreferencesKey("confirm_before_download")
         private val KEY_GUI_DIRECT = booleanPreferencesKey("gui_direct")
         private val KEY_GUI_SIZE = stringPreferencesKey("gui_size")
+        private val KEY_GUI_SIZE_MAGNIFICATION = floatPreferencesKey("gui_size_magnification")
         private val KEY_GUI_AUDIO = booleanPreferencesKey("gui_audio_enabled")
         private val KEY_GUI_MAGNIFICATION = floatPreferencesKey("gui_magnification")
         private val KEY_GUI_HOLD_RING_DELAY = intPreferencesKey("gui_hold_ring_delay_ms")

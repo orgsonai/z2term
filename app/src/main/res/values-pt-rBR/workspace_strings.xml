@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">Lê o framebuffer local diretamente. Usa o Xvfb para exibir; o pacote é baixado no primeiro uso. Vale para as abas de GUI abertas depois disso. Resolução inicial fixa; sem aceleração por GPU.</string>
     <string name="settings_gui_size">Tamanho da tela da GUI</string>
     <string name="settings_gui_size_fit">Ajustar ao celular</string>
-    <string name="settings_gui_size_desc">Vale para as abas de GUI abertas depois disso. Os tamanhos largos não mudam ao girar o celular. “Ajustar ao celular” usa a área visível ao iniciar a GUI, então fica alta se você abrir na vertical. Ao escolher essa opção, aparece também o controle de ampliação da GUI.</string>
+    <string name="settings_gui_size_desc">Vale para as abas de GUI abertas depois disso. Os tamanhos largos não mudam ao girar o celular. “Ajustar ao celular” usa a área visível ao iniciar a GUI, então fica alta se você abrir na vertical.</string>
     <string name="settings_gui_size_width">Largura</string>
     <string name="settings_gui_size_height">Altura</string>
     <string name="settings_gui_size_limit">Largura e altura: de %1$d a %2$d cada, até %3$,d pixels no total.</string>

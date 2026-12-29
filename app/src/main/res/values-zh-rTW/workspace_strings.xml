@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">直接讀取本機幀緩衝。首次使用時安裝用於顯示的 Xvfb。適用於新建 GUI 分頁。解析度在啟動時固定，無 GPU 加速。</string>
     <string name="settings_gui_size">GUI 螢幕大小</string>
     <string name="settings_gui_size_fit">符合手機</string>
-    <string name="settings_gui_size_desc">適用於新建 GUI 分頁。橫向大小在旋轉手機後保持不變。「符合手機」使用啟動 GUI 時的顯示區域，直向開啟時會是直長的畫面。選擇後還會顯示 GUI 放大倍率滑桿。</string>
+    <string name="settings_gui_size_desc">適用於新建 GUI 分頁。橫向大小在旋轉手機後保持不變。「符合手機」使用啟動 GUI 時的顯示區域，直向開啟時會是直長的畫面。</string>
     <string name="settings_gui_size_width">寬</string>
     <string name="settings_gui_size_height">高</string>
     <string name="settings_gui_size_limit">寬和高各為 %1$d 到 %2$d，總像素數不超過 %3$,d。</string>

@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">Membaca framebuffer lokal secara langsung. Memakai Xvfb untuk tampilan; paket diunduh saat pertama dipakai. Berlaku untuk tab GUI yang dibuka setelahnya. Resolusi awal tetap; tanpa akselerasi GPU.</string>
     <string name="settings_gui_size">Ukuran layar GUI</string>
     <string name="settings_gui_size_fit">Sesuaikan dengan ponsel</string>
-    <string name="settings_gui_size_desc">Berlaku untuk tab GUI yang dibuka setelahnya. Ukuran lebar tetap sama walau ponsel diputar. “Sesuaikan dengan ponsel” memakai area yang terlihat saat GUI dimulai, jadi memanjang ke atas jika dibuka dalam posisi tegak. Jika dipilih, penggeser pembesaran GUI juga muncul.</string>
+    <string name="settings_gui_size_desc">Berlaku untuk tab GUI yang dibuka setelahnya. Ukuran lebar tetap sama walau ponsel diputar. “Sesuaikan dengan ponsel” memakai area yang terlihat saat GUI dimulai, jadi memanjang ke atas jika dibuka dalam posisi tegak.</string>
     <string name="settings_gui_size_width">Lebar</string>
     <string name="settings_gui_size_height">Tinggi</string>
     <string name="settings_gui_size_limit">Lebar dan tinggi: masing-masing %1$d sampai %2$d, total paling banyak %3$,d piksel.</string>

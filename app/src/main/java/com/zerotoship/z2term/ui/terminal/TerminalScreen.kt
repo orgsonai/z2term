@@ -1423,7 +1423,7 @@ private fun GuiTabScreen(
         val mag = snap.guiMagnification.coerceIn(
             AppSettings.MIN_GUI_MAGNIFICATION, AppSettings.MAX_GUI_MAGNIFICATION
         )
-        val (w, h) = GuiSize.startSize(snap.guiSize, gui.localDirect, size.width, size.height, mag)
+        val (w, h) = GuiSize.startSize(snap.guiSize, gui.localDirect, size.width, size.height, mag, snap.guiSizeMagnification)
         val installed = guiPackagesInstalled(context, gui.distroId ?: snap.distroId, gui.localDirect)
         // 確認 ON かつ未導入 (通信が走る) のときだけダイアログ。
         // 導入済み、または確認 OFF ならそのまま起動する。

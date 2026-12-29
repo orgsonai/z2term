@@ -1380,23 +1380,29 @@ fun SettingsSheet(
                         )
                     }
                 }
+                // 大きさのすぐ下にいつも出す。大きさを決めたときは、倍率をかけた実際の大きさも見せる (1.2.220)。
+                val fixedSize = settings.guiDirect && settings.guiSize != GuiSize.FIT
+                SliderField(
+                    title = stringResource(R.string.settings_gui_magnification),
+                    value = if (fixedSize) settings.guiSizeMagnification else settings.guiMagnification,
+                    range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
+                    steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
+                    valueLabel = {
+                        if (fixedSize) {
+                            val (w, h) = GuiSize.scaled(settings.guiSize, it)
+                            "%.1f× (%d×%d)".format(it, w, h)
+                        } else {
+                            "%.1f×".format(it)
+                        }
+                    },
+                    onChange = { if (fixedSize) session.setGuiSizeMagnification(it) else session.setGuiMagnification(it) }
+                )
                 ToggleField(
                     title = stringResource(R.string.settings_gui_audio),
                     description = stringResource(R.string.settings_gui_audio_desc),
                     checked = settings.guiAudioEnabled,
                     onChange = { session.setGuiAudioEnabled(it) }
                 )
-                // 固定の大きさでは倍率を使わないので出さない。
-                if (!settings.guiDirect || settings.guiSize == GuiSize.FIT) {
-                    SliderField(
-                        title = stringResource(R.string.settings_gui_magnification),
-                        value = settings.guiMagnification,
-                        range = AppSettings.MIN_GUI_MAGNIFICATION..AppSettings.MAX_GUI_MAGNIFICATION,
-                        steps = 4,  // 0.5 / 1.0 / 1.5 / 2.0 / 2.5 / 3.0 の 6 段階 (内部 4 ステップ)
-                        valueLabel = { "%.1f×".format(it) },
-                        onChange = { session.setGuiMagnification(it) }
-                    )
-                }
                 // ジェスチャーごとの動き・時間・速さ (1.1.116 で別画面に作ったものを 1.1.118 でここへ)。
                 GuiTouchSettings(settings = settings, session = session)
             }

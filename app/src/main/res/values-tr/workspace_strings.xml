@@ -26,7 +26,7 @@
     <string name="settings_gui_direct_desc">Yerel çerçeve arabelleğini doğrudan okur. Gösterim için Xvfb kullanır; paket ilk kullanımda indirilir. Yeni açılan GUI sekmelerine uygulanır. Başlangıç çözünürlüğü sabittir; GPU hızlandırma yoktur.</string>
     <string name="settings_gui_size">GUI ekran boyutu</string>
     <string name="settings_gui_size_fit">Telefona sığdır</string>
-    <string name="settings_gui_size_desc">Yeni açılan GUI sekmelerine uygulanır. Geniş boyutlar telefonu çevirseniz de aynı kalır. “Telefona sığdır”, GUI başlarken görünen alanı kullanır; dikey tutarak açarsanız ekran uzun olur. Bunu seçince GUI büyütme kaydırıcısı da görünür.</string>
+    <string name="settings_gui_size_desc">Yeni açılan GUI sekmelerine uygulanır. Geniş boyutlar telefonu çevirseniz de aynı kalır. “Telefona sığdır”, GUI başlarken görünen alanı kullanır; dikey tutarak açarsanız ekran uzun olur.</string>
     <string name="settings_gui_size_width">Genişlik</string>
     <string name="settings_gui_size_height">Yükseklik</string>
     <string name="settings_gui_size_limit">Genişlik ve yükseklik: her biri %1$d ile %2$d arası, toplam en fazla %3$,d piksel.</string>

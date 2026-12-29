@@ -2,6 +2,8 @@
 
 Changes in each version, newest first.
 
+**1.2.220 (versionCode 1393)** GUI magnification now also works with the wide and custom GUI screen sizes. The slider is always shown right below "GUI screen size", along with the resulting size. It starts at 1.0×.
+
 **1.2.219 (versionCode 1392)** The GUI screen size can also be entered as a width and height: 320 to 4096 each, up to 8,388,608 pixels in total.
 
 **1.2.218 (versionCode 1391)** You can now choose the GUI screen size. In Settings, "GUI → GUI screen size" offers 1280×720, 1600×900, 1920×1080 and "Fit to phone".
