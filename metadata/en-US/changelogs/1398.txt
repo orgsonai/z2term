@@ -1,0 +1,6 @@
+1.2.225
+
+- Key layouts: assign diagonal flicks, long presses and flicks held in place. Up to 18 characters per key.
+- While you hold a key, it shows its long-press character. You can also change every key, or keep them shown all the time.
+- Set how long a hold takes.
+- Fixed duplicated keyboards looking different from the original.
