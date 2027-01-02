@@ -2,6 +2,10 @@
 
 Changes in each version, newest first.
 
+**1.2.221 (versionCode 1394)** A duplicated keyboard no longer looks different from the original. On the kana and number faces, key widths and heights, letter sizes, flick hint colors, the switch key color and the paste/emoji screen now match. On the letter and romaji faces, the bottom-row key widths now match.
+
+Built-in faces changed with Edit match in the same way. Faces duplicated or edited in an earlier version have their key widths and letter sizes saved, so part of the old look stays. Duplicate the original face again, or use "Restore the built-in default" on an edited built-in face (neither keeps your own changes).
+
 **1.2.220 (versionCode 1393)** GUI magnification now also works with the wide and custom GUI screen sizes. The slider is always shown right below "GUI screen size", along with the resulting size. It starts at 1.0×.
 
 **1.2.219 (versionCode 1392)** The GUI screen size can also be entered as a width and height: 320 to 4096 each, up to 8,388,608 pixels in total.

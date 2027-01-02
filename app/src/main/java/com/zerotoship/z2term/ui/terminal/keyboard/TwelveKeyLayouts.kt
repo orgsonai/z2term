@@ -1,6 +1,17 @@
 package com.zerotoship.z2term.ui.terminal.keyboard
 
-/** GUI / JSON エディタへ渡せる、日本語 12 キー面の既定配列。 */
+/**
+ * 両端の列の幅。内蔵面は「端 [JP_EDGE_WEIGHT] : 中央 1」で描くが、[KeyWidth.Fixed] は
+ * 「均等 1 枠分の何倍か」なので、そのまま入れると中央 3 列 (Auto) が広がって端が細くなる。
+ * 5 枠の段で同じ比になる値へ直す。
+ */
+private const val EDGE_WIDTH = 5f * JP_EDGE_WEIGHT / (3f + 2f * JP_EDGE_WEIGHT)
+
+/**
+ * GUI / JSON エディタへ渡せる、日本語 12 キー面の既定配列。
+ * ⚠ 字の大きさ・色・幅は内蔵の描画 ([JapaneseFlickKeyboard] / [NumberKeyboard]) と揃える。
+ * 片方だけ変えると、複製した面が元と違う見た目になる。
+ */
 fun japaneseKeyLayout(): KeyLayout = KeyLayout(
     id = "builtin_kana",
     name = "Japanese",
@@ -15,37 +26,36 @@ fun japaneseKeyLayout(): KeyLayout = KeyLayout(
                         KeyGesture.UP to listOf(KeyAction.App(AppAction.PAD_PASTE)),
                         KeyGesture.DOWN to listOf(KeyAction.App(AppAction.PAD_EMOJI)),
                     ),
-                    hintGestures = setOf(KeyGesture.UP, KeyGesture.DOWN),
                     flickOnRelease = false,
-                    fontRole = KeyFontRole.SMALL,
+                    labelScale = 0.7f,
                 ),
-                JP_EDGE_WEIGHT,
+                EDGE_WIDTH,
             ),
             kana("あ", "い", "う", "え", "お"),
             kana("か", "き", "く", "け", "こ"),
             kana("さ", "し", "す", "せ", "そ"),
-            keySlot(backspace(), JP_EDGE_WEIGHT),
+            keySlot(backspace(), EDGE_WIDTH),
         ),
         row(
-            splitSlot(NamedKey.LEFT, "◀", NamedKey.DOWN, "▼", JP_EDGE_WEIGHT),
+            splitSlot(NamedKey.LEFT, "◀", NamedKey.DOWN, "▼", EDGE_WIDTH),
             kana("た", "ち", "つ", "て", "と"),
             kana("な", "に", "ぬ", "ね", "の"),
             kana("は", "ひ", "ふ", "へ", "ほ"),
-            splitSlot(NamedKey.RIGHT, "▶", NamedKey.UP, "▲", JP_EDGE_WEIGHT),
+            splitSlot(NamedKey.RIGHT, "▶", NamedKey.UP, "▲", EDGE_WIDTH),
         ),
         row(
-            keySlot(textKey("␣", " ", repeatable = true), JP_EDGE_WEIGHT),
+            keySlot(textKey("␣", " ", repeatable = true, fontRole = KeyFontRole.NORMAL), EDGE_WIDTH),
             kana("ま", "み", "む", "め", "も"),
             kana("や", "「", "ゆ", "」", "よ"),
             kana("ら", "り", "る", "れ", "ろ"),
-            keySlot(appKey("変換", AppAction.IME_CONVERT, fontRole = KeyFontRole.SMALL), JP_EDGE_WEIGHT),
+            keySlot(appKey("変換", AppAction.IME_CONVERT, labelScale = 0.65f), EDGE_WIDTH),
         ),
         row(
-            keySlot(appKey("", AppAction.NEXT_FACE), JP_EDGE_WEIGHT),
-            keySlot(appKey("小゛゜", AppAction.IME_DAKUTEN, fontRole = KeyFontRole.SMALL)),
+            keySlot(appKey("", AppAction.NEXT_FACE, labelScale = 0.7f, highlighted = true), EDGE_WIDTH),
+            keySlot(appKey("小゛゜", AppAction.IME_DAKUTEN, labelScale = 0.6f)),
             kana("わ", "を", "ん", "ー", "〜"),
             kana("、", "。", "？", "！", "…"),
-            keySlot(KeyDef.enter(), JP_EDGE_WEIGHT),
+            keySlot(KeyDef.enter(), EDGE_WIDTH),
         ),
     ),
 )
@@ -65,26 +75,25 @@ fun numberKeyLayout(): KeyLayout = KeyLayout(
                         KeyGesture.UP to listOf(KeyAction.App(AppAction.PAD_PASTE)),
                         KeyGesture.DOWN to listOf(KeyAction.App(AppAction.PAD_EMOJI)),
                     ),
-                    hintGestures = setOf(KeyGesture.UP, KeyGesture.DOWN),
                     flickOnRelease = false,
-                    fontRole = KeyFontRole.SMALL,
+                    labelScale = 0.7f,
                 ),
-                JP_EDGE_WEIGHT,
+                EDGE_WIDTH,
             ),
             keySlot(textKey("1", "1", repeatable = true)),
             keySlot(textKey("2", "2", repeatable = true)),
             keySlot(textKey("3", "3", repeatable = true)),
-            keySlot(backspace(), JP_EDGE_WEIGHT),
+            keySlot(backspace(), EDGE_WIDTH),
         ),
         row(
-            splitSlot(NamedKey.LEFT, "◀", NamedKey.DOWN, "▼", JP_EDGE_WEIGHT),
+            splitSlot(NamedKey.LEFT, "◀", NamedKey.DOWN, "▼", EDGE_WIDTH),
             keySlot(textKey("4", "4", repeatable = true)),
             keySlot(textKey("5", "5", repeatable = true)),
             keySlot(textKey("6", "6", repeatable = true)),
-            splitSlot(NamedKey.RIGHT, "▶", NamedKey.UP, "▲", JP_EDGE_WEIGHT),
+            splitSlot(NamedKey.RIGHT, "▶", NamedKey.UP, "▲", EDGE_WIDTH),
         ),
         row(
-            keySlot(textKey("␣", " ", repeatable = true), JP_EDGE_WEIGHT),
+            keySlot(textKey("␣", " ", repeatable = true, fontRole = KeyFontRole.NORMAL), EDGE_WIDTH),
             keySlot(textKey("7", "7", repeatable = true)),
             keySlot(textKey("8", "8", repeatable = true)),
             keySlot(textKey("9", "9", repeatable = true)),
@@ -92,19 +101,19 @@ fun numberKeyLayout(): KeyLayout = KeyLayout(
                 content = SlotContent.Split(
                     SplitDir.VERTICAL,
                     listOf(
-                        SlotPart(SlotContent.Single(textKey("-", "-", repeatable = true))),
-                        SlotPart(SlotContent.Single(textKey("/", "/", repeatable = true))),
+                        SlotPart(SlotContent.Single(textKey("-", "-", repeatable = true, fontRole = KeyFontRole.NORMAL))),
+                        SlotPart(SlotContent.Single(textKey("/", "/", repeatable = true, fontRole = KeyFontRole.NORMAL))),
                     ),
                 ),
-                width = KeyWidth.Fixed(JP_EDGE_WEIGHT),
+                width = KeyWidth.Fixed(EDGE_WIDTH),
             ),
         ),
         row(
-            keySlot(appKey("", AppAction.NEXT_FACE), JP_EDGE_WEIGHT),
+            keySlot(appKey("", AppAction.NEXT_FACE, labelScale = 0.7f, highlighted = true), EDGE_WIDTH),
             keySlot(textKey(".", ".", repeatable = true)),
             keySlot(textKey("0", "0", repeatable = true)),
             keySlot(textKey(":", ":", repeatable = true)),
-            keySlot(KeyDef.enter(), JP_EDGE_WEIGHT),
+            keySlot(KeyDef.enter(), EDGE_WIDTH),
         ),
     ),
 )
@@ -139,22 +148,24 @@ private fun kana(tap: String, left: String, up: String, right: String, down: Str
             KeyGesture.DOWN to listOf(KeyAction.Text(down)),
         ),
         hintGestures = KeyGesture.FLICKS.toSet(),
-        fontRole = KeyFontRole.MAIN,
     ),
 )
 
-private fun textKey(label: String, send: String, repeatable: Boolean = false) = KeyDef.text(label, send).copy(
-    repeatable = repeatable,
-    fontRole = KeyFontRole.MAIN,
-)
+private fun textKey(
+    label: String,
+    send: String,
+    repeatable: Boolean = false,
+    fontRole: KeyFontRole = KeyFontRole.MAIN,
+) = KeyDef.text(label, send).copy(repeatable = repeatable, fontRole = fontRole)
 
 private fun namedKey(label: String, named: NamedKey, repeatable: Boolean = false) =
     KeyDef.named(label, named, repeatable = repeatable)
 
-private fun appKey(label: String, action: AppAction, fontRole: KeyFontRole = KeyFontRole.NORMAL) = KeyDef(
+private fun appKey(label: String, action: AppAction, labelScale: Float, highlighted: Boolean = false) = KeyDef(
     label = label,
     bindings = mapOf(KeyGesture.TAP to listOf(KeyAction.App(action))),
-    fontRole = fontRole,
+    labelScale = labelScale,
+    highlighted = highlighted,
 )
 
 private fun backspace() = KeyDef(

@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -339,7 +341,8 @@ fun TerminalKeyboard(
             }
             KeyboardFace.KANA -> {
                 val ch = text.first()
-                if (ch in '\u3040'..'\u309f' || ch == 'ー') composing.emitKana(ch)
+                // 「」〜 も内蔵のかな面と同じく、打ちかけが無くても変換中の文字に積む。
+                if (ch in '\u3040'..'\u309f' || ch in "ー「」〜") composing.emitKana(ch)
                 else if (composing.isActive) composing.append(ch)
                 else sendBytes(ch.toString().toByteArray(Charsets.UTF_8))
             }
@@ -349,9 +352,11 @@ fun TerminalKeyboard(
     }
 
     // ⚠ ローマ字面は英字面と同じ 10 列の並びなので、12 キー用の寸法へは寄せない。
-    val renderStyle = if (face == KeyboardFace.ASCII || face == KeyboardFace.ROMAJI) entryStyle
-        else entryStyle.forTwelveKeyFace()
+    val isTwelveKey = face == KeyboardFace.KANA || face == KeyboardFace.NUMBER
+    val renderStyle = if (isTwelveKey) entryStyle.forTwelveKeyFace() else entryStyle
     val rowSpacing = if (renderStyle.keyHeight >= 56.dp) 4.dp else 3.dp
+    // かな面・数字面を複製・編集した面は、内蔵の面と同じ見た目で描く。
+    val twelveKey = if (isTwelveKey) TwelveKeyLook(rowSpacing, reconvert = composing.canReconvert) else null
     val isCompact = renderStyle.id == "compact"
     // 小さい字の下限 10sp は倍率を掛ける前の値で決める (掛けた後で止めると、縮めても小さくならない)。
     val smallFont = (renderStyle.keyFontSp / renderStyle.labelScale - 3f).coerceAtLeast(10f) * renderStyle.labelScale
@@ -415,6 +420,28 @@ fun TerminalKeyboard(
                 is KeyAction.Snippet, is KeyAction.Macro -> Unit
             }
         }
+    }
+
+    if (pad != PadMode.NONE && isTwelveKey) {
+        TwelveKeyPad(
+            mode = pad,
+            onMode = { pad = it },
+            style = renderStyle,
+            rowSpacing = rowSpacing,
+            switchLabel = nextFace.switchLabel,
+            onInsert = ::insertText,
+            onLeft = { emitKey(NamedKey.LEFT) },
+            onRight = { emitKey(NamedKey.RIGHT) },
+            onSpace = { emitFaceText(" ", isFlick = false) },
+            onSwitchFace = { switchFace(nextFace) },
+            onBackspace = { emitKey(NamedKey.BACKSPACE) },
+            onBackspaceLeft = { runActions(listOf(KeyAction.Chord(setOf(ModKey.CTRL), text = "w")), KeyGesture.LEFT) },
+            onBackspaceRight = { runActions(listOf(KeyAction.Chord(setOf(ModKey.CTRL), text = "u")), KeyGesture.RIGHT) },
+            onEnter = { emitKey(NamedKey.ENTER) },
+            onVoiceInput = onVoiceInput,
+            modifier = modifier,
+        )
+        return
     }
 
     if (pad != PadMode.NONE) {
@@ -495,7 +522,9 @@ fun TerminalKeyboard(
     val rowHeight =
         if (accessoryBar) 40.dp
         else if (layout.rows.size == presetRowCount) renderStyle.keyHeight
-        else renderStyle.keyHeight * presetRowCount / layout.rows.size
+        // 段が減れば段の間の隙間も減る。そのぶんも段へ配り、席の高さをちょうど使い切る。
+        else ((renderStyle.keyHeight * presetRowCount + rowSpacing * (presetRowCount - layout.rows.size)) /
+            layout.rows.size).coerceAtLeast(1.dp)
 
     Column(
         modifier = modifier
@@ -518,6 +547,7 @@ fun TerminalKeyboard(
                     LayoutSlot(
                         content = keySlot.content,
                         accessoryBar = accessoryBar,
+                        twelveKey = twelveKey,
                         // ⚠ 段の高さはここで決める。枠を割ったときは中で分け合う。
                         modifier = (if (accessoryBar) Modifier.width(ACCESSORY_KEY_WIDTH * weights[index])
                             else Modifier.weight(weights[index])).height(rowHeight),
@@ -539,6 +569,14 @@ fun TerminalKeyboard(
 }
 
 /**
+ * かな面・数字面 (を複製・編集した面) の描き方。内蔵の [JapaneseFlickKeyboard] / [NumberKeyboard] に合わせる。
+ *
+ * @param splitGap 割った枠の区画の間。内蔵の ◀/▼ と同じく、段の間と同じ幅。
+ * @param reconvert 直前の確定を変換し直せるか。変換キーを緑にして「再変換」と出す。
+ */
+private data class TwelveKeyLook(val splitGap: Dp, val reconvert: Boolean)
+
+/**
  * レイアウト定義の枠 1 つを描く (0.8.407・段階 1d)。
  *
  * ⭐ **枠の分割はここで再帰する** — 縦割り・横割りを向き自由で深さ 2 まで
@@ -550,6 +588,7 @@ fun TerminalKeyboard(
 private fun LayoutSlot(
     content: SlotContent,
     accessoryBar: Boolean = false,
+    twelveKey: TwelveKeyLook? = null,
     modifier: Modifier,
     activeLayer: String?,
     style: KeyboardStyle,
@@ -572,6 +611,7 @@ private fun LayoutSlot(
             KeyCell(
                 key = key,
                 accessoryBar = accessoryBar,
+                twelveKey = twelveKey,
                 modifier = modifier,
                 style = style,
                 smallFont = smallFont,
@@ -585,13 +625,14 @@ private fun LayoutSlot(
         }
         is SlotContent.Split -> {
             // 区画の間は狭めに空ける (段と段の間より詰める。1 つの枠に見えるように)。
-            val gap = 2.dp
+            val gap = twelveKey?.splitGap ?: 2.dp
             if (content.dir == SplitDir.VERTICAL) {
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
                     content.parts.forEach { part ->
                         LayoutSlot(
                             content = part.content,
                             accessoryBar = accessoryBar,
+                            twelveKey = twelveKey,
                             modifier = Modifier.weight(part.ratio).fillMaxWidth(),
                             activeLayer = activeLayer,
                             style = style,
@@ -611,6 +652,7 @@ private fun LayoutSlot(
                         LayoutSlot(
                             content = part.content,
                             accessoryBar = accessoryBar,
+                            twelveKey = twelveKey,
                             modifier = Modifier.weight(part.ratio).fillMaxHeight(),
                             activeLayer = activeLayer,
                             style = style,
@@ -653,6 +695,7 @@ private fun LayoutSlot(
 private fun KeyCell(
     key: KeyDef,
     accessoryBar: Boolean,
+    twelveKey: TwelveKeyLook?,
     modifier: Modifier,
     style: KeyboardStyle,
     smallFont: Float,
@@ -674,7 +717,8 @@ private fun KeyCell(
     val isVoiceKey = tap is KeyAction.App && tap.action == AppAction.VOICE_INPUT
     // 🎤 は聞いている間だけ光る (話しているのが伝わるように)。
     val listening = isVoiceKey && com.zerotoship.z2term.service.SpeechListen.listening.collectAsState().value
-    val active = key.highlighted || listening || when {
+    val reconvert = twelveKey?.reconvert == true && tap is KeyAction.App && tap.action == AppAction.IME_CONVERT
+    val active = key.highlighted || listening || reconvert || when {
         tap is KeyAction.Modifier && tap.mod == ModKey.CTRL -> ctrl
         tap is KeyAction.Modifier && tap.mod == ModKey.ALT -> alt
         tap is KeyAction.Layer -> sym
@@ -705,7 +749,8 @@ private fun KeyCell(
         }
         border = if (lit || active) ZtsGreen else ZtsBorder
         // ⚠ 面の切替キーだけラベルが空。「押すと**行く**面」を入れるのは呼出し側の仕事。
-        label = key.label.ifEmpty { if (isVoiceKey) "🎤" else faceLabel }
+        label = if (reconvert && key.label == "変換") "再変換"
+            else key.label.ifEmpty { if (isVoiceKey) "🎤" else faceLabel }
     }
     val fontSp = when (key.fontRole) {
         KeyFontRole.SMALL -> smallFont
@@ -790,6 +835,31 @@ private fun KeyCell(
             },
         contentAlignment = Alignment.Center
     ) {
+        if (twelveKey != null) {
+            // 内蔵のかな面と同じ描き方: 中央の字を太く、行き先を字の色の薄い色で四辺へ重ねる。
+            Text(
+                text = label,
+                color = fg,
+                fontSize = fontSp.sp,
+                fontWeight = if (key.hintGestures.isEmpty()) FontWeight.Medium else FontWeight.Bold,
+                fontFamily = style.fontFamily
+            )
+            for (gesture in KeyGesture.FLICKS) {
+                val hint = hintTextOrNull(key, gesture) ?: continue
+                Text(
+                    text = hint,
+                    color = fg.copy(alpha = 0.6f),
+                    fontSize = style.flickHintFontSp.sp,
+                    fontFamily = style.fontFamily,
+                    modifier = when (gesture) {
+                        KeyGesture.UP -> Modifier.align(Alignment.TopCenter)
+                        KeyGesture.DOWN -> Modifier.align(Alignment.BottomCenter)
+                        KeyGesture.LEFT -> Modifier.align(Alignment.CenterStart).padding(start = 2.dp)
+                        else -> Modifier.align(Alignment.CenterEnd).padding(end = 2.dp)
+                    }
+                )
+            }
+        } else
         // ⚠ 上のヒントがあるときだけ Column にする。⚠ ヒントの無いキーまで Column にすると
         //   縦の余白 1dp のぶん中央の字が動く (統合前の [BasicKey] と揃わない)。
         if (key.showsHintFor(KeyGesture.UP) || key.showsHintFor(KeyGesture.DOWN)) {
@@ -823,16 +893,19 @@ private fun KeyCell(
             )
         }
         // 左右のヒントは Box に重ねる (縦の並びと独立)。
-        hintTextOrNull(key, KeyGesture.LEFT)?.let {
+        if (twelveKey == null) hintTextOrNull(key, KeyGesture.LEFT)?.let {
             HintText(it, style, pressed, Modifier.align(Alignment.CenterStart).padding(start = 3.dp))
         }
-        hintTextOrNull(key, KeyGesture.RIGHT)?.let {
+        if (twelveKey == null) hintTextOrNull(key, KeyGesture.RIGHT)?.let {
             HintText(it, style, pressed, Modifier.align(Alignment.CenterEnd).padding(end = 3.dp))
         }
         // 押下中: キー直上に「今このまま離すと確定する 1 文字」を大きく出す (かな面と同じ)。
         // ⚠ **離してから確定するキーだけ**。しきい値で即発火するキー (ESC・⌫・貼り付け) では
         //   出しても見る間が無いうえ、行き先を隠す約束と食い違う。
-        if (pressed && hasFlick && key.flickOnRelease) {
+        //   かな・数字の面では、払って文字が出るキーだけ (内蔵の面の ⏎ は出さない)。
+        val showsPopup = twelveKey == null ||
+            KeyGesture.FLICKS.any { key.actionsFor(it).firstOrNull() is KeyAction.Text }
+        if (pressed && hasFlick && key.flickOnRelease && showsPopup) {
             val text = flickTo?.let { g ->
                 (key.actionsFor(g).firstOrNull() as? KeyAction.Text)?.text
             } ?: label

@@ -19,12 +19,15 @@ package com.zerotoship.z2term.ui.terminal.keyboard
  * 「均等 1 枠分の何倍か」であって、均等割りへ戻したいわけではない。読み替えるのは
  * 「均等 1 枠ぶんちょうど」= 1.0 だけ。
  *
- * 0.8.410 以前の全幅固定プリセットを複製した場合だけ、Auto への読み替えで比率がわずかに
- * 変わり得る。現在の文字・数字・記号・矢印は既定から Auto なので見た目は変わらない。
+ * ⚠ **読み替えるとキーの幅が変わる段は、元の幅のまま残す。** 複製した面は元と同じ見た目で始める。
+ * 英字・ローマ字面の最下段は Auto の 1 枠が 1.0 より細いので、面切替の 1.0 を Auto にすると
+ * 切替キーが細り、矢印が太っていた。
  */
 fun KeyLayout.asTemplate(id: String, name: String): KeyLayout {
     fun templateRows(source: List<KeyRow>): List<KeyRow> = source.map { row ->
-        row.copy(slots = row.slots.map { it.copy(width = it.width.toTemplateWidth()) })
+        val even = row.copy(slots = row.slots.map { it.copy(width = it.width.toTemplateWidth()) })
+        val sameWidths = row.weights().zip(even.weights()).all { (a, b) -> kotlin.math.abs(a - b) < 0.001f }
+        if (sameWidths) even else row
     }
     val main = templateRows(rows)
     val symbols = symbolRows?.let(::templateRows)

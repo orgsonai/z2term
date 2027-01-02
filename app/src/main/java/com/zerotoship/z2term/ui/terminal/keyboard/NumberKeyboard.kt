@@ -87,61 +87,25 @@ fun NumberKeyboard(
     val backspaceRight = { if (composing.isActive) composing.reset() else onBytes(byteArrayOf(0x15)) }
 
     if (pad != PadMode.NONE) {
-        // パッド表示中: かな面とまったく同じ骨格 (中央 3 列だけ差し替え、両端は残す)。
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .background(ZtsBgSecondary)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(rowSpacing)
-        ) {
-            Column(
-                modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(rowSpacing)
-            ) {
-                JpFuncKey("×", style, Modifier.weight(1f).fillMaxWidth(), accent = true) {
-                    pad = PadMode.NONE
-                }
-                JpFuncKey("◀", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    onCursorKey(TerminalEmulator.CursorKey.LEFT)
-                }
-                JpFuncKey("␣", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    insert(" ")
-                }
-                JpFuncKey(
-                    switchLabel, style, Modifier.weight(1f).fillMaxWidth(),
-                    fontScale = 0.7f, accent = true
-                ) {
-                    pad = PadMode.NONE
-                    onSwitchFace()
-                }
-            }
-            KeyboardPad(
-                mode = pad,
-                onMode = { pad = it },
-                style = style,
-                onInsert = ::insert,
-                modifier = Modifier.weight(3f).fillMaxHeight()
-            )
-            Column(
-                modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(rowSpacing)
-            ) {
-                JpBackspaceKeyBody(
-                    style = style,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onTap = backspaceTap,
-                    onFlickLeft = backspaceLeft,
-                    onFlickRight = backspaceRight
-                )
-                JpFuncKey("▶", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    onCursorKey(TerminalEmulator.CursorKey.RIGHT)
-                }
-                JpFuncKey("⏎", style, Modifier.weight(2f).fillMaxWidth(), repeatable = true, onFlickLeft = onVoiceInput) {
-                    if (!composing.commitRaw()) onBytes(byteArrayOf(0x0D))
-                }
-            }
-        }
+        // パッド表示中: 中央 3 列だけをパッドに差し替え、両端の列は残す ([TwelveKeyPad])。
+        TwelveKeyPad(
+            mode = pad,
+            onMode = { pad = it },
+            style = style,
+            rowSpacing = rowSpacing,
+            switchLabel = switchLabel,
+            onInsert = ::insert,
+            onLeft = { onCursorKey(TerminalEmulator.CursorKey.LEFT) },
+            onRight = { onCursorKey(TerminalEmulator.CursorKey.RIGHT) },
+            onSpace = { insert(" ") },
+            onSwitchFace = { onSwitchFace() },
+            onBackspace = backspaceTap,
+            onBackspaceLeft = backspaceLeft,
+            onBackspaceRight = backspaceRight,
+            onEnter = { if (!composing.commitRaw()) onBytes(byteArrayOf(0x0D)) },
+            onVoiceInput = onVoiceInput,
+            modifier = modifier,
+        )
         return
     }
 

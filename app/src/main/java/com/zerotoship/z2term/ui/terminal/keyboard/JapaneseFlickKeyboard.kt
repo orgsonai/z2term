@@ -175,64 +175,25 @@ fun JapaneseFlickKeyboard(
     val backspaceRight = { if (composing.isActive) composing.reset() else onBytes(byteArrayOf(0x15)) }
 
     if (pad != PadMode.NONE) {
-        // パッド表示中: 中央 3 列ぶんをパッドに差し替え、両端の列は残す。
-        // ⚠ ⌫ を「閉じる」に置き換えない — 貼った直後に消せなくなるため。閉じるのは
-        // 左上の × ([JpFuncKey])。入口の ESC はパッド表示中は画面に無いので、
-        // 「入った同じキーで出る」ではなく **× で閉じる**のがこの面の約束。
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .background(ZtsBgSecondary)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(rowSpacing)
-        ) {
-            Column(
-                modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(rowSpacing)
-            ) {
-                JpFuncKey("×", style, Modifier.weight(1f).fillMaxWidth(), accent = true) {
-                    pad = PadMode.NONE
-                }
-                JpFuncKey("◀", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    if (composing.isActive) composing.moveCursorLeft()
-                    else { flush(); onCursorKey(TerminalEmulator.CursorKey.LEFT) }
-                }
-                JpFuncKey("␣", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    if (composing.isActive) composing.append(' ') else onBytes(byteArrayOf(0x20))
-                }
-                JpFuncKey(switchLabel, style, Modifier.weight(1f).fillMaxWidth(), fontScale = 0.7f, accent = true) {
-                    pad = PadMode.NONE
-                    flush()
-                    onSwitchFace()
-                }
-            }
-            KeyboardPad(
-                mode = pad,
-                onMode = { pad = it },
-                style = style,
-                onInsert = ::insertText,
-                modifier = Modifier.weight(3f).fillMaxHeight()
-            )
-            Column(
-                modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(rowSpacing)
-            ) {
-                JpBackspaceKeyBody(
-                    style = style,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onTap = backspaceTap,
-                    onFlickLeft = backspaceLeft,
-                    onFlickRight = backspaceRight
-                )
-                JpFuncKey("▶", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
-                    if (composing.isActive) composing.moveCursorRight()
-                    else { flush(); onCursorKey(TerminalEmulator.CursorKey.RIGHT) }
-                }
-                JpFuncKey("⏎", style, Modifier.weight(2f).fillMaxWidth(), repeatable = true, onFlickLeft = onVoiceInput) {
-                    if (!composing.commitRaw()) onBytes(byteArrayOf(0x0D))
-                }
-            }
-        }
+        // パッド表示中: 中央 3 列だけをパッドに差し替え、両端の列は残す ([TwelveKeyPad])。
+        TwelveKeyPad(
+            mode = pad,
+            onMode = { pad = it },
+            style = style,
+            rowSpacing = rowSpacing,
+            switchLabel = switchLabel,
+            onInsert = ::insertText,
+            onLeft = { if (composing.isActive) composing.moveCursorLeft() else { flush(); onCursorKey(TerminalEmulator.CursorKey.LEFT) } },
+            onRight = { if (composing.isActive) composing.moveCursorRight() else { flush(); onCursorKey(TerminalEmulator.CursorKey.RIGHT) } },
+            onSpace = { if (composing.isActive) composing.append(' ') else onBytes(byteArrayOf(0x20)) },
+            onSwitchFace = { flush(); onSwitchFace() },
+            onBackspace = backspaceTap,
+            onBackspaceLeft = backspaceLeft,
+            onBackspaceRight = backspaceRight,
+            onEnter = { if (!composing.commitRaw()) onBytes(byteArrayOf(0x0D)) },
+            onVoiceInput = onVoiceInput,
+            modifier = modifier,
+        )
         return
     }
 
@@ -337,6 +298,77 @@ fun JapaneseFlickKeyboard(
             // 以降は改行が連続で送られる。
             JpKey("⏎", style, repeatable = true, weight = JP_EDGE_WEIGHT, onFlickLeft = onVoiceInput) {
                 if (!composing.commitRaw()) onBytes(byteArrayOf(0x0D))
+            }
+        }
+    }
+}
+
+/**
+ * 12 キー系の面でパッド (貼り付け / 絵文字) を開いているときの画面。かな面・数字面と、それを複製・編集した面
+ * ([TerminalKeyboard]) が共有する。中央 3 列がパッドになり、両端の列は残す。
+ *
+ * ⚠ ⌫ を「閉じる」に置き換えない — 貼った直後に消せなくなるため。閉じるのは左上の ×。
+ */
+@Composable
+internal fun TwelveKeyPad(
+    mode: PadMode,
+    onMode: (PadMode) -> Unit,
+    style: KeyboardStyle,
+    rowSpacing: androidx.compose.ui.unit.Dp,
+    switchLabel: String,
+    onInsert: (String) -> Unit,
+    onLeft: () -> Unit,
+    onRight: () -> Unit,
+    onSpace: () -> Unit,
+    onSwitchFace: () -> Unit,
+    onBackspace: () -> Unit,
+    onBackspaceLeft: () -> Unit,
+    onBackspaceRight: () -> Unit,
+    onEnter: () -> Unit,
+    onVoiceInput: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ZtsBgSecondary)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(rowSpacing)
+    ) {
+        Column(
+            modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing)
+        ) {
+            val cell = Modifier.weight(1f).fillMaxWidth()
+            JpFuncKey("×", style, cell, accent = true) { onMode(PadMode.NONE) }
+            JpFuncKey("◀", style, cell, repeatable = true) { onLeft() }
+            JpFuncKey("␣", style, cell, repeatable = true) { onSpace() }
+            JpFuncKey(switchLabel, style, cell, fontScale = 0.7f, accent = true) {
+                onMode(PadMode.NONE)
+                onSwitchFace()
+            }
+        }
+        KeyboardPad(
+            mode = mode,
+            onMode = onMode,
+            style = style,
+            onInsert = onInsert,
+            modifier = Modifier.weight(3f).fillMaxHeight()
+        )
+        Column(
+            modifier = Modifier.weight(JP_EDGE_WEIGHT).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing)
+        ) {
+            JpBackspaceKeyBody(
+                style = style,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                onTap = onBackspace,
+                onFlickLeft = onBackspaceLeft,
+                onFlickRight = onBackspaceRight
+            )
+            JpFuncKey("▶", style, Modifier.weight(1f).fillMaxWidth(), repeatable = true) { onRight() }
+            JpFuncKey("⏎", style, Modifier.weight(2f).fillMaxWidth(), repeatable = true, onFlickLeft = onVoiceInput) {
+                onEnter()
             }
         }
     }

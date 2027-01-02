@@ -83,4 +83,33 @@ class BuiltinFaceEditTest {
         val entries = KeyboardFaceConfig.allEntries(null, listOf(edited(KeyboardFaceEntry.BUILTIN_KANA_ID)))
         assertEquals(KeyboardFaceEntry.BUILTIN_KANA_ID, KeyboardFaceConfig.initialEntryId("kana", entries))
     }
+
+    /** 複製した面は、どの段も元の配列と同じ幅で始まる (最下段の切替キーが細って矢印が太らない)。 */
+    @Test fun templatesKeepEveryKeyWidthOfTheSource() {
+        fun check(name: String, source: List<KeyRow>, copy: List<KeyRow>) =
+            source.zip(copy).forEachIndexed { i, (a, b) ->
+                assertEquals("$name row $i", a.slots.size, b.slots.size)
+                a.weights().zip(b.weights()).forEach { (x, y) -> assertEquals("$name row $i", x, y, 0.001f) }
+            }
+        for (compact in listOf(false, true)) for (symbols in listOf(false, true)) {
+            val source = asciiKeyLayout(compact = compact, hasFaceKey = true, symbols = symbols)
+            check(source.id, source.rows, source.asTemplate("x", "x").rows)
+        }
+        for (symbols in listOf(false, true)) {
+            val source = romajiKeyLayout(hasFaceKey = true, symbols = symbols)
+            check(source.id, source.rows, source.asTemplate("x", "x").rows)
+        }
+    }
+
+    /** かな面・数字面の両端の列は、内蔵の描画と同じ「端 0.7 : 中央 1」になる。 */
+    @Test fun twelveKeyTemplatesKeepTheBuiltinEdgeRatio() {
+        for (id in listOf(KeyboardFaceEntry.BUILTIN_KANA_ID, KeyboardFaceEntry.BUILTIN_NUMBER_ID)) {
+            builtinFaceTemplate(id)!!.rows.forEach { row ->
+                val w = row.weights()
+                assertEquals(5, w.size)
+                assertEquals(JP_EDGE_WEIGHT, w.first() / w[2], 0.001f)
+                assertEquals(JP_EDGE_WEIGHT, w.last() / w[2], 0.001f)
+            }
+        }
+    }
 }
