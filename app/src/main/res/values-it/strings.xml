@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Aspetto e sensazione</string>
     <string name="settings_key_layout_label_size">Dimensione del testo</string>
     <string name="settings_key_layout_repeat">Tieni premuto per ripetere</string>
+    <string name="settings_key_layout_hold_time">Ritardo pressione / ripetizione</string>
+    <string name="settings_key_layout_hold_labels">Mostra i caratteri della pressione lunga su tutti i tasti mentre tieni premuto</string>
     <string name="settings_key_layout_press_feedback">Colore alla pressione</string>
     <string name="settings_key_layout_flick_release">Conferma al rilascio</string>
     <string name="settings_key_layout_highlight">Sempre evidenziato</string>

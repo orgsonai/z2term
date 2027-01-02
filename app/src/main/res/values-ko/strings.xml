@@ -118,6 +118,8 @@
     <string name="settings_key_layout_appearance">모양과 느낌</string>
     <string name="settings_key_layout_label_size">글자 크기</string>
     <string name="settings_key_layout_repeat">누르고 있으면 반복</string>
+    <string name="settings_key_layout_hold_time">길게 누르기/반복 시작 시간</string>
+    <string name="settings_key_layout_hold_labels">길게 누르는 동안 모든 키에 길게 누르기 문자 표시</string>
     <string name="settings_key_layout_press_feedback">누를 때 색</string>
     <string name="settings_key_layout_flick_release">손을 뗄 때 확정</string>
     <string name="settings_key_layout_highlight">항상 강조</string>

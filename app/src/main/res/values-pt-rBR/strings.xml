@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Aparência e sensação</string>
     <string name="settings_key_layout_label_size">Tamanho do texto</string>
     <string name="settings_key_layout_repeat">Segurar para repetir</string>
+    <string name="settings_key_layout_hold_time">Atraso para segurar / repetir</string>
+    <string name="settings_key_layout_hold_labels">Mostrar os caracteres de toque longo em todas as teclas ao segurar</string>
     <string name="settings_key_layout_press_feedback">Cor ao pressionar</string>
     <string name="settings_key_layout_flick_release">Confirmar ao soltar</string>
     <string name="settings_key_layout_highlight">Sempre destacada</string>

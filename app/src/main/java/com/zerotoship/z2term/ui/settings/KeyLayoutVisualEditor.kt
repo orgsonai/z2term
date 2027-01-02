@@ -64,6 +64,7 @@ import com.zerotoship.z2term.ui.terminal.keyboard.KeyRow
 import com.zerotoship.z2term.ui.terminal.keyboard.LabelTone
 import com.zerotoship.z2term.ui.terminal.keyboard.ModKey
 import com.zerotoship.z2term.ui.terminal.keyboard.NamedKey
+import com.zerotoship.z2term.ui.terminal.keyboard.keyActionLabel
 import com.zerotoship.z2term.ui.terminal.keyboard.SPECIAL_KEY_LAYOUT_ID
 import com.zerotoship.z2term.ui.terminal.keyboard.ACCESSORY_KEY_WIDTH
 import com.zerotoship.z2term.ui.terminal.keyboard.SlotContent
@@ -184,6 +185,14 @@ internal fun KeyLayoutVisualEditor(
             value = layout.name,
             onChange = { publish(workingLayout.copy(name = it)) },
         )
+        // 長押しを割り当てた配列だけに出す (1.2.225)。無い配列では効かない。
+        if (layout.id != SPECIAL_KEY_LAYOUT_ID && (layout.holdLabels || layout.allKeys().any { it.hasHold() })) {
+            ChoiceRow {
+                ChoiceChip(stringResource(R.string.settings_key_layout_hold_labels), layout.holdLabels) {
+                    onChange(layout.copy(holdLabels = !layout.holdLabels))
+                }
+            }
+        }
         Text(
             text = stringResource(R.string.settings_key_layout_visual_desc),
             color = ZtsTextSecondary,
@@ -408,6 +417,10 @@ private fun PreviewContent(
                 previewHint(key, KeyGesture.RIGHT)?.let {
                     PreviewHint(it, Modifier.align(Alignment.CenterEnd).padding(end = 2.dp))
                 }
+                previewHint(key, KeyGesture.UP_LEFT)?.let { PreviewHint(it, Modifier.align(Alignment.TopStart)) }
+                previewHint(key, KeyGesture.UP_RIGHT)?.let { PreviewHint(it, Modifier.align(Alignment.TopEnd)) }
+                previewHint(key, KeyGesture.DOWN_LEFT)?.let { PreviewHint(it, Modifier.align(Alignment.BottomStart)) }
+                previewHint(key, KeyGesture.DOWN_RIGHT)?.let { PreviewHint(it, Modifier.align(Alignment.BottomEnd)) }
             }
         }
         is SlotContent.Split -> {
@@ -454,47 +467,10 @@ private fun PreviewHint(text: String, modifier: Modifier) {
 }
 
 private fun previewKeyLabel(key: KeyDef): String =
-    key.label.ifEmpty { previewActionLabel(key.actionsFor(KeyGesture.TAP).firstOrNull()) ?: "+" }
+    key.label.ifEmpty { keyActionLabel(key.actionsFor(KeyGesture.TAP).firstOrNull()) ?: "+" }
 
 private fun previewHint(key: KeyDef, gesture: KeyGesture): String? =
-    if (gesture in key.hintGestures) previewActionLabel(key.actionsFor(gesture).firstOrNull()) else null
-
-private fun previewActionLabel(action: KeyAction?): String? = when (action) {
-    is KeyAction.Text -> action.text
-    is KeyAction.Named -> when (action.key) {
-        NamedKey.BACKSPACE -> "⌫"
-        NamedKey.ENTER -> "⏎"
-        NamedKey.UP -> "↑"
-        NamedKey.DOWN -> "↓"
-        NamedKey.LEFT -> "←"
-        NamedKey.RIGHT -> "→"
-        NamedKey.ZENKAKU_HANKAKU -> "半/全"
-        NamedKey.HENKAN -> "変換"
-        NamedKey.MUHENKAN -> "無変換"
-        NamedKey.KATAKANA_HIRAGANA -> "かな"
-        NamedKey.EISU -> "英数"
-        else -> action.key.id.uppercase()
-    }
-    is KeyAction.Modifier -> action.mod.id.uppercase()
-    is KeyAction.App -> when (action.action) {
-        AppAction.NEXT_FACE -> "↻"
-        AppAction.PAD_PASTE -> "📋"
-        AppAction.PAD_EMOJI -> "😀"
-        AppAction.CLOSE_PAD -> "×"
-        AppAction.HIDE_KEYBOARD -> "⌄"
-        AppAction.SWITCH_IME -> "⌨"
-        AppAction.SETTINGS -> "⚙"
-        AppAction.IME_CONVERT -> "変換"
-        AppAction.IME_DAKUTEN -> "゛"
-        AppAction.VOICE_INPUT -> "🎤"
-    }
-    is KeyAction.Chord -> action.text ?: action.key?.id?.uppercase()
-    is KeyAction.Raw -> "0x"
-    is KeyAction.Layer -> action.layer
-    is KeyAction.Snippet -> action.id
-    is KeyAction.Macro -> action.name
-    null -> null
-}
+    if (gesture in key.hintGestures) keyActionLabel(key.actionsFor(gesture).firstOrNull()) else null
 
 @Composable
 private fun WidthEditor(
@@ -616,6 +592,18 @@ private fun AppearanceEditor(
                 change { it.copy(labelScale = snapped) }
             },
         )
+        // 長押しと見なすまで・連打が始まるまでの時間 (1.2.225)。補助キーバーの長押しは OS の時間なので出さない。
+        if (layout.id != SPECIAL_KEY_LAYOUT_ID) SliderField(
+            title = stringResource(R.string.settings_key_layout_hold_time),
+            value = key.repeatInitialMs.toFloat().coerceIn(100f, 1000f),
+            range = 100f..1000f,
+            steps = 17,
+            valueLabel = { "%.2f s".format(Locale.ROOT, it / 1000f) },
+            onChange = { value ->
+                val snapped = Math.round(value / 50f) * 50L
+                change { it.copy(repeatInitialMs = snapped) }
+            },
+        )
         ChoiceRow {
             ChoiceChip(stringResource(R.string.settings_key_layout_repeat), key.repeatable) {
                 val target = !key.repeatable
@@ -645,7 +633,8 @@ private fun AppearanceEditor(
             fontFamily = FontFamily.Monospace,
         )
         ChoiceRow {
-            KeyGesture.FLICKS.forEach { gesture ->
+            val directions = if (layout.id == SPECIAL_KEY_LAYOUT_ID) KeyGesture.FLICKS else KeyGesture.DIRECTIONS
+            directions.forEach { gesture ->
                 ChoiceChip(gestureSymbol(gesture), gesture in key.hintGestures) {
                     val shown = gesture !in key.hintGestures
                     change { old -> old.copy(hintGestures = if (shown) old.hintGestures + gesture else old.hintGestures - gesture) }
@@ -736,7 +725,8 @@ private fun BindingEditor(
 
     EditorSection(stringResource(R.string.settings_key_layout_bindings)) {
         ChoiceRow {
-            KeyGesture.entries.forEach { item ->
+            val events = if (layout.id == SPECIAL_KEY_LAYOUT_ID) KeyGesture.ACCESSORY else KeyGesture.entries
+            events.forEach { item ->
                 ChoiceChip(gestureSymbol(item), gesture == item) {
                     gesture = item
                     editingIndex = null
@@ -906,7 +896,7 @@ private fun ChordEditor(action: KeyAction.Chord, onChange: (KeyAction) -> Unit) 
 }
 
 private fun namedKeyChoiceLabel(key: NamedKey): String =
-    previewActionLabel(KeyAction.Named(key)) ?: key.id
+    keyActionLabel(KeyAction.Named(key)) ?: key.id
 
 @Composable
 private fun <T> EnumChoiceRow(values: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
@@ -1077,6 +1067,18 @@ private fun gestureSymbol(gesture: KeyGesture): String = when (gesture) {
     KeyGesture.RIGHT -> "→"
     KeyGesture.LONG_PRESS -> "long"
     KeyGesture.DOUBLE_TAP -> "double"
+    KeyGesture.UP_LEFT -> "↖"
+    KeyGesture.UP_RIGHT -> "↗"
+    KeyGesture.DOWN_LEFT -> "↙"
+    KeyGesture.DOWN_RIGHT -> "↘"
+    KeyGesture.UP_LONG -> "↑ long"
+    KeyGesture.DOWN_LONG -> "↓ long"
+    KeyGesture.LEFT_LONG -> "← long"
+    KeyGesture.RIGHT_LONG -> "→ long"
+    KeyGesture.UP_LEFT_LONG -> "↖ long"
+    KeyGesture.UP_RIGHT_LONG -> "↗ long"
+    KeyGesture.DOWN_LEFT_LONG -> "↙ long"
+    KeyGesture.DOWN_RIGHT_LONG -> "↘ long"
 }
 
 private fun <T> List<T>.swap(a: Int, b: Int): List<T> = toMutableList().also {

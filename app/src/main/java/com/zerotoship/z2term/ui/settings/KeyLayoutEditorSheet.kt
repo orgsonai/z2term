@@ -110,6 +110,7 @@ fun KeyLayoutEditorSheet(
             defaultName = editorInitial.defaultName,
             defaultRows = editorInitial.defaultRows,
             defaultSymbolRows = editorInitial.defaultSymbolRows,
+            defaultHoldLabels = editorInitial.defaultHoldLabels,
         )
     }
     val problems = remember(decoded) { decoded?.validate().orEmpty() }

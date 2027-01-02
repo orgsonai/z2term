@@ -2,6 +2,23 @@
 
 Changes in each version, newest first.
 
+**1.2.225 (versionCode 1398)** Long presses in key layouts now suit more kinds of layouts.
+
+- Only the key you hold changes to its long-press characters. Turn on "Show long-press characters on all keys while holding" in the editor to change every key in that layout.
+- A long press assigned to a key such as ESC, or to an app action, now shows what it will do.
+- Set how long a hold takes with "Hold / repeat delay" in the editor. You can change several keys at once.
+- Fixed flicks held in place not working on keys with "Commit on release" off, such as ⌫ and ESC.
+
+**1.2.224 (versionCode 1397)** Moving your finger to another direction after a long press took effect dropped it back to the normal state. It now stays a long press until you lift your finger, and the character follows the direction.
+
+**1.2.223 (versionCode 1396)** In key layouts with long presses, the keys show their long-press characters while a hold is active, and change back when you lift your finger.
+
+You can also keep them shown. Assign the `hold_labels` action to any key in the key layout editor, and that key switches the display. Only the display changes; typing works the same.
+
+**1.2.222 (versionCode 1395)** The key layout editor can assign more to one key: diagonal flicks in four directions, a long press, and a flick held in place. One key can hold up to 18 characters.
+
+While you hold, the character shown changes, and it is entered when you lift your finger. This only works on keys that have such an assignment. Keys that already had `long` assigned did nothing outside the special key bar before; they work from this version on, and no longer repeat while held.
+
 **1.2.221 (versionCode 1394)** A duplicated keyboard no longer looks different from the original. On the kana and number faces, key widths and heights, letter sizes, flick hint colors, the switch key color and the paste/emoji screen now match. On the letter and romaji faces, the bottom-row key widths now match.
 
 Built-in faces changed with Edit match in the same way. Faces duplicated or edited in an earlier version have their key widths and letter sizes saved, so part of the old look stays. Duplicate the original face again, or use "Restore the built-in default" on an edited built-in face (neither keeps your own changes).

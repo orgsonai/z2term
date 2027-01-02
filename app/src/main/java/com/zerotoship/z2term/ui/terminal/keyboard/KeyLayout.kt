@@ -31,13 +31,54 @@ enum class KeyGesture(val id: String) {
     LEFT("left"),
     RIGHT("right"),
     LONG_PRESS("long"),
-    DOUBLE_TAP("double");
+    DOUBLE_TAP("double"),
+
+    // 斜めの払い (1.2.222)。1 つでも割り当てたキーだけが 8 方向を見分ける ([flickDirection])。
+    UP_LEFT("up_left"),
+    UP_RIGHT("up_right"),
+    DOWN_LEFT("down_left"),
+    DOWN_RIGHT("down_right"),
+
+    // 払ったまま止める (1.2.222)。その場で止めるのは [LONG_PRESS]。
+    UP_LONG("up_long"),
+    DOWN_LONG("down_long"),
+    LEFT_LONG("left_long"),
+    RIGHT_LONG("right_long"),
+    UP_LEFT_LONG("up_left_long"),
+    UP_RIGHT_LONG("up_right_long"),
+    DOWN_LEFT_LONG("down_left_long"),
+    DOWN_RIGHT_LONG("down_right_long");
 
     companion object {
         fun byId(id: String): KeyGesture? = entries.firstOrNull { it.id == id }
 
         /** フリックの 4 方向だけ（補助表示やエディタのテンプレートで使う）。 */
         val FLICKS = listOf(UP, DOWN, LEFT, RIGHT)
+
+        /** 斜めの 4 方向。 */
+        val DIAGONALS = listOf(UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT)
+
+        /** 払える 8 方向。 */
+        val DIRECTIONS = FLICKS + DIAGONALS
+
+        /** 補助キーバーで使えるイベント (横スクロールと両立しないので、斜めと払ったままの長押しは無い)。 */
+        val ACCESSORY = listOf(TAP, UP, DOWN, LEFT, RIGHT, LONG_PRESS, DOUBLE_TAP)
+
+        /** [direction] へ払ったまま止めたときのイベント。null (払っていない) ならその場の長押し。 */
+        fun holdOf(direction: KeyGesture?): KeyGesture = when (direction) {
+            UP -> UP_LONG
+            DOWN -> DOWN_LONG
+            LEFT -> LEFT_LONG
+            RIGHT -> RIGHT_LONG
+            UP_LEFT -> UP_LEFT_LONG
+            UP_RIGHT -> UP_RIGHT_LONG
+            DOWN_LEFT -> DOWN_LEFT_LONG
+            DOWN_RIGHT -> DOWN_RIGHT_LONG
+            else -> LONG_PRESS
+        }
+
+        /** 払って出すイベント (止めたものも含む)。 */
+        val FLICK_EVENTS: Set<KeyGesture> = (DIRECTIONS + DIRECTIONS.map { holdOf(it) }).toSet()
     }
 }
 
@@ -103,7 +144,10 @@ enum class AppAction(val id: String) {
      * 話した内容を文字にしてタブへ打ち込む (1.0.61・[com.zerotoship.z2term.ui.terminal.VoiceInput])。
      * 端末タブの内蔵キーボードと補助キーバーだけが配線する。それ以外では何もしない。
      */
-    VOICE_INPUT("voice_input");
+    VOICE_INPUT("voice_input"),
+
+    /** 長押しの字をキーに出す / 普通の字に戻す (1.2.223・[HoldLabels])。表示だけで、打ち方は変わらない。 */
+    HOLD_LABELS("hold_labels");
 
     companion object {
         fun byId(id: String): AppAction? = entries.firstOrNull { it.id == id }
@@ -171,6 +215,7 @@ sealed interface KeyAction {
  *   英字キーは上・左右だけ出して下（大文字）は出さず、貼り付けキーは上下だけ出す。キー単位の
  *   ON/OFF では今の見た目を表せない。複数選択の一括変更（要望）は「全部入れる / 空にする」。
  * @param repeatInitialMs 長押しから連打が始まるまで。⚠ ⌫ だけ 500ms と遅い（誤爆を減らすため）。
+ *   長押し（払ったまま止めるのも含む）を割り当てたキーでは、長押しと見なすまでの時間にも使う。
  * @param repeatIntervalMs 連打の間隔。
  * @param pressFeedback 押している間、背景を明るい緑にするか。⚠ `space` と ⇧ は変えない。
  * @param flickOnRelease フリックを**指を離したとき**に確定するか（0.8.407）。⚠ 文字キーは
@@ -211,7 +256,36 @@ data class KeyDef(
     fun actionsFor(gesture: KeyGesture): List<KeyAction> = bindings[gesture].orEmpty()
 
     /** フリックの割り当てが 1 つでもあるか。 */
-    fun hasFlick(): Boolean = KeyGesture.FLICKS.any { bindings.containsKey(it) }
+    fun hasFlick(): Boolean = KeyGesture.DIRECTIONS.any { reaches(it) }
+
+    /** [direction] へ払うと何か起きるか (払ったまま止めたときだけの割り当ても含む)。 */
+    fun reaches(direction: KeyGesture): Boolean =
+        bindings.containsKey(direction) || bindings.containsKey(KeyGesture.holdOf(direction))
+
+    /**
+     * 長押しが成立した後に、指が [direction] にあるとき確定するイベント (1.2.224)。
+     * その向きに長押しの割り当てが無ければ普通の払い、それも無ければその場の長押し、タップの順。
+     */
+    fun heldEvent(direction: KeyGesture?): KeyGesture =
+        listOfNotNull(KeyGesture.holdOf(direction), direction, KeyGesture.LONG_PRESS)
+            .firstOrNull { actionsFor(it).isNotEmpty() } ?: KeyGesture.TAP
+
+    /** 長押し (払ったまま止めるのも含む) の割り当てがあるか。 */
+    fun hasHold(): Boolean = (KeyGesture.DIRECTIONS + null).any { actionsFor(KeyGesture.holdOf(it)).isNotEmpty() }
+
+    /** [direction] へ払ったまま止めたとき (null ならその場の長押し) の動作の表示。無ければ null。 */
+    fun holdLabel(direction: KeyGesture?): String? =
+        keyActionLabel(actionsFor(KeyGesture.holdOf(direction)).firstOrNull())
+
+    /**
+     * [direction] へ払った瞬間に確定するか。「離して確定」でないキーでも、その向きに払ったまま止める
+     * 割り当てがあれば待つ (1.2.225)。すぐ確定すると、止める方へ届かない。
+     */
+    fun firesAtOnce(direction: KeyGesture): Boolean =
+        !flickOnRelease && actionsFor(KeyGesture.holdOf(direction)).isEmpty()
+
+    /** 斜めの割り当てが 1 つでもあるか。無いキーは今までどおり 4 方向で見分ける。 */
+    fun hasDiagonal(): Boolean = KeyGesture.DIAGONALS.any { reaches(it) }
 
     /** [gesture] の行き先を、キーの上に小さく出すか。 */
     fun showsHintFor(gesture: KeyGesture): Boolean = gesture in hintGestures
@@ -410,6 +484,9 @@ data class KeyLayout(
     val defaultName: String? = null,
     val defaultRows: List<KeyRow>? = null,
     val defaultSymbolRows: List<KeyRow>? = null,
+    /** 長押しが成立している間、面全体を長押しの字にするか (1.2.225)。既定は押しているキーだけ。 */
+    val holdLabels: Boolean = false,
+    val defaultHoldLabels: Boolean = false,
 ) {
     /** すべてのキー（記号子面・分割の中も含む。レイヤーでの姿は含まない）。 */
     fun allKeys(): List<KeyDef> = (rows + symbolRows.orEmpty()).flatMap { row ->
@@ -435,6 +512,7 @@ data class KeyLayout(
             defaultName = enriched.name,
             defaultRows = enriched.rows,
             defaultSymbolRows = enriched.symbolRows,
+            defaultHoldLabels = enriched.holdLabels,
         )
     }
 
@@ -443,6 +521,7 @@ data class KeyLayout(
         name = defaultName ?: name,
         rows = defaultRows,
         symbolRows = defaultSymbolRows,
+        holdLabels = defaultHoldLabels,
     )
 
     /**

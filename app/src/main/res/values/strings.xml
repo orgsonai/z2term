@@ -125,6 +125,8 @@
     <string name="settings_key_layout_appearance">Appearance and feel</string>
     <string name="settings_key_layout_label_size">Label size</string>
     <string name="settings_key_layout_repeat">Hold to repeat</string>
+    <string name="settings_key_layout_hold_time">Hold / repeat delay</string>
+    <string name="settings_key_layout_hold_labels">Show long-press characters on all keys while holding</string>
     <string name="settings_key_layout_press_feedback">Press colour</string>
     <string name="settings_key_layout_flick_release">Commit on release</string>
     <string name="settings_key_layout_highlight">Always highlighted</string>

@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Aussehen und Gefühl</string>
     <string name="settings_key_layout_label_size">Schriftgröße</string>
     <string name="settings_key_layout_repeat">Halten zum Wiederholen</string>
+    <string name="settings_key_layout_hold_time">Verzögerung für Halten / Wiederholen</string>
+    <string name="settings_key_layout_hold_labels">Beim Halten auf allen Tasten die Zeichen für langes Drücken zeigen</string>
     <string name="settings_key_layout_press_feedback">Farbe beim Drücken</string>
     <string name="settings_key_layout_flick_release">Beim Loslassen übernehmen</string>
     <string name="settings_key_layout_highlight">Immer hervorgehoben</string>

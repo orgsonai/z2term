@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Вид и ощущение</string>
     <string name="settings_key_layout_label_size">Размер подписи</string>
     <string name="settings_key_layout_repeat">Повтор при удержании</string>
+    <string name="settings_key_layout_hold_time">Задержка удержания / повтора</string>
+    <string name="settings_key_layout_hold_labels">При удержании показывать символы долгого нажатия на всех клавишах</string>
     <string name="settings_key_layout_press_feedback">Цвет нажатия</string>
     <string name="settings_key_layout_flick_release">Ввод при отпускании</string>
     <string name="settings_key_layout_highlight">Всегда выделена</string>

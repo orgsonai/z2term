@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Tampilan dan rasa</string>
     <string name="settings_key_layout_label_size">Ukuran teks</string>
     <string name="settings_key_layout_repeat">Tahan untuk mengulang</string>
+    <string name="settings_key_layout_hold_time">Jeda tahan / ulang</string>
+    <string name="settings_key_layout_hold_labels">Tampilkan karakter tekan lama di semua tombol saat menahan</string>
     <string name="settings_key_layout_press_feedback">Warna saat ditekan</string>
     <string name="settings_key_layout_flick_release">Terapkan saat dilepas</string>
     <string name="settings_key_layout_highlight">Selalu disorot</string>

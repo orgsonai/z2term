@@ -118,6 +118,8 @@
     <string name="settings_key_layout_appearance">外觀與手感</string>
     <string name="settings_key_layout_label_size">文字大小</string>
     <string name="settings_key_layout_repeat">長按連發</string>
+    <string name="settings_key_layout_hold_time">長按／連發的等待時間</string>
+    <string name="settings_key_layout_hold_labels">長按時所有按鍵都顯示長按字元</string>
     <string name="settings_key_layout_press_feedback">按下顏色</string>
     <string name="settings_key_layout_flick_release">鬆手確定</string>
     <string name="settings_key_layout_highlight">始終強調</string>

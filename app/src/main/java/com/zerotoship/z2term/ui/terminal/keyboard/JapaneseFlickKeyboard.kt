@@ -821,7 +821,9 @@ internal fun BoxScope.FlickCommitPopup(
         Text(
             text = text,
             color = Color.Black,
-            fontSize = (style.keyFontSp * 1.5f).sp,
+            // ESC・HOME などのキー名は、枠の中の 1 行に収める。
+            fontSize = (style.keyFontSp * if (text.length > 2) 0.9f else 1.5f).sp,
+            maxLines = 1,
             fontWeight = FontWeight.Bold,
             fontFamily = style.fontFamily,
         )

@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Aspect et ressenti</string>
     <string name="settings_key_layout_label_size">Taille du texte</string>
     <string name="settings_key_layout_repeat">Maintenir pour répéter</string>
+    <string name="settings_key_layout_hold_time">Délai d’appui long / répétition</string>
+    <string name="settings_key_layout_hold_labels">Afficher les caractères d’appui long sur toutes les touches pendant l’appui</string>
     <string name="settings_key_layout_press_feedback">Couleur à l’appui</string>
     <string name="settings_key_layout_flick_release">Valider au relâchement</string>
     <string name="settings_key_layout_highlight">Toujours en surbrillance</string>

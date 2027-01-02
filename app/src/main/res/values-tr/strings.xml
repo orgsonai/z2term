@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Görünüm ve his</string>
     <string name="settings_key_layout_label_size">Yazı boyutu</string>
     <string name="settings_key_layout_repeat">Basılı tutunca tekrarla</string>
+    <string name="settings_key_layout_hold_time">Basılı tutma / tekrar gecikmesi</string>
+    <string name="settings_key_layout_hold_labels">Basılı tutarken tüm tuşlarda uzun basma karakterlerini göster</string>
     <string name="settings_key_layout_press_feedback">Basma rengi</string>
     <string name="settings_key_layout_flick_release">Bırakınca onayla</string>
     <string name="settings_key_layout_highlight">Her zaman vurgulu</string>

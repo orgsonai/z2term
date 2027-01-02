@@ -118,6 +118,8 @@
     <string name="settings_key_layout_appearance">Aspecto y respuesta</string>
     <string name="settings_key_layout_label_size">Tamaño del texto</string>
     <string name="settings_key_layout_repeat">Repetir al mantener pulsada</string>
+    <string name="settings_key_layout_hold_time">Retardo de pulsación / repetición</string>
+    <string name="settings_key_layout_hold_labels">Mostrar los caracteres de pulsación larga en todas las teclas al mantener pulsado</string>
     <string name="settings_key_layout_press_feedback">Color al pulsar</string>
     <string name="settings_key_layout_flick_release">Confirmar al soltar</string>
     <string name="settings_key_layout_highlight">Siempre resaltada</string>

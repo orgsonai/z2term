@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * キーの押し始めを待つ。**キーの枠の外で置かれた指は受け付けない** (1.2.26)。
@@ -30,6 +31,31 @@ internal suspend fun AwaitPointerEventScope.awaitKeyDown(
         val inside = p.x >= 0f && p.y >= 0f && p.x < size.width && p.y < size.height
         if (inside) return down
     }
+}
+
+/**
+ * 指の動きから向きを決める。⚠ 割り当ての無い向きは null (= タップ扱い)。
+ *
+ * 斜めの割り当てがあるキーだけ 45 度ずつの 8 方向で見る。その斜めに割り当てが無いときは、
+ * 上下左右のうち動きの大きい方へ寄せる (少し斜めに払っても無反応にしない)。
+ */
+internal fun flickDirection(dx: Float, dy: Float, threshold: Float, key: KeyDef): KeyGesture? {
+    if (key.hasDiagonal() && hypot(dx, dy) > threshold) {
+        // 22.5 度の境目。tan(22.5°) ≒ 0.4142。
+        val diagonal = minOf(abs(dx), abs(dy)) > maxOf(abs(dx), abs(dy)) * 0.4142f
+        if (diagonal) {
+            val g = if (dy < 0) { if (dx < 0) KeyGesture.UP_LEFT else KeyGesture.UP_RIGHT }
+                else if (dx < 0) KeyGesture.DOWN_LEFT else KeyGesture.DOWN_RIGHT
+            if (key.reaches(g)) return g
+        }
+    }
+    val horizontal = abs(dx) > abs(dy)
+    val g = when {
+        horizontal && abs(dx) > threshold -> if (dx < 0) KeyGesture.LEFT else KeyGesture.RIGHT
+        !horizontal && abs(dy) > threshold -> if (dy < 0) KeyGesture.UP else KeyGesture.DOWN
+        else -> null
+    } ?: return null
+    return if (key.reaches(g)) g else null
 }
 
 /** 補助バーでは、割り当て済みフリックを優先し、未割り当て方向のドラッグはスクロールへ渡す。 */

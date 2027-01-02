@@ -121,6 +121,8 @@
     <string name="settings_key_layout_appearance">見た目と手触り</string>
     <string name="settings_key_layout_label_size">文字の大きさ</string>
     <string name="settings_key_layout_repeat">長押し連打</string>
+    <string name="settings_key_layout_hold_time">長押し・連打が始まるまでの時間</string>
+    <string name="settings_key_layout_hold_labels">長押し中は全部のキーを長押しの字にする</string>
     <string name="settings_key_layout_press_feedback">押下色</string>
     <string name="settings_key_layout_flick_release">離して確定</string>
     <string name="settings_key_layout_highlight">常に強調</string>

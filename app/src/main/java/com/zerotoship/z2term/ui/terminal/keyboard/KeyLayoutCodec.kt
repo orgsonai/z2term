@@ -42,6 +42,7 @@ package com.zerotoship.z2term.ui.terminal.keyboard
  * ```
  *
  * - `w` が無い枠 = [KeyWidth.Auto]（段の残りを均等に分ける）
+ * - 配列の `holdLabels` = 長押し中に面全体を長押しの字にする（無ければ false）
  * - 段の `gapStart` / `gapEnd` = 左右の余白（均等 1 枠分の何倍か。無ければ 0）
  * - `split` がある枠 = [SlotContent.Split]。無ければ `key` を見る
  * - `parts` の `r` が無ければ取り分 1.0
@@ -60,6 +61,7 @@ object KeyLayoutCodec {
     ).apply {
         if (layout.faceId != KeyboardFace.ASCII.id) put("face", layout.faceId)
         if (layout.styleId != KeyboardStyle.SPACIOUS.id) put("style", layout.styleId)
+        if (layout.holdLabels) put("holdLabels", true)
         put("rows", layout.rows.map { encodeRow(it) })
         layout.symbolRows?.let { put("symbols", it.map(::encodeRow)) }
         layout.defaultRows?.let { defaults ->
@@ -68,6 +70,7 @@ object KeyLayoutCodec {
                 "rows" to defaults.map(::encodeRow),
             ).apply {
                 layout.defaultSymbolRows?.let { put("symbols", it.map(::encodeRow)) }
+                if (layout.defaultHoldLabels) put("holdLabels", true)
             })
         }
     }
@@ -200,6 +203,8 @@ object KeyLayoutCodec {
             defaultName = defaults?.str("name"),
             defaultRows = defaultRows,
             defaultSymbolRows = defaults?.let { decodeRows(it.list("symbols")) },
+            holdLabels = node.bool("holdLabels") ?: false,
+            defaultHoldLabels = defaults?.bool("holdLabels") ?: false,
         )
     }
 

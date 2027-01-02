@@ -117,6 +117,8 @@
     <string name="settings_key_layout_appearance">Giao diện và cảm giác</string>
     <string name="settings_key_layout_label_size">Cỡ chữ</string>
     <string name="settings_key_layout_repeat">Giữ để lặp</string>
+    <string name="settings_key_layout_hold_time">Thời gian chờ giữ / lặp</string>
+    <string name="settings_key_layout_hold_labels">Hiện ký tự nhấn giữ trên mọi phím khi đang giữ</string>
     <string name="settings_key_layout_press_feedback">Màu khi nhấn</string>
     <string name="settings_key_layout_flick_release">Xác nhận khi thả</string>
     <string name="settings_key_layout_highlight">Luôn được tô sáng</string>

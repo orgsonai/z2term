@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -144,6 +145,10 @@ fun TerminalKeyboard(
     // 切替キーがあるときは、その席 (日本語面の「あ」の位置) を切替キーが使うため。
     // 入口はかな面 (ESC の上下フリック) と数字面 (😀 キー) にもある。
     var pad by remember { mutableStateOf(PadMode.NONE) }
+    // 長押しの字の表示 (1.2.223)。切り替えてあるとき、または面全体に出す配列で長押しが成立している間に出す。
+    val context = LocalContext.current
+    remember(context) { HoldLabels.load(context) }
+    var heldKeys by remember { mutableStateOf(0) }
 
     // 面が 2 つ以上あるなら、最下段の左端は面の切替キー (= 日本語面の「あ」の席)。
     // ⛔ 切替キーを新設しない — 面が増えても画面に見えるキーの数は変わらない。
@@ -373,7 +378,7 @@ fun TerminalKeyboard(
 
     // タップ・フリック・カスタム同時押しの修飾を共通の出口へ送る。
     fun runActions(actions: List<KeyAction>, gesture: KeyGesture) {
-        val isFlick = gesture in KeyGesture.FLICKS
+        val isFlick = gesture in KeyGesture.FLICK_EVENTS
         for (action in actions) {
             when (action) {
                 is KeyAction.Text -> {
@@ -413,6 +418,7 @@ fun TerminalKeyboard(
                     AppAction.IME_CONVERT -> handleConvert()
                     AppAction.IME_DAKUTEN -> cycleDakuten()
                     AppAction.VOICE_INPUT -> onVoiceInput?.invoke()
+                    AppAction.HOLD_LABELS -> HoldLabels.toggle(context)
                     // ⚠ 設定 / キーボードを閉じる / IME 切替は、この面のキーにはまだ無い。
                     else -> Unit
                 }
@@ -510,6 +516,7 @@ fun TerminalKeyboard(
             )
         }
     }
+    val holds = HoldView(HoldLabels.shown || layout.holdLabels && heldKeys > 0) { held -> heldKeys += if (held) 1 else -1 }
     // ⇧ は**キーの姿の差し替え** = レイヤーで表す。⚠ 記号面では大文字にしない (いまと同じ)。
     val activeLayer = if (!sym && shift != ShiftState.OFF) KeyLayout.LAYER_SHIFT else null
 
@@ -548,6 +555,7 @@ fun TerminalKeyboard(
                         content = keySlot.content,
                         accessoryBar = accessoryBar,
                         twelveKey = twelveKey,
+                        holds = holds,
                         // ⚠ 段の高さはここで決める。枠を割ったときは中で分け合う。
                         modifier = (if (accessoryBar) Modifier.width(ACCESSORY_KEY_WIDTH * weights[index])
                             else Modifier.weight(weights[index])).height(rowHeight),
@@ -577,6 +585,14 @@ fun TerminalKeyboard(
 private data class TwelveKeyLook(val splitGap: Dp, val reconvert: Boolean)
 
 /**
+ * 長押しの字の表示 (1.2.223)。
+ *
+ * @param shown いま面全体に長押しの字を出すか。長押しを割り当てたキーだけ見た目が変わる。
+ * @param onHeld キーの長押しが成立した (true) / 終わった (false)。
+ */
+private class HoldView(val shown: Boolean, val onHeld: (Boolean) -> Unit)
+
+/**
  * レイアウト定義の枠 1 つを描く (0.8.407・段階 1d)。
  *
  * ⭐ **枠の分割はここで再帰する** — 縦割り・横割りを向き自由で深さ 2 まで
@@ -589,6 +605,7 @@ private fun LayoutSlot(
     content: SlotContent,
     accessoryBar: Boolean = false,
     twelveKey: TwelveKeyLook? = null,
+    holds: HoldView? = null,
     modifier: Modifier,
     activeLayer: String?,
     style: KeyboardStyle,
@@ -612,6 +629,7 @@ private fun LayoutSlot(
                 key = key,
                 accessoryBar = accessoryBar,
                 twelveKey = twelveKey,
+                holds = holds,
                 modifier = modifier,
                 style = style,
                 smallFont = smallFont,
@@ -633,6 +651,7 @@ private fun LayoutSlot(
                             content = part.content,
                             accessoryBar = accessoryBar,
                             twelveKey = twelveKey,
+                            holds = holds,
                             modifier = Modifier.weight(part.ratio).fillMaxWidth(),
                             activeLayer = activeLayer,
                             style = style,
@@ -653,6 +672,7 @@ private fun LayoutSlot(
                             content = part.content,
                             accessoryBar = accessoryBar,
                             twelveKey = twelveKey,
+                            holds = holds,
                             modifier = Modifier.weight(part.ratio).fillMaxHeight(),
                             activeLayer = activeLayer,
                             style = style,
@@ -696,6 +716,7 @@ private fun KeyCell(
     key: KeyDef,
     accessoryBar: Boolean,
     twelveKey: TwelveKeyLook?,
+    holds: HoldView?,
     modifier: Modifier,
     style: KeyboardStyle,
     smallFont: Float,
@@ -711,6 +732,19 @@ private fun KeyCell(
     var pressed by remember { mutableStateOf(false) }
     // いま指が向いている方向 (null = しきい値未到達 = このまま離せばタップ)。
     var flickTo by remember { mutableStateOf<KeyGesture?>(null) }
+    // 長押し (払ったまま止めるのも含む) が成立したイベント。離すとこれを確定する。
+    var heldTo by remember { mutableStateOf<KeyGesture?>(null) }
+    // 成立している間だけ盤面を長押しの字にする。キーごと消えたときも必ず戻す。
+    val held = heldTo != null
+    val currentOnHeld by rememberUpdatedState(holds?.onHeld)
+    DisposableEffect(held) {
+        if (held) currentOnHeld?.invoke(true)
+        onDispose { if (held) currentOnHeld?.invoke(false) }
+    }
+    // 押しているキー自身は、面全体に出さない配列でも長押しの字にする。
+    val holdView = (held || holds?.shown == true) && key.hasHold()
+    fun hintOf(gesture: KeyGesture): String? =
+        if (holdView) key.holdLabel(gesture)?.let { if (it == " ") "␣" else it } else hintTextOrNull(key, gesture)
 
     val tap = key.actionsFor(KeyGesture.TAP).firstOrNull()
     val isShiftKey = tap is KeyAction.Modifier && tap.mod == ModKey.SHIFT
@@ -752,11 +786,15 @@ private fun KeyCell(
         label = if (reconvert && key.label == "変換") "再変換"
             else key.label.ifEmpty { if (isVoiceKey) "🎤" else faceLabel }
     }
+    // 長押しの字の表示: 中央に長押しの字が無いキーは、どのキーか分かるよう普通の字を薄く残す。
+    val holdFace = if (holdView) key.holdLabel(null) else null
+    val face = if (holdFace == " ") "␣" else holdFace ?: label
+    val faceColor = if (holdView && holdFace == null) fg.copy(alpha = 0.3f) else fg
     val fontSp = when (key.fontRole) {
         KeyFontRole.SMALL -> smallFont
         KeyFontRole.NORMAL -> style.keyFontSp
         KeyFontRole.MAIN -> style.mainKeyFontSp
-    } * key.labelScale
+    } * key.labelScale * (if (holdFace != null && holdFace.length > 2) 0.6f else 1f)  // ESC・HOME などを枠へ収める
     val hasFlick = key.hasFlick()
 
     Box(
@@ -781,12 +819,30 @@ private fun KeyCell(
                         val down = awaitKeyDown(requireUnconsumed = false)
                         pressed = true
                         flickTo = null
+                        heldTo = null
                         val startX = down.position.x
                         val startY = down.position.y
                         var fired = false        // しきい値到達で発火済み (flickOnRelease=false)
                         var repeating = false    // 長押し連打が始まった
                         var repeatJob: Job? = null
-                        if (key.repeatable) {
+                        var holdJob: Job? = null
+                        // いまの向きで止め続けたら長押しにする。成立するまでは、向きが変わるたびに数え直す。
+                        // 成立した後は指を離すまで長押しのまま、向きに合わせて字だけを替える (1.2.224)。
+                        // ⚠ 割り当ての無いキーでは何も始めない (今までどおりの動き)。
+                        fun startHold(direction: KeyGesture?) {
+                            if (heldTo != null) { heldTo = key.heldEvent(direction); return }
+                            holdJob?.cancel()
+                            val held = KeyGesture.holdOf(direction)
+                            if (key.actionsFor(held).isEmpty()) return
+                            holdJob = scope.launch {
+                                delay(key.repeatInitialMs)
+                                if (key.flickOnRelease) heldTo = held
+                                else { fired = true; currentOnGesture(held) }
+                            }
+                        }
+                        startHold(null)
+                        // 長押しに別の割り当てがあるキーは連打しない (補助キーバーと同じ)。
+                        if (key.repeatable && key.actionsFor(KeyGesture.LONG_PRESS).isEmpty()) {
                             repeatJob = scope.launch {
                                 delay(key.repeatInitialMs)
                                 // フリックへ向かっている最中は連打を始めない。
@@ -805,31 +861,36 @@ private fun KeyCell(
                             if (hasFlick && !fired && !repeating) {
                                 val dx = change.position.x - startX
                                 val dy = change.position.y - startY
-                                val dir = directionOf(dx, dy, threshold, key)
-                                if (dir != null && !key.flickOnRelease) {
+                                val dir = flickDirection(dx, dy, threshold, key)
+                                if (dir != null && key.firesAtOnce(dir)) {
                                     // ESC / ⌫ / 貼り付け: しきい値を超えた瞬間に発火する。
                                     fired = true
                                     repeatJob?.cancel()
+                                    holdJob?.cancel()
                                     currentOnGesture(dir)
                                     change.consume()
                                 } else {
-                                    // 文字キー: 離すまで確定しない (途中で方向を変えられる)。
+                                    // 文字キーと、その向きに払ったまま止める割り当てがあるキー: 離すまで確定しない (途中で方向を変えられる)。
+                                    if (dir != flickTo) startHold(dir)
                                     flickTo = dir
                                     if (dir != null) repeatJob?.cancel()
                                 }
                             }
                             if (!change.pressed) {
                                 repeatJob?.cancel()
+                                holdJob?.cancel()
                                 if (!repeating && !fired) {
-                                    val dir = flickTo
-                                    currentOnGesture(dir ?: KeyGesture.TAP)
+                                    val dir = flickTo?.takeIf { key.bindings.containsKey(it) }
+                                    currentOnGesture(heldTo ?: dir ?: KeyGesture.TAP)
                                 }
                                 break
                             }
                         }
                         repeatJob?.cancel()
+                        holdJob?.cancel()
                         pressed = false
                         flickTo = null
+                        heldTo = null
                     }
                 }
             },
@@ -838,14 +899,15 @@ private fun KeyCell(
         if (twelveKey != null) {
             // 内蔵のかな面と同じ描き方: 中央の字を太く、行き先を字の色の薄い色で四辺へ重ねる。
             Text(
-                text = label,
-                color = fg,
+                text = face,
+                color = faceColor,
                 fontSize = fontSp.sp,
-                fontWeight = if (key.hintGestures.isEmpty()) FontWeight.Medium else FontWeight.Bold,
+                fontWeight = if (key.hintGestures.any { key.actionsFor(it).firstOrNull() is KeyAction.Text }) FontWeight.Bold
+                    else FontWeight.Medium,
                 fontFamily = style.fontFamily
             )
-            for (gesture in KeyGesture.FLICKS) {
-                val hint = hintTextOrNull(key, gesture) ?: continue
+            for (gesture in KeyGesture.DIRECTIONS) {
+                val hint = hintOf(gesture) ?: continue
                 Text(
                     text = hint,
                     color = fg.copy(alpha = 0.6f),
@@ -855,88 +917,95 @@ private fun KeyCell(
                         KeyGesture.UP -> Modifier.align(Alignment.TopCenter)
                         KeyGesture.DOWN -> Modifier.align(Alignment.BottomCenter)
                         KeyGesture.LEFT -> Modifier.align(Alignment.CenterStart).padding(start = 2.dp)
-                        else -> Modifier.align(Alignment.CenterEnd).padding(end = 2.dp)
+                        KeyGesture.RIGHT -> Modifier.align(Alignment.CenterEnd).padding(end = 2.dp)
+                        else -> Modifier.align(cornerOf(gesture)).padding(horizontal = 2.dp)
                     }
                 )
             }
         } else
         // ⚠ 上のヒントがあるときだけ Column にする。⚠ ヒントの無いキーまで Column にすると
         //   縦の余白 1dp のぶん中央の字が動く (統合前の [BasicKey] と揃わない)。
-        if (key.showsHintFor(KeyGesture.UP) || key.showsHintFor(KeyGesture.DOWN)) {
+        if (if (holdView) hintOf(KeyGesture.UP) != null || hintOf(KeyGesture.DOWN) != null
+            else key.showsHintFor(KeyGesture.UP) || key.showsHintFor(KeyGesture.DOWN)) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(vertical = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                hintTextOrNull(key, KeyGesture.UP)?.let { HintText(it, style, pressed) }
+                hintOf(KeyGesture.UP)?.let { HintText(it, style, pressed) }
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = label,
-                        color = fg,
+                        text = face,
+                        color = faceColor,
                         fontSize = fontSp.sp,
                         lineHeight = fontSp.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = style.fontFamily
                     )
                 }
-                hintTextOrNull(key, KeyGesture.DOWN)?.let { HintText(it, style, pressed) }
+                hintOf(KeyGesture.DOWN)?.let { HintText(it, style, pressed) }
             }
         } else {
             Text(
-                text = label,
-                color = fg,
+                text = face,
+                color = faceColor,
                 fontSize = fontSp.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = style.fontFamily
             )
         }
         // 左右のヒントは Box に重ねる (縦の並びと独立)。
-        if (twelveKey == null) hintTextOrNull(key, KeyGesture.LEFT)?.let {
+        if (twelveKey == null) hintOf(KeyGesture.LEFT)?.let {
             HintText(it, style, pressed, Modifier.align(Alignment.CenterStart).padding(start = 3.dp))
         }
-        if (twelveKey == null) hintTextOrNull(key, KeyGesture.RIGHT)?.let {
+        if (twelveKey == null) hintOf(KeyGesture.RIGHT)?.let {
             HintText(it, style, pressed, Modifier.align(Alignment.CenterEnd).padding(end = 3.dp))
+        }
+        // 斜めの行き先は四隅へ重ねる (斜めを割り当てたキーだけ)。
+        if (twelveKey == null) KeyGesture.DIAGONALS.forEach { gesture ->
+            hintOf(gesture)?.let {
+                HintText(it, style, pressed, Modifier.align(cornerOf(gesture)).padding(horizontal = 3.dp, vertical = 1.dp))
+            }
         }
         // 押下中: キー直上に「今このまま離すと確定する 1 文字」を大きく出す (かな面と同じ)。
         // ⚠ **離してから確定するキーだけ**。しきい値で即発火するキー (ESC・⌫・貼り付け) では
         //   出しても見る間が無いうえ、行き先を隠す約束と食い違う。
         //   かな・数字の面では、払って文字が出るキーだけ (内蔵の面の ⏎ は出さない)。
         val showsPopup = twelveKey == null ||
-            KeyGesture.FLICKS.any { key.actionsFor(it).firstOrNull() is KeyAction.Text }
-        if (pressed && hasFlick && key.flickOnRelease && showsPopup) {
-            val text = flickTo?.let { g ->
-                (key.actionsFor(g).firstOrNull() as? KeyAction.Text)?.text
-            } ?: label
-            FlickCommitPopup(text = text, style = style)
+            KeyGesture.FLICK_EVENTS.any { key.actionsFor(it).firstOrNull() is KeyAction.Text }
+        if (pressed && key.flickOnRelease && (hasFlick && showsPopup || heldTo != null)) {
+            val action = (heldTo ?: flickTo)?.let { key.actionsFor(it).firstOrNull() }
+            // 長押しはキー操作や動作も出す。タップに戻る向きと普通の払いは今までどおり。
+            val text = (if (heldTo != null && heldTo != KeyGesture.TAP) keyActionLabel(action)
+                else (action as? KeyAction.Text)?.text) ?: label
+            FlickCommitPopup(text = if (text == " ") "␣" else text, style = style)
         }
     }
-}
-
-/** 指の動きから向きを決める。⚠ 割り当ての無い向きは null (= タップ扱い)。 */
-private fun directionOf(dx: Float, dy: Float, threshold: Float, key: KeyDef): KeyGesture? {
-    val horizontal = abs(dx) > abs(dy)
-    val g = when {
-        horizontal && abs(dx) > threshold -> if (dx < 0) KeyGesture.LEFT else KeyGesture.RIGHT
-        !horizontal && abs(dy) > threshold -> if (dy < 0) KeyGesture.UP else KeyGesture.DOWN
-        else -> null
-    } ?: return null
-    return if (key.bindings.containsKey(g)) g else null
 }
 
 /** その向きのヒントに出す文字。出さない設定 / 割り当て無しなら null。 */
 private fun hintTextOrNull(key: KeyDef, gesture: KeyGesture): String? {
     if (!key.showsHintFor(gesture)) return null
     return when (val a = key.actionsFor(gesture).firstOrNull()) {
-        is KeyAction.Text -> a.text
+        is KeyAction.Text -> if (a.text == " ") "␣" else a.text
         is KeyAction.App -> when (a.action) {
             AppAction.PAD_PASTE -> "📋"
             AppAction.PAD_EMOJI -> "😀"
+            AppAction.HOLD_LABELS -> "⇄"
             else -> null
         }
         else -> null
     }
+}
+
+/** 斜めの行き先を出す隅。 */
+private fun cornerOf(gesture: KeyGesture): Alignment = when (gesture) {
+    KeyGesture.UP_LEFT -> Alignment.TopStart
+    KeyGesture.UP_RIGHT -> Alignment.TopEnd
+    KeyGesture.DOWN_LEFT -> Alignment.BottomStart
+    else -> Alignment.BottomEnd
 }
 
 @Composable

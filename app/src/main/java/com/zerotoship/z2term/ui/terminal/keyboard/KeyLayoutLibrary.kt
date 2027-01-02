@@ -41,6 +41,8 @@ fun KeyLayout.asTemplate(id: String, name: String): KeyLayout {
         defaultName = name,
         defaultRows = main,
         defaultSymbolRows = symbols,
+        holdLabels = holdLabels,
+        defaultHoldLabels = holdLabels,
     )
 }
 
@@ -71,7 +73,7 @@ fun builtinFaceTemplate(entryId: String): KeyLayout? {
  */
 fun KeyLayout.withBuiltinDefaults(): KeyLayout {
     val template = builtinFaceTemplate(id) ?: return this
-    return copy(defaultName = template.defaultName, defaultRows = template.defaultRows, defaultSymbolRows = template.defaultSymbolRows)
+    return copy(defaultName = template.defaultName, defaultRows = template.defaultRows, defaultSymbolRows = template.defaultSymbolRows, defaultHoldLabels = template.defaultHoldLabels)
 }
 
 /** 名前と配列が「デフォルト」と同じか。内蔵面なら編集を持たず、内蔵の面そのものに戻してよい。 */
